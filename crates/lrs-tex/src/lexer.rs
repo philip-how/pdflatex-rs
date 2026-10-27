@@ -1,5 +1,6 @@
 use crate::diag::Diagnostics;
 use crate::token::{Cat, Token};
+use rustc_hash::FxHashMap as HashMap;
 use std::rc::Rc;
 
 const MAX_VERBATIM_ENV: usize = 64 * 1024 * 1024;
@@ -21,7 +22,7 @@ pub fn lex(source: &str) -> (Vec<Token>, Diagnostics) {
         out: Vec::with_capacity(source.len() / 5),
         pending_space: false,
         diags: Diagnostics::new(),
-        interner: std::collections::HashMap::new(),
+        interner: HashMap::default(),
     };
     lx.run();
     (lx.out, lx.diags)
@@ -34,7 +35,7 @@ struct Lexer<'a> {
     out: Vec<Token>,
     pending_space: bool,
     diags: Diagnostics,
-    interner: std::collections::HashMap<String, Rc<str>>,
+    interner: HashMap<String, Rc<str>>,
 }
 
 impl<'a> Lexer<'a> {

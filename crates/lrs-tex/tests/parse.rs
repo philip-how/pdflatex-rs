@@ -123,3 +123,19 @@ Use \eg, \ie, \vs, \etal, \etc and BERT\xspace is a model.
     }
     assert!(has_table(&doc.blocks));
 }
+
+#[test]
+fn nested_tabular_in_a_table_cell_terminates() {
+    let src = r#"\documentclass{article}
+\newcommand{\tabincell}[2]{\begin{tabular}{@{}#1@{}}#2\end{tabular}}
+\begin{document}
+{\begin{tabular}{cc}
+\tabincell{c}{A} & B \\
+C & D \\
+\end{tabular}}
+\end{document}
+"#;
+    let (doc, diags) = parse(src, ParseOptions::default());
+    assert!(!diags.has_errors(), "{diags}");
+    assert!(doc.blocks.iter().any(|b| matches!(b, Block::Table(_))));
+}

@@ -2,7 +2,7 @@ use crate::ast::Length;
 use crate::diag::Diagnostics;
 use crate::symbols;
 use crate::token::{Cat, Token, TokenKind, tokens_to_string};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
@@ -114,13 +114,13 @@ impl Expander {
             base_pos: 0,
             frames: Vec::new(),
             pushback: Vec::new(),
-            macros: HashMap::new(),
-            environments: HashMap::new(),
-            theorems: HashMap::new(),
+            macros: HashMap::default(),
+            environments: HashMap::default(),
+            theorems: HashMap::default(),
             counters: Counters::new(),
-            lengths: HashMap::new(),
-            flags: HashMap::new(),
-            flag_setters: HashMap::new(),
+            lengths: HashMap::default(),
+            flags: HashMap::default(),
+            flag_setters: HashMap::default(),
             user_env_stack: Vec::new(),
             scope: 0,
             scope_macros: vec![Vec::new()],

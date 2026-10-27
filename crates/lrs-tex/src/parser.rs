@@ -820,6 +820,21 @@ impl Parser {
                 }
                 false
             }
+            "begin" if stop == InlineStop::Cell => {
+                let Some(env) = self.read_env_name() else {
+                    return true;
+                };
+                if env == "tabular" || env == "tabular*" || env == "array" {
+                    let _ = self.ex.read_optional_group();
+                    let _ = self.ex.read_group();
+                }
+                let body = self.collect_until_env(&env, line);
+                let text = inline_text_from_tokens(&body);
+                if !text.trim().is_empty() {
+                    self.push_text(out, &text, *style);
+                }
+                true
+            }
             "(" => {
                 let tokens = self.collect_until_control(")", line);
                 let expr = math::parse_expr(&tokens, false, &mut self.diags);
@@ -2414,6 +2429,21 @@ fn parse_trim_bp(value: &str) -> f64 {
         "pc" => number * 12.0 * 72.0 / 72.27,
         _ => number,
     }
+}
+
+fn inline_text_from_tokens(tokens: &[Token]) -> String {
+    let mut out = String::new();
+    for token in tokens {
+        match &token.kind {
+            TokenKind::Char(_, Cat::BeginGroup) | TokenKind::Char(_, Cat::EndGroup) => {}
+            TokenKind::Char('&', Cat::Align) => out.push(' '),
+            TokenKind::Char(c, _) => out.push(*c),
+            TokenKind::Control(name) if &**name == "\\" => out.push(' '),
+            TokenKind::Verbatim(text) => out.push_str(text),
+            _ => {}
+        }
+    }
+    out
 }
 
 fn extend_inlines(out: &mut Vec<Inline>, more: Vec<Inline>) {

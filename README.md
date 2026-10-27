@@ -59,11 +59,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.5 ms | 99.4 ms | 28.8x |
-| 56 | 10.8 ms | 151.7 ms | 14.1x |
-| 139 | 26.4 ms | 268.3 ms | 10.2x |
+| 19 | 3.4 ms | 99.4 ms | 29.2x |
+| 56 | 10.4 ms | 151.1 ms | 14.5x |
+| 139 | 26.6 ms | 268.1 ms | 10.1x |
 
-Cold compilation is 39.0 ms / 98.9 ms / 241.9 ms for the same corpus, also
+Cold compilation is 38.0 ms / 99.9 ms / 244.2 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
