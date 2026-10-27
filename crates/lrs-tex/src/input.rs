@@ -10,6 +10,16 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 pub fn expand_inputs(source: &str, base: &Path) -> (String, Diagnostics) {
+    expand_inputs_with_job(source, base, None)
+}
+
+/// Like [`expand_inputs`], and additionally resolves the job-named `.bbl`
+/// when a `\bibliography` entry has no matching `<bibfile>.bbl`.
+pub fn expand_inputs_with_job(
+    source: &str,
+    base: &Path,
+    job: Option<&str>,
+) -> (String, Diagnostics) {
     if !source.contains("\\input")
         && !source.contains("\\include")
         && !source.contains("\\bibliography")
@@ -19,7 +29,7 @@ pub fn expand_inputs(source: &str, base: &Path) -> (String, Diagnostics) {
     let mut out = String::with_capacity(source.len());
     let mut diags = Diagnostics::new();
     let mut stack = HashSet::new();
-    expand(source, base, 0, &mut stack, &mut out, &mut diags);
+    expand(source, base, 0, job, &mut stack, &mut out, &mut diags);
     (out, diags)
 }
 
@@ -27,6 +37,7 @@ fn expand(
     source: &str,
     base: &Path,
     depth: usize,
+    job: Option<&str>,
     stack: &mut HashSet<PathBuf>,
     out: &mut String,
     diags: &mut Diagnostics,
@@ -87,6 +98,7 @@ fn expand(
             if name == "bibliography" {
                 if let Some((files, next)) = read_filename(source, after) {
                     let mut missing_bib = Vec::new();
+                    let mut used_job_bbl = false;
                     for file in files.split(',') {
                         let file = file.trim();
                         let stem = file.strip_suffix(".bib").unwrap_or(file);
@@ -99,12 +111,34 @@ fn expand(
                                     &text,
                                     path.parent().unwrap_or(base),
                                     depth + 1,
+                                    job,
                                     stack,
                                     out,
                                     diags,
                                 );
                                 out.push('\n');
                                 continue;
+                            }
+                        }
+                        if !used_job_bbl {
+                            if let Some(job) = job {
+                                let path = base.join(format!("{job}.bbl"));
+                                if let Ok(text) = std::fs::read_to_string(&path) {
+                                    used_job_bbl = true;
+                                    let text = clean_bbl(&text);
+                                    out.push('\n');
+                                    expand(
+                                        &text,
+                                        path.parent().unwrap_or(base),
+                                        depth + 1,
+                                        Some(job),
+                                        stack,
+                                        out,
+                                        diags,
+                                    );
+                                    out.push('\n');
+                                    continue;
+                                }
                             }
                         }
                         let bib = base.join(format!("{stem}.bib"));
@@ -146,6 +180,7 @@ fn expand(
                                     &text,
                                     path.parent().unwrap_or(base),
                                     depth + 1,
+                                    job,
                                     stack,
                                     out,
                                     diags,

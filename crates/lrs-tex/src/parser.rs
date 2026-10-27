@@ -21,6 +21,9 @@ pub struct ParseOptions {
     pub text_height: f64,
     pub margin_left: f64,
     pub margin_top: f64,
+    /// Honour optional `\bibitem[author(year)]{...}` labels (natbib's
+    /// author-year mode) instead of ignoring them and numbering entries.
+    pub bibitem_labels: bool,
 }
 
 impl Default for ParseOptions {
@@ -31,6 +34,7 @@ impl Default for ParseOptions {
             text_height: 550.0,
             margin_left: 134.0,
             margin_top: 88.0,
+            bibitem_labels: false,
         }
     }
 }
@@ -96,6 +100,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         in_float: None,
         line_count: source.lines().count() as u32,
         ops: 0,
+        bibitem_labels: options.bibitem_labels,
     };
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
@@ -177,6 +182,7 @@ struct Parser {
     in_float: Option<String>,
     line_count: u32,
     ops: usize,
+    bibitem_labels: bool,
 }
 
 impl Parser {
@@ -2673,13 +2679,21 @@ impl Parser {
                     if !key.is_empty() {
                         self.citations.push(key);
                     }
-                    current_label = optional.unwrap_or_else(|| {
+                    current_label = if self.bibitem_labels {
+                        optional.unwrap_or_else(|| {
+                            let n = entries.len() + 1;
+                            vec![Inline::Text {
+                                text: format!("[{n}]"),
+                                style: self.default_style,
+                            }]
+                        })
+                    } else {
                         let n = entries.len() + 1;
                         vec![Inline::Text {
                             text: format!("[{n}]"),
                             style: self.default_style,
                         }]
-                    });
+                    };
                 }
                 BlockStop::EndEnv(_) => {
                     if started {

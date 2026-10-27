@@ -537,9 +537,6 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                     let piece: String = chars[start..end].iter().collect();
                     let hb = self.shape_piece(&piece, style);
-                    if std::env::var("LRS_DEBUG_BREAKS").is_ok() {
-                        eprintln!("  hyp piece {:?} w={:.2}", piece, hb.width);
-                    }
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),

@@ -73,10 +73,11 @@ impl Engine {
             .parent()
             .unwrap_or_else(|| std::path::Path::new("."));
         let t = Instant::now();
-        let (expanded_source, mut input_diags) = lrs_tex::input::expand_inputs(source, base_dir);
         let job = std::path::Path::new(name)
             .file_stem()
             .and_then(|s| s.to_str());
+        let (expanded_source, mut input_diags) =
+            lrs_tex::input::expand_inputs_with_job(source, base_dir, job);
         let expanded_source =
             lrs_tex::bib::resolve_bibliographies_with_job(&expanded_source, base_dir, job);
         if std::env::var("LRS_DEBUG_BIB").is_ok() {
@@ -93,6 +94,12 @@ impl Engine {
         apply_addtolength(&mut layout_cfg, &expanded_source);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         let mut parse_options = parse_options_for(&class.0, &class.1);
+        let natbib = expanded_source.contains("natbib");
+        let natbib_numbers = natbib
+            && (expanded_source.contains("[numbers]")
+                || expanded_source.contains("numbers,")
+                || expanded_source.contains(",numbers"));
+        parse_options.bibitem_labels = natbib && !natbib_numbers;
         parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
         parse_options.margin_left = layout_cfg.margin_left;
@@ -506,6 +513,7 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
         text_height: th,
         margin_left: 134.27,
         margin_top: 125.27,
+        bibitem_labels: false,
     }
 }
 
@@ -546,6 +554,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         column_gap: gap,
         top_skip: 10.0,
         footskip: 30.0,
+        head_height: 12.0,
+        head_sep: 25.0,
         base_size: size,
         par_indent: if size >= 11.0 { size * 1.5 } else { 15.0 },
         par_skip: 0.0,
@@ -619,7 +629,19 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
             }
             "\\topmargin" => {
                 if let Some(v) = parse_dim(&value) {
-                    cfg.margin_top = 72.27 + v + 5.0;
+                    cfg.margin_top = 72.27 + v + cfg.head_height + cfg.head_sep;
+                }
+            }
+            "\\headheight" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.margin_top += v - cfg.head_height;
+                    cfg.head_height = v;
+                }
+            }
+            "\\headsep" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.margin_top += v - cfg.head_sep;
+                    cfg.head_sep = v;
                 }
             }
             "\\columnsep" => {
@@ -690,6 +712,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_geometry(cfg, &text);
         apply_setlength(cfg, &text);
         apply_length_assignments(cfg, &text);
+        apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
         if text.contains("\\twocolumn") {
             cfg.columns = 2;
@@ -787,6 +810,14 @@ fn apply_addtolength(cfg: &mut LayoutConfig, source: &str) {
                 "\\textheight" => cfg.text_height += v,
                 "\\oddsidemargin" | "\\evensidemargin" => cfg.margin_left += v,
                 "\\topmargin" => cfg.margin_top += v,
+                "\\headsep" => {
+                    cfg.margin_top += v;
+                    cfg.head_sep += v;
+                }
+                "\\headheight" => {
+                    cfg.margin_top += v;
+                    cfg.head_height += v;
+                }
                 "\\columnsep" => cfg.column_gap += v,
                 _ => {}
             }
@@ -837,7 +868,15 @@ fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
                     "\\paperwidth" => cfg.page_width = v,
                     "\\paperheight" => cfg.page_height = v,
                     "\\oddsidemargin" | "\\evensidemargin" => cfg.margin_left = 72.27 + v,
-                    "\\topmargin" => cfg.margin_top = 72.27 + v + 5.0,
+                    "\\topmargin" => cfg.margin_top = 72.27 + v + cfg.head_height + cfg.head_sep,
+                    "\\headheight" => {
+                        cfg.margin_top += v - cfg.head_height;
+                        cfg.head_height = v;
+                    }
+                    "\\headsep" => {
+                        cfg.margin_top += v - cfg.head_sep;
+                        cfg.head_sep = v;
+                    }
                     "\\columnsep" => cfg.column_gap = v,
                     "\\parindent" => cfg.par_indent = v,
                     "\\baselineskip" => cfg.baselineskip = v,
