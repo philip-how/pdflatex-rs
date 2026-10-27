@@ -21,6 +21,7 @@ pub fn lex(source: &str) -> (Vec<Token>, Diagnostics) {
         out: Vec::with_capacity(source.len() / 5),
         pending_space: false,
         diags: Diagnostics::new(),
+        interner: std::collections::HashMap::new(),
     };
     lx.run();
     (lx.out, lx.diags)
@@ -33,6 +34,7 @@ struct Lexer<'a> {
     out: Vec<Token>,
     pending_space: bool,
     diags: Diagnostics,
+    interner: std::collections::HashMap<String, Rc<str>>,
 }
 
 impl<'a> Lexer<'a> {
@@ -187,7 +189,17 @@ impl<'a> Lexer<'a> {
             return;
         }
         let line = self.line;
-        self.out.push(Token::control("par", line));
+        let name = self.intern("par");
+        self.out.push(Token::control_rc(name, line));
+    }
+
+    fn intern(&mut self, name: &str) -> Rc<str> {
+        if let Some(v) = self.interner.get(name) {
+            return v.clone();
+        }
+        let v: Rc<str> = Rc::from(name);
+        self.interner.insert(name.to_string(), v.clone());
+        v
     }
 
     fn lex_caret(&mut self) {
@@ -253,7 +265,8 @@ impl<'a> Lexer<'a> {
                     return;
                 }
             }
-            self.out.push(Token::control(name, line));
+            let interned = self.intern(name);
+            self.out.push(Token::control_rc(interned, line));
             if name == "begin" {
                 // Let the parser see the environment name normally.
             }
@@ -285,7 +298,8 @@ impl<'a> Lexer<'a> {
         } else {
             self.bump();
             let name = c.to_string();
-            self.out.push(Token::control(&name, line));
+            let interned = self.intern(&name);
+            self.out.push(Token::control_rc(interned, line));
         }
     }
 

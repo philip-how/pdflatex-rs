@@ -42,8 +42,8 @@ Mathematics is laid out with TeX's atom-spacing table, OpenType MATH constants,
 vertical delimiter variants and recursive script/fraction/radical rules.
 
 The page builder consumes vertical boxes, glue and penalties, chooses legal
-breakpoints, applies top-skip, and writes page numbers, footnotes and TOC
-entries.
+breakpoints, applies top-skip, and writes page numbers, footnotes, TOC entries
+and deferred top/bottom floats.
 
 ## Incrementality
 

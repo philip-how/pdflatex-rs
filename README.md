@@ -58,11 +58,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.4 ms | 99.5 ms | 29.3x |
-| 56 | 10.6 ms | 151.3 ms | 14.3x |
-| 139 | 26.3 ms | 266.6 ms | 10.1x |
+| 19 | 3.5 ms | 100.4 ms | 29.0x |
+| 56 | 10.5 ms | 151.5 ms | 14.5x |
+| 139 | 26.4 ms | 268.6 ms | 10.2x |
 
-Cold compilation is 36.2 ms / 95.8 ms / 234.8 ms for the same corpus, also
+Cold compilation is 37.7 ms / 99.5 ms / 243.0 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -87,7 +87,9 @@ The supported subset and the compatibility roadmap are documented in
 
 - PDF-format figures (as opposed to PNG/JPEG) currently render as labelled
   placeholders; vector PDF importing is future work.
-- Floats are placed in flow rather than migrating to the top/bottom of a page.
+- Explicit `[t]`/`[b]` floats are placed at the top/bottom of the next page;
+  default floats and `[H]` remain in flow. Complex multi-page float queues are
+  not yet implemented.
 - `\input`, included `.bbl` files and `\graphicspath` are supported; BibTeX
   itself is not executed.
 - Two-column layout, TikZ, and BibTeX/Biber execution are not implemented.

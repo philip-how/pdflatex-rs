@@ -100,6 +100,14 @@ pub(crate) enum VNode {
     Glue { height: Pt, stretch: Pt, shrink: Pt },
     Penalty { value: i32 },
     PageBreak,
+    Float(FloatBox),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct FloatBox {
+    vbox: VBox,
+    placement: char,
+    hash: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -678,8 +686,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         });
                     }
                 }
-                Block::Table(t) => self.layout_table(&mut out, t, width, x),
+                Block::Table(t) => {
+                    let float_start = out.len();
+                    self.layout_table(&mut out, t, width, x);
+                    if let Some(pl) = float_placement(&t.placement) {
+                        let nodes: Vec<VNode> = out.drain(float_start..).collect();
+                        out.push(VNode::Float(float_box(nodes, pl)));
+                    }
+                }
                 Block::Figure(f) => {
+                    let float_start = out.len();
                     out.push(VNode::Glue {
                         height: 8.0,
                         stretch: 1.0,
@@ -712,6 +728,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 1.0,
                         shrink: 2.0,
                     });
+                    if let Some(pl) = float_placement(&f.placement) {
+                        let nodes: Vec<VNode> = out.drain(float_start..).collect();
+                        out.push(VNode::Float(float_box(nodes, pl)));
+                    }
                 }
                 Block::Rule {
                     width: w,
@@ -1426,6 +1446,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut pages = Vec::new();
         let mut pos = 0usize;
         let mut page_no = 1u32;
+        let mut pending: Vec<FloatBox> = Vec::new();
         while pos < material.len() {
             // Skip leading glue, penalties and page breaks.
             while pos < material.len()
@@ -1439,8 +1460,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if pos >= material.len() {
                 break;
             }
+            let mut page_floats = std::mem::take(&mut pending);
+            let mut float_height: f64 = page_floats
+                .iter()
+                .map(|f| f.vbox.height + f.vbox.depth + 6.0)
+                .sum();
+            let initial_height = float_height;
+            let mut next_floats: Vec<FloatBox> = Vec::new();
             let mut i = pos;
-            let mut height = 0.0;
+            let mut height = float_height;
             let mut last_break: Option<(usize, bool)> = None;
             let mut footnotes: HashSet<usize> = HashSet::new();
             let mut footnote_height = 0.0;
@@ -1486,6 +1514,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         i += 1;
                         break;
                     }
+                    VNode::Float(f) => {
+                        if i == pos && height == initial_height {
+                            page_floats.push(f.clone());
+                            height += f.vbox.height + f.vbox.depth + 6.0;
+                        } else {
+                            next_floats.push(f.clone());
+                        }
+                        i += 1;
+                    }
                 }
             }
             let (mut end, forced) = if i >= material.len() {
@@ -1496,6 +1533,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 (i, false)
             };
             if end <= pos {
+                if !page_floats.is_empty() {
+                    let mut page = self.place_page(page_no, &[], &page_floats);
+                    page.hash = hash_nodes(&[], page_no) ^ hash_floats(&page_floats, page_no);
+                    pages.push(page);
+                    page_no += 1;
+                    pending = next_floats;
+                    continue;
+                }
                 end = (pos + 1).min(material.len());
             }
             // If we ended on a penalty/glue, the next page starts after it.
@@ -1511,7 +1556,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     "page {page_no}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
                 );
             }
-            let hash = hash_nodes(&material[pos..end], page_no);
+            let hash =
+                hash_nodes(&material[pos..end], page_no) ^ hash_floats(&page_floats, page_no);
             let page = if let Some(cached) = self.cache.page(hash) {
                 for item in cached.items.iter() {
                     if let Item::Anchor { key, .. } = item {
@@ -1520,7 +1566,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 (*cached).clone()
             } else {
-                let mut page = self.place_page(page_no, &material[pos..end]);
+                let mut page = self.place_page(page_no, &material[pos..end], &page_floats);
                 page.hash = hash;
                 let page = Rc::new(page);
                 self.cache.insert_page(hash, page.clone());
@@ -1528,10 +1574,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             };
             pages.push(page);
             page_no += 1;
+            pending = next_floats;
             pos = next;
         }
+        while !pending.is_empty() {
+            let floats = std::mem::take(&mut pending);
+            let mut page = self.place_page(page_no, &[], &floats);
+            page.hash = hash_nodes(&[], page_no) ^ hash_floats(&floats, page_no);
+            pages.push(page);
+            page_no += 1;
+        }
         if pages.is_empty() {
-            let mut page = self.place_page(1, &[]);
+            let mut page = self.place_page(1, &[], &[]);
             page.hash = hash_nodes(&[], 1);
             pages.push(page);
         }
@@ -1544,10 +1598,41 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         pages
     }
 
-    fn place_page(&mut self, number: u32, nodes: &[VNode]) -> Page {
+    fn place_page(&mut self, number: u32, nodes: &[VNode], floats: &[FloatBox]) -> Page {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
+        for f in floats.iter().filter(|f| f.placement == 't') {
+            let b = &f.vbox;
+            let baseline_from_top = cursor + b.height;
+            let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
+            let x = self.cfg.margin_left + b.x;
+            let mut shifted = match &b.items {
+                BoxItems::Owned(items) => items.clone(),
+                BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
+            };
+            for item in &mut shifted {
+                match item {
+                    Item::GlyphRun { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Anchor { x: ix, y: iy, key } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                        self.page_map.insert(key.clone(), number);
+                    }
+                }
+            }
+            items.extend(shifted);
+            cursor += b.height + b.depth + 6.0;
+            first_box = false;
+            let _ = f.placement;
+        }
         let mut footnote_ids: Vec<usize> = Vec::new();
         for node in nodes {
             if let VNode::Box(b) = node {
@@ -1595,7 +1680,44 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cursor += b.height + b.depth;
                 }
                 VNode::Glue { height, .. } => cursor += height,
-                VNode::Penalty { .. } | VNode::PageBreak => {}
+                VNode::Penalty { .. } | VNode::PageBreak | VNode::Float(_) => {}
+            }
+        }
+        let bottom_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 'b').collect();
+        if !bottom_floats.is_empty() {
+            let total: f64 = bottom_floats
+                .iter()
+                .map(|f| f.vbox.height + f.vbox.depth + 6.0)
+                .sum();
+            let mut from_top = self.cfg.text_height - total;
+            for f in bottom_floats {
+                let b = &f.vbox;
+                let baseline_from_top = from_top + b.height;
+                let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
+                let x = self.cfg.margin_left + b.x;
+                let mut shifted = match &b.items {
+                    BoxItems::Owned(items) => items.clone(),
+                    BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
+                };
+                for item in &mut shifted {
+                    match item {
+                        Item::GlyphRun { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy += baseline_y;
+                        }
+                        Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy += baseline_y;
+                        }
+                        Item::Anchor { x: ix, y: iy, key } => {
+                            *ix += x;
+                            *iy += baseline_y;
+                            self.page_map.insert(key.clone(), number);
+                        }
+                    }
+                }
+                items.extend(shifted);
+                from_top += b.height + b.depth + 6.0;
             }
         }
         if !footnote_ids.is_empty() {
@@ -1671,9 +1793,93 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 value.hash(&mut h);
             }
             VNode::PageBreak => 3u8.hash(&mut h),
+            VNode::Float(f) => {
+                4u8.hash(&mut h);
+                f.hash.hash(&mut h);
+            }
         }
     }
     h.finish()
+}
+
+fn hash_floats(floats: &[FloatBox], page_no: u32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    page_no.hash(&mut h);
+    for f in floats {
+        f.hash.hash(&mut h);
+        f.placement.hash(&mut h);
+    }
+    h.finish()
+}
+
+fn float_placement(spec: &str) -> Option<char> {
+    if spec.is_empty() || spec.contains('H') {
+        return None;
+    }
+    if spec.contains('t') {
+        Some('t')
+    } else if spec.contains('b') {
+        Some('b')
+    } else {
+        None
+    }
+}
+
+fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
+    let hash = hash_nodes(&nodes, 0);
+    let mut items = Vec::new();
+    let mut cursor = 0.0;
+    let mut width: f64 = 0.0;
+    let mut first_height: Option<f64> = None;
+    for node in &nodes {
+        match node {
+            VNode::Box(b) => {
+                let baseline = cursor + b.height;
+                first_height.get_or_insert(b.height);
+                let mut shifted = match &b.items {
+                    BoxItems::Owned(items) => items.clone(),
+                    BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
+                };
+                let x = b.x;
+                for item in &mut shifted {
+                    match item {
+                        Item::GlyphRun { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy -= baseline;
+                        }
+                        Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy -= baseline;
+                        }
+                        Item::Anchor { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy -= baseline;
+                        }
+                    }
+                }
+                items.extend(shifted);
+                width = width.max(b.x + b.width);
+                cursor += b.height + b.depth;
+            }
+            VNode::Glue { height, .. } => cursor += height,
+            _ => {}
+        }
+    }
+    let first_height = first_height.unwrap_or(0.0);
+    FloatBox {
+        vbox: VBox {
+            width,
+            height: first_height,
+            depth: (cursor - first_height).max(0.0),
+            x: 0.0,
+            items: BoxItems::Owned(items),
+            footnotes: Vec::new(),
+            content_hash: hash,
+        },
+        placement,
+        hash,
+    }
 }
 
 fn footer_height(notes: Pt) -> Pt {

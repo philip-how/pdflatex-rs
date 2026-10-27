@@ -282,6 +282,7 @@ pub struct TableBlock {
     pub rows: Vec<TableRow>,
     pub caption: Vec<Inline>,
     pub number: String,
+    pub placement: String,
     pub line: u32,
     pub header_rows: usize,
 }

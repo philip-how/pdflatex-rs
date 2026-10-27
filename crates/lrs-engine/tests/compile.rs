@@ -112,3 +112,22 @@ Café, naïve, Ελληνικά. \input{geometry-part}
     assert_eq!(result.stats.pages, 1);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn places_a_top_float_and_keeps_pages_valid() {
+    let mut engine = Engine::new();
+    let src = r#"\documentclass{article}
+\begin{document}
+Text before the figure.
+\begin{figure}[t]
+\centering
+\rule{100pt}{30pt}
+\caption{A rule.}
+\end{figure}
+Text after.
+\end{document}"#;
+    let result = engine.compile_source("float.tex", src);
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.stats.pages >= 1);
+    assert!(result.pdf.starts_with(b"%PDF-1.7"));
+}

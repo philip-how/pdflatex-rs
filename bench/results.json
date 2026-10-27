@@ -2,31 +2,31 @@
   {
     "sections": 8,
     "pages": 19,
-    "lrs_cold_ms": 36.23,
-    "pdflatex_cold_ms": 102.84,
-    "pdflatex_warm_ms": 99.47,
-    "lrs_incremental_ms": 3.4,
-    "lrs_incremental_p95_ms": 3.97,
-    "speedup": 29.3
+    "lrs_cold_ms": 37.73,
+    "pdflatex_cold_ms": 107.89,
+    "pdflatex_warm_ms": 100.39,
+    "lrs_incremental_ms": 3.46,
+    "lrs_incremental_p95_ms": 4.34,
+    "speedup": 29.0
   },
   {
     "sections": 24,
     "pages": 56,
-    "lrs_cold_ms": 95.78,
-    "pdflatex_cold_ms": 152.24,
-    "pdflatex_warm_ms": 151.27,
-    "lrs_incremental_ms": 10.58,
-    "lrs_incremental_p95_ms": 10.8,
-    "speedup": 14.3
+    "lrs_cold_ms": 99.49,
+    "pdflatex_cold_ms": 153.59,
+    "pdflatex_warm_ms": 151.52,
+    "lrs_incremental_ms": 10.47,
+    "lrs_incremental_p95_ms": 11.09,
+    "speedup": 14.5
   },
   {
     "sections": 60,
     "pages": 139,
-    "lrs_cold_ms": 234.8,
-    "pdflatex_cold_ms": 272.42,
-    "pdflatex_warm_ms": 266.57,
-    "lrs_incremental_ms": 26.33,
-    "lrs_incremental_p95_ms": 27.88,
-    "speedup": 10.1
+    "lrs_cold_ms": 243.02,
+    "pdflatex_cold_ms": 274.34,
+    "pdflatex_warm_ms": 268.62,
+    "lrs_incremental_ms": 26.37,
+    "lrs_incremental_p95_ms": 28.13,
+    "speedup": 10.2
   }
 ]

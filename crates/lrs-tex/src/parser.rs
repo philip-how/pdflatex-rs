@@ -1692,6 +1692,7 @@ impl Parser {
             if let Some(Block::Table(mut t)) = table {
                 t.caption = caption;
                 t.number = if starred { String::new() } else { number };
+                t.placement = placement;
                 Block::Table(t)
             } else {
                 // A table without a tabular still contributes its content, so
@@ -1769,6 +1770,7 @@ impl Parser {
                             rows,
                             caption: Vec::new(),
                             number: String::new(),
+                            placement: String::new(),
                             line,
                             header_rows,
                         });
@@ -1921,6 +1923,7 @@ impl Parser {
             rows,
             caption: Vec::new(),
             number: String::new(),
+            placement: String::new(),
             line,
             header_rows,
         })
