@@ -290,6 +290,42 @@ impl Expander {
                 self.new_if(line);
                 return Some(());
             }
+            "newtoggle" => {
+                if let Some(name) = self.read_name_group(line) {
+                    self.flags.insert(name, false);
+                }
+                return Some(());
+            }
+            "toggletrue" | "togglefalse" => {
+                if let Some(name) = self.read_name_group(line) {
+                    let value = name == "toggletrue";
+                    self.flags.insert(name, value);
+                }
+                return Some(());
+            }
+            "iftoggle" => {
+                let name = self.read_name_group(line);
+                let yes = self.read_required_raw_group(line);
+                let no = self.read_required_raw_group(line);
+                let value = name
+                    .as_ref()
+                    .and_then(|n| self.flags.get(n).copied())
+                    .unwrap_or(false);
+                let chosen = if value { yes } else { no }.unwrap_or_default();
+                self.frames.push(Frame {
+                    tokens: chosen,
+                    pos: 0,
+                });
+                return Some(());
+            }
+            "begingroup" => {
+                self.begin_scope();
+                return Some(());
+            }
+            "endgroup" => {
+                self.end_scope();
+                return Some(());
+            }
             "newcounter" | "newcount" => {
                 self.new_counter(line);
                 return Some(());

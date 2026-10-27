@@ -169,7 +169,7 @@ fn cited_keys(source: &str) -> Vec<String> {
 fn has_nocite_all(source: &str) -> bool {
     let mut i = 0;
     while let Some(pos) = source[i..].find("\\nocite") {
-        let mut j = i + pos + "\\nocite".len();
+        let j = i + pos + "\\nocite".len();
         if let Some(k) = next_non_space(source, j) {
             if let Some((body, _)) = read_braced(source, k) {
                 if body.trim() == "*" {

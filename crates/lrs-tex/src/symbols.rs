@@ -426,6 +426,7 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "lessapprox" => s('⪅', Rel),
         "gtrapprox" => s('⪆', Rel),
         "triangleq" => s('≜', Rel),
+        "coloneqq" | "coloneq" => s('≔', Rel),
         "therefore" => s('∴', Rel),
         "because" => s('∵', Rel),
         "leqslant" => s('⩽', Rel),

@@ -656,7 +656,7 @@ impl<'a> MathParser<'a> {
                 alphabet: MathAlphabet::Italic,
                 body: Box::new(self.parse_group_expr()),
             }),
-            "mathsf" => Some(MathNode::Styled {
+            "mathsf" | "mathsfit" => Some(MathNode::Styled {
                 alphabet: MathAlphabet::Sans,
                 body: Box::new(self.parse_group_expr()),
             }),

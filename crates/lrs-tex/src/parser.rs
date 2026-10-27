@@ -339,7 +339,7 @@ impl Parser {
                 });
                 true
             }
-            "pagebreak" | "nopagebreak" => true,
+            "pagebreak" | "nopagebreak" | "allowdisplaybreaks" => true,
             "vspace" | "vspace*" => {
                 let len = self.parse_length_arg(line);
                 blocks.push(Block::VSpace(len));
@@ -401,10 +401,6 @@ impl Parser {
                 let _ = self.ex.read_optional_group();
                 let _ = self.ex.read_group();
                 let _ = self.ex.read_group();
-                true
-            }
-            "allowdisplaybreaks" => {
-                let _ = self.ex.read_optional_group();
                 true
             }
             "input" | "include" => {
@@ -617,6 +613,19 @@ impl Parser {
             "titlepage" | "titlepage*" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
                 blocks.extend(inner);
+            }
+            "subfigure" | "subfigure*" | "wrapfigure" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Aligned {
+                    align: Align::Center,
+                    blocks: inner,
+                });
+            }
+            "algorithmic" | "algorithmic*" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Quote(inner));
             }
             "minipage" => {
                 let _pos = self.ex.read_optional_group();
@@ -985,7 +994,7 @@ impl Parser {
                 out.push(Inline::Text { text, style: s });
                 true
             }
-            "ref" | "eqref" | "pageref" | "autoref" | "cref" | "Cref" => {
+            "ref" | "eqref" | "pageref" | "autoref" | "cref" | "Cref" | "labelcref" => {
                 let key = self.read_group_string(line).unwrap_or_default();
                 let kind = if name == "eqref" {
                     RefKind::EqRef
@@ -1090,6 +1099,56 @@ impl Parser {
                 out.push(Inline::PageNumber);
                 true
             }
+            "allowdisplaybreaks" | "algrenewcommand" | "algorithmicindent" | "penalty" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_optional_group();
+                true
+            }
+            "hskip" => {
+                let len = self.parse_length_arg(line);
+                out.push(Inline::Space(len));
+                true
+            }
+            "makecell" => {
+                let _ = self.ex.read_optional_group();
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "parbox" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "rlap" | "llap" | "clap" => {
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "mathsfit" => {
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "DeclareMathAlphabet" => {
+                for _ in 0..5 {
+                    let _ = self.ex.read_group();
+                }
+                true
+            }
+            "SetMathAlphabet" => {
+                for _ in 0..6 {
+                    let _ = self.ex.read_group();
+                }
+                true
+            }
+            "captionof" => {
+                let _ = self.read_group_string(line);
+                self.caption_command(line);
+                true
+            }
             "natexlab" => {
                 let inner = self.parse_arg_inlines(*style);
                 extend_inlines(out, inner);
@@ -1148,7 +1207,7 @@ impl Parser {
                 let _ = self.ex.read_group();
                 true
             }
-            "aclfinalcopy" | "cvprfinalcopy" | "cvprfinalcopy*" => true,
+            "aclfinalcopy" | "cvprfinalcopy" | "cvprfinalcopy*" | "iclrfinalcopy" => true,
             "hspace" | "hspace*" => {
                 let len = self.parse_length_arg(line);
                 out.push(Inline::Space(len));
@@ -1178,6 +1237,85 @@ impl Parser {
                 true
             }
             "boldmath" | "unboldmath" => true,
+            "State" | "Statex" => {
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "EndFor" | "EndIf" | "EndWhile" | "EndProcedure" | "EndFunction" => {
+                let word = match name {
+                    "EndFor" => "end for",
+                    "EndIf" => "end if",
+                    "EndWhile" => "end while",
+                    "EndProcedure" => "end procedure",
+                    _ => "end function",
+                };
+                self.push_text(out, word, *style);
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "Else" => {
+                self.push_text(out, "else", *style);
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "For" | "While" | "If" | "ElsIf" | "Until" => {
+                let word = match name {
+                    "For" => "for",
+                    "While" => "while",
+                    "If" => "if",
+                    "ElsIf" => "else if",
+                    _ => "until",
+                };
+                self.push_text(out, word, *style);
+                self.push_text(out, " ", *style);
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                if name == "For" || name == "While" {
+                    self.push_text(out, " do", *style);
+                }
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "Repeat" | "Procedure" | "Function" => {
+                let word = match name {
+                    "Repeat" => "repeat",
+                    "Procedure" => "procedure",
+                    _ => "function",
+                };
+                self.push_text(out, word, *style);
+                if name != "Repeat" {
+                    self.push_text(out, " ", *style);
+                    let inner = self.parse_arg_inlines(*style);
+                    extend_inlines(out, inner);
+                }
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "Return" | "Require" | "Ensure" => {
+                let word = match name {
+                    "Return" => "return",
+                    "Require" => "Require:",
+                    _ => "Ensure:",
+                };
+                self.push_text(out, word, *style);
+                self.push_text(out, " ", *style);
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
             "hfill" | "dotfill" | "hrulefill" => {
                 out.push(Inline::HFill);
                 true

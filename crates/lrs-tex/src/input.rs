@@ -89,7 +89,8 @@ fn expand(
                     let mut missing_bib = Vec::new();
                     for file in files.split(',') {
                         let file = file.trim();
-                        let path = base.join(format!("{file}.bbl"));
+                        let stem = file.strip_suffix(".bib").unwrap_or(file);
+                        let path = base.join(format!("{stem}.bbl"));
                         if path.is_file() {
                             if let Ok(text) = std::fs::read_to_string(&path) {
                                 let text = clean_bbl(&text);
@@ -106,7 +107,7 @@ fn expand(
                                 continue;
                             }
                         }
-                        let bib = base.join(format!("{file}.bib"));
+                        let bib = base.join(format!("{stem}.bib"));
                         if bib.is_file() {
                             missing_bib.push(file);
                         } else {
