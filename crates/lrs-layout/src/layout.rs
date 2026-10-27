@@ -815,6 +815,49 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         });
                     }
                 }
+                Block::Subfigure { blocks: inner, .. } => {
+                    let mut child = self.layout_blocks(inner, width, x, Align::Center);
+                    out.append(&mut child);
+                }
+                Block::Row {
+                    blocks: children, ..
+                } => {
+                    let count = children.len().max(1);
+                    let gap = 6.0;
+                    let child_width =
+                        ((width - gap * (count.saturating_sub(1) as f64)) / count as f64).max(24.0);
+                    let mut boxes: Vec<VBox> = Vec::new();
+                    for child in children {
+                        let nodes = self.layout_blocks(
+                            std::slice::from_ref(child),
+                            child_width,
+                            0.0,
+                            Align::Center,
+                        );
+                        boxes.push(float_box(nodes, 'h').vbox);
+                    }
+                    let height = boxes.iter().map(|b| b.height).fold(0.0, f64::max);
+                    let depth = boxes.iter().map(|b| b.depth).fold(0.0, f64::max);
+                    let mut items = Vec::new();
+                    let mut xoff = 0.0;
+                    for b in &boxes {
+                        let mut shifted = match &b.items {
+                            BoxItems::Owned(items) => items.clone(),
+                            BoxItems::ParagraphLine(layout, line) => {
+                                layout.lines[*line].hb.items.clone()
+                            }
+                        };
+                        let dx = xoff + (child_width - b.width).max(0.0) / 2.0;
+                        let dy = height - b.height;
+                        crate::display::shift_items(&mut shifted, dx, dy);
+                        items.extend(shifted);
+                        xoff += child_width + gap;
+                    }
+                    let mut vb = VBox::plain(width, height, depth, items);
+                    vb.x = x;
+                    vb.content_hash = lrs_tex::hash(&(count, width.to_bits(), height.to_bits()));
+                    out.push(VNode::Box(vb));
+                }
                 Block::Table(t) => {
                     let wide = t.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
@@ -1379,9 +1422,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             cell_layouts.push(row_layouts);
         }
-        let total_natural: f64 = natural.iter().map(|w| w + 2.0 * pad).sum();
-        let scale = if total_natural > width && total_natural > 0.0 {
-            width / total_natural
+        let mut fixed_total = 0.0;
+        let mut auto_natural = 0.0;
+        for (i, c) in table.columns.iter().enumerate() {
+            match &c.width {
+                Some(Length::Pt(v)) => fixed_total += *v + 2.0 * pad,
+                Some(Length::Em(v)) => fixed_total += *v * self.cfg.base_size + 2.0 * pad,
+                _ => auto_natural += natural.get(i).copied().unwrap_or(0.0) + 2.0 * pad,
+            }
+        }
+        let available = (width - fixed_total).max(24.0);
+        let scale = if auto_natural > available && auto_natural > 0.0 {
+            available / auto_natural
         } else {
             1.0
         };
@@ -2989,6 +3041,8 @@ fn block_name(b: &Block) -> &'static str {
         Block::IncludePdf { .. } => "included PDF",
         Block::SetColumns { .. } => "columns",
         Block::Picture { .. } => "picture",
+        Block::Subfigure { .. } => "subfigure",
+        Block::Row { .. } => "row",
     }
 }
 

@@ -379,6 +379,15 @@ pub enum Block {
         items: Vec<PictureItem>,
         line: u32,
     },
+    /// A subfigure/minipage box; consecutive boxes are arranged in a row.
+    Subfigure {
+        blocks: Vec<Block>,
+        line: u32,
+    },
+    Row {
+        blocks: Vec<Block>,
+        line: u32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

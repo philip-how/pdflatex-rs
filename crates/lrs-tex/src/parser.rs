@@ -124,6 +124,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
     blocks = merge_float_paragraphs(blocks);
+    blocks = group_subfigures(blocks);
     assign_ids(&mut blocks);
     let doc = Document {
         blocks,
@@ -737,7 +738,16 @@ impl Parser {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
                 blocks.extend(inner);
             }
-            "subfigure" | "subfigure*" | "wrapfigure" => {
+            "subfigure" | "subfigure*" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Subfigure {
+                    blocks: inner,
+                    line,
+                });
+            }
+            "wrapfigure" => {
                 let _ = self.ex.read_optional_group();
                 let _ = self.ex.read_group();
                 let (inner, _) = self.parse_blocks(Term::Env(name));
@@ -2850,6 +2860,79 @@ impl Parser {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Group consecutive subfigure boxes so the layout can place them side by
+/// side instead of stacking them vertically.
+fn group_subfigures(blocks: Vec<Block>) -> Vec<Block> {
+    fn recurse(block: Block) -> Block {
+        match block {
+            Block::Figure(mut f) => {
+                f.content = group_subfigures(f.content);
+                Block::Figure(f)
+            }
+            Block::Table(mut t) => {
+                for row in &mut t.rows {
+                    for cell in &mut row.cells {
+                        cell.blocks = group_subfigures(std::mem::take(&mut cell.blocks));
+                    }
+                }
+                Block::Table(t)
+            }
+            Block::List(mut l) => {
+                for item in &mut l.items {
+                    item.blocks = group_subfigures(std::mem::take(&mut item.blocks));
+                }
+                Block::List(l)
+            }
+            Block::Quote(v) => Block::Quote(group_subfigures(v)),
+            Block::Abstract(v) => Block::Abstract(group_subfigures(v)),
+            Block::Aligned { align, blocks } => Block::Aligned {
+                align,
+                blocks: group_subfigures(blocks),
+            },
+            Block::Theorem(mut t) => {
+                t.body = group_subfigures(t.body);
+                Block::Theorem(t)
+            }
+            other => other,
+        }
+    }
+    let mut out: Vec<Block> = Vec::new();
+    let mut row: Vec<Block> = Vec::new();
+    let mut line = 0u32;
+    for block in blocks.into_iter().map(recurse) {
+        match block {
+            Block::Subfigure { blocks, line: l } => {
+                if row.is_empty() {
+                    line = l;
+                }
+                row.push(Block::Subfigure { blocks, line: l });
+            }
+            other => {
+                if !row.is_empty() {
+                    let grouped = std::mem::take(&mut row);
+                    if grouped.len() > 1 {
+                        out.push(Block::Row {
+                            blocks: grouped,
+                            line,
+                        });
+                    } else {
+                        out.extend(grouped);
+                    }
+                }
+                out.push(other);
+            }
+        }
+    }
+    if !row.is_empty() {
+        if row.len() > 1 {
+            out.push(Block::Row { blocks: row, line });
+        } else {
+            out.extend(row);
+        }
+    }
+    out
+}
 
 /// LaTeX floats do not interrupt the surrounding paragraph, so paragraphs
 /// separated only by figure/table blocks are merged and the floats are moved

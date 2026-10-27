@@ -90,6 +90,14 @@ fn main() {
                     items,
                     ..
                 } => println!("{pad}Picture({width:?},{height:?},{} items)", items.len()),
+                Block::Subfigure { blocks, .. } => {
+                    println!("{pad}Subfigure");
+                    dump(blocks, indent + 2);
+                }
+                Block::Row { blocks, .. } => {
+                    println!("{pad}Row");
+                    dump(blocks, indent + 2);
+                }
             }
         }
     }
