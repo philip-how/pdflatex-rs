@@ -847,6 +847,7 @@ fn write_images(
                 width,
                 height,
                 components,
+                ..
             } => {
                 let cs = match components {
                     1 => "/DeviceGray",
@@ -863,6 +864,7 @@ fn write_images(
                 alpha,
                 width,
                 height,
+                ..
             } => {
                 if !cache.images.contains_key(id) {
                     if cache.images.len() > 128 {

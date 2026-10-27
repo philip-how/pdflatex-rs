@@ -23,12 +23,16 @@ pub enum ImageData {
         width: u32,
         height: u32,
         components: u8,
+        /// Pixels per inch from the file header (72 when unknown).
+        dpi: f64,
     },
     Raster {
         rgb: Arc<[u8]>,
         alpha: Option<Arc<[u8]>>,
         width: u32,
         height: u32,
+        /// Pixels per inch from the file header (72 when unknown).
+        dpi: f64,
     },
     /// A vector PDF page, embedded as a Form XObject by the PDF writer.
     Pdf {
@@ -63,10 +67,17 @@ impl ImageData {
         {
             return (*width, *height);
         }
-        let (w, h) = self.size();
-        // Treat pixel dimensions as 72 dpi when the file has no useful
-        // resolution metadata.  LaTeX documents normally specify a width.
-        (w as f64, h as f64)
+        let (w, h, dpi) = match self {
+            ImageData::Jpeg {
+                width, height, dpi, ..
+            }
+            | ImageData::Raster {
+                width, height, dpi, ..
+            } => (*width, *height, *dpi),
+            _ => return (0.0, 0.0),
+        };
+        let dpi = if dpi > 1.0 { dpi } else { 72.0 };
+        (w as f64 * 72.0 / dpi, h as f64 * 72.0 / dpi)
     }
 }
 
@@ -492,6 +503,7 @@ fn decode_png(bytes: &[u8], trim: [i32; 4]) -> Option<ImageData> {
         alpha: alpha.map(Arc::from),
         width: w,
         height: h,
+        dpi: png_dpi(bytes),
     })
 }
 
@@ -551,6 +563,7 @@ fn decode_jpeg(bytes: &[u8], trim: [i32; 4]) -> Option<ImageData> {
             width: info.width as u32,
             height: info.height as u32,
             components,
+            dpi: jpeg_dpi(bytes),
         });
     }
     if components == 4 {
@@ -577,7 +590,63 @@ fn decode_jpeg(bytes: &[u8], trim: [i32; 4]) -> Option<ImageData> {
         alpha: alpha.map(Arc::from),
         width: w,
         height: h,
+        dpi: jpeg_dpi(bytes),
     })
+}
+
+fn png_dpi(bytes: &[u8]) -> f64 {
+    let mut i = 8usize;
+    while i + 12 <= bytes.len() {
+        let len = u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]) as usize;
+        let kind = &bytes[i + 4..i + 8];
+        if kind == b"pHYs" && i + 8 + 9 <= bytes.len() {
+            let x = u32::from_be_bytes([bytes[i + 8], bytes[i + 9], bytes[i + 10], bytes[i + 11]])
+                as f64;
+            let unit = bytes[i + 16];
+            if unit == 1 && x > 0.0 {
+                return x * 0.0254;
+            }
+        }
+        if kind == b"IDAT" || kind == b"IEND" {
+            break;
+        }
+        i += 12 + len;
+    }
+    72.0
+}
+
+fn jpeg_dpi(bytes: &[u8]) -> f64 {
+    if bytes.len() < 18 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return 72.0;
+    }
+    let mut i = 2usize;
+    while i + 4 <= bytes.len() {
+        if bytes[i] != 0xFF {
+            break;
+        }
+        let marker = bytes[i + 1];
+        if marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            i += 2;
+            continue;
+        }
+        let len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
+        if marker == 0xE0 && i + 4 + 12 <= bytes.len() && &bytes[i + 4..i + 9] == b"JFIF\0" {
+            let units = bytes[i + 11];
+            let x = u16::from_be_bytes([bytes[i + 12], bytes[i + 13]]) as f64;
+            if x > 0.0 {
+                return match units {
+                    1 => x,
+                    2 => x * 2.54,
+                    _ => 72.0,
+                };
+            }
+        }
+        if marker == 0xDA {
+            break;
+        }
+        i += 2 + len;
+    }
+    72.0
 }
 
 pub fn collect_document_images(doc: &Document) -> Vec<ImageKey> {

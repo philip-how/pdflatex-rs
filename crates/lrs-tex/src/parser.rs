@@ -601,9 +601,15 @@ impl Parser {
                 let (inner, _) = self.parse_blocks(Term::Env("document".into()));
                 blocks.extend(inner);
             }
-            "itemize" => blocks.push(self.parse_list(ListKind::Itemize, &name, line)),
-            "enumerate" => blocks.push(self.parse_list(ListKind::Enumerate, &name, line)),
-            "description" => blocks.push(self.parse_list(ListKind::Description, &name, line)),
+            "itemize" | "enumerate" | "description" => {
+                let _ = self.ex.read_optional_group();
+                let kind = match name.as_str() {
+                    "itemize" => ListKind::Itemize,
+                    "enumerate" => ListKind::Enumerate,
+                    _ => ListKind::Description,
+                };
+                blocks.push(self.parse_list(kind, &name, line));
+            }
             "center" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
                 blocks.push(Block::Aligned {
@@ -815,7 +821,7 @@ impl Parser {
                     if next.as_ref().is_some_and(|t| t.is_char('$')) {
                         // $$ ... $$ inside a paragraph becomes a display-like
                         // inline equation; collect it as one box.
-                        let tokens = self.collect_until_dollar(tok.line);
+                        let tokens = self.collect_until_display_dollar(tok.line);
                         let expr = math::parse_expr(&tokens, true, &mut self.diags);
                         out.push(Inline::Math(expr));
                     } else {
@@ -2019,6 +2025,29 @@ impl Parser {
         } else {
             None
         }
+    }
+
+    fn collect_until_display_dollar(&mut self, line: u32) -> Vec<Token> {
+        let mut tokens = Vec::new();
+        loop {
+            let Some(t) = self.ex.next() else {
+                self.warn(line, "unterminated $$...$$ mathematics");
+                break;
+            };
+            if t.is_char('$') {
+                let Some(next) = self.ex.next() else {
+                    break;
+                };
+                if next.is_char('$') {
+                    break;
+                }
+                tokens.push(t);
+                self.ex.unread(next);
+            } else {
+                tokens.push(t);
+            }
+        }
+        tokens
     }
 
     fn collect_until_dollar(&mut self, line: u32) -> Vec<Token> {

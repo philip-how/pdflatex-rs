@@ -89,6 +89,9 @@ impl Engine {
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         apply_geometry(&mut layout_cfg, &expanded_source);
         apply_setlength(&mut layout_cfg, &expanded_source);
+        apply_length_assignments(&mut layout_cfg, &expanded_source);
+        apply_addtolength(&mut layout_cfg, &expanded_source);
+        apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
@@ -429,6 +432,29 @@ fn plain_text(inlines: &[Inline]) -> String {
 }
 
 fn scan_class(source: &str) -> (String, Vec<String>) {
+    if let Some(pos) = source.find("\\documentstyle") {
+        let after = &source[pos + "\\documentstyle".len()..];
+        let mut r = after;
+        let mut options = Vec::new();
+        if let Some(open) = r.find('[') {
+            if let Some(end) = r[open..].find(']') {
+                options = r[open + 1..open + end]
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                r = &r[open + end + 1..];
+            }
+        }
+        if let Some(open) = r.find('{') {
+            if let Some(end) = r[open..].find('}') {
+                let style = r[open + 1..open + end].trim().to_string();
+                if !style.is_empty() {
+                    return (style, options);
+                }
+            }
+        }
+    }
     let mut name = "article".to_string();
     let mut options = Vec::new();
     let Some(pos) = source.find("\\documentclass") else {
@@ -499,20 +525,24 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         (597.50787, 845.04684)
     };
     let twocolumn = options.iter().any(|o| o == "twocolumn");
+    let elsarticle = _class == "elsarticle";
     // article's twocolumn option uses a wider text block and a 10pt gutter.
-    let (tw, ml, gap) = if twocolumn {
-        (469.75, 72.27, 10.0)
+    let (tw, ml, gap, th, top) = if elsarticle {
+        // Elsevier's A4 two-column layout.
+        (468.0, 64.7, 24.5, 636.0, 106.0)
+    } else if twocolumn {
+        (469.75, 72.27, 10.0, th, 125.27)
     } else {
-        (tw, 134.27, 18.0)
+        (tw, 134.27, 18.0, th, 125.27)
     };
     LayoutConfig {
         page_width: pw,
         page_height: ph,
         margin_left: ml,
-        margin_top: 125.27,
+        margin_top: top,
         text_width: tw,
         text_height: th,
-        columns: if twocolumn { 2 } else { 1 },
+        columns: if twocolumn || elsarticle { 2 } else { 1 },
         column_gap: gap,
         top_skip: 10.0,
         footskip: 30.0,
@@ -530,9 +560,27 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
     let mut rest = source;
     while let Some(pos) = rest.find("\\setlength") {
         rest = &rest[pos + "\\setlength".len()..];
-        let Some(open) = rest.find('{') else { break };
-        let (name, after_name) = balanced_group(rest, open);
-        let rest_name = &rest[after_name..];
+        let leading = rest.len() - rest.trim_start().len();
+        rest = &rest[leading..];
+        let (name, consumed) = if rest.starts_with('{') {
+            let (name, after) = balanced_group(rest, 0);
+            (name, after)
+        } else if rest.starts_with('\\') {
+            let mut end = 1usize;
+            for (i, c) in rest.char_indices().skip(1) {
+                if c.is_ascii_alphabetic() || c == '@' {
+                    end = i + c.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            (rest[..end].to_string(), end)
+        } else {
+            break;
+        };
+        let rest_name = &rest[consumed..];
+        let skip = rest_name.len() - rest_name.trim_start().len();
+        let rest_name = &rest_name[skip..];
         let Some(value_open) = rest_name.find('{') else {
             rest = rest_name;
             continue;
@@ -554,10 +602,258 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
                     cfg.par_indent = v;
                 }
             }
+            "\\paperwidth" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.page_width = v;
+                }
+            }
+            "\\paperheight" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.page_height = v;
+                }
+            }
+            "\\oddsidemargin" | "\\evensidemargin" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.margin_left = 72.27 + v;
+                }
+            }
+            "\\topmargin" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.margin_top = 72.27 + v + 5.0;
+                }
+            }
+            "\\columnsep" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.column_gap = v;
+                }
+            }
             _ => {}
         }
         rest = &rest_name[after_value..];
     }
+}
+
+/// Scan local `.sty` files loaded by the document (recursively) and apply
+/// their page geometry and length settings.  This is what makes document
+/// classes such as `nips_2017` or `acl` lay out at their intended measure.
+fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: usize) {
+    if depth > 6 {
+        return;
+    }
+    let mut rest = source;
+    let mut packages = Vec::new();
+    for command in ["\\usepackage", "\\RequirePackage"] {
+        let mut r = rest;
+        while let Some(pos) = r.find(command) {
+            r = &r[pos + command.len()..];
+            let mut options = String::new();
+            let mut after = r;
+            if let Some(open) = after.find('[') {
+                if let Some(end) = after[open..].find(']') {
+                    if after[..open].trim().is_empty() {
+                        options = after[open + 1..open + end].to_string();
+                        after = &after[open + end + 1..];
+                    }
+                }
+            }
+            let Some(open) = after.find('{') else { break };
+            if !after[..open].trim().is_empty() {
+                continue;
+            }
+            let (body, next) = balanced_group(after, open);
+            for name in body.split(',') {
+                let name = name.trim();
+                if name.is_empty() {
+                    continue;
+                }
+                packages.push((name.to_string(), options.clone()));
+            }
+            r = &after[next..];
+        }
+    }
+    for (name, options) in packages {
+        if name == "geometry" {
+            apply_geometry_options(cfg, &options);
+            continue;
+        }
+        let path = base.join(format!("{name}.sty"));
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if std::env::var("LRS_DEBUG_GEOM").is_ok() {
+            eprintln!(
+                "style {name}: len {} newgeom={}",
+                text.len(),
+                text.contains("\\newgeometry")
+            );
+        }
+        apply_geometry(cfg, &text);
+        apply_setlength(cfg, &text);
+        apply_length_assignments(cfg, &text);
+        apply_font_sizes(cfg, &text);
+        if text.contains("\\twocolumn") {
+            cfg.columns = 2;
+        }
+        apply_local_styles(cfg, &text, base, depth + 1);
+    }
+}
+
+fn latex_font_size(name: &str) -> Option<f64> {
+    Some(match name {
+        "\\@vpt" => 5.0,
+        "\\@vipt" => 6.0,
+        "\\@viipt" => 7.0,
+        "\\@viiipt" => 8.0,
+        "\\@ixpt" => 9.0,
+        "\\@xpt" => 10.0,
+        "\\@xipt" => 10.95,
+        "\\@xiipt" => 12.0,
+        "\\@xivpt" => 14.4,
+        "\\@xviipt" => 17.28,
+        "\\@xxpt" => 20.74,
+        "\\@xxvpt" => 24.88,
+        _ => return None,
+    })
+}
+
+/// Honour `\\@setfontsize\\normalsize\\@xpt\\@xipt` style overrides in
+/// local class/style files.
+fn apply_font_sizes(cfg: &mut LayoutConfig, source: &str) {
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\@setfontsize\\normalsize") {
+        rest = &rest[pos + "\\@setfontsize\\normalsize".len()..];
+        let mut names = Vec::new();
+        let mut r = rest;
+        for _ in 0..2 {
+            let Some(p) = r.find('\\') else { break };
+            r = &r[p..];
+            let mut end = 1usize;
+            for (i, c) in r.char_indices().skip(1) {
+                if c.is_ascii_alphanumeric() || c == '@' {
+                    end = i + c.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            names.push(r[..end].to_string());
+            r = &r[end..];
+        }
+        if let Some(size) = names.first().and_then(|n| latex_font_size(n)) {
+            cfg.base_size = size;
+        }
+        if let Some(skip) = names.get(1).and_then(|n| latex_font_size(n)) {
+            cfg.baselineskip = skip;
+        }
+        if std::env::var("LRS_DEBUG_GEOM").is_ok() {
+            eprintln!(
+                "font sizes {:?} -> base {} skip {}",
+                names, cfg.base_size, cfg.baselineskip
+            );
+        }
+        rest = r;
+    }
+}
+
+fn apply_addtolength(cfg: &mut LayoutConfig, source: &str) {
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\addtolength") {
+        rest = &rest[pos + "\\addtolength".len()..];
+        let leading = rest.len() - rest.trim_start().len();
+        rest = &rest[leading..];
+        let (name, consumed) = if rest.starts_with('{') {
+            let (name, after) = balanced_group(rest, 0);
+            (name, after)
+        } else if rest.starts_with('\\') {
+            let mut end = 1usize;
+            for (i, c) in rest.char_indices().skip(1) {
+                if c.is_ascii_alphabetic() || c == '@' {
+                    end = i + c.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            (rest[..end].to_string(), end)
+        } else {
+            break;
+        };
+        let tail = &rest[consumed..];
+        let skip = tail.len() - tail.trim_start().len();
+        let tail = &tail[skip..];
+        let Some(open) = tail.find('{') else { break };
+        let (value, after) = balanced_group(tail, open);
+        if let Some(v) = parse_assignment_dim(&value) {
+            match name.trim() {
+                "\\textwidth" => cfg.text_width += v,
+                "\\textheight" => cfg.text_height += v,
+                "\\oddsidemargin" | "\\evensidemargin" => cfg.margin_left += v,
+                "\\topmargin" => cfg.margin_top += v,
+                "\\columnsep" => cfg.column_gap += v,
+                _ => {}
+            }
+        }
+        rest = &tail[after..];
+    }
+}
+
+fn parse_assignment_dim(raw: &str) -> Option<f64> {
+    let value = raw.trim().trim_end_matches(['%', '\\']).trim();
+    let value = value.replace("true ", "");
+    parse_dim(value.trim())
+}
+
+fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
+    let keys = [
+        "\\textwidth",
+        "\\textheight",
+        "\\paperwidth",
+        "\\paperheight",
+        "\\oddsidemargin",
+        "\\evensidemargin",
+        "\\topmargin",
+        "\\columnsep",
+        "\\parindent",
+        "\\baselineskip",
+    ];
+    for key in keys {
+        let mut rest = source;
+        while let Some(pos) = rest.find(key) {
+            let after = &rest[pos + key.len()..];
+            if after.starts_with("true") {
+                rest = after;
+                continue;
+            }
+            let mut r = after.trim_start();
+            if let Some(stripped) = r.strip_prefix('=') {
+                r = stripped.trim_start();
+            }
+            let end = r
+                .find(|c: char| c == '\n' || c == '%' || c == '}' || c == '\\' || c == ';')
+                .unwrap_or(r.len());
+            let candidate = r[..end].trim();
+            if let Some(v) = parse_assignment_dim(candidate) {
+                match key {
+                    "\\textwidth" => cfg.text_width = v,
+                    "\\textheight" => cfg.text_height = v,
+                    "\\paperwidth" => cfg.page_width = v,
+                    "\\paperheight" => cfg.page_height = v,
+                    "\\oddsidemargin" | "\\evensidemargin" => cfg.margin_left = 72.27 + v,
+                    "\\topmargin" => cfg.margin_top = 72.27 + v + 5.0,
+                    "\\columnsep" => cfg.column_gap = v,
+                    "\\parindent" => cfg.par_indent = v,
+                    "\\baselineskip" => cfg.baselineskip = v,
+                    _ => {}
+                }
+                rest = &after[end..];
+            } else {
+                rest = after;
+            }
+        }
+    }
+}
+
+fn apply_geometry_options(cfg: &mut LayoutConfig, options: &str) {
+    let synthetic = format!("\\geometry{{{options}}}");
+    apply_geometry(cfg, &synthetic);
 }
 
 fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
@@ -565,6 +861,14 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
     let mut rest = source;
     while let Some(pos) = rest.find("\\geometry") {
         rest = &rest[pos + 9..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        opts.push(body);
+        rest = &rest[next..];
+    }
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\newgeometry") {
+        rest = &rest[pos + 12..];
         let Some(open) = rest.find('{') else { break };
         let (body, next) = balanced_group(rest, open);
         opts.push(body);
@@ -597,6 +901,9 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
     let mut scale = 1.0f64;
     let mut margin = None;
     let mut bottom = None;
+    let mut left_set = false;
+    let mut right_set = false;
+    let mut text_w_set = false;
     for opt in opts.iter().flat_map(|o| o.split(',')) {
         let mut kv = opt.splitn(2, '=');
         let key = kv.next().unwrap_or("").trim();
@@ -614,6 +921,7 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
             "left" | "lmargin" => {
                 if let Some(v) = parse_dim(val) {
                     left = v;
+                    left_set = true;
                 }
             }
             "top" | "tmargin" => {
@@ -625,11 +933,13 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
             "right" | "rmargin" => {
                 if let Some(v) = parse_dim(val) {
                     text_w = paper_w - left - v;
+                    right_set = true;
                 }
             }
             "textwidth" => {
                 if let Some(v) = parse_dim(val) {
                     text_w = v;
+                    text_w_set = true;
                 }
             }
             "textheight" => {
@@ -652,10 +962,18 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
         text_w = paper_w - 2.0 * m;
         text_h = paper_h - 2.0 * m;
     }
+    if !left_set && !right_set && margin.is_none() && text_w_set {
+        left = (paper_w - text_w) / 2.0;
+    }
     if let Some(b) = bottom {
         if margin.is_none() {
             text_h = paper_h - top - b;
         }
+    }
+    if std::env::var("LRS_DEBUG_GEOM").is_ok() {
+        eprintln!(
+            "geometry: paper={paper_w}x{paper_h} left={left} top={top} text={text_w}x{text_h}"
+        );
     }
     if scale != 1.0 {
         text_w *= scale;
