@@ -689,14 +689,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 Block::Table(t) => {
                     let float_start = out.len();
                     self.layout_table(&mut out, t, width, x);
+                    let nodes: Vec<VNode> = out.drain(float_start..).collect();
                     if let Some(pl) = float_placement(&t.placement) {
-                        let nodes: Vec<VNode> = out.drain(float_start..).collect();
                         out.push(VNode::Float(float_box(nodes, pl)));
+                    } else {
+                        let mut group = float_box(nodes.clone(), 'h').vbox;
+                        let total = group.height + group.depth;
+                        let limit = self.cfg.text_height * 0.98;
+                        if total > limit {
+                            let factor = limit / total;
+                            if factor >= 0.55 {
+                                scale_vbox(&mut group, factor);
+                                center_vbox(&mut group, width);
+                                out.push(VNode::Box(group));
+                            } else {
+                                out.extend(nodes);
+                            }
+                        } else {
+                            out.push(VNode::Box(group));
+                        }
                     }
                 }
                 Block::Figure(f) => {
-                    let float_start = out.len();
-                    out.push(VNode::Glue {
+                    let mut nodes = Vec::new();
+                    nodes.push(VNode::Glue {
                         height: 8.0,
                         stretch: 1.0,
                         shrink: 1.0,
@@ -704,7 +720,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     for b in &f.content {
                         let inner =
                             self.layout_blocks(std::slice::from_ref(b), width, x, Align::Center);
-                        out.extend(inner);
+                        nodes.extend(inner);
                     }
                     if !f.caption.is_empty() {
                         let mut style = TextStyle::default().with_size(self.cfg.base_size);
@@ -721,16 +737,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
                         let hb = self.par.layout(&cap, &cfg);
-                        self.push_paragraph(&mut out, Rc::new(hb), x + 15.0);
+                        self.push_paragraph(&mut nodes, Rc::new(hb), x + 15.0);
                     }
-                    out.push(VNode::Glue {
+                    nodes.push(VNode::Glue {
                         height: 8.0,
                         stretch: 1.0,
                         shrink: 2.0,
                     });
                     if let Some(pl) = float_placement(&f.placement) {
-                        let nodes: Vec<VNode> = out.drain(float_start..).collect();
                         out.push(VNode::Float(float_box(nodes, pl)));
+                    } else {
+                        // Keep the artwork and its caption on one page.  If the
+                        // combined block is taller than the text area, scale it
+                        // down just enough to fit rather than splitting the
+                        // caption across pages.
+                        let mut group = float_box(nodes.clone(), 'h').vbox;
+                        let total = group.height + group.depth;
+                        let limit = self.cfg.text_height * 0.98;
+                        if total > limit {
+                            let factor = limit / total;
+                            if factor >= 0.55 {
+                                scale_vbox(&mut group, factor);
+                                center_vbox(&mut group, width);
+                                out.push(VNode::Box(group));
+                            } else {
+                                out.extend(nodes);
+                            }
+                        } else {
+                            out.push(VNode::Box(group));
+                        }
                     }
                 }
                 Block::Rule {
@@ -1525,12 +1560,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
             }
-            let (mut end, forced) = if i >= material.len() {
-                (i, false)
+            let (mut end, forced, mut advance) = if i >= material.len() {
+                (i, false, false)
             } else if let Some((bp, force)) = last_break {
-                if bp >= pos { (bp, force) } else { (i, false) }
+                if bp >= pos {
+                    (bp, force, true)
+                } else {
+                    (i, false, false)
+                }
             } else {
-                (i, false)
+                (i, false, false)
             };
             if end <= pos {
                 if !page_floats.is_empty() {
@@ -1541,20 +1580,44 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     pending = next_floats;
                     continue;
                 }
+                // A single oversized box occupies this page; move past it.
                 end = (pos + 1).min(material.len());
+                advance = true;
             }
-            // If we ended on a penalty/glue, the next page starts after it.
-            let mut next = end;
-            if !forced && end < material.len() {
-                next = end + 1;
-            }
-            if forced && end < material.len() {
-                next = end + 1;
-            }
+            // Skip a trailing glue/penalty/page-break node.  When the page
+            // ended because the next box did not fit, that box must start the
+            // following page and must not be skipped.
+            let next = if advance && end < material.len() {
+                end + 1
+            } else {
+                end
+            };
             if std::env::var("LRS_DEBUG_PAGES").is_ok() {
                 eprintln!(
                     "page {page_no}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
                 );
+                if std::env::var("LRS_DEBUG_NODES").is_ok() {
+                    for (idx, node) in material[pos..end].iter().enumerate() {
+                        let desc = match node {
+                            VNode::Box(b) => format!(
+                                "box h={:.1} d={:.1} items={}",
+                                b.height,
+                                b.depth,
+                                match &b.items {
+                                    BoxItems::Owned(v) => v.len(),
+                                    _ => 0,
+                                }
+                            ),
+                            VNode::Glue { height, .. } => format!("glue h={height:.1}"),
+                            VNode::Penalty { value } => format!("penalty {value}"),
+                            VNode::PageBreak => "pagebreak".into(),
+                            VNode::Float(f) => {
+                                format!("float h={:.1}", f.vbox.height + f.vbox.depth)
+                            }
+                        };
+                        eprintln!("  {} -> {}", pos + idx, desc);
+                    }
+                }
             }
             let hash =
                 hash_nodes(&material[pos..end], page_no) ^ hash_floats(&page_floats, page_no);
@@ -1826,17 +1889,79 @@ fn float_placement(spec: &str) -> Option<char> {
     }
 }
 
+fn scale_vbox(vb: &mut VBox, factor: f64) {
+    vb.width *= factor;
+    vb.height *= factor;
+    vb.depth *= factor;
+    if let BoxItems::Owned(items) = &mut vb.items {
+        for item in items {
+            match item {
+                Item::GlyphRun {
+                    size, x, y, glyphs, ..
+                } => {
+                    *size *= factor;
+                    *x *= factor;
+                    *y *= factor;
+                    for g in glyphs {
+                        g.x *= factor;
+                        g.y *= factor;
+                        g.advance *= factor;
+                    }
+                }
+                Item::Rule {
+                    x,
+                    y,
+                    width,
+                    height,
+                    ..
+                }
+                | Item::Image {
+                    x,
+                    y,
+                    width,
+                    height,
+                    ..
+                } => {
+                    *x *= factor;
+                    *y *= factor;
+                    *width *= factor;
+                    *height *= factor;
+                }
+                Item::Anchor { x, y, .. } => {
+                    *x *= factor;
+                    *y *= factor;
+                }
+            }
+        }
+    }
+}
+
+fn center_vbox(vb: &mut VBox, width: f64) {
+    let delta = (width - vb.width).max(0.0) / 2.0;
+    vb.x = delta;
+    if let BoxItems::Owned(items) = &mut vb.items {
+        for item in items {
+            match item {
+                Item::GlyphRun { x, .. }
+                | Item::Rule { x, .. }
+                | Item::Image { x, .. }
+                | Item::Anchor { x, .. } => *x += delta,
+            }
+        }
+    }
+}
+
 fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
     let hash = hash_nodes(&nodes, 0);
     let mut items = Vec::new();
     let mut cursor = 0.0;
     let mut width: f64 = 0.0;
-    let mut first_height: Option<f64> = None;
+    let mut height: Option<f64> = None;
     for node in &nodes {
         match node {
             VNode::Box(b) => {
-                let baseline = cursor + b.height;
-                first_height.get_or_insert(b.height);
+                let group_height = *height.get_or_insert(cursor + b.height);
+                let baseline = group_height - (cursor + b.height);
                 let mut shifted = match &b.items {
                     BoxItems::Owned(items) => items.clone(),
                     BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
@@ -1846,15 +1971,15 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
                     match item {
                         Item::GlyphRun { x: ix, y: iy, .. } => {
                             *ix += x;
-                            *iy -= baseline;
+                            *iy += baseline;
                         }
                         Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
                             *ix += x;
-                            *iy -= baseline;
+                            *iy += baseline;
                         }
                         Item::Anchor { x: ix, y: iy, .. } => {
                             *ix += x;
-                            *iy -= baseline;
+                            *iy += baseline;
                         }
                     }
                 }
@@ -1862,16 +1987,16 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
                 width = width.max(b.x + b.width);
                 cursor += b.height + b.depth;
             }
-            VNode::Glue { height, .. } => cursor += height,
+            VNode::Glue { height: h, .. } => cursor += h,
             _ => {}
         }
     }
-    let first_height = first_height.unwrap_or(0.0);
+    let height = height.unwrap_or(0.0);
     FloatBox {
         vbox: VBox {
             width,
-            height: first_height,
-            depth: (cursor - first_height).max(0.0),
+            height,
+            depth: (cursor - height).max(0.0),
             x: 0.0,
             items: BoxItems::Owned(items),
             footnotes: Vec::new(),

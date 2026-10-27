@@ -43,7 +43,8 @@ vertical delimiter variants and recursive script/fraction/radical rules.
 
 The page builder consumes vertical boxes, glue and penalties, chooses legal
 breakpoints, applies top-skip, and writes page numbers, footnotes, TOC entries
-and deferred top/bottom floats.
+and deferred top/bottom floats.  Figures and tables are kept with their
+captions; oversized blocks are scaled down to fit the text area.
 
 ## Incrementality
 
@@ -65,7 +66,8 @@ that paragraph, reuses all other blocks, and replaces one PDF content stream.
 
 The writer emits PDF 1.7 directly.  PNG images are decoded to RGB/RGBA and
 embedded as Flate-compressed image XObjects (alpha as a separate SMask); JPEG
-data is embedded as DCTDecode.  Fonts are subsetted without glyph-id
+data is embedded as DCTDecode.  PDF figures are imported as vector Form
+XObjects, recursively copying their fonts, images and graphics states.  Fonts are subsetted without glyph-id
 renumbering (simplifying composite handling), embedded as CIDFontType2 with
 Identity-H encoding, and accompanied by `W` widths and a `ToUnicode` CMap.
 Content streams and font programs use predictable Flate compression.  Bookmarks,

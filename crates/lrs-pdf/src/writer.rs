@@ -469,6 +469,283 @@ fn to_unicode_cmap(fonts: &FontBook, font: FontId, gids: &BTreeSet<u16>) -> Stri
     out
 }
 
+fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) -> Option<u32> {
+    use lopdf::{Dictionary, Object, ObjectId};
+    let page_id = *doc.get_pages().get(&(page.max(1) as u32))?;
+    let (w, h) = lrs_layout::image::pdf_page_size(&doc, page_id)?;
+    let bbox = lrs_layout::image::inherited_box(&doc, page_id, b"CropBox")
+        .or_else(|| lrs_layout::image::inherited_box(&doc, page_id, b"MediaBox"))?;
+    let mut resources = Dictionary::new();
+    let (direct, ids) = doc.get_page_resources(page_id).ok()?;
+    if let Some(d) = direct {
+        for (key, value) in d.iter() {
+            resources.set(key.clone(), value.clone());
+        }
+    }
+    for id in ids {
+        if let Ok(d) = doc.get_dictionary(id) {
+            for (key, value) in d.iter() {
+                if !resources.has(key) {
+                    resources.set(key.clone(), value.clone());
+                }
+            }
+        }
+    }
+    let mut map: HashMap<ObjectId, u32> = HashMap::new();
+    let resources = serialize_pdf_object(&Object::Dictionary(resources), &doc, store, &mut map)?;
+    let content = doc.get_page_content(page_id).ok()?;
+    let content = strip_optional_content(&content);
+    // Normalise the source page to a unit square so the shared image
+    // placement code (`w 0 0 h x y cm`) works for form and raster XObjects
+    // alike.
+    let sx = 1.0 / w;
+    let sy = 1.0 / h;
+    let tx = -bbox[0] / w;
+    let ty = -bbox[1] / h;
+    let mut form = Vec::with_capacity(content.len() + 96);
+    form.extend_from_slice(
+        format!("q {} 0 0 {} {} {} cm\n", fmt(sx), fmt(sy), fmt(tx), fmt(ty)).as_bytes(),
+    );
+    form.extend_from_slice(&content);
+    form.extend_from_slice(b"\nQ\n");
+    let mut dict = format!(
+        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 1 1] /Resources {} /Length {}",
+        resources,
+        form.len()
+    );
+    if let Ok(page_dict) = doc.get_dictionary(page_id) {
+        if let Ok(group) = page_dict.get(b"Group") {
+            if let Some(group) = serialize_pdf_object(group, &doc, store, &mut map) {
+                dict.push_str(&format!(" /Group {group}"));
+            }
+        }
+    }
+    dict.push_str(" >>");
+    let mut object = dict.into_bytes();
+    object.extend_from_slice(b"\nstream\n");
+    object.extend_from_slice(&form);
+    object.extend_from_slice(b"\nendstream");
+    Some(store.add(object))
+}
+
+fn serialize_pdf_object(
+    object: &lopdf::Object,
+    doc: &lopdf::Document,
+    store: &mut ObjectStore,
+    map: &mut HashMap<lopdf::ObjectId, u32>,
+) -> Option<String> {
+    use lopdf::Object;
+    Some(match object {
+        Object::Null => "null".to_string(),
+        Object::Boolean(v) => {
+            if *v {
+                "true".to_string()
+            } else {
+                "false".to_string()
+            }
+        }
+        Object::Integer(v) => v.to_string(),
+        Object::Real(v) => fmt(*v as f64),
+        Object::Name(name) => format!("/{}", pdf_name(name)),
+        Object::String(bytes, _) => {
+            let mut out = String::with_capacity(bytes.len() * 2 + 2);
+            out.push('<');
+            for b in bytes {
+                out.push_str(&format!("{b:02X}"));
+            }
+            out.push('>');
+            out
+        }
+        Object::Array(items) => {
+            let mut out = String::from("[");
+            for item in items {
+                out.push(' ');
+                out.push_str(&serialize_pdf_object(item, doc, store, map)?);
+            }
+            out.push_str(" ]");
+            out
+        }
+        Object::Dictionary(dict) => {
+            let mut out = String::from("<<");
+            for (key, value) in dict.iter() {
+                if key == b"Length" {
+                    continue;
+                }
+                out.push_str(&format!(
+                    " /{} {}",
+                    pdf_name(key),
+                    serialize_pdf_object(value, doc, store, map)?
+                ));
+            }
+            out.push_str(" >>");
+            out
+        }
+        Object::Reference(id) => {
+            let new_id = copy_pdf_object(*id, doc, store, map)?;
+            format!("{new_id} 0 R")
+        }
+        Object::Stream(_) => return None,
+    })
+}
+
+fn copy_pdf_object(
+    id: lopdf::ObjectId,
+    doc: &lopdf::Document,
+    store: &mut ObjectStore,
+    map: &mut HashMap<lopdf::ObjectId, u32>,
+) -> Option<u32> {
+    if let Some(new_id) = map.get(&id) {
+        return Some(*new_id);
+    }
+    let new_id = store.reserve();
+    map.insert(id, new_id);
+    let object = doc.objects.get(&id)?;
+    let body = match object {
+        lopdf::Object::Stream(stream) => {
+            let mut dict = stream.dict.clone();
+            dict.remove(b"Length");
+            let serialized =
+                serialize_pdf_object(&lopdf::Object::Dictionary(dict), doc, store, map)?;
+            let mut out = format!(
+                "<< {} /Length {} >>\nstream\n",
+                serialized
+                    .trim_start_matches("<<")
+                    .trim_end_matches(">>")
+                    .trim(),
+                stream.content.len()
+            )
+            .into_bytes();
+            out.extend_from_slice(&stream.content);
+            out.extend_from_slice(b"\nendstream");
+            out
+        }
+        other => serialize_pdf_object(other, doc, store, map)?.into_bytes(),
+    };
+    store.set(new_id, body);
+    Some(new_id)
+}
+
+fn content_token_at(data: &[u8], at: usize, token: &[u8]) -> bool {
+    if !data[at..].starts_with(token) {
+        return false;
+    }
+    let before_ok = at == 0
+        || data[at - 1].is_ascii_whitespace()
+        || matches!(
+            data[at - 1],
+            b'/' | b'[' | b']' | b'<' | b'>' | b'(' | b')' | b'{' | b'}' | b'%'
+        );
+    let after = at + token.len();
+    let after_ok = after >= data.len()
+        || data[after].is_ascii_whitespace()
+        || matches!(
+            data[after],
+            b'/' | b'[' | b']' | b'<' | b'>' | b'(' | b')' | b'{' | b'}' | b'%'
+        );
+    before_ok && after_ok
+}
+
+fn find_content_token(data: &[u8], from: usize, token: &[u8]) -> Option<usize> {
+    if token.is_empty() || from >= data.len() {
+        return None;
+    }
+    let mut i = from;
+    while i + token.len() <= data.len() {
+        if data[i] == token[0] && content_token_at(data, i, token) {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Remove `/OC ... BDC` / `EMC` wrappers from an imported page.  Figure PDFs
+/// produced by Illustrator often put all artwork in an optional-content group;
+/// when the wrapper is copied without the source catalogue's OCG state some
+/// viewers hide the entire figure.
+fn strip_optional_content(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
+    let mut i = 0;
+    while i < data.len() {
+        let Some(start) = find_content_token(data, i, b"/OC") else {
+            out.extend_from_slice(&data[i..]);
+            break;
+        };
+        let Some(bdc) = find_content_token(data, start + 3, b"BDC") else {
+            out.extend_from_slice(&data[i..]);
+            break;
+        };
+        out.extend_from_slice(&data[i..start]);
+        let body = bdc + 3;
+        let mut depth = 1usize;
+        let mut j = body;
+        let mut end_of_group = None;
+        while j < data.len() {
+            let next_bmc = find_content_token(data, j, b"BMC");
+            let next_bdc = find_content_token(data, j, b"BDC");
+            let next_emc = find_content_token(data, j, b"EMC");
+            let next = [next_bmc, next_bdc, next_emc].into_iter().flatten().min();
+            let Some(pos) = next else {
+                break;
+            };
+            if Some(pos) == next_emc {
+                depth -= 1;
+                if depth == 0 {
+                    end_of_group = Some(pos);
+                    j = pos + 3;
+                    break;
+                }
+            } else {
+                depth += 1;
+            }
+            j = pos + 3;
+        }
+        let end_of_group = end_of_group.unwrap_or(j);
+        out.extend_from_slice(&data[body..end_of_group]);
+        i = if end_of_group < data.len() {
+            end_of_group + 3
+        } else {
+            data.len()
+        };
+    }
+    out
+}
+
+fn pdf_name(name: &[u8]) -> String {
+    let mut out = String::with_capacity(name.len());
+    for &b in name {
+        let ok = b.is_ascii_alphanumeric()
+            || matches!(
+                b,
+                b'!' | b'"'
+                    | b'$'
+                    | b'&'
+                    | b'\''
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b'-'
+                    | b'.'
+                    | b':'
+                    | b';'
+                    | b'='
+                    | b'?'
+                    | b'@'
+                    | b'^'
+                    | b'_'
+                    | b'`'
+                    | b'|'
+                    | b'~'
+            );
+        if ok {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("#{b:02X}"));
+        }
+    }
+    out
+}
+
 fn write_images(
     store: &mut ObjectStore,
     images: &ImageStore,
@@ -484,6 +761,12 @@ fn write_images(
         let name = format!("Im{id:x}");
         let obj_id = match &**data {
             ImageData::Placeholder { .. } => continue,
+            ImageData::Pdf { doc, page, .. } => {
+                let Some(obj) = import_pdf_page(store, doc, *page) else {
+                    continue;
+                };
+                obj
+            }
             ImageData::Jpeg {
                 data,
                 width,
@@ -959,6 +1242,10 @@ impl ObjectStore {
         Self {
             objects: vec![None],
         }
+    }
+    fn reserve(&mut self) -> u32 {
+        self.objects.push(None);
+        (self.objects.len() - 1) as u32
     }
     fn add(&mut self, bytes: Vec<u8>) -> u32 {
         self.objects.push(Some(bytes));

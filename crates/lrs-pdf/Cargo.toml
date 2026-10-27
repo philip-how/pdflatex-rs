@@ -9,6 +9,7 @@ license.workspace = true
 lrs-layout = { path = "../lrs-layout" }
 lrs-tex = { path = "../lrs-tex" }
 flate2.workspace = true
+lopdf.workspace = true
 
 [dev-dependencies]
 ttf-parser.workspace = true

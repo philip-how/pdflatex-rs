@@ -24,6 +24,7 @@ rustc-hash = "2"
 notify = "8"
 png = "0.18"
 jpeg-decoder = "0.3"
+lopdf = { version = "0.38", default-features = false }
 
 [profile.release]
 opt-level = 3

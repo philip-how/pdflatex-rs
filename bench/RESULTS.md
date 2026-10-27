@@ -23,9 +23,9 @@ per section).
 
 | Sections | Loom pages | Loom cold | pdflatex cold | pdflatex warm edit | **Loom incremental** | p95 | Speedup |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 8  | 19  | 37.7 ms | 107.9 ms | 100.4 ms | **3.5 ms** | 4.3 ms | **29.0x** |
-| 24 | 56  | 99.5 ms | 153.6 ms | 151.5 ms | **10.5 ms** | 11.1 ms | **14.5x** |
-| 60 | 139 | 243.0 ms | 274.3 ms | 268.6 ms | **26.4 ms** | 28.1 ms | **10.2x** |
+| 8  | 19  | 40.8 ms | 104.3 ms | 99.1 ms | **3.5 ms** | 4.3 ms | **28.0x** |
+| 24 | 56  | 99.9 ms | 153.0 ms | 150.3 ms | **10.6 ms** | 10.9 ms | **14.2x** |
+| 60 | 139 | 243.5 ms | 269.7 ms | 268.9 ms | **26.4 ms** | 28.1 ms | **10.2x** |
 
 * **Cold** is one invocation with no auxiliary files or warm caches.
 * **Warm edit** changes one word in the middle of the document and measures the

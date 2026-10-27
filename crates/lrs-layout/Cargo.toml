@@ -12,3 +12,4 @@ rustybuzz.workspace = true
 unicode-normalization.workspace = true
 png.workspace = true
 jpeg-decoder.workspace = true
+lopdf.workspace = true

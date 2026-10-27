@@ -131,3 +131,77 @@ Text after.
     assert!(result.stats.pages >= 1);
     assert!(result.pdf.starts_with(b"%PDF-1.7"));
 }
+
+fn minimal_pdf() -> Vec<u8> {
+    let content = b"1 0 0 rg 10 10 80 80 re f\n";
+    let objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R >>".to_vec(),
+        format!(
+            "<< /Length {} >>\nstream\n{}\nendstream",
+            content.len(),
+            String::from_utf8_lossy(content)
+        )
+        .into_bytes(),
+    ];
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n", objects.len() + 1).as_bytes());
+    out.extend_from_slice(b"0000000000 65535 f \n");
+    for offset in &offsets {
+        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
+            objects.len() + 1,
+            xref
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+#[test]
+fn embeds_a_vector_pdf_figure() {
+    let base = std::env::temp_dir().join(format!("loom-pdffig-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("figure.pdf"), minimal_pdf()).unwrap();
+    let src = r#"\documentclass{article}
+\begin{document}
+Before.
+\includegraphics[width=200pt]{figure.pdf}
+After.
+\end{document}"#;
+    let path = base.join("doc.tex");
+    std::fs::write(&path, src).unwrap();
+    let mut engine = Engine::new();
+    let result = engine.compile_file(&path).expect("pdf figure");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.pdf.windows(12).any(|w| w == b"/Subtype /Fo"));
+    assert!(result.stats.pages >= 1);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn keeps_tall_blocks_and_never_drops_content() {
+    let mut engine = Engine::new();
+    let src = r#"\documentclass{article}
+\begin{document}
+\noindent\rule{300pt}{500pt}
+
+\noindent\rule{300pt}{500pt}
+\end{document}"#;
+    let result = engine.compile_source("tall.tex", src);
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.stats.pages >= 2, "tall blocks should use two pages");
+}

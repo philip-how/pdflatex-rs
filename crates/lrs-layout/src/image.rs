@@ -23,8 +23,15 @@ pub enum ImageData {
         width: u32,
         height: u32,
     },
-    /// A vector PDF or unsupported image: its intrinsic page size is known but
-    /// the artwork is not decoded yet.
+    /// A vector PDF page, embedded as a Form XObject by the PDF writer.
+    Pdf {
+        doc: Rc<lopdf::Document>,
+        page: usize,
+        width: f64,
+        height: f64,
+    },
+    /// An unsupported image: its intrinsic size is known but the artwork is not
+    /// decoded.
     Placeholder { width: f64, height: f64 },
 }
 
@@ -33,11 +40,15 @@ impl ImageData {
         match self {
             ImageData::Jpeg { width, height, .. } => (*width, *height),
             ImageData::Raster { width, height, .. } => (*width, *height),
-            ImageData::Placeholder { width, height } => (*width as u32, *height as u32),
+            ImageData::Pdf { width, height, .. } | ImageData::Placeholder { width, height } => {
+                (*width as u32, *height as u32)
+            }
         }
     }
     pub fn natural_size_pt(&self) -> (f64, f64) {
-        if let ImageData::Placeholder { width, height } = self {
+        if let ImageData::Pdf { width, height, .. } | ImageData::Placeholder { width, height } =
+            self
+        {
             return (*width, *height);
         }
         let (w, h) = self.size();
@@ -257,32 +268,66 @@ fn decode(bytes: &[u8]) -> Option<ImageData> {
         return decode_jpeg(bytes);
     }
     if bytes.starts_with(b"%PDF") {
-        return decode_pdf_size(bytes);
+        return decode_pdf(bytes, 1);
     }
     None
 }
 
-fn decode_pdf_size(bytes: &[u8]) -> Option<ImageData> {
-    let text = String::from_utf8_lossy(bytes);
-    let pos = text.find("/MediaBox")?;
-    let open = text[pos..].find('[')? + pos;
-    let close = text[open..].find(']')? + open;
-    let nums: Vec<f64> = text[open + 1..close]
-        .split_whitespace()
-        .filter_map(|s| s.parse().ok())
-        .collect();
-    if nums.len() < 4 {
-        return None;
-    }
-    let w = (nums[2] - nums[0]).abs() * 72.27 / 72.0;
-    let h = (nums[3] - nums[1]).abs() * 72.27 / 72.0;
+fn decode_pdf(bytes: &[u8], page: usize) -> Option<ImageData> {
+    use lopdf::Document;
+    let doc = Rc::new(Document::load_mem(bytes).ok()?);
+    let pages = doc.get_pages();
+    let page_id = *pages.get(&(page.max(1) as u32))?;
+    let (w, h) = pdf_page_size(&doc, page_id)?;
+    Some(ImageData::Pdf {
+        doc,
+        page: page.max(1),
+        width: w * 72.27 / 72.0,
+        height: h * 72.27 / 72.0,
+    })
+}
+
+pub fn pdf_page_size(doc: &lopdf::Document, page_id: lopdf::ObjectId) -> Option<(f64, f64)> {
+    let bbox = inherited_box(doc, page_id, b"CropBox")
+        .or_else(|| inherited_box(doc, page_id, b"MediaBox"))?;
+    let (w, h) = ((bbox[2] - bbox[0]).abs(), (bbox[3] - bbox[1]).abs());
     if w <= 0.0 || h <= 0.0 {
         return None;
     }
-    Some(ImageData::Placeholder {
-        width: w,
-        height: h,
-    })
+    Some((w, h))
+}
+
+pub fn inherited_box(
+    doc: &lopdf::Document,
+    page_id: lopdf::ObjectId,
+    key: &[u8],
+) -> Option<[f64; 4]> {
+    let mut id = page_id;
+    for _ in 0..32 {
+        let dict = doc.get_dictionary(id).ok()?;
+        if let Ok(obj) = dict.get(key) {
+            let obj = doc.dereference(obj).map(|(_, o)| o).ok()?;
+            if let Ok(array) = obj.as_array() {
+                if array.len() >= 4 {
+                    let n: Vec<f64> = array
+                        .iter()
+                        .take(4)
+                        .filter_map(|o| match o {
+                            lopdf::Object::Integer(i) => Some(*i as f64),
+                            lopdf::Object::Real(f) => Some(*f as f64),
+                            _ => None,
+                        })
+                        .collect();
+                    if n.len() == 4 {
+                        return Some([n[0], n[1], n[2], n[3]]);
+                    }
+                }
+            }
+        }
+        let parent = dict.get(b"Parent").ok()?.as_reference().ok()?;
+        id = parent;
+    }
+    None
 }
 
 fn decode_png(bytes: &[u8]) -> Option<ImageData> {
