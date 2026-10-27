@@ -1383,6 +1383,8 @@ impl Parser {
                 let mut width = None;
                 let mut height = None;
                 let mut scale = 1.0f64;
+                let mut page = 1u16;
+                let mut trim = [0i32; 4];
                 for part in opts.split(',') {
                     let mut kv = part.splitn(2, '=');
                     let key = kv.next().unwrap_or("").trim();
@@ -1393,6 +1395,12 @@ impl Parser {
                         height = Some(parse_length_string(value));
                     } else if key == "scale" {
                         scale = value.parse().unwrap_or(1.0);
+                    } else if key == "page" {
+                        page = value.parse().unwrap_or(1).max(1);
+                    } else if key == "trim" {
+                        for (slot, token) in trim.iter_mut().zip(value.split_whitespace()) {
+                            *slot = (parse_trim_bp(token) * 100.0).round() as i32;
+                        }
                     }
                 }
                 let path = self.read_group_string(line).unwrap_or_default();
@@ -1401,6 +1409,8 @@ impl Parser {
                     width,
                     height,
                     scale: (scale * 1000.0).round().clamp(1.0, 100_000.0) as u16,
+                    page,
+                    trim,
                 });
                 true
             }
@@ -2386,6 +2396,24 @@ fn is_paragraph_breaker(name: &str) -> bool {
                 | "["
                 | "]"
         )
+}
+
+fn parse_trim_bp(value: &str) -> f64 {
+    let value = value.trim();
+    let split = value
+        .char_indices()
+        .find(|(_, c)| c.is_ascii_alphabetic())
+        .map(|(i, _)| i)
+        .unwrap_or(value.len());
+    let number: f64 = value[..split].trim().parse().unwrap_or(0.0);
+    match value[split..].trim() {
+        "cm" => number * 72.0 / 2.54,
+        "mm" => number * 72.0 / 25.4,
+        "in" => number * 72.0,
+        "pt" => number * 72.0 / 72.27,
+        "pc" => number * 12.0 * 72.0 / 72.27,
+        _ => number,
+    }
 }
 
 fn extend_inlines(out: &mut Vec<Inline>, more: Vec<Inline>) {

@@ -9,6 +9,13 @@ use std::sync::Arc;
 
 pub type ImageId = u64;
 
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct ImageKey {
+    pub path: String,
+    pub page: u16,
+    pub trim: [i32; 4],
+}
+
 #[derive(Clone, Debug)]
 pub enum ImageData {
     Jpeg {
@@ -29,6 +36,11 @@ pub enum ImageData {
         page: usize,
         width: f64,
         height: f64,
+        /// Full source page size in big points.
+        full_width: f64,
+        full_height: f64,
+        /// Crop in big points: left, bottom, right, top.
+        trim: [f64; 4],
     },
     /// An unsupported image: its intrinsic size is known but the artwork is not
     /// decoded.
@@ -67,10 +79,10 @@ pub struct ImageEntry {
 #[derive(Default)]
 pub struct ImageStore {
     base: PathBuf,
-    by_path: HashMap<String, ImageEntry>,
+    by_path: HashMap<ImageKey, ImageEntry>,
     by_id: HashMap<ImageId, Rc<ImageData>>,
     search: Vec<PathBuf>,
-    cache: RefCell<HashMap<PathBuf, (u64, u64, ImageEntry)>>,
+    cache: RefCell<HashMap<(PathBuf, u16, [i32; 4]), (u64, u64, ImageEntry)>>,
 }
 
 impl ImageStore {
@@ -105,8 +117,12 @@ impl ImageStore {
         }
     }
 
-    pub fn get(&self, path: &str) -> Option<&ImageEntry> {
-        self.by_path.get(path)
+    pub fn get_spec(&self, path: &str, page: u16, trim: [i32; 4]) -> Option<&ImageEntry> {
+        self.by_path.get(&ImageKey {
+            path: path.to_string(),
+            page,
+            trim,
+        })
     }
 
     pub fn data(&self, id: ImageId) -> Option<&Rc<ImageData>> {
@@ -117,7 +133,7 @@ impl ImageStore {
         let mut entries: Vec<_> = self
             .by_path
             .iter()
-            .map(|(p, e)| (p.clone(), e.id))
+            .map(|(k, e)| (k.path.clone(), k.page, k.trim, e.id))
             .collect();
         entries.sort();
         lrs_tex::hash(&entries)
@@ -134,14 +150,14 @@ impl ImageStore {
         for foot in &doc.footnotes {
             collect_images_in_blocks(&foot.blocks, &mut paths);
         }
-        for path in paths {
-            match self.load(&path) {
+        for key in paths {
+            match self.load(&key) {
                 Some(entry) => {
                     self.by_id.insert(entry.id, entry.data.clone());
-                    self.by_path.insert(path, entry);
+                    self.by_path.insert(key, entry);
                 }
                 None => {
-                    self.by_path.remove(&path);
+                    self.by_path.remove(&key);
                 }
             }
         }
@@ -168,8 +184,8 @@ impl ImageStore {
         candidates.into_iter().find(|c| c.is_file())
     }
 
-    fn load(&self, path: &str) -> Option<ImageEntry> {
-        let resolved = self.resolve(path)?;
+    fn load(&self, key: &ImageKey) -> Option<ImageEntry> {
+        let resolved = self.resolve(&key.path)?;
         let meta = std::fs::metadata(&resolved).ok()?;
         let len = meta.len();
         let mtime = meta
@@ -178,31 +194,39 @@ impl ImageStore {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_nanos() as u64)
             .unwrap_or(0);
-        if let Some((m, l, entry)) = self.cache.borrow().get(&resolved) {
+        let cache_key = (resolved.clone(), key.page, key.trim);
+        if let Some((m, l, entry)) = self.cache.borrow().get(&cache_key) {
             if *m == mtime && *l == len {
                 return Some(entry.clone());
             }
         }
         let bytes = std::fs::read(&resolved).ok()?;
-        let id = lrs_tex::hash(&(path, &bytes));
-        let data = decode(&bytes)?;
+        let id = lrs_tex::hash(&(key.path.as_str(), &bytes, key.page, key.trim));
+        let data = decode(&bytes, key.page, key.trim)?;
         let entry = ImageEntry {
             id,
             data: Rc::new(data),
         };
         self.cache
             .borrow_mut()
-            .insert(resolved, (mtime, len, entry.clone()));
+            .insert(cache_key, (mtime, len, entry.clone()));
         Some(entry)
     }
 }
 
-fn collect_images(inlines: &[Inline], out: &mut Vec<String>) {
+fn collect_images(inlines: &[Inline], out: &mut Vec<ImageKey>) {
     for inline in inlines {
         match inline {
-            Inline::Image { path, .. } => {
-                if !out.contains(path) {
-                    out.push(path.clone());
+            Inline::Image {
+                path, page, trim, ..
+            } => {
+                let key = ImageKey {
+                    path: path.clone(),
+                    page: *page,
+                    trim: *trim,
+                };
+                if !out.contains(&key) {
+                    out.push(key);
                 }
             }
             Inline::Link { children, .. }
@@ -214,7 +238,7 @@ fn collect_images(inlines: &[Inline], out: &mut Vec<String>) {
     }
 }
 
-fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<String>) {
+fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<ImageKey>) {
     for block in blocks {
         match block {
             lrs_tex::Block::Paragraph(p) => collect_images(&p.inlines, out),
@@ -260,7 +284,7 @@ fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<String>) {
     }
 }
 
-fn decode(bytes: &[u8]) -> Option<ImageData> {
+fn decode(bytes: &[u8], page: u16, trim: [i32; 4]) -> Option<ImageData> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return decode_png(bytes);
     }
@@ -268,22 +292,33 @@ fn decode(bytes: &[u8]) -> Option<ImageData> {
         return decode_jpeg(bytes);
     }
     if bytes.starts_with(b"%PDF") {
-        return decode_pdf(bytes, 1);
+        return decode_pdf(bytes, page as usize, trim);
     }
     None
 }
 
-fn decode_pdf(bytes: &[u8], page: usize) -> Option<ImageData> {
+fn decode_pdf(bytes: &[u8], page: usize, trim: [i32; 4]) -> Option<ImageData> {
     use lopdf::Document;
     let doc = Rc::new(Document::load_mem(bytes).ok()?);
     let pages = doc.get_pages();
     let page_id = *pages.get(&(page.max(1) as u32))?;
-    let (w, h) = pdf_page_size(&doc, page_id)?;
+    let (full_width, full_height) = pdf_page_size(&doc, page_id)?;
+    let trim = [
+        trim[0] as f64 / 100.0,
+        trim[1] as f64 / 100.0,
+        trim[2] as f64 / 100.0,
+        trim[3] as f64 / 100.0,
+    ];
+    let w = (full_width - trim[0] - trim[2]).max(1.0);
+    let h = (full_height - trim[1] - trim[3]).max(1.0);
     Some(ImageData::Pdf {
         doc,
         page: page.max(1),
         width: w * 72.27 / 72.0,
         height: h * 72.27 / 72.0,
+        full_width,
+        full_height,
+        trim,
     })
 }
 
@@ -395,7 +430,7 @@ fn decode_jpeg(bytes: &[u8]) -> Option<ImageData> {
     })
 }
 
-pub fn collect_document_images(doc: &Document) -> Vec<String> {
+pub fn collect_document_images(doc: &Document) -> Vec<ImageKey> {
     let mut out = Vec::new();
     collect_images_in_blocks(&doc.blocks, &mut out);
     for foot in &doc.footnotes {

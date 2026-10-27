@@ -299,3 +299,23 @@ fn queues_many_floats_across_pages() {
         "many floats should be queued over several pages"
     );
 }
+
+#[test]
+fn compiles_a_trimmed_pdf_figure() {
+    let base = std::env::temp_dir().join(format!("loom-pdftrim-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("figure.pdf"), minimal_pdf()).unwrap();
+    let src = r#"\documentclass{article}
+\begin{document}
+\includegraphics[page=1,trim=10 10 10 10,clip,width=80pt]{figure.pdf}
+\end{document}"#;
+    let path = base.join("doc.tex");
+    std::fs::write(&path, src).unwrap();
+    let mut engine = Engine::new();
+    engine.set_compress(false);
+    let result = engine.compile_file(&path).expect("trimmed pdf figure");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.pdf.windows(3).any(|w| w == b"W n"));
+    let _ = std::fs::remove_dir_all(&base);
+}

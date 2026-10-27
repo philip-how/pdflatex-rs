@@ -152,6 +152,10 @@ pub enum Inline {
         height: Option<Length>,
         /// Scale in thousandths (1000 = natural size).
         scale: u16,
+        /// One-based PDF page number.
+        page: u16,
+        /// Crop in hundredths of a big point: left, bottom, right, top.
+        trim: [i32; 4],
     },
     Footnote(usize),
     Ref {

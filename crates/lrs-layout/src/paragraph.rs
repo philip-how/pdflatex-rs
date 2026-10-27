@@ -221,9 +221,11 @@ impl<'a> ParagraphLayouter<'a> {
                     width,
                     height,
                     scale,
+                    page,
+                    trim,
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    if let Some(entry) = self.images.get(path) {
+                    if let Some(entry) = self.images.get_spec(path, *page, *trim) {
                         let (nw, nh) = entry.data.natural_size_pt();
                         let mut w = width
                             .as_ref()
@@ -652,8 +654,10 @@ impl<'a> ParagraphLayouter<'a> {
                     width,
                     height,
                     scale,
+                    page,
+                    trim,
                 } => {
-                    if let Some(entry) = self.images.get(path) {
+                    if let Some(entry) = self.images.get_spec(path, *page, *trim) {
                         let (nw, nh) = entry.data.natural_size_pt();
                         let sc = *scale as f64 / 1000.0;
                         let w = width

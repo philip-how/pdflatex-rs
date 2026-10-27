@@ -59,11 +59,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.4 ms | 99.1 ms | 29.1x |
-| 56 | 10.5 ms | 150.4 ms | 14.4x |
-| 139 | 26.0 ms | 267.9 ms | 10.3x |
+| 19 | 3.5 ms | 99.4 ms | 28.8x |
+| 56 | 10.8 ms | 151.7 ms | 14.1x |
+| 139 | 26.4 ms | 268.3 ms | 10.2x |
 
-Cold compilation is 38.1 ms / 100.4 ms / 256.5 ms for the same corpus, also
+Cold compilation is 39.0 ms / 98.9 ms / 241.9 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -86,9 +86,8 @@ This is an early engine, not a drop-in replacement for every LaTeX package.
 The supported subset and the compatibility roadmap are documented in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).  In particular:
 
-- PDF figures are imported as vector Form XObjects (first page; `page=` and
-  `trim=` are not interpreted yet).  EPS/PostScript figures use labelled
-  placeholders.
+- PDF figures are imported as vector Form XObjects, with `page=` and `trim=`
+  selection.  EPS/PostScript figures use labelled placeholders.
 - Explicit `[t]`/`[b]` floats are placed at the top/bottom of the next page.
   Default/`[h]` figures and tables stay together with their captions and are
   scaled down slightly when a block would otherwise overflow a page; complex

@@ -160,8 +160,8 @@ pub fn write_pdf_cached(
         fd.push_str(">>");
         let _ = font_dict;
         let mut xobjects = String::from("<< ");
-        for (_, (id, name)) in &image_resources {
-            xobjects.push_str(&format!("/{name} {id} 0 R "));
+        for (_, placement) in &image_resources {
+            xobjects.push_str(&format!("/{} {} 0 R ", placement.name, placement.obj));
         }
         xobjects.push_str(">>");
         let annots = if annot_ids.is_empty() {
@@ -746,25 +746,53 @@ fn pdf_name(name: &[u8]) -> String {
     out
 }
 
+struct ImagePlacement {
+    obj: u32,
+    name: String,
+    full_width: f64,
+    full_height: f64,
+    trim: [f64; 4],
+    pdf: bool,
+}
+
 fn write_images(
     store: &mut ObjectStore,
     images: &ImageStore,
     used: &BTreeSet<ImageId>,
     options: &PdfOptions,
     cache: &mut PdfCache,
-) -> HashMap<ImageId, (u32, String)> {
+) -> HashMap<ImageId, ImagePlacement> {
     let mut out = HashMap::new();
     for id in used {
         let Some(data) = images.data(*id) else {
             continue;
         };
         let name = format!("Im{id:x}");
+        let mut placement = ImagePlacement {
+            obj: 0,
+            name: name.clone(),
+            full_width: 0.0,
+            full_height: 0.0,
+            trim: [0.0; 4],
+            pdf: false,
+        };
         let obj_id = match &**data {
             ImageData::Placeholder { .. } => continue,
-            ImageData::Pdf { doc, page, .. } => {
+            ImageData::Pdf {
+                doc,
+                page,
+                full_width,
+                full_height,
+                trim,
+                ..
+            } => {
                 let Some(obj) = import_pdf_page(store, doc, *page) else {
                     continue;
                 };
+                placement.full_width = *full_width;
+                placement.full_height = *full_height;
+                placement.trim = *trim;
+                placement.pdf = true;
                 obj
             }
             ImageData::Jpeg {
@@ -826,7 +854,8 @@ fn write_images(
                 store.add(stream_object_with_dict(&dict, &cached.rgb))
             }
         };
-        out.insert(*id, (obj_id, name));
+        placement.obj = obj_id;
+        out.insert(*id, placement);
         let _ = options;
     }
     out
@@ -852,7 +881,7 @@ fn page_content(
     page: &Page,
     fonts: &FontBook,
     resources: &HashMap<FontId, (u32, String)>,
-    image_resources: &HashMap<ImageId, (u32, String)>,
+    image_resources: &HashMap<ImageId, ImagePlacement>,
     _options: &PdfOptions,
 ) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
     struct Group {
@@ -997,15 +1026,42 @@ fn page_content(
                 height,
             } => {
                 flush(group.take(), &mut content, &mut links, fonts, resources);
-                if let Some((_, name)) = image_resources.get(image) {
-                    content.push_str(&format!(
-                        "q {} 0 0 {} {} {} cm /{} Do Q\n",
-                        fmt(to_bp(*width)),
-                        fmt(to_bp(*height)),
-                        fmt(to_bp(*x)),
-                        fmt(to_bp(*y)),
-                        name
-                    ));
+                if let Some(p) = image_resources.get(image) {
+                    let w = to_bp(*width);
+                    let h = to_bp(*height);
+                    let x = to_bp(*x);
+                    let y = to_bp(*y);
+                    if p.pdf {
+                        let avail_w = (p.full_width - p.trim[0] - p.trim[2]).max(1.0);
+                        let avail_h = (p.full_height - p.trim[1] - p.trim[3]).max(1.0);
+                        let sx = w / avail_w;
+                        let sy = h / avail_h;
+                        let draw_w = p.full_width * sx;
+                        let draw_h = p.full_height * sy;
+                        let draw_x = x - p.trim[0] * sx;
+                        let draw_y = y - p.trim[1] * sy;
+                        content.push_str(&format!(
+                            "q {} {} {} {} re W n q {} 0 0 {} {} {} cm /{} Do Q Q\n",
+                            fmt(x),
+                            fmt(y),
+                            fmt(w),
+                            fmt(h),
+                            fmt(draw_w),
+                            fmt(draw_h),
+                            fmt(draw_x),
+                            fmt(draw_y),
+                            p.name
+                        ));
+                    } else {
+                        content.push_str(&format!(
+                            "q {} 0 0 {} {} {} cm /{} Do Q\n",
+                            fmt(w),
+                            fmt(h),
+                            fmt(x),
+                            fmt(y),
+                            p.name
+                        ));
+                    }
                 }
             }
             Item::Anchor { .. } => {}
