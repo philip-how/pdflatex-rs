@@ -45,6 +45,7 @@ pub struct Line {
     /// Baseline distance from the previous line (zero for the first line).
     pub baseline_advance: Pt,
     pub footnotes: Vec<usize>,
+    pub hash: u64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -832,6 +833,7 @@ impl<'a> ParagraphLayouter<'a> {
         let line_width = hb.width;
         let line_height = hb.height;
         let line_depth = hb.depth;
+        let hash = hash_hb(&hb);
         Line {
             hb,
             natural_width: natural,
@@ -846,6 +848,7 @@ impl<'a> ParagraphLayouter<'a> {
             hyphenated,
             baseline_advance: 0.0,
             footnotes,
+            hash,
         }
     }
 
@@ -955,4 +958,48 @@ fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {
 
 fn footnote_number(idx: usize, _inlines: &[Inline]) -> usize {
     idx + 1
+}
+
+
+fn hash_hb(hb: &HB) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    hb.width.to_bits().hash(&mut h);
+    hb.height.to_bits().hash(&mut h);
+    hb.depth.to_bits().hash(&mut h);
+    hb.items.len().hash(&mut h);
+    for item in &hb.items {
+        match item {
+            Item::GlyphRun { font, size, x, y, color, link, glyphs } => {
+                0u8.hash(&mut h);
+                font.0.hash(&mut h);
+                size.to_bits().hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                color.hash(&mut h);
+                link.as_deref().unwrap_or("").hash(&mut h);
+                for g in glyphs {
+                    g.gid.hash(&mut h);
+                    g.x.to_bits().hash(&mut h);
+                    g.y.to_bits().hash(&mut h);
+                    g.advance.to_bits().hash(&mut h);
+                }
+            }
+            Item::Rule { x, y, width, height, color } => {
+                1u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                width.to_bits().hash(&mut h);
+                height.to_bits().hash(&mut h);
+                color.hash(&mut h);
+            }
+            Item::Anchor { x, y, key } => {
+                2u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                key.hash(&mut h);
+            }
+        }
+    }
+    h.finish()
 }

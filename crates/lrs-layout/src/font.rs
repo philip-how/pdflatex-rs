@@ -122,6 +122,21 @@ pub struct FontData {
     pub italic_angle: f64,
     pub monospace: bool,
     pub math: Option<MathConstants>,
+    /// A parsed rustybuzz face.  The font bytes live in an `Arc` allocation
+    /// that is never moved or mutated, so the self-reference is stable.
+    shaper: rustybuzz::Face<'static>,
+    metrics_cache: RefCell<HashMap<u16, RawMetrics>>,
+    glyph_cache: RefCell<HashMap<char, Option<u16>>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct RawMetrics {
+    advance: f64,
+    width: f64,
+    height: f64,
+    depth: f64,
+    italic: f64,
+    top_accent: f64,
 }
 
 impl FontData {
@@ -188,9 +203,16 @@ impl FontData {
             }
             c
         });
+        let bytes: Arc<[u8]> = Arc::from(bytes);
+        let shaper = rustybuzz::Face::from_slice(&bytes, 0)?;
+        // SAFETY: `bytes` is an Arc allocation that is kept alive by the same
+        // struct and is never mutated, so the borrowed slice remains valid for
+        // the lifetime of the value.
+        let shaper: rustybuzz::Face<'static> =
+            unsafe { std::mem::transmute(shaper) };
         Some(Self {
             name: name.to_string(),
-            bytes: Arc::from(bytes),
+            bytes,
             upem,
             ascent: face.ascender() as f64,
             descent: face.descender() as f64,
@@ -205,6 +227,9 @@ impl FontData {
             italic_angle: face.italic_angle() as f64,
             monospace: name.contains("Mono"),
             math,
+            shaper,
+            metrics_cache: RefCell::new(HashMap::new()),
+            glyph_cache: RefCell::new(HashMap::new()),
         })
     }
 
@@ -217,25 +242,27 @@ impl FontData {
     }
 
     pub fn glyph_index(&self, ch: char) -> Option<u16> {
+        if let Some(v) = self.glyph_cache.borrow().get(&ch) {
+            return *v;
+        }
         let face = self.face();
-        face.glyph_index(ch).map(|g| g.0)
+        let gid = face.glyph_index(ch).map(|g| g.0);
+        self.glyph_cache.borrow_mut().insert(ch, gid);
+        gid
     }
 
-    pub fn advance(&self, gid: u16, size: f64) -> f64 {
+    fn raw_metrics(&self, gid: u16) -> RawMetrics {
+        if let Some(v) = self.metrics_cache.borrow().get(&gid) {
+            return *v;
+        }
         let face = self.face();
-        face.glyph_hor_advance(ttf_parser::GlyphId(gid)).unwrap_or(0) as f64 * self.scale(size)
-    }
-
-    pub fn metrics(&self, gid: u16, size: f64) -> GlyphMetrics {
-        let face = self.face();
-        let scale = self.scale(size);
         let g = ttf_parser::GlyphId(gid);
-        let advance = face.glyph_hor_advance(g).unwrap_or(0) as f64 * scale;
+        let advance = face.glyph_hor_advance(g).unwrap_or(0) as f64;
         let (width, height, depth) = match face.glyph_bounding_box(g) {
             Some(bb) => (
-                (bb.x_max - bb.x_min) as f64 * scale,
-                bb.y_max as f64 * scale,
-                (-bb.y_min).max(0) as f64 * scale,
+                (bb.x_max - bb.x_min) as f64,
+                bb.y_max as f64,
+                (-bb.y_min).max(0) as f64,
             ),
             None => (0.0, 0.0, 0.0),
         };
@@ -245,17 +272,36 @@ impl FontData {
             if let Some(info) = table.glyph_info {
                 if let Some(ic) = info.italic_corrections {
                     if let Some(v) = ic.get(g) {
-                        italic = v.value as f64 * scale;
+                        italic = v.value as f64;
                     }
                 }
                 if let Some(ta) = info.top_accent_attachments {
                     if let Some(v) = ta.get(g) {
-                        top_accent = v.value as f64 * scale;
+                        top_accent = v.value as f64;
                     }
                 }
             }
         }
-        GlyphMetrics { advance, width, height, depth, italic, top_accent }
+        let m = RawMetrics { advance, width, height, depth, italic, top_accent };
+        self.metrics_cache.borrow_mut().insert(gid, m);
+        m
+    }
+
+    pub fn advance(&self, gid: u16, size: f64) -> f64 {
+        self.raw_metrics(gid).advance * self.scale(size)
+    }
+
+    pub fn metrics(&self, gid: u16, size: f64) -> GlyphMetrics {
+        let m = self.raw_metrics(gid);
+        let scale = self.scale(size);
+        GlyphMetrics {
+            advance: m.advance * scale,
+            width: m.width * scale,
+            height: m.height * scale,
+            depth: m.depth * scale,
+            italic: m.italic * scale,
+            top_accent: m.top_accent * scale,
+        }
     }
 
     pub fn math_variant_vertical(&self, gid: u16, target: f64, size: f64) -> Option<u16> {
@@ -391,12 +437,10 @@ impl FontBook {
     /// offsets, all in points relative to the run origin.
     pub fn shape(&self, font: FontId, size: f64, text: &str) -> ShapedRun {
         let data = self.font(font);
-        let face = rustybuzz::Face::from_slice(&data.bytes, 0)
-            .unwrap_or_else(|| panic!("font {} failed to shape", data.name));
         let mut buffer = rustybuzz::UnicodeBuffer::new();
         buffer.push_str(text);
         buffer.set_direction(rustybuzz::Direction::LeftToRight);
-        let glyphs = rustybuzz::shape(&face, &[], buffer);
+        let glyphs = rustybuzz::shape(&data.shaper, &[], buffer);
         let infos = glyphs.glyph_infos();
         let positions = glyphs.glyph_positions();
         let scale = data.scale(size);

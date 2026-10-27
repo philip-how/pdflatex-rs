@@ -28,6 +28,39 @@ impl Default for PdfOptions {
     }
 }
 
+#[derive(Default)]
+struct CachedPage {
+    stream: Vec<u8>,
+    annotations: Vec<(String, [f64; 4])>,
+}
+
+/// Persistent caches for incremental PDF generation.  Reused page content
+/// streams avoid regenerating and recompressing the unchanged bulk of a
+/// document after a one-paragraph edit.
+#[derive(Default)]
+struct CachedFont {
+    file_stream: Vec<u8>,
+    widths: String,
+    tounicode: String,
+}
+
+#[derive(Default)]
+pub struct PdfCache {
+    pages: HashMap<u64, CachedPage>,
+    fonts: HashMap<(FontId, u64), CachedFont>,
+    compress: Option<bool>,
+}
+
+impl PdfCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn clear(&mut self) {
+        self.pages.clear();
+        self.fonts.clear();
+    }
+}
+
 /// Serialise laid-out pages to a PDF 1.7 byte stream.
 pub fn write_pdf(
     layout: &LayoutResult,
@@ -35,17 +68,43 @@ pub fn write_pdf(
     meta: &PdfMetadata,
     options: &PdfOptions,
 ) -> Vec<u8> {
+    let mut cache = PdfCache::new();
+    write_pdf_cached(layout, fonts, meta, options, &mut cache)
+}
+
+pub fn write_pdf_cached(
+    layout: &LayoutResult,
+    fonts: &FontBook,
+    meta: &PdfMetadata,
+    options: &PdfOptions,
+    cache: &mut PdfCache,
+) -> Vec<u8> {
+    if cache.compress != Some(options.compress) {
+        cache.pages.clear();
+        cache.compress = Some(options.compress);
+    }
     let mut used: BTreeMap<FontId, BTreeSet<u16>> = BTreeMap::new();
     for page in &layout.pages {
         collect_used(page, &mut used);
     }
     let mut store = ObjectStore::new();
-    let font_resources = write_fonts(&mut store, fonts, &used, options);
+    let font_resources = write_fonts(&mut store, fonts, &used, options, cache);
     let mut page_ids = Vec::new();
     for page in &layout.pages {
-        let (content, annotations) =
-            page_content(page, fonts, &font_resources, options);
-        let content_id = store.add(stream_object("", &content, options.compress));
+        let key = page.hash;
+        let (stream, annotations) = if let Some(cached) = cache.pages.get(&key) {
+            (cached.stream.clone(), cached.annotations.clone())
+        } else {
+            let (content, annotations) =
+                page_content(page, fonts, &font_resources, options);
+            let stream = stream_object("", &content, options.compress);
+            cache.pages.insert(
+                key,
+                CachedPage { stream: stream.clone(), annotations: annotations.clone() },
+            );
+            (stream, annotations)
+        };
+        let content_id = store.add(stream);
         let mut annot_ids = Vec::new();
         for (url, rect) in annotations {
             let annot = format!(
@@ -126,8 +185,50 @@ pub fn write_pdf(
     store.finish(catalog_id, info_id)
 }
 
+#[allow(dead_code)]
+fn page_hash(page: &Page) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    page.items.len().hash(&mut h);
+    for item in page.items.iter() {
+        match item {
+            Item::GlyphRun { font, size, x, y, glyphs, color, link } => {
+                0u8.hash(&mut h);
+                font.0.hash(&mut h);
+                size.to_bits().hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                color.hash(&mut h);
+                link.as_deref().unwrap_or("").hash(&mut h);
+                glyphs.len().hash(&mut h);
+                for g in glyphs {
+                    g.gid.hash(&mut h);
+                    g.x.to_bits().hash(&mut h);
+                    g.y.to_bits().hash(&mut h);
+                    g.advance.to_bits().hash(&mut h);
+                }
+            }
+            Item::Rule { x, y, width, height, color } => {
+                1u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                width.to_bits().hash(&mut h);
+                height.to_bits().hash(&mut h);
+                color.hash(&mut h);
+            }
+            Item::Anchor { x, y, key } => {
+                2u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                key.hash(&mut h);
+            }
+        }
+    }
+    h.finish()
+}
+
 fn collect_used(page: &Page, out: &mut BTreeMap<FontId, BTreeSet<u16>>) {
-    for item in &page.items {
+    for item in page.items.iter() {
         if let Item::GlyphRun { font, glyphs, .. } = item {
             let set = out.entry(*font).or_default();
             for g in glyphs {
@@ -147,6 +248,7 @@ fn write_fonts(
     fonts: &FontBook,
     used: &BTreeMap<FontId, BTreeSet<u16>>,
     options: &PdfOptions,
+    cache: &mut PdfCache,
 ) -> HashMap<FontId, (u32, String)> {
     let mut out = HashMap::new();
     for (index, (font_id, gids)) in used.iter().enumerate() {
@@ -154,15 +256,31 @@ fn write_fonts(
             continue;
         }
         let data = fonts.font(*font_id);
-        let subset = subset_font(&data.bytes, gids).unwrap_or_else(|| data.bytes.to_vec());
         let tag = subset_tag(index);
         let base_name = format!("{tag}+{}", sanitize_name(&data.name));
-        let font_file = stream_object(
-            &format!("/Length1 {}", data.bytes.len()),
-            &subset,
-            options.compress,
-        );
-        let font_file_id = store.add(font_file);
+        let gid_hash = hash_gids(gids);
+        let key = (*font_id, gid_hash);
+        let cached = if let Some(c) = cache.fonts.get(&key) {
+            c
+        } else {
+            let subset = subset_font(&data.bytes, gids).unwrap_or_else(|| data.bytes.to_vec());
+            let file_stream = stream_object(
+                &format!("/Length1 {}", data.bytes.len()),
+                &subset,
+                options.compress,
+            );
+            let widths = widths_array(data, gids);
+            let tounicode = to_unicode_cmap(fonts, *font_id, gids);
+            if cache.fonts.len() > 256 {
+                cache.fonts.clear();
+            }
+            cache.fonts.insert(
+                key,
+                CachedFont { file_stream, widths, tounicode },
+            );
+            cache.fonts.get(&key).unwrap()
+        };
+        let font_file_id = store.add(cached.file_stream.clone());
         let bbox = data.bbox;
         let scale = 1000.0 / data.upem;
         let mut flags = 32u32;
@@ -190,22 +308,32 @@ fn write_fonts(
             font_file_id
         );
         let descriptor_id = store.add(descriptor.into_bytes());
-        let widths = widths_array(data, gids);
+        let widths = cached.widths.clone();
         let cid = format!(
             "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {} 0 R /DW 1000 /W [{}] /CIDToGIDMap /Identity >>",
             base_name, descriptor_id, widths
         );
         let cid_id = store.add(cid.into_bytes());
-        let to_unicode = to_unicode_cmap(fonts, *font_id, gids);
-        let to_unicode_id = store.add(stream_object("", to_unicode.as_bytes(), options.compress));
+        let to_unicode_id = store.add(stream_object("", cached.tounicode.as_bytes(), options.compress));
         let type0 = format!(
             "<< /Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [{} 0 R] /ToUnicode {} 0 R >>",
             base_name, cid_id, to_unicode_id
         );
         let id = store.add(type0.into_bytes());
-        out.insert(*font_id, (id, format!("F{}", index + 1)));
+        let _ = index;
+        out.insert(*font_id, (id, format!("F{}", font_id.0 + 1)));
     }
     out
+}
+
+fn hash_gids(gids: &BTreeSet<u16>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    gids.len().hash(&mut h);
+    for gid in gids {
+        gid.hash(&mut h);
+    }
+    h.finish()
 }
 
 fn widths_array(data: &FontData, gids: &BTreeSet<u16>) -> String {
@@ -270,7 +398,7 @@ fn page_content(
 ) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
     let mut content = String::new();
     let mut links = Vec::new();
-    for item in &page.items {
+    for item in page.items.iter() {
         match item {
             Item::GlyphRun {
                 font,

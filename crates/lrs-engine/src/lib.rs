@@ -1,7 +1,8 @@
+use lrs_layout::cache::LayoutCache;
 use lrs_layout::font::FontBook;
 use lrs_layout::hyphen::Hyphenator;
 use lrs_layout::layout::{DocumentLayouter, LayoutConfig, LayoutResult};
-use lrs_pdf::{write_pdf, PdfMetadata, PdfOptions};
+use lrs_pdf::{write_pdf_cached, PdfCache, PdfMetadata, PdfOptions};
 use lrs_tex::{Block, Diagnostics, Document, Inline, ParseOptions, RefKind};
 use std::collections::HashMap;
 use std::path::Path;
@@ -15,6 +16,8 @@ pub struct CompileStats {
     pub total: Duration,
     pub pages: usize,
     pub layout_passes: usize,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
 }
 
 pub struct CompileResult {
@@ -26,6 +29,8 @@ pub struct CompileResult {
 pub struct Engine {
     fonts: FontBook,
     hyph: Hyphenator,
+    cache: LayoutCache,
+    pdf_cache: PdfCache,
     compress: bool,
 }
 
@@ -40,6 +45,8 @@ impl Engine {
         Self {
             fonts: FontBook::load_builtin(),
             hyph: Hyphenator::english(),
+            cache: LayoutCache::new(),
+            pdf_cache: PdfCache::new(),
             compress: true,
         }
     }
@@ -65,10 +72,17 @@ impl Engine {
         let mut layout_passes = 0;
         let t = Instant::now();
         resolve_references(&mut doc, None);
+        let mut cache_hits = 0u64;
+        let mut cache_misses = 0u64;
         let mut layout = {
             layout_passes += 1;
-            let mut layouter = DocumentLayouter::new(&self.fonts, &self.hyph, layout_cfg.clone());
-            layouter.layout(&doc)
+            let Self { fonts, hyph, cache, .. } = self;
+            let context = context_hash(&doc, None);
+            let mut layouter = DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
+            let result = layouter.layout(&doc);
+            cache_hits += layouter.cache_hits();
+            cache_misses += layouter.cache_misses();
+            result
         };
         update_label_pages(&mut doc, &layout);
         // Page references and a table of contents can change the text and thus
@@ -79,8 +93,12 @@ impl Engine {
             }
             resolve_references(&mut doc, Some(&layout));
             layout_passes += 1;
-            let mut layouter = DocumentLayouter::new(&self.fonts, &self.hyph, layout_cfg.clone());
+            let Self { fonts, hyph, cache, .. } = self;
+            let context = context_hash(&doc, None);
+            let mut layouter = DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
             layout = layouter.layout(&doc);
+            cache_hits += layouter.cache_hits();
+            cache_misses += layouter.cache_misses();
             update_label_pages(&mut doc, &layout);
         }
         let layout_time = t.elapsed();
@@ -92,11 +110,12 @@ impl Engine {
             keywords: String::new(),
             creator: "latex-rs".into(),
         };
-        let pdf = write_pdf(
+        let pdf = write_pdf_cached(
             &layout,
             &self.fonts,
             &meta,
             &PdfOptions { compress: self.compress },
+            &mut self.pdf_cache,
         );
         let pdf_time = t.elapsed();
         let pages = layout.pages.len();
@@ -111,12 +130,19 @@ impl Engine {
                 total: start.elapsed(),
                 pages,
                 layout_passes,
+                cache_hits,
+                cache_misses,
             },
         }
     }
 
     pub fn fonts(&self) -> &FontBook {
         &self.fonts
+    }
+
+    pub fn reset_cache(&mut self) {
+        self.cache.clear();
+        self.pdf_cache.clear();
     }
 }
 
@@ -216,6 +242,23 @@ fn resolve_inline_vec(
             _ => {}
         }
     }
+}
+
+fn context_hash(doc: &Document, layout: Option<&LayoutResult>) -> u64 {
+    let mut labels: Vec<_> = doc
+        .labels
+        .iter()
+        .map(|(k, v)| (k.clone(), v.number.clone(), v.page))
+        .collect();
+    labels.sort();
+    let anchors = layout
+        .map(|l| {
+            let mut a: Vec<_> = l.anchors.iter().map(|(k, v)| (k.clone(), *v)).collect();
+            a.sort();
+            a
+        })
+        .unwrap_or_default();
+    lrs_tex::hash(&(labels, doc.citations.clone(), anchors))
 }
 
 fn update_label_pages(doc: &mut Document, layout: &LayoutResult) {

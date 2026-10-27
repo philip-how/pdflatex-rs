@@ -18,7 +18,7 @@ pub use parser::{parse, ParseOptions};
 /// one process, but keeping this in one place makes it easy to swap hashers.
 pub fn hash<T: std::hash::Hash>(value: &T) -> u64 {
     use std::hash::Hasher;
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut h = rustc_hash::FxHasher::default();
     value.hash(&mut h);
     h.finish()
 }

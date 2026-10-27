@@ -20,6 +20,7 @@ ttf-parser = "0.25"
 rustybuzz = "0.20"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 unicode-normalization = "0.1"
+rustc-hash = "2"
 
 [profile.release]
 opt-level = 3

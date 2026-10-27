@@ -234,13 +234,14 @@ impl Parser {
                         continue;
                     }
                     self.ex.unread(tok.clone());
-                    if let Some(p) = self.parse_paragraph(None, tok.line) {
+                    if let Some(p) = self.parse_paragraph(tok.line) {
                         blocks.push(Block::Paragraph(p));
                     }
                     continue;
                 }
                 _ => {
-                    if let Some(p) = self.parse_paragraph(Some(tok.clone()), tok.line) {
+                    self.ex.unread(tok.clone());
+                    if let Some(p) = self.parse_paragraph(tok.line) {
                         blocks.push(Block::Paragraph(p));
                     }
                 }
@@ -616,17 +617,12 @@ impl Parser {
     // Paragraphs and inline content
     // ------------------------------------------------------------------
 
-    fn parse_paragraph(&mut self, first: Option<Token>, line: u32) -> Option<Paragraph> {
+    fn parse_paragraph(&mut self, line: u32) -> Option<Paragraph> {
         let align = self.align;
         let indent = self.next_indent;
         self.next_indent = true;
         let mut style = self.default_style;
-        let mut inlines = Vec::new();
-        if let Some(t) = first {
-            self.inline_token(t, &mut style, &mut inlines);
-        }
-        let rest = self.parse_inlines(InlineStop::Paragraph, &mut style);
-        inlines.extend(rest);
+        let mut inlines = self.parse_inlines(InlineStop::Paragraph, &mut style);
         trim_inlines(&mut inlines);
         if inlines.is_empty() {
             return None;
@@ -684,9 +680,29 @@ impl Parser {
                     out.push(Inline::Nbsp);
                 }
                 TokenKind::Char(c, _) => {
-                    let mut s = String::new();
-                    s.push(*c);
-                    self.push_text(&mut out, &s, *style);
+                    let mut text = String::new();
+                    text.push(*c);
+                    loop {
+                        let Some(next) = self.ex.next() else { break };
+                        let stop = match &next.kind {
+                            TokenKind::Char('$', Cat::MathShift) => true,
+                            TokenKind::Char('{', Cat::BeginGroup) => true,
+                            TokenKind::Char('}', Cat::EndGroup) => true,
+                            TokenKind::Char(']', _) if stop == InlineStop::Bracket => true,
+                            TokenKind::Char('&', Cat::Align) if stop == InlineStop::Cell => true,
+                            TokenKind::Control(n) if &**n == "\\" && stop == InlineStop::Cell => true,
+                            TokenKind::Char(ch, _) => {
+                                text.push(*ch);
+                                false
+                            }
+                            _ => true,
+                        };
+                        if stop {
+                            self.ex.unread(next);
+                            break;
+                        }
+                    }
+                    self.push_text(&mut out, &text, *style);
                 }
                 TokenKind::Verbatim(text) => {
                     let mut s = *style;
@@ -713,21 +729,6 @@ impl Parser {
             }
         }
         out
-    }
-
-    fn inline_token(&mut self, tok: Token, style: &mut TextStyle, out: &mut Vec<Inline>) {
-        match tok.kind {
-            TokenKind::Char(c, _) => {
-                let mut s = String::new();
-                s.push(c);
-                self.push_text(out, &s, *style);
-            }
-            _ => {
-                self.ex.unread(tok);
-                let more = self.parse_inlines(InlineStop::Paragraph, style);
-                extend_inlines(out, more);
-            }
-        }
     }
 
     fn handle_inline_command(
@@ -1215,11 +1216,21 @@ impl Parser {
         if text.is_empty() {
             return;
         }
-        let normalized = normalize_tex_text(text);
-        if normalized.is_empty() {
+        let plain = text.is_ascii()
+            && !text
+                .bytes()
+                .any(|b| matches!(b, b'-' | b'`' | b'\'' | b'!' | b'?'));
+        let normalized;
+        let text = if plain {
+            text
+        } else {
+            normalized = normalize_tex_text(text);
+            normalized.as_str()
+        };
+        if text.is_empty() {
             return;
         }
-        if normalized == " " {
+        if text == " " {
             if out.is_empty() {
                 return;
             }
@@ -1229,11 +1240,11 @@ impl Parser {
         }
         if let Some(Inline::Text { text: prev, style: prev_style }) = out.last_mut() {
             if *prev_style == style {
-                prev.push_str(&normalized);
+                prev.push_str(text);
                 return;
             }
         }
-        out.push(Inline::Text { text: normalized, style });
+        out.push(Inline::Text { text: text.to_string(), style });
     }
 
     fn register_label(

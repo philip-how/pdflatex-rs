@@ -1,5 +1,6 @@
 //! Fonts, shaping, line breaking, page building and the display list.
 
+pub mod cache;
 pub mod display;
 pub mod font;
 pub mod geom;

@@ -157,20 +157,85 @@ fn bench(args: &[String]) -> ExitCode {
         usage();
         return ExitCode::from(2);
     };
+    let edits = args
+        .iter()
+        .position(|a| a == "--edits")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(20);
     let input = PathBuf::from(input);
-    let mut engine = Engine::new();
-    let t = std::time::Instant::now();
-    let result = match engine.compile_file(&input) {
-        Ok(r) => r,
+    let source = match std::fs::read_to_string(&input) {
+        Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::from(1);
         }
     };
+    let mut engine = Engine::new();
+    let t = std::time::Instant::now();
+    let first = engine.compile_source(&input.to_string_lossy(), &source);
+    let cold = t.elapsed().as_secs_f64() * 1000.0;
     println!(
-        "cold compile: {:.2} ms ({} pages)",
-        t.elapsed().as_secs_f64() * 1000.0,
-        result.stats.pages
+        "cold: {:.2} ms, {} pages, {} cache misses",
+        cold,
+        first.stats.pages,
+        first.stats.cache_misses
     );
+    // Edit a paragraph in the middle of the document.  The same source string
+    // is patched in place, emulating an editor's incremental update.
+    let mut text = source.clone();
+    let anchor = text
+        .find(r"\section{")
+        .and_then(|_| text.rfind(r"\section{"))
+        .map(|p| p / 2)
+        .unwrap_or(text.len() / 2);
+    let mut insert_at = text[anchor..]
+        .find(' ')
+        .map(|o| anchor + o + 1)
+        .unwrap_or(anchor);
+    let mut times = Vec::new();
+    let mut hits = 0u64;
+    let mut misses = 0u64;
+    for i in 0..edits {
+        // Keep the edit small but make the paragraph genuinely different.
+        let needle = format!(" cache ");
+        if let Some(pos) = text[insert_at..].find(&needle) {
+            let pos = insert_at + pos + 1;
+            text.replace_range(pos..pos + 5, if i % 2 == 0 { "cache" } else { "caches" });
+            insert_at = pos;
+        } else {
+            text.insert(insert_at, 'x');
+        }
+        let t = std::time::Instant::now();
+        let r = engine.compile_source(&input.to_string_lossy(), &text);
+        let elapsed = t.elapsed().as_secs_f64() * 1000.0;
+        times.push(elapsed);
+        hits = r.stats.cache_hits;
+        misses = r.stats.cache_misses;
+        if i + 1 == edits {
+            eprintln!(
+                "  last pass: parse {:.2} ms, layout {:.2} ms, pdf {:.2} ms",
+                r.stats.parse.as_secs_f64() * 1000.0,
+                r.stats.layout.as_secs_f64() * 1000.0,
+                r.stats.pdf.as_secs_f64() * 1000.0
+            );
+        }
+        // Match real preview behaviour: atomically replace the PDF.
+        let out = PathBuf::from("/tmp/lrs-bench-preview.pdf");
+        let _ = write_atomic(&out, &r.pdf);
+    }
+    times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let median = times[times.len() / 2];
+    let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
+    let mean: f64 = times.iter().sum::<f64>() / times.len() as f64;
+    println!(
+        "incremental: median {:.2} ms, mean {:.2} ms, p95 {:.2} ms, min {:.2} ms, max {:.2} ms",
+        median,
+        mean,
+        p95,
+        times[0],
+        times[times.len() - 1]
+    );
+    println!("layout cache: {hits} hits / {misses} misses");
     ExitCode::SUCCESS
 }
