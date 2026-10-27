@@ -92,3 +92,23 @@ fn repeated_image_compile_reuses_layout_and_pdf() {
     assert_eq!(second.stats.cache_misses, 0, "{:?}", second.stats);
     assert_eq!(second.stats.pages, first.stats.pages);
 }
+
+#[test]
+fn compiles_geometry_and_unicode() {
+    let mut engine = Engine::new();
+    let src = r#"\documentclass{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\begin{document}
+Café, naïve, Ελληνικά. \input{geometry-part}
+\end{document}"#;
+    let base = std::env::temp_dir().join(format!("loom-geom-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("geometry-part.tex"), "Included.").unwrap();
+    let path = base.join("doc.tex");
+    std::fs::write(&path, src).unwrap();
+    let result = engine.compile_file(&path).expect("geometry doc");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert_eq!(result.stats.pages, 1);
+    let _ = std::fs::remove_dir_all(&base);
+}

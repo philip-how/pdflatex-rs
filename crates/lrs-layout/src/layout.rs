@@ -1287,32 +1287,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             bold: style.bold,
             italic: style.italic,
         });
-        let run = self.fonts.shape(font, size, text);
-        let mut glyphs = Vec::new();
-        let mut x = 0.0;
-        for g in &run.glyphs {
-            glyphs.push(crate::display::PositionedGlyph {
-                gid: g.gid,
-                x: x + g.x_offset,
-                y: g.y_offset,
-                advance: g.advance,
-            });
-            x += g.advance;
+        let mut hb = HB::new();
+        for (run_font, run) in self.fonts.shape_runs(font, size, text) {
+            let mut glyphs = Vec::new();
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(crate::display::PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color: style.color,
+                    link: None,
+                }],
+            ));
         }
-        HB::from_items(
-            run.width,
-            run.height,
-            run.depth,
-            vec![Item::GlyphRun {
-                font: run.font,
-                size: run.size,
-                x: 0.0,
-                y: 0.0,
-                glyphs,
-                color: style.color,
-                link: None,
-            }],
-        )
+        hb
     }
 
     fn verbatim_hb(&self, text: &str) -> HB {

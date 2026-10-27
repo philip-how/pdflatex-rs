@@ -351,6 +351,7 @@ pub struct FontBook {
     text: HashMap<TextKey, FontId>,
     caps: FontId,
     math: FontId,
+    fallbacks: HashMap<FontId, FontId>,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
     shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
 }
@@ -365,6 +366,11 @@ const SANS_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-obliq
 const MONO_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmmono10-regular.ttf");
 const CAPS_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmromancaps10-regular.ttf");
 const MATH: &[u8] = include_bytes!("../../../assets/fonts/latinmodern-math.ttf");
+const DEJAVU_SERIF: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSerif.ttf");
+const DEJAVU_SERIF_BOLD: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSerif-Bold.ttf");
+const DEJAVU_SANS: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSans.ttf");
+const DEJAVU_SANS_BOLD: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSans-Bold.ttf");
+const DEJAVU_MONO: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSansMono.ttf");
 
 impl FontBook {
     pub fn load_builtin() -> Self {
@@ -386,6 +392,11 @@ impl FontBook {
         let mono = push("LM Mono 10", MONO_REGULAR);
         let caps = push("LM Roman Caps 10", CAPS_REGULAR);
         let math = push("Latin Modern Math", MATH);
+        let dv_serif = push("DejaVu Serif", DEJAVU_SERIF);
+        let dv_serif_bold = push("DejaVu Serif Bold", DEJAVU_SERIF_BOLD);
+        let dv_sans = push("DejaVu Sans", DEJAVU_SANS);
+        let dv_sans_bold = push("DejaVu Sans Bold", DEJAVU_SANS_BOLD);
+        let dv_mono = push("DejaVu Sans Mono", DEJAVU_MONO);
         let mut text = HashMap::new();
         use crate::text::Family;
         for (family, bold, italic, id) in [
@@ -411,11 +422,23 @@ impl FontBook {
                 id,
             );
         }
+        let mut fallbacks = HashMap::new();
+        fallbacks.insert(serif_regular, dv_serif);
+        fallbacks.insert(serif_bold, dv_serif_bold);
+        fallbacks.insert(serif_italic, dv_serif);
+        fallbacks.insert(serif_bolditalic, dv_serif_bold);
+        fallbacks.insert(sans_regular, dv_sans);
+        fallbacks.insert(sans_bold, dv_sans_bold);
+        fallbacks.insert(sans_italic, dv_sans);
+        fallbacks.insert(mono, dv_mono);
+        fallbacks.insert(caps, dv_serif);
+        fallbacks.insert(math, dv_serif);
         Self {
             fonts,
             text,
             caps,
             math,
+            fallbacks,
             used: RefCell::new(HashMap::new()),
             shape_cache: RefCell::new(HashMap::new()),
         }
@@ -435,6 +458,53 @@ impl FontBook {
 
     pub fn math_font(&self) -> FontId {
         self.math
+    }
+
+    pub fn fallback(&self, font: FontId) -> FontId {
+        self.fallbacks.get(&font).copied().unwrap_or(font)
+    }
+
+    pub fn glyph(&self, font: FontId, ch: char) -> Option<u16> {
+        self.font(font).glyph_index(ch)
+    }
+
+    /// Split a string into runs that the primary font can render, using the
+    /// style-matched DejaVu fallback for missing scripts (Greek, Cyrillic, …).
+    pub fn shape_runs(&self, font: FontId, size: f64, text: &str) -> Vec<(FontId, Rc<ShapedRun>)> {
+        if text.is_empty() {
+            return Vec::new();
+        }
+        if text.is_ascii() {
+            return vec![(font, self.shape(font, size, text))];
+        }
+        let fallback = self.fallback(font);
+        let mut runs: Vec<(usize, usize, FontId)> = Vec::new();
+        let mut start = 0usize;
+        let mut current = font;
+        for (idx, ch) in text.char_indices() {
+            let want = if self.font(font).glyph_index(ch).is_some() {
+                font
+            } else if self.font(fallback).glyph_index(ch).is_some() {
+                fallback
+            } else {
+                font
+            };
+            if idx == 0 {
+                current = want;
+            } else if want != current {
+                runs.push((start, idx, current));
+                start = idx;
+                current = want;
+            }
+        }
+        runs.push((start, text.len(), current));
+        runs.into_iter()
+            .filter_map(|(a, b, f)| {
+                text.get(a..b)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| (f, self.shape(f, size, s)))
+            })
+            .collect()
     }
 
     pub fn text_key_for(&self, family: crate::text::Family, bold: bool, italic: bool) -> TextKey {

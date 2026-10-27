@@ -69,12 +69,18 @@ impl Engine {
     pub fn compile_source(&mut self, name: &str, source: &str) -> CompileResult {
         let start = Instant::now();
         let class = scan_class(source);
-        let parse_options = parse_options_for(&class.0, &class.1);
         let base_dir = std::path::Path::new(name)
             .parent()
             .unwrap_or_else(|| std::path::Path::new("."));
         let t = Instant::now();
         let (expanded_source, mut input_diags) = lrs_tex::input::expand_inputs(source, base_dir);
+        let mut layout_cfg = layout_config_for(&class.0, &class.1);
+        apply_geometry(&mut layout_cfg, &expanded_source);
+        let mut parse_options = parse_options_for(&class.0, &class.1);
+        parse_options.text_width = layout_cfg.text_width;
+        parse_options.text_height = layout_cfg.text_height;
+        parse_options.margin_left = layout_cfg.margin_left;
+        parse_options.margin_top = layout_cfg.margin_top;
         let (mut doc, diagnostics) = lrs_tex::parse(&expanded_source, parse_options);
         let parse_time = t.elapsed();
         self.images.set_base(base_dir);
@@ -84,7 +90,6 @@ impl Engine {
             }
         }
         self.images.sync(&doc);
-        let mut layout_cfg = layout_config_for(&class.0, &class.1);
         let mut layout_passes = 0;
         let wants_toc = doc
             .blocks
@@ -488,4 +493,154 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         lineskiplimit: 0.0,
         toc: Vec::new(),
     }
+}
+
+fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
+    let mut opts = Vec::new();
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\geometry") {
+        rest = &rest[pos + 9..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        opts.push(body);
+        rest = &rest[next..];
+    }
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\usepackage") {
+        let mut r = &rest[pos + 11..];
+        if let Some(b) = r.find('[') {
+            if let Some(end) = r[b..].find(']') {
+                let body = &r[b + 1..b + end];
+                let after = &r[b + end + 1..];
+                if after.trim_start().starts_with("{geometry}") {
+                    opts.push(body.to_string());
+                }
+                r = after;
+            }
+        }
+        rest = r;
+    }
+    if opts.is_empty() {
+        return;
+    }
+    let mut paper_w = cfg.page_width;
+    let mut paper_h = cfg.page_height;
+    let mut left = cfg.margin_left;
+    let mut top = cfg.margin_top;
+    let mut text_w = cfg.text_width;
+    let mut text_h = cfg.text_height;
+    let mut scale = 1.0f64;
+    let mut margin = None;
+    let mut bottom = None;
+    for opt in opts.iter().flat_map(|o| o.split(',')) {
+        let mut kv = opt.splitn(2, '=');
+        let key = kv.next().unwrap_or("").trim();
+        let val = kv.next().unwrap_or("").trim();
+        match key {
+            "a4paper" => {
+                paper_w = 597.50787;
+                paper_h = 845.04684;
+            }
+            "letterpaper" => {
+                paper_w = 614.295;
+                paper_h = 794.97;
+            }
+            "margin" => margin = parse_dim(val),
+            "left" | "lmargin" => {
+                if let Some(v) = parse_dim(val) {
+                    left = v;
+                }
+            }
+            "top" | "tmargin" => {
+                if let Some(v) = parse_dim(val) {
+                    top = v;
+                }
+            }
+            "bottom" | "bmargin" => bottom = parse_dim(val),
+            "right" | "rmargin" => {
+                if let Some(v) = parse_dim(val) {
+                    text_w = paper_w - left - v;
+                }
+            }
+            "textwidth" => {
+                if let Some(v) = parse_dim(val) {
+                    text_w = v;
+                }
+            }
+            "textheight" => {
+                if let Some(v) = parse_dim(val) {
+                    text_h = v;
+                }
+            }
+            "scale" => {
+                if let Ok(v) = val.parse::<f64>() {
+                    scale = v;
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(m) = margin {
+        left = m;
+        top = m;
+        bottom = Some(m);
+        text_w = paper_w - 2.0 * m;
+        text_h = paper_h - 2.0 * m;
+    }
+    if let Some(b) = bottom {
+        if margin.is_none() {
+            text_h = paper_h - top - b;
+        }
+    }
+    if scale != 1.0 {
+        text_w *= scale;
+        text_h *= scale;
+        left = (paper_w - text_w) / 2.0;
+        top = (paper_h - text_h) / 2.0;
+    }
+    cfg.page_width = paper_w;
+    cfg.page_height = paper_h;
+    cfg.margin_left = left.max(18.0);
+    cfg.margin_top = top.max(18.0);
+    cfg.text_width = text_w.max(72.0);
+    cfg.text_height = text_h.max(72.0);
+}
+
+fn balanced_group(s: &str, open: usize) -> (String, usize) {
+    let mut depth = 0;
+    let mut i = open;
+    while i < s.len() {
+        match s.as_bytes()[i] {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return (s[open + 1..i].to_string(), i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    (s[open + 1..].to_string(), s.len())
+}
+
+fn parse_dim(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let split = s
+        .char_indices()
+        .find(|(_, c)| c.is_ascii_alphabetic())
+        .map(|(i, _)| i)
+        .unwrap_or(s.len());
+    let value: f64 = s[..split].trim().parse().ok()?;
+    let unit = s[split..].trim();
+    Some(match unit {
+        "pt" => value,
+        "bp" => value * 72.27 / 72.0,
+        "in" => value * 72.27,
+        "cm" => value * 72.27 / 2.54,
+        "mm" => value * 72.27 / 25.4,
+        "pc" => value * 12.0,
+        _ => value,
+    })
 }

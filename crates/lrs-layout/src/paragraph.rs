@@ -533,34 +533,34 @@ impl<'a> ParagraphLayouter<'a> {
         } else {
             self.fonts.text_font(key)
         };
-        let run = self.fonts.shape(font, size, text);
-        let mut glyphs = Vec::with_capacity(run.glyphs.len());
-        let mut x = 0.0;
-        for g in &run.glyphs {
-            glyphs.push(PositionedGlyph {
-                gid: g.gid,
-                x: x + g.x_offset,
-                y: g.y_offset,
-                advance: g.advance,
-            });
-            x += g.advance;
-        }
-        let hb = HB::from_items(
-            run.width,
-            run.height,
-            run.depth,
-            vec![Item::GlyphRun {
-                font: run.font,
-                size: run.size,
-                x: 0.0,
-                y: 0.0,
-                glyphs,
-                color: style.color,
-                link: None,
-            }],
-        );
-        if style.smallcaps && !caps {
-            // Normal uppercase run in a small-caps word.
+        let runs = self.fonts.shape_runs(font, size, text);
+        let mut hb = HB::new();
+        for (run_font, run) in runs {
+            let mut glyphs = Vec::with_capacity(run.glyphs.len());
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color: style.color,
+                    link: None,
+                }],
+            ));
         }
         hb
     }

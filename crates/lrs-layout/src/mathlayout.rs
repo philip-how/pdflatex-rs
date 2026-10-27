@@ -277,7 +277,7 @@ impl<'a> MathLayouter<'a> {
                 let old_size = self.size;
                 self.style = *style;
                 self.size = self.style_size(*style);
-                let mut atom = self.layout_atom(body);
+                let atom = self.layout_atom(body);
                 self.style = old_style;
                 self.size = old_size;
                 atom
@@ -285,7 +285,7 @@ impl<'a> MathLayouter<'a> {
             MathNode::Styled { alphabet, body } => {
                 let old = self.alphabet;
                 self.alphabet = Some(*alphabet);
-                let mut atom = self.layout_atom(body);
+                let atom = self.layout_atom(body);
                 self.alphabet = old;
                 atom
             }
@@ -970,32 +970,35 @@ impl<'a> MathLayouter<'a> {
             bold: false,
             italic: false,
         });
-        let run = self.fonts.shape(font, size, text);
-        let mut glyphs = Vec::with_capacity(run.glyphs.len());
-        let mut x = 0.0;
-        for g in &run.glyphs {
-            glyphs.push(PositionedGlyph {
-                gid: g.gid,
-                x: x + g.x_offset,
-                y: g.y_offset,
-                advance: g.advance,
-            });
-            x += g.advance;
+        let mut hb = HB::new();
+        for (run_font, run) in self.fonts.shape_runs(font, size, text) {
+            let mut glyphs = Vec::with_capacity(run.glyphs.len());
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color: 0,
+                    link: None,
+                }],
+            ));
         }
-        HB::from_items(
-            run.width,
-            run.height,
-            run.depth,
-            vec![Item::GlyphRun {
-                font: run.font,
-                size: run.size,
-                x: 0.0,
-                y: 0.0,
-                glyphs,
-                color: 0,
-                link: None,
-            }],
-        )
+        hb
     }
 
     fn space_width(&self, space: MathSpace) -> Pt {
