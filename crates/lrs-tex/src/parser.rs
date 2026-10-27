@@ -291,6 +291,7 @@ impl Parser {
                 self.appendix = true;
                 self.ex.set_counter("section", 0);
                 self.ex.set_counter("subsection", 0);
+                self.ex.define_simple_macro("thesection", "\\Alph{section}");
                 self.last_number = None;
                 true
             }
@@ -464,6 +465,9 @@ impl Parser {
         };
         if starred {
             self.last_number = None;
+        }
+        if matches!(name, "part" | "chapter") && !blocks.is_empty() {
+            blocks.push(Block::PageBreak { clear: true });
         }
         blocks.push(Block::Heading(Heading {
             level,

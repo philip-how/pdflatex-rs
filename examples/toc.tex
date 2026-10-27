@@ -1,0 +1,16 @@
+\documentclass{article}
+\title{TOC Test}
+\author{Someone}
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+\section{First Section}\label{sec:first}
+This is the first section. See page~\pageref{sec:second}.
+\subsection{Subsection One}
+Text.
+\section{Second Section}\label{sec:second}
+More text with a reference to section~\ref{sec:first}.
+\subsection{Subsection Two}
+More.
+\end{document}

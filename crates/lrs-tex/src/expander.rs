@@ -1468,6 +1468,20 @@ impl Expander {
         add("thetheorem", "\\arabic{theorem}");
     }
 
+    pub fn define_simple_macro(&mut self, name: &str, body: &str) {
+        let (tokens, _) = crate::lexer::lex(body);
+        self.macros.insert(
+            Rc::from(name),
+            MacroDef {
+                params: 0,
+                default: None,
+                body: tokens,
+                scope: 0,
+                global: true,
+            },
+        );
+    }
+
     pub fn counter(&self, name: &str) -> i64 {
         *self.counters.values.get(name).unwrap_or(&0)
     }

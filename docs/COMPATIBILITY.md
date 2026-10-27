@@ -39,7 +39,6 @@ emulation of TeX's error recovery.
   `\includegraphics`)
 - page-migrating floats and two-column layout
 - arbitrary paper geometry (`geometry` is parsed as a no-op)
-- multi-column layout, floats that migrate across pages
 - PostScript/Type1 fonts, OpenType CFF embedding
 - advanced packages (TikZ, hyperref options, microtype, biblatex)
 
