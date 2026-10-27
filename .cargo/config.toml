@@ -1,0 +1,18 @@
+[build]
+target = "x86_64-unknown-linux-musl"
+
+[env]
+CC = "scripts/cc.sh"
+CXX = "scripts/cc.sh"
+
+[target.x86_64-unknown-linux-musl]
+# This machine has no C toolchain installed.  rustup ships rust-lld and a
+# self-contained musl libc, which is all a pure-Rust build needs.
+linker = "scripts/rust-lld.sh"
+
+[target.x86_64-unknown-linux-gnu]
+# Build scripts and proc macros are linked for the host.
+linker = "scripts/cc.sh"
+
+[target.aarch64-unknown-linux-musl]
+linker = "scripts/rust-lld.sh"

@@ -1,0 +1,10 @@
+/target
+/.tools
+/output
+*.pdf
+*.aux
+*.log
+*.toc
+*.out
+*.synctex.gz
+.DS_Store

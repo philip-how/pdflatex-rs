@@ -1,0 +1,11 @@
+[package]
+name = "lrs-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+lrs-tex = { path = "../lrs-tex" }
+lrs-layout = { path = "../lrs-layout" }
+lrs-pdf = { path = "../lrs-pdf" }

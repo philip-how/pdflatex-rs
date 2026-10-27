@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/lrs-tex",
+    "crates/lrs-layout",
+    "crates/lrs-pdf",
+    "crates/lrs-engine",
+    "crates/lrs-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/philip/latex-rs"
+
+[workspace.dependencies]
+ttf-parser = "0.25"
+rustybuzz = "0.20"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+unicode-normalization = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.bench]
+inherits = "release"
+
+# Font shaping is slow in a completely unoptimised build.  Optimising
+# dependencies (but not our own crates) keeps `cargo test` pleasant.
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,2162 @@
+//! LaTeX document parser.
+//!
+//! The parser consumes the streaming macro expander and builds a layout-ready
+//! AST.  It deliberately implements LaTeX's document-level semantics (implicit
+//! paragraphs, section counters, list nesting, display math) rather than trying
+//! to interpret TeX's stomach.
+
+use crate::ast::*;
+use crate::diag::Diagnostics;
+use crate::expander::Expander;
+use crate::lexer::lex;
+use crate::math;
+use crate::symbols;
+use crate::token::{tokens_to_string, Cat, Token, TokenKind};
+use std::collections::HashMap;
+
+#[derive(Clone, Debug)]
+pub struct ParseOptions {
+    pub base_font_size: f64,
+    pub text_width: f64,
+    pub text_height: f64,
+    pub margin_left: f64,
+    pub margin_top: f64,
+}
+
+impl Default for ParseOptions {
+    fn default() -> Self {
+        Self {
+            base_font_size: 10.0,
+            text_width: 345.0,
+            text_height: 550.0,
+            margin_left: 134.0,
+            margin_top: 88.0,
+        }
+    }
+}
+
+pub fn parse(source: &str, options: ParseOptions) -> (Document, Diagnostics) {
+    let (tokens, mut lex_diags) = lex(source);
+    let mut ex = Expander::new(tokens);
+    ex.base_font_size = options.base_font_size;
+    ex.text_width = options.text_width;
+    ex.text_height = options.text_height;
+    ex.margin_left = options.margin_left;
+    ex.margin_top = options.margin_top;
+    // Chaptered classes reset sections on a new chapter.
+    if ex.class_name == "book" || ex.class_name == "report" {
+        ex.counters.values.entry("chapter".into()).or_insert(0);
+        ex.counters
+            .resets
+            .entry("chapter".into())
+            .or_default()
+            .push("section".into());
+        if let Some((tokens, _)) = Some(lex("\\arabic{chapter}")) {
+            ex.macros.insert(
+                "thechapter".into(),
+                crate::expander::MacroDef {
+                    params: 0,
+                    default: None,
+                    body: tokens,
+                    scope: 0,
+                    global: true,
+                },
+            );
+        }
+    }
+    let mut p = Parser {
+        ex,
+        diags: Diagnostics::new(),
+        base_size: options.base_font_size,
+        default_style: TextStyle::default().with_size(options.base_font_size),
+        align: Align::Justify,
+        next_indent: true,
+        footnotes: Vec::new(),
+        labels: HashMap::new(),
+        citations: Vec::new(),
+        last_number: None,
+        appendix: false,
+        list_depth: 0,
+        meta: Metadata::default(),
+        float_caption: Vec::new(),
+        float_number: String::new(),
+        float_starred: false,
+        in_float: None,
+        line_count: source.lines().count() as u32,
+    };
+    p.meta.class = p.ex.class_name.clone();
+    p.meta.class_options = p.ex.class_options.clone();
+    let (mut blocks, stop) = p.parse_blocks(Term::Top);
+    if !matches!(stop, BlockStop::Eof | BlockStop::EndEnv(_)) {
+        // A stray \item at top level is recoverable.
+        if matches!(stop, BlockStop::Item) {
+            blocks.push(Block::VSpace(Length::Pt(0.0)));
+        }
+    }
+    p.ex.finish_environment_check();
+    assign_ids(&mut blocks);
+    let doc = Document {
+        blocks,
+        meta: p.meta,
+        footnotes: p.footnotes,
+        labels: p.labels,
+        citations: p.citations,
+        line_count: p.line_count,
+    };
+    lex_diags.extend(std::mem::take(&mut p.diags));
+    lex_diags.extend(p.ex.take_diagnostics());
+    (doc, lex_diags)
+}
+
+#[derive(Clone, Debug)]
+enum Term {
+    Top,
+    Group,
+    Env(String),
+}
+
+#[derive(Clone, Debug)]
+enum BlockStop {
+    Eof,
+    EndGroup,
+    EndEnv(String),
+    Item,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InlineStop {
+    Paragraph,
+    Group,
+    Cell,
+    Bracket,
+}
+
+struct Parser {
+    ex: Expander,
+    diags: Diagnostics,
+    base_size: f64,
+    default_style: TextStyle,
+    align: Align,
+    next_indent: bool,
+    footnotes: Vec<Footnote>,
+    labels: HashMap<String, LabelInfo>,
+    citations: Vec<String>,
+    last_number: Option<String>,
+    appendix: bool,
+    list_depth: usize,
+    meta: Metadata,
+    float_caption: Vec<Inline>,
+    float_number: String,
+    float_starred: bool,
+    in_float: Option<String>,
+    line_count: u32,
+}
+
+impl Parser {
+    fn warn(&mut self, line: u32, msg: impl Into<String>) {
+        self.diags.warning(line, 1, msg);
+    }
+    fn error(&mut self, line: u32, msg: impl Into<String>) {
+        self.diags.error(line, 1, msg);
+    }
+
+    // ------------------------------------------------------------------
+    // Blocks
+    // ------------------------------------------------------------------
+
+    fn parse_blocks(&mut self, term: Term) -> (Vec<Block>, BlockStop) {
+        let mut blocks = Vec::new();
+        loop {
+            let Some(tok) = self.ex.next() else {
+                return (blocks, BlockStop::Eof);
+            };
+            if tok.is_space() || tok.is_control("par") {
+                continue;
+            }
+            if tok.is_end_group() {
+                if matches!(term, Term::Group) {
+                    return (blocks, BlockStop::EndGroup);
+                }
+                self.warn(tok.line, "unmatched '}'");
+                return (blocks, BlockStop::EndGroup);
+            }
+            if tok.is_begin_group() {
+                self.ex.begin_scope();
+                let (inner, _) = self.parse_blocks(Term::Group);
+                self.ex.end_scope();
+                blocks.extend(inner);
+                continue;
+            }
+            match &tok.kind {
+                TokenKind::Verbatim(text) => {
+                    blocks.push(Block::Verbatim {
+                        text: text.to_string(),
+                        line: tok.line,
+                    });
+                    continue;
+                }
+                TokenKind::Control(name) => {
+                    if &**name == "end" {
+                        let env = self.read_env_name().unwrap_or_default();
+                        return match &term {
+                            Term::Env(expected) if expected == &env => {
+                                (blocks, BlockStop::EndEnv(env))
+                            }
+                            Term::Top if env == "document" => {
+                                (blocks, BlockStop::EndEnv(env))
+                            }
+                            _ => {
+                                self.warn(
+                                    tok.line,
+                                    format!("\\end{{{env}}} does not match the open environment"),
+                                );
+                                (blocks, BlockStop::EndEnv(env))
+                            }
+                        };
+                    }
+                    if &**name == "item" || &**name == "bibitem" {
+                        self.ex.unread(tok);
+                        return (blocks, BlockStop::Item);
+                    }
+                    if self.handle_block_command(&name, tok.line, &mut blocks) {
+                        continue;
+                    }
+                    self.ex.unread(tok.clone());
+                    if let Some(p) = self.parse_paragraph(None, tok.line) {
+                        blocks.push(Block::Paragraph(p));
+                    }
+                    continue;
+                }
+                _ => {
+                    self.ex.unread(tok.clone());
+                    if let Some(p) = self.parse_paragraph(Some(tok.clone()), tok.line) {
+                        blocks.push(Block::Paragraph(p));
+                    }
+                }
+            }
+        }
+    }
+
+    fn handle_block_command(&mut self, name: &str, line: u32, blocks: &mut Vec<Block>) -> bool {
+        match name {
+            "part" | "chapter" | "section" | "subsection" | "subsubsection" | "paragraph"
+            | "subparagraph" => {
+                self.section_command(name, line, blocks);
+                true
+            }
+            "begin" => {
+                self.begin_environment(line, blocks);
+                true
+            }
+            "documentclass" | "usepackage" => true,
+            "title" => {
+                self.meta.title = self.parse_arg_inlines(self.default_style);
+                true
+            }
+            "author" => {
+                self.meta.author = self.parse_arg_inlines(self.default_style);
+                true
+            }
+            "date" => {
+                self.meta.date = self.parse_arg_inlines(self.default_style);
+                self.meta.has_date = true;
+                true
+            }
+            "maketitle" => {
+                blocks.push(Block::Title { line });
+                true
+            }
+            "tableofcontents" => {
+                blocks.push(Block::TableOfContents);
+                true
+            }
+            "listoffigures" | "listoftables" => {
+                self.warn(line, format!("\\{name} is not implemented; ignoring"));
+                true
+            }
+            "appendix" => {
+                self.appendix = true;
+                self.ex.set_counter("section", 0);
+                self.ex.set_counter("subsection", 0);
+                self.last_number = None;
+                true
+            }
+            "noindent" => {
+                self.next_indent = false;
+                true
+            }
+            "indent" => {
+                self.next_indent = true;
+                true
+            }
+            "centering" => {
+                self.align = Align::Center;
+                true
+            }
+            "raggedright" => {
+                self.align = Align::Left;
+                true
+            }
+            "raggedleft" => {
+                self.align = Align::Right;
+                true
+            }
+            "newpage" | "clearpage" | "cleardoublepage" => {
+                blocks.push(Block::PageBreak { clear: name != "newpage" });
+                true
+            }
+            "pagebreak" | "nopagebreak" => true,
+            "vspace" | "vspace*" => {
+                let len = self.parse_length_arg(line);
+                blocks.push(Block::VSpace(len));
+                true
+            }
+            "smallskip" => {
+                blocks.push(Block::VSpace(Length::Pt(3.0)));
+                true
+            }
+            "medskip" => {
+                blocks.push(Block::VSpace(Length::Pt(6.0)));
+                true
+            }
+            "bigskip" => {
+                blocks.push(Block::VSpace(Length::Pt(12.0)));
+                true
+            }
+            "hrule" => {
+                blocks.push(Block::Rule {
+                    width: Length::Named("linewidth".into()),
+                    thickness: Length::Pt(0.4),
+                    space_before: Length::Pt(3.0),
+                    space_after: Length::Pt(3.0),
+                });
+                true
+            }
+            "label" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                self.register_label(&key, self.last_number.clone(), RefKind::Ref, line);
+                if !key.is_empty() {
+                    blocks.push(Block::Anchor(key));
+                }
+                true
+            }
+            "caption" => {
+                self.caption_command(line);
+                true
+            }
+            "bibliography" | "bibliographystyle" | "printbibliography" => {
+                let _ = self.ex.read_group();
+                self.warn(
+                    line,
+                    format!("\\{name} requires BibTeX; use a thebibliography environment"),
+                );
+                true
+            }
+            "pagestyle" | "thispagestyle" | "pagenumbering" | "geometry" | "hypersetup"
+            | "graphicspath" | "lstset" | "captionsetup" | "sisetup" | "setlist"
+            | "addbibresource" | "usetikzlibrary" | "pgfplotsset" | "crefname"
+            | "Crefname" | "newcommand*" => {
+                let _ = self.ex.read_group();
+                true
+            }
+            "definecolor" | "colorlet" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "allowdisplaybreaks" => {
+                let _ = self.ex.read_optional_group();
+                true
+            }
+            "input" | "include" => {
+                let _ = self.ex.read_group();
+                self.warn(line, "\\input must be resolved before tokenization");
+                true
+            }
+            _ => {
+                if let Some((family, bold, italic, smallcaps, underline)) =
+                    symbols::declaration_style(name)
+                {
+                    self.default_style = TextStyle {
+                        family: match family {
+                            1 => FontFamily::Sans,
+                            2 => FontFamily::Mono,
+                            _ => FontFamily::Serif,
+                        },
+                        bold,
+                        italic,
+                        smallcaps,
+                        underline,
+                        ..self.default_style
+                    };
+                    return true;
+                }
+                if let Some(factor) = symbols::font_size_factor(name) {
+                    self.default_style = self
+                        .default_style
+                        .with_size(self.base_size * factor);
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
+    fn section_command(&mut self, name: &str, line: u32, blocks: &mut Vec<Block>) {
+        let mut starred = false;
+        if let Some(t) = self.ex.peek_non_space() {
+            if t.is_char('*') {
+                self.ex.next();
+                starred = true;
+            }
+        }
+        let _short = self.ex.read_optional_group();
+        let title = self.parse_arg_inlines(self.default_style);
+        let level = match name {
+            "part" => 0,
+            "chapter" => 1,
+            "section" => 2,
+            "subsection" => 3,
+            "subsubsection" => 4,
+            "paragraph" => 5,
+            _ => 6,
+        };
+        let number = if starred {
+            String::new()
+        } else {
+            let counter = match name {
+                "part" => "part",
+                "chapter" => "chapter",
+                "section" => "section",
+                "subsection" => "subsection",
+                "subsubsection" => "subsubsection",
+                "paragraph" => "paragraph",
+                _ => "subparagraph",
+            };
+            self.ex.step_counter(counter);
+            let n = if counter == "section" && self.appendix {
+                alpha_number(self.ex.counter("section"), true)
+            } else {
+                self.ex.counter_text(counter)
+            };
+            self.last_number = Some(n.clone());
+            n
+        };
+        if starred {
+            self.last_number = None;
+        }
+        blocks.push(Block::Heading(Heading {
+            level,
+            title,
+            number,
+            starred,
+            toc: !starred,
+            line,
+        }));
+    }
+
+    fn caption_command(&mut self, line: u32) {
+        let mut starred = false;
+        if let Some(t) = self.ex.peek_non_space() {
+            if t.is_char('*') {
+                self.ex.next();
+                starred = true;
+            }
+        }
+        let caption = self.parse_arg_inlines(self.default_style);
+        self.float_caption = caption;
+        self.float_starred = starred;
+        let _ = line;
+        if !starred {
+            let counter = match self.in_float.as_deref() {
+                Some("table") | Some("table*") => "table",
+                _ => "figure",
+            };
+            self.ex.step_counter(counter);
+            self.float_number = self.ex.counter_text(counter);
+            self.last_number = Some(self.float_number.clone());
+        }
+    }
+
+    fn begin_environment(&mut self, line: u32, blocks: &mut Vec<Block>) {
+        let Some(name) = self.read_env_name() else {
+            self.warn(line, "\\begin without an environment name");
+            return;
+        };
+        match name.as_str() {
+            "document" => {
+                let (inner, _) = self.parse_blocks(Term::Env("document".into()));
+                blocks.extend(inner);
+            }
+            "itemize" => blocks.push(self.parse_list(ListKind::Itemize, &name, line)),
+            "enumerate" => blocks.push(self.parse_list(ListKind::Enumerate, &name, line)),
+            "description" => blocks.push(self.parse_list(ListKind::Description, &name, line)),
+            "center" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Aligned { align: Align::Center, blocks: inner });
+            }
+            "flushleft" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Aligned { align: Align::Left, blocks: inner });
+            }
+            "flushright" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Aligned { align: Align::Right, blocks: inner });
+            }
+            "quote" | "quotation" | "verse" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.push(Block::Quote(inner));
+            }
+            "abstract" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                self.meta.abstract_text = inner.clone();
+                blocks.push(Block::Abstract(inner));
+            }
+            "figure" | "figure*" => {
+                let placement = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| tokens_to_string(&t))
+                    .unwrap_or_default();
+                blocks.push(self.parse_float(&name, placement, line));
+            }
+            "table" | "table*" => {
+                let placement = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| tokens_to_string(&t))
+                    .unwrap_or_default();
+                blocks.push(self.parse_float(&name, placement, line));
+            }
+            "tabular" | "tabular*" | "array" => {
+                blocks.push(self.parse_table(&name, line));
+            }
+            "equation" | "equation*" | "align" | "align*" | "gather" | "gather*"
+            | "multline" | "multline*" | "eqnarray" | "eqnarray*" | "displaymath" => {
+                blocks.push(self.parse_display_env(&name, line));
+            }
+            "math" => {
+                let tokens = self.collect_until_env("math", line);
+                let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                blocks.push(Block::Paragraph(Paragraph {
+                    id: 0,
+                    inlines: vec![Inline::Math(expr)],
+                    align: self.align,
+                    indent: false,
+                    line,
+                }));
+            }
+            "thebibliography" => {
+                blocks.push(self.parse_bibliography(line));
+            }
+            "proof" => {
+                blocks.push(self.parse_proof(line));
+            }
+            "titlepage" | "titlepage*" => {
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.extend(inner);
+            }
+            "minipage" => {
+                let _pos = self.ex.read_optional_group();
+                let _width = self.ex.read_group();
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.extend(inner);
+            }
+            "multicols" | "multicols*" => {
+                let _n = self.ex.read_group();
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.extend(inner);
+            }
+            "verbatim" | "verbatim*" | "lstlisting" => {
+                let text = self
+                    .ex
+                    .read_group()
+                    .map(|t| tokens_to_string(&t))
+                    .unwrap_or_default();
+                blocks.push(Block::Verbatim { text, line });
+            }
+            _ => {
+                if self.ex.theorems.contains_key(&name) {
+                    blocks.push(self.parse_theorem(&name, line));
+                    return;
+                }
+                self.warn(line, format!("unknown environment {name}; treating it as a group"));
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.extend(inner);
+            }
+        }
+    }
+
+    fn read_env_name(&mut self) -> Option<String> {
+        let t = self.ex.peek_non_space()?;
+        if t.is_begin_group() {
+            let group = self.ex.read_group()?;
+            Some(tokens_to_string(&group).trim().to_string())
+        } else if let Some(c) = t.control_name() {
+            self.ex.next();
+            Some(c.to_string())
+        } else {
+            None
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Paragraphs and inline content
+    // ------------------------------------------------------------------
+
+    fn parse_paragraph(&mut self, first: Option<Token>, line: u32) -> Option<Paragraph> {
+        let align = self.align;
+        let indent = self.next_indent;
+        self.next_indent = true;
+        let mut style = self.default_style;
+        let mut inlines = Vec::new();
+        if let Some(t) = first {
+            self.inline_token(t, &mut style, &mut inlines);
+        }
+        let rest = self.parse_inlines(InlineStop::Paragraph, &mut style);
+        inlines.extend(rest);
+        trim_inlines(&mut inlines);
+        if inlines.is_empty() {
+            return None;
+        }
+        Some(Paragraph { id: 0, inlines, align, indent, line })
+    }
+
+    fn parse_inlines(&mut self, stop: InlineStop, style: &mut TextStyle) -> Vec<Inline> {
+        let mut out = Vec::new();
+        loop {
+            let Some(tok) = self.ex.next() else { break };
+            if tok.is_end_group() {
+                if stop == InlineStop::Group {
+                    break;
+                }
+                self.warn(tok.line, "unmatched '}' in text");
+                break;
+            }
+            if tok.is_begin_group() {
+                self.ex.begin_scope();
+                let mut inner_style = *style;
+                let inner = self.parse_inlines(InlineStop::Group, &mut inner_style);
+                self.ex.end_scope();
+                extend_inlines(&mut out, inner);
+                continue;
+            }
+            match &tok.kind {
+                TokenKind::Char(']', _) if stop == InlineStop::Bracket => break,
+                TokenKind::Char('&', Cat::Align) if stop == InlineStop::Cell => {
+                    self.ex.unread(tok.clone());
+                    break;
+                }
+                TokenKind::Control(name) if &**name == "\\" && stop == InlineStop::Cell => {
+                    self.ex.unread(tok.clone());
+                    break;
+                }
+                TokenKind::Char('$', Cat::MathShift) => {
+                    let next = self.ex.next();
+                    if next.as_ref().is_some_and(|t| t.is_char('$')) {
+                        // $$ ... $$ inside a paragraph becomes a display-like
+                        // inline equation; collect it as one box.
+                        let tokens = self.collect_until_dollar(tok.line);
+                        let expr = math::parse_expr(&tokens, true, &mut self.diags);
+                        out.push(Inline::Math(expr));
+                    } else {
+                        if let Some(n) = next {
+                            self.ex.unread(n);
+                        }
+                        let tokens = self.collect_until_dollar(tok.line);
+                        let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                        out.push(Inline::Math(expr));
+                    }
+                }
+                TokenKind::Char('~', _) | TokenKind::Char('\u{a0}', _) => {
+                    out.push(Inline::Nbsp);
+                }
+                TokenKind::Char(c, _) => {
+                    let mut s = String::new();
+                    s.push(*c);
+                    self.push_text(&mut out, &s, *style);
+                }
+                TokenKind::Verbatim(text) => {
+                    let mut s = *style;
+                    s.family = FontFamily::Mono;
+                    s.smallcaps = false;
+                    self.push_text(&mut out, &text.replace('\n', " "), s);
+                }
+                TokenKind::Control(name) => {
+                    if self.handle_inline_command(name, tok.line, style, &mut out, stop) {
+                        continue;
+                    }
+                    if is_paragraph_breaker(name) {
+                        self.ex.unread(tok.clone());
+                        break;
+                    }
+                    // Unknown command.  Preserve an immediately following
+                    // argument so that user text is not silently lost.
+                    self.warn(tok.line, format!("unknown command \\{name}"));
+                    if self.ex.peek_non_space().is_some_and(|t| t.is_begin_group()) {
+                        let inner = self.parse_arg_inlines(*style);
+                        extend_inlines(&mut out, inner);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn inline_token(&mut self, tok: Token, style: &mut TextStyle, out: &mut Vec<Inline>) {
+        match tok.kind {
+            TokenKind::Char(c, _) => {
+                let mut s = String::new();
+                s.push(c);
+                self.push_text(out, &s, *style);
+            }
+            _ => {
+                self.ex.unread(tok);
+                let more = self.parse_inlines(InlineStop::Paragraph, style);
+                extend_inlines(out, more);
+            }
+        }
+    }
+
+    fn handle_inline_command(
+        &mut self,
+        name: &str,
+        line: u32,
+        style: &mut TextStyle,
+        out: &mut Vec<Inline>,
+        stop: InlineStop,
+    ) -> bool {
+        match name {
+            "par" => {
+                if stop == InlineStop::Group {
+                    return true;
+                }
+                false
+            }
+            "(" => {
+                let tokens = self.collect_until_control(")", line);
+                let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                out.push(Inline::Math(expr));
+                true
+            }
+            "[" => {
+                self.ex.unread(Token::control("[", line));
+                true
+            }
+            "\\" | "newline" | "linebreak" => {
+                let extra = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| parse_length_tokens(&t))
+                    .unwrap_or(Length::Pt(0.0));
+                // The lexer represents a source line break as the control
+                // sequence named "\\".
+                out.push(Inline::LineBreak { extra });
+                true
+            }
+            "pagebreak" | "nopagebreak" | "nolinebreak" => {
+                let _ = self.ex.read_optional_group();
+                true
+            }
+            "relax" | "protect" | "ignorespaces" | "unskip" | "noindent" | "indent"
+            | "centering" | "raggedright" | "raggedleft" | "sloppy" | "fussy" => true,
+            "and" => {
+                self.push_text(out, "    ", *style);
+                true
+            }
+            "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae"
+            | "AE" | "oe" | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j"
+            | "dh" | "DH" | "dj" | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P"
+            | "copyright" | "pounds" | "euro" | "textendash" | "textemdash"
+            | "textquoteleft" | "textquoteright" | "textquotedblleft"
+            | "textquotedblright" | "textbullet" | "textdegree" | "checkmark" => {
+                if let Some(sym) = symbols::text_symbol(name) {
+                    self.push_text(out, sym, *style);
+                }
+                true
+            }
+            "textbf" => {
+                let mut s = *style;
+                s.bold = true;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textit" | "textsl" => {
+                let mut s = *style;
+                s.italic = true;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "emph" => {
+                let mut s = *style;
+                s.italic = !s.italic;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textmd" => {
+                let mut s = *style;
+                s.bold = false;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textup" => {
+                let mut s = *style;
+                s.italic = false;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textsc" => {
+                let mut s = *style;
+                s.smallcaps = true;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "texttt" => {
+                let mut s = *style;
+                s.family = FontFamily::Mono;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textsf" => {
+                let mut s = *style;
+                s.family = FontFamily::Sans;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textrm" => {
+                let mut s = *style;
+                s.family = FontFamily::Serif;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textnormal" | "normalfont" => {
+                let mut s = TextStyle::default().with_size(style.size_pt());
+                s.color = style.color;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "underline" | "uline" => {
+                let mut s = *style;
+                s.underline = true;
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "textsuperscript" => {
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Superscript(inner));
+                true
+            }
+            "textsubscript" => {
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Subscript(inner));
+                true
+            }
+            "textcolor" => {
+                let color = self.read_group_string(line).unwrap_or_default();
+                let mut s = *style;
+                s.color = parse_color(&color).unwrap_or(s.color);
+                let inner = self.parse_arg_inlines(s);
+                extend_inlines(out, inner);
+                true
+            }
+            "color" => {
+                let color = self.read_group_string(line).unwrap_or_default();
+                if let Some(rgb) = parse_color(&color) {
+                    style.color = rgb;
+                }
+                true
+            }
+            "href" => {
+                let url = self.read_group_string(line).unwrap_or_default();
+                let children = self.parse_arg_inlines(*style);
+                out.push(Inline::Link { url, children });
+                true
+            }
+            "url" => {
+                let url = self.read_group_string(line).unwrap_or_default();
+                let mut s = *style;
+                s.family = FontFamily::Mono;
+                let children = vec![Inline::Text { text: url.clone(), style: s }];
+                out.push(Inline::Link { url, children });
+                true
+            }
+            "nolinkurl" => {
+                let text = self.read_group_string(line).unwrap_or_default();
+                let mut s = *style;
+                s.family = FontFamily::Mono;
+                out.push(Inline::Text { text, style: s });
+                true
+            }
+            "ref" | "eqref" | "pageref" | "autoref" | "cref" | "Cref" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                let kind = if name == "eqref" {
+                    RefKind::EqRef
+                } else if name == "pageref" {
+                    RefKind::PageRef
+                } else if name == "autoref" || name == "cref" || name == "Cref" {
+                    RefKind::Nameref
+                } else {
+                    RefKind::Ref
+                };
+                out.push(Inline::Ref { key, kind });
+                true
+            }
+            "cite" | "citep" | "citet" | "citeauthor" | "citeyear" | "parencite"
+            | "textcite" | "autocite" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                out.push(Inline::Ref { key, kind: RefKind::Cite });
+                true
+            }
+            "label" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                self.register_label(&key, self.last_number.clone(), RefKind::Ref, line);
+                if !key.is_empty() {
+                    out.push(Inline::Anchor(key));
+                }
+                true
+            }
+            "footnote" | "thanks" => {
+                let t = self.ex.next_non_space();
+                if let Some(t) = t {
+                    if t.is_begin_group() {
+                        self.ex.begin_scope();
+                        let (blocks, _) = self.parse_blocks(Term::Group);
+                        self.ex.end_scope();
+                        self.ex.step_counter("footnote");
+                        let number = self.ex.counter("footnote") as u32;
+                        self.footnotes.push(Footnote { blocks, number, line });
+                        out.push(Inline::Footnote(self.footnotes.len() - 1));
+                    } else {
+                        self.ex.unread(t);
+                    }
+                }
+                true
+            }
+            "footnotemark" => {
+                self.ex.step_counter("footnote");
+                let number = self.ex.counter("footnote") as u32;
+                self.footnotes.push(Footnote {
+                    blocks: Vec::new(),
+                    number,
+                    line,
+                });
+                out.push(Inline::Footnote(self.footnotes.len() - 1));
+                true
+            }
+            "thepage" => {
+                out.push(Inline::PageNumber);
+                true
+            }
+            "hspace" | "hspace*" => {
+                let len = self.parse_length_arg(line);
+                out.push(Inline::Space(len));
+                true
+            }
+            "hfill" | "dotfill" | "hrulefill" => {
+                out.push(Inline::HFill);
+                true
+            }
+            "quad" => {
+                out.push(Inline::Space(Length::Em(1.0)));
+                true
+            }
+            "qquad" => {
+                out.push(Inline::Space(Length::Em(2.0)));
+                true
+            }
+            " " => {
+                self.push_text(out, " ", *style);
+                true
+            }
+            "," => {
+                out.push(Inline::Space(Length::Em(0.167)));
+                true
+            }
+            ":" | ">" => {
+                out.push(Inline::Space(Length::Em(0.222)));
+                true
+            }
+            ";" => {
+                out.push(Inline::Space(Length::Em(0.278)));
+                true
+            }
+            "!" => {
+                out.push(Inline::Space(Length::Em(-0.167)));
+                true
+            }
+            "rule" => {
+                let width = self.parse_length_arg(line);
+                let height = self.parse_length_arg(line);
+                let _ = self.ex.read_optional_group();
+                out.push(Inline::Rule {
+                    width,
+                    height,
+                    depth: Length::Pt(0.0),
+                });
+                true
+            }
+            "mbox" | "hbox" | "text" | "fbox" | "framebox" => {
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::HBox(inner));
+                true
+            }
+            "makebox" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_optional_group();
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::HBox(inner));
+                true
+            }
+            "raisebox" => {
+                let _ = self.parse_length_arg(line);
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Superscript(inner));
+                true
+            }
+            "includegraphics" => {
+                let _ = self.ex.read_optional_group();
+                let path = self.read_group_string(line).unwrap_or_default();
+                self.warn(
+                    line,
+                    format!("image loading is not implemented yet ({path}); leaving a placeholder"),
+                );
+                out.push(Inline::Rule {
+                    width: Length::Em(12.0),
+                    height: Length::Em(8.0),
+                    depth: Length::Pt(0.0),
+                });
+                true
+            }
+            "caption" => {
+                self.caption_command(line);
+                true
+            }
+            "marginpar" | "index" | "glossary" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                self.warn(line, format!("\\{name} is ignored"));
+                true
+            }
+            "ensuremath" => {
+                let tokens = self.ex.read_group().unwrap_or_default();
+                let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                out.push(Inline::Math(expr));
+                true
+            }
+            "displaystyle" | "textstyle" | "scriptstyle" | "scriptscriptstyle" => true,
+            "verb" => {
+                // The lexer normally handles \verb directly.
+                self.warn(line, "malformed \\verb");
+                true
+            }
+            _ => {
+                if let Some(sym) = symbols::text_symbol(name) {
+                    self.push_text(out, sym, *style);
+                    return true;
+                }
+                if let Some(acc) = symbols::text_accent(name) {
+                    self.apply_text_accent(acc, style, out, line);
+                    return true;
+                }
+                if let Some(node) = symbols::math_symbol(name) {
+                    out.push(Inline::Math(vec![node]));
+                    return true;
+                }
+                if let Some((family, bold, italic, smallcaps, underline)) =
+                    symbols::declaration_style(name)
+                {
+                    style.family = match family {
+                        1 => FontFamily::Sans,
+                        2 => FontFamily::Mono,
+                        _ => FontFamily::Serif,
+                    };
+                    style.bold = bold;
+                    style.italic = italic;
+                    style.smallcaps = smallcaps;
+                    style.underline = underline;
+                    return true;
+                }
+                if let Some(factor) = symbols::font_size_factor(name) {
+                    style.size = (self.base_size * factor * 10.0).round() as u16;
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
+    fn apply_text_accent(
+        &mut self,
+        acc: char,
+        style: &TextStyle,
+        out: &mut Vec<Inline>,
+        line: u32,
+    ) {
+        let Some(t) = self.ex.next_non_space() else { return };
+        let text = if t.is_begin_group() {
+            let group = self.ex.read_group().unwrap_or_default();
+            tokens_to_text(&group)
+        } else if let TokenKind::Char(c, _) = t.kind {
+            c.to_string()
+        } else {
+            self.warn(line, "accent without a base character");
+            return;
+        };
+        let mut s = String::new();
+        for ch in text.chars() {
+            s.push(ch);
+            s.push(acc);
+        }
+        use unicode_normalization::UnicodeNormalization;
+        let normalized: String = s.nfc().collect();
+        self.push_text(out, &normalized, *style);
+    }
+
+    fn parse_arg_inlines(&mut self, style: TextStyle) -> Vec<Inline> {
+        let Some(t) = self.ex.next_non_space() else { return Vec::new() };
+        if t.is_begin_group() {
+            self.ex.begin_scope();
+            let mut s = style;
+            let result = self.parse_inlines(InlineStop::Group, &mut s);
+            self.ex.end_scope();
+            result
+        } else {
+            let mut out = Vec::new();
+            match t.kind {
+                TokenKind::Char(c, _) => {
+                    let mut s = String::new();
+                    s.push(c);
+                    self.push_text(&mut out, &s, style);
+                }
+                TokenKind::Control(name) => {
+                    let mut s = style;
+                    let _ = self.handle_inline_command(
+                        &name,
+                        t.line,
+                        &mut s,
+                        &mut out,
+                        InlineStop::Group,
+                    );
+                }
+                _ => {}
+            }
+            out
+        }
+    }
+
+    fn read_group_string(&mut self, line: u32) -> Option<String> {
+        let t = self.ex.peek_non_space()?;
+        if !t.is_begin_group() {
+            self.warn(line, "expected a brace-delimited argument");
+            return None;
+        }
+        let group = self.ex.read_group()?;
+        Some(tokens_to_string(&group).trim().to_string())
+    }
+
+    fn parse_length_arg(&mut self, line: u32) -> Length {
+        let t = match self.ex.peek_non_space() {
+            Some(t) => t,
+            None => return Length::ZERO,
+        };
+        if t.is_begin_group() {
+            let group = self.ex.read_group().unwrap_or_default();
+            parse_length_tokens(&group)
+        } else {
+            self.ex.read_length(line).unwrap_or(Length::ZERO)
+        }
+    }
+
+    fn push_text(&mut self, out: &mut Vec<Inline>, text: &str, style: TextStyle) {
+        if text.is_empty() {
+            return;
+        }
+        let normalized = normalize_tex_text(text);
+        if normalized.is_empty() {
+            return;
+        }
+        if normalized == " " {
+            if out.is_empty() {
+                return;
+            }
+            if matches!(out.last(), Some(Inline::Text { text, .. }) if text.ends_with(' ')) {
+                return;
+            }
+        }
+        if let Some(Inline::Text { text: prev, style: prev_style }) = out.last_mut() {
+            if *prev_style == style {
+                prev.push_str(&normalized);
+                return;
+            }
+        }
+        out.push(Inline::Text { text: normalized, style });
+    }
+
+    fn register_label(
+        &mut self,
+        key: &str,
+        number: Option<String>,
+        kind: RefKind,
+        line: u32,
+    ) {
+        if key.is_empty() {
+            return;
+        }
+        if self.labels.contains_key(key) {
+            self.warn(line, format!("duplicate label {key}; the last one wins"));
+        }
+        self.labels.insert(
+            key.to_string(),
+            LabelInfo { number, page: None, kind },
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Lists
+    // ------------------------------------------------------------------
+
+    fn parse_list(&mut self, kind: ListKind, env: &str, line: u32) -> Block {
+        self.list_depth += 1;
+        let mut items: Vec<ListItem> = Vec::new();
+        let mut current: Vec<Block> = Vec::new();
+        let mut current_label: Option<Vec<Inline>> = None;
+        let mut started = false;
+        loop {
+            let (blocks, stop) = self.parse_blocks(Term::Env(env.to_string()));
+            current.extend(blocks);
+            match stop {
+                BlockStop::Item => {
+                    let tok = self.ex.next();
+                    let is_bib = tok.as_ref().is_some_and(|t| t.is_control("bibitem"));
+                    if is_bib {
+                        self.ex.unread(tok.unwrap());
+                        break;
+                    }
+                    // Optional custom item label.
+                    let label = if let Some(t) = self.ex.peek_non_space() {
+                        if t.is_char('[') {
+                            self.ex.next();
+                            let mut s = self.default_style;
+                            let v = self.parse_inlines(InlineStop::Bracket, &mut s);
+                            Some(v)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    if started {
+                        items.push(ListItem {
+                            label: current_label.take(),
+                            blocks: std::mem::take(&mut current),
+                        });
+                    }
+                    started = true;
+                    current_label = label.or_else(|| self.default_list_label(kind));
+                }
+                BlockStop::EndEnv(_) => {
+                    if started || !current.is_empty() {
+                        items.push(ListItem {
+                            label: current_label.take(),
+                            blocks: std::mem::take(&mut current),
+                        });
+                    }
+                    break;
+                }
+                BlockStop::Eof => {
+                    self.warn(line, format!("unterminated {env} environment"));
+                    if started || !current.is_empty() {
+                        items.push(ListItem {
+                            label: current_label.take(),
+                            blocks: std::mem::take(&mut current),
+                        });
+                    }
+                    break;
+                }
+                BlockStop::EndGroup => break,
+            }
+        }
+        self.list_depth -= 1;
+        Block::List(ListBlock { kind, items, line })
+    }
+
+    fn default_list_label(&mut self, kind: ListKind) -> Option<Vec<Inline>> {
+        if kind == ListKind::Description {
+            return None;
+        }
+        let depth = self.list_depth.saturating_sub(1).min(3);
+        let text = if kind == ListKind::Itemize {
+            ["•", "–", "*", "·"][depth].to_string()
+        } else {
+            let counter = ["enumi", "enumii", "enumiii", "enumiv"][depth];
+            self.ex.step_counter(counter);
+            let n = self.ex.counter(counter);
+            match depth {
+                0 => format!("{n}."),
+                1 => format!("({})", alpha_number(n, false)),
+                2 => format!("{}.", roman_number(n).to_lowercase()),
+                _ => format!("{}.", alpha_number(n, true)),
+            }
+            .to_string()
+        };
+        let mut style = self.default_style;
+        style.bold = kind == ListKind::Enumerate;
+        Some(vec![Inline::Text { text, style }])
+    }
+
+    // ------------------------------------------------------------------
+    // Display mathematics
+    // ------------------------------------------------------------------
+
+    fn parse_display_env(&mut self, env: &str, line: u32) -> Block {
+        let tokens = self.collect_until_env(env, line);
+        self.build_display_math(tokens, env, line)
+    }
+
+    fn build_display_math(&mut self, tokens: Vec<Token>, env: &str, line: u32) -> Block {
+        let starred = env.ends_with('*');
+        let rows_tokens = math::split_rows(&tokens);
+        let mut rows = Vec::new();
+        for row_tokens in rows_tokens {
+            let (clean, ann) = math::extract_annotations(&row_tokens, &mut self.diags);
+            if clean.iter().all(|t| t.is_space()) {
+                continue;
+            }
+            let cells = if matches!(
+                env.trim_end_matches('*'),
+                "equation" | "gather" | "multline" | "displaymath"
+            ) {
+                vec![clean]
+            } else {
+                math::split_cells(&clean)
+            };
+            let parsed: Vec<MathExpr> = cells
+                .iter()
+                .map(|c| math::parse_expr(c, true, &mut self.diags))
+                .collect();
+            let number = if starred || ann.no_number {
+                None
+            } else {
+                self.ex.step_counter("equation");
+                let n = self.ex.counter_text("equation");
+                self.last_number = Some(n.clone());
+                Some(n)
+            };
+            let tag = ann.tag.map(|t| {
+                vec![Inline::Text {
+                    text: t,
+                    style: self.default_style,
+                }]
+            });
+            if let Some(n) = tag.as_ref().and_then(|_| None::<String>) {
+                let _ = n;
+            }
+            for key in &ann.labels {
+                self.register_label(
+                    key,
+                    number.clone().or_else(|| tag.as_ref().map(|_| String::new())),
+                    RefKind::Ref,
+                    line,
+                );
+            }
+            rows.push(MathRow { cells: parsed, number, tag });
+        }
+        if rows.is_empty() {
+            rows.push(MathRow { cells: vec![Vec::new()], number: None, tag: None });
+        }
+        Block::DisplayMath(DisplayMath {
+            id: 0,
+            rows,
+            env: env.to_string(),
+            line,
+        })
+    }
+
+    fn collect_until_env(&mut self, env: &str, line: u32) -> Vec<Token> {
+        let mut tokens = Vec::new();
+        loop {
+            let Some(t) = self.ex.next() else {
+                self.warn(line, format!("unterminated environment {env}"));
+                break;
+            };
+            if t.is_control("end") {
+                let name = self.read_env_name_in_math();
+                if name.as_deref() == Some(env) {
+                    break;
+                }
+                if let Some(name) = name {
+                    tokens.push(Token::control("end", t.line));
+                    tokens.push(Token::begin_group(t.line));
+                    for c in name.chars() {
+                        tokens.push(Token::char(c, Cat::Letter, t.line));
+                    }
+                    tokens.push(Token::end_group(t.line));
+                }
+                continue;
+            }
+            if t.is_control("document") {
+                break;
+            }
+            tokens.push(t);
+        }
+        tokens
+    }
+
+    fn read_env_name_in_math(&mut self) -> Option<String> {
+        let t = self.ex.peek_non_space()?;
+        if t.is_begin_group() {
+            let group = self.ex.read_group()?;
+            Some(tokens_to_string(&group).trim().to_string())
+        } else {
+            None
+        }
+    }
+
+    fn collect_until_dollar(&mut self, line: u32) -> Vec<Token> {
+        let mut tokens = Vec::new();
+        loop {
+            let Some(t) = self.ex.next() else {
+                self.warn(line, "unterminated $...$ mathematics");
+                break;
+            };
+            if t.is_char('$') {
+                break;
+            }
+            tokens.push(t);
+        }
+        tokens
+    }
+
+    fn collect_until_control(&mut self, name: &str, line: u32) -> Vec<Token> {
+        let mut tokens = Vec::new();
+        loop {
+            let Some(t) = self.ex.next() else {
+                self.warn(line, format!("unterminated \\({name}"));
+                break;
+            };
+            if t.is_control(name) {
+                break;
+            }
+            tokens.push(t);
+        }
+        tokens
+    }
+
+    // ------------------------------------------------------------------
+    // Floats, tables, theorems, bibliography
+    // ------------------------------------------------------------------
+
+    fn parse_float(&mut self, env: &str, placement: String, line: u32) -> Block {
+        let is_table = env.starts_with("table");
+        let saved = (
+            std::mem::take(&mut self.float_caption),
+            std::mem::take(&mut self.float_number),
+            self.float_starred,
+            self.in_float.take(),
+        );
+        self.in_float = Some(env.to_string());
+        let (content, _) = self.parse_blocks(Term::Env(env.to_string()));
+        let caption = std::mem::take(&mut self.float_caption);
+        let number = std::mem::take(&mut self.float_number);
+        let starred = self.float_starred;
+        self.float_caption = saved.0;
+        self.float_number = saved.1;
+        self.float_starred = saved.2;
+        self.in_float = saved.3;
+        if is_table {
+            let mut table = None;
+            let mut other = Vec::new();
+            for b in content {
+                if matches!(b, Block::Table(_)) && table.is_none() {
+                    table = Some(b);
+                } else {
+                    other.push(b);
+                }
+            }
+            if let Some(Block::Table(mut t)) = table {
+                t.caption = caption;
+                t.number = if starred { String::new() } else { number };
+                Block::Table(t)
+            } else {
+                // A table without a tabular still contributes its content, so
+                // nothing silently disappears.
+                if !other.is_empty() {
+                    Block::Quote(other)
+                } else {
+                    Block::VSpace(Length::ZERO)
+                }
+            }
+        } else {
+            Block::Figure(FigureBlock {
+                content,
+                caption,
+                number: if starred { String::new() } else { number },
+                placement,
+                line,
+            })
+        }
+    }
+
+    fn parse_table(&mut self, env: &str, line: u32) -> Block {
+        if env == "tabular*" {
+            let _width = self.ex.read_group();
+        }
+        let _pos = self.ex.read_optional_group();
+        let spec_tokens = self.ex.read_group().unwrap_or_default();
+        let columns = parse_column_spec(&spec_tokens);
+        let mut rows: Vec<TableRow> = Vec::new();
+        let mut pending_rule = RuleWeight::None;
+        let mut header_rows = 0usize;
+        loop {
+            // Row-level rules.
+            loop {
+                let Some(t) = self.ex.next_non_space() else { break };
+                let Some(name) = t.control_name() else {
+                    self.ex.unread(t);
+                    break;
+                };
+                match name {
+                    "hline" => pending_rule = RuleWeight::Normal,
+                    "toprule" => pending_rule = RuleWeight::Thick,
+                    "midrule" => {
+                        pending_rule = RuleWeight::Normal;
+                        header_rows = rows.len();
+                    }
+                    "bottomrule" => pending_rule = RuleWeight::Thick,
+                    "cline" => {
+                        let _ = self.ex.read_group();
+                        pending_rule = RuleWeight::Normal;
+                    }
+                    "addlinespace" | "morecmidrules" => {
+                        let _ = self.ex.read_optional_group();
+                    }
+                    "end" => {
+                        let name = self.read_env_name_in_math().unwrap_or_default();
+                        if name != env {
+                            self.warn(line, format!("table ended by \\end{{{name}}}"));
+                        }
+                        return Block::Table(TableBlock {
+                            id: 0,
+                            columns,
+                            rows,
+                            caption: Vec::new(),
+                            number: String::new(),
+                            line,
+                            header_rows,
+                        });
+                    }
+                    _ => {
+                        self.ex.unread(t);
+                        break;
+                    }
+                }
+            }
+            let Some(t) = self.ex.next_non_space() else {
+                self.warn(line, "unterminated tabular");
+                break;
+            };
+            if t.is_control("end") {
+                let name = self.read_env_name_in_math().unwrap_or_default();
+                if name != env {
+                    self.warn(line, format!("table ended by \\end{{{name}}}"));
+                }
+                break;
+            }
+            self.ex.unread(t);
+            let mut cells = Vec::new();
+            let mut row_done = false;
+            loop {
+                if !cells.is_empty() {
+                    // A separator was consumed by the cell loop below.
+                }
+                let first = self.ex.next_non_space();
+                let Some(first) = first else { break };
+                if first.is_control("end") {
+                    self.ex.unread(first);
+                    row_done = true;
+                    break;
+                }
+                if matches!(first.kind, TokenKind::Char('&', Cat::Align)) {
+                    cells.push(TableCell {
+                        blocks: Vec::new(),
+                        span: 1,
+                        align: None,
+                    });
+                    continue;
+                }
+                if first.is_control("\\") || first.is_control("tabularnewline") {
+                    row_done = true;
+                    let _ = self.ex.read_optional_group();
+                    break;
+                }
+                if first.is_control("hline") || first.is_control("midrule") {
+                    self.ex.unread(first);
+                    row_done = true;
+                    break;
+                }
+                if first.is_control("multicolumn") {
+                    let span = self
+                        .read_group_string(line)
+                        .and_then(|s| s.trim().parse::<usize>().ok())
+                        .unwrap_or(1);
+                    let spec = self.read_group_string(line).unwrap_or_default();
+                    let align = parse_column_spec(&spec
+                        .chars()
+                        .map(|c| Token::char(c, Cat::Letter, line))
+                        .collect::<Vec<_>>())
+                    .first()
+                    .map(|c| c.align);
+                    let content = self.parse_arg_inlines(self.default_style);
+                    cells.push(TableCell {
+                        blocks: vec![Block::Paragraph(Paragraph {
+                            id: 0,
+                            inlines: content,
+                            align: Align::Justify,
+                            indent: false,
+                            line,
+                        })],
+                        span: span.max(1),
+                        align,
+                    });
+                    continue;
+                }
+                if first.is_control("multirow") {
+                    let _ = self.read_group_string(line);
+                    let _ = self.read_group_string(line);
+                }
+                self.ex.unread(first);
+                let mut style = self.default_style;
+                let inlines = self.parse_inlines(InlineStop::Cell, &mut style);
+                let mut inlines = inlines;
+                trim_inlines(&mut inlines);
+                cells.push(TableCell {
+                    blocks: if inlines.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![Block::Paragraph(Paragraph {
+                            id: 0,
+                            inlines,
+                            align: Align::Justify,
+                            indent: false,
+                            line,
+                        })]
+                    },
+                    span: 1,
+                    align: None,
+                });
+                // Consume the separator if present.
+                match self.ex.next_non_space() {
+                    Some(t) if matches!(t.kind, TokenKind::Char('&', Cat::Align)) => continue,
+                    Some(t) if t.is_control("\\") || t.is_control("tabularnewline") => {
+                        let _ = self.ex.read_optional_group();
+                        row_done = true;
+                        break;
+                    }
+                    Some(t) if t.is_control("end") => {
+                        self.ex.unread(t);
+                        row_done = true;
+                        break;
+                    }
+                    Some(t) => {
+                        self.ex.unread(t);
+                        row_done = true;
+                        break;
+                    }
+                    None => {
+                        row_done = true;
+                        break;
+                    }
+                }
+            }
+            if row_done && !cells.is_empty() {
+                rows.push(TableRow {
+                    cells,
+                    rule_above: pending_rule,
+                    rule_below: RuleWeight::None,
+                });
+                pending_rule = RuleWeight::None;
+            }
+            // Look for \end or another row.
+            let Some(t) = self.ex.next_non_space() else { break };
+            if t.is_control("end") {
+                let name = self.read_env_name_in_math().unwrap_or_default();
+                if name != env {
+                    self.warn(line, format!("table ended by \\end{{{name}}}"));
+                }
+                break;
+            }
+            self.ex.unread(t);
+        }
+        Block::Table(TableBlock {
+            id: 0,
+            columns,
+            rows,
+            caption: Vec::new(),
+            number: String::new(),
+            line,
+            header_rows,
+        })
+    }
+
+    fn parse_theorem(&mut self, env: &str, line: u32) -> Block {
+        let def = self.ex.theorems.get(env).cloned().unwrap();
+        let title_tokens = self.ex.expand_theorem_title(&def.title);
+        let kind_title = tokens_to_text(&title_tokens);
+        let mut note = self.ex.read_optional_group();
+        let body = self.parse_blocks(Term::Env(env.to_string())).0;
+        if let Some(n) = note.take() {
+            let _ = n;
+        }
+        let number = if def.numbered {
+            if let Some(within) = &def.within {
+                let _ = within;
+            }
+            self.ex.step_counter(&def.counter);
+            let n = self.ex.counter_text(&def.counter);
+            self.last_number = Some(n.clone());
+            n
+        } else {
+            String::new()
+        };
+        Block::Theorem(TheoremBlock {
+            kind: if kind_title.is_empty() { env.to_string() } else { kind_title },
+            title: None,
+            number,
+            body,
+            line,
+        })
+    }
+
+    fn parse_proof(&mut self, line: u32) -> Block {
+        let note = self.ex.read_optional_group();
+        let body = self.parse_blocks(Term::Env("proof".into())).0;
+        let mut title = Vec::new();
+        title.push(Inline::Text {
+            text: "Proof".into(),
+            style: self.default_style,
+        });
+        if let Some(note) = note {
+            let text = tokens_to_text(&note);
+            if !text.is_empty() {
+                title.push(Inline::Text {
+                    text: format!(" ({text})"),
+                    style: self.default_style,
+                });
+            }
+        }
+        Block::Theorem(TheoremBlock {
+            kind: "proof".into(),
+            title: Some(title),
+            number: String::new(),
+            body,
+            line,
+        })
+    }
+
+    fn parse_bibliography(&mut self, line: u32) -> Block {
+        let _widest = self.ex.read_group();
+        let mut entries: Vec<BibEntry> = Vec::new();
+        let mut current: Vec<Block> = Vec::new();
+        let mut current_key = String::new();
+        let mut current_label: Vec<Inline> = Vec::new();
+        let mut started = false;
+        loop {
+            let (blocks, stop) = self.parse_blocks(Term::Env("thebibliography".into()));
+            current.extend(blocks);
+            match stop {
+                BlockStop::Item => {
+                    let tok = self.ex.next();
+                    if !tok.as_ref().is_some_and(|t| t.is_control("bibitem")) {
+                        break;
+                    }
+                    let optional = if let Some(t) = self.ex.peek_non_space() {
+                        if t.is_char('[') {
+                            self.ex.next();
+                            let mut s = self.default_style;
+                            Some(self.parse_inlines(InlineStop::Bracket, &mut s))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    let key = self.read_group_string(line).unwrap_or_default();
+                    if started {
+                        entries.push(BibEntry {
+                            key: std::mem::take(&mut current_key),
+                            label: std::mem::take(&mut current_label),
+                            body: std::mem::take(&mut current),
+                        });
+                    }
+                    started = true;
+                    current_key = key.clone();
+                    if !key.is_empty() {
+                        self.citations.push(key);
+                    }
+                    current_label = optional.unwrap_or_else(|| {
+                        let n = entries.len() + 1;
+                        vec![Inline::Text {
+                            text: format!("[{n}]"),
+                            style: self.default_style,
+                        }]
+                    });
+                }
+                BlockStop::EndEnv(_) => {
+                    if started {
+                        entries.push(BibEntry {
+                            key: current_key,
+                            label: current_label,
+                            body: current,
+                        });
+                    }
+                    break;
+                }
+                BlockStop::Eof => {
+                    self.warn(line, "unterminated thebibliography");
+                    break;
+                }
+                BlockStop::EndGroup => break,
+            }
+        }
+        Block::Bibliography(entries)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+fn is_paragraph_breaker(name: &str) -> bool {
+    symbols::is_block_command(name)
+        || matches!(
+            name,
+            "begin"
+                | "end"
+                | "item"
+                | "bibitem"
+                | "label"
+                | "caption"
+                | "maketitle"
+                | "tableofcontents"
+                | "appendix"
+                | "bibliography"
+                | "bibliographystyle"
+                | "include"
+                | "input"
+        )
+}
+
+fn extend_inlines(out: &mut Vec<Inline>, more: Vec<Inline>) {
+    for item in more {
+        match item {
+            Inline::Text { text, style } => {
+                if let Some(Inline::Text { text: prev, style: prev_style }) = out.last_mut() {
+                    if *prev_style == style {
+                        prev.push_str(&text);
+                        continue;
+                    }
+                }
+                out.push(Inline::Text { text, style });
+            }
+            other => out.push(other),
+        }
+    }
+}
+
+fn trim_inlines(inlines: &mut Vec<Inline>) {
+    while let Some(Inline::Text { text, .. }) = inlines.first_mut() {
+        let trimmed = text.trim_start().len();
+        if trimmed == text.len() {
+            inlines.remove(0);
+        } else {
+            text.drain(..text.len() - trimmed);
+            break;
+        }
+    }
+    while let Some(Inline::Text { text, .. }) = inlines.last_mut() {
+        let trimmed = text.trim_end().len();
+        if trimmed == 0 {
+            inlines.pop();
+            continue;
+        } else if trimmed < text.len() {
+            text.truncate(trimmed);
+            break;
+        } else {
+            break;
+        }
+    }
+}
+
+fn normalize_tex_text(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let mut out = String::with_capacity(s.len());
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '-' {
+            if i + 2 < chars.len() && chars[i + 1] == '-' && chars[i + 2] == '-' {
+                out.push('—');
+                i += 3;
+                continue;
+            }
+            if i + 1 < chars.len() && chars[i + 1] == '-' {
+                out.push('–');
+                i += 2;
+                continue;
+            }
+        }
+        if c == '`' {
+            if i + 1 < chars.len() && chars[i + 1] == '`' {
+                out.push('“');
+                i += 2;
+                continue;
+            }
+            out.push('‘');
+            i += 1;
+            continue;
+        }
+        if c == '\'' {
+            if i + 1 < chars.len() && chars[i + 1] == '\'' {
+                out.push('”');
+                i += 2;
+                continue;
+            }
+            out.push('’');
+            i += 1;
+            continue;
+        }
+        if c == '!' && i + 1 < chars.len() && chars[i + 1] == '`' {
+            out.push('¡');
+            i += 2;
+            continue;
+        }
+        if c == '?' && i + 1 < chars.len() && chars[i + 1] == '`' {
+            out.push('¿');
+            i += 2;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    // TeX collapses source spaces; the lexer already did that.
+    out.nfc().collect()
+}
+
+fn parse_length_tokens(tokens: &[Token]) -> Length {
+    let s = tokens_to_string(tokens);
+    let s = s.trim();
+    if s.is_empty() {
+        return Length::ZERO;
+    }
+    if let Some(name) = s.strip_prefix('\\') {
+        return Length::Named(name.trim().into());
+    }
+    let mut num = String::new();
+    let mut unit = String::new();
+    for c in s.chars() {
+        if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+            if unit.is_empty() {
+                num.push(c);
+            }
+        } else if !c.is_whitespace() {
+            unit.push(c);
+        }
+    }
+    let value: f64 = num.parse().unwrap_or(0.0);
+    match unit.as_str() {
+        "pt" => Length::Pt(value),
+        "bp" => Length::Pt(value * 72.27 / 72.0),
+        "in" => Length::Pt(value * 72.27),
+        "cm" => Length::Pt(value * 72.27 / 2.54),
+        "mm" => Length::Pt(value * 72.27 / 25.4),
+        "pc" => Length::Pt(value * 12.0),
+        "em" => Length::Em(value),
+        "ex" => Length::Ex(value),
+        _ => Length::Pt(value),
+    }
+}
+
+fn parse_column_spec(tokens: &[Token]) -> Vec<ColumnSpec> {
+    let mut cols = Vec::new();
+    let mut i = 0;
+    let mut border_left = false;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        match t.as_char() {
+            Some('l') => {
+                cols.push(ColumnSpec {
+                    align: ColumnAlign::Left,
+                    width: None,
+                    left_border: border_left,
+                    right_border: false,
+                });
+                border_left = false;
+            }
+            Some('c') | Some('S') => {
+                cols.push(ColumnSpec {
+                    align: ColumnAlign::Center,
+                    width: None,
+                    left_border: border_left,
+                    right_border: false,
+                });
+                border_left = false;
+            }
+            Some('r') => {
+                cols.push(ColumnSpec {
+                    align: ColumnAlign::Right,
+                    width: None,
+                    left_border: border_left,
+                    right_border: false,
+                });
+                border_left = false;
+            }
+            Some('|') => {
+                border_left = true;
+                if let Some(last) = cols.last_mut() {
+                    last.right_border = true;
+                }
+            }
+            Some('p') | Some('m') | Some('b') => {
+                let width = if tokens.get(i + 1).is_some_and(|t| t.is_begin_group()) {
+                    let (group, next) = math::take_group(tokens, i + 1);
+                    i = next;
+                    Some(parse_length_tokens(&group))
+                } else {
+                    None
+                };
+                cols.push(ColumnSpec {
+                    align: ColumnAlign::Left,
+                    width,
+                    left_border: border_left,
+                    right_border: false,
+                });
+                border_left = false;
+            }
+            Some('@') => {
+                if tokens.get(i + 1).is_some_and(|t| t.is_begin_group()) {
+                    let (_, next) = math::take_group(tokens, i + 1);
+                    i = next;
+                    continue;
+                }
+            }
+            Some('*') => {
+                // *{n}{spec}: expand a repeated column specification.
+                if i + 2 < tokens.len() {
+                    if tokens[i + 1].is_begin_group() && tokens[i + 2].is_begin_group() {
+                        let (count, next) = math::take_group(tokens, i + 1);
+                        let (spec, next2) = math::take_group(tokens, i + 2);
+                        let n: usize = tokens_to_string(&count).trim().parse().unwrap_or(1);
+                        for _ in 0..n {
+                            cols.extend(parse_column_spec(&spec));
+                        }
+                        i = next2;
+                        continue;
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if cols.is_empty() {
+        cols.push(ColumnSpec {
+            align: ColumnAlign::Left,
+            width: None,
+            left_border: false,
+            right_border: false,
+        });
+    }
+    cols
+}
+
+pub fn tokens_to_text(tokens: &[Token]) -> String {
+    math::tokens_to_text(tokens)
+}
+
+pub fn parse_color(name: &str) -> Option<u32> {
+    let n = name.trim().to_ascii_lowercase();
+    Some(match n.as_str() {
+        "black" => 0x000000,
+        "white" => 0xffffff,
+        "red" => 0xff0000,
+        "green" => 0x00a000,
+        "blue" => 0x0000ff,
+        "cyan" => 0x00ffff,
+        "magenta" => 0xff00ff,
+        "yellow" => 0xffff00,
+        "gray" | "grey" => 0x808080,
+        "darkgray" | "darkgrey" => 0x404040,
+        "lightgray" | "lightgrey" => 0xc0c0c0,
+        "orange" => 0xff8000,
+        "purple" => 0x800080,
+        "brown" => 0x805020,
+        "lime" => 0x80ff00,
+        "olive" => 0x808000,
+        "teal" => 0x008080,
+        "violet" => 0x8000ff,
+        "pink" => 0xff80c0,
+        _ => {
+            if let Some(hex) = n.strip_prefix('#') {
+                if hex.len() == 6 {
+                    return u32::from_str_radix(hex, 16).ok();
+                }
+            }
+            return None;
+        }
+    })
+}
+
+fn alpha_number(mut n: i64, upper: bool) -> String {
+    if n <= 0 {
+        return String::new();
+    }
+    n = (n - 1) % 26 + 1;
+    let c = if upper {
+        (b'A' + (n - 1) as u8) as char
+    } else {
+        (b'a' + (n - 1) as u8) as char
+    };
+    c.to_string()
+}
+
+fn roman_number(mut n: i64) -> String {
+    if n <= 0 {
+        return n.to_string();
+    }
+    let table = [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ];
+    let mut out = String::new();
+    for (v, s) in table {
+        while n >= v {
+            out.push_str(s);
+            n -= v;
+        }
+    }
+    out
+}

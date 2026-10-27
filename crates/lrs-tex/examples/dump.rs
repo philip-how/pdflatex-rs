@@ -1,0 +1,34 @@
+use lrs_tex::{parse, Block, ParseOptions};
+fn main() {
+    let src = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();
+    let (doc, diags) = parse(&src, ParseOptions::default());
+    println!("class={:?} opts={:?} labels={:?}", doc.meta.class, doc.meta.class_options, doc.labels);
+    println!("diags:\n{diags}");
+    fn dump(bs: &[Block], indent: usize) {
+        for b in bs {
+            let pad = " ".repeat(indent);
+            match b {
+                Block::Paragraph(p) => println!("{pad}Paragraph(indent={}, align={:?}, {} inlines)", p.indent, p.align, p.inlines.len()),
+                Block::Heading(h) => println!("{pad}Heading(level={}, num={:?}, {:?})", h.level, h.number, h.title),
+                Block::DisplayMath(d) => println!("{pad}DisplayMath({}, {} rows, {:?})", d.env, d.rows.len(), d.rows.iter().map(|r| (&r.number, &r.tag)).collect::<Vec<_>>()),
+                Block::List(l) => { println!("{pad}List({:?}, {} items)", l.kind, l.items.len()); for i in &l.items { println!("{pad} item label={:?}", i.label); dump(&i.blocks, indent+2); } }
+                Block::Quote(v) => { println!("{pad}Quote"); dump(v, indent+2); }
+                Block::Abstract(v) => { println!("{pad}Abstract"); dump(v, indent+2); }
+                Block::Aligned{blocks, align} => { println!("{pad}Aligned({align:?})"); dump(blocks, indent+2); }
+                Block::Table(t) => println!("{pad}Table(cols={}, rows={}, caption={:?}, num={:?})", t.columns.len(), t.rows.len(), t.caption, t.number),
+                Block::Figure(f) => println!("{pad}Figure(caption={:?}, num={:?}, {} blocks)", f.caption, f.number, f.content.len()),
+                Block::Theorem(t) => { println!("{pad}Theorem({}, num={:?}, title={:?})", t.kind, t.number, t.title); dump(&t.body, indent+2); }
+                Block::Verbatim{text,..} => println!("{pad}Verbatim({} bytes)", text.len()),
+                Block::Title{..} => println!("{pad}Title"),
+                Block::TableOfContents => println!("{pad}TOC"),
+                Block::Bibliography(e) => println!("{pad}Bibliography({} entries)", e.len()),
+                Block::Rule{..} => println!("{pad}Rule"),
+                Block::VSpace(_) => println!("{pad}VSpace"),
+                Block::PageBreak{..} => println!("{pad}PageBreak"),
+                Block::Anchor(k) => println!("{pad}Anchor({k})"),
+            }
+        }
+    }
+    dump(&doc.blocks, 0);
+    println!("footnotes={}", doc.footnotes.len());
+}
