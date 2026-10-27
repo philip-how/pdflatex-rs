@@ -688,17 +688,13 @@ impl<'a> MathParser<'a> {
                 kind: AccentKind::Underline,
                 body: Box::new(self.parse_group_expr()),
             }),
-            "overbrace" => Some(MathNode::UnderOver {
-                kind: AccentKind::Overline,
+            "overbrace" => Some(MathNode::Accent {
+                kind: AccentKind::Overbrace,
                 body: Box::new(self.parse_group_expr()),
-                under: None,
-                over: None,
             }),
-            "underbrace" => Some(MathNode::UnderOver {
-                kind: AccentKind::Underline,
+            "underbrace" => Some(MathNode::Accent {
+                kind: AccentKind::Underbrace,
                 body: Box::new(self.parse_group_expr()),
-                under: None,
-                over: None,
             }),
             "overset" | "stackrel" => {
                 let over = self.parse_group_expr();

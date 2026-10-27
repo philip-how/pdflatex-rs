@@ -473,6 +473,8 @@ pub enum AccentKind {
     Grave,
     Overline,
     Underline,
+    Overbrace,
+    Underbrace,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

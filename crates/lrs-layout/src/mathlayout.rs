@@ -788,6 +788,40 @@ impl<'a> MathLayouter<'a> {
             }
             return Atom::new(hb, AtomClass::Ord);
         }
+        if matches!(kind, AccentKind::Overbrace | AccentKind::Underbrace) {
+            let body = self.layout_atom(body);
+            let ch = if matches!(kind, AccentKind::Overbrace) {
+                '\u{23de}'
+            } else {
+                '\u{23df}'
+            };
+            let mut brace = self.symbol_atom(ch, AtomClass::Ord, Some(ch)).hb;
+            if brace.width < body.hb.width {
+                if let Some(gid) = self.fonts.font(self.math_font).glyph_index(ch) {
+                    if let Some(v) = self.fonts.font(self.math_font).math_variant_horizontal(
+                        gid,
+                        body.hb.width,
+                        self.size,
+                    ) {
+                        brace = self.glyph_atom(v, AtomClass::Ord, self.size, Some(ch)).hb;
+                    }
+                }
+            }
+            let gap = self.scaled(40.0);
+            let mut hb = body.hb;
+            let x = (hb.width - brace.width) / 2.0;
+            if matches!(kind, AccentKind::Overbrace) {
+                let y = hb.height + gap + brace.depth;
+                brace.shift(x, y);
+                hb.height = hb.height.max(y + brace.height);
+            } else {
+                let y = -hb.depth - gap - brace.height;
+                brace.shift(x, y);
+                hb.depth = hb.depth.max(-y + brace.depth);
+            }
+            hb.items.extend(brace.items);
+            return Atom::new(hb, AtomClass::Ord);
+        }
         let body = self.layout_atom(body);
         let ch = match kind {
             AccentKind::Hat => '\u{0302}',
