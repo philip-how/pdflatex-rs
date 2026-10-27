@@ -1877,7 +1877,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             let float_budget = (self.cfg.text_height - span_height).max(48.0) - reserve;
-            let (page_floats, deferred_floats) = self.pack_items(
+            let (page_floats, mut deferred_floats) = self.pack_items(
                 float_candidates,
                 float_budget,
                 |f| f.vbox.height + f.vbox.depth + 6.0,
