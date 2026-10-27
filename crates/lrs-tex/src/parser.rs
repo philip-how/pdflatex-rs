@@ -1028,6 +1028,16 @@ impl Parser {
                 out.push(Inline::Subscript(inner));
                 true
             }
+            "colorbox" => {
+                let color = self.read_group_string(line).unwrap_or_default();
+                let rgb = parse_color(&color).unwrap_or(0xffffff);
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::ColorBox {
+                    color: rgb,
+                    children: inner,
+                });
+                true
+            }
             "textcolor" => {
                 let color = self.read_group_string(line).unwrap_or_default();
                 let mut s = *style;
@@ -1432,9 +1442,21 @@ impl Parser {
                 });
                 true
             }
-            "mbox" | "hbox" | "text" | "fbox" | "framebox" => {
+            "mbox" | "hbox" | "text" => {
                 let inner = self.parse_arg_inlines(*style);
                 out.push(Inline::HBox(inner));
+                true
+            }
+            "fbox" => {
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Framed(inner));
+                true
+            }
+            "framebox" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_optional_group();
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Framed(inner));
                 true
             }
             "makebox" => {

@@ -170,6 +170,11 @@ pub enum Inline {
     Superscript(Vec<Inline>),
     Subscript(Vec<Inline>),
     HBox(Vec<Inline>),
+    Framed(Vec<Inline>),
+    ColorBox {
+        color: u32,
+        children: Vec<Inline>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

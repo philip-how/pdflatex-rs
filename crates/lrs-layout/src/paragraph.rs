@@ -359,6 +359,21 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                 }
+                Inline::Framed(items)
+                | Inline::ColorBox {
+                    children: items, ..
+                } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let color = match inline {
+                        Inline::ColorBox { color, .. } => Some(*color),
+                        _ => None,
+                    };
+                    let hb = self.decorated_hbox(items, cfg.base_size, color, color.is_none());
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
                 Inline::PageNumber => {
                     let s = "1";
                     let hb = self.shape_piece(s, TextStyle::default().with_size(cfg.base_size));
@@ -599,6 +614,51 @@ impl<'a> ParagraphLayouter<'a> {
         }
     }
 
+    fn decorated_hbox(
+        &self,
+        inlines: &[Inline],
+        size: Pt,
+        background: Option<u32>,
+        frame: bool,
+    ) -> HB {
+        let inner = self.inline_hbox(inlines, size);
+        let pad = 3.0;
+        let width = inner.width + pad * 2.0;
+        let height = inner.height + pad;
+        let depth = inner.depth + pad;
+        let mut items = Vec::new();
+        if let Some(color) = background {
+            items.push(Item::Rule {
+                x: 0.0,
+                y: -depth,
+                width,
+                height: height + depth,
+                color,
+            });
+        }
+        if frame {
+            let thickness = 0.4;
+            for (x, y, w, h) in [
+                (0.0, -depth, width, thickness),
+                (0.0, height - thickness, width, thickness),
+                (0.0, -depth, thickness, height + depth),
+                (width - thickness, -depth, thickness, height + depth),
+            ] {
+                items.push(Item::Rule {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                    color: 0,
+                });
+            }
+        }
+        let mut content = inner;
+        content.shift(pad, 0.0);
+        items.extend(content.items);
+        HB::from_items(width, height, depth, items)
+    }
+
     fn inline_hbox(&self, inlines: &[Inline], size: Pt) -> HB {
         let mut hb = HB::new();
         for inline in inlines {
@@ -641,6 +701,16 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::HBox(items) => {
                     hb = hb.hcat(self.inline_hbox(items, size));
+                }
+                Inline::Framed(items)
+                | Inline::ColorBox {
+                    children: items, ..
+                } => {
+                    let color = match inline {
+                        Inline::ColorBox { color, .. } => Some(*color),
+                        _ => None,
+                    };
+                    hb = hb.hcat(self.decorated_hbox(items, size, color, color.is_none()));
                 }
                 Inline::Ref { key, .. } => {
                     hb = hb.hcat(
