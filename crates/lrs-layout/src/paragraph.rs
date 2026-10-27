@@ -541,7 +541,7 @@ impl<'a> ParagraphLayouter<'a> {
         let font = if caps {
             self.fonts.caps_font()
         } else {
-            self.fonts.text_font(key)
+            self.fonts.text_font_sized(key, size)
         };
         let runs = self.fonts.shape_runs(font, size, text);
         let mut hb = HB::new();
@@ -578,11 +578,14 @@ impl<'a> ParagraphLayouter<'a> {
     fn space_glue(&self, style: TextStyle) -> Node {
         let size = style.size_pt();
         let family = Family::from(style.family);
-        let font = self.fonts.text_font(TextKey {
-            family,
-            bold: style.bold,
-            italic: style.italic,
-        });
+        let font = self.fonts.text_font_sized(
+            TextKey {
+                family,
+                bold: style.bold,
+                italic: style.italic,
+            },
+            size,
+        );
         let space = self
             .fonts
             .font(font)

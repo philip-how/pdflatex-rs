@@ -965,11 +965,14 @@ impl<'a> MathLayouter<'a> {
     }
 
     fn text_hb(&mut self, text: &str, size: Pt) -> HB {
-        let font = self.fonts.text_font(TextKey {
-            family: Family::Serif,
-            bold: false,
-            italic: false,
-        });
+        let font = self.fonts.text_font_sized(
+            TextKey {
+                family: Family::Serif,
+                bold: false,
+                italic: false,
+            },
+            size,
+        );
         let mut hb = HB::new();
         for (run_font, run) in self.fonts.shape_runs(font, size, text) {
             let mut glyphs = Vec::with_capacity(run.glyphs.len());

@@ -1795,6 +1795,17 @@ impl Expander {
             if t.is_space() {
                 continue;
             }
+            if t.is_begin_group() {
+                let group = self.read_raw_until_end_group();
+                if group.is_empty() {
+                    return Some(Length::Pt(0.0));
+                }
+                self.frames.push(Frame {
+                    tokens: group,
+                    pos: 0,
+                });
+                return self.read_length(line);
+            }
             if t.is_char('+') && !first {
                 sign = 1.0;
                 continue;

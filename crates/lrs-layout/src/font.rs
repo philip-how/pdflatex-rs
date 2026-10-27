@@ -351,6 +351,10 @@ pub struct FontBook {
     text: HashMap<TextKey, FontId>,
     caps: FontId,
     math: FontId,
+    serif12_regular: FontId,
+    serif12_bold: FontId,
+    serif12_italic: FontId,
+    serif17_regular: FontId,
     fallbacks: HashMap<FontId, FontId>,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
     shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
@@ -360,6 +364,10 @@ const SERIF_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-reg
 const SERIF_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-bold.ttf");
 const SERIF_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-italic.ttf");
 const SERIF_BOLDITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-bolditalic.ttf");
+const SERIF12_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-regular.ttf");
+const SERIF12_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-bold.ttf");
+const SERIF12_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-italic.ttf");
+const SERIF17_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman17-regular.ttf");
 const SANS_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-regular.ttf");
 const SANS_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-bold.ttf");
 const SANS_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-oblique.ttf");
@@ -386,6 +394,10 @@ impl FontBook {
         let serif_bold = push("LM Roman 10 Bold", SERIF_BOLD);
         let serif_italic = push("LM Roman 10 Italic", SERIF_ITALIC);
         let serif_bolditalic = push("LM Roman 10 Bold Italic", SERIF_BOLDITALIC);
+        let serif12_regular = push("LM Roman 12", SERIF12_REGULAR);
+        let serif12_bold = push("LM Roman 12 Bold", SERIF12_BOLD);
+        let serif12_italic = push("LM Roman 12 Italic", SERIF12_ITALIC);
+        let serif17_regular = push("LM Roman 17", SERIF17_REGULAR);
         let sans_regular = push("LM Sans 10", SANS_REGULAR);
         let sans_bold = push("LM Sans 10 Bold", SANS_BOLD);
         let sans_italic = push("LM Sans 10 Oblique", SANS_OBLIQUE);
@@ -423,6 +435,10 @@ impl FontBook {
             );
         }
         let mut fallbacks = HashMap::new();
+        fallbacks.insert(serif12_regular, dv_serif);
+        fallbacks.insert(serif12_bold, dv_serif_bold);
+        fallbacks.insert(serif12_italic, dv_serif);
+        fallbacks.insert(serif17_regular, dv_serif);
         fallbacks.insert(serif_regular, dv_serif);
         fallbacks.insert(serif_bold, dv_serif_bold);
         fallbacks.insert(serif_italic, dv_serif);
@@ -438,6 +454,10 @@ impl FontBook {
             text,
             caps,
             math,
+            serif12_regular,
+            serif12_bold,
+            serif12_italic,
+            serif17_regular,
             fallbacks,
             used: RefCell::new(HashMap::new()),
             shape_cache: RefCell::new(HashMap::new()),
@@ -449,6 +469,22 @@ impl FontBook {
     }
 
     pub fn text_font(&self, key: TextKey) -> FontId {
+        self.text[&key]
+    }
+
+    pub fn text_font_sized(&self, key: TextKey, size: f64) -> FontId {
+        if key.family == crate::text::Family::Serif {
+            if size >= 16.0 && !key.bold && !key.italic {
+                return self.serif17_regular;
+            }
+            if size >= 11.5 {
+                return match (key.bold, key.italic) {
+                    (true, _) => self.serif12_bold,
+                    (false, true) => self.serif12_italic,
+                    (false, false) => self.serif12_regular,
+                };
+            }
+        }
         self.text[&key]
     }
 

@@ -359,20 +359,25 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     if !h.number.is_empty() {
                         if h.level == 1 {
                             inlines.push(Inline::Text {
-                                text: format!("Chapter {}  ", h.number),
+                                text: format!("Chapter {}", h.number),
                                 style,
                             });
                         } else if h.level == 0 {
                             inlines.push(Inline::Text {
-                                text: format!("Part {}  ", h.number),
+                                text: format!("Part {}", h.number),
                                 style,
                             });
                         } else {
                             inlines.push(Inline::Text {
-                                text: format!("{}  ", h.number),
+                                text: h.number.clone(),
                                 style,
                             });
                         }
+                        inlines.push(Inline::Space(Length::Em(if h.level <= 1 {
+                            1.125
+                        } else {
+                            1.0
+                        })));
                     }
                     inlines.extend(restyle_title(&h.title, style));
                     let mut cfg = self.par_cfg(width);
@@ -1412,11 +1417,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             FontFamily::Sans => Family::Sans,
             FontFamily::Mono => Family::Mono,
         };
-        let font = self.fonts.text_font(TextKey {
-            family,
-            bold: style.bold,
-            italic: style.italic,
-        });
+        let font = self.fonts.text_font_sized(
+            TextKey {
+                family,
+                bold: style.bold,
+                italic: style.italic,
+            },
+            size,
+        );
         let mut hb = HB::new();
         for (run_font, run) in self.fonts.shape_runs(font, size, text) {
             let mut glyphs = Vec::new();
@@ -2099,10 +2107,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         for node in nodes {
             match node {
                 VNode::Box(b) => {
-                    if first_box && b.height < self.cfg.top_skip {
+                    let anchor_only = match &b.items {
+                        BoxItems::Owned(items) => {
+                            !items.is_empty()
+                                && items.iter().all(|i| matches!(i, Item::Anchor { .. }))
+                        }
+                        BoxItems::ParagraphLine(_, _) => false,
+                    };
+                    if first_box && !anchor_only && b.height < self.cfg.top_skip {
                         cursor += self.cfg.top_skip - b.height;
                     }
-                    first_box = false;
+                    if !anchor_only {
+                        first_box = false;
+                    }
                     let baseline_from_top = cursor + b.height;
                     let baseline_y =
                         self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;

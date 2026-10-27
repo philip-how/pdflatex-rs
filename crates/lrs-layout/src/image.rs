@@ -286,10 +286,10 @@ fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<ImageKey>) 
 
 fn decode(bytes: &[u8], page: u16, trim: [i32; 4]) -> Option<ImageData> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return decode_png(bytes);
+        return decode_png(bytes, trim);
     }
     if bytes.starts_with(&[0xff, 0xd8]) {
-        return decode_jpeg(bytes);
+        return decode_jpeg(bytes, trim);
     }
     if bytes.starts_with(b"%PDF") {
         return decode_pdf(bytes, page as usize, trim);
@@ -365,7 +365,7 @@ pub fn inherited_box(
     None
 }
 
-fn decode_png(bytes: &[u8]) -> Option<ImageData> {
+fn decode_png(bytes: &[u8], trim: [i32; 4]) -> Option<ImageData> {
     use png::{ColorType, Transformations};
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16);
@@ -403,6 +403,7 @@ fn decode_png(bytes: &[u8]) -> Option<ImageData> {
         }
         ColorType::Indexed => return None,
     };
+    let (rgb, alpha, w, h) = crop_raster(rgb, alpha, w, h, trim);
     Some(ImageData::Raster {
         rgb: Arc::from(rgb),
         alpha: alpha.map(Arc::from),
@@ -411,7 +412,46 @@ fn decode_png(bytes: &[u8]) -> Option<ImageData> {
     })
 }
 
-fn decode_jpeg(bytes: &[u8]) -> Option<ImageData> {
+fn crop_raster(
+    rgb: Vec<u8>,
+    alpha: Option<Vec<u8>>,
+    width: u32,
+    height: u32,
+    trim: [i32; 4],
+) -> (Vec<u8>, Option<Vec<u8>>, u32, u32) {
+    if trim == [0, 0, 0, 0] || width == 0 || height == 0 {
+        return (rgb, alpha, width, height);
+    }
+    let left = (trim[0] as f64 / 100.0).round().max(0.0) as u32;
+    let bottom = (trim[1] as f64 / 100.0).round().max(0.0) as u32;
+    let right = (trim[2] as f64 / 100.0).round().max(0.0) as u32;
+    let top = (trim[3] as f64 / 100.0).round().max(0.0) as u32;
+    let x0 = left.min(width.saturating_sub(1));
+    let x1 = width.saturating_sub(right).max(x0 + 1).min(width);
+    let y0 = top.min(height.saturating_sub(1));
+    let y1 = height.saturating_sub(bottom).max(y0 + 1).min(height);
+    let nw = x1 - x0;
+    let nh = y1 - y0;
+    if nw == width && nh == height {
+        return (rgb, alpha, width, height);
+    }
+    let mut out = Vec::with_capacity((nw * nh * 3) as usize);
+    let mut out_a = alpha
+        .as_ref()
+        .map(|_| Vec::with_capacity((nw * nh) as usize));
+    for y in y0..y1 {
+        let start = ((y * width + x0) * 3) as usize;
+        let end = start + (nw * 3) as usize;
+        out.extend_from_slice(&rgb[start..end]);
+        if let (Some(src), Some(dst)) = (&alpha, &mut out_a) {
+            let a0 = (y * width + x0) as usize;
+            dst.extend_from_slice(&src[a0..a0 + nw as usize]);
+        }
+    }
+    (out, out_a, nw, nh)
+}
+
+fn decode_jpeg(bytes: &[u8], trim: [i32; 4]) -> Option<ImageData> {
     use jpeg_decoder::PixelFormat;
     let mut decoder = jpeg_decoder::Decoder::new(std::io::Cursor::new(bytes));
     decoder.read_info().ok()?;
@@ -421,12 +461,39 @@ fn decode_jpeg(bytes: &[u8]) -> Option<ImageData> {
         PixelFormat::RGB24 => 3,
         PixelFormat::CMYK32 => 4,
     };
-    // Keep the original DCT stream; PDF supports it directly.
-    Some(ImageData::Jpeg {
-        data: Arc::from(bytes.to_vec()),
-        width: info.width as u32,
-        height: info.height as u32,
-        components,
+    if trim == [0, 0, 0, 0] {
+        // Keep the original DCT stream; PDF supports it directly.
+        return Some(ImageData::Jpeg {
+            data: Arc::from(bytes.to_vec()),
+            width: info.width as u32,
+            height: info.height as u32,
+            components,
+        });
+    }
+    if components == 4 {
+        return None;
+    }
+    let pixels = decoder.decode().ok()?;
+    let mut rgb = Vec::with_capacity(info.width as usize * info.height as usize * 3);
+    if components == 1 {
+        if matches!(info.pixel_format, PixelFormat::L16) {
+            for px in pixels.chunks_exact(2) {
+                rgb.extend_from_slice(&[px[0], px[0], px[0]]);
+            }
+        } else {
+            for v in &pixels {
+                rgb.extend_from_slice(&[*v, *v, *v]);
+            }
+        }
+    } else {
+        rgb = pixels;
+    }
+    let (rgb, alpha, w, h) = crop_raster(rgb, None, info.width as u32, info.height as u32, trim);
+    Some(ImageData::Raster {
+        rgb: Arc::from(rgb),
+        alpha: alpha.map(Arc::from),
+        width: w,
+        height: h,
     })
 }
 

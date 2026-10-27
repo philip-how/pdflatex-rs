@@ -77,6 +77,7 @@ impl Engine {
         let expanded_source = lrs_tex::bib::resolve_bibliographies(&expanded_source, base_dir);
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         apply_geometry(&mut layout_cfg, &expanded_source);
+        apply_setlength(&mut layout_cfg, &expanded_source);
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
@@ -499,6 +500,40 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         lineskip: 1.0,
         lineskiplimit: 0.0,
         toc: Vec::new(),
+    }
+}
+
+fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\setlength") {
+        rest = &rest[pos + "\\setlength".len()..];
+        let Some(open) = rest.find('{') else { break };
+        let (name, after_name) = balanced_group(rest, open);
+        let rest_name = &rest[after_name..];
+        let Some(value_open) = rest_name.find('{') else {
+            rest = rest_name;
+            continue;
+        };
+        let (value, after_value) = balanced_group(rest_name, value_open);
+        match name.trim() {
+            "\\textwidth" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.text_width = v;
+                }
+            }
+            "\\textheight" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.text_height = v;
+                }
+            }
+            "\\parindent" => {
+                if let Some(v) = parse_dim(&value) {
+                    cfg.par_indent = v;
+                }
+            }
+            _ => {}
+        }
+        rest = &rest_name[after_value..];
     }
 }
 
