@@ -423,6 +423,30 @@ impl Parser {
                 });
                 true
             }
+            "center" => {
+                self.align = Align::Center;
+                true
+            }
+            "centerline" => {
+                let inlines = self.parse_arg_inlines(self.default_style);
+                blocks.push(Block::Paragraph(Paragraph {
+                    id: 0,
+                    inlines,
+                    align: Align::Center,
+                    indent: false,
+                    line,
+                }));
+                true
+            }
+            "vskip" => {
+                let len = self.parse_length_arg(line);
+                blocks.push(Block::VSpace(len));
+                true
+            }
+            "vfill" => {
+                blocks.push(Block::VSpace(Length::Pt(0.0)));
+                true
+            }
             "vspace" | "vspace*" => {
                 let len = self.parse_length_arg(line);
                 blocks.push(Block::VSpace(len));
@@ -1391,6 +1415,94 @@ impl Parser {
             "kern" | "mkern" => {
                 let len = self.parse_length_arg(line);
                 out.push(Inline::Kern(len));
+                true
+            }
+            "texorpdfstring" => {
+                let inner = self.parse_arg_inlines(*style);
+                let _ = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "leavevmode" | "nipsfinalcopy" | "aclfinalcopy" | "cvprfinalcopy" => true,
+            "onedot" => {
+                self.push_text(out, ".", *style);
+                true
+            }
+            "fill" => {
+                out.push(Inline::HFill);
+                true
+            }
+            "vrule" => {
+                let mut width = Length::ZERO;
+                let mut height = Length::ZERO;
+                loop {
+                    let Some(t) = self.ex.peek_non_space() else {
+                        break;
+                    };
+                    let Some(name) = t.control_name() else { break };
+                    if name == "width" || name == "height" || name == "depth" {
+                        self.ex.next();
+                        let v = self.parse_length_arg(line);
+                        match name {
+                            "width" => width = v,
+                            "height" => height = v,
+                            _ => {}
+                        }
+                    } else {
+                        break;
+                    }
+                }
+                out.push(Inline::Rule {
+                    width,
+                    height,
+                    depth: Length::ZERO,
+                });
+                true
+            }
+            "vskip" => {
+                let len = self.parse_length_arg(line);
+                out.push(Inline::Space(Length::Pt(0.0)));
+                let _ = len;
+                true
+            }
+            "right" => {
+                if let Some(t) = self.ex.next_non_space() {
+                    if t.is_begin_group() {
+                        let _ = self.ex.read_group();
+                    }
+                }
+                true
+            }
+            "thispagestyle" | "pagestyle" | "markboth" | "biboptions" | "itemsep"
+            | "theoremstyle" | "swapnumbers" | "nipsfinalcopy*" => {
+                let _ = self.ex.read_group();
+                true
+            }
+            "numberwithin" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "patchAmsMathEnvironmentForLineno" | "patchAmsMathEnvironmentForLineno*" => {
+                let _ = self.ex.read_group();
+                true
+            }
+            "sbox" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "journal" => {
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "papertitle"
+            | "PreprintJournalName"
+            | "PreprintIdNumber"
+            | "PreprintCoverPaperTitle"
+            | "PreprintCoverAbstract" => {
+                let _ = self.ex.read_group();
                 true
             }
             "multirow" | "multispan" => {
