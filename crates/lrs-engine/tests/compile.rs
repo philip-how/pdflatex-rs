@@ -281,3 +281,21 @@ Text after the wide float.
     assert!(result.stats.pages >= 1);
     assert!(result.pdf.starts_with(b"%PDF-1.7"));
 }
+
+#[test]
+fn queues_many_floats_across_pages() {
+    let mut engine = Engine::new();
+    let mut src = String::from("\\documentclass{article}\n\\begin{document}\n");
+    for _ in 0..8 {
+        src.push_str(
+            "\\begin{figure}[t]\n\\centering\n\\rule{100pt}{80pt}\n\\caption{A figure.}\n\\end{figure}\n",
+        );
+    }
+    src.push_str("Body text after the float block.\n\\end{document}\n");
+    let result = engine.compile_source("floats.tex", &src);
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(
+        result.stats.pages >= 3,
+        "many floats should be queued over several pages"
+    );
+}

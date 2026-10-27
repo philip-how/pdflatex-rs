@@ -59,11 +59,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.5 ms | 98.9 ms | 28.3x |
-| 56 | 10.7 ms | 150.5 ms | 14.1x |
-| 139 | 26.3 ms | 267.7 ms | 10.2x |
+| 19 | 3.4 ms | 99.1 ms | 29.1x |
+| 56 | 10.5 ms | 150.4 ms | 14.4x |
+| 139 | 26.0 ms | 267.9 ms | 10.3x |
 
-Cold compilation is 38.3 ms / 100.5 ms / 245.5 ms for the same corpus, also
+Cold compilation is 38.1 ms / 100.4 ms / 256.5 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -97,9 +97,9 @@ The supported subset and the compatibility roadmap are documented in
   pre-generated `.bbl` is preferred and a built-in reader handles common
   `.bib` entries as a fallback.  BibTeX/Biber themselves are not executed.
 - Two-column body flow, full-width front matter, page-width
-  `figure*`/`table*` floats and balanced final columns are supported.
-  Multi-page float queues and tables wrapped in block-level `\resizebox` are
-  not yet implemented.  TikZ is not implemented.
+  `figure*`/`table*` floats, balanced final columns and multi-page float
+  queues are supported.  Tables wrapped in block-level `\resizebox` are not
+  yet implemented.  TikZ is not implemented.
 - Unsupported commands produce diagnostics and degrade gracefully.
 
 ## License

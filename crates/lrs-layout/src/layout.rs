@@ -1591,6 +1591,41 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         group
     }
 
+    fn pack_items<T>(
+        &self,
+        items: Vec<T>,
+        budget: f64,
+        height: impl Fn(&T) -> f64,
+        mut scale: impl FnMut(&mut T, f64),
+    ) -> (Vec<T>, Vec<T>) {
+        let mut kept = Vec::new();
+        let mut deferred = Vec::new();
+        let mut used = 0.0;
+        let mut stopped = false;
+        for mut item in items {
+            if stopped {
+                deferred.push(item);
+                continue;
+            }
+            let h = height(&item);
+            if used + h <= budget || kept.is_empty() {
+                let mut h = h;
+                if used + h > budget {
+                    let limit = (budget - used).max(24.0);
+                    let factor = (limit / h).clamp(0.05, 1.0);
+                    scale(&mut item, factor);
+                    h = height(&item);
+                }
+                used += h;
+                kept.push(item);
+            } else {
+                stopped = true;
+                deferred.push(item);
+            }
+        }
+        (kept, deferred)
+    }
+
     fn build_pages(&mut self, material: &[VNode]) -> Vec<Page> {
         let mut pages = Vec::new();
         let mut pos = 0usize;
@@ -1619,18 +1654,49 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     break;
                 }
             }
-            let mut wide_top = std::mem::take(&mut pending_wide);
+            let mut wide_candidates = std::mem::take(&mut pending_wide);
             while pos < material.len() {
                 if let VNode::WideFloat(vb) = &material[pos] {
-                    wide_top.push(vb.clone());
+                    wide_candidates.push(vb.clone());
                     pos += 1;
                 } else {
                     break;
                 }
             }
-            let span_height: f64 = spans.iter().map(|b| b.height + b.depth).sum::<f64>()
-                + wide_top.iter().map(|b| b.height + b.depth).sum::<f64>();
-            let mut page_floats = std::mem::take(&mut pending);
+            let reserve = if pos < material.len() {
+                (self.cfg.text_height * 0.25).max(36.0)
+            } else {
+                0.0
+            };
+            let span_only: f64 = spans.iter().map(|b| b.height + b.depth).sum();
+            let wide_budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
+            let (mut wide_top, mut deferred_wide) = self.pack_items(
+                wide_candidates,
+                wide_budget,
+                |b| b.height + b.depth,
+                |b, factor| scale_vbox(b, factor),
+            );
+            let span_height: f64 =
+                span_only + wide_top.iter().map(|b| b.height + b.depth).sum::<f64>();
+            let mut float_candidates = std::mem::take(&mut pending);
+            while pos < material.len() {
+                if let VNode::Float(f) = &material[pos] {
+                    float_candidates.push(f.clone());
+                    pos += 1;
+                } else {
+                    break;
+                }
+            }
+            let float_budget = (self.cfg.text_height - span_height).max(48.0) - reserve;
+            let (mut page_floats, mut deferred_floats) = self.pack_items(
+                float_candidates,
+                float_budget,
+                |f| f.vbox.height + f.vbox.depth + 6.0,
+                |f, factor| {
+                    scale_vbox(&mut f.vbox, factor);
+                    f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
+                },
+            );
             let float_height: f64 = page_floats
                 .iter()
                 .map(|f| f.vbox.height + f.vbox.depth + 6.0)
@@ -1714,12 +1780,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             break;
                         }
                         VNode::Float(f) => {
-                            if col_idx == 0 && i == pos && height == initial_height {
-                                page_floats.push(f.clone());
-                                height += f.vbox.height + f.vbox.depth + 6.0;
-                            } else {
-                                next_floats.push(f.clone());
-                            }
+                            next_floats.push(f.clone());
                             i += 1;
                         }
                         VNode::WideFloat(vb) => {
@@ -1865,12 +1926,31 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             };
             pages.push(page);
             page_no += 1;
-            pending = next_floats;
-            pending_wide = next_wide;
+            deferred_floats.append(&mut next_floats);
+            pending = deferred_floats;
+            deferred_wide.append(&mut next_wide);
+            pending_wide = deferred_wide;
         }
         while !pending.is_empty() || !pending_wide.is_empty() {
-            let floats = std::mem::take(&mut pending);
-            let wide = std::mem::take(&mut pending_wide);
+            let wide_candidates = std::mem::take(&mut pending_wide);
+            let (wide, deferred_wide) = self.pack_items(
+                wide_candidates,
+                self.cfg.text_height,
+                |b| b.height + b.depth,
+                |b, factor| scale_vbox(b, factor),
+            );
+            let wide_height: f64 = wide.iter().map(|b| b.height + b.depth).sum();
+            let (floats, deferred_floats) = self.pack_items(
+                std::mem::take(&mut pending),
+                (self.cfg.text_height - wide_height).max(48.0),
+                |f| f.vbox.height + f.vbox.depth + 6.0,
+                |f, factor| {
+                    scale_vbox(&mut f.vbox, factor);
+                    f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
+                },
+            );
+            pending = deferred_floats;
+            pending_wide = deferred_wide;
             let mut columns: Vec<ColumnSlice> = Vec::new();
             if !floats.is_empty() || !wide.is_empty() {
                 columns.push(ColumnSlice {
@@ -1878,6 +1958,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     end: pos.min(material.len()),
                     footnotes: Vec::new(),
                 });
+            }
+            if columns.is_empty() {
+                break;
             }
             let hash = hash_page(page_no, material, &columns, &floats, &[], &wide);
             let mut page = self.place_page(page_no, material, &columns, &floats, &[], &wide);

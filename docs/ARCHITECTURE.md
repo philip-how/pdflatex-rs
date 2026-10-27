@@ -47,8 +47,9 @@ and deferred top/bottom floats.  Figures and tables are kept with their
 captions; oversized blocks are scaled down to fit the text area.  In
 `twocolumn` mode the same vertical material is flowed into two columns per
 physical page, with full-width front matter placed above them, deferred
-page-width floats and independent per-column footnote areas.  The final page
-is rebalanced across both columns.
+page-width floats and independent per-column footnote areas.  Float queues
+are packed to fit and oversized floats are scaled; the final page is
+rebalanced across both columns.
 
 ## Incrementality
 
