@@ -1,0 +1,601 @@
+use crate::subset::subset_font;
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
+use lrs_layout::font::{FontBook, FontData, FontId};
+use lrs_layout::geom::to_bp;
+use lrs_layout::layout::{HeadingPlacement, LayoutResult};
+use lrs_layout::{Item, Page};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::Write;
+
+#[derive(Clone, Debug, Default)]
+pub struct PdfMetadata {
+    pub title: String,
+    pub author: String,
+    pub subject: String,
+    pub keywords: String,
+    pub creator: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct PdfOptions {
+    pub compress: bool,
+}
+
+impl Default for PdfOptions {
+    fn default() -> Self {
+        Self { compress: true }
+    }
+}
+
+/// Serialise laid-out pages to a PDF 1.7 byte stream.
+pub fn write_pdf(
+    layout: &LayoutResult,
+    fonts: &FontBook,
+    meta: &PdfMetadata,
+    options: &PdfOptions,
+) -> Vec<u8> {
+    let mut used: BTreeMap<FontId, BTreeSet<u16>> = BTreeMap::new();
+    for page in &layout.pages {
+        collect_used(page, &mut used);
+    }
+    let mut store = ObjectStore::new();
+    let font_resources = write_fonts(&mut store, fonts, &used, options);
+    let mut page_ids = Vec::new();
+    for page in &layout.pages {
+        let (content, annotations) =
+            page_content(page, fonts, &font_resources, options);
+        let content_id = store.add(stream_object("", &content, options.compress));
+        let mut annot_ids = Vec::new();
+        for (url, rect) in annotations {
+            let annot = format!(
+                "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 0] /A << /S /URI /URI {} >> >>",
+                fmt(rect[0]),
+                fmt(rect[1]),
+                fmt(rect[2]),
+                fmt(rect[3]),
+                pdf_string(&url)
+            );
+            annot_ids.push(store.add(annot.into_bytes()));
+        }
+        let mut font_dict = String::new();
+        for (font, (_, name)) in &font_resources {
+            let _ = font;
+            font_dict.push_str(&format!("/{name} "));
+        }
+        // Fonts are listed in the order of `font_resources`; the dictionary
+        // maps resource names to object ids.
+        let mut fd = String::from("<< ");
+        for (_, (id, name)) in &font_resources {
+            fd.push_str(&format!("/{name} {id} 0 R "));
+        }
+        fd.push_str(">>");
+        let _ = font_dict;
+        let annots = if annot_ids.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "/Annots [{}] ",
+                annot_ids
+                    .iter()
+                    .map(|id| format!("{id} 0 R"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
+        };
+        let page_obj = format!(
+            "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} >> /Contents {content_id} 0 R {}>>",
+            fmt(to_bp(page.width)),
+            fmt(to_bp(page.height)),
+            fd,
+            annots
+        );
+        page_ids.push(store.add(page_obj.into_bytes()));
+    }
+    let pages_id = store.add(Vec::new());
+    let kids = page_ids
+        .iter()
+        .map(|id| format!("{id} 0 R"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    store.set(
+        pages_id,
+        format!(
+            "<< /Type /Pages /Kids [{}] /Count {} >>",
+            kids,
+            page_ids.len()
+        )
+        .into_bytes(),
+    );
+    // Patch parent references.
+    for id in &page_ids {
+        if let Some(bytes) = store.get_mut(*id) {
+            let text = String::from_utf8_lossy(bytes).replace("/Parent 0 0 R", &format!("/Parent {pages_id} 0 R"));
+            *bytes = text.into_bytes();
+        }
+    }
+    let outlines = write_outlines(&mut store, layout, &page_ids);
+    let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
+    if let Some(outline_id) = outlines {
+        catalog.push_str(&format!(" /Outlines {outline_id} 0 R /PageMode /UseOutlines"));
+    }
+    catalog.push_str(" >>");
+    let catalog_id = store.add(catalog.into_bytes());
+    let info = write_info(meta);
+    let info_id = store.add(info.into_bytes());
+    store.finish(catalog_id, info_id)
+}
+
+fn collect_used(page: &Page, out: &mut BTreeMap<FontId, BTreeSet<u16>>) {
+    for item in &page.items {
+        if let Item::GlyphRun { font, glyphs, .. } = item {
+            let set = out.entry(*font).or_default();
+            for g in glyphs {
+                set.insert(g.gid);
+            }
+        }
+    }
+}
+
+struct FontResource {
+    id: u32,
+    name: String,
+}
+
+fn write_fonts(
+    store: &mut ObjectStore,
+    fonts: &FontBook,
+    used: &BTreeMap<FontId, BTreeSet<u16>>,
+    options: &PdfOptions,
+) -> HashMap<FontId, (u32, String)> {
+    let mut out = HashMap::new();
+    for (index, (font_id, gids)) in used.iter().enumerate() {
+        if gids.is_empty() {
+            continue;
+        }
+        let data = fonts.font(*font_id);
+        let subset = subset_font(&data.bytes, gids).unwrap_or_else(|| data.bytes.to_vec());
+        let tag = subset_tag(index);
+        let base_name = format!("{tag}+{}", sanitize_name(&data.name));
+        let font_file = stream_object(
+            &format!("/Length1 {}", data.bytes.len()),
+            &subset,
+            options.compress,
+        );
+        let font_file_id = store.add(font_file);
+        let bbox = data.bbox;
+        let scale = 1000.0 / data.upem;
+        let mut flags = 32u32;
+        if data.name.contains("Roman") || data.name.contains("Sans") {
+            flags |= 2;
+        }
+        if data.italic_angle.abs() > 1.0 {
+            flags |= 64;
+        }
+        if data.name.contains("Bold") {
+            flags |= 262_144;
+        }
+        let descriptor = format!(
+            "<< /Type /FontDescriptor /FontName /{} /Flags {} /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {} 0 R >>",
+            base_name,
+            flags,
+            fmt(bbox[0] * scale),
+            fmt(bbox[1] * scale),
+            fmt(bbox[2] * scale),
+            fmt(bbox[3] * scale),
+            fmt(data.italic_angle),
+            fmt(data.ascent * scale),
+            fmt(data.descent * scale),
+            fmt(data.cap_height * scale),
+            font_file_id
+        );
+        let descriptor_id = store.add(descriptor.into_bytes());
+        let widths = widths_array(data, gids);
+        let cid = format!(
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor {} 0 R /DW 1000 /W [{}] /CIDToGIDMap /Identity >>",
+            base_name, descriptor_id, widths
+        );
+        let cid_id = store.add(cid.into_bytes());
+        let to_unicode = to_unicode_cmap(fonts, *font_id, gids);
+        let to_unicode_id = store.add(stream_object("", to_unicode.as_bytes(), options.compress));
+        let type0 = format!(
+            "<< /Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [{} 0 R] /ToUnicode {} 0 R >>",
+            base_name, cid_id, to_unicode_id
+        );
+        let id = store.add(type0.into_bytes());
+        out.insert(*font_id, (id, format!("F{}", index + 1)));
+    }
+    out
+}
+
+fn widths_array(data: &FontData, gids: &BTreeSet<u16>) -> String {
+    let mut out = String::new();
+    let mut iter = gids.iter().copied().peekable();
+    while let Some(start) = iter.next() {
+        let mut run = vec![start];
+        while let Some(next) = iter.peek().copied() {
+            if next == *run.last().unwrap() + 1 {
+                run.push(next);
+                iter.next();
+            } else {
+                break;
+            }
+        }
+        out.push_str(&format!("{start} ["));
+        for gid in run {
+            let advance = data.advance(gid, 1000.0);
+            out.push_str(&format!("{} ", advance.round() as i32));
+        }
+        out.push_str("] ");
+    }
+    out
+}
+
+fn to_unicode_cmap(fonts: &FontBook, font: FontId, gids: &BTreeSet<u16>) -> String {
+    let used = fonts.used.borrow();
+    let mapping = used.get(&font);
+    let mut pairs = Vec::new();
+    for gid in gids {
+        let text = mapping
+            .and_then(|m| m.get(gid))
+            .cloned()
+            .unwrap_or_else(|| "\u{fffd}".to_string());
+        let mut hex = String::new();
+        for unit in text.encode_utf16() {
+            hex.push_str(&format!("{unit:04X}"));
+        }
+        pairs.push((*gid, hex));
+    }
+    let mut out = String::new();
+    out.push_str("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
+    out.push_str("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n");
+    out.push_str("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n");
+    out.push_str("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+    for chunk in pairs.chunks(100) {
+        out.push_str(&format!("{} beginbfchar\n", chunk.len()));
+        for (gid, text) in chunk {
+            out.push_str(&format!("<{gid:04X}> <{text}>\n"));
+        }
+        out.push_str("endbfchar\n");
+    }
+    out.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+    out
+}
+
+fn page_content(
+    page: &Page,
+    fonts: &FontBook,
+    resources: &HashMap<FontId, (u32, String)>,
+    _options: &PdfOptions,
+) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
+    let mut content = String::new();
+    let mut links = Vec::new();
+    for item in &page.items {
+        match item {
+            Item::GlyphRun {
+                font,
+                size,
+                x,
+                y,
+                glyphs,
+                color,
+                link,
+            } => {
+                let Some((_, resource)) = resources.get(font) else {
+                    continue;
+                };
+                if glyphs.is_empty() || *size <= 0.0 {
+                    continue;
+                }
+                let data = fonts.font(*font);
+                let size_bp = to_bp(*size);
+                let r = ((color >> 16) & 0xff) as f64 / 255.0;
+                let g = ((color >> 8) & 0xff) as f64 / 255.0;
+                let b = (color & 0xff) as f64 / 255.0;
+                let run_width = glyphs
+                    .iter()
+                    .map(|g| g.x + data.advance(g.gid, *size))
+                    .fold(0.0f64, f64::max);
+                if let Some(url) = link {
+                    let x1 = to_bp(*x);
+                    let x2 = to_bp(*x + run_width);
+                    let y1 = to_bp(*y - size * 0.3);
+                    let y2 = to_bp(*y + size * 0.85);
+                    links.push((url.to_string(), [x1, y1, x2, y2]));
+                }
+                // Split where glyphs have vertical offsets; the common case is
+                // a single run.
+                let mut start = 0usize;
+                while start < glyphs.len() {
+                    let y_off = glyphs[start].y;
+                    let mut end = start + 1;
+                    while end < glyphs.len() && (glyphs[end].y - y_off).abs() < 0.001 {
+                        end += 1;
+                    }
+                    let mut tj = String::from("[");
+                    let mut pen = *x + glyphs[start].x;
+                    for glyph in &glyphs[start..end] {
+                        let target = *x + glyph.x;
+                        let delta = target - pen;
+                        if delta.abs() > 0.002 {
+                            let n = (-delta * 1000.0 / *size).round() as i32;
+                            tj.push_str(&format!("{n} "));
+                        }
+                        tj.push_str(&format!("<{:04X}>", glyph.gid));
+                        pen = target + data.advance(glyph.gid, *size);
+                    }
+                    tj.push_str("] TJ");
+                    content.push_str(&format!(
+                        "BT /{} {} Tf {} {} {} rg 1 0 0 1 {} {} Tm {} ET\n",
+                        resource,
+                        fmt(size_bp),
+                        fmt(r),
+                        fmt(g),
+                        fmt(b),
+                        fmt(to_bp(*x + glyphs[start].x)),
+                        fmt(to_bp(*y + y_off)),
+                        tj
+                    ));
+                    start = end;
+                }
+            }
+            Item::Rule { x, y, width, height, color } => {
+                let r = ((color >> 16) & 0xff) as f64 / 255.0;
+                let g = ((color >> 8) & 0xff) as f64 / 255.0;
+                let b = (color & 0xff) as f64 / 255.0;
+                content.push_str(&format!(
+                    "{} {} {} rg {} {} {} {} re f\n",
+                    fmt(r),
+                    fmt(g),
+                    fmt(b),
+                    fmt(to_bp(*x)),
+                    fmt(to_bp(*y)),
+                    fmt(to_bp(*width)),
+                    fmt(to_bp(*height))
+                ));
+            }
+            Item::Anchor { .. } => {}
+        }
+    }
+    (content.into_bytes(), links)
+}
+
+fn write_outlines(
+    store: &mut ObjectStore,
+    layout: &LayoutResult,
+    page_ids: &[u32],
+) -> Option<u32> {
+    let items: Vec<&HeadingPlacement> = layout
+        .headings
+        .iter()
+        .filter(|h| h.page > 0 && (h.page as usize) <= page_ids.len())
+        .collect();
+    if items.is_empty() {
+        return None;
+    }
+    let root_id = store.add(Vec::new());
+    let mut ids = Vec::new();
+    for h in &items {
+        let page_id = page_ids[h.page as usize - 1];
+        let title = plain_text(&h.title);
+        let title = if h.number.is_empty() {
+            title
+        } else {
+            format!("{} {}", h.number, title)
+        };
+        let dest_y = to_bp(layout.page_height - 72.0);
+        let obj = format!(
+            "<< /Title {} /Parent {} 0 R /Dest [{} 0 R /XYZ 0 {} null] >>",
+            pdf_string(&title),
+            root_id,
+            page_id,
+            fmt(dest_y)
+        );
+        ids.push(store.add(obj.into_bytes()));
+    }
+    let first = ids[0];
+    let last = *ids.last().unwrap();
+    let count = ids.len();
+    let root = format!(
+        "<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>"
+    );
+    store.set(root_id, root.into_bytes());
+    Some(root_id)
+}
+
+fn plain_text(inlines: &[lrs_tex::Inline]) -> String {
+    let mut out = String::new();
+    for inline in inlines {
+        match inline {
+            lrs_tex::Inline::Text { text, .. } => out.push_str(text),
+            lrs_tex::Inline::Math(_) => out.push_str("[math]"),
+            lrs_tex::Inline::Nbsp | lrs_tex::Inline::Space(_) => out.push(' '),
+            lrs_tex::Inline::LineBreak { .. } => out.push(' '),
+            lrs_tex::Inline::Link { children, .. }
+            | lrs_tex::Inline::HBox(children)
+            | lrs_tex::Inline::Superscript(children)
+            | lrs_tex::Inline::Subscript(children) => out.push_str(&plain_text(children)),
+            _ => {}
+        }
+    }
+    out.trim().to_string()
+}
+
+fn write_info(meta: &PdfMetadata) -> String {
+    let mut out = String::from("<<");
+    if !meta.title.is_empty() {
+        out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
+    }
+    if !meta.author.is_empty() {
+        out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
+    }
+    if !meta.subject.is_empty() {
+        out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
+    }
+    if !meta.keywords.is_empty() {
+        out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
+    }
+    out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1)");
+    out.push_str(&format!(" /CreationDate ({})", pdf_date()));
+    out.push_str(" >>");
+    out
+}
+
+fn stream_object(extra: &str, data: &[u8], compress: bool) -> Vec<u8> {
+    let (payload, filter) = if compress {
+        let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
+        if enc.write_all(data).is_ok() {
+            if let Ok(z) = enc.finish() {
+                if z.len() < data.len() {
+                    (z, " /Filter /FlateDecode")
+                } else {
+                    (data.to_vec(), "")
+                }
+            } else {
+                (data.to_vec(), "")
+            }
+        } else {
+            (data.to_vec(), "")
+        }
+    } else {
+        (data.to_vec(), "")
+    };
+    let mut out = format!(
+        "<< {}{} /Length {} >>\nstream\n",
+        extra,
+        filter,
+        payload.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(&payload);
+    out.extend_from_slice(b"\nendstream");
+    out
+}
+
+fn subset_tag(index: usize) -> String {
+    let mut n = index;
+    let mut chars = [b'A'; 6];
+    for i in (0..6).rev() {
+        chars[i] = b'A' + (n % 26) as u8;
+        n /= 26;
+    }
+    String::from_utf8_lossy(&chars).to_string()
+}
+
+fn sanitize_name(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' })
+        .collect()
+}
+
+fn fmt(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".to_string();
+    }
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-0" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+fn pdf_string(s: &str) -> String {
+    let mut out = String::from("(");
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '(' => out.push_str("\\("),
+            ')' => out.push_str("\\)"),
+            '\n' => out.push(' '),
+            '\r' => out.push(' '),
+            c if c.is_ascii() => out.push(c),
+            _ => out.push('?'),
+        }
+    }
+    out.push(')');
+    out
+}
+
+fn pdf_date() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    let (y, m, d) = civil_from_days(days);
+    format!(
+        "D:{:04}{:02}{:02}{:02}{:02}{:02}Z",
+        y,
+        m,
+        d,
+        rem / 3600,
+        (rem / 60) % 60,
+        rem % 60
+    )
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+struct ObjectStore {
+    objects: Vec<Option<Vec<u8>>>,
+}
+
+impl ObjectStore {
+    fn new() -> Self {
+        Self { objects: vec![None] }
+    }
+    fn add(&mut self, bytes: Vec<u8>) -> u32 {
+        self.objects.push(Some(bytes));
+        (self.objects.len() - 1) as u32
+    }
+    fn set(&mut self, id: u32, bytes: Vec<u8>) {
+        self.objects[id as usize] = Some(bytes);
+    }
+    fn get_mut(&mut self, id: u32) -> Option<&mut Vec<u8>> {
+        self.objects.get_mut(id as usize).and_then(|o| o.as_mut())
+    }
+    fn finish(self, root: u32, info: u32) -> Vec<u8> {
+        let mut out = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
+        let mut offsets = vec![0u32; self.objects.len()];
+        for (i, obj) in self.objects.iter().enumerate().skip(1) {
+            offsets[i] = out.len() as u32;
+            out.extend_from_slice(format!("{i} 0 obj\n").as_bytes());
+            if let Some(bytes) = obj {
+                out.extend_from_slice(bytes);
+            }
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len() as u32;
+        out.extend_from_slice(format!("xref\n0 {}\n", self.objects.len()).as_bytes());
+        out.extend_from_slice(b"0000000000 65535 f \n");
+        for i in 1..self.objects.len() {
+            out.extend_from_slice(format!("{:010} 00000 n \n", offsets[i]).as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root {} 0 R /Info {} 0 R >>\nstartxref\n{}\n%%EOF\n",
+                self.objects.len(),
+                root,
+                info,
+                xref
+            )
+            .as_bytes(),
+        );
+        out
+    }
+}

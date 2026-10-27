@@ -99,6 +99,8 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "lrs-layout",
+ "lrs-tex",
+ "ttf-parser",
 ]
 
 [[package]]

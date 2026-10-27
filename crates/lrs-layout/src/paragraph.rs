@@ -1,0 +1,958 @@
+use crate::display::{HB, Item, PositionedGlyph};
+use crate::font::{FontBook, TextKey};
+use crate::geom::Pt;
+use crate::hyphen::Hyphenator;
+use crate::text::Family;
+use lrs_tex::{Align, Inline, TextStyle};
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+pub struct ParagraphConfig {
+    pub width: Pt,
+    pub indent: Pt,
+    pub align: Align,
+    pub base_size: Pt,
+    pub baselineskip: Pt,
+    pub lineskip: Pt,
+    pub lineskiplimit: Pt,
+    pub tolerance: f64,
+}
+
+impl Default for ParagraphConfig {
+    fn default() -> Self {
+        Self {
+            width: 345.0,
+            indent: 15.0,
+            align: Align::Justify,
+            base_size: 10.0,
+            baselineskip: 12.0,
+            lineskip: 1.0,
+            lineskiplimit: 0.0,
+            tolerance: 200.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Line {
+    pub hb: HB,
+    pub natural_width: Pt,
+    pub width: Pt,
+    pub height: Pt,
+    pub depth: Pt,
+    pub badness: f64,
+    pub hyphenated: bool,
+    /// Baseline distance from the previous line (zero for the first line).
+    pub baseline_advance: Pt,
+    pub footnotes: Vec<usize>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ParagraphLayout {
+    pub lines: Vec<Line>,
+    pub height: Pt,
+    pub depth: Pt,
+    pub badness: f64,
+}
+
+impl ParagraphLayout {
+    pub fn natural_height(&self) -> Pt {
+        self.height + self.depth
+    }
+    pub fn is_empty(&self) -> bool {
+        self.lines.is_empty()
+    }
+}
+
+#[derive(Clone, Debug)]
+enum Node {
+    Box(HBox),
+    Glue { width: Pt, stretch: Pt, shrink: Pt },
+    Penalty { value: i32, flagged: bool, hyphen: Option<HBox> },
+    ForcedBreak,
+    Anchor(String),
+}
+
+#[derive(Clone, Debug, Default)]
+struct HBox {
+    hb: HB,
+    footnotes: Vec<usize>,
+}
+
+pub struct ParagraphLayouter<'a> {
+    fonts: &'a FontBook,
+    hyph: &'a Hyphenator,
+}
+
+impl<'a> ParagraphLayouter<'a> {
+    pub fn new(fonts: &'a FontBook, hyph: &'a Hyphenator) -> Self {
+        Self { fonts, hyph }
+    }
+
+    pub fn layout(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> ParagraphLayout {
+        let nodes = self.build_nodes(inlines, cfg);
+        let mut lines = self.break_lines(&nodes, cfg);
+        self.stack_lines(&mut lines, cfg);
+        let height = lines.first().map(|l| l.height).unwrap_or(0.0);
+        let depth = lines
+            .last()
+            .map(|l| l.baseline_advance + l.depth)
+            .unwrap_or(0.0);
+        let badness = if lines.is_empty() {
+            0.0
+        } else {
+            lines.iter().map(|l| l.badness).sum::<f64>() / lines.len() as f64
+        };
+        ParagraphLayout { lines, height, depth, badness }
+    }
+
+    fn build_nodes(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> Vec<Node> {
+        let mut nodes = Vec::new();
+        let mut word = WordBuilder::default();
+        for inline in inlines {
+            match inline {
+                Inline::Text { text, style } => {
+                    for c in text.chars() {
+                        if c == ' ' {
+                            self.flush_word(&mut word, &mut nodes, cfg);
+                            let space = self.space_glue(*style);
+                            nodes.push(space);
+                        } else {
+                            word.push_char(c, *style);
+                        }
+                    }
+                }
+                Inline::Nbsp => {
+                    word.push_char('\u{a0}', word.last_style().unwrap_or_default());
+                }
+                Inline::Math(expr) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let hb = crate::mathlayout::layout_expr(
+                        self.fonts,
+                        expr,
+                        crate::mathlayout::MathEnv {
+                            size: cfg.base_size,
+                            style: lrs_tex::MathStyle::Text,
+                            display: false,
+                        },
+                    );
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::Space(len) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let width = resolve_length(len, cfg.base_size, cfg.width);
+                    nodes.push(Node::Glue { width, stretch: 0.0, shrink: 0.0 });
+                }
+                Inline::HFill => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Glue {
+                        width: 0.0,
+                        stretch: 1.0e9,
+                        shrink: 0.0,
+                    });
+                }
+                Inline::LineBreak { extra } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::ForcedBreak);
+                    let width = resolve_length(extra, cfg.base_size, cfg.width);
+                    if width > 0.0 {
+                        nodes.push(Node::Glue { width, stretch: 0.0, shrink: 0.0 });
+                    }
+                }
+                Inline::Rule { width, height, depth } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let w = resolve_length(width, cfg.base_size, cfg.width);
+                    let h = resolve_length(height, cfg.base_size, cfg.width);
+                    let d = resolve_length(depth, cfg.base_size, cfg.width);
+                    let hb = HB::from_items(
+                        w,
+                        h,
+                        d,
+                        vec![Item::Rule { x: 0.0, y: -d, width: w, height: h, color: 0 }],
+                    );
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::Footnote(idx) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut style = TextStyle::default().with_size(cfg.base_size * 0.7);
+                    style.size = (cfg.base_size * 0.7 * 10.0).round() as u16;
+                    let text = format!("{}", footnote_number(*idx, inlines));
+                    let mut hb = self.shape_piece(text.as_str(), style);
+                    hb.shift(0.0, cfg.base_size * 0.35);
+                    hb.height += cfg.base_size * 0.35;
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: vec![*idx],
+                    }));
+                }
+                Inline::Ref { key, .. } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let text = format!("??{key}");
+                    let hb = self.shape_piece(&text, TextStyle::default().with_size(cfg.base_size));
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::Link { url, children } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut hb = self.inline_hbox(children, cfg.base_size);
+                    let arc: Arc<str> = Arc::from(url.as_str());
+                    hb.set_link(&arc);
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::Anchor(key) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Anchor(key.clone()));
+                }
+                Inline::Superscript(items) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
+                    hb.shift(0.0, cfg.base_size * 0.35);
+                    hb.height += cfg.base_size * 0.35;
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::Subscript(items) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
+                    hb.shift(0.0, -cfg.base_size * 0.2);
+                    hb.depth += cfg.base_size * 0.2;
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::HBox(items) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let hb = self.inline_hbox(items, cfg.base_size);
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                Inline::PageNumber => {
+                    let s = "1";
+                    let hb = self.shape_piece(s, TextStyle::default().with_size(cfg.base_size));
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+            }
+        }
+        self.flush_word(&mut word, &mut nodes, cfg);
+        nodes
+    }
+
+    fn flush_word(
+        &self,
+        word: &mut WordBuilder,
+        nodes: &mut Vec<Node>,
+        cfg: &ParagraphConfig,
+    ) {
+        if word.fragments.is_empty() {
+            return;
+        }
+        let text = word.text.clone();
+        let fragments = std::mem::take(&mut word.fragments);
+        word.text.clear();
+        if fragments.len() == 1 && text.contains('-') && !text.starts_with('-') {
+            let style = fragments[0].1;
+            let chars: Vec<char> = text.chars().collect();
+            let mut start = 0;
+            for (i, c) in chars.iter().enumerate() {
+                if *c == '-' && i + 1 < chars.len() && i + 1 > start {
+                    let piece: String = chars[start..=i].iter().collect();
+                    let hb = self.shape_piece(&piece, style);
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Penalty { value: 50, flagged: false, hyphen: None });
+                    start = i + 1;
+                }
+            }
+            if start < chars.len() {
+                let piece: String = chars[start..].iter().collect();
+                let hb = self.shape_piece(&piece, style);
+                nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+            }
+            return;
+        }
+        if fragments.len() == 1 && text.chars().count() >= 5 && !text.contains('\u{a0}') {
+            let style = fragments[0].1;
+            let breaks = self.hyph.hyphenate(&text);
+            if !breaks.is_empty() {
+                let chars: Vec<char> = text.chars().collect();
+                let mut start = 0;
+                let hyphen = self.shape_piece("-", style);
+                let hyphen_box = HBox { hb: hyphen, footnotes: Vec::new() };
+                for (i, pos) in breaks.iter().enumerate() {
+                    let end = (*pos + 1).min(chars.len());
+                    if end <= start {
+                        continue;
+                    }
+                    let piece: String = chars[start..end].iter().collect();
+                    let hb = self.shape_piece(&piece, style);
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    start = end;
+                    if i + 1 < breaks.len() {
+                        nodes.push(Node::Penalty {
+                            value: 50,
+                            flagged: true,
+                            hyphen: Some(hyphen_box.clone()),
+                        });
+                    }
+                }
+                if start < chars.len() {
+                    let piece: String = chars[start..].iter().collect();
+                    let hb = self.shape_piece(&piece, style);
+                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                }
+                let _ = cfg;
+                return;
+            }
+        }
+        let mut hb = HB::new();
+        for (frag, style) in fragments {
+            hb = hb.hcat(self.shape_piece(&frag, style));
+        }
+        nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+    }
+
+    fn shape_piece(&self, text: &str, style: TextStyle) -> HB {
+        let size = style.size_pt();
+        let family = Family::from(style.family);
+        let mut hb = HB::new();
+        if style.smallcaps {
+            // Uppercase letters keep their normal height; lowercase letters use
+            // the caps font, whose lowercase slots contain small capitals.
+            let mut run = String::new();
+            let mut caps = false;
+            for c in text.chars() {
+                let this_caps = c.is_lowercase();
+                if this_caps != caps && !run.is_empty() {
+                    hb = hb.hcat(self.shape_run(&run, style, family, caps, size));
+                    run.clear();
+                }
+                caps = this_caps;
+                run.push(c);
+            }
+            if !run.is_empty() {
+                hb = hb.hcat(self.shape_run(&run, style, family, caps, size));
+            }
+        } else {
+            hb = self.shape_run(text, style, family, false, size);
+        }
+        if style.underline {
+            let y = -hb.depth - 0.5;
+            hb.items.push(Item::Rule {
+                x: 0.0,
+                y,
+                width: hb.width,
+                height: 0.4,
+                color: style.color,
+            });
+            hb.depth += 0.9;
+        }
+        hb
+    }
+
+    fn shape_run(
+        &self,
+        text: &str,
+        style: TextStyle,
+        family: Family,
+        caps: bool,
+        size: Pt,
+    ) -> HB {
+        let key = TextKey { family, bold: style.bold, italic: style.italic };
+        let font = if caps {
+            self.fonts.caps_font()
+        } else {
+            self.fonts.text_font(key)
+        };
+        let run = self.fonts.shape(font, size, text);
+        let mut glyphs = Vec::with_capacity(run.glyphs.len());
+        let mut x = 0.0;
+        for g in &run.glyphs {
+            glyphs.push(PositionedGlyph {
+                gid: g.gid,
+                x: x + g.x_offset,
+                y: g.y_offset,
+                advance: g.advance,
+            });
+            x += g.advance;
+        }
+        let mut hb = HB::from_items(
+            run.width,
+            run.height,
+            run.depth,
+            vec![Item::GlyphRun {
+                font: run.font,
+                size: run.size,
+                x: 0.0,
+                y: 0.0,
+                glyphs,
+                color: style.color,
+                link: None,
+            }],
+        );
+        if style.smallcaps && !caps {
+            // Normal uppercase run in a small-caps word.
+        }
+        hb
+    }
+
+    fn space_glue(&self, style: TextStyle) -> Node {
+        let size = style.size_pt();
+        let family = Family::from(style.family);
+        let font = self.fonts.text_font(TextKey {
+            family,
+            bold: style.bold,
+            italic: style.italic,
+        });
+        let space = self
+            .fonts
+            .font(font)
+            .glyph_index(' ')
+            .map(|g| self.fonts.font(font).metrics(g, size).advance)
+            .unwrap_or(size * 0.333);
+        Node::Glue {
+            width: space,
+            stretch: space * 0.5,
+            shrink: space / 3.0,
+        }
+    }
+
+    fn inline_hbox(&self, inlines: &[Inline], size: Pt) -> HB {
+        let mut hb = HB::new();
+        for inline in inlines {
+            match inline {
+                Inline::Text { text, style } => {
+                    let mut s = *style;
+                    s.size = (size * 10.0).round() as u16;
+                    hb = hb.hcat(self.shape_piece(text, s));
+                }
+                Inline::Nbsp => {
+                    hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
+                }
+                Inline::Math(expr) => {
+                    let m = crate::mathlayout::layout_expr(
+                        self.fonts,
+                        expr,
+                        crate::mathlayout::MathEnv {
+                            size,
+                            style: lrs_tex::MathStyle::Text,
+                            display: false,
+                        },
+                    );
+                    hb = hb.hcat(m);
+                }
+                Inline::Space(len) => {
+                    let w = resolve_length(len, size, 345.0);
+                    hb.width += w;
+                }
+                Inline::Superscript(items) => {
+                    let mut sub = self.inline_hbox(items, size * 0.7);
+                    sub.shift(0.0, size * 0.35);
+                    sub.height += size * 0.35;
+                    hb = hb.hcat(sub);
+                }
+                Inline::Subscript(items) => {
+                    let mut sub = self.inline_hbox(items, size * 0.7);
+                    sub.shift(0.0, -size * 0.2);
+                    sub.depth += size * 0.2;
+                    hb = hb.hcat(sub);
+                }
+                Inline::HBox(items) => {
+                    hb = hb.hcat(self.inline_hbox(items, size));
+                }
+                Inline::Ref { key, .. } => {
+                    hb = hb.hcat(self.shape_piece(&format!("??{key}"), TextStyle::default().with_size(size)));
+                }
+                Inline::Link { url, children } => {
+                    let mut sub = self.inline_hbox(children, size);
+                    sub.set_link(&Arc::from(url.as_str()));
+                    hb = hb.hcat(sub);
+                }
+                Inline::Anchor(_) | Inline::Footnote(_) | Inline::LineBreak { .. }
+                | Inline::HFill | Inline::PageNumber | Inline::Rule { .. } => {}
+            }
+        }
+        hb
+    }
+
+    // ------------------------------------------------------------------
+    // Knuth-Plass line breaking
+    // ------------------------------------------------------------------
+
+    fn break_lines(&self, nodes: &[Node], cfg: &ParagraphConfig) -> Vec<Line> {
+        let mut result = Vec::new();
+        let mut start = 0usize;
+        // Forced breaks split the node list into independent chunks.
+        while start < nodes.len() {
+            let mut end = start;
+            while end < nodes.len() && !matches!(nodes[end], Node::ForcedBreak) {
+                end += 1;
+            }
+            if end > start {
+                let chunk = &nodes[start..end];
+                let mut lines = self.break_chunk(chunk, cfg, start == 0);
+                result.append(&mut lines);
+            }
+            if end < nodes.len() {
+                start = end + 1;
+                // A forced break with no material still advances a line.
+                if start <= nodes.len()
+                    && (start == nodes.len() || matches!(nodes[start], Node::ForcedBreak))
+                {
+                    if let Some(last) = result.last_mut() {
+                        last.badness = 0.0;
+                    }
+                }
+            } else {
+                break;
+            }
+        }
+        result
+    }
+
+    fn break_chunk(&self, nodes: &[Node], cfg: &ParagraphConfig, first_chunk: bool) -> Vec<Line> {
+        #[derive(Clone, Debug)]
+        struct Active {
+            pos: usize,
+            fitness: u8,
+            flagged: bool,
+            demerits: f64,
+            prev: Option<usize>,
+            bp: usize,
+            badness: f64,
+        }
+        let n = nodes.len();
+        let mut pw = vec![0.0; n + 1];
+        let mut ps = vec![0.0; n + 1];
+        let mut ph = vec![0.0; n + 1];
+        for (i, node) in nodes.iter().enumerate() {
+            let (w, s, h) = match node {
+                Node::Box(b) => (b.hb.width, 0.0, 0.0),
+                Node::Glue { width, stretch, shrink } => (*width, *stretch, *shrink),
+                Node::Penalty { .. } | Node::ForcedBreak | Node::Anchor(_) => (0.0, 0.0, 0.0),
+            };
+            pw[i + 1] = pw[i] + w;
+            ps[i + 1] = ps[i] + s;
+            ph[i + 1] = ph[i] + h;
+        }
+        let mut states: Vec<Active> = vec![Active {
+            pos: 0,
+            fitness: 1,
+            flagged: false,
+            demerits: 0.0,
+            prev: None,
+            bp: 0,
+            badness: 0.0,
+        }];
+        let mut best_at_end: Option<usize> = None;
+        let mut tolerances = [cfg.tolerance, 1000.0, 10000.0];
+        let mut success = false;
+        for tol in tolerances.iter_mut() {
+            best_at_end = None;
+            for bp in 0..=n {
+                if !is_legal_break(nodes, bp) {
+                    continue;
+                }
+                let forced = bp == n || matches!(nodes.get(bp), Some(Node::ForcedBreak));
+                let mut candidates: Vec<Active> = Vec::new();
+                for (si, state) in states.iter().enumerate() {
+                    if state.pos > bp {
+                        continue;
+                    }
+                    if state.pos == bp && bp < n {
+                        continue;
+                    }
+                    let star = state.pos;
+                    let width = pw[bp] - pw[star];
+                    let stretch = ps[bp] - ps[star];
+                    let shrink = ph[bp] - ph[star];
+                    let line_first = star == 0 && first_chunk;
+                    let target = cfg.width - if line_first { cfg.indent } else { 0.0 };
+                    let mut extra_hyphen = 0.0;
+                    let mut hyp_penalty = 0.0;
+                    let mut flagged = false;
+                    let penalty_value = match nodes.get(bp) {
+                        Some(Node::Penalty { value, flagged: f, hyphen }) => {
+                            flagged = *f;
+                            if *f {
+                                if let Some(h) = hyphen {
+                                    extra_hyphen = h.hb.width;
+                                }
+                                hyp_penalty = 50.0;
+                            }
+                            *value as f64
+                        }
+                        Some(Node::ForcedBreak) | None => 0.0,
+                        _ => 0.0,
+                    };
+                    let natural = width + extra_hyphen;
+                    let at_end = bp == n;
+                    let (ratio, badness) = if at_end {
+                        if natural > target + 0.01 {
+                            // The paragraph's last line may not overflow.  If it
+                            // does, earlier breakpoints must be used.
+                            continue;
+                        }
+                        (0.0, 0.0)
+                    } else if forced {
+                        if natural > target + 0.01 {
+                            (0.0, 10000.0 * (natural - target) / target.max(1.0))
+                        } else {
+                            (0.0, 0.0)
+                        }
+                    } else if natural <= target {
+                        if stretch > 1.0e8 {
+                            (0.0, 0.0)
+                        } else if stretch > 0.0 {
+                            let r = (target - natural) / stretch;
+                            (r, 100.0 * r.powi(3))
+                        } else if natural < target - 0.01 {
+                            (0.0, 10000.0)
+                        } else {
+                            (0.0, 0.0)
+                        }
+                    } else if shrink > 0.0 {
+                        let r = (target - natural) / shrink;
+                        (r, 100.0 * (-r).abs().powi(3))
+                    } else {
+                        (-10.0, 10000.0)
+                    };
+                    if !forced && (ratio < -1.0 || badness > *tol) {
+                        continue;
+                    }
+                    let fitness = if ratio < -0.5 {
+                        0
+                    } else if ratio <= 0.5 {
+                        1
+                    } else if ratio <= 1.0 {
+                        2
+                    } else {
+                        3
+                    };
+                    let mut demerits = (10.0 + badness).powi(2);
+                    if penalty_value >= 0.0 {
+                        demerits += penalty_value.powi(2);
+                    } else {
+                        demerits -= penalty_value.powi(2);
+                    }
+                    if flagged && state.flagged {
+                        demerits += 3000.0;
+                    }
+                    if state.fitness.abs_diff(fitness) > 1 {
+                        demerits += 10000.0;
+                    }
+                    candidates.push(Active {
+                        pos: bp + 1,
+                        fitness,
+                        flagged,
+                        demerits: state.demerits + demerits + hyp_penalty,
+                        prev: Some(si),
+                        bp,
+                        badness,
+                    });
+                }
+                // Keep the best candidate for each state key.
+                for c in candidates {
+                    let key = (c.pos, c.fitness, c.flagged);
+                    if let Some(existing) = states
+                        .iter()
+                        .position(|s| (s.pos, s.fitness, s.flagged) == key)
+                    {
+                        if c.demerits < states[existing].demerits {
+                            states[existing] = c;
+                        }
+                    } else {
+                        states.push(c);
+                    }
+                }
+                if bp == n {
+                    best_at_end = states
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| s.pos == n + 1)
+                        .min_by(|a, b| a.1.demerits.partial_cmp(&b.1.demerits).unwrap())
+                        .map(|(i, _)| i);
+                }
+            }
+            if best_at_end.is_some() {
+                success = true;
+                break;
+            }
+            // Retry with a fresh set of states.
+            states = vec![Active {
+                pos: 0,
+                fitness: 1,
+                flagged: false,
+                demerits: 0.0,
+                prev: None,
+                bp: 0,
+                badness: 0.0,
+            }];
+        }
+        let mut breaks: Vec<(usize, usize)> = Vec::new();
+        if success {
+            if let Some(mut idx) = best_at_end {
+                loop {
+                    let s = &states[idx];
+                    if let Some(prev) = s.prev {
+                        breaks.push((states[prev].pos, s.bp));
+                        idx = prev;
+                    } else {
+                        break;
+                    }
+                }
+                breaks.reverse();
+            }
+        }
+        if breaks.is_empty() {
+            // Emergency fallback: greedy breaks.
+            breaks = greedy_breaks(nodes, cfg);
+        }
+        let mut lines = Vec::new();
+        for (i, (s, e)) in breaks.iter().enumerate() {
+            let is_last = i + 1 == breaks.len();
+            let line = self.build_line(nodes, *s, *e, cfg, is_last, first_chunk);
+            lines.push(line);
+        }
+        if lines.is_empty() && !nodes.is_empty() {
+            lines.push(self.build_line(nodes, 0, n, cfg, true, first_chunk));
+        }
+        lines
+    }
+
+    fn build_line(
+        &self,
+        nodes: &[Node],
+        start: usize,
+        end: usize,
+        cfg: &ParagraphConfig,
+        is_last: bool,
+        first_chunk: bool,
+    ) -> Line {
+        let mut natural = 0.0;
+        let mut stretch = 0.0;
+        let mut shrink = 0.0;
+        let mut hyphen: Option<HBox> = None;
+        let mut hyphenated = false;
+        for node in &nodes[start..end] {
+            match node {
+                Node::Box(b) => natural += b.hb.width,
+                Node::Glue { width, stretch: s, shrink: h } => {
+                    natural += width;
+                    stretch += s;
+                    shrink += h;
+                }
+                Node::Penalty { .. } => {}
+                Node::ForcedBreak => {}
+                Node::Anchor(_) => {}
+            }
+        }
+        if let Some(Node::Penalty { flagged: true, hyphen: Some(h), .. }) = nodes.get(end) {
+            hyphenated = true;
+            hyphen = Some(h.clone());
+        }
+        if let Some(h) = &hyphen {
+            natural += h.hb.width;
+        }
+        let first_line = start == 0 && first_chunk;
+        let target = cfg.width - if first_line { cfg.indent } else { 0.0 };
+        let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none() || cfg.align == Align::Justify && !is_last;
+        let ratio = if justify && !is_last {
+            if natural < target {
+                if stretch > 1.0e8 {
+                    0.0
+                } else if stretch > 0.0 {
+                    (target - natural) / stretch
+                } else {
+                    0.0
+                }
+            } else if shrink > 0.0 {
+                (target - natural) / shrink
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        let offset = if cfg.align == Align::Center {
+            (target - natural).max(0.0) / 2.0
+        } else if cfg.align == Align::Right {
+            (target - natural).max(0.0)
+        } else {
+            0.0
+        };
+        let mut x = if first_line { cfg.indent } else { 0.0 } + offset;
+        let mut hb = HB::new();
+        let mut footnotes = Vec::new();
+        for node in &nodes[start..end] {
+            match node {
+                Node::Box(b) => {
+                    let mut copy = b.hb.clone();
+                    copy.shift(x, 0.0);
+                    hb.items.extend(copy.items);
+                    hb.width = hb.width.max(x + b.hb.width);
+                    hb.height = hb.height.max(b.hb.height);
+                    hb.depth = hb.depth.max(b.hb.depth);
+                    footnotes.extend(b.footnotes.iter().copied());
+                    x += b.hb.width;
+                }
+                Node::Glue { width, stretch: s, shrink: h } => {
+                    let mut w = *width;
+                    if justify && !is_last {
+                        if ratio >= 0.0 {
+                            w += ratio * s;
+                        } else {
+                            w += ratio * h;
+                        }
+                    }
+                    x += w;
+                }
+                Node::Penalty { .. } => {}
+                Node::ForcedBreak => {}
+                Node::Anchor(key) => {
+                    hb.items.push(Item::Anchor {
+                        x,
+                        y: 0.0,
+                        key: key.clone(),
+                    });
+                }
+            }
+        }
+        if let Some(h) = hyphen {
+            let mut copy = h.hb;
+            copy.shift(x, 0.0);
+            hb.items.extend(copy.items);
+            hb.width = hb.width.max(x + copy.width);
+            hb.height = hb.height.max(copy.height);
+            hb.depth = hb.depth.max(copy.depth);
+        }
+        // A strut keeps the baseline grid stable.
+        let base_font = self.fonts.text_font(TextKey {
+            family: Family::Serif,
+            bold: false,
+            italic: false,
+        });
+        let ascender = self.fonts.font(base_font).ascent * self.fonts.font(base_font).scale(cfg.base_size);
+        let descender = -self.fonts.font(base_font).descent * self.fonts.font(base_font).scale(cfg.base_size);
+        hb.height = hb.height.max(ascender);
+        hb.depth = hb.depth.max(descender);
+        let line_width = hb.width;
+        let line_height = hb.height;
+        let line_depth = hb.depth;
+        Line {
+            hb,
+            natural_width: natural,
+            width: line_width,
+            height: line_height,
+            depth: line_depth,
+            badness: if justify && !is_last {
+                100.0 * ratio.abs().powi(3)
+            } else {
+                0.0
+            },
+            hyphenated,
+            baseline_advance: 0.0,
+            footnotes,
+        }
+    }
+
+    fn stack_lines(&self, lines: &mut [Line], cfg: &ParagraphConfig) {
+        let mut prev_depth = 0.0;
+        for (i, line) in lines.iter_mut().enumerate() {
+            if i == 0 {
+                line.baseline_advance = 0.0;
+            } else {
+                let mut advance = cfg.baselineskip;
+                if prev_depth + line.height > cfg.baselineskip - cfg.lineskiplimit {
+                    advance = prev_depth + line.height + cfg.lineskip;
+                }
+                line.baseline_advance = advance;
+            }
+            prev_depth = line.depth;
+        }
+    }
+}
+
+fn is_legal_break(nodes: &[Node], bp: usize) -> bool {
+    match nodes.get(bp) {
+        None => true,
+        Some(Node::Glue { .. }) => true,
+        Some(Node::Penalty { value, .. }) => *value < 10000,
+        Some(Node::ForcedBreak) => true,
+        Some(Node::Box(_)) | Some(Node::Anchor(_)) => false,
+    }
+}
+
+fn greedy_breaks(nodes: &[Node], cfg: &ParagraphConfig) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut last_break = None;
+    let mut width = 0.0;
+    let mut i = 0;
+    while i < nodes.len() {
+        match &nodes[i] {
+            Node::Box(b) => width += b.hb.width,
+            Node::Glue { width: w, .. } => {
+                width += w;
+                last_break = Some(i);
+                if width > cfg.width {
+                    if let Some(bp) = last_break {
+                        out.push((start, bp));
+                        start = bp + 1;
+                        width = 0.0;
+                        i = start;
+                        continue;
+                    }
+                }
+            }
+            Node::Penalty { value, .. } if *value < 10000 => {
+                last_break = Some(i);
+            }
+            Node::ForcedBreak => {
+                out.push((start, i));
+                start = i + 1;
+                width = 0.0;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if start < nodes.len() {
+        out.push((start, nodes.len()));
+    }
+    out.retain(|(a, b)| b > a);
+    out
+}
+
+#[derive(Default)]
+struct WordBuilder {
+    fragments: Vec<(String, TextStyle)>,
+    text: String,
+}
+
+impl WordBuilder {
+    fn push_char(&mut self, c: char, style: TextStyle) {
+        self.text.push(c);
+        if let Some((s, st)) = self.fragments.last_mut() {
+            if *st == style {
+                s.push(c);
+                return;
+            }
+        }
+        self.fragments.push((c.to_string(), style));
+    }
+    fn last_style(&self) -> Option<TextStyle> {
+        self.fragments.last().map(|f| f.1)
+    }
+}
+
+fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {
+    match len {
+        lrs_tex::Length::Pt(v) => *v,
+        lrs_tex::Length::Em(v) => *v * base,
+        lrs_tex::Length::Ex(v) => *v * base * 0.43,
+        lrs_tex::Length::Named(name) => match &**name {
+            "textwidth" | "linewidth" | "columnwidth" | "hsize" => width,
+            "parindent" => 15.0,
+            "baselineskip" => base * 1.2,
+            _ => 0.0,
+        },
+    }
+}
+
+fn footnote_number(idx: usize, _inlines: &[Inline]) -> usize {
+    idx + 1
+}

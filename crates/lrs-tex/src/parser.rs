@@ -35,9 +35,19 @@ impl Default for ParseOptions {
     }
 }
 
-pub fn parse(source: &str, options: ParseOptions) -> (Document, Diagnostics) {
+pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics) {
+    let (class_name, class_options) = scan_documentclass(source);
+    if class_options.iter().any(|o| o == "11pt") {
+        options.base_font_size = 11.0;
+        options.text_width = 360.0;
+    } else if class_options.iter().any(|o| o == "12pt") {
+        options.base_font_size = 12.0;
+        options.text_width = 390.0;
+    }
     let (tokens, mut lex_diags) = lex(source);
     let mut ex = Expander::new(tokens);
+    ex.class_name = class_name;
+    ex.class_options = class_options;
     ex.base_font_size = options.base_font_size;
     ex.text_width = options.text_width;
     ex.text_height = options.text_height;
@@ -94,6 +104,8 @@ pub fn parse(source: &str, options: ParseOptions) -> (Document, Diagnostics) {
         }
     }
     p.ex.finish_environment_check();
+    p.meta.class = p.ex.class_name.clone();
+    p.meta.class_options = p.ex.class_options.clone();
     assign_ids(&mut blocks);
     let doc = Document {
         blocks,
@@ -228,7 +240,6 @@ impl Parser {
                     continue;
                 }
                 _ => {
-                    self.ex.unread(tok.clone());
                     if let Some(p) = self.parse_paragraph(Some(tok.clone()), tok.line) {
                         blocks.push(Block::Paragraph(p));
                     }
@@ -1049,6 +1060,27 @@ impl Parser {
                 self.warn(line, format!("\\{name} is ignored"));
                 true
             }
+            "mathbb" | "mathcal" | "mathscr" | "mathfrak" | "mathsf" | "mathtt"
+            | "mathbf" | "mathit" | "mathrm" | "boldsymbol" | "bm" => {
+                let tokens = self.ex.read_group().unwrap_or_default();
+                let alphabet = match name {
+                    "mathbb" => MathAlphabet::DoubleStruck,
+                    "mathcal" | "mathscr" => MathAlphabet::Script,
+                    "mathfrak" => MathAlphabet::Fraktur,
+                    "mathsf" => MathAlphabet::Sans,
+                    "mathtt" => MathAlphabet::Mono,
+                    "mathbf" => MathAlphabet::Bold,
+                    "boldsymbol" | "bm" => MathAlphabet::BoldItalic,
+                    "mathit" => MathAlphabet::Italic,
+                    _ => MathAlphabet::Normal,
+                };
+                let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                out.push(Inline::Math(vec![MathNode::Styled {
+                    alphabet,
+                    body: Box::new(MathNode::Row(expr)),
+                }]));
+                true
+            }
             "ensuremath" => {
                 let tokens = self.ex.read_group().unwrap_or_default();
                 let expr = math::parse_expr(&tokens, false, &mut self.diags);
@@ -1838,6 +1870,33 @@ impl Parser {
 // Helpers
 // ---------------------------------------------------------------------------
 
+fn scan_documentclass(source: &str) -> (String, Vec<String>) {
+    let mut name = "article".to_string();
+    let mut options = Vec::new();
+    let Some(pos) = source.find("\\documentclass") else {
+        return (name, options);
+    };
+    let mut rest = &source[pos + "\\documentclass".len()..];
+    rest = rest.trim_start();
+    if rest.starts_with('[') {
+        if let Some(end) = rest.find(']') {
+            options = rest[1..end]
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            rest = &rest[end + 1..];
+        }
+    }
+    rest = rest.trim_start();
+    if rest.starts_with('{') {
+        if let Some(end) = rest.find('}') {
+            name = rest[1..end].trim().to_string();
+        }
+    }
+    (name, options)
+}
+
 fn is_paragraph_breaker(name: &str) -> bool {
     symbols::is_block_command(name)
         || matches!(
@@ -1877,25 +1936,27 @@ fn extend_inlines(out: &mut Vec<Inline>, more: Vec<Inline>) {
 
 fn trim_inlines(inlines: &mut Vec<Inline>) {
     while let Some(Inline::Text { text, .. }) = inlines.first_mut() {
-        let trimmed = text.trim_start().len();
-        if trimmed == text.len() {
+        let start = text.len() - text.trim_start().len();
+        if start == 0 {
+            break;
+        }
+        if start == text.len() {
             inlines.remove(0);
         } else {
-            text.drain(..text.len() - trimmed);
+            text.drain(..start);
             break;
         }
     }
     while let Some(Inline::Text { text, .. }) = inlines.last_mut() {
-        let trimmed = text.trim_end().len();
-        if trimmed == 0 {
+        let end = text.trim_end().len();
+        if end == 0 {
             inlines.pop();
             continue;
-        } else if trimmed < text.len() {
-            text.truncate(trimmed);
-            break;
-        } else {
-            break;
         }
+        if end < text.len() {
+            text.truncate(end);
+        }
+        break;
     }
 }
 

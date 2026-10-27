@@ -8,7 +8,7 @@ fn main() {
         for b in bs {
             let pad = " ".repeat(indent);
             match b {
-                Block::Paragraph(p) => println!("{pad}Paragraph(indent={}, align={:?}, {} inlines)", p.indent, p.align, p.inlines.len()),
+                Block::Paragraph(p) => { println!("{pad}Paragraph(indent={}, align={:?}, {} inlines)", p.indent, p.align, p.inlines.len()); for i in &p.inlines { println!("{pad}  {i:?}"); } }
                 Block::Heading(h) => println!("{pad}Heading(level={}, num={:?}, {:?})", h.level, h.number, h.title),
                 Block::DisplayMath(d) => println!("{pad}DisplayMath({}, {} rows, {:?})", d.env, d.rows.len(), d.rows.iter().map(|r| (&r.number, &r.tag)).collect::<Vec<_>>()),
                 Block::List(l) => { println!("{pad}List({:?}, {} items)", l.kind, l.items.len()); for i in &l.items { println!("{pad} item label={:?}", i.label); dump(&i.blocks, indent+2); } }
