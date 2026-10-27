@@ -1,6 +1,6 @@
 use crate::subset::subset_font;
-use flate2::write::ZlibEncoder;
 use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use lrs_layout::font::{FontBook, FontData, FontId};
 use lrs_layout::geom::to_bp;
 use lrs_layout::layout::{HeadingPlacement, LayoutResult};
@@ -81,26 +81,32 @@ pub fn write_pdf_cached(
 ) -> Vec<u8> {
     if cache.compress != Some(options.compress) {
         cache.pages.clear();
+        cache.fonts.clear();
         cache.compress = Some(options.compress);
     }
+    let t0 = std::time::Instant::now();
     let mut used: BTreeMap<FontId, BTreeSet<u16>> = BTreeMap::new();
     for page in &layout.pages {
         collect_used(page, &mut used);
     }
+    let t_used = t0.elapsed();
     let mut store = ObjectStore::new();
     let font_resources = write_fonts(&mut store, fonts, &used, options, cache);
+    let t_fonts = t0.elapsed();
     let mut page_ids = Vec::new();
     for page in &layout.pages {
         let key = page.hash;
         let (stream, annotations) = if let Some(cached) = cache.pages.get(&key) {
             (cached.stream.clone(), cached.annotations.clone())
         } else {
-            let (content, annotations) =
-                page_content(page, fonts, &font_resources, options);
+            let (content, annotations) = page_content(page, fonts, &font_resources, options);
             let stream = stream_object("", &content, options.compress);
             cache.pages.insert(
                 key,
-                CachedPage { stream: stream.clone(), annotations: annotations.clone() },
+                CachedPage {
+                    stream: stream.clone(),
+                    annotations: annotations.clone(),
+                },
             );
             (stream, annotations)
         };
@@ -151,6 +157,7 @@ pub fn write_pdf_cached(
         );
         page_ids.push(store.add(page_obj.into_bytes()));
     }
+    let t_pages = t0.elapsed();
     let pages_id = store.add(Vec::new());
     let kids = page_ids
         .iter()
@@ -169,19 +176,31 @@ pub fn write_pdf_cached(
     // Patch parent references.
     for id in &page_ids {
         if let Some(bytes) = store.get_mut(*id) {
-            let text = String::from_utf8_lossy(bytes).replace("/Parent 0 0 R", &format!("/Parent {pages_id} 0 R"));
+            let text = String::from_utf8_lossy(bytes)
+                .replace("/Parent 0 0 R", &format!("/Parent {pages_id} 0 R"));
             *bytes = text.into_bytes();
         }
     }
     let outlines = write_outlines(&mut store, layout, &page_ids);
     let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
     if let Some(outline_id) = outlines {
-        catalog.push_str(&format!(" /Outlines {outline_id} 0 R /PageMode /UseOutlines"));
+        catalog.push_str(&format!(
+            " /Outlines {outline_id} 0 R /PageMode /UseOutlines"
+        ));
     }
     catalog.push_str(" >>");
     let catalog_id = store.add(catalog.into_bytes());
     let info = write_info(meta);
     let info_id = store.add(info.into_bytes());
+    if std::env::var("LRS_DEBUG_PDF").is_ok() {
+        eprintln!(
+            "pdf: used {:?}, fonts {:?}, pages {:?}, total {:?}",
+            t_used,
+            t_fonts - t_used,
+            t_pages - t_fonts,
+            t0.elapsed()
+        );
+    }
     store.finish(catalog_id, info_id)
 }
 
@@ -192,7 +211,15 @@ fn page_hash(page: &Page) -> u64 {
     page.items.len().hash(&mut h);
     for item in page.items.iter() {
         match item {
-            Item::GlyphRun { font, size, x, y, glyphs, color, link } => {
+            Item::GlyphRun {
+                font,
+                size,
+                x,
+                y,
+                glyphs,
+                color,
+                link,
+            } => {
                 0u8.hash(&mut h);
                 font.0.hash(&mut h);
                 size.to_bits().hash(&mut h);
@@ -208,7 +235,13 @@ fn page_hash(page: &Page) -> u64 {
                     g.advance.to_bits().hash(&mut h);
                 }
             }
-            Item::Rule { x, y, width, height, color } => {
+            Item::Rule {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } => {
                 1u8.hash(&mut h);
                 x.to_bits().hash(&mut h);
                 y.to_bits().hash(&mut h);
@@ -236,11 +269,6 @@ fn collect_used(page: &Page, out: &mut BTreeMap<FontId, BTreeSet<u16>>) {
             }
         }
     }
-}
-
-struct FontResource {
-    id: u32,
-    name: String,
 }
 
 fn write_fonts(
@@ -276,7 +304,11 @@ fn write_fonts(
             }
             cache.fonts.insert(
                 key,
-                CachedFont { file_stream, widths, tounicode },
+                CachedFont {
+                    file_stream,
+                    widths,
+                    tounicode,
+                },
             );
             cache.fonts.get(&key).unwrap()
         };
@@ -314,7 +346,11 @@ fn write_fonts(
             base_name, descriptor_id, widths
         );
         let cid_id = store.add(cid.into_bytes());
-        let to_unicode_id = store.add(stream_object("", cached.tounicode.as_bytes(), options.compress));
+        let to_unicode_id = store.add(stream_object(
+            "",
+            cached.tounicode.as_bytes(),
+            options.compress,
+        ));
         let type0 = format!(
             "<< /Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [{} 0 R] /ToUnicode {} 0 R >>",
             base_name, cid_id, to_unicode_id
@@ -396,8 +432,81 @@ fn page_content(
     resources: &HashMap<FontId, (u32, String)>,
     _options: &PdfOptions,
 ) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
+    struct Group {
+        font: FontId,
+        size: f64,
+        color: u32,
+        link: Option<String>,
+        y: f64,
+        glyphs: Vec<(f64, u16)>,
+    }
+    fn flush(
+        group: Option<Group>,
+        content: &mut String,
+        links: &mut Vec<(String, [f64; 4])>,
+        fonts: &FontBook,
+        resources: &HashMap<FontId, (u32, String)>,
+    ) {
+        let Some(group) = group else { return };
+        let Some((_, resource)) = resources.get(&group.font) else {
+            return;
+        };
+        if group.glyphs.is_empty() || group.size <= 0.0 {
+            return;
+        }
+        let data = fonts.font(group.font);
+        let min_x = group
+            .glyphs
+            .iter()
+            .map(|(x, _)| *x)
+            .fold(f64::INFINITY, f64::min);
+        let max_x = group
+            .glyphs
+            .iter()
+            .map(|(x, gid)| *x + data.advance(*gid, group.size))
+            .fold(f64::NEG_INFINITY, f64::max);
+        if let Some(url) = &group.link {
+            links.push((
+                url.clone(),
+                [
+                    to_bp(min_x),
+                    to_bp(group.y - group.size * 0.3),
+                    to_bp(max_x),
+                    to_bp(group.y + group.size * 0.85),
+                ],
+            ));
+        }
+        let mut tj = String::from("[");
+        let mut pen = group.glyphs[0].0;
+        for (target, gid) in &group.glyphs {
+            let delta = *target - pen;
+            if delta.abs() > 0.002 {
+                let n = (-delta * 1000.0 / group.size).round() as i32;
+                tj.push_str(&format!("{n} "));
+            }
+            tj.push_str(&format!("<{gid:04X}>"));
+            pen = target + data.advance(*gid, group.size);
+        }
+        tj.push_str("] TJ");
+        let r = ((group.color >> 16) & 0xff) as f64 / 255.0;
+        let g = ((group.color >> 8) & 0xff) as f64 / 255.0;
+        let b = (group.color & 0xff) as f64 / 255.0;
+        content.push_str(&format!(
+            "BT /{} {} Tf {} {} {} rg 1 0 0 1 {} {} Tm {} ET\n",
+            resource,
+            fmt(to_bp(group.size)),
+            fmt(r),
+            fmt(g),
+            fmt(b),
+            fmt(to_bp(group.glyphs[0].0)),
+            fmt(to_bp(group.y)),
+            tj
+        ));
+    }
+
     let mut content = String::new();
     let mut links = Vec::new();
+    let mut group: Option<Group> = None;
     for item in page.items.iter() {
         match item {
             Item::GlyphRun {
@@ -409,65 +518,40 @@ fn page_content(
                 color,
                 link,
             } => {
-                let Some((_, resource)) = resources.get(font) else {
-                    continue;
-                };
-                if glyphs.is_empty() || *size <= 0.0 {
-                    continue;
-                }
-                let data = fonts.font(*font);
-                let size_bp = to_bp(*size);
-                let r = ((color >> 16) & 0xff) as f64 / 255.0;
-                let g = ((color >> 8) & 0xff) as f64 / 255.0;
-                let b = (color & 0xff) as f64 / 255.0;
-                let run_width = glyphs
-                    .iter()
-                    .map(|g| g.x + data.advance(g.gid, *size))
-                    .fold(0.0f64, f64::max);
-                if let Some(url) = link {
-                    let x1 = to_bp(*x);
-                    let x2 = to_bp(*x + run_width);
-                    let y1 = to_bp(*y - size * 0.3);
-                    let y2 = to_bp(*y + size * 0.85);
-                    links.push((url.to_string(), [x1, y1, x2, y2]));
-                }
-                // Split where glyphs have vertical offsets; the common case is
-                // a single run.
-                let mut start = 0usize;
-                while start < glyphs.len() {
-                    let y_off = glyphs[start].y;
-                    let mut end = start + 1;
-                    while end < glyphs.len() && (glyphs[end].y - y_off).abs() < 0.001 {
-                        end += 1;
+                for glyph in glyphs {
+                    let target_x = *x + glyph.x;
+                    let target_y = *y + glyph.y;
+                    let same = group.as_ref().is_some_and(|g| {
+                        g.font == *font
+                            && (g.size - *size).abs() < 1e-6
+                            && g.color == *color
+                            && g.link.as_deref() == link.as_deref()
+                            && (g.y - target_y).abs() < 0.001
+                    });
+                    if !same {
+                        flush(group.take(), &mut content, &mut links, fonts, resources);
+                        group = Some(Group {
+                            font: *font,
+                            size: *size,
+                            color: *color,
+                            link: link.as_ref().map(|s| s.to_string()),
+                            y: target_y,
+                            glyphs: Vec::new(),
+                        });
                     }
-                    let mut tj = String::from("[");
-                    let mut pen = *x + glyphs[start].x;
-                    for glyph in &glyphs[start..end] {
-                        let target = *x + glyph.x;
-                        let delta = target - pen;
-                        if delta.abs() > 0.002 {
-                            let n = (-delta * 1000.0 / *size).round() as i32;
-                            tj.push_str(&format!("{n} "));
-                        }
-                        tj.push_str(&format!("<{:04X}>", glyph.gid));
-                        pen = target + data.advance(glyph.gid, *size);
+                    if let Some(g) = &mut group {
+                        g.glyphs.push((target_x, glyph.gid));
                     }
-                    tj.push_str("] TJ");
-                    content.push_str(&format!(
-                        "BT /{} {} Tf {} {} {} rg 1 0 0 1 {} {} Tm {} ET\n",
-                        resource,
-                        fmt(size_bp),
-                        fmt(r),
-                        fmt(g),
-                        fmt(b),
-                        fmt(to_bp(*x + glyphs[start].x)),
-                        fmt(to_bp(*y + y_off)),
-                        tj
-                    ));
-                    start = end;
                 }
             }
-            Item::Rule { x, y, width, height, color } => {
+            Item::Rule {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } => {
+                flush(group.take(), &mut content, &mut links, fonts, resources);
                 let r = ((color >> 16) & 0xff) as f64 / 255.0;
                 let g = ((color >> 8) & 0xff) as f64 / 255.0;
                 let b = (color & 0xff) as f64 / 255.0;
@@ -485,14 +569,11 @@ fn page_content(
             Item::Anchor { .. } => {}
         }
     }
+    flush(group.take(), &mut content, &mut links, fonts, resources);
     (content.into_bytes(), links)
 }
 
-fn write_outlines(
-    store: &mut ObjectStore,
-    layout: &LayoutResult,
-    page_ids: &[u32],
-) -> Option<u32> {
+fn write_outlines(store: &mut ObjectStore, layout: &LayoutResult, page_ids: &[u32]) -> Option<u32> {
     let items: Vec<&HeadingPlacement> = layout
         .headings
         .iter()
@@ -524,9 +605,7 @@ fn write_outlines(
     let first = ids[0];
     let last = *ids.last().unwrap();
     let count = ids.len();
-    let root = format!(
-        "<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>"
-    );
+    let root = format!("<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>");
     store.set(root_id, root.into_bytes());
     Some(root_id)
 }
@@ -543,6 +622,7 @@ fn plain_text(inlines: &[lrs_tex::Inline]) -> String {
             | lrs_tex::Inline::HBox(children)
             | lrs_tex::Inline::Superscript(children)
             | lrs_tex::Inline::Subscript(children) => out.push_str(&plain_text(children)),
+            lrs_tex::Inline::Image { .. } => {}
             _ => {}
         }
     }
@@ -612,7 +692,13 @@ fn subset_tag(index: usize) -> String {
 
 fn sanitize_name(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect()
 }
 
@@ -685,7 +771,9 @@ struct ObjectStore {
 
 impl ObjectStore {
     fn new() -> Self {
-        Self { objects: vec![None] }
+        Self {
+            objects: vec![None],
+        }
     }
     fn add(&mut self, bytes: Vec<u8>) -> u32 {
         self.objects.push(Some(bytes));

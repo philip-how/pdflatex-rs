@@ -51,7 +51,12 @@ impl HB {
     }
 
     pub fn from_items(width: Pt, height: Pt, depth: Pt, items: Vec<Item>) -> Self {
-        Self { width, height, depth, items }
+        Self {
+            width,
+            height,
+            depth,
+            items,
+        }
     }
 
     pub fn is_empty(&self) -> bool {

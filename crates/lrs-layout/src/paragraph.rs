@@ -68,8 +68,16 @@ impl ParagraphLayout {
 #[derive(Clone, Debug)]
 enum Node {
     Box(HBox),
-    Glue { width: Pt, stretch: Pt, shrink: Pt },
-    Penalty { value: i32, flagged: bool, hyphen: Option<HBox> },
+    Glue {
+        width: Pt,
+        stretch: Pt,
+        shrink: Pt,
+    },
+    Penalty {
+        value: i32,
+        flagged: bool,
+        hyphen: Option<HBox>,
+    },
     ForcedBreak,
     Anchor(String),
 }
@@ -104,7 +112,12 @@ impl<'a> ParagraphLayouter<'a> {
         } else {
             lines.iter().map(|l| l.badness).sum::<f64>() / lines.len() as f64
         };
-        ParagraphLayout { lines, height, depth, badness }
+        ParagraphLayout {
+            lines,
+            height,
+            depth,
+            badness,
+        }
     }
 
     fn build_nodes(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> Vec<Node> {
@@ -137,12 +150,19 @@ impl<'a> ParagraphLayouter<'a> {
                             display: false,
                         },
                     );
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::Space(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let width = resolve_length(len, cfg.base_size, cfg.width);
-                    nodes.push(Node::Glue { width, stretch: 0.0, shrink: 0.0 });
+                    nodes.push(Node::Glue {
+                        width,
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                 }
                 Inline::HFill => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -157,10 +177,18 @@ impl<'a> ParagraphLayouter<'a> {
                     nodes.push(Node::ForcedBreak);
                     let width = resolve_length(extra, cfg.base_size, cfg.width);
                     if width > 0.0 {
-                        nodes.push(Node::Glue { width, stretch: 0.0, shrink: 0.0 });
+                        nodes.push(Node::Glue {
+                            width,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
                     }
                 }
-                Inline::Rule { width, height, depth } => {
+                Inline::Rule {
+                    width,
+                    height,
+                    depth,
+                } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let w = resolve_length(width, cfg.base_size, cfg.width);
                     let h = resolve_length(height, cfg.base_size, cfg.width);
@@ -169,9 +197,68 @@ impl<'a> ParagraphLayouter<'a> {
                         w,
                         h,
                         d,
-                        vec![Item::Rule { x: 0.0, y: -d, width: w, height: h, color: 0 }],
+                        vec![Item::Rule {
+                            x: 0.0,
+                            y: -d,
+                            width: w,
+                            height: h,
+                            color: 0,
+                        }],
                     );
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
+                Inline::Image {
+                    path,
+                    width,
+                    height,
+                } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let w = width
+                        .as_ref()
+                        .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                        .unwrap_or(cfg.base_size * 12.0)
+                        .max(4.0);
+                    let h = height
+                        .as_ref()
+                        .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                        .unwrap_or(cfg.base_size * 8.0)
+                        .max(4.0);
+                    let mut items = vec![Item::Rule {
+                        x: 0.0,
+                        y: 0.0,
+                        width: w,
+                        height: h,
+                        color: 0xf2f2f2,
+                    }];
+                    for (x, y, ww, hh) in [
+                        (0.0, 0.0, w, 0.4),
+                        (0.0, h - 0.4, w, 0.4),
+                        (0.0, 0.0, 0.4, h),
+                        (w - 0.4, 0.0, 0.4, h),
+                    ] {
+                        items.push(Item::Rule {
+                            x,
+                            y,
+                            width: ww,
+                            height: hh,
+                            color: 0,
+                        });
+                    }
+                    let label = self.shape_piece(
+                        &format!(" image: {path} "),
+                        TextStyle::default().with_size(cfg.base_size * 0.8),
+                    );
+                    let mut label = label;
+                    label.shift((w - label.width).max(0.0) / 2.0, h / 2.0);
+                    items.extend(label.items);
+                    let hb = HB::from_items(w, h, 0.0, items);
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::Footnote(idx) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -190,14 +277,20 @@ impl<'a> ParagraphLayouter<'a> {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let text = format!("??{key}");
                     let hb = self.shape_piece(&text, TextStyle::default().with_size(cfg.base_size));
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::Link { url, children } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let mut hb = self.inline_hbox(children, cfg.base_size);
                     let arc: Arc<str> = Arc::from(url.as_str());
                     hb.set_link(&arc);
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::Anchor(key) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -208,24 +301,36 @@ impl<'a> ParagraphLayouter<'a> {
                     let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
                     hb.shift(0.0, cfg.base_size * 0.35);
                     hb.height += cfg.base_size * 0.35;
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::Subscript(items) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
                     hb.shift(0.0, -cfg.base_size * 0.2);
                     hb.depth += cfg.base_size * 0.2;
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::HBox(items) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let hb = self.inline_hbox(items, cfg.base_size);
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 Inline::PageNumber => {
                     let s = "1";
                     let hb = self.shape_piece(s, TextStyle::default().with_size(cfg.base_size));
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
             }
         }
@@ -233,12 +338,7 @@ impl<'a> ParagraphLayouter<'a> {
         nodes
     }
 
-    fn flush_word(
-        &self,
-        word: &mut WordBuilder,
-        nodes: &mut Vec<Node>,
-        cfg: &ParagraphConfig,
-    ) {
+    fn flush_word(&self, word: &mut WordBuilder, nodes: &mut Vec<Node>, cfg: &ParagraphConfig) {
         if word.fragments.is_empty() {
             return;
         }
@@ -253,15 +353,25 @@ impl<'a> ParagraphLayouter<'a> {
                 if *c == '-' && i + 1 < chars.len() && i + 1 > start {
                     let piece: String = chars[start..=i].iter().collect();
                     let hb = self.shape_piece(&piece, style);
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
-                    nodes.push(Node::Penalty { value: 50, flagged: false, hyphen: None });
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                    nodes.push(Node::Penalty {
+                        value: 50,
+                        flagged: false,
+                        hyphen: None,
+                    });
                     start = i + 1;
                 }
             }
             if start < chars.len() {
                 let piece: String = chars[start..].iter().collect();
                 let hb = self.shape_piece(&piece, style);
-                nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                nodes.push(Node::Box(HBox {
+                    hb,
+                    footnotes: Vec::new(),
+                }));
             }
             return;
         }
@@ -272,7 +382,10 @@ impl<'a> ParagraphLayouter<'a> {
                 let chars: Vec<char> = text.chars().collect();
                 let mut start = 0;
                 let hyphen = self.shape_piece("-", style);
-                let hyphen_box = HBox { hb: hyphen, footnotes: Vec::new() };
+                let hyphen_box = HBox {
+                    hb: hyphen,
+                    footnotes: Vec::new(),
+                };
                 for (i, pos) in breaks.iter().enumerate() {
                     let end = (*pos + 1).min(chars.len());
                     if end <= start {
@@ -280,7 +393,10 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                     let piece: String = chars[start..end].iter().collect();
                     let hb = self.shape_piece(&piece, style);
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                     start = end;
                     if i + 1 < breaks.len() {
                         nodes.push(Node::Penalty {
@@ -293,7 +409,10 @@ impl<'a> ParagraphLayouter<'a> {
                 if start < chars.len() {
                     let piece: String = chars[start..].iter().collect();
                     let hb = self.shape_piece(&piece, style);
-                    nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
                 }
                 let _ = cfg;
                 return;
@@ -303,7 +422,10 @@ impl<'a> ParagraphLayouter<'a> {
         for (frag, style) in fragments {
             hb = hb.hcat(self.shape_piece(&frag, style));
         }
-        nodes.push(Node::Box(HBox { hb, footnotes: Vec::new() }));
+        nodes.push(Node::Box(HBox {
+            hb,
+            footnotes: Vec::new(),
+        }));
     }
 
     fn shape_piece(&self, text: &str, style: TextStyle) -> HB {
@@ -344,15 +466,12 @@ impl<'a> ParagraphLayouter<'a> {
         hb
     }
 
-    fn shape_run(
-        &self,
-        text: &str,
-        style: TextStyle,
-        family: Family,
-        caps: bool,
-        size: Pt,
-    ) -> HB {
-        let key = TextKey { family, bold: style.bold, italic: style.italic };
+    fn shape_run(&self, text: &str, style: TextStyle, family: Family, caps: bool, size: Pt) -> HB {
+        let key = TextKey {
+            family,
+            bold: style.bold,
+            italic: style.italic,
+        };
         let font = if caps {
             self.fonts.caps_font()
         } else {
@@ -455,15 +574,33 @@ impl<'a> ParagraphLayouter<'a> {
                     hb = hb.hcat(self.inline_hbox(items, size));
                 }
                 Inline::Ref { key, .. } => {
-                    hb = hb.hcat(self.shape_piece(&format!("??{key}"), TextStyle::default().with_size(size)));
+                    hb = hb.hcat(
+                        self.shape_piece(&format!("??{key}"), TextStyle::default().with_size(size)),
+                    );
                 }
                 Inline::Link { url, children } => {
                     let mut sub = self.inline_hbox(children, size);
                     sub.set_link(&Arc::from(url.as_str()));
                     hb = hb.hcat(sub);
                 }
-                Inline::Anchor(_) | Inline::Footnote(_) | Inline::LineBreak { .. }
-                | Inline::HFill | Inline::PageNumber | Inline::Rule { .. } => {}
+                Inline::Image { width, height, .. } => {
+                    let w = width
+                        .as_ref()
+                        .map(|l| resolve_length(l, size, 345.0))
+                        .unwrap_or(size * 12.0);
+                    let h = height
+                        .as_ref()
+                        .map(|l| resolve_length(l, size, 345.0))
+                        .unwrap_or(size * 8.0);
+                    hb.width += w;
+                    hb.height = hb.height.max(h);
+                }
+                Inline::Anchor(_)
+                | Inline::Footnote(_)
+                | Inline::LineBreak { .. }
+                | Inline::HFill
+                | Inline::PageNumber
+                | Inline::Rule { .. } => {}
             }
         }
         hb
@@ -513,7 +650,6 @@ impl<'a> ParagraphLayouter<'a> {
             demerits: f64,
             prev: Option<usize>,
             bp: usize,
-            badness: f64,
         }
         let n = nodes.len();
         let mut pw = vec![0.0; n + 1];
@@ -522,7 +658,11 @@ impl<'a> ParagraphLayouter<'a> {
         for (i, node) in nodes.iter().enumerate() {
             let (w, s, h) = match node {
                 Node::Box(b) => (b.hb.width, 0.0, 0.0),
-                Node::Glue { width, stretch, shrink } => (*width, *stretch, *shrink),
+                Node::Glue {
+                    width,
+                    stretch,
+                    shrink,
+                } => (*width, *stretch, *shrink),
                 Node::Penalty { .. } | Node::ForcedBreak | Node::Anchor(_) => (0.0, 0.0, 0.0),
             };
             pw[i + 1] = pw[i] + w;
@@ -536,7 +676,6 @@ impl<'a> ParagraphLayouter<'a> {
             demerits: 0.0,
             prev: None,
             bp: 0,
-            badness: 0.0,
         }];
         let mut best_at_end: Option<usize> = None;
         let mut tolerances = [cfg.tolerance, 1000.0, 10000.0];
@@ -566,7 +705,11 @@ impl<'a> ParagraphLayouter<'a> {
                     let mut hyp_penalty = 0.0;
                     let mut flagged = false;
                     let penalty_value = match nodes.get(bp) {
-                        Some(Node::Penalty { value, flagged: f, hyphen }) => {
+                        Some(Node::Penalty {
+                            value,
+                            flagged: f,
+                            hyphen,
+                        }) => {
                             flagged = *f;
                             if *f {
                                 if let Some(h) = hyphen {
@@ -642,7 +785,6 @@ impl<'a> ParagraphLayouter<'a> {
                         demerits: state.demerits + demerits + hyp_penalty,
                         prev: Some(si),
                         bp,
-                        badness,
                     });
                 }
                 // Keep the best candidate for each state key.
@@ -680,7 +822,6 @@ impl<'a> ParagraphLayouter<'a> {
                 demerits: 0.0,
                 prev: None,
                 bp: 0,
-                badness: 0.0,
             }];
         }
         let mut breaks: Vec<(usize, usize)> = Vec::new();
@@ -731,7 +872,11 @@ impl<'a> ParagraphLayouter<'a> {
         for node in &nodes[start..end] {
             match node {
                 Node::Box(b) => natural += b.hb.width,
-                Node::Glue { width, stretch: s, shrink: h } => {
+                Node::Glue {
+                    width,
+                    stretch: s,
+                    shrink: h,
+                } => {
                     natural += width;
                     stretch += s;
                     shrink += h;
@@ -741,7 +886,12 @@ impl<'a> ParagraphLayouter<'a> {
                 Node::Anchor(_) => {}
             }
         }
-        if let Some(Node::Penalty { flagged: true, hyphen: Some(h), .. }) = nodes.get(end) {
+        if let Some(Node::Penalty {
+            flagged: true,
+            hyphen: Some(h),
+            ..
+        }) = nodes.get(end)
+        {
             hyphenated = true;
             hyphen = Some(h.clone());
         }
@@ -750,7 +900,8 @@ impl<'a> ParagraphLayouter<'a> {
         }
         let first_line = start == 0 && first_chunk;
         let target = cfg.width - if first_line { cfg.indent } else { 0.0 };
-        let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none() || cfg.align == Align::Justify && !is_last;
+        let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none()
+            || cfg.align == Align::Justify && !is_last;
         let ratio = if justify && !is_last {
             if natural < target {
                 if stretch > 1.0e8 {
@@ -790,7 +941,11 @@ impl<'a> ParagraphLayouter<'a> {
                     footnotes.extend(b.footnotes.iter().copied());
                     x += b.hb.width;
                 }
-                Node::Glue { width, stretch: s, shrink: h } => {
+                Node::Glue {
+                    width,
+                    stretch: s,
+                    shrink: h,
+                } => {
                     let mut w = *width;
                     if justify && !is_last {
                         if ratio >= 0.0 {
@@ -821,13 +976,11 @@ impl<'a> ParagraphLayouter<'a> {
             hb.depth = hb.depth.max(copy.depth);
         }
         // A strut keeps the baseline grid stable.
-        let base_font = self.fonts.text_font(TextKey {
-            family: Family::Serif,
-            bold: false,
-            italic: false,
-        });
-        let ascender = self.fonts.font(base_font).ascent * self.fonts.font(base_font).scale(cfg.base_size);
-        let descender = -self.fonts.font(base_font).descent * self.fonts.font(base_font).scale(cfg.base_size);
+        // TeX's line strut is approximately 0.7em high and 0.2em deep.  Using
+        // the font's hhea ascender here would make every line taller than the
+        // baseline distance (and break the page grid).
+        let ascender = cfg.base_size * 0.7;
+        let descender = cfg.base_size * 0.2;
         hb.height = hb.height.max(ascender);
         hb.depth = hb.depth.max(descender);
         let line_width = hb.width;
@@ -953,13 +1106,20 @@ fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {
             "baselineskip" => base * 1.2,
             _ => 0.0,
         },
+        lrs_tex::Length::Factor(v, name) => {
+            v * match &**name {
+                "textwidth" | "linewidth" | "columnwidth" => width,
+                "textheight" => width * 1.6,
+                "parindent" => 15.0,
+                _ => 0.0,
+            }
+        }
     }
 }
 
 fn footnote_number(idx: usize, _inlines: &[Inline]) -> usize {
     idx + 1
 }
-
 
 fn hash_hb(hb: &HB) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -970,7 +1130,15 @@ fn hash_hb(hb: &HB) -> u64 {
     hb.items.len().hash(&mut h);
     for item in &hb.items {
         match item {
-            Item::GlyphRun { font, size, x, y, color, link, glyphs } => {
+            Item::GlyphRun {
+                font,
+                size,
+                x,
+                y,
+                color,
+                link,
+                glyphs,
+            } => {
                 0u8.hash(&mut h);
                 font.0.hash(&mut h);
                 size.to_bits().hash(&mut h);
@@ -985,7 +1153,13 @@ fn hash_hb(hb: &HB) -> u64 {
                     g.advance.to_bits().hash(&mut h);
                 }
             }
-            Item::Rule { x, y, width, height, color } => {
+            Item::Rule {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } => {
                 1u8.hash(&mut h);
                 x.to_bits().hash(&mut h);
                 y.to_bits().hash(&mut h);

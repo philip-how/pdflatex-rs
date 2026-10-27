@@ -1,9 +1,11 @@
 use lrs_layout::cache::LayoutCache;
 use lrs_layout::font::FontBook;
 use lrs_layout::hyphen::Hyphenator;
-use lrs_layout::layout::{DocumentLayouter, LayoutConfig, LayoutResult};
-use lrs_pdf::{write_pdf_cached, PdfCache, PdfMetadata, PdfOptions};
-use lrs_tex::{Block, Diagnostics, Document, Inline, ParseOptions, RefKind};
+use lrs_layout::layout::{
+    DocumentLayouter, HeadingPlacement, LayoutConfig, LayoutResult, TocEntry,
+};
+use lrs_pdf::{PdfCache, PdfMetadata, PdfOptions, write_pdf_cached};
+use lrs_tex::{Diagnostics, Document, Inline, ParseOptions, RefKind};
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -66,40 +68,76 @@ impl Engine {
         let class = scan_class(source);
         let parse_options = parse_options_for(&class.0, &class.1);
         let t = Instant::now();
-        let (mut doc, mut diagnostics) = lrs_tex::parse(source, parse_options);
+        let (mut doc, diagnostics) = lrs_tex::parse(source, parse_options);
         let parse_time = t.elapsed();
-        let layout_cfg = layout_config_for(&class.0, &class.1);
+        let mut layout_cfg = layout_config_for(&class.0, &class.1);
         let mut layout_passes = 0;
+        let wants_toc = doc
+            .blocks
+            .iter()
+            .any(|b| matches!(b, lrs_tex::Block::TableOfContents));
+        let page_refs = has_page_refs(&doc);
         let t = Instant::now();
         resolve_references(&mut doc, None);
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
         let mut layout = {
             layout_passes += 1;
-            let Self { fonts, hyph, cache, .. } = self;
-            let context = context_hash(&doc, None);
-            let mut layouter = DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
+            let Self {
+                fonts, hyph, cache, ..
+            } = self;
+            let context = context_hash(&doc, None, &layout_cfg.toc);
+            let mut layouter =
+                DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
             let result = layouter.layout(&doc);
             cache_hits += layouter.cache_hits();
             cache_misses += layouter.cache_misses();
             result
         };
         update_label_pages(&mut doc, &layout);
-        // Page references and a table of contents can change the text and thus
-        // the pagination.  Iterate a couple of times to a fixed point.
-        for _ in 0..2 {
-            if !has_page_refs(&doc) {
-                break;
+        if wants_toc || page_refs {
+            let mut last_toc = Vec::new();
+            for _ in 0..4 {
+                let toc = build_toc(&layout.headings);
+                if std::env::var("LRS_DEBUG_TOC").is_ok() {
+                    eprintln!(
+                        "headings: {:?}",
+                        layout
+                            .headings
+                            .iter()
+                            .map(|h| (&h.number, &h.title, h.page))
+                            .collect::<Vec<_>>()
+                    );
+                    eprintln!("toc entries: {}", toc.len());
+                }
+                let mut pass_doc = doc.clone();
+                if page_refs {
+                    resolve_references(&mut pass_doc, Some(&layout));
+                }
+                layout_cfg.toc = toc.clone();
+                layout_passes += 1;
+                let Self {
+                    fonts, hyph, cache, ..
+                } = self;
+                let context = context_hash(&pass_doc, Some(&layout), &toc);
+                let mut layouter =
+                    DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
+                let next = layouter.layout(&pass_doc);
+                cache_hits += layouter.cache_hits();
+                cache_misses += layouter.cache_misses();
+                update_label_pages(&mut doc, &next);
+                let stable = toc_signature(&toc) == toc_signature(&last_toc)
+                    && next
+                        .headings
+                        .iter()
+                        .map(|h| h.page)
+                        .eq(layout.headings.iter().map(|h| h.page));
+                layout = next;
+                if stable {
+                    break;
+                }
+                last_toc = toc;
             }
-            resolve_references(&mut doc, Some(&layout));
-            layout_passes += 1;
-            let Self { fonts, hyph, cache, .. } = self;
-            let context = context_hash(&doc, None);
-            let mut layouter = DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
-            layout = layouter.layout(&doc);
-            cache_hits += layouter.cache_hits();
-            cache_misses += layouter.cache_misses();
-            update_label_pages(&mut doc, &layout);
         }
         let layout_time = t.elapsed();
         let t = Instant::now();
@@ -114,7 +152,9 @@ impl Engine {
             &layout,
             &self.fonts,
             &meta,
-            &PdfOptions { compress: self.compress },
+            &PdfOptions {
+                compress: self.compress,
+            },
             &mut self.pdf_cache,
         );
         let pdf_time = t.elapsed();
@@ -160,7 +200,10 @@ fn has_page_refs(doc: &Document) -> bool {
 
 fn find_page_ref(inlines: &[Inline]) -> bool {
     inlines.iter().any(|i| match i {
-        Inline::Ref { kind: RefKind::PageRef, .. } => true,
+        Inline::Ref {
+            kind: RefKind::PageRef,
+            ..
+        } => true,
         Inline::Link { children, .. }
         | Inline::HBox(children)
         | Inline::Superscript(children)
@@ -239,12 +282,32 @@ fn resolve_inline_vec(
             | Inline::Subscript(children) => {
                 resolve_inline_vec(children, labels, citations, pages);
             }
+            Inline::Image { .. } => {}
             _ => {}
         }
     }
 }
 
-fn context_hash(doc: &Document, layout: Option<&LayoutResult>) -> u64 {
+fn build_toc(headings: &[HeadingPlacement]) -> Vec<TocEntry> {
+    headings
+        .iter()
+        .filter(|h| h.page > 0)
+        .map(|h| TocEntry {
+            level: h.level,
+            number: h.number.clone(),
+            title: h.title.clone(),
+            page: h.page,
+        })
+        .collect()
+}
+
+fn toc_signature(toc: &[TocEntry]) -> Vec<(u8, String, u32)> {
+    toc.iter()
+        .map(|e| (e.level, e.number.clone(), e.page))
+        .collect()
+}
+
+fn context_hash(doc: &Document, layout: Option<&LayoutResult>, toc: &[TocEntry]) -> u64 {
     let mut labels: Vec<_> = doc
         .labels
         .iter()
@@ -258,7 +321,21 @@ fn context_hash(doc: &Document, layout: Option<&LayoutResult>) -> u64 {
             a
         })
         .unwrap_or_default();
-    lrs_tex::hash(&(labels, doc.citations.clone(), anchors))
+    let footnotes: Vec<_> = doc
+        .footnotes
+        .iter()
+        .map(|f| (f.number, &f.blocks))
+        .collect();
+    lrs_tex::hash(&(
+        labels,
+        doc.citations.clone(),
+        anchors,
+        toc,
+        &doc.meta.title,
+        &doc.meta.author,
+        &doc.meta.date,
+        footnotes,
+    ))
 }
 
 fn update_label_pages(doc: &mut Document, layout: &LayoutResult) {
@@ -284,6 +361,7 @@ fn plain_text(inlines: &[Inline]) -> String {
             | Inline::HBox(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children) => out.push_str(&plain_text(children)),
+            Inline::Image { .. } => {}
             _ => {}
         }
     }
@@ -375,5 +453,6 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         baselineskip: size * 1.2,
         lineskip: 1.0,
         lineskiplimit: 0.0,
+        toc: Vec::new(),
     }
 }

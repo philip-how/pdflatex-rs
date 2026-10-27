@@ -5,8 +5,8 @@ use crate::display::{HB, Item};
 use crate::font::{FontBook, TextKey};
 use crate::geom::Pt;
 use crate::hyphen::Hyphenator;
-use crate::mathlayout::{layout_expr, MathEnv};
-use crate::paragraph::{Line, ParagraphConfig, ParagraphLayout, ParagraphLayouter};
+use crate::mathlayout::{MathEnv, layout_expr};
+use crate::paragraph::{ParagraphConfig, ParagraphLayout, ParagraphLayouter};
 use crate::text::Family;
 use lrs_tex::{
     Align, Block, ColumnAlign, DisplayMath, Document, FontFamily, Inline, Length, ListKind,
@@ -32,6 +32,15 @@ pub struct LayoutConfig {
     pub baselineskip: Pt,
     pub lineskip: Pt,
     pub lineskiplimit: Pt,
+    pub toc: Vec<TocEntry>,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct TocEntry {
+    pub level: u8,
+    pub number: String,
+    pub title: Vec<Inline>,
+    pub page: u32,
 }
 
 impl Default for LayoutConfig {
@@ -53,6 +62,7 @@ impl Default for LayoutConfig {
             baselineskip: 12.0,
             lineskip: 1.0,
             lineskiplimit: 0.0,
+            toc: Vec::new(),
         }
     }
 }
@@ -124,7 +134,6 @@ impl VBox {
 
 pub struct DocumentLayouter<'a, 'c> {
     fonts: &'a FontBook,
-    hyph: &'a Hyphenator,
     cache: &'c mut LayoutCache,
     cfg: LayoutConfig,
     par: ParagraphLayouter<'a>,
@@ -134,14 +143,16 @@ pub struct DocumentLayouter<'a, 'c> {
     footnotes: Vec<FootnoteBox>,
     meta: Metadata,
     context_hash: u64,
+    hits_start: u64,
+    misses_start: u64,
 }
 
 #[derive(Clone, Debug)]
 struct FootnoteBox {
-    number: u32,
     hb: HB,
     height: Pt,
     depth: Pt,
+    hash: u64,
 }
 
 impl<'a, 'c> DocumentLayouter<'a, 'c> {
@@ -153,9 +164,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         context_hash: u64,
     ) -> Self {
         let par = ParagraphLayouter::new(fonts, hyph);
+        let hits_start = cache.hits;
+        let misses_start = cache.misses;
         Self {
             fonts,
-            hyph,
             cache,
             cfg,
             par,
@@ -165,14 +177,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             footnotes: Vec::new(),
             meta: Metadata::default(),
             context_hash,
+            hits_start,
+            misses_start,
         }
     }
 
     pub fn cache_hits(&self) -> u64 {
-        self.cache.hits
+        self.cache.hits.saturating_sub(self.hits_start)
     }
     pub fn cache_misses(&self) -> u64 {
-        self.cache.misses
+        self.cache.misses.saturating_sub(self.misses_start)
     }
 
     pub fn layout(&mut self, doc: &Document) -> LayoutResult {
@@ -191,7 +205,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         let pages = self.build_pages(&material);
         if std::env::var("LRS_DEBUG_LAYOUT").is_ok() {
-            eprintln!("layout: material {:.2} ms, pages {:.2} ms, {} nodes", (t1-t0).as_secs_f64()*1000.0, t1.elapsed().as_secs_f64()*1000.0, material.len());
+            eprintln!(
+                "layout: material {:.2} ms, pages {:.2} ms, {} nodes",
+                (t1 - t0).as_secs_f64() * 1000.0,
+                t1.elapsed().as_secs_f64() * 1000.0,
+                material.len()
+            );
         }
         LayoutResult {
             pages,
@@ -202,16 +221,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
     }
 
-    fn layout_blocks(
-        &mut self,
-        blocks: &[Block],
-        width: Pt,
-        x: Pt,
-        align: Align,
-    ) -> Vec<VNode> {
+    fn layout_blocks(&mut self, blocks: &[Block], width: Pt, x: Pt, align: Align) -> Vec<VNode> {
         let mut out = Vec::new();
         for block in blocks {
-            let key = block_key(block, width, x, align, self.context_hash, self.heading_index);
+            let key = block_key(
+                block,
+                width,
+                x,
+                align,
+                self.context_hash,
+                self.heading_index,
+            );
             if let Some(cached) = self.cache.material(key) {
                 out.extend(cached.nodes.iter().cloned());
                 self.headings.extend(cached.headings.iter().cloned());
@@ -224,7 +244,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             match block {
                 Block::Paragraph(p) => {
                     let mut cfg = self.par_cfg(width);
-                    cfg.align = if p.align == Align::Justify { align } else { p.align };
+                    cfg.align = if p.align == Align::Justify {
+                        align
+                    } else {
+                        p.align
+                    };
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
                     let key = paragraph_key(p.id, &cfg, self.context_hash);
                     let layout = if let Some(cached) = self.cache.paragraph(key) {
@@ -235,8 +259,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         layout
                     };
                     self.push_paragraph(&mut out, layout, x);
+                    // Inter-paragraph baseline glue.  Without this, the first
+                    // line of the next block sits too close to the previous
+                    // paragraph's descenders.
+                    let baseline_glue = (self.cfg.baselineskip - self.cfg.base_size * 0.9).max(0.0);
                     out.push(VNode::Glue {
-                        height: self.cfg.par_skip,
+                        height: self.cfg.par_skip + baseline_glue,
                         stretch: 1.0,
                         shrink: 0.0,
                     });
@@ -244,10 +272,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 Block::Heading(h) => {
                     if h.level <= 2 {
                         out.push(VNode::Penalty { value: 60 });
-                        out.push(VNode::Glue { height: self.heading_space(h.level, true), stretch: 2.0, shrink: 2.0 });
+                        out.push(VNode::Glue {
+                            height: self.heading_space(h.level, true),
+                            stretch: 2.0,
+                            shrink: 2.0,
+                        });
                     } else {
                         out.push(VNode::Penalty { value: 50 });
-                        out.push(VNode::Glue { height: self.heading_space(h.level, true), stretch: 1.0, shrink: 1.0 });
+                        out.push(VNode::Glue {
+                            height: self.heading_space(h.level, true),
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
                     }
                     let (size, centered) = self.heading_style(h.level);
                     let mut style = TextStyle::default().with_size(size);
@@ -281,7 +317,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         0.0,
                         0.0,
                         0.0,
-                        vec![Item::Anchor { x: 0.0, y: 0.0, key: anchor.clone() }],
+                        vec![Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key: anchor.clone(),
+                        }],
                     );
                     anchor_box.x = x;
                     anchor_box.content_hash = lrs_tex::hash(&anchor);
@@ -294,11 +334,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                     self.heading_index += 1;
                     self.push_paragraph(&mut out, layout, x);
-                    out.push(VNode::Penalty { value: -10000 });
-                    out.push(VNode::Glue { height: self.heading_space(h.level, false), stretch: 1.0, shrink: 1.0 });
+                    // Keep a heading with the material that follows it.
+                    out.push(VNode::Penalty { value: 10000 });
+                    out.push(VNode::Glue {
+                        height: self.heading_space(h.level, false),
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                 }
                 Block::DisplayMath(d) => {
-                    out.push(VNode::Glue { height: 10.0, stretch: 2.0, shrink: 5.0 });
+                    out.push(VNode::Glue {
+                        height: 10.0,
+                        stretch: 2.0,
+                        shrink: 5.0,
+                    });
                     out.push(VNode::Penalty { value: 0 });
                     let key = math_key(d.id, width, self.context_hash);
                     let hb = if let Some(cached) = self.cache.math(key) {
@@ -313,19 +362,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     vb.content_hash = key;
                     out.push(VNode::Box(vb));
                     out.push(VNode::Penalty { value: 0 });
-                    out.push(VNode::Glue { height: 10.0, stretch: 2.0, shrink: 5.0 });
+                    out.push(VNode::Glue {
+                        height: 10.0,
+                        stretch: 2.0,
+                        shrink: 5.0,
+                    });
                 }
                 Block::List(l) => {
-                    out.push(VNode::Glue { height: 0.0, stretch: 0.0, shrink: 0.0 });
+                    out.push(VNode::Glue {
+                        height: 0.0,
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                     self.layout_list(&mut out, l, width, x, align);
                 }
                 Block::Quote(inner) => {
                     let indent = 20.0;
-                    out.push(VNode::Glue { height: 4.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 4.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                     let mut inner_nodes =
                         self.layout_blocks(inner, width - 2.0 * indent, x + indent, align);
                     out.append(&mut inner_nodes);
-                    out.push(VNode::Glue { height: 4.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 4.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                 }
                 Block::Abstract(inner) => {
                     let mut heading = vec![Inline::Text {
@@ -343,19 +408,31 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cfg.indent = 0.0;
                     let hl = self.par.layout(&heading, &cfg);
                     self.push_paragraph(&mut out, Rc::new(hl), x);
-                    out.push(VNode::Glue { height: 6.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 6.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                     let indent = width * 0.1;
                     let inner_nodes =
                         self.layout_blocks(inner, width - 2.0 * indent, x + indent, Align::Left);
                     out.extend(inner_nodes);
-                    out.push(VNode::Glue { height: 6.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 6.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                 }
                 Block::Aligned { align: a, blocks } => {
                     let mut inner = self.layout_blocks(blocks, width, x, *a);
                     out.append(&mut inner);
                 }
                 Block::Theorem(t) => {
-                    out.push(VNode::Glue { height: 8.0, stretch: 1.0, shrink: 2.0 });
+                    out.push(VNode::Glue {
+                        height: 8.0,
+                        stretch: 1.0,
+                        shrink: 2.0,
+                    });
                     out.push(VNode::Penalty { value: 100 });
                     let mut style = TextStyle::default().with_size(self.cfg.base_size);
                     style.bold = true;
@@ -366,7 +443,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         if let Some(title) = &t.title {
                             head.extend(title.clone());
                         } else {
-                            head.push(Inline::Text { text: "Proof".into(), style });
+                            head.push(Inline::Text {
+                                text: "Proof".into(),
+                                style,
+                            });
                         }
                         head.push(Inline::Text {
                             text: ".".into(),
@@ -381,9 +461,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         };
                         head.push(Inline::Text { text: num, style });
                         if let Some(note) = &t.title {
-                            head.push(Inline::Text { text: " (".into(), style });
-                            head.extend(restyle_title(note, TextStyle::default().with_size(self.cfg.base_size)));
-                            head.push(Inline::Text { text: ")".into(), style });
+                            head.push(Inline::Text {
+                                text: " (".into(),
+                                style,
+                            });
+                            head.extend(restyle_title(
+                                note,
+                                TextStyle::default().with_size(self.cfg.base_size),
+                            ));
+                            head.push(Inline::Text {
+                                text: ")".into(),
+                                style,
+                            });
                         }
                         head.push(Inline::Text {
                             text: ".".into(),
@@ -400,10 +489,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.extend(body);
                 }
                 Block::Title { .. } => {
-                    out.push(VNode::Glue { height: 12.0, stretch: 2.0, shrink: 2.0 });
+                    out.push(VNode::Glue {
+                        height: 12.0,
+                        stretch: 2.0,
+                        shrink: 2.0,
+                    });
                     if !self.meta.title.is_empty() {
-                        let style = TextStyle::default()
-                            .with_size(self.cfg.base_size * 1.728);
+                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.728);
                         let mut s = style;
                         s.bold = true;
                         let title = restyle_title(&self.meta.title, s);
@@ -414,22 +506,38 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     if !self.meta.author.is_empty() {
-                        out.push(VNode::Glue { height: 14.0, stretch: 0.0, shrink: 0.0 });
+                        out.push(VNode::Glue {
+                            height: 14.0,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
+                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.2);
+                        let author = restyle_title(&self.meta.author, style);
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
-                        let l = self.par.layout(&self.meta.author, &cfg);
+                        let l = self.par.layout(&author, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     if !self.meta.date.is_empty() {
-                        out.push(VNode::Glue { height: 14.0, stretch: 0.0, shrink: 0.0 });
+                        out.push(VNode::Glue {
+                            height: 14.0,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
+                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.2);
+                        let date = restyle_title(&self.meta.date, style);
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
-                        let l = self.par.layout(&self.meta.date, &cfg);
+                        let l = self.par.layout(&date, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
-                    out.push(VNode::Glue { height: 20.0, stretch: 2.0, shrink: 2.0 });
+                    out.push(VNode::Glue {
+                        height: 20.0,
+                        stretch: 2.0,
+                        shrink: 2.0,
+                    });
                 }
                 Block::TableOfContents => {
                     let mut style = TextStyle::default().with_size(self.cfg.base_size * 1.44);
@@ -438,18 +546,79 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cfg.align = Align::Center;
                     cfg.indent = 0.0;
                     let hb = self.par.layout(
-                        &[Inline::Text { text: "Contents".into(), style }],
+                        &[Inline::Text {
+                            text: "Contents".into(),
+                            style,
+                        }],
                         &cfg,
                     );
                     self.push_paragraph(&mut out, Rc::new(hb), x);
-                    out.push(VNode::Glue { height: 8.0, stretch: 2.0, shrink: 2.0 });
+                    out.push(VNode::Glue {
+                        height: 8.0,
+                        stretch: 2.0,
+                        shrink: 2.0,
+                    });
+                    let entries = self.cfg.toc.clone();
+                    for entry in &entries {
+                        let mut title = Vec::new();
+                        if !entry.number.is_empty() {
+                            title.push(Inline::Text {
+                                text: format!("{}  ", entry.number),
+                                style: TextStyle::default().with_size(self.cfg.base_size),
+                            });
+                        }
+                        title.extend(restyle_title(
+                            &entry.title,
+                            TextStyle::default().with_size(self.cfg.base_size),
+                        ));
+                        let title_hb = self.inline_hb(&title, self.cfg.base_size);
+                        let page_hb = self.shape_text(
+                            &entry.page.to_string(),
+                            TextStyle::default().with_size(self.cfg.base_size),
+                        );
+                        let indent =
+                            (entry.level.saturating_sub(2) as f64) * self.cfg.base_size * 1.2;
+                        let page_x = width - page_hb.width;
+                        let mut hb = HB::new();
+                        hb.append(title_hb.clone(), indent);
+                        let dot = self
+                            .shape_text(".", TextStyle::default().with_size(self.cfg.base_size));
+                        let mut dx = indent + title_hb.width + self.cfg.base_size * 0.6;
+                        while dx + dot.width < page_x - self.cfg.base_size * 0.4 {
+                            hb.append(dot.clone(), dx);
+                            dx += dot.width * 2.2;
+                        }
+                        hb.append(page_hb.clone(), page_x);
+                        hb.width = width;
+                        hb.height = hb.height.max(page_hb.height);
+                        hb.depth = hb.depth.max(page_hb.depth);
+                        let mut vb = VBox::plain(width, hb.height, hb.depth, hb.items);
+                        vb.x = x;
+                        vb.content_hash = lrs_tex::hash(&(
+                            entry.level,
+                            &entry.number,
+                            &entry.title,
+                            entry.page,
+                            width.to_bits(),
+                        ));
+                        out.push(VNode::Box(vb));
+                        out.push(VNode::Glue {
+                            height: 2.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                    }
                 }
                 Block::Anchor(key) => {
                     let mut b = VBox::plain(
                         0.0,
                         0.0,
                         0.0,
-                        vec![Item::Anchor { x: 0.0, y: 0.0, key: key.clone() }],
+                        vec![Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key: key.clone(),
+                        }],
                     );
                     b.x = x;
                     b.content_hash = lrs_tex::hash(key);
@@ -462,36 +631,61 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cfg.align = Align::Left;
                     cfg.indent = 0.0;
                     let hb = self.par.layout(
-                        &[Inline::Text { text: "References".into(), style }],
+                        &[Inline::Text {
+                            text: "References".into(),
+                            style,
+                        }],
                         &cfg,
                     );
                     self.push_paragraph(&mut out, Rc::new(hb), x);
-                    out.push(VNode::Glue { height: 6.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 6.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                     for entry in entries {
-                        let mut row = HB::new();
-                        let mut label = self.inline_hb(&entry.label, self.cfg.base_size);
-                        label.shift(0.0, 0.0);
-                        let label_width = label.width;
-                        let inner = self.layout_blocks(
-                            &entry.body,
-                            width - label_width - 6.0,
-                            x + label_width + 6.0,
-                            Align::Justify,
-                        );
-                        let _ = row;
-                        // Adjust the first line's label position using a small
-                        // zero-height box followed by the body.
-                        let mut lab_box = VBox::plain(label.width, label.height, label.depth, label.items);
-                        lab_box.x = x;
-                        out.push(VNode::Box(lab_box));
-                        out.extend(inner);
+                        let mut inlines = entry.label.clone();
+                        inlines.push(Inline::Text {
+                            text: "  ".into(),
+                            style: TextStyle::default().with_size(self.cfg.base_size),
+                        });
+                        let mut rest: Vec<Block> = Vec::new();
+                        for (i, b) in entry.body.iter().enumerate() {
+                            if i == 0 {
+                                match b {
+                                    Block::Paragraph(p) => inlines.extend(p.inlines.clone()),
+                                    other => rest.push(other.clone()),
+                                }
+                            } else {
+                                rest.push(b.clone());
+                            }
+                        }
+                        let mut cfg = self.par_cfg(width);
+                        cfg.indent = 0.0;
+                        cfg.align = Align::Justify;
+                        let l = self.par.layout(&inlines, &cfg);
+                        self.push_paragraph(&mut out, Rc::new(l), x);
+                        if !rest.is_empty() {
+                            let inner = self.layout_blocks(&rest, width, x, Align::Justify);
+                            out.extend(inner);
+                        }
+                        out.push(VNode::Glue {
+                            height: 3.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
                     }
                 }
                 Block::Table(t) => self.layout_table(&mut out, t, width, x),
                 Block::Figure(f) => {
-                    out.push(VNode::Glue { height: 8.0, stretch: 1.0, shrink: 1.0 });
+                    out.push(VNode::Glue {
+                        height: 8.0,
+                        stretch: 1.0,
+                        shrink: 1.0,
+                    });
                     for b in &f.content {
-                        let inner = self.layout_blocks(std::slice::from_ref(b), width, x, Align::Center);
+                        let inner =
+                            self.layout_blocks(std::slice::from_ref(b), width, x, Align::Center);
                         out.extend(inner);
                     }
                     if !f.caption.is_empty() {
@@ -511,26 +705,53 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let hb = self.par.layout(&cap, &cfg);
                         self.push_paragraph(&mut out, Rc::new(hb), x + 15.0);
                     }
-                    out.push(VNode::Glue { height: 8.0, stretch: 1.0, shrink: 2.0 });
+                    out.push(VNode::Glue {
+                        height: 8.0,
+                        stretch: 1.0,
+                        shrink: 2.0,
+                    });
                 }
-                Block::Rule { width: w, thickness, space_before, space_after } => {
+                Block::Rule {
+                    width: w,
+                    thickness,
+                    space_before,
+                    space_after,
+                } => {
                     let rw = self.resolve(w);
                     let th = self.resolve(thickness).max(0.3);
-                    out.push(VNode::Glue { height: self.resolve(space_before), stretch: 0.0, shrink: 0.0 });
+                    out.push(VNode::Glue {
+                        height: self.resolve(space_before),
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                     let hb = HB::from_items(
                         rw,
                         th,
                         0.0,
-                        vec![Item::Rule { x: 0.0, y: 0.0, width: rw, height: th, color: 0 }],
+                        vec![Item::Rule {
+                            x: 0.0,
+                            y: 0.0,
+                            width: rw,
+                            height: th,
+                            color: 0,
+                        }],
                     );
                     let mut vb = VBox::plain(rw, th, 0.0, hb.items);
                     vb.x = x;
                     vb.content_hash = lrs_tex::hash(&(rw.to_bits(), th.to_bits()));
                     out.push(VNode::Box(vb));
-                    out.push(VNode::Glue { height: self.resolve(space_after), stretch: 0.0, shrink: 0.0 });
+                    out.push(VNode::Glue {
+                        height: self.resolve(space_after),
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                 }
                 Block::VSpace(len) => {
-                    out.push(VNode::Glue { height: self.resolve(len), stretch: 0.0, shrink: 0.0 });
+                    out.push(VNode::Glue {
+                        height: self.resolve(len),
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                 }
                 Block::PageBreak { .. } => {
                     out.push(VNode::PageBreak);
@@ -575,9 +796,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if i > 0 {
                 let glue = line.baseline_advance - prev_depth - line.height;
                 if glue > 0.0 {
-                    out.push(VNode::Glue { height: glue, stretch: 0.0, shrink: 0.0 });
+                    out.push(VNode::Glue {
+                        height: glue,
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
                 }
                 out.push(VNode::Penalty { value: 0 });
+            }
+            let mut content_hash = line.hash;
+            for id in &line.footnotes {
+                if let Some(f) = self.footnotes.get(*id) {
+                    content_hash ^= f.hash.rotate_left((*id as u32) & 63);
+                }
             }
             out.push(VNode::Box(VBox {
                 width: line.hb.width,
@@ -586,7 +817,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 x,
                 items: BoxItems::ParagraphLine(layout.clone(), i),
                 footnotes: line.footnotes.clone(),
-                content_hash: line.hash,
+                content_hash,
             }));
             prev_depth = line.depth;
         }
@@ -619,8 +850,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     }
 
     fn display_math(&mut self, d: &DisplayMath, width: Pt) -> HB {
-        let mut rows: Vec<(HB, Option<String>)> = Vec::new();
-        let display = true;
+        struct Row {
+            cells: Vec<HB>,
+            number: Option<HB>,
+        }
+        let aligned = d.env.starts_with("align") || d.env.starts_with("eqnarray");
+        let mut rows: Vec<Row> = Vec::new();
         for row in &d.rows {
             let cells: Vec<HB> = row
                 .cells
@@ -632,56 +867,97 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         MathEnv {
                             size: self.cfg.base_size,
                             style: MathStyle::Display,
-                            display,
+                            display: true,
                         },
                     )
                 })
                 .collect();
-            let mut total = HB::new();
-            let mut x = 0.0;
-            for (ci, cell) in cells.into_iter().enumerate() {
-                if ci > 0 {
-                    x += self.cfg.base_size * 1.0;
-                }
-                let is_last = ci + 1 == row.cells.len();
-                let cell_width = cell.width;
-                let _ = is_last;
-                total.append(cell, x);
-                x += cell_width;
-            }
-            let number = row.number.clone();
-            rows.push((total, number));
+            let number = if let Some(tag) = &row.tag {
+                Some(self.inline_hb(tag, self.cfg.base_size))
+            } else if let Some(n) = &row.number {
+                Some(self.inline_hb(
+                    &[Inline::Text {
+                        text: format!("({n})"),
+                        style: TextStyle::default().with_size(self.cfg.base_size),
+                    }],
+                    self.cfg.base_size,
+                ))
+            } else {
+                None
+            };
+            rows.push(Row { cells, number });
         }
-        let max_width = rows.iter().map(|(h, _)| h.width).fold(0.0, f64::max);
+        if rows.is_empty() {
+            return HB::new();
+        }
+        let gap = self.cfg.base_size;
+        let (left_w, right_w) = if aligned {
+            let left = rows
+                .iter()
+                .filter_map(|r| r.cells.first().map(|c| c.width))
+                .fold(0.0, f64::max);
+            let right = rows
+                .iter()
+                .filter_map(|r| r.cells.get(1).map(|c| c.width))
+                .fold(0.0, f64::max);
+            (left, right)
+        } else {
+            (0.0, 0.0)
+        };
+        let total = if aligned {
+            left_w + gap + right_w
+        } else {
+            rows.iter()
+                .map(|r| {
+                    r.cells.iter().map(|c| c.width).sum::<f64>()
+                        + gap * (r.cells.len().saturating_sub(1) as f64)
+                })
+                .fold(0.0, f64::max)
+        };
+        let start = ((width - total) / 2.0).max(0.0);
         let mut hb = HB::new();
         let mut y = 0.0;
         let mut first = true;
         let mut height: f64 = 0.0;
         let mut depth: f64 = 0.0;
-        for (row, number) in rows {
+        for row in rows {
             let baseline = if first { 0.0 } else { y };
             first = false;
-            let mut r = row;
-            r.shift((width - max_width) / 2.0, -baseline);
-            height = height.max(baseline + r.height);
-            depth = depth.max(r.depth);
-            hb.items.extend(r.items);
-            hb.width = width;
-            y += r.height + r.depth + self.cfg.base_size * 0.5;
-            if let Some(num) = number {
-                let text = format!("({num})");
-                let nhb = self.inline_hb(
-                    &[Inline::Text {
-                        text,
-                        style: TextStyle::default().with_size(self.cfg.base_size),
-                    }],
-                    self.cfg.base_size,
-                );
-                let mut n = nhb;
+            let row_height = row.cells.iter().map(|c| c.height).fold(0.0, f64::max);
+            let row_depth = row.cells.iter().map(|c| c.depth).fold(0.0, f64::max);
+            if aligned && row.cells.len() >= 2 {
+                let mut left = row.cells[0].clone();
+                left.shift(start + left_w - left.width, -baseline);
+                hb.items.extend(left.items);
+                let mut right = row.cells[1].clone();
+                right.shift(start + left_w + gap, -baseline);
+                hb.items.extend(right.items);
+                for (i, cell) in row.cells.iter().skip(2).enumerate() {
+                    let mut c = cell.clone();
+                    c.shift(
+                        start + left_w + gap + right_w + gap * (i + 1) as f64,
+                        -baseline,
+                    );
+                    hb.items.extend(c.items);
+                }
+            } else {
+                let mut x = start;
+                for cell in &row.cells {
+                    let mut c = cell.clone();
+                    c.shift(x, -baseline);
+                    hb.items.extend(c.items);
+                    x += cell.width + gap;
+                }
+            }
+            height = height.max(baseline + row_height);
+            depth = depth.max(row_depth);
+            if let Some(mut n) = row.number {
                 n.shift(width - n.width, -baseline);
                 hb.items.extend(n.items);
             }
+            y += row_height + row_depth + self.cfg.base_size * 0.5;
         }
+        hb.width = width;
         hb.height = height;
         hb.depth = depth;
         hb
@@ -707,18 +983,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let label_width = label_hb.width.max(8.0);
             let inner_x = x + indent;
             let inner_width = width - indent - label_width - label_gap;
-            let inner = self.layout_blocks(&item.blocks, inner_width, inner_x + label_width + label_gap, align);
-            let first_baseline = inner.iter().find_map(|n| match n {
-                VNode::Box(b) => Some(b.height),
-                _ => None,
-            }).unwrap_or(0.0);
+            let inner = self.layout_blocks(
+                &item.blocks,
+                inner_width,
+                inner_x + label_width + label_gap,
+                align,
+            );
+            let first_baseline = inner
+                .iter()
+                .find_map(|n| match n {
+                    VNode::Box(b) => Some(b.height),
+                    _ => None,
+                })
+                .unwrap_or(0.0);
             label_hb.shift(indent, -first_baseline);
             let mut lab = VBox::plain(label_width, first_baseline, 0.0, label_hb.items);
             lab.x = x;
             lab.content_hash = lrs_tex::hash(&(indent.to_bits(), label_width.to_bits()));
             out.push(VNode::Box(lab));
             out.extend(inner);
-            out.push(VNode::Glue { height: 2.0, stretch: 1.0, shrink: 1.0 });
+            out.push(VNode::Glue {
+                height: 2.0,
+                stretch: 1.0,
+                shrink: 1.0,
+            });
         }
         let _ = ListKind::Itemize;
     }
@@ -740,7 +1028,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             cfg.indent = 0.0;
             let hb = self.par.layout(&cap, &cfg);
             self.push_paragraph(out, Rc::new(hb), x + 15.0);
-            out.push(VNode::Glue { height: 6.0, stretch: 1.0, shrink: 1.0 });
+            out.push(VNode::Glue {
+                height: 6.0,
+                stretch: 1.0,
+                shrink: 1.0,
+            });
         }
         let ncols = table.columns.len().max(1);
         let pad = 5.0;
@@ -758,8 +1050,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             cfg.indent = 0.0;
                             cfg.align = Align::Left;
                             let l = self.par.layout(&p.inlines, &cfg);
-                            natural[col.min(ncols - 1)] =
-                                natural[col.min(ncols - 1)].max(l.lines.iter().map(|l| l.width).fold(0.0, f64::max));
+                            natural[col.min(ncols - 1)] = natural[col.min(ncols - 1)]
+                                .max(l.lines.iter().map(|l| l.width).fold(0.0, f64::max));
                             layouts.push(l);
                         }
                         _ => {}
@@ -792,7 +1084,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let total_width: f64 = col_widths.iter().sum();
         let mut hb = HB::new();
         let mut y: f64 = 0.0;
-        let mut height: f64 = 0.0;
         for (ri, row) in table.rows.iter().enumerate() {
             let rule_h = match row.rule_above {
                 RuleWeight::None => 0.0,
@@ -800,7 +1091,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 RuleWeight::Thick => 1.0,
             };
             if rule_h > 0.0 {
-                y += 2.0;
                 hb.items.push(Item::Rule {
                     x: 0.0,
                     y: -y,
@@ -808,19 +1098,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     height: rule_h,
                     color: 0,
                 });
-                height = height.max(y + rule_h);
                 y += rule_h + 2.0;
             }
+            let y_top = y;
+            let mut prepared: Vec<(Vec<ParagraphLayout>, f64, ColumnAlign, usize)> = Vec::new();
             let mut col = 0;
-            let mut row_bottom: f64 = 0.0;
             let mut row_height: f64 = 0.0;
-            for (ci, cell) in row.cells.iter().enumerate() {
+            for cell in &row.cells {
                 let span = cell.span.max(1);
-                let cell_width: f64 = col_widths
-                    .iter()
-                    .skip(col)
-                    .take(span)
-                    .sum();
+                let cell_width: f64 = col_widths.iter().skip(col).take(span).sum();
                 let align = cell.align.unwrap_or(
                     table
                         .columns
@@ -844,26 +1130,43 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut cell_h: f64 = 0.0;
                 let mut baseline: f64 = 0.0;
                 for l in &layouts {
-                    for line in &l.lines {
-                        baseline += line.baseline_advance;
-                        let mut copy = line.hb.clone();
-                        let dx = match align {
-                            ColumnAlign::Left => 0.0,
-                            ColumnAlign::Center => (cell_width - 2.0 * pad - copy.width) / 2.0,
-                            ColumnAlign::Right => cell_width - 2.0 * pad - copy.width,
-                        };
-                        let cx: f64 = col_widths.iter().take(col).sum::<f64>() + pad + dx;
-                        copy.shift(cx, -y - baseline);
-                        hb.items.extend(copy.items);
-                        cell_h = cell_h.max(baseline + line.height + line.depth);
+                    for (li, line) in l.lines.iter().enumerate() {
+                        if li == 0 && baseline == 0.0 {
+                            baseline = line.height;
+                        } else {
+                            baseline += line.baseline_advance;
+                        }
+                        cell_h = cell_h.max(baseline + line.depth);
                     }
                 }
                 row_height = row_height.max(cell_h);
-                row_bottom = row_bottom.max(cell_h);
+                prepared.push((layouts, cell_h, align, col));
                 col += span;
             }
-            height = height.max(y + row_height);
-            y += row_height + 4.0;
+            for (layouts, _cell_h, align, col) in prepared {
+                let cell_width: f64 = col_widths.iter().skip(col).take(1).sum();
+                let mut baseline = 0.0;
+                for l in &layouts {
+                    for (li, line) in l.lines.iter().enumerate() {
+                        if li == 0 && baseline == 0.0 {
+                            baseline = line.height;
+                        } else {
+                            baseline += line.baseline_advance;
+                        }
+                        let mut copy = line.hb.clone();
+                        let inner_width = cell_width - 2.0 * pad;
+                        let dx = match align {
+                            ColumnAlign::Left => 0.0,
+                            ColumnAlign::Center => (inner_width - copy.width) / 2.0,
+                            ColumnAlign::Right => inner_width - copy.width,
+                        };
+                        let cx: f64 = col_widths.iter().take(col).sum::<f64>() + pad + dx;
+                        copy.shift(cx, -(y_top + baseline));
+                        hb.items.extend(copy.items);
+                    }
+                }
+            }
+            y = y_top + row_height + 3.0;
             if ri + 1 == table.header_rows && table.header_rows > 0 {
                 hb.items.push(Item::Rule {
                     x: 0.0,
@@ -872,15 +1175,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     height: 0.6,
                     color: 0,
                 });
-                height = height.max(y + 0.6);
                 y += 3.0;
             }
         }
+        let height = y + 2.0;
         // Vertical rules.
         for (i, col) in table.columns.iter().enumerate() {
             let x0: f64 = col_widths.iter().take(i).sum();
             if col.left_border {
-                hb.items.push(Item::Rule { x: x0, y: -height, width: 0.4, height, color: 0 });
+                hb.items.push(Item::Rule {
+                    x: x0,
+                    y: -height,
+                    width: 0.4,
+                    height,
+                    color: 0,
+                });
             }
             if col.right_border {
                 hb.items.push(Item::Rule {
@@ -893,15 +1202,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
         }
         hb.width = total_width;
-        hb.height = height;
-        hb.depth = 0.0;
+        // Table items are placed downwards from the top baseline, so the
+        // box's vertical extent is depth, not height.
+        hb.height = 0.0;
+        hb.depth = height;
         let offset = (width - total_width).max(0.0) / 2.0;
         hb.shift(offset, 0.0);
         let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items);
         vb.x = x;
         vb.content_hash = lrs_tex::hash(&(table.id, total_width.to_bits()));
         out.push(VNode::Box(vb));
-        out.push(VNode::Glue { height: 8.0, stretch: 1.0, shrink: 2.0 });
+        out.push(VNode::Glue {
+            height: 8.0,
+            stretch: 1.0,
+            shrink: 2.0,
+        });
     }
 
     fn inline_hb(&self, inlines: &[Inline], size: Pt) -> HB {
@@ -920,7 +1235,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let m = layout_expr(
                         self.fonts,
                         expr,
-                        MathEnv { size, style: MathStyle::Text, display: false },
+                        MathEnv {
+                            size,
+                            style: MathStyle::Text,
+                            display: false,
+                        },
                     );
                     out = out.hcat(m);
                 }
@@ -932,10 +1251,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out = out.hcat(h);
                 }
                 Inline::Ref { key, .. } => {
-                    out = out.hcat(self.shape_text(
-                        &format!("??{key}"),
-                        TextStyle::default().with_size(size),
-                    ));
+                    out = out.hcat(
+                        self.shape_text(&format!("??{key}"), TextStyle::default().with_size(size)),
+                    );
+                }
+                Inline::Image { width, height, .. } => {
+                    let w = width
+                        .as_ref()
+                        .map(|l| self.resolve(l))
+                        .unwrap_or(self.cfg.base_size * 12.0);
+                    let h = height
+                        .as_ref()
+                        .map(|l| self.resolve(l))
+                        .unwrap_or(self.cfg.base_size * 8.0);
+                    out.width += w;
+                    out.height = out.height.max(h);
                 }
                 _ => {}
             }
@@ -989,13 +1319,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             size: (self.cfg.base_size * 10.0) as u16,
             ..TextStyle::default()
         };
+        let line_height = self.cfg.base_size * 1.15;
         let mut hb = HB::new();
+        let mut baseline = 0.0;
+        let mut first = true;
         for line in text.split('\n') {
             let l = self.shape_text(line, style);
-            let lw = l.width;
-            hb = hb.hcat(l);
-            hb.width = hb.width.max(lw);
-            hb.height += line_height(self.cfg.base_size);
+            if !first {
+                baseline += line_height;
+            }
+            first = false;
+            let mut copy = l.clone();
+            copy.shift(0.0, -baseline);
+            hb.items.extend(copy.items);
+            hb.width = hb.width.max(l.width);
+            hb.height = hb.height.max(l.height);
+            hb.depth = hb.depth.max(baseline + l.depth);
         }
         hb
     }
@@ -1012,6 +1351,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 "baselineskip" => self.cfg.baselineskip,
                 _ => 0.0,
             },
+            Length::Factor(v, name) => {
+                v * match &**name {
+                    "textwidth" | "linewidth" | "columnwidth" => self.cfg.text_width,
+                    "textheight" => self.cfg.text_height,
+                    "parindent" => self.cfg.par_indent,
+                    "baselineskip" => self.cfg.baselineskip,
+                    _ => 0.0,
+                }
+            }
         }
     }
 
@@ -1033,7 +1381,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             cfg.baselineskip = self.cfg.base_size * 0.96;
             let layout = self.par.layout(&inlines, &cfg);
             let height = layout.height
-                + layout.lines.iter().skip(1).map(|l| l.baseline_advance).sum::<f64>();
+                + layout
+                    .lines
+                    .iter()
+                    .skip(1)
+                    .map(|l| l.baseline_advance)
+                    .sum::<f64>();
             let depth = layout.depth;
             let mut hb = HB::new();
             let mut baseline = 0.0;
@@ -1048,11 +1401,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             hb.width = self.cfg.text_width;
             hb.height = height;
             hb.depth = depth;
+            let hash = lrs_tex::hash(&(
+                note.number,
+                height.to_bits(),
+                depth.to_bits(),
+                hb.width.to_bits(),
+            ));
             self.footnotes.push(FootnoteBox {
-                number: note.number,
                 hb,
                 height,
                 depth,
+                hash,
             });
             let _ = idx;
         }
@@ -1093,7 +1452,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                     .unwrap_or(0.0);
                             }
                         }
-                        if height + b.height + b.depth + footer_height(footnote_height) > self.cfg.text_height + 0.01
+                        if height + b.height + b.depth + footer_height(footnote_height)
+                            > self.cfg.text_height + 0.01
                             && i > pos
                         {
                             break;
@@ -1110,8 +1470,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         last_break = Some((i, false));
                         i += 1;
                     }
-                    VNode::Penalty { .. } => {
-                        last_break = Some((i, false));
+                    VNode::Penalty { value } => {
+                        if *value < 10000 {
+                            last_break = Some((i, false));
+                        }
                         i += 1;
                     }
                     VNode::PageBreak => {
@@ -1124,11 +1486,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let (mut end, forced) = if i >= material.len() {
                 (i, false)
             } else if let Some((bp, force)) = last_break {
-                if bp >= pos {
-                    (bp, force)
-                } else {
-                    (i, false)
-                }
+                if bp >= pos { (bp, force) } else { (i, false) }
             } else {
                 (i, false)
             };
@@ -1142,6 +1500,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             if forced && end < material.len() {
                 next = end + 1;
+            }
+            if std::env::var("LRS_DEBUG_PAGES").is_ok() {
+                eprintln!(
+                    "page {page_no}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
+                );
             }
             let hash = hash_nodes(&material[pos..end], page_no);
             let page = if let Some(cached) = self.cache.page(hash) {
@@ -1180,6 +1543,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
+        let mut footnote_ids: Vec<usize> = Vec::new();
+        for node in nodes {
+            if let VNode::Box(b) = node {
+                for id in &b.footnotes {
+                    if !footnote_ids.contains(id) {
+                        footnote_ids.push(*id);
+                    }
+                }
+            }
+        }
         for node in nodes {
             match node {
                 VNode::Box(b) => {
@@ -1220,13 +1593,37 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 VNode::Penalty { .. } | VNode::PageBreak => {}
             }
         }
+        if !footnote_ids.is_empty() {
+            let area: f64 = footnote_ids
+                .iter()
+                .filter_map(|id| self.footnotes.get(*id))
+                .map(|f| f.height + f.depth + 2.0)
+                .sum();
+            let bottom = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height;
+            let sep_y = bottom + area + 4.0;
+            items.push(Item::Rule {
+                x: self.cfg.margin_left,
+                y: sep_y,
+                width: self.cfg.text_width * 0.3,
+                height: 0.4,
+                color: 0,
+            });
+            let mut fy = bottom + area;
+            for id in footnote_ids {
+                if let Some(f) = self.footnotes.get(id) {
+                    fy -= f.height;
+                    let mut hb = f.hb.clone();
+                    hb.shift(self.cfg.margin_left, fy);
+                    items.extend(hb.items);
+                    fy -= f.depth + 2.0;
+                }
+            }
+        }
         let text = number.to_string();
-        let mut hb = self.shape_text(
-            &text,
-            TextStyle::default().with_size(self.cfg.base_size),
-        );
+        let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
         let x = (self.cfg.page_width - hb.width) / 2.0;
-        let y = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
+        let y =
+            self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
         hb.shift(x, y);
         items.extend(hb.items);
         Page {
@@ -1254,7 +1651,11 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 b.depth.to_bits().hash(&mut h);
                 b.x.to_bits().hash(&mut h);
             }
-            VNode::Glue { height, stretch, shrink } => {
+            VNode::Glue {
+                height,
+                stretch,
+                shrink,
+            } => {
                 1u8.hash(&mut h);
                 height.to_bits().hash(&mut h);
                 stretch.to_bits().hash(&mut h);
@@ -1270,12 +1671,8 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
     h.finish()
 }
 
-fn line_height(size: Pt) -> Pt {
-    size * 1.2
-}
-
-fn footer_height(_notes: Pt) -> Pt {
-    0.0
+fn footer_height(notes: Pt) -> Pt {
+    if notes > 0.0 { notes + 8.0 } else { 0.0 }
 }
 
 fn restyle_title(title: &[Inline], base: TextStyle) -> Vec<Inline> {
@@ -1287,13 +1684,15 @@ fn restyle_title(title: &[Inline], base: TextStyle) -> Vec<Inline> {
                 s.size = base.size;
                 s.bold = base.bold;
                 s.family = base.family;
-                Inline::Text { text: text.clone(), style: s }
+                Inline::Text {
+                    text: text.clone(),
+                    style: s,
+                }
             }
             other => other.clone(),
         })
         .collect()
 }
-
 
 fn block_key(
     block: &Block,
@@ -1315,10 +1714,7 @@ fn block_key(
     }
     let (kind, content) = match block {
         Block::Paragraph(p) => (0, p.id),
-        Block::Heading(h) => (
-            1,
-            lrs_tex::hash(&(h.level, &h.number, &h.title, h.starred)),
-        ),
+        Block::Heading(h) => (1, lrs_tex::hash(&(h.level, &h.number, &h.title, h.starred))),
         Block::DisplayMath(d) => (2, d.id),
         Block::Table(t) => (3, t.id),
         other => (4, lrs_tex::hash(other)),
@@ -1365,5 +1761,9 @@ fn math_key(id: u64, width: Pt, context: u64) -> u64 {
         width: u64,
         context: u64,
     }
-    lrs_tex::hash(&Key { id, width: width.to_bits(), context })
+    lrs_tex::hash(&Key {
+        id,
+        width: width.to_bits(),
+        context,
+    })
 }

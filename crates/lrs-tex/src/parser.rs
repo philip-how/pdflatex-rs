@@ -11,7 +11,7 @@ use crate::expander::Expander;
 use crate::lexer::lex;
 use crate::math;
 use crate::symbols;
-use crate::token::{tokens_to_string, Cat, Token, TokenKind};
+use crate::token::{Cat, Token, TokenKind, tokens_to_string};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -104,6 +104,12 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         }
     }
     p.ex.finish_environment_check();
+    if !p.meta.has_date && p.meta.date.is_empty() {
+        p.meta.date = vec![Inline::Text {
+            text: current_date(),
+            style: TextStyle::default().with_size(options.base_font_size),
+        }];
+    }
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
     assign_ids(&mut blocks);
@@ -131,7 +137,7 @@ enum Term {
 enum BlockStop {
     Eof,
     EndGroup,
-    EndEnv(String),
+    EndEnv(#[allow(dead_code)] String),
     Item,
 }
 
@@ -167,9 +173,6 @@ struct Parser {
 impl Parser {
     fn warn(&mut self, line: u32, msg: impl Into<String>) {
         self.diags.warning(line, 1, msg);
-    }
-    fn error(&mut self, line: u32, msg: impl Into<String>) {
-        self.diags.error(line, 1, msg);
     }
 
     // ------------------------------------------------------------------
@@ -214,9 +217,7 @@ impl Parser {
                             Term::Env(expected) if expected == &env => {
                                 (blocks, BlockStop::EndEnv(env))
                             }
-                            Term::Top if env == "document" => {
-                                (blocks, BlockStop::EndEnv(env))
-                            }
+                            Term::Top if env == "document" => (blocks, BlockStop::EndEnv(env)),
                             _ => {
                                 self.warn(
                                     tok.line,
@@ -313,8 +314,16 @@ impl Parser {
                 self.align = Align::Right;
                 true
             }
+            "[" => {
+                let tokens = self.collect_until_control("]", line);
+                blocks.push(self.build_display_math(tokens, "displaymath", line));
+                true
+            }
+            "]" => true,
             "newpage" | "clearpage" | "cleardoublepage" => {
-                blocks.push(Block::PageBreak { clear: name != "newpage" });
+                blocks.push(Block::PageBreak {
+                    clear: name != "newpage",
+                });
                 true
             }
             "pagebreak" | "nopagebreak" => true,
@@ -366,8 +375,8 @@ impl Parser {
             }
             "pagestyle" | "thispagestyle" | "pagenumbering" | "geometry" | "hypersetup"
             | "graphicspath" | "lstset" | "captionsetup" | "sisetup" | "setlist"
-            | "addbibresource" | "usetikzlibrary" | "pgfplotsset" | "crefname"
-            | "Crefname" | "newcommand*" => {
+            | "addbibresource" | "usetikzlibrary" | "pgfplotsset" | "crefname" | "Crefname"
+            | "newcommand*" => {
                 let _ = self.ex.read_group();
                 true
             }
@@ -405,9 +414,7 @@ impl Parser {
                     return true;
                 }
                 if let Some(factor) = symbols::font_size_factor(name) {
-                    self.default_style = self
-                        .default_style
-                        .with_size(self.base_size * factor);
+                    self.default_style = self.default_style.with_size(self.base_size * factor);
                     return true;
                 }
                 false
@@ -506,15 +513,24 @@ impl Parser {
             "description" => blocks.push(self.parse_list(ListKind::Description, &name, line)),
             "center" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
-                blocks.push(Block::Aligned { align: Align::Center, blocks: inner });
+                blocks.push(Block::Aligned {
+                    align: Align::Center,
+                    blocks: inner,
+                });
             }
             "flushleft" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
-                blocks.push(Block::Aligned { align: Align::Left, blocks: inner });
+                blocks.push(Block::Aligned {
+                    align: Align::Left,
+                    blocks: inner,
+                });
             }
             "flushright" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
-                blocks.push(Block::Aligned { align: Align::Right, blocks: inner });
+                blocks.push(Block::Aligned {
+                    align: Align::Right,
+                    blocks: inner,
+                });
             }
             "quote" | "quotation" | "verse" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
@@ -544,8 +560,8 @@ impl Parser {
             "tabular" | "tabular*" | "array" => {
                 blocks.push(self.parse_table(&name, line));
             }
-            "equation" | "equation*" | "align" | "align*" | "gather" | "gather*"
-            | "multline" | "multline*" | "eqnarray" | "eqnarray*" | "displaymath" => {
+            "equation" | "equation*" | "align" | "align*" | "gather" | "gather*" | "multline"
+            | "multline*" | "eqnarray" | "eqnarray*" | "displaymath" => {
                 blocks.push(self.parse_display_env(&name, line));
             }
             "math" => {
@@ -593,7 +609,10 @@ impl Parser {
                     blocks.push(self.parse_theorem(&name, line));
                     return;
                 }
-                self.warn(line, format!("unknown environment {name}; treating it as a group"));
+                self.warn(
+                    line,
+                    format!("unknown environment {name}; treating it as a group"),
+                );
                 let (inner, _) = self.parse_blocks(Term::Env(name));
                 blocks.extend(inner);
             }
@@ -627,7 +646,13 @@ impl Parser {
         if inlines.is_empty() {
             return None;
         }
-        Some(Paragraph { id: 0, inlines, align, indent, line })
+        Some(Paragraph {
+            id: 0,
+            inlines,
+            align,
+            indent,
+            line,
+        })
     }
 
     fn parse_inlines(&mut self, stop: InlineStop, style: &mut TextStyle) -> Vec<Inline> {
@@ -638,7 +663,7 @@ impl Parser {
                 if stop == InlineStop::Group {
                     break;
                 }
-                self.warn(tok.line, "unmatched '}' in text");
+                self.ex.unread(tok.clone());
                 break;
             }
             if tok.is_begin_group() {
@@ -690,7 +715,9 @@ impl Parser {
                             TokenKind::Char('}', Cat::EndGroup) => true,
                             TokenKind::Char(']', _) if stop == InlineStop::Bracket => true,
                             TokenKind::Char('&', Cat::Align) if stop == InlineStop::Cell => true,
-                            TokenKind::Control(n) if &**n == "\\" && stop == InlineStop::Cell => true,
+                            TokenKind::Control(n) if &**n == "\\" && stop == InlineStop::Cell => {
+                                true
+                            }
                             TokenKind::Char(ch, _) => {
                                 text.push(*ch);
                                 false
@@ -705,6 +732,10 @@ impl Parser {
                     self.push_text(&mut out, &text, *style);
                 }
                 TokenKind::Verbatim(text) => {
+                    if stop == InlineStop::Paragraph && text.contains('\n') {
+                        self.ex.unread(tok.clone());
+                        break;
+                    }
                     let mut s = *style;
                     s.family = FontFamily::Mono;
                     s.smallcaps = false;
@@ -752,10 +783,6 @@ impl Parser {
                 out.push(Inline::Math(expr));
                 true
             }
-            "[" => {
-                self.ex.unread(Token::control("[", line));
-                true
-            }
             "\\" | "newline" | "linebreak" => {
                 let extra = self
                     .ex
@@ -777,12 +804,12 @@ impl Parser {
                 self.push_text(out, "    ", *style);
                 true
             }
-            "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae"
-            | "AE" | "oe" | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j"
-            | "dh" | "DH" | "dj" | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P"
-            | "copyright" | "pounds" | "euro" | "textendash" | "textemdash"
-            | "textquoteleft" | "textquoteright" | "textquotedblleft"
-            | "textquotedblright" | "textbullet" | "textdegree" | "checkmark" => {
+            "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae" | "AE"
+            | "oe" | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j" | "dh" | "DH"
+            | "dj" | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P" | "copyright" | "pounds"
+            | "euro" | "textendash" | "textemdash" | "textquoteleft" | "textquoteright"
+            | "textquotedblleft" | "textquotedblright" | "textbullet" | "textdegree"
+            | "checkmark" => {
                 if let Some(sym) = symbols::text_symbol(name) {
                     self.push_text(out, sym, *style);
                 }
@@ -900,7 +927,10 @@ impl Parser {
                 let url = self.read_group_string(line).unwrap_or_default();
                 let mut s = *style;
                 s.family = FontFamily::Mono;
-                let children = vec![Inline::Text { text: url.clone(), style: s }];
+                let children = vec![Inline::Text {
+                    text: url.clone(),
+                    style: s,
+                }];
                 out.push(Inline::Link { url, children });
                 true
             }
@@ -925,10 +955,13 @@ impl Parser {
                 out.push(Inline::Ref { key, kind });
                 true
             }
-            "cite" | "citep" | "citet" | "citeauthor" | "citeyear" | "parencite"
-            | "textcite" | "autocite" => {
+            "cite" | "citep" | "citet" | "citeauthor" | "citeyear" | "parencite" | "textcite"
+            | "autocite" => {
                 let key = self.read_group_string(line).unwrap_or_default();
-                out.push(Inline::Ref { key, kind: RefKind::Cite });
+                out.push(Inline::Ref {
+                    key,
+                    kind: RefKind::Cite,
+                });
                 true
             }
             "label" => {
@@ -948,7 +981,11 @@ impl Parser {
                         self.ex.end_scope();
                         self.ex.step_counter("footnote");
                         let number = self.ex.counter("footnote") as u32;
-                        self.footnotes.push(Footnote { blocks, number, line });
+                        self.footnotes.push(Footnote {
+                            blocks,
+                            number,
+                            line,
+                        });
                         out.push(Inline::Footnote(self.footnotes.len() - 1));
                     } else {
                         self.ex.unread(t);
@@ -1038,16 +1075,25 @@ impl Parser {
                 true
             }
             "includegraphics" => {
-                let _ = self.ex.read_optional_group();
+                let opts = self.ex.read_optional_group().unwrap_or_default();
+                let opts = tokens_to_string(&opts);
+                let mut width = None;
+                let mut height = None;
+                for part in opts.split(',') {
+                    let mut kv = part.splitn(2, '=');
+                    let key = kv.next().unwrap_or("").trim();
+                    let value = kv.next().unwrap_or("").trim();
+                    if key == "width" {
+                        width = Some(parse_length_string(value));
+                    } else if key == "height" {
+                        height = Some(parse_length_string(value));
+                    }
+                }
                 let path = self.read_group_string(line).unwrap_or_default();
-                self.warn(
-                    line,
-                    format!("image loading is not implemented yet ({path}); leaving a placeholder"),
-                );
-                out.push(Inline::Rule {
-                    width: Length::Em(12.0),
-                    height: Length::Em(8.0),
-                    depth: Length::Pt(0.0),
+                out.push(Inline::Image {
+                    path,
+                    width,
+                    height,
                 });
                 true
             }
@@ -1061,8 +1107,8 @@ impl Parser {
                 self.warn(line, format!("\\{name} is ignored"));
                 true
             }
-            "mathbb" | "mathcal" | "mathscr" | "mathfrak" | "mathsf" | "mathtt"
-            | "mathbf" | "mathit" | "mathrm" | "boldsymbol" | "bm" => {
+            "mathbb" | "mathcal" | "mathscr" | "mathfrak" | "mathsf" | "mathtt" | "mathbf"
+            | "mathit" | "mathrm" | "boldsymbol" | "bm" => {
                 let tokens = self.ex.read_group().unwrap_or_default();
                 let alphabet = match name {
                     "mathbb" => MathAlphabet::DoubleStruck,
@@ -1137,7 +1183,9 @@ impl Parser {
         out: &mut Vec<Inline>,
         line: u32,
     ) {
-        let Some(t) = self.ex.next_non_space() else { return };
+        let Some(t) = self.ex.next_non_space() else {
+            return;
+        };
         let text = if t.is_begin_group() {
             let group = self.ex.read_group().unwrap_or_default();
             tokens_to_text(&group)
@@ -1158,7 +1206,9 @@ impl Parser {
     }
 
     fn parse_arg_inlines(&mut self, style: TextStyle) -> Vec<Inline> {
-        let Some(t) = self.ex.next_non_space() else { return Vec::new() };
+        let Some(t) = self.ex.next_non_space() else {
+            return Vec::new();
+        };
         if t.is_begin_group() {
             self.ex.begin_scope();
             let mut s = style;
@@ -1238,22 +1288,23 @@ impl Parser {
                 return;
             }
         }
-        if let Some(Inline::Text { text: prev, style: prev_style }) = out.last_mut() {
+        if let Some(Inline::Text {
+            text: prev,
+            style: prev_style,
+        }) = out.last_mut()
+        {
             if *prev_style == style {
                 prev.push_str(text);
                 return;
             }
         }
-        out.push(Inline::Text { text: text.to_string(), style });
+        out.push(Inline::Text {
+            text: text.to_string(),
+            style,
+        });
     }
 
-    fn register_label(
-        &mut self,
-        key: &str,
-        number: Option<String>,
-        kind: RefKind,
-        line: u32,
-    ) {
+    fn register_label(&mut self, key: &str, number: Option<String>, kind: RefKind, line: u32) {
         if key.is_empty() {
             return;
         }
@@ -1262,7 +1313,11 @@ impl Parser {
         }
         self.labels.insert(
             key.to_string(),
-            LabelInfo { number, page: None, kind },
+            LabelInfo {
+                number,
+                page: None,
+                kind,
+            },
         );
     }
 
@@ -1409,15 +1464,25 @@ impl Parser {
             for key in &ann.labels {
                 self.register_label(
                     key,
-                    number.clone().or_else(|| tag.as_ref().map(|_| String::new())),
+                    number
+                        .clone()
+                        .or_else(|| tag.as_ref().map(|_| String::new())),
                     RefKind::Ref,
                     line,
                 );
             }
-            rows.push(MathRow { cells: parsed, number, tag });
+            rows.push(MathRow {
+                cells: parsed,
+                number,
+                tag,
+            });
         }
         if rows.is_empty() {
-            rows.push(MathRow { cells: vec![Vec::new()], number: None, tag: None });
+            rows.push(MathRow {
+                cells: vec![Vec::new()],
+                number: None,
+                tag: None,
+            });
         }
         Block::DisplayMath(DisplayMath {
             id: 0,
@@ -1565,7 +1630,9 @@ impl Parser {
         loop {
             // Row-level rules.
             loop {
-                let Some(t) = self.ex.next_non_space() else { break };
+                let Some(t) = self.ex.next_non_space() else {
+                    break;
+                };
                 let Some(name) = t.control_name() else {
                     self.ex.unread(t);
                     break;
@@ -1655,10 +1722,12 @@ impl Parser {
                         .and_then(|s| s.trim().parse::<usize>().ok())
                         .unwrap_or(1);
                     let spec = self.read_group_string(line).unwrap_or_default();
-                    let align = parse_column_spec(&spec
-                        .chars()
-                        .map(|c| Token::char(c, Cat::Letter, line))
-                        .collect::<Vec<_>>())
+                    let align = parse_column_spec(
+                        &spec
+                            .chars()
+                            .map(|c| Token::char(c, Cat::Letter, line))
+                            .collect::<Vec<_>>(),
+                    )
                     .first()
                     .map(|c| c.align);
                     let content = self.parse_arg_inlines(self.default_style);
@@ -1732,7 +1801,9 @@ impl Parser {
                 pending_rule = RuleWeight::None;
             }
             // Look for \end or another row.
-            let Some(t) = self.ex.next_non_space() else { break };
+            let Some(t) = self.ex.next_non_space() else {
+                break;
+            };
             if t.is_control("end") {
                 let name = self.read_env_name_in_math().unwrap_or_default();
                 if name != env {
@@ -1774,7 +1845,11 @@ impl Parser {
             String::new()
         };
         Block::Theorem(TheoremBlock {
-            kind: if kind_title.is_empty() { env.to_string() } else { kind_title },
+            kind: if kind_title.is_empty() {
+                env.to_string()
+            } else {
+                kind_title
+            },
             title: None,
             number,
             body,
@@ -1881,6 +1956,39 @@ impl Parser {
 // Helpers
 // ---------------------------------------------------------------------------
 
+fn current_date() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let days = secs.div_euclid(86_400);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let months = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    format!("{} {}, {}", months[(m - 1) as usize], d, y)
+}
+
 fn scan_documentclass(source: &str) -> (String, Vec<String>) {
     let mut name = "article".to_string();
     let mut options = Vec::new();
@@ -1925,6 +2033,8 @@ fn is_paragraph_breaker(name: &str) -> bool {
                 | "bibliographystyle"
                 | "include"
                 | "input"
+                | "["
+                | "]"
         )
 }
 
@@ -1932,7 +2042,11 @@ fn extend_inlines(out: &mut Vec<Inline>, more: Vec<Inline>) {
     for item in more {
         match item {
             Inline::Text { text, style } => {
-                if let Some(Inline::Text { text: prev, style: prev_style }) = out.last_mut() {
+                if let Some(Inline::Text {
+                    text: prev,
+                    style: prev_style,
+                }) = out.last_mut()
+                {
                     if *prev_style == style {
                         prev.push_str(&text);
                         continue;
@@ -2027,6 +2141,11 @@ fn normalize_tex_text(s: &str) -> String {
     out.nfc().collect()
 }
 
+fn parse_length_string(s: &str) -> Length {
+    let (tokens, _) = lex(s);
+    parse_length_tokens(&tokens)
+}
+
 fn parse_length_tokens(tokens: &[Token]) -> Length {
     let s = tokens_to_string(tokens);
     let s = s.trim();
@@ -2035,6 +2154,20 @@ fn parse_length_tokens(tokens: &[Token]) -> Length {
     }
     if let Some(name) = s.strip_prefix('\\') {
         return Length::Named(name.trim().into());
+    }
+    for name in [
+        "textwidth",
+        "linewidth",
+        "columnwidth",
+        "textheight",
+        "parindent",
+    ] {
+        let suffix = format!("\\{name}");
+        if let Some(prefix) = s.strip_suffix(&suffix) {
+            if let Ok(factor) = prefix.trim().parse::<f64>() {
+                return Length::Factor(factor, name.into());
+            }
+        }
     }
     let mut num = String::new();
     let mut unit = String::new();
@@ -2128,7 +2261,7 @@ fn parse_column_spec(tokens: &[Token]) -> Vec<ColumnSpec> {
                 // *{n}{spec}: expand a repeated column specification.
                 if i + 2 < tokens.len() {
                     if tokens[i + 1].is_begin_group() && tokens[i + 2].is_begin_group() {
-                        let (count, next) = math::take_group(tokens, i + 1);
+                        let (count, _next) = math::take_group(tokens, i + 1);
                         let (spec, next2) = math::take_group(tokens, i + 2);
                         let n: usize = tokens_to_string(&count).trim().parse().unwrap_or(1);
                         for _ in 0..n {

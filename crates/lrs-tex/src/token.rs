@@ -47,16 +47,28 @@ impl std::hash::Hash for Token {
 
 impl Token {
     pub fn char(ch: char, cat: Cat, line: u32) -> Self {
-        Self { kind: TokenKind::Char(ch, cat), line }
+        Self {
+            kind: TokenKind::Char(ch, cat),
+            line,
+        }
     }
     pub fn control(name: &str, line: u32) -> Self {
-        Self { kind: TokenKind::Control(Rc::from(name)), line }
+        Self {
+            kind: TokenKind::Control(Rc::from(name)),
+            line,
+        }
     }
     pub fn control_rc(name: Rc<str>, line: u32) -> Self {
-        Self { kind: TokenKind::Control(name), line }
+        Self {
+            kind: TokenKind::Control(name),
+            line,
+        }
     }
     pub fn verbatim(text: Rc<str>, line: u32) -> Self {
-        Self { kind: TokenKind::Verbatim(text), line }
+        Self {
+            kind: TokenKind::Verbatim(text),
+            line,
+        }
     }
     pub fn begin_group(line: u32) -> Self {
         Self::char('{', Cat::BeginGroup, line)
@@ -105,7 +117,7 @@ impl Token {
     /// Human-readable spelling, used in diagnostics and for `\string`.
     pub fn display(&self) -> String {
         match &self.kind {
-            TokenKind::Char(c, Cat::Space) => " ".into(),
+            TokenKind::Char(_, Cat::Space) => " ".into(),
             TokenKind::Char(c, _) => c.to_string(),
             TokenKind::Control(c) => format!("\\{c}"),
             TokenKind::Verbatim(v) => v.to_string(),
@@ -124,7 +136,7 @@ pub fn tokens_to_string(tokens: &[Token]) -> String {
     let mut out = String::new();
     for t in tokens {
         match &t.kind {
-            TokenKind::Char(c, Cat::Space) => out.push(' '),
+            TokenKind::Char(_, Cat::Space) => out.push(' '),
             TokenKind::Char(c, _) => out.push(*c),
             TokenKind::Control(c) => {
                 out.push('\\');

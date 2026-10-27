@@ -68,7 +68,7 @@ impl LayoutCache {
         }
     }
 
-    pub fn material(&mut self, key: u64) -> Option<Rc<CachedMaterial>> {
+    pub(crate) fn material(&mut self, key: u64) -> Option<Rc<CachedMaterial>> {
         if let Some(v) = self.materials.get(&key) {
             self.hits += 1;
             Some(v.clone())
@@ -78,7 +78,7 @@ impl LayoutCache {
         }
     }
 
-    pub fn insert_material(&mut self, key: u64, m: Rc<CachedMaterial>) {
+    pub(crate) fn insert_material(&mut self, key: u64, m: Rc<CachedMaterial>) {
         if self.materials.len() > 16_384 {
             self.materials.clear();
         }
@@ -88,7 +88,7 @@ impl LayoutCache {
     pub fn insert_page(&mut self, key: u64, page: Rc<Page>) {
         if self.pages.len() > 4096 {
             self.pages.clear();
-        self.materials.clear();
+            self.materials.clear();
         }
         self.pages.insert(key, page);
     }
@@ -104,7 +104,6 @@ impl LayoutCache {
         self.paragraphs.len() + self.math.len() + self.pages.len() + self.materials.len()
     }
 }
-
 
 #[derive(Clone, Debug)]
 pub(crate) struct CachedMaterial {

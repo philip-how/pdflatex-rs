@@ -2,6 +2,6 @@
 
 pub mod subset;
 
-pub use writer::{write_pdf, write_pdf_cached, PdfCache, PdfMetadata, PdfOptions};
+pub use writer::{PdfCache, PdfMetadata, PdfOptions, write_pdf, write_pdf_cached};
 
 mod writer;

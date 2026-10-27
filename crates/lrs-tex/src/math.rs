@@ -7,7 +7,7 @@
 use crate::ast::*;
 use crate::diag::Diagnostics;
 use crate::symbols;
-use crate::token::{tokens_to_string, Cat, Token, TokenKind};
+use crate::token::{Cat, Token, TokenKind, tokens_to_string};
 use unicode_normalization::UnicodeNormalization;
 
 #[derive(Clone, Debug, Default)]
@@ -218,13 +218,19 @@ enum StopReason {
 struct MathParser<'a> {
     tokens: &'a [Token],
     pos: usize,
+    #[allow(dead_code)]
     display: bool,
     diags: &'a mut Diagnostics,
 }
 
 impl<'a> MathParser<'a> {
     fn new(tokens: &'a [Token], display: bool, diags: &'a mut Diagnostics) -> Self {
-        Self { tokens, pos: 0, display, diags }
+        Self {
+            tokens,
+            pos: 0,
+            display,
+            diags,
+        }
     }
 
     fn peek(&self) -> Option<&Token> {
@@ -241,10 +247,6 @@ impl<'a> MathParser<'a> {
         while self.peek().is_some_and(|t| t.is_space()) {
             self.pos += 1;
         }
-    }
-    fn peek_non_space(&mut self) -> Option<Token> {
-        self.skip_spaces();
-        self.peek().cloned()
     }
 
     fn parse_list(&mut self, stop: Stop) -> (Vec<MathNode>, StopReason) {
@@ -297,7 +299,9 @@ impl<'a> MathParser<'a> {
                     self.pos += 1;
                     return (nodes, StopReason::Bracket);
                 }
-                TokenKind::Control(name) if &**name == "over" || &**name == "atop" || &**name == "choose" => {
+                TokenKind::Control(name)
+                    if &**name == "over" || &**name == "atop" || &**name == "choose" =>
+                {
                     let name = name.clone();
                     self.pos += 1;
                     let (rhs, reason) = self.parse_list(stop);
@@ -419,7 +423,13 @@ impl<'a> MathParser<'a> {
             return base;
         }
         if primes > 0 {
-            let prime_ch = if primes == 1 { '′' } else if primes == 2 { '″' } else { '‴' };
+            let prime_ch = if primes == 1 {
+                '′'
+            } else if primes == 2 {
+                '″'
+            } else {
+                '‴'
+            };
             let prime = MathNode::Symbol(MathSymbol {
                 ch: prime_ch,
                 class: AtomClass::Ord,
@@ -511,7 +521,8 @@ impl<'a> MathParser<'a> {
                 let style_tokens = self.read_group_tokens();
                 let num = self.parse_group_expr();
                 let den = self.parse_group_expr();
-                let left = delimiter_from_text(&tokens_to_string(&left)).unwrap_or(Delimiter::Empty);
+                let left =
+                    delimiter_from_text(&tokens_to_string(&left)).unwrap_or(Delimiter::Empty);
                 let right =
                     delimiter_from_text(&tokens_to_string(&right)).unwrap_or(Delimiter::Empty);
                 let style = match tokens_to_string(&style_tokens).trim() {
@@ -529,7 +540,11 @@ impl<'a> MathParser<'a> {
                     style,
                 };
                 if !matches!(left, Delimiter::Empty) || !matches!(right, Delimiter::Empty) {
-                    node = MathNode::Delim { left, right, body: Box::new(node) };
+                    node = MathNode::Delim {
+                        left,
+                        right,
+                        body: Box::new(node),
+                    };
                 }
                 Some(node)
             }
@@ -543,7 +558,10 @@ impl<'a> MathParser<'a> {
                     None
                 };
                 let body = self.parse_group_expr();
-                Some(MathNode::Sqrt { index, body: Box::new(body) })
+                Some(MathNode::Sqrt {
+                    index,
+                    body: Box::new(body),
+                })
             }
             "left" => {
                 let left = self.read_delimiter();
@@ -569,9 +587,12 @@ impl<'a> MathParser<'a> {
                     fallback: None,
                 }))
             }
-            "big" | "Big" | "bigg" | "Bigg" | "bigl" | "Bigl" | "biggl" | "Biggl"
-            | "bigr" | "Bigr" | "biggr" | "Biggr" | "bigm" | "Bigm" | "biggm" | "Biggm" => {
-                let size = match name.trim_start_matches("big").trim_end_matches(['l', 'r', 'm']) {
+            "big" | "Big" | "bigg" | "Bigg" | "bigl" | "Bigl" | "biggl" | "Biggl" | "bigr"
+            | "Bigr" | "biggr" | "Biggr" | "bigm" | "Bigm" | "biggm" | "Biggm" => {
+                let size = match name
+                    .trim_start_matches("big")
+                    .trim_end_matches(['l', 'r', 'm'])
+                {
                     "" => 1,
                     "g" => 2,
                     _ => 1,
@@ -599,7 +620,11 @@ impl<'a> MathParser<'a> {
             "operatorname" => {
                 let group = self.read_group_tokens();
                 let text = tokens_to_text(&group);
-                Some(MathNode::Op { text, limits: Limits::Auto, class: AtomClass::Op })
+                Some(MathNode::Op {
+                    text,
+                    limits: Limits::Auto,
+                    class: AtomClass::Op,
+                })
             }
             "mathop" | "mathbin" | "mathrel" | "mathord" | "mathopen" | "mathclose"
             | "mathpunct" | "mathinner" => {
@@ -614,7 +639,10 @@ impl<'a> MathParser<'a> {
                     "mathinner" => AtomClass::Inner,
                     _ => AtomClass::Ord,
                 };
-                Some(MathNode::Class { class, body: Box::new(body) })
+                Some(MathNode::Class {
+                    class,
+                    body: Box::new(body),
+                })
             }
             "mathrm" | "mathup" | "mathnormal" => Some(MathNode::Styled {
                 alphabet: MathAlphabet::Normal,
@@ -733,7 +761,11 @@ impl<'a> MathParser<'a> {
                 let n = MathNode::Delim {
                     left: Delimiter::Char('('),
                     right: Delimiter::Char(')'),
-                    body: Box::new(MathNode::Row(vec![op, MathNode::Space(MathSpace::Medium), body])),
+                    body: Box::new(MathNode::Row(vec![
+                        op,
+                        MathNode::Space(MathSpace::Medium),
+                        body,
+                    ])),
                 };
                 Some(MathNode::Row(vec![MathNode::Space(MathSpace::Quad), n]))
             }
@@ -771,7 +803,10 @@ impl<'a> MathParser<'a> {
                     }
                     v
                 };
-                let len = parse_length_tokens(&group, name.ends_with("mu") || name.contains("mkern") || name.contains("mskip"));
+                let len = parse_length_tokens(
+                    &group,
+                    name.ends_with("mu") || name.contains("mkern") || name.contains("mskip"),
+                );
                 Some(MathNode::Rule {
                     width: len,
                     height: Length::ZERO,
@@ -810,14 +845,13 @@ impl<'a> MathParser<'a> {
             }
             "{" | "lbrace" => Some(char_symbol('{')),
             "}" | "rbrace" => Some(char_symbol('}')),
-            "|" | "Vert" | "lVert" | "rVert" | "Vert" => Some(MathNode::Symbol(MathSymbol {
+            "|" | "Vert" | "lVert" | "rVert" => Some(MathNode::Symbol(MathSymbol {
                 ch: '‖',
                 class: AtomClass::Ord,
                 alphabet: MathAlphabet::Normal,
                 fallback: None,
             })),
             "\\" => Some(MathNode::Space(MathSpace::Medium)),
-            " " => Some(MathNode::Space(MathSpace::Thin)),
             "prime" => Some(char_symbol('′')),
             "dots" | "ldots" | "cdots" => Some(char_symbol('…')),
             "colon" => Some(MathNode::Symbol(MathSymbol {
@@ -873,7 +907,8 @@ impl<'a> MathParser<'a> {
             let (nodes, _) = self.parse_list(Stop::Group);
             MathNode::Row(nodes)
         } else {
-            self.parse_atom().unwrap_or_else(|| MathNode::Row(Vec::new()))
+            self.parse_atom()
+                .unwrap_or_else(|| MathNode::Row(Vec::new()))
         }
     }
 
@@ -898,7 +933,9 @@ impl<'a> MathParser<'a> {
 
     fn read_delimiter(&mut self) -> Delimiter {
         self.skip_spaces();
-        let Some(t) = self.next() else { return Delimiter::Empty };
+        let Some(t) = self.next() else {
+            return Delimiter::Empty;
+        };
         match t.kind {
             TokenKind::Char(c, _) => {
                 if c == '.' {
@@ -986,7 +1023,11 @@ impl<'a> MathParser<'a> {
             cols = (0..n)
                 .map(|i| {
                     if matches!(kind, MatrixKind::Aligned) {
-                        if i % 2 == 0 { ColumnAlign::Right } else { ColumnAlign::Left }
+                        if i % 2 == 0 {
+                            ColumnAlign::Right
+                        } else {
+                            ColumnAlign::Left
+                        }
                     } else {
                         ColumnAlign::Center
                     }
@@ -1110,7 +1151,7 @@ pub fn tokens_to_text(tokens: &[Token]) -> String {
     while i < tokens.len() {
         let t = &tokens[i];
         match &t.kind {
-            TokenKind::Char(c, Cat::Space) => out.push(' '),
+            TokenKind::Char(_, Cat::Space) => out.push(' '),
             TokenKind::Char(c, _) => out.push(*c),
             TokenKind::Verbatim(v) => out.push_str(v),
             TokenKind::Control(name) => {

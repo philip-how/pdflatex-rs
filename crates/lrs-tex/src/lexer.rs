@@ -39,9 +39,6 @@ impl<'a> Lexer<'a> {
     fn peek(&self) -> Option<char> {
         self.src[self.pos..].chars().next()
     }
-    fn peek_at(&self, offset: usize) -> Option<char> {
-        self.src[self.pos..].chars().nth(offset)
-    }
     fn bump(&mut self) -> Option<char> {
         let c = self.peek()?;
         self.pos += c.len_utf8();
@@ -50,25 +47,6 @@ impl<'a> Lexer<'a> {
         }
         Some(c)
     }
-    fn starts_with(&self, s: &str) -> bool {
-        self.src[self.pos..].starts_with(s)
-    }
-    fn at_line_start(&self) -> bool {
-        let mut i = self.pos;
-        while i > 0 {
-            let c = self.src[..i].chars().next_back().unwrap();
-            if c == '\n' {
-                return true;
-            }
-            if c == ' ' || c == '\t' || c == '\r' {
-                i -= c.len_utf8();
-                continue;
-            }
-            return false;
-        }
-        true
-    }
-
     fn run(&mut self) {
         while let Some(c) = self.peek() {
             match c {
@@ -171,7 +149,11 @@ impl<'a> Lexer<'a> {
                     self.flush_space();
                     let line = self.line;
                     self.bump();
-                    let cat = if c.is_alphabetic() { Cat::Letter } else { Cat::Other };
+                    let cat = if c.is_alphabetic() {
+                        Cat::Letter
+                    } else {
+                        Cat::Other
+                    };
                     self.out.push(Token::char(c, cat, line));
                 }
             }
@@ -323,7 +305,9 @@ impl<'a> Lexer<'a> {
     fn try_verbatim_env(&mut self) -> bool {
         let save = self.pos;
         let p = self.lookahead_past_space(self.pos);
-        let Some(rest) = self.src.get(p..) else { return false };
+        let Some(rest) = self.src.get(p..) else {
+            return false;
+        };
         let (name, open_len) = if rest.starts_with("{verbatim*}") {
             ("verbatim*", "{verbatim*}".len())
         } else if rest.starts_with("{verbatim}") {
@@ -351,7 +335,9 @@ impl<'a> Lexer<'a> {
             self.diags.warning(
                 self.line,
                 1,
-                format!("unterminated {name} environment; treating the rest of the file as verbatim"),
+                format!(
+                    "unterminated {name} environment; treating the rest of the file as verbatim"
+                ),
             );
             let content = &self.src[end..];
             self.line += content.matches('\n').count() as u32;
@@ -360,7 +346,9 @@ impl<'a> Lexer<'a> {
             return true;
         };
         let content = &self.src[end..end + rel];
-        self.line += self.src[save..end + rel + terminator.len()].matches('\n').count() as u32;
+        self.line += self.src[save..end + rel + terminator.len()]
+            .matches('\n')
+            .count() as u32;
         self.pos = end + rel + terminator.len();
         self.out.push(Token::verbatim(Rc::from(content), self.line));
         true
@@ -390,8 +378,11 @@ impl<'a> Lexer<'a> {
                 return true;
             }
             if ch == '\n' {
-                self.diags
-                    .warning(self.line, 1, "unterminated \\verb; verbatim text runs to end of line");
+                self.diags.warning(
+                    self.line,
+                    1,
+                    "unterminated \\verb; verbatim text runs to end of line",
+                );
                 let content = &self.src[start..self.pos];
                 self.out.push(Token::verbatim(Rc::from(content), self.line));
                 return true;
@@ -406,7 +397,8 @@ impl<'a> Lexer<'a> {
         let content = &self.src[start..self.pos];
         self.out.push(Token::verbatim(Rc::from(content), self.line));
         if self.pos - start > MAX_VERBATIM_ENV {
-            self.diags.warning(self.line, 1, "verbatim block is very large");
+            self.diags
+                .warning(self.line, 1, "verbatim block is very large");
         }
         true
     }
@@ -434,7 +426,10 @@ mod tests {
     #[test]
     fn verbatim_is_raw() {
         let (tokens, _) = lex("\\begin{verbatim}\n{a} % $x$\n\\end{verbatim}after");
-        assert!(matches!(tokens[0].kind, crate::token::TokenKind::Verbatim(_)));
+        assert!(matches!(
+            tokens[0].kind,
+            crate::token::TokenKind::Verbatim(_)
+        ));
         assert_eq!(tokens_to_string(&tokens), "{a} % $x$\nafter");
     }
 

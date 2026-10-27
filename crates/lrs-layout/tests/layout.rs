@@ -1,8 +1,8 @@
 use lrs_layout::font::FontBook;
 use lrs_layout::hyphen::Hyphenator;
-use lrs_layout::mathlayout::{layout_expr, MathEnv};
+use lrs_layout::mathlayout::{MathEnv, layout_expr};
 use lrs_layout::paragraph::{ParagraphConfig, ParagraphLayouter};
-use lrs_tex::{parse, Block, Inline, MathStyle, ParseOptions};
+use lrs_tex::{Block, Inline, MathStyle, ParseOptions, parse};
 
 #[test]
 fn lays_out_a_paragraph() {
@@ -25,9 +25,18 @@ second sentence with some mathematics $x^2+y^2=z^2$ mixed in.
     let hyph = Hyphenator::english();
     let layouter = ParagraphLayouter::new(&fonts, &hyph);
     let layout = layouter.layout(&p.inlines, &ParagraphConfig::default());
-    eprintln!("lines={} height={} depth={} badness={}", layout.lines.len(), layout.height, layout.depth, layout.badness);
+    eprintln!(
+        "lines={} height={} depth={} badness={}",
+        layout.lines.len(),
+        layout.height,
+        layout.depth,
+        layout.badness
+    );
     for (i, l) in layout.lines.iter().enumerate() {
-        eprintln!("{i}: width={:.2} natural={:.2} h={:.2} d={:.2} bad={:.1}", l.width, l.natural_width, l.height, l.depth, l.badness);
+        eprintln!(
+            "{i}: width={:.2} natural={:.2} h={:.2} d={:.2} bad={:.1}",
+            l.width, l.natural_width, l.height, l.depth, l.badness
+        );
     }
     assert!(layout.lines.len() >= 3);
     assert!(layout.lines.iter().all(|l| l.width <= 345.5));
@@ -46,13 +55,32 @@ fn lays_out_math() {
             _ => None,
         })
         .unwrap();
-    let expr = match p.inlines.iter().find(|i| matches!(i, Inline::Math(_))).unwrap() {
+    let expr = match p
+        .inlines
+        .iter()
+        .find(|i| matches!(i, Inline::Math(_)))
+        .unwrap()
+    {
         Inline::Math(e) => e,
         _ => unreachable!(),
     };
     let fonts = FontBook::load_builtin();
-    let hb = layout_expr(&fonts, expr, MathEnv { size: 10.0, style: MathStyle::Display, display: true });
-    eprintln!("math width={} height={} depth={} items={}", hb.width, hb.height, hb.depth, hb.items.len());
+    let hb = layout_expr(
+        &fonts,
+        expr,
+        MathEnv {
+            size: 10.0,
+            style: MathStyle::Display,
+            display: true,
+        },
+    );
+    eprintln!(
+        "math width={} height={} depth={} items={}",
+        hb.width,
+        hb.height,
+        hb.depth,
+        hb.items.len()
+    );
     assert!(hb.width > 20.0);
     assert!(hb.height > 5.0);
 }

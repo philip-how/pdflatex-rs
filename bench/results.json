@@ -1,0 +1,32 @@
+[
+  {
+    "sections": 8,
+    "pages": 19,
+    "lrs_cold_ms": 35.64,
+    "pdflatex_cold_ms": 105.31,
+    "pdflatex_warm_ms": 99.26,
+    "lrs_incremental_ms": 3.23,
+    "lrs_incremental_p95_ms": 3.9,
+    "speedup": 30.7
+  },
+  {
+    "sections": 24,
+    "pages": 56,
+    "lrs_cold_ms": 95.09,
+    "pdflatex_cold_ms": 153.92,
+    "pdflatex_warm_ms": 151.43,
+    "lrs_incremental_ms": 9.83,
+    "lrs_incremental_p95_ms": 10.28,
+    "speedup": 15.4
+  },
+  {
+    "sections": 60,
+    "pages": 139,
+    "lrs_cold_ms": 233.45,
+    "pdflatex_cold_ms": 273.0,
+    "pdflatex_warm_ms": 269.07,
+    "lrs_incremental_ms": 24.62,
+    "lrs_incremental_p95_ms": 26.82,
+    "speedup": 10.9
+  }
+]

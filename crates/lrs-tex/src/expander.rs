@@ -1,7 +1,7 @@
 use crate::ast::Length;
 use crate::diag::Diagnostics;
 use crate::symbols;
-use crate::token::{tokens_to_string, Cat, Token, TokenKind};
+use crate::token::{Cat, Token, TokenKind, tokens_to_string};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -67,7 +67,8 @@ impl Counters {
             "section".into(),
             vec!["subsection".into(), "subsubsection".into()],
         );
-        c.resets.insert("subsection".into(), vec!["subsubsection".into()]);
+        c.resets
+            .insert("subsection".into(), vec!["subsubsection".into()]);
         c
     }
 }
@@ -104,7 +105,6 @@ pub struct Expander {
     pub par_indent: f64,
     pub margin_left: f64,
     pub margin_top: f64,
-    math_version: Option<String>,
 }
 
 impl Expander {
@@ -136,13 +136,14 @@ impl Expander {
             par_indent: 15.0,
             margin_left: 134.0,
             margin_top: 88.0,
-            math_version: None,
         };
         ex.lengths.insert("parindent".into(), Length::Pt(15.0));
         ex.lengths.insert("parskip".into(), Length::Pt(0.0));
         ex.lengths.insert("baselineskip".into(), Length::Pt(12.0));
-        ex.lengths.insert("textwidth".into(), Length::Named("textwidth".into()));
-        ex.lengths.insert("textheight".into(), Length::Named("textheight".into()));
+        ex.lengths
+            .insert("textwidth".into(), Length::Named("textwidth".into()));
+        ex.lengths
+            .insert("textheight".into(), Length::Named("textheight".into()));
         ex.lengths
             .insert("columnwidth".into(), Length::Named("columnwidth".into()));
         ex.lengths
@@ -411,7 +412,9 @@ impl Expander {
                 return Some(());
             }
             "expandafter" => {
-                let Some(first) = self.next_raw() else { return Some(()) };
+                let Some(first) = self.next_raw() else {
+                    return Some(());
+                };
                 let Some(second) = self.next_raw_non_space() else {
                     self.unread(first);
                     return Some(());
@@ -423,18 +426,32 @@ impl Expander {
                         // The expanded material must be consumed first, then
                         // `first`; frames are LIFO, so insert underneath.
                         if self.frames.len() > before {
-                            self.frames.insert(before, Frame { tokens: vec![first], pos: 0 });
+                            self.frames.insert(
+                                before,
+                                Frame {
+                                    tokens: vec![first],
+                                    pos: 0,
+                                },
+                            );
                         } else {
-                            self.frames.push(Frame { tokens: vec![first], pos: 0 });
+                            self.frames.push(Frame {
+                                tokens: vec![first],
+                                pos: 0,
+                            });
                         }
                         return Some(());
                     }
                 }
-                self.frames.push(Frame { tokens: vec![second, first], pos: 0 });
+                self.frames.push(Frame {
+                    tokens: vec![second, first],
+                    pos: 0,
+                });
                 return Some(());
             }
             "unless" => {
-                let Some(t) = self.next_raw_non_space() else { return Some(()) };
+                let Some(t) = self.next_raw_non_space() else {
+                    return Some(());
+                };
                 if let Some(c) = t.control_name() {
                     if self.is_conditional(c) {
                         self.eval_conditional(c, line, true);
@@ -560,22 +577,26 @@ impl Expander {
                 let chosen = if value <= 0 {
                     Vec::new()
                 } else {
-                    branches.get(value as usize - 1).cloned().unwrap_or_default()
+                    branches
+                        .get(value as usize - 1)
+                        .cloned()
+                        .unwrap_or_default()
                 };
                 if !chosen.is_empty() {
-                    self.frames.push(Frame { tokens: chosen, pos: 0 });
+                    self.frames.push(Frame {
+                        tokens: chosen,
+                        pos: 0,
+                    });
                 }
                 return;
             }
-            other if other.starts_with("if") => self
-                .flags
-                .get(&other[2..])
-                .copied()
-                .unwrap_or_else(|| {
+            other if other.starts_with("if") => {
+                self.flags.get(&other[2..]).copied().unwrap_or_else(|| {
                     self.diagnostics
                         .warning(line, 1, format!("unknown conditional \\{other}"));
                     false
-                }),
+                })
+            }
             _ => false,
         };
         if invert {
@@ -584,7 +605,10 @@ impl Expander {
         let (yes, no) = self.read_branches();
         let chosen = if value { yes } else { no.unwrap_or_default() };
         if !chosen.is_empty() {
-            self.frames.push(Frame { tokens: chosen, pos: 0 });
+            self.frames.push(Frame {
+                tokens: chosen,
+                pos: 0,
+            });
         }
     }
 
@@ -676,7 +700,9 @@ impl Expander {
                     started = true;
                 }
                 TokenKind::Char(c, _) if c.is_ascii_digit() => {
-                    value = value.saturating_mul(10).saturating_add((c as u8 - b'0') as i64);
+                    value = value
+                        .saturating_mul(10)
+                        .saturating_add((c as u8 - b'0') as i64);
                     started = true;
                 }
                 TokenKind::Char(c, _) if c == '<' || c == '>' || c == '=' => {
@@ -712,7 +738,9 @@ impl Expander {
                 TokenKind::Char(c, _) if c == '+' && !started => sign = 1,
                 TokenKind::Char(c, _) if c == '-' && !started => sign = -1,
                 TokenKind::Char(c, _) if c.is_ascii_digit() => {
-                    value = value.saturating_mul(10).saturating_add((c as u8 - b'0') as i64);
+                    value = value
+                        .saturating_mul(10)
+                        .saturating_add((c as u8 - b'0') as i64);
                     started = true;
                 }
                 TokenKind::Control(c) if &*c == "value" => {
@@ -765,6 +793,14 @@ impl Expander {
                 "parindent" => self.par_indent,
                 _ => 0.0,
             },
+            Some(Length::Factor(v, n)) => {
+                v * match &*n {
+                    "textwidth" => self.text_width,
+                    "textheight" => self.text_height,
+                    "parindent" => self.par_indent,
+                    _ => 0.0,
+                }
+            }
             None => 0.0,
         }
     }
@@ -781,8 +817,15 @@ impl Expander {
     }
 
     fn is_conditional(&self, name: &str) -> bool {
-        if name == "if" || name == "ifx" || name == "ifnum" || name == "ifdim" || name == "ifodd"
-            || name == "ifdefined" || name == "ifcsname" || name == "ifcase" || name == "iftrue"
+        if name == "if"
+            || name == "ifx"
+            || name == "ifnum"
+            || name == "ifdim"
+            || name == "ifodd"
+            || name == "ifdefined"
+            || name == "ifcsname"
+            || name == "ifcase"
+            || name == "iftrue"
             || name == "iffalse"
         {
             return true;
@@ -791,7 +834,9 @@ impl Expander {
     }
 
     fn expand_macro(&mut self, name: &str) {
-        let Some(def) = self.macros.get(name).cloned() else { return };
+        let Some(def) = self.macros.get(name).cloned() else {
+            return;
+        };
         let args = self.read_macro_args(&def);
         let mut out = Vec::with_capacity(def.body.len() + 8);
         let mut i = 0;
@@ -820,7 +865,10 @@ impl Expander {
             out.push(tok.clone());
             i += 1;
         }
-        self.frames.push(Frame { tokens: out, pos: 0 });
+        self.frames.push(Frame {
+            tokens: out,
+            pos: 0,
+        });
     }
 
     fn read_macro_args(&mut self, def: &MacroDef) -> Vec<Vec<Token>> {
@@ -842,8 +890,11 @@ impl Expander {
                 Some(t) if t.is_begin_group() => args.push(self.read_raw_until_end_group()),
                 Some(t) => args.push(vec![t]),
                 None => {
-                    self.diagnostics
-                        .warning(0, 1, format!("missing argument {} for macro", idx + 1));
+                    self.diagnostics.warning(
+                        0,
+                        1,
+                        format!("missing argument {} for macro", idx + 1),
+                    );
                     args.push(Vec::new());
                 }
             }
@@ -907,12 +958,15 @@ impl Expander {
 
     fn define(&mut self, is_edef: bool, line: u32) {
         let _ = is_edef;
-        let Some(target) = self.next_raw_non_space() else { return };
+        let Some(target) = self.next_raw_non_space() else {
+            return;
+        };
         let name = match &target.kind {
             TokenKind::Control(c) => c.clone(),
             TokenKind::Char(c, _) => Rc::from(c.to_string()),
             _ => {
-                self.diagnostics.warning(line, 1, "\\def needs a control sequence");
+                self.diagnostics
+                    .warning(line, 1, "\\def needs a control sequence");
                 return;
             }
         };
@@ -954,7 +1008,13 @@ impl Expander {
                 "delimited macro parameters are not supported; treating them as undelimited",
             );
         }
-        let def = MacroDef { params, default: None, body, scope, global };
+        let def = MacroDef {
+            params,
+            default: None,
+            body,
+            scope,
+            global,
+        };
         self.insert_macro(name, def);
     }
 
@@ -971,13 +1031,17 @@ impl Expander {
     }
 
     fn let_command(&mut self, line: u32) {
-        let Some(target) = self.next_raw_non_space() else { return };
+        let Some(target) = self.next_raw_non_space() else {
+            return;
+        };
         let target_name = match &target.kind {
             TokenKind::Control(c) => c.clone(),
             TokenKind::Char(c, _) => Rc::from(c.to_string()),
             _ => return,
         };
-        let Some(mut source) = self.next_raw_non_space() else { return };
+        let Some(mut source) = self.next_raw_non_space() else {
+            return;
+        };
         if source.is_char('=') {
             source = match self.next_raw_non_space() {
                 Some(t) => t,
@@ -1020,7 +1084,9 @@ impl Expander {
                 self.next_raw();
             }
         }
-        let Some(target) = self.next_raw_non_space() else { return };
+        let Some(target) = self.next_raw_non_space() else {
+            return;
+        };
         let name = if target.is_begin_group() {
             let group = self.read_raw_until_end_group();
             group
@@ -1070,20 +1136,31 @@ impl Expander {
                     _ => {}
                 }
                 let scope = self.scope;
-                let def = MacroDef { params, default, body, scope, global: false };
+                let def = MacroDef {
+                    params,
+                    default,
+                    body,
+                    scope,
+                    global: false,
+                };
                 self.insert_macro(name, def);
                 return;
             }
             if !t.is_space() {
-                self.diagnostics
-                    .warning(line, 1, format!("\\{kind} for \\{name} is missing a body"));
+                self.diagnostics.warning(
+                    line,
+                    1,
+                    format!("\\{kind} for \\{name} is missing a body"),
+                );
                 return;
             }
         }
     }
 
     fn new_environment(&mut self, kind: &str, line: u32) {
-        let Some(name) = self.read_name_group(line) else { return };
+        let Some(name) = self.read_name_group(line) else {
+            return;
+        };
         let mut params = 0u8;
         let mut default = None;
         if let Some(t) = self.peek_raw_non_space_optional() {
@@ -1101,8 +1178,12 @@ impl Expander {
                 }
             }
         }
-        let Some(begin_body) = self.read_required_raw_group(line) else { return };
-        let Some(end_body) = self.read_required_raw_group(line) else { return };
+        let Some(begin_body) = self.read_required_raw_group(line) else {
+            return;
+        };
+        let Some(end_body) = self.read_required_raw_group(line) else {
+            return;
+        };
         if kind == "renewenvironment" && !self.environments.contains_key(name.as_str()) {
             self.diagnostics.warning(
                 line,
@@ -1118,7 +1199,13 @@ impl Expander {
             scope,
             global: false,
         };
-        let end = MacroDef { params, default, body: end_body, scope, global: false };
+        let end = MacroDef {
+            params,
+            default,
+            body: end_body,
+            scope,
+            global: false,
+        };
         let name_rc: Rc<str> = Rc::from(name);
         self.environments
             .insert(name_rc.clone(), EnvDef { begin, end });
@@ -1141,14 +1228,18 @@ impl Expander {
             }
         }
         let _ = expected;
-        let Some(env) = self.read_name_group(line) else { return };
+        let Some(env) = self.read_name_group(line) else {
+            return;
+        };
         if let Some(t) = self.peek_raw_non_space_optional() {
             if t.is_char('[') {
                 self.next_raw();
                 shared = Some(tokens_to_string(&self.read_raw_delimited(']')));
             }
         }
-        let Some(title) = self.read_required_raw_group(line) else { return };
+        let Some(title) = self.read_required_raw_group(line) else {
+            return;
+        };
         let mut within = None;
         if let Some(t) = self.peek_raw_non_space_optional() {
             if t.is_char('[') {
@@ -1173,7 +1264,12 @@ impl Expander {
         }
         self.theorems.insert(
             env,
-            TheoremDef { title, counter, within, numbered },
+            TheoremDef {
+                title,
+                counter,
+                within,
+                numbered,
+            },
         );
     }
 
@@ -1185,7 +1281,9 @@ impl Expander {
                 limits = true;
             }
         }
-        let Some(target) = self.next_raw_non_space() else { return };
+        let Some(target) = self.next_raw_non_space() else {
+            return;
+        };
         let name = if target.is_begin_group() {
             self.read_raw_until_end_group()
                 .iter()
@@ -1197,7 +1295,9 @@ impl Expander {
                 _ => return,
             }
         };
-        let Some(text) = self.read_required_raw_group(line) else { return };
+        let Some(text) = self.read_required_raw_group(line) else {
+            return;
+        };
         let mut body = vec![Token::control("operatorname", line)];
         if limits {
             let mut star = vec![Token::char('*', Cat::Other, line)];
@@ -1213,14 +1313,23 @@ impl Expander {
         let scope = self.scope;
         self.insert_macro(
             name,
-            MacroDef { params: 0, default: None, body, scope, global: false },
+            MacroDef {
+                params: 0,
+                default: None,
+                body,
+                scope,
+                global: false,
+            },
         );
     }
 
     fn new_if(&mut self, line: u32) {
-        let Some(t) = self.next_raw_non_space() else { return };
+        let Some(t) = self.next_raw_non_space() else {
+            return;
+        };
         let Some(name) = t.control_name() else {
-            self.diagnostics.warning(line, 1, "\\newif expects a control sequence");
+            self.diagnostics
+                .warning(line, 1, "\\newif expects a control sequence");
             return;
         };
         let flag = name.strip_prefix("if").unwrap_or(name).to_string();
@@ -1232,7 +1341,9 @@ impl Expander {
     }
 
     fn new_counter(&mut self, line: u32) {
-        let Some(name) = self.read_name_group(line) else { return };
+        let Some(name) = self.read_name_group(line) else {
+            return;
+        };
         self.counters.values.entry(name.clone()).or_insert(0);
         if let Some(t) = self.peek_raw_non_space_optional() {
             if t.is_char('[') {
@@ -1244,7 +1355,9 @@ impl Expander {
     }
 
     fn set_counter_command(&mut self, line: u32, add: bool) {
-        let Some(name) = self.read_name_group(line) else { return };
+        let Some(name) = self.read_name_group(line) else {
+            return;
+        };
         let Some(t) = self.next() else { return };
         let value = if t.is_begin_group() {
             self.unread(t);
@@ -1261,7 +1374,9 @@ impl Expander {
             }
         } else if let Some(c) = t.control_name() {
             if c == "value" {
-                let Some(n) = self.read_name_group(line) else { return };
+                let Some(n) = self.read_name_group(line) else {
+                    return;
+                };
                 *self.counters.values.get(&n).unwrap_or(&0)
             } else {
                 0
@@ -1277,14 +1392,14 @@ impl Expander {
     }
 
     fn set_length_command(&mut self, line: u32, add: bool) {
-        let Some(name) = self.read_name_group(line) else { return };
-        let Some(value) = self.read_length(line) else { return };
+        let Some(name) = self.read_name_group(line) else {
+            return;
+        };
+        let Some(value) = self.read_length(line) else {
+            return;
+        };
         if add {
-            let old = self
-                .lengths
-                .get(&name)
-                .cloned()
-                .unwrap_or(Length::Pt(0.0));
+            let old = self.lengths.get(&name).cloned().unwrap_or(Length::Pt(0.0));
             let sum = add_lengths(&old, &value, self.base_font_size);
             self.lengths.insert(name, sum);
         } else {
@@ -1293,7 +1408,9 @@ impl Expander {
     }
 
     fn format_counter_command(&mut self, kind: &str, line: u32) {
-        let Some(name) = self.read_name_group(line) else { return };
+        let Some(name) = self.read_name_group(line) else {
+            return;
+        };
         let v = *self.counters.values.get(&name).unwrap_or(&0);
         let text = format_counter(kind, v, &self.counters.values, &name);
         self.push_text(&text, line);
@@ -1334,7 +1451,10 @@ impl Expander {
         add("thepart", "\\Roman{part}");
         add("thesection", "\\arabic{section}");
         add("thesubsection", "\\thesection.\\arabic{subsection}");
-        add("thesubsubsection", "\\thesubsection.\\arabic{subsubsection}");
+        add(
+            "thesubsubsection",
+            "\\thesubsection.\\arabic{subsubsection}",
+        );
         add("theparagraph", "\\thesubsubsection.\\arabic{paragraph}");
         add("thesubparagraph", "\\theparagraph.\\arabic{subparagraph}");
         add("thefigure", "\\arabic{figure}");
@@ -1392,7 +1512,10 @@ impl Expander {
         let sentinel = Token::control("lrs@end@expand", 0);
         let outer_frames = self.frames.len();
         let outer_pushback = self.pushback.len();
-        self.frames.push(Frame { tokens: vec![sentinel.clone()], pos: 0 });
+        self.frames.push(Frame {
+            tokens: vec![sentinel.clone()],
+            pos: 0,
+        });
         self.frames.push(Frame { tokens, pos: 0 });
         let mut out = Vec::new();
         loop {
@@ -1417,11 +1540,12 @@ impl Expander {
 
     fn expand_user_environment_begin(&mut self, line: u32) -> bool {
         let save_pushback = self.pushback.len();
-        let save_frames: Vec<(usize, usize)> =
-            self.frames.iter().map(|f| (0, f.pos)).collect();
+        let save_frames: Vec<(usize, usize)> = self.frames.iter().map(|f| (0, f.pos)).collect();
         // Read the environment name as raw tokens, preserving them for the
         // built-in path.
-        let Some(t) = self.next_raw_non_space() else { return false };
+        let Some(t) = self.next_raw_non_space() else {
+            return false;
+        };
         if !t.is_begin_group() {
             self.unread(t);
             return false;
@@ -1438,7 +1562,10 @@ impl Expander {
             replay.push(Token::begin_group(line));
             replay.extend(name_tokens);
             replay.push(Token::end_group(line));
-            self.frames.push(Frame { tokens: replay, pos: 0 });
+            self.frames.push(Frame {
+                tokens: replay,
+                pos: 0,
+            });
             let _ = save_frames;
             return false;
         };
@@ -1450,8 +1577,7 @@ impl Expander {
         };
         let begin_body = substitute(&env.begin.body, &begin_args);
         let end_body = substitute(&env.end.body, &end_args);
-        self.user_env_stack
-            .push((name, end_args, end_body));
+        self.user_env_stack.push((name, end_args, end_body));
         let mut all = Vec::with_capacity(begin_body.len() + 1);
         all.push(Token::begin_group(line));
         all.extend(begin_body);
@@ -1460,14 +1586,20 @@ impl Expander {
     }
 
     fn expand_user_environment_end(&mut self, line: u32) -> bool {
-        let Some(t) = self.next_raw_non_space() else { return false };
+        let Some(t) = self.next_raw_non_space() else {
+            return false;
+        };
         if !t.is_begin_group() {
             self.unread(t);
             return false;
         }
         let name_tokens = self.read_raw_until_end_group();
         let name = tokens_to_string(&name_tokens);
-        if self.user_env_stack.last().is_some_and(|(n, _, _)| n == &name) {
+        if self
+            .user_env_stack
+            .last()
+            .is_some_and(|(n, _, _)| n == &name)
+        {
             let (_, _, end_body) = self.user_env_stack.pop().unwrap();
             let mut all = end_body;
             all.push(Token::end_group(line));
@@ -1477,7 +1609,10 @@ impl Expander {
         let mut replay = vec![Token::begin_group(line)];
         replay.extend(name_tokens);
         replay.push(Token::end_group(line));
-        self.frames.push(Frame { tokens: replay, pos: 0 });
+        self.frames.push(Frame {
+            tokens: replay,
+            pos: 0,
+        });
         false
     }
 
@@ -1520,7 +1655,9 @@ impl Expander {
     }
 
     pub fn read_optional_group(&mut self) -> Option<Vec<Token>> {
-        let Some(t) = self.peek_raw_non_space_optional() else { return None };
+        let Some(t) = self.peek_raw_non_space_optional() else {
+            return None;
+        };
         if !t.is_char('[') {
             return None;
         }
@@ -1605,15 +1742,19 @@ impl Expander {
                 sign = -1.0;
                 continue;
             }
-            let mut value = 0.0;
+            let value: f64;
             let unit: String;
             if let TokenKind::Char(c, _) = t.kind {
                 if c == '+' || c == '-' {
                     sign = if c == '-' { -1.0 } else { 1.0 };
                     let Some(next) = self.next() else { break };
-                    (value, unit) = self.read_number_unit(next, line)?;
+                    let (v, u) = self.read_number_unit(next, line)?;
+                    value = v;
+                    unit = u;
                 } else if c.is_ascii_digit() || c == '.' {
-                    (value, unit) = self.read_number_unit_after_first(c)?;
+                    let (v, u) = self.read_number_unit_after_first(c)?;
+                    value = v;
+                    unit = u;
                 } else {
                     self.unread(t);
                     break;
@@ -1623,8 +1764,12 @@ impl Expander {
                     named = Some(len);
                     break;
                 }
-                if c == "textwidth" || c == "textheight" || c == "linewidth"
-                    || c == "columnwidth" || c == "parindent" || c == "baselineskip"
+                if c == "textwidth"
+                    || c == "textheight"
+                    || c == "linewidth"
+                    || c == "columnwidth"
+                    || c == "parindent"
+                    || c == "baselineskip"
                 {
                     named = Some(Length::Named(Rc::from(c)));
                     break;
@@ -1648,7 +1793,8 @@ impl Expander {
                 "ex" => self.base_font_size * 0.43,
                 "" => 1.0,
                 _ => {
-                    self.diagnostics.warning(line, 1, format!("unknown unit {unit}"));
+                    self.diagnostics
+                        .warning(line, 1, format!("unknown unit {unit}"));
                     1.0
                 }
             };
@@ -1741,7 +1887,9 @@ fn parse_integer(s: &str) -> Option<i64> {
             '-' if !started => sign = -1,
             '+' if !started => {}
             '0'..='9' => {
-                value = value.saturating_mul(10).saturating_add((c as u8 - b'0') as i64);
+                value = value
+                    .saturating_mul(10)
+                    .saturating_add((c as u8 - b'0') as i64);
                 started = true;
             }
             _ if c.is_whitespace() => {}
@@ -1797,11 +1945,15 @@ fn resolve_static(l: &Length, base: f64) -> f64 {
         Length::Em(v) => *v * base,
         Length::Ex(v) => *v * base * 0.43,
         Length::Named(_) => 0.0,
+        Length::Factor(v, name) => v * resolve_static(&Length::Named(name.clone()), base),
     }
 }
 
 fn split_options(s: &str) -> Vec<String> {
-    s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+    s.split(',')
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect()
 }
 
 fn format_counter(kind: &str, value: i64, values: &HashMap<String, i64>, name: &str) -> String {
@@ -1889,8 +2041,18 @@ fn today_string() -> String {
     let days = secs.div_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
     let months = [
-        "January", "February", "March", "April", "May", "June", "July", "August",
-        "September", "October", "November", "December",
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
     ];
     format!("{} {}, {}", months[(m - 1) as usize], d, y)
 }

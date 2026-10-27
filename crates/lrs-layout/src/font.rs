@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -208,8 +209,7 @@ impl FontData {
         // SAFETY: `bytes` is an Arc allocation that is kept alive by the same
         // struct and is never mutated, so the borrowed slice remains valid for
         // the lifetime of the value.
-        let shaper: rustybuzz::Face<'static> =
-            unsafe { std::mem::transmute(shaper) };
+        let shaper: rustybuzz::Face<'static> = unsafe { std::mem::transmute(shaper) };
         Some(Self {
             name: name.to_string(),
             bytes,
@@ -282,7 +282,14 @@ impl FontData {
                 }
             }
         }
-        let m = RawMetrics { advance, width, height, depth, italic, top_accent };
+        let m = RawMetrics {
+            advance,
+            width,
+            height,
+            depth,
+            italic,
+            top_accent,
+        };
         self.metrics_cache.borrow_mut().insert(gid, m);
         m
     }
@@ -342,10 +349,10 @@ impl FontData {
 pub struct FontBook {
     pub fonts: Vec<FontData>,
     text: HashMap<TextKey, FontId>,
-    sans_italic: Option<FontId>,
     caps: FontId,
     math: FontId,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
+    shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
 }
 
 const SERIF_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-regular.ttf");
@@ -395,15 +402,22 @@ impl FontBook {
             (Family::Mono, false, true, mono),
             (Family::Mono, true, true, mono),
         ] {
-            text.insert(TextKey { family, bold, italic }, id);
+            text.insert(
+                TextKey {
+                    family,
+                    bold,
+                    italic,
+                },
+                id,
+            );
         }
         Self {
             fonts,
             text,
-            sans_italic: Some(sans_italic),
             caps,
             math,
             used: RefCell::new(HashMap::new()),
+            shape_cache: RefCell::new(HashMap::new()),
         }
     }
 
@@ -424,7 +438,11 @@ impl FontBook {
     }
 
     pub fn text_key_for(&self, family: crate::text::Family, bold: bool, italic: bool) -> TextKey {
-        TextKey { family, bold, italic }
+        TextKey {
+            family,
+            bold,
+            italic,
+        }
     }
 
     pub fn record_unicode(&self, font: FontId, gid: u16, text: &str) {
@@ -433,9 +451,26 @@ impl FontBook {
         entry.entry(gid).or_insert_with(|| text.to_string());
     }
 
-    /// Shape a text run with rustybuzz.  Returns glyph ids, advances and
-    /// offsets, all in points relative to the run origin.
-    pub fn shape(&self, font: FontId, size: f64, text: &str) -> ShapedRun {
+    /// Shape a text run with rustybuzz, memoising words and fragments.  Reused
+    /// runs are extremely common in prose (and in incremental edits).
+    pub fn shape(&self, font: FontId, size: f64, text: &str) -> Rc<ShapedRun> {
+        let key = (font, size.to_bits());
+        if let Some(map) = self.shape_cache.borrow().get(&key) {
+            if let Some(run) = map.get(text) {
+                return run.clone();
+            }
+        }
+        let run = Rc::new(self.shape_uncached(font, size, text));
+        let mut cache = self.shape_cache.borrow_mut();
+        let map = cache.entry(key).or_default();
+        if map.len() > 32_768 {
+            map.clear();
+        }
+        map.insert(text.to_string(), run.clone());
+        run
+    }
+
+    fn shape_uncached(&self, font: FontId, size: f64, text: &str) -> ShapedRun {
         let data = self.font(font);
         let mut buffer = rustybuzz::UnicodeBuffer::new();
         buffer.push_str(text);
@@ -476,7 +511,14 @@ impl FontBook {
                 cluster: info.cluster,
             });
         }
-        ShapedRun { width, height, depth, glyphs: out, font, size }
+        ShapedRun {
+            width,
+            height,
+            depth,
+            glyphs: out,
+            font,
+            size,
+        }
     }
 }
 
@@ -504,4 +546,3 @@ impl ShapedRun {
         self.glyphs.is_empty() || self.width <= 0.0
     }
 }
-

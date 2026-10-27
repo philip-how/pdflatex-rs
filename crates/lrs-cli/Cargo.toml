@@ -12,3 +12,4 @@ path = "src/main.rs"
 [dependencies]
 lrs-engine = { path = "../lrs-engine" }
 lrs-tex = { path = "../lrs-tex" }
+notify.workspace = true

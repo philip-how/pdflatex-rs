@@ -4,7 +4,9 @@
 //! appears in papers and reports.  Unknown commands are diagnosed rather than
 //! silently dropped.
 
-use crate::ast::{AccentKind, AtomClass, ColumnAlign, Delimiter, MathAlphabet, MathNode, MathSymbol, MatrixKind};
+use crate::ast::{
+    AccentKind, AtomClass, ColumnAlign, Delimiter, MathAlphabet, MathNode, MathSymbol, MatrixKind,
+};
 
 /// Unicode replacement for a text-mode control word, if it is a simple symbol.
 pub fn text_symbol(name: &str) -> Option<&'static str> {
@@ -145,7 +147,7 @@ pub fn delimiter(name_or_char: &str) -> Option<Delimiter> {
         "{" | "lbrace" => Delimiter::Char('{'),
         "}" | "rbrace" => Delimiter::Char('}'),
         "|" | "vert" => Delimiter::Char('|'),
-        "Vert" | "|" => Delimiter::Char('‖'),
+        "Vert" => Delimiter::Char('‖'),
         "lvert" => Delimiter::Char('|'),
         "rvert" => Delimiter::Char('|'),
         "lVert" => Delimiter::Char('‖'),
@@ -321,7 +323,6 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "dots" | "ldots" | "cdots" | "dotsb" | "dotsc" | "dotsm" | "dotsi" | "dotso" => {
             s('…', Inner)
         }
-        "vdots" => s('⋮', Ord),
         "ddots" => s('⋱', Ord),
         "iddots" => s('⋰', Ord),
         "vdots" => s('⋮', Ord),
@@ -858,9 +859,7 @@ pub fn math_alphabet_char(c: char, alphabet: MathAlphabet) -> char {
             'X' => '𝔛',
             'Y' => '𝔜',
             'Z' => 'ℨ',
-            'a'..='z' => {
-                char::from_u32(0x1D51E + (c as u32 - 'a' as u32)).unwrap_or(c)
-            }
+            'a'..='z' => char::from_u32(0x1D51E + (c as u32 - 'a' as u32)).unwrap_or(c),
             _ => c,
         },
         DoubleStruck => match c {
@@ -890,12 +889,8 @@ pub fn math_alphabet_char(c: char, alphabet: MathAlphabet) -> char {
             'X' => '𝕏',
             'Y' => '𝕐',
             'Z' => 'ℤ',
-            'a'..='z' => {
-                char::from_u32(0x1D552 + (c as u32 - 'a' as u32)).unwrap_or(c)
-            }
-            '0'..='9' => {
-                char::from_u32(0x1D7D8 + (c as u32 - '0' as u32)).unwrap_or(c)
-            }
+            'a'..='z' => char::from_u32(0x1D552 + (c as u32 - 'a' as u32)).unwrap_or(c),
+            '0'..='9' => char::from_u32(0x1D7D8 + (c as u32 - '0' as u32)).unwrap_or(c),
             _ => c,
         },
     }

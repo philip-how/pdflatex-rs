@@ -11,6 +11,8 @@ pub enum Length {
     Em(f64),
     Ex(f64),
     Named(Rc<str>),
+    /// A multiple of a named length, e.g. `0.4	extwidth`.
+    Factor(f64, Rc<str>),
 }
 
 impl Length {
@@ -30,6 +32,7 @@ impl PartialEq for Length {
             (Length::Em(a), Length::Em(b)) => a.to_bits() == b.to_bits(),
             (Length::Ex(a), Length::Ex(b)) => a.to_bits() == b.to_bits(),
             (Length::Named(a), Length::Named(b)) => a == b,
+            (Length::Factor(a, n), Length::Factor(b, m)) => a.to_bits() == b.to_bits() && n == m,
             _ => false,
         }
     }
@@ -52,6 +55,11 @@ impl Hash for Length {
             }
             Length::Named(n) => {
                 3u8.hash(state);
+                n.hash(state);
+            }
+            Length::Factor(v, n) => {
+                4u8.hash(state);
+                v.to_bits().hash(state);
                 n.hash(state);
             }
         }
@@ -121,21 +129,37 @@ pub enum RefKind {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Inline {
-    Text { text: String, style: TextStyle },
+    Text {
+        text: String,
+        style: TextStyle,
+    },
     Math(MathExpr),
     Space(Length),
     Nbsp,
     HFill,
     PageNumber,
-    LineBreak { extra: Length },
+    LineBreak {
+        extra: Length,
+    },
     Rule {
         width: Length,
         height: Length,
         depth: Length,
     },
+    Image {
+        path: String,
+        width: Option<Length>,
+        height: Option<Length>,
+    },
     Footnote(usize),
-    Ref { key: String, kind: RefKind },
-    Link { url: String, children: Vec<Inline> },
+    Ref {
+        key: String,
+        kind: RefKind,
+    },
+    Link {
+        url: String,
+        children: Vec<Inline>,
+    },
     Anchor(String),
     Superscript(Vec<Inline>),
     Subscript(Vec<Inline>),
@@ -284,12 +308,20 @@ pub enum Block {
     List(ListBlock),
     Quote(Vec<Block>),
     Abstract(Vec<Block>),
-    Aligned { align: Align, blocks: Vec<Block> },
+    Aligned {
+        align: Align,
+        blocks: Vec<Block>,
+    },
     Table(TableBlock),
-    Verbatim { text: String, line: u32 },
+    Verbatim {
+        text: String,
+        line: u32,
+    },
     Theorem(TheoremBlock),
     Figure(FigureBlock),
-    Title { line: u32 },
+    Title {
+        line: u32,
+    },
     TableOfContents,
     Anchor(String),
     Bibliography(Vec<BibEntry>),
@@ -300,7 +332,9 @@ pub enum Block {
         space_after: Length,
     },
     VSpace(Length),
-    PageBreak { clear: bool },
+    PageBreak {
+        clear: bool,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -446,7 +480,10 @@ pub enum MathNode {
     Symbol(MathSymbol),
     Text(String),
     Row(Vec<MathNode>),
-    Class { class: AtomClass, body: Box<MathNode> },
+    Class {
+        class: AtomClass,
+        body: Box<MathNode>,
+    },
     Boxed(Box<MathNode>),
     Frac {
         num: Box<MathNode>,
@@ -589,6 +626,7 @@ impl fmt::Display for Length {
             Length::Em(v) => write!(f, "{v}em"),
             Length::Ex(v) => write!(f, "{v}ex"),
             Length::Named(n) => write!(f, "\\{n}"),
+            Length::Factor(v, n) => write!(f, "{v}\\{n}"),
         }
     }
 }

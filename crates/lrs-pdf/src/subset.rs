@@ -8,8 +8,8 @@
 use std::collections::BTreeSet;
 
 const KEEP_TABLES: &[&[u8; 4]] = &[
-    b"OS/2", b"cmap", b"cvt ", b"fpgm", b"gasp", b"glyf", b"head", b"hhea", b"hmtx",
-    b"loca", b"maxp", b"name", b"post", b"prep",
+    b"OS/2", b"cmap", b"cvt ", b"fpgm", b"gasp", b"glyf", b"head", b"hhea", b"hmtx", b"loca",
+    b"maxp", b"name", b"post", b"prep",
 ];
 
 pub fn subset_font(data: &[u8], used: &BTreeSet<u16>) -> Option<Vec<u8>> {
@@ -38,7 +38,6 @@ pub fn subset_font(data: &[u8], used: &BTreeSet<u16>) -> Option<Vec<u8>> {
     let maxp = tables.iter().find(|t| &t.tag == b"maxp")?;
     let loca = tables.iter().find(|t| &t.tag == b"loca")?;
     let glyf = tables.iter().find(|t| &t.tag == b"glyf")?;
-    let hhea = tables.iter().find(|t| &t.tag == b"hhea")?;
     let hmtx = tables.iter().find(|t| &t.tag == b"hmtx")?;
     let num_glyphs = be_u16(data, maxp.offset + 4)? as usize;
     let index_to_loc = be_i16(data, head.offset + 50)?;
@@ -140,7 +139,10 @@ pub fn subset_font(data: &[u8], used: &BTreeSet<u16>) -> Option<Vec<u8>> {
     }
     // Ensure required tables exist even if the source had unusual contents.
     if !out_tables.iter().any(|t| &t.0 == b"hmtx") {
-        out_tables.push((*b"hmtx", data[hmtx.offset..hmtx.offset + hmtx.length].to_vec()));
+        out_tables.push((
+            *b"hmtx",
+            data[hmtx.offset..hmtx.offset + hmtx.length].to_vec(),
+        ));
     }
     out_tables.sort_by(|a, b| a.0.cmp(&b.0));
     let n = out_tables.len() as u16;

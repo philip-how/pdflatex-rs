@@ -68,7 +68,12 @@ fn compile_once(engine: &mut Engine, input: &Path, output: &Path, stats: bool) -
     };
     let source = std::fs::read_to_string(input).unwrap_or_default();
     if !result.diagnostics.is_empty() {
-        eprint!("{}", result.diagnostics.render(&source, &input.display().to_string()));
+        eprint!(
+            "{}",
+            result
+                .diagnostics
+                .render(&source, &input.display().to_string())
+        );
     }
     if let Err(e) = write_atomic(output, &result.pdf) {
         eprintln!("{}: {e}", output.display());
@@ -91,16 +96,16 @@ fn compile_once(engine: &mut Engine, input: &Path, output: &Path, stats: bool) -
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension(format!(
-        "pdf.tmp-{}",
-        std::process::id()
-    ));
+    let tmp = path.with_extension(format!("pdf.tmp-{}", std::process::id()));
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
 }
 
 fn build(args: &[String]) -> ExitCode {
-    let Some(input) = args.iter().find(|a| !a.starts_with('-') && a.ends_with(".tex")) else {
+    let Some(input) = args
+        .iter()
+        .find(|a| !a.starts_with('-') && a.ends_with(".tex"))
+    else {
         usage();
         return ExitCode::from(2);
     };
@@ -109,7 +114,7 @@ fn build(args: &[String]) -> ExitCode {
     let output = out.unwrap_or_else(|| default_output(&input));
     let mut engine = Engine::new();
     engine.set_compress(compress);
-    if compile_once(&mut engine, &input, &output, true || stats) {
+    if compile_once(&mut engine, &input, &output, stats) {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
@@ -117,7 +122,10 @@ fn build(args: &[String]) -> ExitCode {
 }
 
 fn watch(args: &[String]) -> ExitCode {
-    let Some(input) = args.iter().find(|a| !a.starts_with('-') && a.ends_with(".tex")) else {
+    let Some(input) = args
+        .iter()
+        .find(|a| !a.starts_with('-') && a.ends_with(".tex"))
+    else {
         usage();
         return ExitCode::from(2);
     };
@@ -126,34 +134,72 @@ fn watch(args: &[String]) -> ExitCode {
     let output = out.unwrap_or_else(|| default_output(&input));
     let mut engine = Engine::new();
     engine.set_compress(compress);
-    let mut last = file_stamp(&input);
     compile_once(&mut engine, &input, &output, stats);
+    let mut last_hash = source_hash(&input);
     eprintln!("watching {} (Ctrl-C to stop)", input.display());
-    loop {
-        std::thread::sleep(Duration::from_millis(20));
-        let stamp = file_stamp(&input);
-        if stamp != last && stamp.is_some() {
-            last = stamp;
-            let t = std::time::Instant::now();
-            compile_once(&mut engine, &input, &output, stats);
-            eprintln!("edit-to-pdf: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+
+    use notify::{RecursiveMode, Watcher};
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut watcher = match notify::recommended_watcher(move |res| {
+        let _ = tx.send(res);
+    }) {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("filesystem watcher unavailable: {e}");
+            return ExitCode::from(1);
         }
+    };
+    let dir = input.parent().unwrap_or_else(|| Path::new("."));
+    if let Err(e) = watcher.watch(dir, RecursiveMode::NonRecursive) {
+        eprintln!("cannot watch {}: {e}", dir.display());
+        return ExitCode::from(1);
     }
+    let target = input.file_name().map(|s| s.to_os_string());
+    loop {
+        let event = match rx.recv() {
+            Ok(Ok(ev)) => ev,
+            Ok(Err(_)) => continue,
+            Err(_) => break,
+        };
+        if !event.paths.iter().any(|p| {
+            target
+                .as_ref()
+                .is_some_and(|t| p.file_name() == Some(t.as_os_str()))
+        }) {
+            continue;
+        }
+        // Coalesce editor write bursts (write + fsync + rename).
+        let t_event = std::time::Instant::now();
+        while t_event.elapsed() < Duration::from_millis(4) {
+            if rx.recv_timeout(Duration::from_millis(1)).is_err() {
+                break;
+            }
+        }
+        let hash = source_hash(&input);
+        if hash == last_hash {
+            continue;
+        }
+        last_hash = hash;
+        let t = std::time::Instant::now();
+        compile_once(&mut engine, &input, &output, stats);
+        eprintln!("edit-to-pdf: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+    }
+    ExitCode::SUCCESS
 }
 
-fn file_stamp(path: &Path) -> Option<(u64, u64)> {
-    let meta = std::fs::metadata(path).ok()?;
-    let mtime = meta
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos() as u64;
-    Some((mtime, meta.len()))
+fn source_hash(path: &Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let source = std::fs::read_to_string(path).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    source.hash(&mut h);
+    Some(h.finish())
 }
 
 fn bench(args: &[String]) -> ExitCode {
-    let Some(input) = args.iter().find(|a| !a.starts_with('-') && a.ends_with(".tex")) else {
+    let Some(input) = args
+        .iter()
+        .find(|a| !a.starts_with('-') && a.ends_with(".tex"))
+    else {
         usage();
         return ExitCode::from(2);
     };
@@ -177,9 +223,7 @@ fn bench(args: &[String]) -> ExitCode {
     let cold = t.elapsed().as_secs_f64() * 1000.0;
     println!(
         "cold: {:.2} ms, {} pages, {} cache misses",
-        cold,
-        first.stats.pages,
-        first.stats.cache_misses
+        cold, first.stats.pages, first.stats.cache_misses
     );
     // Edit a paragraph in the middle of the document.  The same source string
     // is patched in place, emulating an editor's incremental update.

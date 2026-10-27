@@ -1,4 +1,4 @@
-use lrs_tex::{parse, Block, ParseOptions};
+use lrs_tex::{Block, ParseOptions, parse};
 
 #[test]
 fn parses_a_small_article() {
@@ -26,9 +26,70 @@ E = mc^2 \label{eq:e}
     eprintln!("blocks: {doc:#?}");
     assert!(!diags.has_errors(), "{diags}");
     assert!(doc.blocks.iter().any(|b| matches!(b, Block::Title { .. })));
-    assert!(doc.blocks.iter().any(|b| matches!(b, Block::Heading(h) if h.number == "1")));
+    assert!(
+        doc.blocks
+            .iter()
+            .any(|b| matches!(b, Block::Heading(h) if h.number == "1"))
+    );
     assert!(doc.blocks.iter().any(|b| matches!(b, Block::List(_))));
-    assert!(doc.blocks.iter().any(|b| matches!(b, Block::DisplayMath(_))));
-    assert_eq!(doc.labels.get("eq:e").and_then(|l| l.number.clone()).as_deref(), Some("1"));
+    assert!(
+        doc.blocks
+            .iter()
+            .any(|b| matches!(b, Block::DisplayMath(_)))
+    );
+    assert_eq!(
+        doc.labels
+            .get("eq:e")
+            .and_then(|l| l.number.clone())
+            .as_deref(),
+        Some("1")
+    );
     assert_eq!(doc.footnotes.len(), 0);
+}
+
+#[test]
+fn display_bracket_math_and_tables() {
+    let src = r#"\documentclass{article}
+\begin{document}
+Before.
+\[
+  \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+\]
+\begin{tabular}{lcr}
+\hline
+A & B & C \\
+1 & 2 & 3 \\
+\hline
+\end{tabular}
+After\footnote{A note.}.
+\end{document}
+"#;
+    let (doc, diags) = parse(src, ParseOptions::default());
+    assert!(!diags.has_errors(), "{diags}");
+    assert!(
+        doc.blocks
+            .iter()
+            .any(|b| matches!(b, Block::DisplayMath(_)))
+    );
+    assert!(doc.blocks.iter().any(|b| matches!(b, Block::Table(_))));
+    assert_eq!(doc.footnotes.len(), 1);
+}
+
+#[test]
+fn verbatim_is_a_block_and_keeps_lines() {
+    let src = r#"\documentclass{article}
+\begin{document}
+Before.
+\begin{verbatim}
+line one
+  line two
+\end{verbatim}
+After.
+\end{document}
+"#;
+    let (doc, diags) = parse(src, ParseOptions::default());
+    assert!(!diags.has_errors(), "{diags}");
+    assert!(doc.blocks.iter().any(
+        |b| matches!(b, Block::Verbatim { text, .. } if text.contains("line one\n  line two"))
+    ));
 }

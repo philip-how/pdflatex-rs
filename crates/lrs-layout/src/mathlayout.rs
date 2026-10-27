@@ -1,14 +1,13 @@
 //! TeX-style mathematics layout.
 
 use crate::display::{HB, Item, PositionedGlyph};
-use crate::font::{FontBook, FontId, GlyphMetrics, TextKey};
+use crate::font::{FontBook, FontId, TextKey};
 use crate::geom::Pt;
 use crate::text::Family;
 use lrs_tex::{
     AccentKind, AtomClass, ColumnAlign, Delimiter, FracStyle, Length, Limits, MathAlphabet,
-    MathNode, MathSpace, MathStyle, MatrixKind, PhantomKind, TextStyle,
+    MathNode, MathSpace, MathStyle, MatrixKind, PhantomKind,
 };
-use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
 pub struct MathEnv {
@@ -28,7 +27,13 @@ struct Atom {
 
 impl Atom {
     fn new(hb: HB, class: AtomClass) -> Self {
-        Self { hb, class, italic: 0.0, big: false, limits: Limits::No }
+        Self {
+            hb,
+            class,
+            italic: 0.0,
+            big: false,
+            limits: Limits::No,
+        }
     }
 }
 
@@ -59,7 +64,11 @@ pub fn layout_inline(fonts: &FontBook, expr: &[MathNode], size: Pt) -> HB {
     layout_expr(
         fonts,
         expr,
-        MathEnv { size, style: MathStyle::Text, display: false },
+        MathEnv {
+            size,
+            style: MathStyle::Text,
+            display: false,
+        },
     )
 }
 
@@ -128,7 +137,11 @@ impl<'a> MathLayouter<'a> {
         }
         Atom {
             hb: result,
-            class: if nodes.len() == 1 { class_of(&nodes[0]) } else { AtomClass::Ord },
+            class: if nodes.len() == 1 {
+                class_of(&nodes[0])
+            } else {
+                AtomClass::Ord
+            },
             italic: 0.0,
             big: false,
             limits: Limits::No,
@@ -152,14 +165,22 @@ impl<'a> MathLayouter<'a> {
                 atom.class = *class;
                 atom
             }
-            MathNode::Frac { num, den, bar, style } => {
+            MathNode::Frac {
+                num,
+                den,
+                bar,
+                style,
+            } => {
                 let atom = self.frac(num, den, *bar, *style);
                 atom
             }
             MathNode::Sqrt { index, body } => self.sqrt(index.as_deref(), body),
-            MathNode::Script { base, sup, sub, primes: _ } => {
-                self.script(base, sup.as_deref(), sub.as_deref())
-            }
+            MathNode::Script {
+                base,
+                sup,
+                sub,
+                primes: _,
+            } => self.script(base, sup.as_deref(), sub.as_deref()),
             MathNode::Delim { left, right, body } => self.delimited(left, right, body),
             MathNode::ScaledDelim { delim, size } => {
                 let target = self.size * (*size as f64 + 0.2);
@@ -187,7 +208,11 @@ impl<'a> MathLayouter<'a> {
                 }
                 atom
             }
-            MathNode::Op { text, limits, class } => {
+            MathNode::Op {
+                text,
+                limits,
+                class,
+            } => {
                 let hb = self.text_hb(text, self.size);
                 let mut atom = Atom::new(hb, *class);
                 atom.limits = *limits;
@@ -195,7 +220,12 @@ impl<'a> MathLayouter<'a> {
                 atom
             }
             MathNode::Accent { kind, body } => self.accent(*kind, body),
-            MathNode::UnderOver { kind, body, under, over } => {
+            MathNode::UnderOver {
+                kind,
+                body,
+                under,
+                over,
+            } => {
                 let base = self.layout_atom(body);
                 let mut result = base.hb;
                 let gap = self.scaled(80.0);
@@ -264,7 +294,11 @@ impl<'a> MathLayouter<'a> {
                 let hb = HB::from_items(w, 0.0, 0.0, Vec::new());
                 Atom::new(hb, AtomClass::Ord)
             }
-            MathNode::Rule { width, height, depth } => {
+            MathNode::Rule {
+                width,
+                height,
+                depth,
+            } => {
                 let w = self.resolve(width);
                 let h = self.resolve(height);
                 let d = self.resolve(depth);
@@ -272,7 +306,13 @@ impl<'a> MathLayouter<'a> {
                     w,
                     h,
                     d,
-                    vec![Item::Rule { x: 0.0, y: -d, width: w, height: h, color: 0 }],
+                    vec![Item::Rule {
+                        x: 0.0,
+                        y: -d,
+                        width: w,
+                        height: h,
+                        color: 0,
+                    }],
                 );
                 Atom::new(hb, AtomClass::Ord)
             }
@@ -325,10 +365,34 @@ impl<'a> MathLayouter<'a> {
                 let w = atom.hb.width + 2.0 * pad;
                 let h = atom.hb.height + pad;
                 let d = atom.hb.depth + pad;
-                hb.items.push(Item::Rule { x: 0.0, y: -d, width: w, height: 0.4, color: 0 });
-                hb.items.push(Item::Rule { x: 0.0, y: h - 0.4, width: w, height: 0.4, color: 0 });
-                hb.items.push(Item::Rule { x: 0.0, y: -d, width: 0.4, height: h + d, color: 0 });
-                hb.items.push(Item::Rule { x: w - 0.4, y: -d, width: 0.4, height: h + d, color: 0 });
+                hb.items.push(Item::Rule {
+                    x: 0.0,
+                    y: -d,
+                    width: w,
+                    height: 0.4,
+                    color: 0,
+                });
+                hb.items.push(Item::Rule {
+                    x: 0.0,
+                    y: h - 0.4,
+                    width: w,
+                    height: 0.4,
+                    color: 0,
+                });
+                hb.items.push(Item::Rule {
+                    x: 0.0,
+                    y: -d,
+                    width: 0.4,
+                    height: h + d,
+                    color: 0,
+                });
+                hb.items.push(Item::Rule {
+                    x: w - 0.4,
+                    y: -d,
+                    width: 0.4,
+                    height: h + d,
+                    color: 0,
+                });
                 atom.hb.shift(pad, 0.0);
                 hb.items.extend(atom.hb.items);
                 hb.width = w;
@@ -353,17 +417,12 @@ impl<'a> MathLayouter<'a> {
         self.glyph_atom(gid, class, self.size, unicode.or(Some(ch)))
     }
 
-    fn glyph_atom(
-        &mut self,
-        gid: u16,
-        class: AtomClass,
-        size: Pt,
-        unicode: Option<char>,
-    ) -> Atom {
+    fn glyph_atom(&mut self, gid: u16, class: AtomClass, size: Pt, unicode: Option<char>) -> Atom {
         let font = self.fonts.font(self.math_font);
         let m = font.metrics(gid, size);
         if let Some(ch) = unicode {
-            self.fonts.record_unicode(self.math_font, gid, &ch.to_string());
+            self.fonts
+                .record_unicode(self.math_font, gid, &ch.to_string());
         }
         let hb = HB::from_items(
             m.advance,
@@ -374,7 +433,12 @@ impl<'a> MathLayouter<'a> {
                 size,
                 x: 0.0,
                 y: 0.0,
-                glyphs: vec![PositionedGlyph { gid, x: 0.0, y: 0.0, advance: m.advance }],
+                glyphs: vec![PositionedGlyph {
+                    gid,
+                    x: 0.0,
+                    y: 0.0,
+                    advance: m.advance,
+                }],
                 color: 0,
                 link: None,
             }],
@@ -410,11 +474,7 @@ impl<'a> MathLayouter<'a> {
         self.style = old_style;
         self.size = old_size;
         let scale = self.fonts.font(self.math_font).scale(self.size);
-        let constants = self
-            .fonts
-            .font(self.math_font)
-            .math
-            .unwrap_or_default();
+        let constants = self.fonts.font(self.math_font).math.unwrap_or_default();
         let axis = constants.axis_height * scale;
         let rule = if bar {
             (constants.fraction_rule_thickness * scale).max(0.3)
@@ -516,12 +576,7 @@ impl<'a> MathLayouter<'a> {
         Atom::new(hb, AtomClass::Ord)
     }
 
-    fn script(
-        &mut self,
-        base: &MathNode,
-        sup: Option<&MathNode>,
-        sub: Option<&MathNode>,
-    ) -> Atom {
+    fn script(&mut self, base: &MathNode, sup: Option<&MathNode>, sub: Option<&MathNode>) -> Atom {
         let base = self.layout_atom(base);
         let old_style = self.style;
         let old_size = self.size;
@@ -535,8 +590,7 @@ impl<'a> MathLayouter<'a> {
         let scale = self.fonts.font(self.math_font).scale(self.size);
         let constants = self.fonts.font(self.math_font).math.unwrap_or_default();
         let limits = base.big
-            && (base.limits == Limits::Yes
-                || (base.limits == Limits::Auto && self.display));
+            && (base.limits == Limits::Yes || (base.limits == Limits::Auto && self.display));
         let base_height = base.hb.height;
         let base_depth = base.hb.depth;
         let base_italic = base.italic;
@@ -575,13 +629,13 @@ impl<'a> MathLayouter<'a> {
             };
         }
         let mut out = HB::new();
-        let sup_shift = (base_height - self.scaled(100.0))
-            .max(constants.superscript_shift_up * scale);
-        let sub_shift = (base_depth + self.scaled(80.0))
-            .max(constants.subscript_shift_down * scale);
+        let sup_shift =
+            (base_height - self.scaled(100.0)).max(constants.superscript_shift_up * scale);
+        let sub_shift =
+            (base_depth + self.scaled(80.0)).max(constants.subscript_shift_down * scale);
         let script_space = self.scaled(30.0);
         let mut sup_y = sup_shift;
-        let mut sub_y = -sub_shift;
+        let sub_y = -sub_shift;
         if let (Some(sup), Some(_sub)) = (&sup, &sub) {
             let min_gap = constants.sub_superscript_gap_min * scale;
             if sup_y - sup.hb.depth < sub_y + _sub.hb.height + min_gap {
@@ -616,12 +670,7 @@ impl<'a> MathLayouter<'a> {
         }
     }
 
-    fn delimited(
-        &mut self,
-        left: &Delimiter,
-        right: &Delimiter,
-        body: &MathNode,
-    ) -> Atom {
+    fn delimited(&mut self, left: &Delimiter, right: &Delimiter, body: &MathNode) -> Atom {
         let body = self.layout_atom(body);
         let target = body.hb.height + body.hb.depth + self.scaled(120.0);
         let mut l = self.delimiter_hb(left, target);
@@ -694,7 +743,12 @@ impl<'a> MathLayouter<'a> {
                 size,
                 x: 0.0,
                 y: 0.0,
-                glyphs: vec![PositionedGlyph { gid, x: 0.0, y: 0.0, advance: m.advance }],
+                glyphs: vec![PositionedGlyph {
+                    gid,
+                    x: 0.0,
+                    y: 0.0,
+                    advance: m.advance,
+                }],
                 color: 0,
                 link: None,
             }],
@@ -711,13 +765,25 @@ impl<'a> MathLayouter<'a> {
                 let gap = constants.overbar_vertical_gap * scale;
                 let rule = (constants.overbar_rule_thickness * scale).max(0.3);
                 let y = hb.height + gap;
-                hb.items.push(Item::Rule { x: 0.0, y, width: hb.width, height: rule, color: 0 });
+                hb.items.push(Item::Rule {
+                    x: 0.0,
+                    y,
+                    width: hb.width,
+                    height: rule,
+                    color: 0,
+                });
                 hb.height = y + rule;
             } else {
                 let gap = constants.underbar_vertical_gap * scale;
                 let rule = (constants.underbar_rule_thickness * scale).max(0.3);
                 let y = -hb.depth - gap;
-                hb.items.push(Item::Rule { x: 0.0, y, width: hb.width, height: rule, color: 0 });
+                hb.items.push(Item::Rule {
+                    x: 0.0,
+                    y,
+                    width: hb.width,
+                    height: rule,
+                    color: 0,
+                });
                 hb.depth = -y + rule;
             }
             return Atom::new(hb, AtomClass::Ord);
@@ -757,12 +823,7 @@ impl<'a> MathLayouter<'a> {
         Atom::new(hb, AtomClass::Ord)
     }
 
-    fn matrix(
-        &mut self,
-        kind: MatrixKind,
-        rows: &[Vec<MathNode>],
-        cols: &[ColumnAlign],
-    ) -> Atom {
+    fn matrix(&mut self, kind: MatrixKind, rows: &[Vec<MathNode>], cols: &[ColumnAlign]) -> Atom {
         if rows.is_empty() {
             return Atom::new(HB::new(), AtomClass::Inner);
         }
@@ -799,8 +860,8 @@ impl<'a> MathLayouter<'a> {
                 depths[r] = depths[r].max(cell.depth);
             }
         }
-        let colsep = self.scaled(100.0);
-        let row_gap = self.scaled(40.0);
+        let colsep = self.scaled(500.0);
+        let row_gap = self.scaled(300.0);
         let mut total_width = 0.0;
         for w in &widths {
             total_width += w + 2.0 * colsep;
@@ -811,7 +872,6 @@ impl<'a> MathLayouter<'a> {
             baselines.push(-baseline);
             baseline += heights[r].max(depths[r]) * 2.0 + row_gap;
         }
-        let last_depth = depths.last().copied().unwrap_or(0.0);
         let mut hb = HB::new();
         for (r, row) in cells.into_iter().enumerate() {
             let mut x = 0.0;
@@ -842,7 +902,14 @@ impl<'a> MathLayouter<'a> {
         hb.depth = bottom - shift;
         let (left, right) = lrs_tex::symbols::delimiter_pair(kind);
         let mut atom = Atom::new(hb, AtomClass::Inner);
-        if !matches!(kind, MatrixKind::Plain | MatrixKind::Small | MatrixKind::Aligned | MatrixKind::Gathered | MatrixKind::Substack) {
+        if !matches!(
+            kind,
+            MatrixKind::Plain
+                | MatrixKind::Small
+                | MatrixKind::Aligned
+                | MatrixKind::Gathered
+                | MatrixKind::Substack
+        ) {
             let target = atom.hb.height + atom.hb.depth + self.scaled(100.0);
             let mut l = self.delimiter_hb(&left, target);
             let mut r = self.delimiter_hb(&right, target);
@@ -923,6 +990,10 @@ impl<'a> MathLayouter<'a> {
                 "parindent" => 15.0,
                 _ => 0.0,
             },
+            Length::Factor(v, name) => match &**name {
+                "textwidth" | "linewidth" | "columnwidth" => v * self.width,
+                _ => 0.0,
+            },
         }
     }
 }
@@ -946,7 +1017,9 @@ fn class_of(node: &MathNode) -> AtomClass {
                 AtomClass::Ord
             }
         }
-        MathNode::Frac { .. } | MathNode::Delim { .. } | MathNode::Matrix { .. } => AtomClass::Inner,
+        MathNode::Frac { .. } | MathNode::Delim { .. } | MathNode::Matrix { .. } => {
+            AtomClass::Inner
+        }
         MathNode::Sqrt { .. } => AtomClass::Ord,
         MathNode::Script { base, .. } => class_of(base),
         MathNode::BigOp { .. } | MathNode::Op { .. } => AtomClass::Op,

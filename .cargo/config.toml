@@ -1,13 +1,11 @@
-[build]
-target = "x86_64-unknown-linux-musl"
-
 [env]
 CC = "scripts/cc.sh"
 CXX = "scripts/cc.sh"
 
+# Optional fully-static build on this machine:
+#   rustup target add x86_64-unknown-linux-musl
+#   cargo build --release --target x86_64-unknown-linux-musl
 [target.x86_64-unknown-linux-musl]
-# This machine has no C toolchain installed.  rustup ships rust-lld and a
-# self-contained musl libc, which is all a pure-Rust build needs.
 linker = "scripts/rust-lld.sh"
 
 [target.x86_64-unknown-linux-gnu]

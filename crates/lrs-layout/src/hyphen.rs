@@ -188,7 +188,9 @@ impl Hyphenator {
         for start in 0..padded.len() {
             let mut node = 0usize;
             for i in start..padded.len() {
-                let Some(idx) = char_index(padded[i]) else { break };
+                let Some(idx) = char_index(padded[i]) else {
+                    break;
+                };
                 let next = self.nodes[node].children[idx];
                 if next == 0 {
                     break;
