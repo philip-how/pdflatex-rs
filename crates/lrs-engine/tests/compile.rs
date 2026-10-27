@@ -255,3 +255,29 @@ More text with a footnote.\footnote{A column footnote.}
     assert_eq!(result.stats.pages, 1);
     assert!(result.pdf.starts_with(b"%PDF-1.7"));
 }
+
+#[test]
+fn compiles_a_page_width_table_in_two_columns() {
+    let mut engine = Engine::new();
+    let src = r#"\documentclass[10pt,twocolumn]{article}
+\begin{document}
+Text before the wide float. Text before the wide float. Text before the wide
+float. Text before the wide float.
+\begin{table*}[t]
+\centering
+\begin{tabular}{lcc}
+\hline
+A & B & C \\
+\hline
+1 & 2 & 3 \\
+\hline
+\end{tabular}
+\caption{A wide table.}
+\end{table*}
+Text after the wide float.
+\end{document}"#;
+    let result = engine.compile_source("wide.tex", src);
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.stats.pages >= 1);
+    assert!(result.pdf.starts_with(b"%PDF-1.7"));
+}

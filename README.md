@@ -59,11 +59,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.5 ms | 99.3 ms | 28.8x |
-| 56 | 10.4 ms | 150.6 ms | 14.4x |
-| 139 | 25.8 ms | 267.4 ms | 10.3x |
+| 19 | 3.4 ms | 99.8 ms | 29.0x |
+| 56 | 10.6 ms | 151.0 ms | 14.2x |
+| 139 | 26.2 ms | 268.0 ms | 10.2x |
 
-Cold compilation is 38.3 ms / 99.7 ms / 240.9 ms for the same corpus, also
+Cold compilation is 38.5 ms / 100.3 ms / 254.6 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -96,9 +96,10 @@ The supported subset and the compatibility roadmap are documented in
 - `\input`, included `.bbl` files and `\graphicspath` are supported; a
   pre-generated `.bbl` is preferred and a built-in reader handles common
   `.bib` entries as a fallback.  BibTeX/Biber themselves are not executed.
-- Two-column body flow is supported, but full-width `figure*`/`table*`
-  floats and balanced final columns are not yet implemented.  TikZ is not
-  implemented.
+- Two-column body flow, full-width front matter and page-width
+  `figure*`/`table*` floats are supported.  Balanced final columns, multi-page
+  float queues and tables wrapped in block-level `\resizebox` are not yet
+  implemented.  TikZ is not implemented.
 - Unsupported commands produce diagnostics and degrade gracefully.
 
 ## License

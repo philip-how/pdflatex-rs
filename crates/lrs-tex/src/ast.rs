@@ -283,6 +283,7 @@ pub struct TableBlock {
     pub caption: Vec<Inline>,
     pub number: String,
     pub placement: String,
+    pub wide: bool,
     pub line: u32,
     pub header_rows: usize,
 }
@@ -293,6 +294,7 @@ pub struct FigureBlock {
     pub caption: Vec<Inline>,
     pub number: String,
     pub placement: String,
+    pub wide: bool,
     pub line: u32,
 }
 

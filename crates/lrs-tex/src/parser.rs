@@ -1880,6 +1880,7 @@ impl Parser {
 
     fn parse_float(&mut self, env: &str, placement: String, line: u32) -> Block {
         let is_table = env.starts_with("table");
+        let wide = env.ends_with('*');
         let saved = (
             std::mem::take(&mut self.float_caption),
             std::mem::take(&mut self.float_number),
@@ -1909,6 +1910,7 @@ impl Parser {
                 t.caption = caption;
                 t.number = if starred { String::new() } else { number };
                 t.placement = placement;
+                t.wide = wide;
                 Block::Table(t)
             } else {
                 // A table without a tabular still contributes its content, so
@@ -1925,6 +1927,7 @@ impl Parser {
                 caption,
                 number: if starred { String::new() } else { number },
                 placement,
+                wide,
                 line,
             })
         }
@@ -1967,6 +1970,7 @@ impl Parser {
         let _pos = self.ex.read_optional_group();
         let spec_tokens = self.ex.read_group().unwrap_or_default();
         let columns = parse_column_spec(&spec_tokens);
+        let wide = env.ends_with('*');
         let mut rows: Vec<TableRow> = Vec::new();
         let mut pending_rule = RuleWeight::None;
         let mut header_rows = 0usize;
@@ -2010,6 +2014,7 @@ impl Parser {
                             caption: Vec::new(),
                             number: String::new(),
                             placement: String::new(),
+                            wide,
                             line,
                             header_rows,
                         });
@@ -2163,6 +2168,7 @@ impl Parser {
             caption: Vec::new(),
             number: String::new(),
             placement: String::new(),
+            wide,
             line,
             header_rows,
         })

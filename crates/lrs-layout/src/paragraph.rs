@@ -276,8 +276,16 @@ impl<'a> ParagraphLayouter<'a> {
                             footnotes: Vec::new(),
                         }));
                     } else {
-                        let w = cfg.base_size * 12.0;
-                        let h = cfg.base_size * 8.0;
+                        let w = width
+                            .as_ref()
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                            .unwrap_or(cfg.base_size * 12.0)
+                            .max(1.0);
+                        let h = height
+                            .as_ref()
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                            .unwrap_or(w / 1.5)
+                            .max(1.0);
                         let hb = self.image_placeholder(w, h, path, cfg.base_size);
                         nodes.push(Node::Box(HBox {
                             hb,
@@ -677,8 +685,18 @@ impl<'a> ParagraphLayouter<'a> {
                         };
                         hb = hb.hcat(img);
                     } else {
-                        hb.width += size * 12.0;
-                        hb.height = hb.height.max(size * 8.0);
+                        let w = width
+                            .as_ref()
+                            .map(|l| resolve_length(l, size, 345.0))
+                            .unwrap_or(size * 12.0)
+                            .max(1.0);
+                        let h = height
+                            .as_ref()
+                            .map(|l| resolve_length(l, size, 345.0))
+                            .unwrap_or(w / 1.5)
+                            .max(1.0);
+                        let placeholder = self.image_placeholder(w, h, path, size);
+                        hb = hb.hcat(placeholder);
                     }
                 }
                 Inline::Anchor(_)
