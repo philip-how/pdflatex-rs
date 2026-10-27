@@ -855,7 +855,7 @@ fn extract_definitions(text: &str) -> String {
 }
 
 fn inject_local_definitions(source: &str, base: &Path, depth: usize) -> String {
-    if depth > 5 || std::env::var("LRS_NO_STYLE_DEFS").is_ok() {
+    if depth > 5 {
         return source.to_string();
     }
     let mut defs = String::new();

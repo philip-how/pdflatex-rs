@@ -101,6 +101,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         line_count: source.lines().count() as u32,
         ops: 0,
         bibitem_labels: options.bibitem_labels,
+        column_types: HashMap::new(),
     };
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
@@ -183,6 +184,7 @@ struct Parser {
     line_count: u32,
     ops: usize,
     bibitem_labels: bool,
+    column_types: HashMap<char, (usize, String)>,
 }
 
 impl Parser {
@@ -820,7 +822,10 @@ impl Parser {
                     self.ex.unread(tok.clone());
                     break;
                 }
-                TokenKind::Control(name) if &**name == "\\" && stop == InlineStop::Cell => {
+                TokenKind::Control(name)
+                    if stop == InlineStop::Cell
+                        && (&**name == "\\" || &**name == "tabularnewline") =>
+                {
                     self.ex.unread(tok.clone());
                     break;
                 }
@@ -1361,9 +1366,16 @@ impl Parser {
             }
             "selectfont" => true,
             "newcolumntype" => {
-                let _ = self.ex.read_group();
-                let _ = self.ex.read_optional_group();
-                let _ = self.ex.read_group();
+                let name = self.read_group_string(line).unwrap_or_default();
+                let nargs = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| tokens_to_string(&t).trim().parse::<usize>().unwrap_or(0))
+                    .unwrap_or(0);
+                let body = self.read_group_string(line).unwrap_or_default();
+                if let Some(c) = name.trim().chars().next() {
+                    self.column_types.insert(c, (nargs, body));
+                }
                 true
             }
             "aclfinalcopy" | "cvprfinalcopy" | "cvprfinalcopy*" | "iclrfinalcopy" => true,
@@ -2380,7 +2392,7 @@ impl Parser {
         }
         let _pos = self.ex.read_optional_group();
         let spec_tokens = self.ex.read_group().unwrap_or_default();
-        let columns = parse_column_spec(&spec_tokens);
+        let columns = parse_column_spec_with(&spec_tokens, &self.column_types);
         let wide = env.ends_with('*');
         let mut rows: Vec<TableRow> = Vec::new();
         let mut pending_rule = RuleWeight::None;
@@ -3155,6 +3167,13 @@ fn parse_length_tokens(tokens: &[Token]) -> Length {
 }
 
 fn parse_column_spec(tokens: &[Token]) -> Vec<ColumnSpec> {
+    parse_column_spec_with(tokens, &HashMap::new())
+}
+
+fn parse_column_spec_with(
+    tokens: &[Token],
+    custom: &HashMap<char, (usize, String)>,
+) -> Vec<ColumnSpec> {
     let mut cols = Vec::new();
     let mut i = 0;
     let mut border_left = false;
@@ -3231,6 +3250,39 @@ fn parse_column_spec(tokens: &[Token]) -> Vec<ColumnSpec> {
                         continue;
                     }
                 }
+            }
+            Some(c) if custom.contains_key(&c) => {
+                let (nargs, body) = custom.get(&c).cloned().unwrap_or((0, String::new()));
+                let mut args = Vec::new();
+                for _ in 0..nargs {
+                    i += 1;
+                    if tokens.get(i).is_some_and(|t| t.is_begin_group()) {
+                        let (group, next) = math::take_group(tokens, i);
+                        args.push(tokens_to_string(&group));
+                        i = next.saturating_sub(1);
+                    }
+                }
+                let width =
+                    if body.contains("m{#1}") || body.contains("p{#1}") || body.contains("b{#1}") {
+                        args.first()
+                            .map(|a| parse_length_tokens(&crate::lexer::lex(a).0))
+                    } else {
+                        None
+                    };
+                let align = if body.contains("raggedright") || body.contains('l') {
+                    ColumnAlign::Left
+                } else if body.contains('r') {
+                    ColumnAlign::Right
+                } else {
+                    ColumnAlign::Center
+                };
+                cols.push(ColumnSpec {
+                    align,
+                    width,
+                    left_border: border_left,
+                    right_border: false,
+                });
+                border_left = false;
             }
             _ => {}
         }
