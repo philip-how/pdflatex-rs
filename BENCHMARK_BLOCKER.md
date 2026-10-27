@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: 788eb93
+Engine commit: 8bf77e6
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -35,17 +35,16 @@ Page counts already show the scale of the remaining gap:
 |---|---:|---:|
 | attention | 16 | 23 |
 | resnet | 15 | 12 |
-| adam | 15 | 1 |
+| adam | 15 | 15 (pdfpages support added) |
 | gan | 9 | 5 |
 | bert | 18 | 31 |
 | higgs | 45 | 10 |
 | shor | 28 | 35 |
 | ricci | 39 | 8 |
 
-The `adam` case is a wrapper source that includes a 15-page PDF through
-`\includepdf`; Loom has no `pdfpages` support, so it emits one page.
-Ricci/Higgs/Adam are therefore not mere tolerance problems: Loom is missing
-document-level features or produces radically different pagination.
+Adam now uses Loom's `pdfpages` support and matches the 15-page count.
+Ricci, Higgs and the remaining papers still have large pagination differences
+because of missing figure rendering, paragraph metrics and layout fidelity.
 
 ## Why exact visual/structure is an absolute blocker with the present engine
 
@@ -75,6 +74,10 @@ differences.
 - Anchor-only boxes no longer trigger top-skip.
 - Raster image trim and float queue packing.
 - Nested tabular cells no longer hang.
+- `pdfpages`/`\includepdf` multi-page PDF inclusion.
+- `\onecolumn`/`\twocolumn` switching and column-local `\newpage`.
+- Deterministic `\today` via `SOURCE_DATE_EPOCH`.
+- LM17 title style, framed/colorbox inline boxes and heading spacing.
 - PDF figure page/trim regression tests.
 
 ## Honest options
