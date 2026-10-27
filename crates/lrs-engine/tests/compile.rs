@@ -231,3 +231,27 @@ See \cite{k}.
     assert_eq!(result.stats.pages, 1);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn compiles_a_two_column_document() {
+    let mut engine = Engine::new();
+    let src = r#"\documentclass[10pt,twocolumn]{article}
+\title{A Two-column Test}
+\author{Someone}
+\begin{document}
+\maketitle
+\begin{abstract}
+An abstract that spans the full text block above the columns.
+\end{abstract}
+\section{First}
+This paragraph is long enough to wrap in a narrow column. This paragraph is
+long enough to wrap in a narrow column. This paragraph is long enough to wrap
+in a narrow column.
+\section{Second}
+More text with a footnote.\footnote{A column footnote.}
+\end{document}"#;
+    let result = engine.compile_source("twocolumn.tex", src);
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert_eq!(result.stats.pages, 1);
+    assert!(result.pdf.starts_with(b"%PDF-1.7"));
+}

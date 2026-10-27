@@ -78,7 +78,7 @@ impl Engine {
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         apply_geometry(&mut layout_cfg, &expanded_source);
         let mut parse_options = parse_options_for(&class.0, &class.1);
-        parse_options.text_width = layout_cfg.text_width;
+        parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
         parse_options.margin_left = layout_cfg.margin_left;
         parse_options.margin_top = layout_cfg.margin_top;
@@ -484,6 +484,12 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         margin_top: 125.0,
         text_width: tw,
         text_height: th,
+        columns: if options.iter().any(|o| o == "twocolumn") {
+            2
+        } else {
+            1
+        },
+        column_gap: 18.0,
         top_skip: 10.0,
         footskip: 30.0,
         base_size: size,

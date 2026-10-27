@@ -1,0 +1,34 @@
+\documentclass[10pt,twocolumn]{article}
+\title{Two-column typesetting with Loom}
+\author{The LaTeX-rs Project}
+\begin{document}
+\maketitle
+\begin{abstract}
+This example exercises full-width front matter and column flow.  The title and
+abstract span the text block, while the body is set in two columns with
+independent line breaking and footnotes.
+\end{abstract}
+
+\section{Columns}
+Loom flows vertical material into the left column and continues at the top of
+the right column.  Paragraphs are broken independently at the column measure,
+so line lengths stay consistent across columns.
+
+A footnote in the right column demonstrates that each column keeps its own
+footnote area.\footnote{Column footnotes are placed at the bottom of the column
+that references them.}
+
+\section{Structure}
+Headings, lists, display mathematics and figures participate in the same
+column flow.  The page builder selects breakpoints within a column and starts
+the next column when the current one is full.
+
+\begin{itemize}
+\item column-aware page building
+\item full-width title and abstract
+\item per-column footnotes
+\end{itemize}
+\[
+  \sum_{i=1}^{n} i = \frac{n(n+1)}{2}.
+\]
+\end{document}

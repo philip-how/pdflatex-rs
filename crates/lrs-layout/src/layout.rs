@@ -25,6 +25,8 @@ pub struct LayoutConfig {
     pub margin_top: Pt,
     pub text_width: Pt,
     pub text_height: Pt,
+    pub columns: usize,
+    pub column_gap: Pt,
     pub top_skip: Pt,
     pub footskip: Pt,
     pub base_size: Pt,
@@ -44,6 +46,25 @@ pub struct TocEntry {
     pub page: u32,
 }
 
+impl LayoutConfig {
+    pub fn column_count(&self) -> usize {
+        self.columns.max(1)
+    }
+
+    pub fn column_width(&self) -> Pt {
+        let cols = self.column_count() as f64;
+        if cols <= 1.0 {
+            self.text_width
+        } else {
+            ((self.text_width - self.column_gap * (cols - 1.0)) / cols).max(24.0)
+        }
+    }
+
+    pub fn column_step(&self) -> Pt {
+        self.column_width() + self.column_gap
+    }
+}
+
 impl Default for LayoutConfig {
     fn default() -> Self {
         // A4 paper with article's 10pt text block.  pdfTeX on this system uses
@@ -55,6 +76,8 @@ impl Default for LayoutConfig {
             margin_top: 125.0,
             text_width: 345.0,
             text_height: 550.0,
+            columns: 1,
+            column_gap: 18.0,
             top_skip: 10.0,
             footskip: 30.0,
             base_size: 10.0,
@@ -97,10 +120,25 @@ pub struct HeadingPlacement {
 #[derive(Clone, Debug)]
 pub(crate) enum VNode {
     Box(VBox),
-    Glue { height: Pt, stretch: Pt, shrink: Pt },
-    Penalty { value: i32 },
+    Glue {
+        height: Pt,
+        stretch: Pt,
+        shrink: Pt,
+    },
+    Penalty {
+        value: i32,
+    },
     PageBreak,
     Float(FloatBox),
+    /// Full-width material (title, abstract, TOC) placed above the columns.
+    Span(VBox),
+}
+
+#[derive(Clone, Debug)]
+struct ColumnSlice {
+    start: usize,
+    end: usize,
+    footnotes: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -203,8 +241,25 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let t0 = std::time::Instant::now();
         self.meta = doc.meta.clone();
         self.layout_footnotes(doc);
-        let width = self.cfg.text_width;
-        let mut material = self.layout_blocks(&doc.blocks, width, 0.0, Align::Justify);
+        let width = self.cfg.column_width();
+        let mut material = Vec::new();
+        if self.cfg.column_count() > 1 {
+            let split = front_matter_len(&doc.blocks);
+            if split > 0 {
+                let front = self.layout_blocks(
+                    &doc.blocks[..split],
+                    self.cfg.text_width,
+                    0.0,
+                    Align::Justify,
+                );
+                if !front.is_empty() {
+                    material.push(VNode::Span(float_box(front, 'h').vbox));
+                }
+            }
+            material.extend(self.layout_blocks(&doc.blocks[split..], width, 0.0, Align::Justify));
+        } else {
+            material = self.layout_blocks(&doc.blocks, width, 0.0, Align::Justify);
+        }
         let t1 = std::time::Instant::now();
         // Remove leading/trailing glue and penalties where possible.
         while matches!(
@@ -1434,7 +1489,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     inlines.extend(p.inlines.clone());
                 }
             }
-            let mut cfg = self.par_cfg(self.cfg.text_width);
+            let note_width = self.cfg.column_width();
+            let mut cfg = self.par_cfg(note_width);
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
             cfg.base_size = self.cfg.base_size * 0.8;
@@ -1458,7 +1514,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 copy.shift(0.0, -baseline);
                 hb.items.extend(copy.items);
             }
-            hb.width = self.cfg.text_width;
+            hb.width = note_width;
             hb.height = height;
             hb.depth = depth;
             let hash = lrs_tex::hash(&(
@@ -1482,7 +1538,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut pos = 0usize;
         let mut page_no = 1u32;
         let mut pending: Vec<FloatBox> = Vec::new();
-        while pos < material.len() {
+        while pos < material.len() || !pending.is_empty() {
             // Skip leading glue, penalties and page breaks.
             while pos < material.len()
                 && matches!(
@@ -1492,135 +1548,196 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             {
                 pos += 1;
             }
-            if pos >= material.len() {
+            if pos >= material.len() && pending.is_empty() {
                 break;
             }
+            let mut spans: Vec<VBox> = Vec::new();
+            while pos < material.len() {
+                if let VNode::Span(vb) = &material[pos] {
+                    spans.push(vb.clone());
+                    pos += 1;
+                } else {
+                    break;
+                }
+            }
+            let span_height: f64 = spans.iter().map(|b| b.height + b.depth).sum();
             let mut page_floats = std::mem::take(&mut pending);
-            let mut float_height: f64 = page_floats
+            let float_height: f64 = page_floats
                 .iter()
                 .map(|f| f.vbox.height + f.vbox.depth + 6.0)
                 .sum();
-            let initial_height = float_height;
             let mut next_floats: Vec<FloatBox> = Vec::new();
-            let mut i = pos;
-            let mut height = float_height;
-            let mut last_break: Option<(usize, bool)> = None;
-            let mut footnotes: HashSet<usize> = HashSet::new();
-            let mut footnote_height = 0.0;
-            while i < material.len() {
-                match &material[i] {
-                    VNode::Box(b) => {
-                        let mut new_notes = footnotes.clone();
-                        for id in &b.footnotes {
-                            if new_notes.insert(*id) {
-                                footnote_height += self
-                                    .footnotes
-                                    .get(*id)
-                                    .map(|f| f.height + f.depth + 2.0)
-                                    .unwrap_or(0.0);
+            let mut columns: Vec<ColumnSlice> = Vec::new();
+            let mut page_break = false;
+
+            for col_idx in 0..self.cfg.column_count() {
+                if pos >= material.len() {
+                    break;
+                }
+                // Discard breakpoints left over at a column boundary, but a
+                // page break must still force the next physical page.
+                while pos < material.len()
+                    && matches!(material[pos], VNode::Glue { .. } | VNode::Penalty { .. })
+                {
+                    pos += 1;
+                }
+                if pos >= material.len() {
+                    break;
+                }
+                if matches!(material[pos], VNode::PageBreak) {
+                    pos += 1;
+                    page_break = true;
+                    break;
+                }
+
+                let initial_height = if col_idx == 0 { float_height } else { 0.0 };
+                let mut i = pos;
+                let mut height = initial_height;
+                let mut last_break: Option<(usize, bool)> = None;
+                let mut footnotes: HashSet<usize> = HashSet::new();
+                let mut footnote_height = 0.0;
+                while i < material.len() {
+                    match &material[i] {
+                        VNode::Box(b) => {
+                            let mut new_notes = footnotes.clone();
+                            for id in &b.footnotes {
+                                if new_notes.insert(*id) {
+                                    footnote_height += self
+                                        .footnotes
+                                        .get(*id)
+                                        .map(|f| f.height + f.depth + 2.0)
+                                        .unwrap_or(0.0);
+                                }
                             }
+                            if height + b.height + b.depth + footer_height(footnote_height)
+                                > self.cfg.text_height - span_height + 0.01
+                                && i > pos
+                            {
+                                break;
+                            }
+                            height += b.height + b.depth;
+                            footnotes = new_notes;
+                            i += 1;
                         }
-                        if height + b.height + b.depth + footer_height(footnote_height)
-                            > self.cfg.text_height + 0.01
-                            && i > pos
-                        {
-                            break;
-                        }
-                        height += b.height + b.depth;
-                        footnotes = new_notes;
-                        i += 1;
-                    }
-                    VNode::Glue { height: h, .. } => {
-                        if height + *h > self.cfg.text_height + 0.01 && i > pos {
-                            break;
-                        }
-                        height += *h;
-                        last_break = Some((i, false));
-                        i += 1;
-                    }
-                    VNode::Penalty { value } => {
-                        if *value < 10000 {
+                        VNode::Glue { height: h, .. } => {
+                            if height + *h > self.cfg.text_height - span_height + 0.01 && i > pos {
+                                break;
+                            }
+                            height += *h;
                             last_break = Some((i, false));
+                            i += 1;
                         }
-                        i += 1;
-                    }
-                    VNode::PageBreak => {
-                        last_break = Some((i, true));
-                        i += 1;
-                        break;
-                    }
-                    VNode::Float(f) => {
-                        if i == pos && height == initial_height {
-                            page_floats.push(f.clone());
-                            height += f.vbox.height + f.vbox.depth + 6.0;
-                        } else {
-                            next_floats.push(f.clone());
+                        VNode::Penalty { value } => {
+                            if *value < 10000 {
+                                last_break = Some((i, false));
+                            }
+                            i += 1;
                         }
-                        i += 1;
+                        VNode::PageBreak => {
+                            last_break = Some((i, true));
+                            i += 1;
+                            break;
+                        }
+                        VNode::Float(f) => {
+                            if col_idx == 0 && i == pos && height == initial_height {
+                                page_floats.push(f.clone());
+                                height += f.vbox.height + f.vbox.depth + 6.0;
+                            } else {
+                                next_floats.push(f.clone());
+                            }
+                            i += 1;
+                        }
+                        VNode::Span(_) => {
+                            if i > pos {
+                                break;
+                            }
+                            i += 1;
+                        }
                     }
                 }
-            }
-            let (mut end, forced, mut advance) = if i >= material.len() {
-                (i, false, false)
-            } else if let Some((bp, force)) = last_break {
-                if bp >= pos {
-                    (bp, force, true)
+                let (mut end, forced, mut advance) = if i >= material.len() {
+                    (i, false, false)
+                } else if let Some((bp, force)) = last_break {
+                    if bp >= pos {
+                        (bp, force, true)
+                    } else {
+                        (i, false, false)
+                    }
                 } else {
                     (i, false, false)
+                };
+                if end <= pos {
+                    if col_idx == 0 && !page_floats.is_empty() {
+                        // Only the pending floats fit on this page.
+                        break;
+                    }
+                    // A single oversized box occupies this column; move past it.
+                    end = (pos + 1).min(material.len());
+                    advance = true;
                 }
-            } else {
-                (i, false, false)
-            };
-            if end <= pos {
-                if !page_floats.is_empty() {
-                    let mut page = self.place_page(page_no, &[], &page_floats);
-                    page.hash = hash_nodes(&[], page_no) ^ hash_floats(&page_floats, page_no);
-                    pages.push(page);
-                    page_no += 1;
-                    pending = next_floats;
-                    continue;
-                }
-                // A single oversized box occupies this page; move past it.
-                end = (pos + 1).min(material.len());
-                advance = true;
-            }
-            // Skip a trailing glue/penalty/page-break node.  When the page
-            // ended because the next box did not fit, that box must start the
-            // following page and must not be skipped.
-            let next = if advance && end < material.len() {
-                end + 1
-            } else {
-                end
-            };
-            if std::env::var("LRS_DEBUG_PAGES").is_ok() {
-                eprintln!(
-                    "page {page_no}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
-                );
-                if std::env::var("LRS_DEBUG_NODES").is_ok() {
-                    for (idx, node) in material[pos..end].iter().enumerate() {
-                        let desc = match node {
-                            VNode::Box(b) => format!(
-                                "box h={:.1} d={:.1} items={}",
-                                b.height,
-                                b.depth,
-                                match &b.items {
-                                    BoxItems::Owned(v) => v.len(),
-                                    _ => 0,
+                let next = if advance && end < material.len() {
+                    end + 1
+                } else {
+                    end
+                };
+                let mut note_ids: Vec<usize> = footnotes.into_iter().collect();
+                note_ids.sort_unstable();
+                if std::env::var("LRS_DEBUG_PAGES").is_ok() {
+                    eprintln!(
+                        "page {page_no} col {col_idx}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
+                    );
+                    if std::env::var("LRS_DEBUG_NODES").is_ok() {
+                        for (idx, node) in material[pos..end].iter().enumerate() {
+                            let desc = match node {
+                                VNode::Box(b) => format!(
+                                    "box h={:.1} d={:.1} items={}",
+                                    b.height,
+                                    b.depth,
+                                    match &b.items {
+                                        BoxItems::Owned(v) => v.len(),
+                                        _ => 0,
+                                    }
+                                ),
+                                VNode::Glue { height, .. } => format!("glue h={height:.1}"),
+                                VNode::Penalty { value } => format!("penalty {value}"),
+                                VNode::PageBreak => "pagebreak".into(),
+                                VNode::Float(f) => {
+                                    format!("float h={:.1}", f.vbox.height + f.vbox.depth)
                                 }
-                            ),
-                            VNode::Glue { height, .. } => format!("glue h={height:.1}"),
-                            VNode::Penalty { value } => format!("penalty {value}"),
-                            VNode::PageBreak => "pagebreak".into(),
-                            VNode::Float(f) => {
-                                format!("float h={:.1}", f.vbox.height + f.vbox.depth)
-                            }
-                        };
-                        eprintln!("  {} -> {}", pos + idx, desc);
+                                VNode::Span(b) => format!("span h={:.1}", b.height + b.depth),
+                            };
+                            eprintln!("  {} -> {}", pos + idx, desc);
+                        }
                     }
                 }
+                columns.push(ColumnSlice {
+                    start: pos,
+                    end,
+                    footnotes: note_ids,
+                });
+                pos = next;
+                page_break |= forced;
+                if page_break || pos >= material.len() {
+                    break;
+                }
             }
-            let hash =
-                hash_nodes(&material[pos..end], page_no) ^ hash_floats(&page_floats, page_no);
+
+            if columns.is_empty() {
+                if page_floats.is_empty() && spans.is_empty() {
+                    if pos < material.len() {
+                        pos += 1;
+                        continue;
+                    }
+                    break;
+                }
+                columns.push(ColumnSlice {
+                    start: pos,
+                    end: pos,
+                    footnotes: Vec::new(),
+                });
+            }
+
+            let hash = hash_page(page_no, material, &columns, &page_floats, &spans);
             let page = if let Some(cached) = self.cache.page(hash) {
                 for item in cached.items.iter() {
                     if let Item::Anchor { key, .. } = item {
@@ -1629,7 +1746,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 (*cached).clone()
             } else {
-                let mut page = self.place_page(page_no, &material[pos..end], &page_floats);
+                let mut page = self.place_page(page_no, material, &columns, &page_floats, &spans);
                 page.hash = hash;
                 let page = Rc::new(page);
                 self.cache.insert_page(hash, page.clone());
@@ -1638,18 +1755,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             pages.push(page);
             page_no += 1;
             pending = next_floats;
-            pos = next;
         }
         while !pending.is_empty() {
             let floats = std::mem::take(&mut pending);
-            let mut page = self.place_page(page_no, &[], &floats);
-            page.hash = hash_nodes(&[], page_no) ^ hash_floats(&floats, page_no);
+            let columns: Vec<ColumnSlice> = Vec::new();
+            let hash = hash_page(page_no, material, &columns, &floats, &[]);
+            let mut page = self.place_page(page_no, material, &columns, &floats, &[]);
+            page.hash = hash;
             pages.push(page);
             page_no += 1;
         }
         if pages.is_empty() {
-            let mut page = self.place_page(1, &[], &[]);
-            page.hash = hash_nodes(&[], 1);
+            let columns: Vec<ColumnSlice> = Vec::new();
+            let mut page = self.place_page(1, material, &columns, &[], &[]);
+            page.hash = hash_page(1, material, &columns, &[], &[]);
             pages.push(page);
         }
         // Map the synthetic heading anchors by insertion order.
@@ -1661,15 +1780,92 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         pages
     }
 
-    fn place_page(&mut self, number: u32, nodes: &[VNode], floats: &[FloatBox]) -> Page {
+    fn place_page(
+        &mut self,
+        number: u32,
+        material: &[VNode],
+        columns: &[ColumnSlice],
+        floats: &[FloatBox],
+        spans: &[VBox],
+    ) -> Page {
+        let mut items = Vec::new();
+        let mut span_offset = 0.0;
+        for span in spans {
+            let baseline_from_top = span_offset + span.height;
+            let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
+            let x = self.cfg.margin_left + span.x;
+            let mut shifted = match &span.items {
+                BoxItems::Owned(items) => items.clone(),
+                BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
+            };
+            for item in &mut shifted {
+                match item {
+                    Item::GlyphRun { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Anchor { x: ix, y: iy, key } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                        self.page_map.insert(key.clone(), number);
+                    }
+                }
+            }
+            items.extend(shifted);
+            span_offset += span.height + span.depth;
+        }
+        let step = self.cfg.column_step();
+        for (idx, col) in columns.iter().enumerate() {
+            let left = self.cfg.margin_left + idx as f64 * step;
+            let col_floats: &[FloatBox] = if idx == 0 { floats } else { &[] };
+            let column_items = self.place_column(
+                number,
+                &material[col.start..col.end],
+                col_floats,
+                left,
+                &col.footnotes,
+                span_offset,
+            );
+            items.extend(column_items);
+        }
+        let text = number.to_string();
+        let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
+        let x = (self.cfg.page_width - hb.width) / 2.0;
+        let y =
+            self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
+        hb.shift(x, y);
+        items.extend(hb.items);
+        Page {
+            number,
+            width: self.cfg.page_width,
+            height: self.cfg.page_height,
+            items: Arc::from(items),
+            hash: 0,
+        }
+    }
+
+    fn place_column(
+        &mut self,
+        number: u32,
+        nodes: &[VNode],
+        floats: &[FloatBox],
+        left: f64,
+        footnote_ids: &[usize],
+        top_offset: f64,
+    ) -> Vec<Item> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
         for f in floats.iter().filter(|f| f.placement == 't') {
             let b = &f.vbox;
             let baseline_from_top = cursor + b.height;
-            let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
-            let x = self.cfg.margin_left + b.x;
+            let baseline_y =
+                self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+            let x = left + b.x;
             let mut shifted = match &b.items {
                 BoxItems::Owned(items) => items.clone(),
                 BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
@@ -1696,16 +1892,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             first_box = false;
             let _ = f.placement;
         }
-        let mut footnote_ids: Vec<usize> = Vec::new();
-        for node in nodes {
-            if let VNode::Box(b) = node {
-                for id in &b.footnotes {
-                    if !footnote_ids.contains(id) {
-                        footnote_ids.push(*id);
-                    }
-                }
-            }
-        }
         for node in nodes {
             match node {
                 VNode::Box(b) => {
@@ -1714,8 +1900,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     first_box = false;
                     let baseline_from_top = cursor + b.height;
-                    let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
-                    let x = self.cfg.margin_left + b.x;
+                    let baseline_y =
+                        self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                    let x = left + b.x;
                     let mut shifted = match &b.items {
                         BoxItems::Owned(items) => items.clone(),
                         BoxItems::ParagraphLine(layout, line) => {
@@ -1743,7 +1930,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cursor += b.height + b.depth;
                 }
                 VNode::Glue { height, .. } => cursor += height,
-                VNode::Penalty { .. } | VNode::PageBreak | VNode::Float(_) => {}
+                VNode::Penalty { .. } | VNode::PageBreak | VNode::Float(_) | VNode::Span(_) => {}
             }
         }
         let bottom_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 'b').collect();
@@ -1756,8 +1943,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             for f in bottom_floats {
                 let b = &f.vbox;
                 let baseline_from_top = from_top + b.height;
-                let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
-                let x = self.cfg.margin_left + b.x;
+                let baseline_y =
+                    self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                let x = left + b.x;
                 let mut shifted = match &b.items {
                     BoxItems::Owned(items) => items.clone(),
                     BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
@@ -1792,38 +1980,55 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let bottom = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height;
             let sep_y = bottom + area + 4.0;
             items.push(Item::Rule {
-                x: self.cfg.margin_left,
+                x: left,
                 y: sep_y,
-                width: self.cfg.text_width * 0.3,
+                width: self.cfg.column_width() * 0.3,
                 height: 0.4,
                 color: 0,
             });
             let mut fy = bottom + area;
             for id in footnote_ids {
-                if let Some(f) = self.footnotes.get(id) {
+                if let Some(f) = self.footnotes.get(*id) {
                     fy -= f.height;
                     let mut hb = f.hb.clone();
-                    hb.shift(self.cfg.margin_left, fy);
+                    hb.shift(left, fy);
                     items.extend(hb.items);
                     fy -= f.depth + 2.0;
                 }
             }
         }
-        let text = number.to_string();
-        let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
-        let x = (self.cfg.page_width - hb.width) / 2.0;
-        let y =
-            self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
-        hb.shift(x, y);
-        items.extend(hb.items);
-        Page {
-            number,
-            width: self.cfg.page_width,
-            height: self.cfg.page_height,
-            items: Arc::from(items),
-            hash: 0,
-        }
+        items
     }
+}
+
+fn hash_page(
+    page_no: u32,
+    material: &[VNode],
+    columns: &[ColumnSlice],
+    floats: &[FloatBox],
+    spans: &[VBox],
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    page_no.hash(&mut h);
+    columns.len().hash(&mut h);
+    for (idx, col) in columns.iter().enumerate() {
+        idx.hash(&mut h);
+        hash_nodes(
+            &material[col.start..col.end],
+            page_no.wrapping_add((idx as u32).wrapping_mul(1_000_003)),
+        )
+        .hash(&mut h);
+    }
+    hash_floats(floats, page_no).hash(&mut h);
+    spans.len().hash(&mut h);
+    for span in spans {
+        span.content_hash.hash(&mut h);
+        span.width.to_bits().hash(&mut h);
+        span.height.to_bits().hash(&mut h);
+        span.depth.to_bits().hash(&mut h);
+    }
+    h.finish()
 }
 
 fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
@@ -1856,6 +2061,13 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 value.hash(&mut h);
             }
             VNode::PageBreak => 3u8.hash(&mut h),
+            VNode::Span(b) => {
+                5u8.hash(&mut h);
+                b.content_hash.hash(&mut h);
+                b.width.to_bits().hash(&mut h);
+                b.height.to_bits().hash(&mut h);
+                b.depth.to_bits().hash(&mut h);
+            }
             VNode::Float(f) => {
                 4u8.hash(&mut h);
                 f.hash.hash(&mut h);
@@ -1874,6 +2086,21 @@ fn hash_floats(floats: &[FloatBox], page_no: u32) -> u64 {
         f.placement.hash(&mut h);
     }
     h.finish()
+}
+
+fn front_matter_len(blocks: &[Block]) -> usize {
+    let mut n = 0;
+    while n < blocks.len() {
+        match &blocks[n] {
+            Block::Title { .. }
+            | Block::Abstract(_)
+            | Block::TableOfContents
+            | Block::VSpace(_)
+            | Block::Rule { .. } => n += 1,
+            _ => break,
+        }
+    }
+    n
 }
 
 fn float_placement(spec: &str) -> Option<char> {

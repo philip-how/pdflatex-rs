@@ -44,7 +44,10 @@ vertical delimiter variants and recursive script/fraction/radical rules.
 The page builder consumes vertical boxes, glue and penalties, chooses legal
 breakpoints, applies top-skip, and writes page numbers, footnotes, TOC entries
 and deferred top/bottom floats.  Figures and tables are kept with their
-captions; oversized blocks are scaled down to fit the text area.
+captions; oversized blocks are scaled down to fit the text area.  In
+`twocolumn` mode the same vertical material is flowed into two columns per
+physical page, with full-width front matter placed above them and independent
+per-column footnote areas.
 
 ## Incrementality
 
