@@ -360,12 +360,25 @@ impl<'a> MathParser<'a> {
                 }
                 _ => {}
             }
-            let Some(mut atom) = self.parse_atom() else {
-                // Ensure progress even if the atom parser rejected a token.
-                if self.pos < self.tokens.len() {
-                    self.pos += 1;
-                }
-                continue;
+            let empty_base = self.peek().is_some_and(|t| {
+                matches!(
+                    &t.kind,
+                    TokenKind::Char('^', Cat::Superscript) | TokenKind::Char('_', Cat::Subscript)
+                )
+            });
+            let mut atom = if empty_base {
+                MathNode::Row(Vec::new())
+            } else {
+                let before = self.pos;
+                let Some(atom) = self.parse_atom() else {
+                    // Ensure progress even if the atom parser rejected a token
+                    // without consuming it.
+                    if self.pos == before && self.pos < self.tokens.len() {
+                        self.pos += 1;
+                    }
+                    continue;
+                };
+                atom
             };
             atom = self.parse_scripts(atom);
             nodes.push(atom);
@@ -644,10 +657,12 @@ impl<'a> MathParser<'a> {
                     body: Box::new(body),
                 })
             }
-            "mathrm" | "mathup" | "mathnormal" => Some(MathNode::Styled {
-                alphabet: MathAlphabet::Normal,
-                body: Box::new(self.parse_group_expr()),
-            }),
+            "mathrm" | "mathup" | "mathnormal" | "textrm" | "textnormal" => {
+                Some(MathNode::Styled {
+                    alphabet: MathAlphabet::Normal,
+                    body: Box::new(self.parse_group_expr()),
+                })
+            }
             "mathbf" | "mathbold" => Some(MathNode::Styled {
                 alphabet: MathAlphabet::Bold,
                 body: Box::new(self.parse_group_expr()),
@@ -785,7 +800,7 @@ impl<'a> MathParser<'a> {
             "negthickspace" => Some(MathNode::Space(MathSpace::NegativeThick)),
             " " => Some(MathNode::Space(MathSpace::Custom(333))),
             "enspace" => Some(MathNode::Space(MathSpace::Custom(500))),
-            "hspace" | "hspace*" | "mkern" | "mskip" | "hskip" => {
+            "hspace" | "hspace*" | "kern" | "mkern" | "mskip" | "hskip" => {
                 let group = if self.peek().is_some_and(|t| t.is_begin_group()) {
                     self.read_group_tokens()
                 } else {

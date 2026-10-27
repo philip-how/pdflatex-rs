@@ -1140,7 +1140,7 @@ impl<'a> ParagraphLayouter<'a> {
                         demerits -= penalty_value.powi(2);
                     }
                     if flagged && state.flagged {
-                        demerits += 3000.0;
+                        demerits += 10000.0;
                     }
                     if state.fitness.abs_diff(fitness) > 1 {
                         demerits += 10000.0;
@@ -1149,7 +1149,7 @@ impl<'a> ParagraphLayouter<'a> {
                         pos: bp + 1,
                         fitness,
                         flagged,
-                        demerits: state.demerits + demerits + hyp_penalty,
+                        demerits: state.demerits + demerits,
                         prev: Some(si),
                         bp,
                     });

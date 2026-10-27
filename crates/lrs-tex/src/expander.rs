@@ -537,6 +537,9 @@ impl Expander {
         let mut value = match name {
             "iftrue" => true,
             "iffalse" => false,
+            // The expander has no math-mode state; choose the text branch.
+            // This is the branch used by unit macros such as \GeV in prose.
+            "ifmmode" => false,
             "ifdefined" => {
                 let t = self.next_raw_non_space();
                 match t {
@@ -864,6 +867,7 @@ impl Expander {
             || name == "ifcase"
             || name == "iftrue"
             || name == "iffalse"
+            || name == "ifmmode"
         {
             return true;
         }

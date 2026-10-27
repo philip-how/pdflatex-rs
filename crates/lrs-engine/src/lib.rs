@@ -80,6 +80,7 @@ impl Engine {
             lrs_tex::input::expand_inputs_with_job(source, base_dir, job);
         let expanded_source =
             lrs_tex::bib::resolve_bibliographies_with_job(&expanded_source, base_dir, job);
+        let expanded_source = inject_local_definitions(&expanded_source, base_dir, 0);
         if std::env::var("LRS_DEBUG_BIB").is_ok() {
             eprintln!(
                 "bib debug: bbl={} bibliography={}",
@@ -658,6 +659,259 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
 /// Scan local `.sty` files loaded by the document (recursively) and apply
 /// their page geometry and length settings.  This is what makes document
 /// classes such as `nips_2017` or `acl` lay out at their intended measure.
+fn read_control_at(text: &str, mut i: usize) -> Option<(String, usize)> {
+    while i < text.len() && text.as_bytes()[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i >= text.len() || text.as_bytes()[i] != b'\\' {
+        return None;
+    }
+    let mut end = i + 1;
+    for (k, c) in text[i + 1..].char_indices() {
+        if c.is_ascii_alphabetic() || c == '@' {
+            end = i + 1 + k + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    Some((text[i..end].to_string(), end))
+}
+
+fn skip_spaces(text: &str, mut i: usize) -> usize {
+    while i < text.len() && text.as_bytes()[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    i
+}
+
+fn skip_optional_group(text: &str, i: usize) -> usize {
+    let i = skip_spaces(text, i);
+    if i < text.len() && text.as_bytes()[i] == b'[' {
+        if let Some(end) = text[i..].find(']') {
+            return i + end + 1;
+        }
+    }
+    i
+}
+
+fn read_braced_at(text: &str, i: usize) -> Option<usize> {
+    let i = skip_spaces(text, i);
+    if i >= text.len() || text.as_bytes()[i] != b'{' {
+        return None;
+    }
+    let (_, end) = balanced_group(text, i);
+    Some(end)
+}
+
+/// Collect macro/environment definitions from local style files so that the
+/// document's own notation resolves even though system packages are not run.
+fn extract_definitions(text: &str) -> String {
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i < text.len() {
+        let rest = &text[i..];
+        let mut captured_end: Option<usize> = None;
+        for cmd in [
+            "\\newcommand",
+            "\\renewcommand",
+            "\\providecommand",
+            "\\DeclareRobustCommand",
+        ] {
+            if rest.starts_with(cmd) {
+                let mut j = i + cmd.len();
+                j = skip_spaces(text, j);
+                if j < text.len() && text.as_bytes()[j] == b'*' {
+                    j += 1;
+                }
+                let (_, mut j) = match read_control_at(text, j) {
+                    Some(v) => v,
+                    None => break,
+                };
+                let mut k = skip_optional_group(text, j);
+                k = skip_optional_group(text, k);
+                j = read_braced_at(text, k).unwrap_or(j);
+                captured_end = Some(j);
+                break;
+            }
+        }
+        if captured_end.is_none() {
+            for cmd in ["\\def", "\\gdef", "\\edef", "\\xdef"] {
+                if rest.starts_with(cmd) {
+                    let j = skip_spaces(text, i + cmd.len());
+                    let Some((_, mut j)) = read_control_at(text, j) else {
+                        break;
+                    };
+                    while j < text.len() && text.as_bytes()[j] != b'{' {
+                        j += 1;
+                    }
+                    j = read_braced_at(text, j).unwrap_or(j);
+                    captured_end = Some(j);
+                    break;
+                }
+            }
+        }
+        if captured_end.is_none()
+            && (rest.starts_with("\\newenvironment") || rest.starts_with("\\renewenvironment"))
+        {
+            let cmd_len = if rest.starts_with("\\renewenvironment") {
+                17
+            } else {
+                15
+            };
+            let mut j = i + cmd_len;
+            if j < text.len() && text.as_bytes()[j] == b'*' {
+                j += 1;
+            }
+            j = skip_optional_group(text, j);
+            // Name group.
+            j = read_braced_at(text, j).unwrap_or(j);
+            j = skip_optional_group(text, j);
+            j = skip_optional_group(text, j);
+            j = read_braced_at(text, j).unwrap_or(j);
+            j = read_braced_at(text, j).unwrap_or(j);
+            captured_end = Some(j);
+        }
+        if captured_end.is_none()
+            && (rest.starts_with("\\DeclareMathOperator") || rest.starts_with("\\newtheorem"))
+        {
+            let mut j = i + if rest.starts_with("\\DeclareMathOperator") {
+                20
+            } else {
+                11
+            };
+            if j < text.len() && text.as_bytes()[j] == b'*' {
+                j += 1;
+            }
+            j = skip_optional_group(text, j);
+            j = read_braced_at(text, j).unwrap_or(j);
+            j = skip_optional_group(text, j);
+            j = read_braced_at(text, j).unwrap_or(j);
+            j = read_braced_at(text, j).unwrap_or(j);
+            captured_end = Some(j);
+        }
+        if let Some(end) = captured_end {
+            let snippet = &text[i..end];
+            let internal = snippet
+                .find("\\@")
+                .is_some_and(|p| snippet[..p].ends_with('\\') || snippet[p..].starts_with("\\@"));
+            let name_start = snippet.find('\\').unwrap_or(0);
+            let name: String = snippet[name_start..]
+                .chars()
+                .skip(1)
+                .take_while(|c| c.is_ascii_alphabetic() || *c == '@')
+                .collect();
+            let deny = matches!(
+                name.as_str(),
+                "par" | "begin" | "end" | "relax" | "protect" | "noindent" | "indent"
+            );
+            let parameterized = snippet
+                .split_once('{')
+                .is_some_and(|(head, _)| head.contains('#'));
+            let recursive = snippet
+                .split_once('{')
+                .is_some_and(|(_, body)| body.contains(&name));
+            let body_start = snippet.find('{').unwrap_or(0);
+            let check = snippet[body_start..].replace("\\ifmmode", "");
+            let dangerous = [
+                "\\if",
+                "\\expandafter",
+                "\\csname",
+                "\\endcsname",
+                "\\futurelet",
+                "\\loop",
+                "\\repeat",
+                "\\catcode",
+                "\\input",
+                "\\include",
+                "\\let",
+                "\\def",
+                "\\edef",
+                "\\gdef",
+                "\\xdef",
+                "\\begingroup",
+                "\\endgroup",
+            ]
+            .iter()
+            .any(|pat| {
+                let hit = check.contains(pat);
+                if hit && std::env::var("LRS_DEBUG_DEFS").is_ok() && snippet.contains("\\GeV") {
+                    eprintln!(
+                        "danger pattern {pat:?} in {:?}",
+                        &check[..check.len().min(160)]
+                    );
+                }
+                hit
+            });
+            if !internal && !deny && !parameterized && !recursive && !dangerous {
+                out.push_str(snippet);
+                out.push('\n');
+            }
+            i = end.max(i + 1);
+        } else {
+            i += text[i..].chars().next().map(|c| c.len_utf8()).unwrap_or(1);
+        }
+    }
+    out
+}
+
+fn inject_local_definitions(source: &str, base: &Path, depth: usize) -> String {
+    if depth > 5 || std::env::var("LRS_NO_STYLE_DEFS").is_ok() {
+        return source.to_string();
+    }
+    let mut defs = String::new();
+    for command in ["\\usepackage", "\\RequirePackage"] {
+        let mut rest = source;
+        while let Some(pos) = rest.find(command) {
+            let after = &rest[pos + command.len()..];
+            let lead = after.len() - after.trim_start().len();
+            let after = &after[lead..];
+            let after = if after.starts_with('[') {
+                if let Some(end) = after.find(']') {
+                    &after[end + 1..]
+                } else {
+                    after
+                }
+            } else {
+                after
+            };
+            let after = &after[after.len() - after.trim_start().len()..];
+            if !after.starts_with('{') {
+                rest = after;
+                continue;
+            }
+            let (body, next) = balanced_group(after, 0);
+            for name in body.split(',') {
+                let path = base.join(format!("{}.sty", name.trim()));
+                if std::env::var("LRS_DEBUG_DEFS").is_ok() {
+                    eprintln!(
+                        "pkg {:?} path {:?} exists {}",
+                        name.trim(),
+                        path,
+                        path.exists()
+                    );
+                }
+                if let Ok(text) = std::fs::read_to_string(&path) {
+                    let nested = inject_local_definitions(&text, base, depth + 1);
+                    defs.push_str(&extract_definitions(&nested));
+                }
+            }
+            rest = &after[next..];
+        }
+    }
+    if defs.is_empty() {
+        return source.to_string();
+    }
+    if let Some(pos) = source.find("\\begin{document}") {
+        let mut out = String::with_capacity(source.len() + defs.len());
+        out.push_str(&source[..pos]);
+        out.push_str(&defs);
+        out.push_str(&source[pos..]);
+        out
+    } else {
+        format!("{defs}{source}")
+    }
+}
+
 fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: usize) {
     if depth > 6 {
         return;

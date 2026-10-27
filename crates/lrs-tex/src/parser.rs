@@ -204,10 +204,12 @@ impl Parser {
     fn parse_blocks(&mut self, term: Term) -> (Vec<Block>, BlockStop) {
         let saved_align = self.align;
         let saved_indent = self.next_indent;
+        let saved_style = self.default_style;
         let result = self.parse_blocks_scoped(term.clone());
         if !matches!(term, Term::Top) {
             self.align = saved_align;
             self.next_indent = saved_indent;
+            self.default_style = saved_style;
         }
         result
     }
@@ -1372,6 +1374,11 @@ impl Parser {
             }
             "vspace" | "vspace*" => {
                 let _ = self.parse_length_arg(line);
+                true
+            }
+            "kern" | "mkern" => {
+                let len = self.parse_length_arg(line);
+                out.push(Inline::Kern(len));
                 true
             }
             "multirow" | "multispan" => {

@@ -275,8 +275,9 @@ impl<'a> MathLayouter<'a> {
             MathNode::Style { style, body } => {
                 let old_style = self.style;
                 let old_size = self.size;
+                let __new_size = self.size * style_scale(*style) / style_scale(self.style);
                 self.style = *style;
-                self.size = self.style_size(*style);
+                self.size = __new_size;
                 let atom = self.layout_atom(body);
                 self.style = old_style;
                 self.size = old_size;
@@ -467,8 +468,9 @@ impl<'a> MathLayouter<'a> {
         };
         let old_style = self.style;
         let old_size = self.size;
+        let __new_size = self.size * style_scale(target_style) / style_scale(self.style);
         self.style = target_style;
-        self.size = self.style_size(target_style);
+        self.size = __new_size;
         let num = self.layout_atom(num);
         let den = self.layout_atom(den);
         self.style = old_style;
@@ -581,8 +583,9 @@ impl<'a> MathLayouter<'a> {
         let old_style = self.style;
         let old_size = self.size;
         let script_style = self.style.next_script();
+        let __new_size = self.size * style_scale(script_style) / style_scale(self.style);
         self.style = script_style;
-        self.size = self.style_size(script_style);
+        self.size = __new_size;
         let sup = sup.map(|n| self.layout_atom(n));
         let sub = sub.map(|n| self.layout_atom(n));
         self.style = old_style;
@@ -868,8 +871,9 @@ impl<'a> MathLayouter<'a> {
         } else {
             MathStyle::Text
         };
+        let __new_size = self.size * style_scale(target_style) / style_scale(self.style);
         self.style = target_style;
-        self.size = self.style_size(target_style);
+        self.size = __new_size;
         let mut cells: Vec<Vec<HB>> = Vec::new();
         let mut ncols = 0;
         for row in rows {
