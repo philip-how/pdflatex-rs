@@ -134,6 +134,12 @@ pub(crate) enum VNode {
     Span(VBox),
     /// A page-width figure or table, deferred to the top of a later page.
     WideFloat(VBox),
+    /// A complete external PDF page, emitted as its own output page.
+    FullPage {
+        image: crate::image::ImageId,
+        width: Pt,
+        height: Pt,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -183,6 +189,7 @@ impl VBox {
 
 pub struct DocumentLayouter<'a, 'c> {
     fonts: &'a FontBook,
+    images: &'a ImageStore,
     cache: &'c mut LayoutCache,
     cfg: LayoutConfig,
     par: ParagraphLayouter<'a>,
@@ -218,6 +225,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let misses_start = cache.misses;
         Self {
             fonts,
+            images,
             cache,
             cfg,
             par,
@@ -373,11 +381,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 style,
                             });
                         }
-                        inlines.push(Inline::Space(Length::Em(if h.level <= 1 {
-                            1.125
-                        } else {
-                            1.0
-                        })));
+                        inlines.push(Inline::Space(Length::Pt(
+                            size * if h.level <= 1 { 1.27 } else { 1.0 },
+                        )));
                     }
                     inlines.extend(restyle_title(&h.title, style));
                     let mut cfg = self.par_cfg(width);
@@ -848,6 +854,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                     }
                 }
+                Block::IncludePdf {
+                    path,
+                    first_page,
+                    last_page,
+                    ..
+                } => {
+                    let pages = self.images.pdf_pages(path);
+                    for page in pages {
+                        if page < *first_page || last_page.is_some_and(|last| page > last) {
+                            continue;
+                        }
+                        if let Some(entry) = self.images.get_spec(path, page as u16, [0; 4]) {
+                            let (w, h) = entry.data.natural_size_pt();
+                            out.push(VNode::FullPage {
+                                image: entry.id,
+                                width: w,
+                                height: h,
+                            });
+                        }
+                    }
+                }
                 Block::Rule {
                     width: w,
                     thickness,
@@ -978,7 +1005,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (1, true) => 1.5 * em,
             (1, false) => em,
             (2, true) => 1.2 * em,
-            (2, false) => 0.6 * em,
+            (2, false) => 1.2 * em,
             (3, true) => 0.9 * em,
             (3, false) => 0.4 * em,
             (_, true) => 0.6 * em,
@@ -1641,6 +1668,32 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut pending: Vec<FloatBox> = Vec::new();
         let mut pending_wide: Vec<VBox> = Vec::new();
         while pos < material.len() || !pending.is_empty() || !pending_wide.is_empty() {
+            if let Some(VNode::FullPage {
+                image,
+                width,
+                height,
+            }) = material.get(pos)
+            {
+                let items = Arc::from(vec![Item::Image {
+                    image: *image,
+                    x: 0.0,
+                    y: 0.0,
+                    width: *width,
+                    height: *height,
+                }]);
+                let hash = lrs_tex::hash(&(page_no, image, width.to_bits(), height.to_bits()));
+                let page = Page {
+                    number: page_no,
+                    width: self.cfg.page_width,
+                    height: self.cfg.page_height,
+                    items,
+                    hash,
+                };
+                pages.push(page);
+                page_no += 1;
+                pos += 1;
+                continue;
+            }
             // Skip leading glue, penalties and page breaks.
             while pos < material.len()
                 && matches!(
@@ -1800,7 +1853,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             }
                             i += 1;
                         }
-                        VNode::Span(_) => break,
+                        VNode::Span(_) | VNode::FullPage { .. } => break,
                     }
                 }
                 let (mut end, forced, mut advance) = if i >= material.len() {
@@ -1856,6 +1909,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 VNode::WideFloat(b) => {
                                     format!("wide h={:.1}", b.height + b.depth)
                                 }
+                                VNode::FullPage { .. } => "full page".into(),
                             };
                             eprintln!("  {} -> {}", pos + idx, desc);
                         }
@@ -2155,7 +2209,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 | VNode::PageBreak
                 | VNode::Float(_)
                 | VNode::Span(_)
-                | VNode::WideFloat(_) => {}
+                | VNode::WideFloat(_)
+                | VNode::FullPage { .. } => {}
             }
         }
         let bottom_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 'b').collect();
@@ -2294,6 +2349,16 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 value.hash(&mut h);
             }
             VNode::PageBreak => 3u8.hash(&mut h),
+            VNode::FullPage {
+                image,
+                width,
+                height,
+            } => {
+                6u8.hash(&mut h);
+                image.hash(&mut h);
+                width.to_bits().hash(&mut h);
+                height.to_bits().hash(&mut h);
+            }
             VNode::Span(b) | VNode::WideFloat(b) => {
                 5u8.hash(&mut h);
                 b.content_hash.hash(&mut h);
@@ -2539,6 +2604,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::Rule { .. } => "rule",
         Block::VSpace(_) => "vspace",
         Block::PageBreak { .. } => "page break",
+        Block::IncludePdf { .. } => "included PDF",
     }
 }
 

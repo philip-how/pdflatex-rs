@@ -129,6 +129,43 @@ impl ImageStore {
         self.by_id.get(&id)
     }
 
+    pub fn pdf_pages(&self, path: &str) -> Vec<u32> {
+        let mut pages: Vec<u32> = self
+            .by_path
+            .keys()
+            .filter(|k| k.path == path && k.trim == [0; 4])
+            .map(|k| k.page as u32)
+            .collect();
+        pages.sort_unstable();
+        pages.dedup();
+        pages
+    }
+
+    pub fn ensure_pdf_pages(&mut self, path: &str, first: u32, last: Option<u32>) {
+        let Some(resolved) = self.resolve(path) else {
+            return;
+        };
+        let Ok(bytes) = std::fs::read(&resolved) else {
+            return;
+        };
+        let Ok(doc) = lopdf::Document::load_mem(&bytes) else {
+            return;
+        };
+        let total = doc.get_pages().len() as u32;
+        let end = last.unwrap_or(total).min(total);
+        for page in first.max(1)..=end {
+            let key = ImageKey {
+                path: path.to_string(),
+                page: page as u16,
+                trim: [0; 4],
+            };
+            if let Some(entry) = self.load(&key) {
+                self.by_id.insert(entry.id, entry.data.clone());
+                self.by_path.insert(key, entry);
+            }
+        }
+    }
+
     pub fn fingerprint(&self) -> u64 {
         let mut entries: Vec<_> = self
             .by_path
@@ -149,6 +186,11 @@ impl ImageStore {
         collect_images(&doc.meta.date, &mut paths);
         for foot in &doc.footnotes {
             collect_images_in_blocks(&foot.blocks, &mut paths);
+        }
+        let mut includes = Vec::new();
+        collect_includes_in_blocks(&doc.blocks, &mut includes);
+        for (path, first, last) in includes {
+            self.ensure_pdf_pages(&path, first, last);
         }
         for key in paths {
             match self.load(&key) {
@@ -211,6 +253,47 @@ impl ImageStore {
             .borrow_mut()
             .insert(cache_key, (mtime, len, entry.clone()));
         Some(entry)
+    }
+}
+
+fn collect_includes_in_blocks(
+    blocks: &[lrs_tex::Block],
+    out: &mut Vec<(String, u32, Option<u32>)>,
+) {
+    for block in blocks {
+        match block {
+            lrs_tex::Block::IncludePdf {
+                path,
+                first_page,
+                last_page,
+                ..
+            } => {
+                if !out
+                    .iter()
+                    .any(|(p, f, l)| p == path && *f == *first_page && *l == *last_page)
+                {
+                    out.push((path.clone(), *first_page, *last_page));
+                }
+            }
+            lrs_tex::Block::List(l) => {
+                for item in &l.items {
+                    collect_includes_in_blocks(&item.blocks, out);
+                }
+            }
+            lrs_tex::Block::Quote(v)
+            | lrs_tex::Block::Abstract(v)
+            | lrs_tex::Block::Aligned { blocks: v, .. } => collect_includes_in_blocks(v, out),
+            lrs_tex::Block::Theorem(t) => collect_includes_in_blocks(&t.body, out),
+            lrs_tex::Block::Figure(f) => collect_includes_in_blocks(&f.content, out),
+            lrs_tex::Block::Table(t) => {
+                for row in &t.rows {
+                    for cell in &row.cells {
+                        collect_includes_in_blocks(&cell.blocks, out);
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 }
 

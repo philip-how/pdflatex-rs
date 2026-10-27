@@ -344,6 +344,13 @@ pub enum Block {
     PageBreak {
         clear: bool,
     },
+    /// One or more pages from an external PDF (`\includepdf`).
+    IncludePdf {
+        path: String,
+        first_page: u32,
+        last_page: Option<u32>,
+        line: u32,
+    },
 }
 
 #[derive(Clone, Debug, Default)]

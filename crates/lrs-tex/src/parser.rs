@@ -340,6 +340,52 @@ impl Parser {
                 true
             }
             "pagebreak" | "nopagebreak" | "allowdisplaybreaks" => true,
+            "pdfoutput" => {
+                if let Some(t) = self.ex.next_non_space() {
+                    if t.is_char('=') {
+                        let _ = self.ex.next_non_space();
+                    } else {
+                        self.ex.unread(t);
+                    }
+                }
+                true
+            }
+            "includepdf" => {
+                let options = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| tokens_to_string(&t))
+                    .unwrap_or_default();
+                let path = self.read_group_string(line).unwrap_or_default();
+                let mut first_page = 1u32;
+                let mut last_page = None;
+                for part in options.split(',') {
+                    let mut kv = part.splitn(2, '=');
+                    let key = kv.next().unwrap_or("").trim();
+                    let value = kv.next().unwrap_or("").trim();
+                    if key == "pages" {
+                        let value = value.trim_start_matches('{').trim_end_matches('}');
+                        let mut range = value.split('-');
+                        first_page = range
+                            .next()
+                            .and_then(|s| s.trim().parse::<u32>().ok())
+                            .unwrap_or(1)
+                            .max(1);
+                        last_page = match range.next().map(str::trim) {
+                            Some("last") | None if value.contains('-') => None,
+                            Some(s) => s.parse::<u32>().ok(),
+                            None => Some(first_page),
+                        };
+                    }
+                }
+                blocks.push(Block::IncludePdf {
+                    path,
+                    first_page,
+                    last_page,
+                    line,
+                });
+                true
+            }
             "vspace" | "vspace*" => {
                 let len = self.parse_length_arg(line);
                 blocks.push(Block::VSpace(len));
@@ -489,6 +535,9 @@ impl Parser {
             toc: !starred,
             line,
         }));
+        // LaTeX suppresses the first-line indent of the paragraph following a
+        // heading.
+        self.next_indent = false;
     }
 
     fn caption_command(&mut self, line: u32) {

@@ -319,3 +319,27 @@ fn compiles_a_trimmed_pdf_figure() {
     assert!(result.pdf.windows(3).any(|w| w == b"W n"));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn includes_all_pages_of_an_external_pdf() {
+    let base = std::env::temp_dir().join(format!("loom-includepdf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let mut engine = Engine::new();
+    let inner = engine.compile_source(
+        "inner.tex",
+        "\\documentclass{article}\\begin{document}one\\newpage two\\end{document}",
+    );
+    std::fs::write(base.join("inner.pdf"), &inner.pdf).unwrap();
+    let src = r#"\documentclass{article}
+\usepackage{pdfpages}
+\begin{document}
+\includepdf[pages=1-last]{inner.pdf}
+\end{document}"#;
+    let path = base.join("outer.tex");
+    std::fs::write(&path, src).unwrap();
+    let result = engine.compile_file(&path).expect("included pdf");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert_eq!(result.stats.pages, 2);
+    let _ = std::fs::remove_dir_all(&base);
+}
