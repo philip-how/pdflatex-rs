@@ -1470,7 +1470,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 y += rule_h + 2.0;
             }
             let y_top = y;
-            let mut prepared: Vec<(Vec<ParagraphLayout>, f64, ColumnAlign, usize)> = Vec::new();
+            let mut prepared: Vec<(Vec<ParagraphLayout>, f64, ColumnAlign, usize, usize)> =
+                Vec::new();
             let mut col = 0;
             let mut row_height: f64 = 0.0;
             for cell in &row.cells {
@@ -1509,11 +1510,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
                 row_height = row_height.max(cell_h);
-                prepared.push((layouts, cell_h, align, col));
+                prepared.push((layouts, cell_h, align, col, span));
                 col += span;
             }
-            for (layouts, _cell_h, align, col) in prepared {
-                let cell_width: f64 = col_widths.iter().skip(col).take(1).sum();
+            for (layouts, _cell_h, align, col, span) in prepared {
+                let cell_width: f64 = col_widths.iter().skip(col).take(span).sum();
                 let mut baseline = 0.0;
                 for l in &layouts {
                     for (li, line) in l.lines.iter().enumerate() {
