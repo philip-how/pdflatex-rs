@@ -1553,6 +1553,32 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
     }
 
+    fn column_footnotes(&self, material: &[VNode], start: usize, end: usize) -> Vec<usize> {
+        let mut notes = HashSet::new();
+        for node in &material[start..end] {
+            if let VNode::Box(b) = node {
+                for id in &b.footnotes {
+                    notes.insert(*id);
+                }
+            }
+        }
+        let mut notes: Vec<usize> = notes.into_iter().collect();
+        notes.sort_unstable();
+        notes
+    }
+
+    fn column_height(&self, material: &[VNode], start: usize, end: usize) -> Pt {
+        let mut height = 0.0;
+        for node in &material[start..end] {
+            match node {
+                VNode::Box(b) => height += b.height + b.depth,
+                VNode::Glue { height: h, .. } => height += *h,
+                _ => {}
+            }
+        }
+        height
+    }
+
     fn span_group(&self, nodes: Vec<VNode>, width: Pt) -> VBox {
         let mut group = float_box(nodes, 'h').vbox;
         let total = group.height + group.depth;
@@ -1775,6 +1801,34 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 page_break |= forced;
                 if page_break || pos >= material.len() {
                     break;
+                }
+            }
+
+            let final_page = pos >= material.len() && !page_break;
+            if final_page
+                && self.cfg.column_count() == 2
+                && page_floats.is_empty()
+                && !columns.is_empty()
+            {
+                let start = columns[0].start;
+                let end = columns[columns.len() - 1].end;
+                let notes = self.column_footnotes(material, start, end);
+                if notes.is_empty() {
+                    let target = self.column_height(material, start, end) / 2.0;
+                    if let Some(split) = balance_split(material, start, end, target) {
+                        columns = vec![
+                            ColumnSlice {
+                                start,
+                                end: split,
+                                footnotes: Vec::new(),
+                            },
+                            ColumnSlice {
+                                start: split,
+                                end,
+                                footnotes: Vec::new(),
+                            },
+                        ];
+                    }
                 }
             }
 
@@ -2165,6 +2219,34 @@ fn hash_floats(floats: &[FloatBox], page_no: u32) -> u64 {
         f.placement.hash(&mut h);
     }
     h.finish()
+}
+
+fn balance_split(material: &[VNode], start: usize, end: usize, target: Pt) -> Option<usize> {
+    let mut height = 0.0;
+    let mut best = None;
+    for i in start..end {
+        if let VNode::Box(b) = &material[i] {
+            if height >= target && i > start {
+                best = Some(i);
+                break;
+            }
+            height += b.height + b.depth;
+        } else if let VNode::Glue { height: h, .. } = &material[i] {
+            height += *h;
+        }
+    }
+    let split = best?;
+    if split <= start || split >= end {
+        return None;
+    }
+    // Both columns must contain at least one box.
+    let left = material[start..split]
+        .iter()
+        .any(|n| matches!(n, VNode::Box(_)));
+    let right = material[split..end]
+        .iter()
+        .any(|n| matches!(n, VNode::Box(_)));
+    (left && right).then_some(split)
 }
 
 fn front_matter_len(blocks: &[Block]) -> usize {
