@@ -150,6 +150,8 @@ pub enum Inline {
         path: String,
         width: Option<Length>,
         height: Option<Length>,
+        /// Scale in thousandths (1000 = natural size).
+        scale: u16,
     },
     Footnote(usize),
     Ref {

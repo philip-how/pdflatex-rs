@@ -22,6 +22,8 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 unicode-normalization = "0.1"
 rustc-hash = "2"
 notify = "8"
+png = "0.18"
+jpeg-decoder = "0.3"
 
 [profile.release]
 opt-level = 3

@@ -2,6 +2,7 @@ use crate::display::{HB, Item, PositionedGlyph};
 use crate::font::{FontBook, TextKey};
 use crate::geom::Pt;
 use crate::hyphen::Hyphenator;
+use crate::image::ImageStore;
 use crate::text::Family;
 use lrs_tex::{Align, Inline, TextStyle};
 use std::sync::Arc;
@@ -91,11 +92,16 @@ struct HBox {
 pub struct ParagraphLayouter<'a> {
     fonts: &'a FontBook,
     hyph: &'a Hyphenator,
+    images: &'a ImageStore,
 }
 
 impl<'a> ParagraphLayouter<'a> {
-    pub fn new(fonts: &'a FontBook, hyph: &'a Hyphenator) -> Self {
-        Self { fonts, hyph }
+    pub fn new(fonts: &'a FontBook, hyph: &'a Hyphenator, images: &'a ImageStore) -> Self {
+        Self {
+            fonts,
+            hyph,
+            images,
+        }
     }
 
     pub fn layout(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> ParagraphLayout {
@@ -214,51 +220,70 @@ impl<'a> ParagraphLayouter<'a> {
                     path,
                     width,
                     height,
+                    scale,
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let w = width
-                        .as_ref()
-                        .map(|l| resolve_length(l, cfg.base_size, cfg.width))
-                        .unwrap_or(cfg.base_size * 12.0)
-                        .max(4.0);
-                    let h = height
-                        .as_ref()
-                        .map(|l| resolve_length(l, cfg.base_size, cfg.width))
-                        .unwrap_or(cfg.base_size * 8.0)
-                        .max(4.0);
-                    let mut items = vec![Item::Rule {
-                        x: 0.0,
-                        y: 0.0,
-                        width: w,
-                        height: h,
-                        color: 0xf2f2f2,
-                    }];
-                    for (x, y, ww, hh) in [
-                        (0.0, 0.0, w, 0.4),
-                        (0.0, h - 0.4, w, 0.4),
-                        (0.0, 0.0, 0.4, h),
-                        (w - 0.4, 0.0, 0.4, h),
-                    ] {
-                        items.push(Item::Rule {
-                            x,
-                            y,
-                            width: ww,
-                            height: hh,
-                            color: 0,
-                        });
+                    if let Some(entry) = self.images.get(path) {
+                        let (nw, nh) = entry.data.natural_size_pt();
+                        let mut w = width
+                            .as_ref()
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width));
+                        let mut h = height
+                            .as_ref()
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width));
+                        let sc = *scale as f64 / 1000.0;
+                        match (w, h) {
+                            (Some(w0), Some(h0)) => {
+                                w = Some(w0);
+                                h = Some(h0);
+                            }
+                            (Some(w0), None) => {
+                                w = Some(w0);
+                                h = Some(if nw > 0.0 { w0 * nh / nw } else { w0 });
+                            }
+                            (None, Some(h0)) => {
+                                h = Some(h0);
+                                w = Some(if nh > 0.0 { h0 * nw / nh } else { h0 });
+                            }
+                            (None, None) => {
+                                w = Some(nw * sc);
+                                h = Some(nh * sc);
+                            }
+                        }
+                        let w = w.unwrap_or(nw).max(1.0);
+                        let h = h.unwrap_or(nh).max(1.0);
+                        let hb = if matches!(
+                            entry.data.as_ref(),
+                            crate::image::ImageData::Placeholder { .. }
+                        ) {
+                            self.image_placeholder(w, h, path, cfg.base_size)
+                        } else {
+                            HB::from_items(
+                                w,
+                                h,
+                                0.0,
+                                vec![Item::Image {
+                                    image: entry.id,
+                                    x: 0.0,
+                                    y: 0.0,
+                                    width: w,
+                                    height: h,
+                                }],
+                            )
+                        };
+                        nodes.push(Node::Box(HBox {
+                            hb,
+                            footnotes: Vec::new(),
+                        }));
+                    } else {
+                        let w = cfg.base_size * 12.0;
+                        let h = cfg.base_size * 8.0;
+                        let hb = self.image_placeholder(w, h, path, cfg.base_size);
+                        nodes.push(Node::Box(HBox {
+                            hb,
+                            footnotes: Vec::new(),
+                        }));
                     }
-                    let label = self.shape_piece(
-                        &format!(" image: {path} "),
-                        TextStyle::default().with_size(cfg.base_size * 0.8),
-                    );
-                    let mut label = label;
-                    label.shift((w - label.width).max(0.0) / 2.0, h / 2.0);
-                    items.extend(label.items);
-                    let hb = HB::from_items(w, h, 0.0, items);
-                    nodes.push(Node::Box(HBox {
-                        hb,
-                        footnotes: Vec::new(),
-                    }));
                 }
                 Inline::Footnote(idx) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -336,6 +361,37 @@ impl<'a> ParagraphLayouter<'a> {
         }
         self.flush_word(&mut word, &mut nodes, cfg);
         nodes
+    }
+
+    fn image_placeholder(&self, w: f64, h: f64, path: &str, size: f64) -> HB {
+        let mut items = vec![Item::Rule {
+            x: 0.0,
+            y: 0.0,
+            width: w,
+            height: h,
+            color: 0xf2f2f2,
+        }];
+        for (x, y, ww, hh) in [
+            (0.0, 0.0, w, 0.4),
+            (0.0, h - 0.4, w, 0.4),
+            (0.0, 0.0, 0.4, h),
+            (w - 0.4, 0.0, 0.4, h),
+        ] {
+            items.push(Item::Rule {
+                x,
+                y,
+                width: ww,
+                height: hh,
+                color: 0,
+            });
+        }
+        let mut label = self.shape_piece(
+            &format!(" image: {path} "),
+            TextStyle::default().with_size(size * 0.8),
+        );
+        label.shift((w - label.width).max(0.0) / 2.0, h / 2.0);
+        items.extend(label.items);
+        HB::from_items(w, h, 0.0, items)
     }
 
     fn flush_word(&self, word: &mut WordBuilder, nodes: &mut Vec<Node>, cfg: &ParagraphConfig) {
@@ -489,7 +545,7 @@ impl<'a> ParagraphLayouter<'a> {
             });
             x += g.advance;
         }
-        let mut hb = HB::from_items(
+        let hb = HB::from_items(
             run.width,
             run.height,
             run.depth,
@@ -583,17 +639,47 @@ impl<'a> ParagraphLayouter<'a> {
                     sub.set_link(&Arc::from(url.as_str()));
                     hb = hb.hcat(sub);
                 }
-                Inline::Image { width, height, .. } => {
-                    let w = width
-                        .as_ref()
-                        .map(|l| resolve_length(l, size, 345.0))
-                        .unwrap_or(size * 12.0);
-                    let h = height
-                        .as_ref()
-                        .map(|l| resolve_length(l, size, 345.0))
-                        .unwrap_or(size * 8.0);
-                    hb.width += w;
-                    hb.height = hb.height.max(h);
+                Inline::Image {
+                    path,
+                    width,
+                    height,
+                    scale,
+                } => {
+                    if let Some(entry) = self.images.get(path) {
+                        let (nw, nh) = entry.data.natural_size_pt();
+                        let sc = *scale as f64 / 1000.0;
+                        let w = width
+                            .as_ref()
+                            .map(|l| resolve_length(l, size, 345.0))
+                            .unwrap_or(nw * sc);
+                        let h = height
+                            .as_ref()
+                            .map(|l| resolve_length(l, size, 345.0))
+                            .unwrap_or(if nw > 0.0 { w * nh / nw } else { nh });
+                        let img = if matches!(
+                            entry.data.as_ref(),
+                            crate::image::ImageData::Placeholder { .. }
+                        ) {
+                            self.image_placeholder(w, h, path, size)
+                        } else {
+                            HB::from_items(
+                                w,
+                                h,
+                                0.0,
+                                vec![Item::Image {
+                                    image: entry.id,
+                                    x: 0.0,
+                                    y: 0.0,
+                                    width: w,
+                                    height: h,
+                                }],
+                            )
+                        };
+                        hb = hb.hcat(img);
+                    } else {
+                        hb.width += size * 12.0;
+                        hb.height = hb.height.max(size * 8.0);
+                    }
                 }
                 Inline::Anchor(_)
                 | Inline::Footnote(_)
@@ -1166,6 +1252,20 @@ fn hash_hb(hb: &HB) -> u64 {
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
                 color.hash(&mut h);
+            }
+            Item::Image {
+                image,
+                x,
+                y,
+                width,
+                height,
+            } => {
+                3u8.hash(&mut h);
+                image.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                width.to_bits().hash(&mut h);
+                height.to_bits().hash(&mut h);
             }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);

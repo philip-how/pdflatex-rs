@@ -107,6 +107,13 @@ pub fn text_symbol(name: &str) -> Option<&'static str> {
         "textperthousand" => "‰",
         "textpertenthousand" => "‱",
         "textlquill" => "⁅",
+        "%" => "%",
+        "$" => "$",
+        "&" => "&",
+        "#" => "#",
+        "_" => "_",
+        "{" => "{",
+        "}" => "}",
         "textrquill" => "⁆",
         _ => return None,
     })
@@ -606,9 +613,9 @@ pub fn accent_from_name(name: &str) -> Option<AccentKind> {
 /// style command.
 pub fn declaration_style(name: &str) -> Option<(u8, bool, bool, bool, bool)> {
     Some(match name {
-        "bfseries" => (0, true, false, false, false),
+        "bfseries" | "bf" => (0, true, false, false, false),
         "mdseries" => (0, false, false, false, false),
-        "itshape" => (0, false, true, false, false),
+        "itshape" | "em" => (0, false, true, false, false),
         "slshape" => (0, false, true, false, false),
         "upshape" => (0, false, false, false, false),
         "scshape" => (0, false, false, true, false),

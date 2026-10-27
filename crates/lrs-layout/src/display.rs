@@ -28,6 +28,13 @@ pub enum Item {
         height: Pt,
         color: u32,
     },
+    Image {
+        image: u64,
+        x: Pt,
+        y: Pt,
+        width: Pt,
+        height: Pt,
+    },
     Anchor {
         x: Pt,
         y: Pt,
@@ -74,7 +81,7 @@ impl HB {
                     *x += dx;
                     *y += dy;
                 }
-                Item::Rule { x, y, .. } => {
+                Item::Rule { x, y, .. } | Item::Image { x, y, .. } => {
                     *x += dx;
                     *y += dy;
                 }
@@ -117,7 +124,7 @@ impl HB {
         for item in &mut self.items {
             match item {
                 Item::GlyphRun { color: c, .. } | Item::Rule { color: c, .. } => *c = color,
-                Item::Anchor { .. } => {}
+                Item::Image { .. } | Item::Anchor { .. } => {}
             }
         }
     }

@@ -5,6 +5,7 @@ pub mod display;
 pub mod font;
 pub mod geom;
 pub mod hyphen;
+pub mod image;
 pub mod layout;
 pub mod mathlayout;
 pub mod paragraph;

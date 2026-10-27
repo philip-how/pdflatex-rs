@@ -10,3 +10,5 @@ lrs-tex = { path = "../lrs-tex" }
 ttf-parser.workspace = true
 rustybuzz.workspace = true
 unicode-normalization.workspace = true
+png.workspace = true
+jpeg-decoder.workspace = true

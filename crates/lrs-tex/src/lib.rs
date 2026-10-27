@@ -3,6 +3,7 @@
 pub mod ast;
 pub mod diag;
 pub mod expander;
+pub mod input;
 pub mod lexer;
 pub mod math;
 pub mod parser;

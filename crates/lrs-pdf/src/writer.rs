@@ -3,6 +3,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use lrs_layout::font::{FontBook, FontData, FontId};
 use lrs_layout::geom::to_bp;
+use lrs_layout::image::{ImageData, ImageId, ImageStore};
 use lrs_layout::layout::{HeadingPlacement, LayoutResult};
 use lrs_layout::{Item, Page};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -44,10 +45,18 @@ struct CachedFont {
     tounicode: String,
 }
 
+struct CachedRaster {
+    rgb: Vec<u8>,
+    alpha: Option<Vec<u8>>,
+    width: u32,
+    height: u32,
+}
+
 #[derive(Default)]
 pub struct PdfCache {
     pages: HashMap<u64, CachedPage>,
     fonts: HashMap<(FontId, u64), CachedFont>,
+    images: HashMap<ImageId, CachedRaster>,
     compress: Option<bool>,
 }
 
@@ -58,6 +67,7 @@ impl PdfCache {
     pub fn clear(&mut self) {
         self.pages.clear();
         self.fonts.clear();
+        self.images.clear();
     }
 }
 
@@ -65,16 +75,18 @@ impl PdfCache {
 pub fn write_pdf(
     layout: &LayoutResult,
     fonts: &FontBook,
+    images: &ImageStore,
     meta: &PdfMetadata,
     options: &PdfOptions,
 ) -> Vec<u8> {
     let mut cache = PdfCache::new();
-    write_pdf_cached(layout, fonts, meta, options, &mut cache)
+    write_pdf_cached(layout, fonts, images, meta, options, &mut cache)
 }
 
 pub fn write_pdf_cached(
     layout: &LayoutResult,
     fonts: &FontBook,
+    images: &ImageStore,
     meta: &PdfMetadata,
     options: &PdfOptions,
     cache: &mut PdfCache,
@@ -82,6 +94,7 @@ pub fn write_pdf_cached(
     if cache.compress != Some(options.compress) {
         cache.pages.clear();
         cache.fonts.clear();
+        cache.images.clear();
         cache.compress = Some(options.compress);
     }
     let t0 = std::time::Instant::now();
@@ -89,9 +102,18 @@ pub fn write_pdf_cached(
     for page in &layout.pages {
         collect_used(page, &mut used);
     }
+    let mut used_images: BTreeSet<ImageId> = BTreeSet::new();
+    for page in &layout.pages {
+        for item in page.items.iter() {
+            if let Item::Image { image, .. } = item {
+                used_images.insert(*image);
+            }
+        }
+    }
     let t_used = t0.elapsed();
     let mut store = ObjectStore::new();
     let font_resources = write_fonts(&mut store, fonts, &used, options, cache);
+    let image_resources = write_images(&mut store, images, &used_images, options, cache);
     let t_fonts = t0.elapsed();
     let mut page_ids = Vec::new();
     for page in &layout.pages {
@@ -99,7 +121,8 @@ pub fn write_pdf_cached(
         let (stream, annotations) = if let Some(cached) = cache.pages.get(&key) {
             (cached.stream.clone(), cached.annotations.clone())
         } else {
-            let (content, annotations) = page_content(page, fonts, &font_resources, options);
+            let (content, annotations) =
+                page_content(page, fonts, &font_resources, &image_resources, options);
             let stream = stream_object("", &content, options.compress);
             cache.pages.insert(
                 key,
@@ -119,7 +142,7 @@ pub fn write_pdf_cached(
                 fmt(rect[1]),
                 fmt(rect[2]),
                 fmt(rect[3]),
-                pdf_string(&url)
+                pdf_uri(&url)
             );
             annot_ids.push(store.add(annot.into_bytes()));
         }
@@ -136,6 +159,11 @@ pub fn write_pdf_cached(
         }
         fd.push_str(">>");
         let _ = font_dict;
+        let mut xobjects = String::from("<< ");
+        for (_, (id, name)) in &image_resources {
+            xobjects.push_str(&format!("/{name} {id} 0 R "));
+        }
+        xobjects.push_str(">>");
         let annots = if annot_ids.is_empty() {
             String::new()
         } else {
@@ -149,10 +177,11 @@ pub fn write_pdf_cached(
             )
         };
         let page_obj = format!(
-            "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} >> /Contents {content_id} 0 R {}>>",
+            "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} /XObject {} >> /Contents {content_id} 0 R {}>>",
             fmt(to_bp(page.width)),
             fmt(to_bp(page.height)),
             fd,
+            xobjects,
             annots
         );
         page_ids.push(store.add(page_obj.into_bytes()));
@@ -248,6 +277,20 @@ fn page_hash(page: &Page) -> u64 {
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
                 color.hash(&mut h);
+            }
+            Item::Image {
+                image,
+                x,
+                y,
+                width,
+                height,
+            } => {
+                3u8.hash(&mut h);
+                image.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                width.to_bits().hash(&mut h);
+                height.to_bits().hash(&mut h);
             }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);
@@ -426,10 +469,107 @@ fn to_unicode_cmap(fonts: &FontBook, font: FontId, gids: &BTreeSet<u16>) -> Stri
     out
 }
 
+fn write_images(
+    store: &mut ObjectStore,
+    images: &ImageStore,
+    used: &BTreeSet<ImageId>,
+    options: &PdfOptions,
+    cache: &mut PdfCache,
+) -> HashMap<ImageId, (u32, String)> {
+    let mut out = HashMap::new();
+    for id in used {
+        let Some(data) = images.data(*id) else {
+            continue;
+        };
+        let name = format!("Im{id:x}");
+        let obj_id = match &**data {
+            ImageData::Placeholder { .. } => continue,
+            ImageData::Jpeg {
+                data,
+                width,
+                height,
+                components,
+            } => {
+                let cs = match components {
+                    1 => "/DeviceGray",
+                    4 => "/DeviceCMYK",
+                    _ => "/DeviceRGB",
+                };
+                let dict = format!(
+                    "/Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace {cs} /BitsPerComponent 8 /Filter /DCTDecode"
+                );
+                store.add(stream_object_with_dict(&dict, data))
+            }
+            ImageData::Raster {
+                rgb,
+                alpha,
+                width,
+                height,
+            } => {
+                if !cache.images.contains_key(id) {
+                    if cache.images.len() > 128 {
+                        cache.images.clear();
+                    }
+                    let rgb = zlib(rgb);
+                    let alpha = alpha.as_ref().map(|a| zlib(a));
+                    cache.images.insert(
+                        *id,
+                        CachedRaster {
+                            rgb,
+                            alpha,
+                            width: *width,
+                            height: *height,
+                        },
+                    );
+                }
+                let cached = cache.images.get(id).unwrap();
+                let alpha_id = if let Some(a) = &cached.alpha {
+                    let dict = format!(
+                        "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode",
+                        cached.width, cached.height
+                    );
+                    Some(store.add(stream_object_with_dict(&dict, a)))
+                } else {
+                    None
+                };
+                let mut smask = String::new();
+                if let Some(aid) = alpha_id {
+                    smask = format!(" /SMask {aid} 0 R");
+                }
+                let dict = format!(
+                    "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode{}",
+                    cached.width, cached.height, smask
+                );
+                store.add(stream_object_with_dict(&dict, &cached.rgb))
+            }
+        };
+        out.insert(*id, (obj_id, name));
+        let _ = options;
+    }
+    out
+}
+
+fn zlib(data: &[u8]) -> Vec<u8> {
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
+    if enc.write_all(data).is_ok() {
+        enc.finish().unwrap_or_else(|_| data.to_vec())
+    } else {
+        data.to_vec()
+    }
+}
+
+fn stream_object_with_dict(dict: &str, payload: &[u8]) -> Vec<u8> {
+    let mut out = format!("<< {} /Length {} >>\nstream\n", dict, payload.len()).into_bytes();
+    out.extend_from_slice(payload);
+    out.extend_from_slice(b"\nendstream");
+    out
+}
+
 fn page_content(
     page: &Page,
     fonts: &FontBook,
     resources: &HashMap<FontId, (u32, String)>,
+    image_resources: &HashMap<ImageId, (u32, String)>,
     _options: &PdfOptions,
 ) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
     struct Group {
@@ -565,6 +705,25 @@ fn page_content(
                     fmt(to_bp(*width)),
                     fmt(to_bp(*height))
                 ));
+            }
+            Item::Image {
+                image,
+                x,
+                y,
+                width,
+                height,
+            } => {
+                flush(group.take(), &mut content, &mut links, fonts, resources);
+                if let Some((_, name)) = image_resources.get(image) {
+                    content.push_str(&format!(
+                        "q {} 0 0 {} {} {} cm /{} Do Q\n",
+                        fmt(to_bp(*width)),
+                        fmt(to_bp(*height)),
+                        fmt(to_bp(*x)),
+                        fmt(to_bp(*y)),
+                        name
+                    ));
+                }
             }
             Item::Anchor { .. } => {}
         }
@@ -716,16 +875,42 @@ fn fmt(v: f64) -> String {
 }
 
 fn pdf_string(s: &str) -> String {
+    if s.chars().any(|c| !c.is_ascii()) {
+        let mut out = String::from("<FEFF");
+        for unit in s.encode_utf16() {
+            out.push_str(&format!("{unit:04X}"));
+        }
+        out.push('>');
+        return out;
+    }
     let mut out = String::from("(");
     for c in s.chars() {
         match c {
             '\\' => out.push_str("\\\\"),
             '(' => out.push_str("\\("),
             ')' => out.push_str("\\)"),
-            '\n' => out.push(' '),
-            '\r' => out.push(' '),
+            '\n' | '\r' => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out.push(')');
+    out
+}
+
+fn pdf_uri(s: &str) -> String {
+    let mut out = String::from("(");
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '(' => out.push_str("\\("),
+            ')' => out.push_str("\\)"),
             c if c.is_ascii() => out.push(c),
-            _ => out.push('?'),
+            c => {
+                let mut buf = [0u8; 4];
+                for b in c.encode_utf8(&mut buf).bytes() {
+                    out.push_str(&format!("%{b:02X}"));
+                }
+            }
         }
     }
     out.push(')');

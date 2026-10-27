@@ -19,8 +19,9 @@ near-instant incremental previews.
 - **Typography:** Latin Modern text and math fonts, HarfBuzz-compatible shaping
   (via `rustybuzz`), Knuth–Plass line breaking, Liang hyphenation, TeX math
   spacing and OpenType MATH constants.
-- **PDF:** direct PDF 1.7 writer with embedded/subset TrueType fonts, Unicode
-  text mapping, links, bookmarks and compressed streams. No external tools.
+- **PDF:** direct PDF 1.7 writer with embedded/subset TrueType fonts, PNG/JPEG
+  images (including alpha), Unicode text mapping, links, bookmarks and
+  compressed streams. No external tools.
 - **Incremental engine:** content-addressed paragraph/math/table layout caches;
   an edit re-shapes only affected material and repaginates from cached boxes.
 
@@ -40,6 +41,14 @@ Liang English hyphenation patterns.
 lrs build paper.tex -o paper.pdf --stats
 lrs watch paper.tex              # live preview, prints edit-to-PDF latency
 lrs bench paper.tex --edits 50   # incremental latency benchmark
+
+Raster images are supported directly:
+
+```tex
+\includegraphics[width=0.8\textwidth]{figures/plot.png}
+\includegraphics[scale=0.5]{figures/photo.jpg}
+```
+
 ```
 
 ## Performance
@@ -49,11 +58,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.2 ms | 99.3 ms | 30.6x |
-| 56 | 9.9 ms | 150.6 ms | 15.2x |
-| 139 | 24.9 ms | 268.4 ms | 10.8x |
+| 19 | 3.4 ms | 99.5 ms | 29.3x |
+| 56 | 10.6 ms | 151.3 ms | 14.3x |
+| 139 | 26.3 ms | 266.6 ms | 10.1x |
 
-Cold compilation is 36.5 ms / 96.1 ms / 233.8 ms for the same corpus, also
+Cold compilation is 36.2 ms / 95.8 ms / 234.8 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -76,9 +85,11 @@ This is an early engine, not a drop-in replacement for every LaTeX package.
 The supported subset and the compatibility roadmap are documented in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).  In particular:
 
-- `\includegraphics` currently renders a labelled placeholder; image decoding
-  is the next major layout feature.
+- PDF-format figures (as opposed to PNG/JPEG) currently render as labelled
+  placeholders; vector PDF importing is future work.
 - Floats are placed in flow rather than migrating to the top/bottom of a page.
+- `\input`, included `.bbl` files and `\graphicspath` are supported; BibTeX
+  itself is not executed.
 - Two-column layout, TikZ, and BibTeX/Biber execution are not implemented.
 - Unsupported commands produce diagnostics and degrade gracefully.
 

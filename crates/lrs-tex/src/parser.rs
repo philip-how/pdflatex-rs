@@ -93,6 +93,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         float_starred: false,
         in_float: None,
         line_count: source.lines().count() as u32,
+        ops: 0,
     };
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
@@ -168,11 +169,19 @@ struct Parser {
     float_starred: bool,
     in_float: Option<String>,
     line_count: u32,
+    ops: usize,
 }
 
 impl Parser {
     fn warn(&mut self, line: u32, msg: impl Into<String>) {
         self.diags.warning(line, 1, msg);
+    }
+
+    fn tick(&mut self, line: u32) {
+        self.ops += 1;
+        if std::env::var("LRS_TRACE_PARSE").is_ok() && self.ops % 1000 == 0 {
+            eprintln!("parser ops {} at line {}", self.ops, line);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -185,6 +194,7 @@ impl Parser {
             let Some(tok) = self.ex.next() else {
                 return (blocks, BlockStop::Eof);
             };
+            self.tick(tok.line);
             if tok.is_space() || tok.is_control("par") {
                 continue;
             }
@@ -663,6 +673,7 @@ impl Parser {
         let mut out = Vec::new();
         loop {
             let Some(tok) = self.ex.next() else { break };
+            self.tick(tok.line);
             if tok.is_end_group() {
                 if stop == InlineStop::Group {
                     break;
@@ -806,6 +817,16 @@ impl Parser {
             | "centering" | "raggedright" | "raggedleft" | "sloppy" | "fussy" => true,
             "and" => {
                 self.push_text(out, "    ", *style);
+                true
+            }
+            "And" | "AND" => {
+                out.push(Inline::LineBreak {
+                    extra: Length::ZERO,
+                });
+                true
+            }
+            "newblock" => {
+                self.push_text(out, " ", *style);
                 true
             }
             "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae" | "AE"
@@ -998,14 +1019,52 @@ impl Parser {
                 true
             }
             "footnotemark" => {
-                self.ex.step_counter("footnote");
-                let number = self.ex.counter("footnote") as u32;
-                self.footnotes.push(Footnote {
-                    blocks: Vec::new(),
-                    number,
-                    line,
-                });
-                out.push(Inline::Footnote(self.footnotes.len() - 1));
+                let optional = self.ex.read_optional_group();
+                let number = if let Some(group) = optional {
+                    tokens_to_string(&group).trim().parse::<u32>().unwrap_or(0)
+                } else {
+                    self.ex.step_counter("footnote");
+                    self.ex.counter("footnote") as u32
+                };
+                let idx = self
+                    .footnotes
+                    .iter()
+                    .position(|f| f.number == number)
+                    .unwrap_or_else(|| {
+                        self.footnotes.push(Footnote {
+                            blocks: Vec::new(),
+                            number,
+                            line,
+                        });
+                        self.footnotes.len() - 1
+                    });
+                out.push(Inline::Footnote(idx));
+                true
+            }
+            "footnotetext" => {
+                let optional = self.ex.read_optional_group();
+                let number = optional
+                    .as_ref()
+                    .and_then(|g| tokens_to_string(g).trim().parse::<u32>().ok())
+                    .or_else(|| self.footnotes.last().map(|f| f.number))
+                    .unwrap_or(0);
+                let t = self.ex.next_non_space();
+                if let Some(t) = t {
+                    if t.is_begin_group() {
+                        self.ex.begin_scope();
+                        let (blocks, _) = self.parse_blocks(Term::Group);
+                        self.ex.end_scope();
+                        if let Some(f) = self.footnotes.iter_mut().find(|f| f.number == number) {
+                            f.blocks = blocks;
+                        } else {
+                            self.footnotes.push(Footnote {
+                                blocks,
+                                number,
+                                line,
+                            });
+                        }
+                    }
+                }
                 true
             }
             "thepage" => {
@@ -1017,6 +1076,30 @@ impl Parser {
                 out.push(Inline::Space(len));
                 true
             }
+            "vspace" | "vspace*" => {
+                let _ = self.parse_length_arg(line);
+                true
+            }
+            "multirow" | "multispan" => {
+                // \multirow{n}{width}{content}
+                let _ = self.read_group_string(line);
+                let _ = self.read_group_string(line);
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "scalebox" | "resizebox" | "resizebox*" | "rotatebox" | "raisebox*" => {
+                let _ = self.read_group_string(line);
+                if name.starts_with("resizebox") {
+                    let _ = self.read_group_string(line);
+                } else if name == "rotatebox" {
+                    let _ = self.read_group_string(line);
+                }
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "boldmath" | "unboldmath" => true,
             "hfill" | "dotfill" | "hrulefill" => {
                 out.push(Inline::HFill);
                 true
@@ -1083,6 +1166,7 @@ impl Parser {
                 let opts = tokens_to_string(&opts);
                 let mut width = None;
                 let mut height = None;
+                let mut scale = 1.0f64;
                 for part in opts.split(',') {
                     let mut kv = part.splitn(2, '=');
                     let key = kv.next().unwrap_or("").trim();
@@ -1091,6 +1175,8 @@ impl Parser {
                         width = Some(parse_length_string(value));
                     } else if key == "height" {
                         height = Some(parse_length_string(value));
+                    } else if key == "scale" {
+                        scale = value.parse().unwrap_or(1.0);
                     }
                 }
                 let path = self.read_group_string(line).unwrap_or_default();
@@ -1098,6 +1184,7 @@ impl Parser {
                     path,
                     width,
                     height,
+                    scale: (scale * 1000.0).round().clamp(1.0, 100_000.0) as u16,
                 });
                 true
             }
@@ -1187,17 +1274,22 @@ impl Parser {
         out: &mut Vec<Inline>,
         line: u32,
     ) {
-        let Some(t) = self.ex.next_non_space() else {
+        let Some(t) = self.ex.peek_non_space() else {
             return;
         };
         let text = if t.is_begin_group() {
             let group = self.ex.read_group().unwrap_or_default();
             tokens_to_text(&group)
-        } else if let TokenKind::Char(c, _) = t.kind {
-            c.to_string()
         } else {
-            self.warn(line, "accent without a base character");
-            return;
+            let Some(t) = self.ex.next_non_space() else {
+                return;
+            };
+            if let TokenKind::Char(c, _) = t.kind {
+                c.to_string()
+            } else {
+                self.warn(line, "accent without a base character");
+                return;
+            }
         };
         let mut s = String::new();
         for ch in text.chars() {
@@ -1621,6 +1713,16 @@ impl Parser {
         }
     }
 
+    fn next_table_token(&mut self) -> Option<Token> {
+        loop {
+            let t = self.ex.next_non_space()?;
+            if t.is_control("par") {
+                continue;
+            }
+            return Some(t);
+        }
+    }
+
     fn parse_table(&mut self, env: &str, line: u32) -> Block {
         if env == "tabular*" {
             let _width = self.ex.read_group();
@@ -1634,7 +1736,7 @@ impl Parser {
         loop {
             // Row-level rules.
             loop {
-                let Some(t) = self.ex.next_non_space() else {
+                let Some(t) = self.next_table_token() else {
                     break;
                 };
                 let Some(name) = t.control_name() else {
@@ -1649,7 +1751,7 @@ impl Parser {
                         header_rows = rows.len();
                     }
                     "bottomrule" => pending_rule = RuleWeight::Thick,
-                    "cline" => {
+                    "cline" | "cmidrule" | "specialrule" => {
                         let _ = self.ex.read_group();
                         pending_rule = RuleWeight::Normal;
                     }
@@ -1677,7 +1779,7 @@ impl Parser {
                     }
                 }
             }
-            let Some(t) = self.ex.next_non_space() else {
+            let Some(t) = self.next_table_token() else {
                 self.warn(line, "unterminated tabular");
                 break;
             };
@@ -1695,7 +1797,7 @@ impl Parser {
                 if !cells.is_empty() {
                     // A separator was consumed by the cell loop below.
                 }
-                let first = self.ex.next_non_space();
+                let first = self.next_table_token();
                 let Some(first) = first else { break };
                 if first.is_control("end") {
                     self.ex.unread(first);
@@ -1748,10 +1850,6 @@ impl Parser {
                     });
                     continue;
                 }
-                if first.is_control("multirow") {
-                    let _ = self.read_group_string(line);
-                    let _ = self.read_group_string(line);
-                }
                 self.ex.unread(first);
                 let mut style = self.default_style;
                 let inlines = self.parse_inlines(InlineStop::Cell, &mut style);
@@ -1773,7 +1871,7 @@ impl Parser {
                     align: None,
                 });
                 // Consume the separator if present.
-                match self.ex.next_non_space() {
+                match self.next_table_token() {
                     Some(t) if matches!(t.kind, TokenKind::Char('&', Cat::Align)) => continue,
                     Some(t) if t.is_control("\\") || t.is_control("tabularnewline") => {
                         let _ = self.ex.read_optional_group();
@@ -1805,7 +1903,7 @@ impl Parser {
                 pending_rule = RuleWeight::None;
             }
             // Look for \end or another row.
-            let Some(t) = self.ex.next_non_space() else {
+            let Some(t) = self.next_table_token() else {
                 break;
             };
             if t.is_control("end") {

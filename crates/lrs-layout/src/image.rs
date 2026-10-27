@@ -1,0 +1,360 @@
+//! Image loading and intrinsic sizing.
+
+use lrs_tex::{Document, Inline};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+
+pub type ImageId = u64;
+
+#[derive(Clone, Debug)]
+pub enum ImageData {
+    Jpeg {
+        data: Arc<[u8]>,
+        width: u32,
+        height: u32,
+        components: u8,
+    },
+    Raster {
+        rgb: Arc<[u8]>,
+        alpha: Option<Arc<[u8]>>,
+        width: u32,
+        height: u32,
+    },
+    /// A vector PDF or unsupported image: its intrinsic page size is known but
+    /// the artwork is not decoded yet.
+    Placeholder { width: f64, height: f64 },
+}
+
+impl ImageData {
+    pub fn size(&self) -> (u32, u32) {
+        match self {
+            ImageData::Jpeg { width, height, .. } => (*width, *height),
+            ImageData::Raster { width, height, .. } => (*width, *height),
+            ImageData::Placeholder { width, height } => (*width as u32, *height as u32),
+        }
+    }
+    pub fn natural_size_pt(&self) -> (f64, f64) {
+        if let ImageData::Placeholder { width, height } = self {
+            return (*width, *height);
+        }
+        let (w, h) = self.size();
+        // Treat pixel dimensions as 72 dpi when the file has no useful
+        // resolution metadata.  LaTeX documents normally specify a width.
+        (w as f64, h as f64)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ImageEntry {
+    pub id: ImageId,
+    pub data: Rc<ImageData>,
+}
+
+#[derive(Default)]
+pub struct ImageStore {
+    base: PathBuf,
+    by_path: HashMap<String, ImageEntry>,
+    by_id: HashMap<ImageId, Rc<ImageData>>,
+    search: Vec<PathBuf>,
+    cache: RefCell<HashMap<PathBuf, (u64, u64, ImageEntry)>>,
+}
+
+impl ImageStore {
+    pub fn new(base: impl Into<PathBuf>) -> Self {
+        Self {
+            base: base.into(),
+            by_path: HashMap::new(),
+            by_id: HashMap::new(),
+            search: Vec::new(),
+            cache: RefCell::new(HashMap::new()),
+        }
+    }
+
+    pub fn set_base(&mut self, base: impl Into<PathBuf>) {
+        let base = base.into();
+        if base != self.base {
+            self.base = base;
+            self.by_path.clear();
+            self.search.clear();
+        }
+    }
+
+    pub fn add_search_path(&mut self, path: &str) {
+        let p = Path::new(path);
+        let p = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            self.base.join(p)
+        };
+        if !self.search.contains(&p) {
+            self.search.push(p);
+        }
+    }
+
+    pub fn get(&self, path: &str) -> Option<&ImageEntry> {
+        self.by_path.get(path)
+    }
+
+    pub fn data(&self, id: ImageId) -> Option<&Rc<ImageData>> {
+        self.by_id.get(&id)
+    }
+
+    pub fn fingerprint(&self) -> u64 {
+        let mut entries: Vec<_> = self
+            .by_path
+            .iter()
+            .map(|(p, e)| (p.clone(), e.id))
+            .collect();
+        entries.sort();
+        lrs_tex::hash(&entries)
+    }
+
+    /// Load every image referenced by the document.  Missing or undecodable
+    /// files remain absent and are rendered as labelled placeholders.
+    pub fn sync(&mut self, doc: &Document) {
+        let mut paths = Vec::new();
+        collect_images_in_blocks(&doc.blocks, &mut paths);
+        collect_images(&doc.meta.title, &mut paths);
+        collect_images(&doc.meta.author, &mut paths);
+        collect_images(&doc.meta.date, &mut paths);
+        for foot in &doc.footnotes {
+            collect_images_in_blocks(&foot.blocks, &mut paths);
+        }
+        for path in paths {
+            match self.load(&path) {
+                Some(entry) => {
+                    self.by_id.insert(entry.id, entry.data.clone());
+                    self.by_path.insert(path, entry);
+                }
+                None => {
+                    self.by_path.remove(&path);
+                }
+            }
+        }
+    }
+
+    fn resolve(&self, path: &str) -> Option<PathBuf> {
+        let p = Path::new(path);
+        let mut dirs = vec![self.base.clone()];
+        dirs.extend(self.search.iter().cloned());
+        let candidates = if p.is_absolute() {
+            vec![p.to_path_buf()]
+        } else if p.extension().is_some() {
+            dirs.iter().map(|d| d.join(p)).collect()
+        } else {
+            let mut c = Vec::new();
+            for d in &dirs {
+                c.push(d.join(format!("{path}.png")));
+                c.push(d.join(format!("{path}.jpg")));
+                c.push(d.join(format!("{path}.jpeg")));
+                c.push(d.join(p));
+            }
+            c
+        };
+        candidates.into_iter().find(|c| c.is_file())
+    }
+
+    fn load(&self, path: &str) -> Option<ImageEntry> {
+        let resolved = self.resolve(path)?;
+        let meta = std::fs::metadata(&resolved).ok()?;
+        let len = meta.len();
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        if let Some((m, l, entry)) = self.cache.borrow().get(&resolved) {
+            if *m == mtime && *l == len {
+                return Some(entry.clone());
+            }
+        }
+        let bytes = std::fs::read(&resolved).ok()?;
+        let id = lrs_tex::hash(&(path, &bytes));
+        let data = decode(&bytes)?;
+        let entry = ImageEntry {
+            id,
+            data: Rc::new(data),
+        };
+        self.cache
+            .borrow_mut()
+            .insert(resolved, (mtime, len, entry.clone()));
+        Some(entry)
+    }
+}
+
+fn collect_images(inlines: &[Inline], out: &mut Vec<String>) {
+    for inline in inlines {
+        match inline {
+            Inline::Image { path, .. } => {
+                if !out.contains(path) {
+                    out.push(path.clone());
+                }
+            }
+            Inline::Link { children, .. }
+            | Inline::HBox(children)
+            | Inline::Superscript(children)
+            | Inline::Subscript(children) => collect_images(children, out),
+            _ => {}
+        }
+    }
+}
+
+fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<String>) {
+    for block in blocks {
+        match block {
+            lrs_tex::Block::Paragraph(p) => collect_images(&p.inlines, out),
+            lrs_tex::Block::Heading(h) => collect_images(&h.title, out),
+            lrs_tex::Block::List(l) => {
+                for item in &l.items {
+                    if let Some(label) = &item.label {
+                        collect_images(label, out);
+                    }
+                    collect_images_in_blocks(&item.blocks, out);
+                }
+            }
+            lrs_tex::Block::Quote(v) | lrs_tex::Block::Abstract(v) => {
+                collect_images_in_blocks(v, out)
+            }
+            lrs_tex::Block::Aligned { blocks, .. } => collect_images_in_blocks(blocks, out),
+            lrs_tex::Block::Theorem(t) => {
+                if let Some(title) = &t.title {
+                    collect_images(title, out);
+                }
+                collect_images_in_blocks(&t.body, out);
+            }
+            lrs_tex::Block::Figure(f) => {
+                collect_images(&f.caption, out);
+                collect_images_in_blocks(&f.content, out);
+            }
+            lrs_tex::Block::Table(t) => {
+                collect_images(&t.caption, out);
+                for row in &t.rows {
+                    for cell in &row.cells {
+                        collect_images_in_blocks(&cell.blocks, out);
+                    }
+                }
+            }
+            lrs_tex::Block::Bibliography(entries) => {
+                for e in entries {
+                    collect_images(&e.label, out);
+                    collect_images_in_blocks(&e.body, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn decode(bytes: &[u8]) -> Option<ImageData> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return decode_png(bytes);
+    }
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        return decode_jpeg(bytes);
+    }
+    if bytes.starts_with(b"%PDF") {
+        return decode_pdf_size(bytes);
+    }
+    None
+}
+
+fn decode_pdf_size(bytes: &[u8]) -> Option<ImageData> {
+    let text = String::from_utf8_lossy(bytes);
+    let pos = text.find("/MediaBox")?;
+    let open = text[pos..].find('[')? + pos;
+    let close = text[open..].find(']')? + open;
+    let nums: Vec<f64> = text[open + 1..close]
+        .split_whitespace()
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    if nums.len() < 4 {
+        return None;
+    }
+    let w = (nums[2] - nums[0]).abs() * 72.27 / 72.0;
+    let h = (nums[3] - nums[1]).abs() * 72.27 / 72.0;
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    Some(ImageData::Placeholder {
+        width: w,
+        height: h,
+    })
+}
+
+fn decode_png(bytes: &[u8]) -> Option<ImageData> {
+    use png::{ColorType, Transformations};
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let (w, h) = (info.width, info.height);
+    let data = &buf[..info.buffer_size()];
+    let (rgb, alpha) = match info.color_type {
+        ColorType::Rgb => (data.to_vec(), None),
+        ColorType::Rgba => {
+            let mut rgb = Vec::with_capacity(data.len() / 4 * 3);
+            let mut a = Vec::with_capacity(data.len() / 4);
+            for px in data.chunks_exact(4) {
+                rgb.extend_from_slice(&px[..3]);
+                a.push(px[3]);
+            }
+            (rgb, Some(a))
+        }
+        ColorType::Grayscale => {
+            let mut rgb = Vec::with_capacity(data.len() * 3);
+            for v in data {
+                rgb.extend_from_slice(&[*v, *v, *v]);
+            }
+            (rgb, None)
+        }
+        ColorType::GrayscaleAlpha => {
+            let mut rgb = Vec::with_capacity(data.len() / 2 * 3);
+            let mut a = Vec::with_capacity(data.len() / 2);
+            for px in data.chunks_exact(2) {
+                rgb.extend_from_slice(&[px[0], px[0], px[0]]);
+                a.push(px[1]);
+            }
+            (rgb, Some(a))
+        }
+        ColorType::Indexed => return None,
+    };
+    Some(ImageData::Raster {
+        rgb: Arc::from(rgb),
+        alpha: alpha.map(Arc::from),
+        width: w,
+        height: h,
+    })
+}
+
+fn decode_jpeg(bytes: &[u8]) -> Option<ImageData> {
+    use jpeg_decoder::PixelFormat;
+    let mut decoder = jpeg_decoder::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.read_info().ok()?;
+    let info = decoder.info()?;
+    let components = match info.pixel_format {
+        PixelFormat::L8 | PixelFormat::L16 => 1,
+        PixelFormat::RGB24 => 3,
+        PixelFormat::CMYK32 => 4,
+    };
+    // Keep the original DCT stream; PDF supports it directly.
+    Some(ImageData::Jpeg {
+        data: Arc::from(bytes.to_vec()),
+        width: info.width as u32,
+        height: info.height as u32,
+        components,
+    })
+}
+
+pub fn collect_document_images(doc: &Document) -> Vec<String> {
+    let mut out = Vec::new();
+    collect_images_in_blocks(&doc.blocks, &mut out);
+    for foot in &doc.footnotes {
+        collect_images_in_blocks(&foot.blocks, &mut out);
+    }
+    out
+}

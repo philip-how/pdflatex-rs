@@ -5,6 +5,7 @@ use crate::display::{HB, Item};
 use crate::font::{FontBook, TextKey};
 use crate::geom::Pt;
 use crate::hyphen::Hyphenator;
+use crate::image::ImageStore;
 use crate::mathlayout::{MathEnv, layout_expr};
 use crate::paragraph::{ParagraphConfig, ParagraphLayout, ParagraphLayouter};
 use crate::text::Family;
@@ -159,11 +160,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     pub fn new(
         fonts: &'a FontBook,
         hyph: &'a Hyphenator,
+        images: &'a ImageStore,
         cache: &'c mut LayoutCache,
         cfg: LayoutConfig,
         context_hash: u64,
     ) -> Self {
-        let par = ParagraphLayouter::new(fonts, hyph);
+        let par = ParagraphLayouter::new(fonts, hyph, images);
         let hits_start = cache.hits;
         let misses_start = cache.misses;
         Self {
@@ -1380,14 +1382,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             cfg.base_size = self.cfg.base_size * 0.8;
             cfg.baselineskip = self.cfg.base_size * 0.96;
             let layout = self.par.layout(&inlines, &cfg);
-            let height = layout.height
-                + layout
-                    .lines
-                    .iter()
-                    .skip(1)
-                    .map(|l| l.baseline_advance)
-                    .sum::<f64>();
-            let depth = layout.depth;
+            let height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
+            let depth = layout
+                .lines
+                .iter()
+                .skip(1)
+                .map(|l| l.baseline_advance)
+                .sum::<f64>()
+                + layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
             let mut hb = HB::new();
             let mut baseline = 0.0;
             for (i, line) in layout.lines.iter().enumerate() {
@@ -1575,7 +1577,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 *ix += x;
                                 *iy += baseline_y;
                             }
-                            Item::Rule { x: ix, y: iy, .. } => {
+                            Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
                                 *ix += x;
                                 *iy += baseline_y;
                             }
@@ -1692,6 +1694,30 @@ fn restyle_title(title: &[Inline], base: TextStyle) -> Vec<Inline> {
             other => other.clone(),
         })
         .collect()
+}
+
+#[allow(dead_code)]
+fn block_name(b: &Block) -> &'static str {
+    match b {
+        Block::Paragraph(_) => "paragraph",
+        Block::Heading(_) => "heading",
+        Block::DisplayMath(_) => "display math",
+        Block::List(_) => "list",
+        Block::Quote(_) => "quote",
+        Block::Abstract(_) => "abstract",
+        Block::Aligned { .. } => "aligned",
+        Block::Table(_) => "table",
+        Block::Figure(_) => "figure",
+        Block::Theorem(_) => "theorem",
+        Block::Verbatim { .. } => "verbatim",
+        Block::Title { .. } => "title",
+        Block::TableOfContents => "toc",
+        Block::Anchor(_) => "anchor",
+        Block::Bibliography(_) => "bibliography",
+        Block::Rule { .. } => "rule",
+        Block::VSpace(_) => "vspace",
+        Block::PageBreak { .. } => "page break",
+    }
 }
 
 fn block_key(

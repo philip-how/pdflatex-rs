@@ -1,0 +1,21 @@
+\documentclass{article}
+\title{Images in Loom}
+\author{The LaTeX-rs Project}
+\begin{document}
+\maketitle
+Loom embeds PNG and JPEG artwork directly in the PDF.
+
+\begin{center}
+\includegraphics[width=0.75\textwidth]{assets/loom.png}
+\end{center}
+
+The mark above is a PNG with a full RGB channel. Transparency is preserved when
+the source image carries an alpha channel:
+
+\begin{center}
+\includegraphics[width=40pt]{assets/icon.png}
+\end{center}
+
+\noindent A JPEG at a fixed width:
+\includegraphics[width=90pt]{assets/loom.jpg}
+\end{document}

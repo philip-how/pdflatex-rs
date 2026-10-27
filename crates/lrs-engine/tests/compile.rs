@@ -57,3 +57,38 @@ Back to section~\ref{sec:first}.
     assert_eq!(result.stats.pages, 2);
     assert!(result.stats.layout_passes >= 2);
 }
+
+#[test]
+fn compiles_inputs_and_images() {
+    let mut engine = Engine::new();
+    let result = engine.compile_file(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/image.tex")
+            .as_path(),
+    );
+    let result = result.expect("image example");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert_eq!(result.stats.pages, 1);
+    assert!(result.pdf.windows(13).any(|w| w == b"/Subtype /Ima"));
+}
+
+#[test]
+fn repeated_image_compile_reuses_layout_and_pdf() {
+    let mut engine = Engine::new();
+    let first = engine
+        .compile_file(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/image.tex")
+                .as_path(),
+        )
+        .expect("image example");
+    let second = engine
+        .compile_file(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/image.tex")
+                .as_path(),
+        )
+        .expect("image example");
+    assert_eq!(second.stats.cache_misses, 0, "{:?}", second.stats);
+    assert_eq!(second.stats.pages, first.stats.pages);
+}

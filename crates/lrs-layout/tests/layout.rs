@@ -1,5 +1,6 @@
 use lrs_layout::font::FontBook;
 use lrs_layout::hyphen::Hyphenator;
+use lrs_layout::image::ImageStore;
 use lrs_layout::mathlayout::{MathEnv, layout_expr};
 use lrs_layout::paragraph::{ParagraphConfig, ParagraphLayouter};
 use lrs_tex::{Block, Inline, MathStyle, ParseOptions, parse};
@@ -23,7 +24,8 @@ second sentence with some mathematics $x^2+y^2=z^2$ mixed in.
         .unwrap();
     let fonts = FontBook::load_builtin();
     let hyph = Hyphenator::english();
-    let layouter = ParagraphLayouter::new(&fonts, &hyph);
+    let images = ImageStore::default();
+    let layouter = ParagraphLayouter::new(&fonts, &hyph, &images);
     let layout = layouter.layout(&p.inlines, &ParagraphConfig::default());
     eprintln!(
         "lines={} height={} depth={} badness={}",

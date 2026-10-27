@@ -285,7 +285,7 @@ impl<'a> MathLayouter<'a> {
             MathNode::Styled { alphabet, body } => {
                 let old = self.alphabet;
                 self.alphabet = Some(*alphabet);
-                let atom = self.layout_atom(body);
+                let mut atom = self.layout_atom(body);
                 self.alphabet = old;
                 atom
             }
@@ -317,7 +317,7 @@ impl<'a> MathLayouter<'a> {
                 Atom::new(hb, AtomClass::Ord)
             }
             MathNode::Phantom { kind, body } => {
-                let atom = self.layout_atom(body);
+                let mut atom = self.layout_atom(body);
                 let mut hb = atom.hb;
                 match kind {
                     PhantomKind::Full => hb.items.clear(),

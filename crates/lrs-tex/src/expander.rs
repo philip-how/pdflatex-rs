@@ -372,6 +372,8 @@ impl Expander {
             "PassOptionsToPackage" | "PassOptionsToClass" => {
                 let _ = self.read_optional_bracket_raw();
                 let _ = self.read_name_group(line);
+                // The package/file name is a second argument.
+                let _ = self.ex_read_name_group_optional(line);
                 return Some(());
             }
             "makeatletter" | "makeatother" | "ExplSyntaxOn" | "ExplSyntaxOff" | "protect"
@@ -1700,6 +1702,15 @@ impl Expander {
             Some(c.to_string())
         } else {
             self.diagnostics.warning(line, 1, "expected a name");
+            None
+        }
+    }
+
+    fn ex_read_name_group_optional(&mut self, line: u32) -> Option<String> {
+        let t = self.peek_raw_non_space_optional()?;
+        if t.is_begin_group() {
+            self.read_name_group(line)
+        } else {
             None
         }
     }

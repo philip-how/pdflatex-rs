@@ -135,7 +135,8 @@ fn watch(args: &[String]) -> ExitCode {
     let mut engine = Engine::new();
     engine.set_compress(compress);
     compile_once(&mut engine, &input, &output, stats);
-    let mut last_hash = source_hash(&input);
+    let base_dir = input.parent().unwrap_or_else(|| Path::new("."));
+    let mut last_stamp = dependency_stamp(base_dir);
     eprintln!("watching {} (Ctrl-C to stop)", input.display());
 
     use notify::{RecursiveMode, Watcher};
@@ -149,8 +150,8 @@ fn watch(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let dir = input.parent().unwrap_or_else(|| Path::new("."));
-    if let Err(e) = watcher.watch(dir, RecursiveMode::NonRecursive) {
+    let dir = base_dir;
+    if let Err(e) = watcher.watch(dir, RecursiveMode::Recursive) {
         eprintln!("cannot watch {}: {e}", dir.display());
         return ExitCode::from(1);
     }
@@ -161,11 +162,18 @@ fn watch(args: &[String]) -> ExitCode {
             Ok(Err(_)) => continue,
             Err(_) => break,
         };
-        if !event.paths.iter().any(|p| {
+        let interesting = event.paths.iter().any(|p| {
             target
                 .as_ref()
                 .is_some_and(|t| p.file_name() == Some(t.as_os_str()))
-        }) {
+                || p.extension().is_some_and(|e| {
+                    matches!(
+                        e.to_string_lossy().to_ascii_lowercase().as_str(),
+                        "tex" | "bbl" | "png" | "jpg" | "jpeg"
+                    )
+                })
+        });
+        if !interesting {
             continue;
         }
         // Coalesce editor write bursts (write + fsync + rename).
@@ -175,11 +183,11 @@ fn watch(args: &[String]) -> ExitCode {
                 break;
             }
         }
-        let hash = source_hash(&input);
-        if hash == last_hash {
+        let stamp = dependency_stamp(base_dir);
+        if stamp == last_stamp {
             continue;
         }
-        last_hash = hash;
+        last_stamp = stamp;
         let t = std::time::Instant::now();
         compile_once(&mut engine, &input, &output, stats);
         eprintln!("edit-to-pdf: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
@@ -187,12 +195,41 @@ fn watch(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn source_hash(path: &Path) -> Option<u64> {
+fn dependency_stamp(root: &Path) -> u64 {
     use std::hash::{Hash, Hasher};
-    let source = std::fs::read_to_string(path).ok()?;
+    fn walk(dir: &Path, out: &mut Vec<(String, u64, u64)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+                continue;
+            }
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default();
+            if !matches!(ext.as_str(), "tex" | "bbl" | "png" | "jpg" | "jpeg") {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else { continue };
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0);
+            out.push((path.to_string_lossy().to_string(), mtime, meta.len()));
+        }
+    }
+    let mut files = Vec::new();
+    walk(root, &mut files);
+    files.sort();
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    source.hash(&mut h);
-    Some(h.finish())
+    files.hash(&mut h);
+    h.finish()
 }
 
 fn bench(args: &[String]) -> ExitCode {

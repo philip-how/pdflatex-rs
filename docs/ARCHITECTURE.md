@@ -63,7 +63,9 @@ that paragraph, reuses all other blocks, and replaces one PDF content stream.
 
 ## PDF
 
-The writer emits PDF 1.7 directly.  Fonts are subsetted without glyph-id
+The writer emits PDF 1.7 directly.  PNG images are decoded to RGB/RGBA and
+embedded as Flate-compressed image XObjects (alpha as a separate SMask); JPEG
+data is embedded as DCTDecode.  Fonts are subsetted without glyph-id
 renumbering (simplifying composite handling), embedded as CIDFontType2 with
 Identity-H encoding, and accompanied by `W` widths and a `ToUnicode` CMap.
 Content streams and font programs use predictable Flate compression.  Bookmarks,

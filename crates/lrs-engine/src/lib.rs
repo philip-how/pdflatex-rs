@@ -1,6 +1,7 @@
 use lrs_layout::cache::LayoutCache;
 use lrs_layout::font::FontBook;
 use lrs_layout::hyphen::Hyphenator;
+use lrs_layout::image::ImageStore;
 use lrs_layout::layout::{
     DocumentLayouter, HeadingPlacement, LayoutConfig, LayoutResult, TocEntry,
 };
@@ -32,6 +33,7 @@ pub struct Engine {
     fonts: FontBook,
     hyph: Hyphenator,
     cache: LayoutCache,
+    images: ImageStore,
     pdf_cache: PdfCache,
     compress: bool,
 }
@@ -48,6 +50,7 @@ impl Engine {
             fonts: FontBook::load_builtin(),
             hyph: Hyphenator::english(),
             cache: LayoutCache::new(),
+            images: ImageStore::default(),
             pdf_cache: PdfCache::new(),
             compress: true,
         }
@@ -67,9 +70,20 @@ impl Engine {
         let start = Instant::now();
         let class = scan_class(source);
         let parse_options = parse_options_for(&class.0, &class.1);
+        let base_dir = std::path::Path::new(name)
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."));
         let t = Instant::now();
-        let (mut doc, diagnostics) = lrs_tex::parse(source, parse_options);
+        let (expanded_source, mut input_diags) = lrs_tex::input::expand_inputs(source, base_dir);
+        let (mut doc, diagnostics) = lrs_tex::parse(&expanded_source, parse_options);
         let parse_time = t.elapsed();
+        self.images.set_base(base_dir);
+        if source.contains("\\graphicspath") {
+            for p in lrs_tex::input::graphics_paths(source) {
+                self.images.add_search_path(&p);
+            }
+        }
+        self.images.sync(&doc);
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         let mut layout_passes = 0;
         let wants_toc = doc
@@ -83,12 +97,17 @@ impl Engine {
         let mut cache_misses = 0u64;
         let mut layout = {
             layout_passes += 1;
+            let image_fp = self.images.fingerprint();
             let Self {
-                fonts, hyph, cache, ..
+                fonts,
+                hyph,
+                images,
+                cache,
+                ..
             } = self;
-            let context = context_hash(&doc, None, &layout_cfg.toc);
+            let context = context_hash(&doc, None, &layout_cfg.toc, image_fp);
             let mut layouter =
-                DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
+                DocumentLayouter::new(fonts, hyph, images, cache, layout_cfg.clone(), context);
             let result = layouter.layout(&doc);
             cache_hits += layouter.cache_hits();
             cache_misses += layouter.cache_misses();
@@ -116,12 +135,17 @@ impl Engine {
                 }
                 layout_cfg.toc = toc.clone();
                 layout_passes += 1;
+                let image_fp = self.images.fingerprint();
                 let Self {
-                    fonts, hyph, cache, ..
+                    fonts,
+                    hyph,
+                    images,
+                    cache,
+                    ..
                 } = self;
-                let context = context_hash(&pass_doc, Some(&layout), &toc);
+                let context = context_hash(&pass_doc, Some(&layout), &toc, image_fp);
                 let mut layouter =
-                    DocumentLayouter::new(fonts, hyph, cache, layout_cfg.clone(), context);
+                    DocumentLayouter::new(fonts, hyph, images, cache, layout_cfg.clone(), context);
                 let next = layouter.layout(&pass_doc);
                 cache_hits += layouter.cache_hits();
                 cache_misses += layouter.cache_misses();
@@ -151,6 +175,7 @@ impl Engine {
         let pdf = write_pdf_cached(
             &layout,
             &self.fonts,
+            &self.images,
             &meta,
             &PdfOptions {
                 compress: self.compress,
@@ -160,9 +185,10 @@ impl Engine {
         let pdf_time = t.elapsed();
         let pages = layout.pages.len();
         let _ = name;
+        input_diags.extend(diagnostics);
         CompileResult {
             pdf,
-            diagnostics,
+            diagnostics: input_diags,
             stats: CompileStats {
                 parse: parse_time,
                 layout: layout_time,
@@ -183,6 +209,7 @@ impl Engine {
     pub fn reset_cache(&mut self) {
         self.cache.clear();
         self.pdf_cache.clear();
+        self.images = ImageStore::default();
     }
 }
 
@@ -307,7 +334,12 @@ fn toc_signature(toc: &[TocEntry]) -> Vec<(u8, String, u32)> {
         .collect()
 }
 
-fn context_hash(doc: &Document, layout: Option<&LayoutResult>, toc: &[TocEntry]) -> u64 {
+fn context_hash(
+    doc: &Document,
+    layout: Option<&LayoutResult>,
+    toc: &[TocEntry],
+    image_fingerprint: u64,
+) -> u64 {
     let mut labels: Vec<_> = doc
         .labels
         .iter()
@@ -335,6 +367,7 @@ fn context_hash(doc: &Document, layout: Option<&LayoutResult>, toc: &[TocEntry])
         &doc.meta.author,
         &doc.meta.date,
         footnotes,
+        image_fingerprint,
     ))
 }
 
