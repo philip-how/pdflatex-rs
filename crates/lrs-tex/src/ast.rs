@@ -344,6 +344,10 @@ pub enum Block {
     PageBreak {
         clear: bool,
     },
+    SetColumns {
+        columns: usize,
+        line: u32,
+    },
     /// One or more pages from an external PDF (`\includepdf`).
     IncludePdf {
         path: String,

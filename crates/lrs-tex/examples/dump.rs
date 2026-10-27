@@ -81,6 +81,7 @@ fn main() {
                 Block::Rule { .. } => println!("{pad}Rule"),
                 Block::VSpace(_) => println!("{pad}VSpace"),
                 Block::PageBreak { .. } => println!("{pad}PageBreak"),
+                Block::SetColumns { columns, .. } => println!("{pad}SetColumns({columns})"),
                 Block::IncludePdf { path, .. } => println!("{pad}IncludePdf({path})"),
                 Block::Anchor(k) => println!("{pad}Anchor({k})"),
             }
