@@ -319,13 +319,38 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Link { url, children } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let mut hb = self.inline_hbox(children, cfg.base_size);
                     let arc: Arc<str> = Arc::from(url.as_str());
-                    hb.set_link(&arc);
-                    nodes.push(Node::Box(HBox {
-                        hb,
-                        footnotes: Vec::new(),
-                    }));
+                    // Hyperlink text participates in ordinary line breaking;
+                    // only the glyph runs carry the link annotation.
+                    for child in children {
+                        match child {
+                            Inline::Text { text, style } => {
+                                let mut pieces = text.split(' ').peekable();
+                                while let Some(piece) = pieces.next() {
+                                    if !piece.is_empty() {
+                                        let mut hb = self.shape_piece(piece, *style);
+                                        hb.set_link(&arc);
+                                        nodes.push(Node::Box(HBox {
+                                            hb,
+                                            footnotes: Vec::new(),
+                                        }));
+                                    }
+                                    if pieces.peek().is_some() {
+                                        nodes.push(self.space_glue(*style));
+                                    }
+                                }
+                            }
+                            _ => {
+                                let mut hb =
+                                    self.inline_hbox(std::slice::from_ref(child), cfg.base_size);
+                                hb.set_link(&arc);
+                                nodes.push(Node::Box(HBox {
+                                    hb,
+                                    footnotes: Vec::new(),
+                                }));
+                            }
+                        }
+                    }
                 }
                 Inline::Anchor(key) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -369,6 +394,26 @@ impl<'a> ParagraphLayouter<'a> {
                         _ => None,
                     };
                     let hb = self.decorated_hbox(items, cfg.base_size, color, color.is_none());
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
+                Inline::Picture {
+                    width,
+                    height,
+                    items,
+                } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let hb = self.picture_hb(width, height, items, cfg.base_size);
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
+                Inline::Rotated { angle, children } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let hb = self.rotated_hb(*angle as f64 / 1000.0, children, cfg.base_size);
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),
@@ -614,6 +659,103 @@ impl<'a> ParagraphLayouter<'a> {
         }
     }
 
+    pub(crate) fn picture_hb(
+        &self,
+        width: &lrs_tex::Length,
+        height: &lrs_tex::Length,
+        items: &[lrs_tex::PictureItem],
+        size: Pt,
+    ) -> HB {
+        let w = resolve_length(width, size, 345.0);
+        let h = resolve_length(height, size, 345.0);
+        let mut hb = HB::new();
+        hb.width = w;
+        hb.height = h;
+        hb.depth = 0.0;
+        for it in items {
+            match it {
+                lrs_tex::PictureItem::Line {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    thickness,
+                    color,
+                } => {
+                    hb.items.push(Item::Line {
+                        x1: *x1 as f64 / 10.0,
+                        y1: *y1 as f64 / 10.0,
+                        x2: *x2 as f64 / 10.0,
+                        y2: *y2 as f64 / 10.0,
+                        thickness: (*thickness as f64 / 10.0).max(0.4),
+                        color: *color,
+                    });
+                }
+                lrs_tex::PictureItem::Circle {
+                    x,
+                    y,
+                    diameter,
+                    color,
+                } => {
+                    hb.items.push(Item::Circle {
+                        x: *x as f64 / 10.0,
+                        y: *y as f64 / 10.0,
+                        diameter: *diameter as f64 / 10.0,
+                        color: *color,
+                        filled: false,
+                    });
+                }
+                lrs_tex::PictureItem::Fill {
+                    x,
+                    y,
+                    width,
+                    height,
+                    color,
+                } => {
+                    hb.items.push(Item::Rule {
+                        x: *x as f64 / 10.0,
+                        y: *y as f64 / 10.0,
+                        width: *width as f64 / 10.0,
+                        height: *height as f64 / 10.0,
+                        color: *color,
+                    });
+                }
+                lrs_tex::PictureItem::Text { x, y, inlines } => {
+                    let mut sub = self.inline_hbox(inlines, size);
+                    let dx = *x as f64 / 10.0 - sub.width / 2.0;
+                    let dy = *y as f64 / 10.0 - (sub.height - sub.depth) / 2.0;
+                    sub.shift(dx, dy);
+                    hb.items.extend(sub.items);
+                }
+            }
+        }
+        hb
+    }
+
+    fn rotated_hb(&self, angle: f64, inlines: &[Inline], size: Pt) -> HB {
+        let inner = self.inline_hbox(inlines, size);
+        let theta = angle.to_radians();
+        let (sin, cos) = theta.sin_cos();
+        let w = inner.width;
+        let h = inner.height;
+        let d = inner.depth;
+        // TeX's \rotatebox advances by the rotated box width and reports the
+        // rotated height and depth; the contents keep their own origin.
+        let cos = cos.abs();
+        let sin = sin.abs();
+        HB::from_items(
+            w * cos + h * sin,
+            w * sin + h * cos,
+            d * cos,
+            vec![Item::Rotated {
+                x: 0.0,
+                y: 0.0,
+                angle,
+                items: inner.items,
+            }],
+        )
+    }
+
     fn decorated_hbox(
         &self,
         inlines: &[Inline],
@@ -659,7 +801,7 @@ impl<'a> ParagraphLayouter<'a> {
         HB::from_items(width, height, depth, items)
     }
 
-    fn inline_hbox(&self, inlines: &[Inline], size: Pt) -> HB {
+    pub(crate) fn inline_hbox(&self, inlines: &[Inline], size: Pt) -> HB {
         let mut hb = HB::new();
         for inline in inlines {
             match inline {
@@ -711,6 +853,16 @@ impl<'a> ParagraphLayouter<'a> {
                         _ => None,
                     };
                     hb = hb.hcat(self.decorated_hbox(items, size, color, color.is_none()));
+                }
+                Inline::Picture {
+                    width,
+                    height,
+                    items,
+                } => {
+                    hb = hb.hcat(self.picture_hb(width, height, items, size));
+                }
+                Inline::Rotated { angle, children } => {
+                    hb = hb.hcat(self.rotated_hb(*angle as f64 / 1000.0, children, size));
                 }
                 Inline::Ref { key, .. } => {
                     hb = hb.hcat(
@@ -935,6 +1087,12 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         (-10.0, 10000.0)
                     };
+                    if std::env::var("LRS_DEBUG_BREAKS").is_ok() && bp <= 4 {
+                        eprintln!(
+                            "bp {bp} star {} natural {:.2} stretch {:.2} target {target:.2} ratio {ratio:.2} bad {badness:.1} tol {tol}",
+                            state.pos, natural, stretch
+                        );
+                    }
                     if !forced && (ratio < -1.0 || badness > *tol) {
                         continue;
                     }
@@ -1023,6 +1181,22 @@ impl<'a> ParagraphLayouter<'a> {
         if breaks.is_empty() {
             // Emergency fallback: greedy breaks.
             breaks = greedy_breaks(nodes, cfg);
+        }
+        if std::env::var("LRS_DEBUG_BREAKS").is_ok() {
+            eprintln!("chunk nodes={} width={} breaks={:?}", n, cfg.width, breaks);
+            for (i, node) in nodes.iter().enumerate() {
+                match node {
+                    Node::Box(b) => eprintln!("  {i} box w={:.1}", b.hb.width),
+                    Node::Glue {
+                        width,
+                        stretch,
+                        shrink,
+                    } => eprintln!("  {i} glue w={width:.2} s={stretch:.2} h={shrink:.2}"),
+                    Node::Penalty { value, .. } => eprintln!("  {i} pen {value}"),
+                    Node::ForcedBreak => eprintln!("  {i} forced"),
+                    Node::Anchor(_) => eprintln!("  {i} anchor"),
+                }
+            }
         }
         let mut lines = Vec::new();
         for (i, (s, e)) in breaks.iter().enumerate() {
@@ -1361,6 +1535,46 @@ fn hash_hb(hb: &HB) -> u64 {
                 y.to_bits().hash(&mut h);
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
+            }
+            Item::Line {
+                x1,
+                y1,
+                x2,
+                y2,
+                thickness,
+                color,
+            } => {
+                4u8.hash(&mut h);
+                x1.to_bits().hash(&mut h);
+                y1.to_bits().hash(&mut h);
+                x2.to_bits().hash(&mut h);
+                y2.to_bits().hash(&mut h);
+                thickness.to_bits().hash(&mut h);
+                color.hash(&mut h);
+            }
+            Item::Circle {
+                x,
+                y,
+                diameter,
+                color,
+                filled,
+            } => {
+                5u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                diameter.to_bits().hash(&mut h);
+                color.hash(&mut h);
+                filled.hash(&mut h);
+            }
+            Item::Rotated { x, y, angle, items } => {
+                6u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                angle.to_bits().hash(&mut h);
+                for item in items {
+                    let sub = HB::from_items(0.0, 0.0, 0.0, vec![item.clone()]);
+                    hash_hb(&sub).hash(&mut h);
+                }
             }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);

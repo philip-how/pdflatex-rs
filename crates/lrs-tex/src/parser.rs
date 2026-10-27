@@ -652,6 +652,9 @@ impl Parser {
             "thebibliography" => {
                 blocks.push(self.parse_bibliography(line));
             }
+            "picture" | "picture*" => {
+                blocks.push(self.parse_picture(line));
+            }
             "tikzpicture" | "axis" => {
                 let _ = self.collect_until_env(&name, line);
                 blocks.push(Block::Paragraph(Paragraph {
@@ -878,20 +881,40 @@ impl Parser {
                 }
                 false
             }
-            "begin" if stop == InlineStop::Cell => {
+            "begin" => {
                 let Some(env) = self.read_env_name() else {
                     return true;
                 };
-                if env == "tabular" || env == "tabular*" || env == "array" {
-                    let _ = self.ex.read_optional_group();
-                    let _ = self.ex.read_group();
+                if env == "picture" || env == "picture*" {
+                    let block = self.parse_picture(line);
+                    if let Block::Picture {
+                        width,
+                        height,
+                        items,
+                        ..
+                    } = block
+                    {
+                        out.push(Inline::Picture {
+                            width,
+                            height,
+                            items,
+                        });
+                    }
+                    true
+                } else if stop == InlineStop::Cell {
+                    if env == "tabular" || env == "tabular*" || env == "array" {
+                        let _ = self.ex.read_optional_group();
+                        let _ = self.ex.read_group();
+                    }
+                    let body = self.collect_until_env(&env, line);
+                    let text = inline_text_from_tokens(&body);
+                    if !text.trim().is_empty() {
+                        self.push_text(out, &text, *style);
+                    }
+                    true
+                } else {
+                    false
                 }
-                let body = self.collect_until_env(&env, line);
-                let text = inline_text_from_tokens(&body);
-                if !text.trim().is_empty() {
-                    self.push_text(out, &text, *style);
-                }
-                true
             }
             "(" => {
                 let tokens = self.collect_until_control(")", line);
@@ -1308,11 +1331,22 @@ impl Parser {
                 extend_inlines(out, inner);
                 true
             }
-            "scalebox" | "resizebox" | "resizebox*" | "rotatebox" | "raisebox*" => {
+            "rotatebox" => {
+                let _ = self.ex.read_optional_group();
+                let angle = self
+                    .read_group_string(line)
+                    .and_then(|s| s.trim().parse::<f64>().ok())
+                    .unwrap_or(0.0);
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Rotated {
+                    angle: (angle * 1000.0).round() as i32,
+                    children: inner,
+                });
+                true
+            }
+            "scalebox" | "resizebox" | "resizebox*" | "raisebox*" => {
                 let _ = self.read_group_string(line);
                 if name.starts_with("resizebox") {
-                    let _ = self.read_group_string(line);
-                } else if name == "rotatebox" {
                     let _ = self.read_group_string(line);
                 }
                 let inner = self.parse_arg_inlines(*style);
@@ -1983,6 +2017,194 @@ impl Parser {
     // Floats, tables, theorems, bibliography
     // ------------------------------------------------------------------
 
+    fn read_paren_pair(&mut self) -> Option<(f64, f64)> {
+        let t = self.ex.next_non_space()?;
+        if !t.is_char('(') {
+            self.ex.unread(t);
+            return None;
+        }
+        let mut s = String::new();
+        loop {
+            let t = self.ex.next()?;
+            if t.is_char(')') {
+                break;
+            }
+            s.push_str(&t.display());
+        }
+        let mut parts = s.split(',');
+        let x = parts.next()?.trim().parse::<f64>().ok()?;
+        let y = parts.next()?.trim().parse::<f64>().ok()?;
+        Some((x, y))
+    }
+
+    fn parse_picture(&mut self, line: u32) -> Block {
+        let (width, height) = self.read_paren_pair().unwrap_or((0.0, 0.0));
+        // Optional reference-point offset for the picture.
+        let _ = self.read_paren_pair();
+        let mut items = Vec::new();
+        loop {
+            let Some(tok) = self.ex.next() else {
+                self.warn(line, "unterminated picture environment");
+                break;
+            };
+            if tok.is_control("end") {
+                let name = self.read_env_name();
+                if name.as_deref() == Some("picture") || name.as_deref() == Some("picture*") {
+                    break;
+                }
+                continue;
+            }
+            if tok.is_control("put") {
+                let (x, y) = self.read_paren_pair().unwrap_or((0.0, 0.0));
+                let group = self.ex.read_group().unwrap_or_default();
+                let group = self.ex.expand_all(group);
+                self.picture_tokens(&group, x, y, &mut items);
+            } else if let Some(name) = tok.control_name() {
+                self.picture_command(name, &mut items);
+            }
+        }
+        Block::Picture {
+            width: Length::Pt(width),
+            height: Length::Pt(height),
+            items,
+            line,
+        }
+    }
+
+    /// Parse a token sequence appearing inside a `\put` argument.  Picture
+    /// coordinates are expressed in units of `\unitlength`, which defaults to
+    /// one point in the article class.
+    fn picture_tokens(&mut self, tokens: &[Token], x: f64, y: f64, items: &mut Vec<PictureItem>) {
+        let mut i = 0usize;
+        while i < tokens.len() {
+            let tok = &tokens[i];
+            i += 1;
+            let Some(name) = tok.control_name() else {
+                continue;
+            };
+            match name {
+                "line" | "vector" => {
+                    let dir = tokens_paren_pair(tokens, &mut i).unwrap_or((1.0, 0.0));
+                    let len = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    if len <= 0.0 {
+                        continue;
+                    }
+                    let (dx, dy) = dir;
+                    let (ex, ey) = if dx.abs() > 0.001 {
+                        (x + len * dx.signum(), y + len * dy / dx.abs())
+                    } else {
+                        (x, y + len * dy.signum())
+                    };
+                    items.push(PictureItem::Line {
+                        x1: (x * 10.0).round() as i32,
+                        y1: (y * 10.0).round() as i32,
+                        x2: (ex * 10.0).round() as i32,
+                        y2: (ey * 10.0).round() as i32,
+                        thickness: 4,
+                        color: 0,
+                    });
+                    if name == "vector" {
+                        let angle = (ey - y).atan2(ex - x);
+                        let head = 6.0f64.min(len / 2.0);
+                        for delta in [0.4f64, -0.4] {
+                            let hx = ex - head * (angle + delta).cos();
+                            let hy = ey - head * (angle + delta).sin();
+                            items.push(PictureItem::Line {
+                                x1: (ex * 10.0).round() as i32,
+                                y1: (ey * 10.0).round() as i32,
+                                x2: (hx * 10.0).round() as i32,
+                                y2: (hy * 10.0).round() as i32,
+                                thickness: 4,
+                                color: 0,
+                            });
+                        }
+                    }
+                }
+                "circle" => {
+                    let mut filled = false;
+                    if i < tokens.len() && tokens[i].is_char('*') {
+                        filled = true;
+                        i += 1;
+                    }
+                    let d = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    if d > 0.0 {
+                        items.push(PictureItem::Circle {
+                            x: (x * 10.0).round() as i32,
+                            y: (y * 10.0).round() as i32,
+                            diameter: (d * 10.0).round() as i32,
+                            color: 0,
+                        });
+                        let _ = filled;
+                    }
+                }
+                "rule" => {
+                    let w = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    let h = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    items.push(PictureItem::Fill {
+                        x: (x * 10.0).round() as i32,
+                        y: (y * 10.0).round() as i32,
+                        width: (w * 10.0).round() as i32,
+                        height: (h * 10.0).round() as i32,
+                        color: 0,
+                    });
+                }
+                "makebox" | "framebox" => {
+                    let dims = tokens_paren_pair(tokens, &mut i);
+                    let _ = tokens_bracket_words(tokens, &mut i);
+                    let group = tokens_group(tokens, &mut i).unwrap_or_default();
+                    let text = tokens_to_string(&group);
+                    let text = normalize_tex_text(&text);
+                    if !text.trim().is_empty() {
+                        items.push(PictureItem::Text {
+                            x: (x * 10.0).round() as i32,
+                            y: (y * 10.0).round() as i32,
+                            inlines: vec![Inline::Text {
+                                text,
+                                style: TextStyle::default().with_size(self.base_size),
+                            }],
+                        });
+                        if let Some((w, h)) = dims {
+                            // Explicitly sized picture boxes get a visible
+                            // reference frame only when framed, so remember
+                            // nothing beyond the text here.
+                            let _ = (w, h);
+                        }
+                    }
+                }
+                "put" => {
+                    let pos = tokens_paren_pair(tokens, &mut i).unwrap_or((0.0, 0.0));
+                    let group = tokens_group(tokens, &mut i).unwrap_or_default();
+                    self.picture_tokens(&group, x + pos.0, y + pos.1, items);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn picture_command(&mut self, name: &str, _items: &mut Vec<PictureItem>) {
+        // Bare picture commands without `\put` are uncommon; consume any
+        // arguments so the rest of the environment stays in sync.
+        match name {
+            "line" | "vector" => {
+                let _ = self.read_paren_pair();
+                let _ = self.ex.read_group();
+            }
+            "circle" => {
+                if let Some(t) = self.ex.peek_non_space() {
+                    if t.is_char('*') {
+                        self.ex.next();
+                    }
+                }
+                let _ = self.ex.read_group();
+            }
+            "rule" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+            }
+            _ => {}
+        }
+    }
+
     fn parse_float(&mut self, env: &str, placement: String, line: u32) -> Block {
         let is_table = env.starts_with("table");
         let wide = env.ends_with('*');
@@ -2642,6 +2864,104 @@ fn parse_length_string(s: &str) -> Length {
     parse_length_tokens(&tokens)
 }
 
+fn tokens_skip_space(tokens: &[Token], i: &mut usize) {
+    while *i < tokens.len() && tokens[*i].is_space() {
+        *i += 1;
+    }
+}
+
+fn tokens_paren_pair(tokens: &[Token], i: &mut usize) -> Option<(f64, f64)> {
+    tokens_skip_space(tokens, i);
+    if *i >= tokens.len() || !tokens[*i].is_char('(') {
+        return None;
+    }
+    *i += 1;
+    let mut s = String::new();
+    while *i < tokens.len() {
+        let t = &tokens[*i];
+        *i += 1;
+        if t.is_char(')') {
+            break;
+        }
+        s.push_str(&t.display());
+    }
+    let mut parts = s.split(',');
+    let x = parts.next()?.trim().parse::<f64>().ok()?;
+    let y = parts.next()?.trim().parse::<f64>().ok()?;
+    Some((x, y))
+}
+
+fn tokens_group(tokens: &[Token], i: &mut usize) -> Option<Vec<Token>> {
+    tokens_skip_space(tokens, i);
+    if *i >= tokens.len() || !tokens[*i].is_begin_group() {
+        return None;
+    }
+    *i += 1;
+    let mut depth = 1usize;
+    let mut out = Vec::new();
+    while *i < tokens.len() {
+        let t = tokens[*i].clone();
+        *i += 1;
+        if t.is_begin_group() {
+            depth += 1;
+            out.push(t);
+        } else if t.is_end_group() {
+            depth -= 1;
+            if depth == 0 {
+                break;
+            }
+            out.push(t);
+        } else {
+            out.push(t);
+        }
+    }
+    Some(out)
+}
+
+fn tokens_bracket_words(tokens: &[Token], i: &mut usize) -> Option<String> {
+    tokens_skip_space(tokens, i);
+    if *i >= tokens.len() || !tokens[*i].is_char('[') {
+        return None;
+    }
+    *i += 1;
+    let mut s = String::new();
+    while *i < tokens.len() {
+        let t = &tokens[*i];
+        *i += 1;
+        if t.is_char(']') {
+            break;
+        }
+        s.push_str(&t.display());
+    }
+    Some(s)
+}
+
+fn tokens_group_number(tokens: &[Token], i: &mut usize) -> Option<f64> {
+    let group = tokens_group(tokens, i)?;
+    let s = tokens_to_string(&group);
+    let trimmed = s.trim();
+    let mut num = String::new();
+    for c in trimmed.chars() {
+        if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+            num.push(c);
+        } else {
+            break;
+        }
+    }
+    let value = num.parse::<f64>().ok()?;
+    let unit = trimmed[num.len()..].trim();
+    Some(match unit {
+        "pt" | "" => value,
+        "mm" => value * 72.27 / 25.4,
+        "cm" => value * 72.27 / 2.54,
+        "in" => value * 72.27,
+        "bp" => value * 72.27 / 72.0,
+        "em" => value * 10.0,
+        "ex" => value * 4.3,
+        _ => value,
+    })
+}
+
 fn parse_length_tokens(tokens: &[Token]) -> Length {
     let s = tokens_to_string(tokens);
     let s = s.trim();
@@ -2788,7 +3108,28 @@ pub fn tokens_to_text(tokens: &[Token]) -> String {
 }
 
 pub fn parse_color(name: &str) -> Option<u32> {
-    let n = name.trim().to_ascii_lowercase();
+    let name = name.trim();
+    if let Some((base, rest)) = name.split_once('!') {
+        let (pct, other) = match rest.split_once('!') {
+            Some((p, o)) => (p, Some(o)),
+            None => (rest, None),
+        };
+        let base = parse_color(base)?;
+        let other = match other {
+            Some(o) => parse_color(o)?,
+            None => 0xffffff,
+        };
+        let pct: f64 = pct.trim().trim_end_matches('%').parse().ok()?;
+        let t = (pct / 100.0).clamp(0.0, 1.0);
+        let blend = |a: u32, b: u32| -> u32 {
+            let mix = |sa: u32, sb: u32| (sa as f64 * t + sb as f64 * (1.0 - t)).round() as u32;
+            (mix((a >> 16) & 0xff, (b >> 16) & 0xff) << 16)
+                | (mix((a >> 8) & 0xff, (b >> 8) & 0xff) << 8)
+                | mix(a & 0xff, b & 0xff)
+        };
+        return Some(blend(base, other));
+    }
+    let n = name.to_ascii_lowercase();
     Some(match n.as_str() {
         "black" => 0x000000,
         "white" => 0xffffff,

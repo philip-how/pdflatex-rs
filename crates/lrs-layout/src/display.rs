@@ -35,11 +35,138 @@ pub enum Item {
         width: Pt,
         height: Pt,
     },
+    Line {
+        x1: Pt,
+        y1: Pt,
+        x2: Pt,
+        y2: Pt,
+        thickness: Pt,
+        color: u32,
+    },
+    Circle {
+        x: Pt,
+        y: Pt,
+        diameter: Pt,
+        color: u32,
+        filled: bool,
+    },
+    /// A group of items rotated about `(x, y)`, measured in degrees.
+    Rotated {
+        x: Pt,
+        y: Pt,
+        angle: f64,
+        items: Vec<Item>,
+    },
     Anchor {
         x: Pt,
         y: Pt,
         key: String,
     },
+}
+
+pub(crate) fn shift_items(items: &mut [Item], dx: Pt, dy: Pt) {
+    for item in items {
+        match item {
+            Item::GlyphRun { x, y, .. }
+            | Item::Rule { x, y, .. }
+            | Item::Image { x, y, .. }
+            | Item::Circle { x, y, .. }
+            | Item::Anchor { x, y, .. } => {
+                *x += dx;
+                *y += dy;
+            }
+            Item::Line { x1, y1, x2, y2, .. } => {
+                *x1 += dx;
+                *y1 += dy;
+                *x2 += dx;
+                *y2 += dy;
+            }
+            Item::Rotated { x, y, items, .. } => {
+                *x += dx;
+                *y += dy;
+                shift_items(items, dx, dy);
+            }
+        }
+    }
+}
+
+pub(crate) fn set_color_items(items: &mut [Item], color: u32) {
+    for item in items {
+        match item {
+            Item::GlyphRun { color: c, .. }
+            | Item::Rule { color: c, .. }
+            | Item::Line { color: c, .. }
+            | Item::Circle { color: c, .. } => *c = color,
+            Item::Rotated { items, .. } => set_color_items(items, color),
+            Item::Image { .. } | Item::Anchor { .. } => {}
+        }
+    }
+}
+
+pub(crate) fn scale_items(items: &mut [Item], factor: Pt) {
+    for item in items {
+        match item {
+            Item::GlyphRun {
+                size, x, y, glyphs, ..
+            } => {
+                *size *= factor;
+                *x *= factor;
+                *y *= factor;
+                for g in glyphs {
+                    g.x *= factor;
+                    g.y *= factor;
+                    g.advance *= factor;
+                }
+            }
+            Item::Rule {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Item::Image {
+                x,
+                y,
+                width,
+                height,
+                ..
+            } => {
+                *x *= factor;
+                *y *= factor;
+                *width *= factor;
+                *height *= factor;
+            }
+            Item::Line {
+                x1,
+                y1,
+                x2,
+                y2,
+                thickness,
+                ..
+            } => {
+                *x1 *= factor;
+                *y1 *= factor;
+                *x2 *= factor;
+                *y2 *= factor;
+                *thickness *= factor;
+            }
+            Item::Circle { x, y, diameter, .. } => {
+                *x *= factor;
+                *y *= factor;
+                *diameter *= factor;
+            }
+            Item::Rotated { x, y, items, .. } => {
+                *x *= factor;
+                *y *= factor;
+                scale_items(items, factor);
+            }
+            Item::Anchor { x, y, .. } => {
+                *x *= factor;
+                *y *= factor;
+            }
+        }
+    }
 }
 
 /// A horizontal box with its origin at the left end of the baseline.  Positive
@@ -85,6 +212,21 @@ impl HB {
                     *x += dx;
                     *y += dy;
                 }
+                Item::Line { x1, y1, x2, y2, .. } => {
+                    *x1 += dx;
+                    *y1 += dy;
+                    *x2 += dx;
+                    *y2 += dy;
+                }
+                Item::Circle { x, y, .. } => {
+                    *x += dx;
+                    *y += dy;
+                }
+                Item::Rotated { x, y, items, .. } => {
+                    *x += dx;
+                    *y += dy;
+                    shift_items(items, dx, dy);
+                }
                 Item::Anchor { x, y, .. } => {
                     *x += dx;
                     *y += dy;
@@ -123,7 +265,11 @@ impl HB {
     pub fn set_color(&mut self, color: u32) {
         for item in &mut self.items {
             match item {
-                Item::GlyphRun { color: c, .. } | Item::Rule { color: c, .. } => *c = color,
+                Item::GlyphRun { color: c, .. }
+                | Item::Rule { color: c, .. }
+                | Item::Line { color: c, .. }
+                | Item::Circle { color: c, .. } => *c = color,
+                Item::Rotated { items, .. } => set_color_items(items, color),
                 Item::Image { .. } | Item::Anchor { .. } => {}
             }
         }

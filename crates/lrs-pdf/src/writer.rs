@@ -292,6 +292,53 @@ fn page_hash(page: &Page) -> u64 {
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
             }
+            Item::Line {
+                x1,
+                y1,
+                x2,
+                y2,
+                thickness,
+                color,
+            } => {
+                4u8.hash(&mut h);
+                x1.to_bits().hash(&mut h);
+                y1.to_bits().hash(&mut h);
+                x2.to_bits().hash(&mut h);
+                y2.to_bits().hash(&mut h);
+                thickness.to_bits().hash(&mut h);
+                color.hash(&mut h);
+            }
+            Item::Circle {
+                x,
+                y,
+                diameter,
+                color,
+                filled,
+            } => {
+                5u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                diameter.to_bits().hash(&mut h);
+                color.hash(&mut h);
+                filled.hash(&mut h);
+            }
+            Item::Rotated { x, y, angle, items } => {
+                6u8.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
+                angle.to_bits().hash(&mut h);
+                items.len().hash(&mut h);
+                for item in items {
+                    let sub = Page {
+                        number: 0,
+                        width: 0.0,
+                        height: 0.0,
+                        items: vec![item.clone()].into(),
+                        hash: 0,
+                    };
+                    page_hash(&sub).hash(&mut h);
+                }
+            }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);
                 x.to_bits().hash(&mut h);
@@ -956,118 +1003,227 @@ fn page_content(
         ));
     }
 
-    let mut content = String::new();
-    let mut links = Vec::new();
-    let mut group: Option<Group> = None;
-    for item in page.items.iter() {
-        match item {
-            Item::GlyphRun {
-                font,
-                size,
-                x,
-                y,
-                glyphs,
-                color,
-                link,
-            } => {
-                for glyph in glyphs {
-                    let target_x = *x + glyph.x;
-                    let target_y = *y + glyph.y;
-                    let same = group.as_ref().is_some_and(|g| {
-                        g.font == *font
-                            && (g.size - *size).abs() < 1e-6
-                            && g.color == *color
-                            && g.link.as_deref() == link.as_deref()
-                            && (g.y - target_y).abs() < 0.001
-                    });
-                    if !same {
-                        flush(group.take(), &mut content, &mut links, fonts, resources);
-                        group = Some(Group {
-                            font: *font,
-                            size: *size,
-                            color: *color,
-                            link: link.as_ref().map(|s| s.to_string()),
-                            y: target_y,
-                            glyphs: Vec::new(),
+    fn emit(
+        items: &[Item],
+        content: &mut String,
+        links: &mut Vec<(String, [f64; 4])>,
+        fonts: &FontBook,
+        resources: &HashMap<FontId, (u32, String)>,
+        image_resources: &HashMap<ImageId, ImagePlacement>,
+    ) {
+        let mut group: Option<Group> = None;
+        for item in items.iter() {
+            match item {
+                Item::GlyphRun {
+                    font,
+                    size,
+                    x,
+                    y,
+                    glyphs,
+                    color,
+                    link,
+                } => {
+                    for glyph in glyphs {
+                        let target_x = *x + glyph.x;
+                        let target_y = *y + glyph.y;
+                        let same = group.as_ref().is_some_and(|g| {
+                            g.font == *font
+                                && (g.size - *size).abs() < 1e-6
+                                && g.color == *color
+                                && g.link.as_deref() == link.as_deref()
+                                && (g.y - target_y).abs() < 0.001
                         });
-                    }
-                    if let Some(g) = &mut group {
-                        g.glyphs.push((target_x, glyph.gid));
+                        if !same {
+                            flush(group.take(), content, links, fonts, resources);
+                            group = Some(Group {
+                                font: *font,
+                                size: *size,
+                                color: *color,
+                                link: link.as_ref().map(|s| s.to_string()),
+                                y: target_y,
+                                glyphs: Vec::new(),
+                            });
+                        }
+                        if let Some(g) = &mut group {
+                            g.glyphs.push((target_x, glyph.gid));
+                        }
                     }
                 }
-            }
-            Item::Rule {
-                x,
-                y,
-                width,
-                height,
-                color,
-            } => {
-                flush(group.take(), &mut content, &mut links, fonts, resources);
-                let r = ((color >> 16) & 0xff) as f64 / 255.0;
-                let g = ((color >> 8) & 0xff) as f64 / 255.0;
-                let b = (color & 0xff) as f64 / 255.0;
-                content.push_str(&format!(
-                    "{} {} {} rg {} {} {} {} re f\n",
+                Item::Rule {
+                    x,
+                    y,
+                    width,
+                    height,
+                    color,
+                } => {
+                    flush(group.take(), content, links, fonts, resources);
+                    let r = ((color >> 16) & 0xff) as f64 / 255.0;
+                    let g = ((color >> 8) & 0xff) as f64 / 255.0;
+                    let b = (color & 0xff) as f64 / 255.0;
+                    content.push_str(&format!(
+                        "{} {} {} rg {} {} {} {} re f\n",
+                        fmt(r),
+                        fmt(g),
+                        fmt(b),
+                        fmt(to_bp(*x)),
+                        fmt(to_bp(*y)),
+                        fmt(to_bp(*width)),
+                        fmt(to_bp(*height))
+                    ));
+                }
+                Item::Image {
+                    image,
+                    x,
+                    y,
+                    width,
+                    height,
+                } => {
+                    flush(group.take(), content, links, fonts, resources);
+                    if let Some(p) = image_resources.get(image) {
+                        let w = to_bp(*width);
+                        let h = to_bp(*height);
+                        let x = to_bp(*x);
+                        let y = to_bp(*y);
+                        if p.pdf {
+                            let avail_w = (p.full_width - p.trim[0] - p.trim[2]).max(1.0);
+                            let avail_h = (p.full_height - p.trim[1] - p.trim[3]).max(1.0);
+                            let sx = w / avail_w;
+                            let sy = h / avail_h;
+                            let draw_w = p.full_width * sx;
+                            let draw_h = p.full_height * sy;
+                            let draw_x = x - p.trim[0] * sx;
+                            let draw_y = y - p.trim[1] * sy;
+                            content.push_str(&format!(
+                                "q {} {} {} {} re W n q {} 0 0 {} {} {} cm /{} Do Q Q\n",
+                                fmt(x),
+                                fmt(y),
+                                fmt(w),
+                                fmt(h),
+                                fmt(draw_w),
+                                fmt(draw_h),
+                                fmt(draw_x),
+                                fmt(draw_y),
+                                p.name
+                            ));
+                        } else {
+                            content.push_str(&format!(
+                                "q {} 0 0 {} {} {} cm /{} Do Q\n",
+                                fmt(w),
+                                fmt(h),
+                                fmt(x),
+                                fmt(y),
+                                p.name
+                            ));
+                        }
+                    }
+                }
+                Item::Line {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    thickness,
+                    color,
+                } => {
+                    flush(group.take(), content, links, fonts, resources);
+                    let r = ((color >> 16) & 0xff) as f64 / 255.0;
+                    let g = ((color >> 8) & 0xff) as f64 / 255.0;
+                    let b = (color & 0xff) as f64 / 255.0;
+                    content.push_str(&format!(
+                        "1 J 1 j {} {} {} RG {} w {} {} m {} {} l S
+",
+                        fmt(r),
+                        fmt(g),
+                        fmt(b),
+                        fmt(to_bp(*thickness)),
+                        fmt(to_bp(*x1)),
+                        fmt(to_bp(*y1)),
+                        fmt(to_bp(*x2)),
+                        fmt(to_bp(*y2))
+                    ));
+                }
+                Item::Circle {
+                    x,
+                    y,
+                    diameter,
+                    color,
+                    filled,
+                } => {
+                    flush(group.take(), content, links, fonts, resources);
+                    let r = ((color >> 16) & 0xff) as f64 / 255.0;
+                    let g = ((color >> 8) & 0xff) as f64 / 255.0;
+                    let b = (color & 0xff) as f64 / 255.0;
+                    let radius = diameter / 2.0;
+                    let k = radius * 0.552_284_75;
+                    let cx = to_bp(*x);
+                    let cy = to_bp(*y);
+                    let rr = to_bp(radius);
+                    let kk = to_bp(k);
+                    let paint = if *filled { "f" } else { "S" };
+                    content.push_str(&format!(
+                    "{} {} {} rg {} {} {} RG 0.4 w {cx} {cyr} m {cx} {cyk} {cxk} {cyr} {cxl} {cyr} c {cxm} {cyr} {cxl} {cyk} {cxl} {cy} c {cxl} {cyd} {cxm} {cyl} {cx} {cyl} c {cxk} {cyl} {cxr} {cyd} {cxr} {cy} c {cxr} {cyk} {cxk} {cyr} {cx} {cyr} c {paint}\n",
                     fmt(r),
                     fmt(g),
                     fmt(b),
-                    fmt(to_bp(*x)),
-                    fmt(to_bp(*y)),
-                    fmt(to_bp(*width)),
-                    fmt(to_bp(*height))
+                    fmt(r),
+                    fmt(g),
+                    fmt(b),
+                    cxr = fmt(cx + rr),
+                    cxl = fmt(cx - rr),
+                    cyr = fmt(cy + rr),
+                    cyl = fmt(cy - rr),
+                    cxk = fmt(cx + kk),
+                    cxm = fmt(cx - kk),
+                    cyk = fmt(cy + kk),
+                    cyd = fmt(cy - kk),
+                    cx = fmt(cx),
+                    cy = fmt(cy),
+                    paint = paint,
                 ));
-            }
-            Item::Image {
-                image,
-                x,
-                y,
-                width,
-                height,
-            } => {
-                flush(group.take(), &mut content, &mut links, fonts, resources);
-                if let Some(p) = image_resources.get(image) {
-                    let w = to_bp(*width);
-                    let h = to_bp(*height);
-                    let x = to_bp(*x);
-                    let y = to_bp(*y);
-                    if p.pdf {
-                        let avail_w = (p.full_width - p.trim[0] - p.trim[2]).max(1.0);
-                        let avail_h = (p.full_height - p.trim[1] - p.trim[3]).max(1.0);
-                        let sx = w / avail_w;
-                        let sy = h / avail_h;
-                        let draw_w = p.full_width * sx;
-                        let draw_h = p.full_height * sy;
-                        let draw_x = x - p.trim[0] * sx;
-                        let draw_y = y - p.trim[1] * sy;
-                        content.push_str(&format!(
-                            "q {} {} {} {} re W n q {} 0 0 {} {} {} cm /{} Do Q Q\n",
-                            fmt(x),
-                            fmt(y),
-                            fmt(w),
-                            fmt(h),
-                            fmt(draw_w),
-                            fmt(draw_h),
-                            fmt(draw_x),
-                            fmt(draw_y),
-                            p.name
-                        ));
-                    } else {
-                        content.push_str(&format!(
-                            "q {} 0 0 {} {} {} cm /{} Do Q\n",
-                            fmt(w),
-                            fmt(h),
-                            fmt(x),
-                            fmt(y),
-                            p.name
-                        ));
-                    }
                 }
+                Item::Rotated {
+                    x,
+                    y,
+                    angle,
+                    items: inner,
+                } => {
+                    flush(group.take(), content, links, fonts, resources);
+                    let theta = angle.to_radians();
+                    let (sin, cos) = theta.sin_cos();
+                    let px = to_bp(*x);
+                    let py = to_bp(*y);
+                    let e = px - (px * cos - py * sin);
+                    let f = py - (px * sin + py * cos);
+                    content.push_str(&format!(
+                        "q 1 0 0 1 {} {} cm q {} {} {} {} 0 0 cm q 1 0 0 1 {} {} cm\n",
+                        fmt(px),
+                        fmt(py),
+                        fmt(cos),
+                        fmt(sin),
+                        fmt(-sin),
+                        fmt(cos),
+                        fmt(-px),
+                        fmt(-py)
+                    ));
+                    emit(inner, content, links, fonts, resources, image_resources);
+                    content.push_str("Q Q Q\n");
+                }
+                Item::Anchor { .. } => {}
             }
-            Item::Anchor { .. } => {}
         }
+        flush(group.take(), content, links, fonts, resources);
     }
-    flush(group.take(), &mut content, &mut links, fonts, resources);
+
+    let mut content = String::new();
+    let mut links = Vec::new();
+    emit(
+        &page.items,
+        &mut content,
+        &mut links,
+        fonts,
+        resources,
+        image_resources,
+    );
     (content.into_bytes(), links)
 }
 

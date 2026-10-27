@@ -175,6 +175,16 @@ pub enum Inline {
         color: u32,
         children: Vec<Inline>,
     },
+    Picture {
+        width: Length,
+        height: Length,
+        items: Vec<PictureItem>,
+    },
+    Rotated {
+        /// Rotation in thousandths of a degree.
+        angle: i32,
+        children: Vec<Inline>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -359,6 +369,42 @@ pub enum Block {
         first_page: u32,
         last_page: Option<u32>,
         line: u32,
+    },
+    Picture {
+        width: Length,
+        height: Length,
+        items: Vec<PictureItem>,
+        line: u32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PictureItem {
+    Line {
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        thickness: i32,
+        color: u32,
+    },
+    Circle {
+        x: i32,
+        y: i32,
+        diameter: i32,
+        color: u32,
+    },
+    Fill {
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        color: u32,
+    },
+    Text {
+        x: i32,
+        y: i32,
+        inlines: Vec<Inline>,
     },
 }
 

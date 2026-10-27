@@ -914,6 +914,81 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                     }
                 }
+                Block::Picture {
+                    width,
+                    height,
+                    items,
+                    ..
+                } => {
+                    let w = self.resolve(width);
+                    let h = self.resolve(height);
+                    let mut hb = HB::new();
+                    hb.width = w;
+                    hb.height = h;
+                    hb.depth = 0.0;
+                    for it in items {
+                        match it {
+                            lrs_tex::PictureItem::Line {
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                                thickness,
+                                color,
+                            } => {
+                                hb.items.push(Item::Line {
+                                    x1: *x1 as f64 / 10.0,
+                                    y1: *y1 as f64 / 10.0,
+                                    x2: *x2 as f64 / 10.0,
+                                    y2: *y2 as f64 / 10.0,
+                                    thickness: (*thickness as f64 / 10.0).max(0.4),
+                                    color: *color,
+                                });
+                            }
+                            lrs_tex::PictureItem::Circle {
+                                x,
+                                y,
+                                diameter,
+                                color,
+                            } => {
+                                hb.items.push(Item::Circle {
+                                    x: *x as f64 / 10.0,
+                                    y: *y as f64 / 10.0,
+                                    diameter: *diameter as f64 / 10.0,
+                                    color: *color,
+                                    filled: false,
+                                });
+                            }
+                            lrs_tex::PictureItem::Fill {
+                                x,
+                                y,
+                                width,
+                                height,
+                                color,
+                            } => {
+                                hb.items.push(Item::Rule {
+                                    x: *x as f64 / 10.0,
+                                    y: *y as f64 / 10.0,
+                                    width: *width as f64 / 10.0,
+                                    height: *height as f64 / 10.0,
+                                    color: *color,
+                                });
+                            }
+                            lrs_tex::PictureItem::Text { x, y, inlines } => {
+                                let mut sub = self.par.inline_hbox(inlines, self.cfg.base_size);
+                                let dx = *x as f64 / 10.0 - sub.width / 2.0;
+                                let dy = *y as f64 / 10.0 - (sub.height - sub.depth) / 2.0;
+                                sub.shift(dx, dy);
+                                hb.items.extend(sub.items);
+                            }
+                        }
+                    }
+                    let content_hash = lrs_tex::hash(&items);
+                    let mut vb = VBox::plain(w, h, 0.0, hb.items);
+                    vb.x = x + if x == 0.0 { self.cfg.par_indent } else { 0.0 };
+                    vb.content_hash = content_hash;
+                    out.push(VNode::Box(vb));
+                }
                 Block::Rule {
                     width: w,
                     thickness,
@@ -1802,7 +1877,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             let float_budget = (self.cfg.text_height - span_height).max(48.0) - reserve;
-            let (mut page_floats, mut deferred_floats) = self.pack_items(
+            let (page_floats, deferred_floats) = self.pack_items(
                 float_candidates,
                 float_budget,
                 |f| f.vbox.height + f.vbox.depth + 6.0,
@@ -2138,6 +2213,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *ix += x;
                         *iy += baseline_y;
                     }
+                    Item::Line { x1, y1, x2, y2, .. } => {
+                        *x1 += x;
+                        *y1 += baseline_y;
+                        *x2 += x;
+                        *y2 += baseline_y;
+                    }
+                    Item::Circle { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Rotated {
+                        x: ix,
+                        y: iy,
+                        items,
+                        ..
+                    } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                        crate::display::shift_items(items, x, baseline_y);
+                    }
+
                     Item::Anchor { x: ix, y: iy, key } => {
                         *ix += x;
                         *iy += baseline_y;
@@ -2210,6 +2306,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *ix += x;
                         *iy += baseline_y;
                     }
+                    Item::Line { x1, y1, x2, y2, .. } => {
+                        *x1 += x;
+                        *y1 += baseline_y;
+                        *x2 += x;
+                        *y2 += baseline_y;
+                    }
+                    Item::Circle { x: ix, y: iy, .. } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                    }
+                    Item::Rotated {
+                        x: ix,
+                        y: iy,
+                        items,
+                        ..
+                    } => {
+                        *ix += x;
+                        *iy += baseline_y;
+                        crate::display::shift_items(items, x, baseline_y);
+                    }
+
                     Item::Anchor { x: ix, y: iy, key } => {
                         *ix += x;
                         *iy += baseline_y;
@@ -2258,6 +2375,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 *ix += x;
                                 *iy += baseline_y;
                             }
+                            Item::Line { x1, y1, x2, y2, .. } => {
+                                *x1 += x;
+                                *y1 += baseline_y;
+                                *x2 += x;
+                                *y2 += baseline_y;
+                            }
+                            Item::Circle { x: ix, y: iy, .. } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                            }
+                            Item::Rotated {
+                                x: ix,
+                                y: iy,
+                                items,
+                                ..
+                            } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                                crate::display::shift_items(items, x, baseline_y);
+                            }
+
                             Item::Anchor { x: ix, y: iy, key } => {
                                 *ix += x;
                                 *iy += baseline_y;
@@ -2304,6 +2442,26 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
                             *ix += x;
                             *iy += baseline_y;
+                        }
+                        Item::Line { x1, y1, x2, y2, .. } => {
+                            *x1 += x;
+                            *y1 += baseline_y;
+                            *x2 += x;
+                            *y2 += baseline_y;
+                        }
+                        Item::Circle { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy += baseline_y;
+                        }
+                        Item::Rotated {
+                            x: ix,
+                            y: iy,
+                            items,
+                            ..
+                        } => {
+                            *ix += x;
+                            *iy += baseline_y;
+                            crate::display::shift_items(items, x, baseline_y);
                         }
                         Item::Anchor { x: ix, y: iy, key } => {
                             *ix += x;
@@ -2549,6 +2707,30 @@ fn scale_vbox(vb: &mut VBox, factor: f64) {
                     *width *= factor;
                     *height *= factor;
                 }
+                Item::Rotated { x, y, items, .. } => {
+                    *x *= factor;
+                    *y *= factor;
+                    crate::display::scale_items(items, factor);
+                }
+                Item::Line {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    thickness,
+                    ..
+                } => {
+                    *x1 *= factor;
+                    *y1 *= factor;
+                    *x2 *= factor;
+                    *y2 *= factor;
+                    *thickness *= factor;
+                }
+                Item::Circle { x, y, diameter, .. } => {
+                    *x *= factor;
+                    *y *= factor;
+                    *diameter *= factor;
+                }
                 Item::Anchor { x, y, .. } => {
                     *x *= factor;
                     *y *= factor;
@@ -2567,7 +2749,16 @@ fn center_vbox(vb: &mut VBox, width: f64) {
                 Item::GlyphRun { x, .. }
                 | Item::Rule { x, .. }
                 | Item::Image { x, .. }
+                | Item::Circle { x, .. }
                 | Item::Anchor { x, .. } => *x += delta,
+                Item::Line { x1, x2, .. } => {
+                    *x1 += delta;
+                    *x2 += delta;
+                }
+                Item::Rotated { x, items, .. } => {
+                    *x += delta;
+                    crate::display::shift_items(items, delta, 0.0);
+                }
             }
         }
     }
@@ -2598,6 +2789,26 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
                         Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
                             *ix += x;
                             *iy += baseline;
+                        }
+                        Item::Line { x1, y1, x2, y2, .. } => {
+                            *x1 += x;
+                            *y1 += baseline;
+                            *x2 += x;
+                            *y2 += baseline;
+                        }
+                        Item::Circle { x: ix, y: iy, .. } => {
+                            *ix += x;
+                            *iy += baseline;
+                        }
+                        Item::Rotated {
+                            x: ix,
+                            y: iy,
+                            items,
+                            ..
+                        } => {
+                            *ix += x;
+                            *iy += baseline;
+                            crate::display::shift_items(items, x, baseline);
                         }
                         Item::Anchor { x: ix, y: iy, .. } => {
                             *ix += x;
@@ -2675,6 +2886,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::PageBreak { .. } => "page break",
         Block::IncludePdf { .. } => "included PDF",
         Block::SetColumns { .. } => "columns",
+        Block::Picture { .. } => "picture",
     }
 }
 

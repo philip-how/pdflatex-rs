@@ -84,6 +84,12 @@ fn main() {
                 Block::SetColumns { columns, .. } => println!("{pad}SetColumns({columns})"),
                 Block::IncludePdf { path, .. } => println!("{pad}IncludePdf({path})"),
                 Block::Anchor(k) => println!("{pad}Anchor({k})"),
+                Block::Picture {
+                    width,
+                    height,
+                    items,
+                    ..
+                } => println!("{pad}Picture({width:?},{height:?},{} items)", items.len()),
             }
         }
     }
