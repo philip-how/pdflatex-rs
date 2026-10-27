@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: 8bf77e6
+Engine commit: 324bf06
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -33,18 +33,19 @@ Page counts already show the scale of the remaining gap:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 23 |
-| resnet | 15 | 12 |
-| adam | 15 | 15 (pdfpages support added) |
-| gan | 9 | 5 |
-| bert | 18 | 31 |
-| higgs | 45 | 10 |
-| shor | 28 | 35 |
-| ricci | 39 | 8 |
+| attention | 16 | 16 |
+| resnet | 15 | 15 |
+| adam | 15 | 15 |
+| gan | 9 | 10 |
+| bert | 18 | 18 |
+| higgs | 45 | 46 |
+| shor | 28 | 31 |
+| ricci | 39 | 43 |
 
-Adam now uses Loom's `pdfpages` support and matches the 15-page count.
-Ricci, Higgs and the remaining papers still have large pagination differences
-because of missing figure rendering, paragraph metrics and layout fidelity.
+Four papers (attention, resnet, adam, bert) now paginate exactly and the
+remaining page-count gaps are small. The blocker is no longer missing whole
+documents: visual/structure equality still fails on line breaking, math box
+metrics, float placement, glyph positions and raster pixels.
 
 ## Why exact visual/structure is an absolute blocker with the present engine
 
@@ -58,13 +59,16 @@ hashes and whitespace-only glyph grouping, the corpus differs in:
 - page breaking and float placement;
 - missing features such as `pdfpages`, `picture`/TikZ, EPS rendering,
   `subfigure`, algorithms and some package macros;
-- metadata, outlines and page labels.
+- metadata producer/creator strings, outlines and page labels;
+- font ascent/descent boxes (Loom now reports LM Type 1 metrics but a few
+  sub-point differences remain).
 
 Matching zero-pixel raster equality and per-glyph positions against pdfLaTeX
-requires reproducing TeX's paragraph builder, TFMs/Type1 metrics, math
-spacing and page builder. That is a multi-month typesetting-engine port, not a
-benchmark relaxation. A visual tolerance alone cannot hide 9–35 page count
-differences.
+requires reproducing TeX's paragraph builder, TFM/Type1 metrics, math spacing
+and page builder. That remains a multi-month typesetting-engine port: even
+where page counts now agree, glyph origins differ by sub-point amounts from
+floating-point unit conversions and the raster differs from font hinting and
+line-breaking choices.
 
 ## What was still improved
 
@@ -79,6 +83,19 @@ differences.
 - Deterministic `\today` via `SOURCE_DATE_EPOCH`.
 - LM17 title style, framed/colorbox inline boxes and heading spacing.
 - PDF figure page/trim regression tests.
+- `picture` environments with lines, circles, vectors and makeboxes.
+- `\rotatebox` with TeX-compatible extents and transformed display items.
+- Inline pictures and breakable hyperlink text.
+- xcolor mixes such as `blue!20`.
+- Local `.sty` scanning for geometry, font sizes and notation macros.
+- Preprocessed `.bbl` inclusion (including job-named files).
+- Plain BibTeX sorting, author formatting, title casing and hanging indents.
+- Match- and colon-separated macros such as `\GeV`, `\pt`, `\met`.
+- `$$...$$` display math, math scripts without bases, script sizes and
+  `\kern`.
+- `\newcolumntype`, `\multirow`, `\multicolumn`, `\tabularnewline`.
+- Consecutive `subfigure` boxes laid out side by side.
+- Font-size-aware line spacing in tables and bibliographies.
 
 ## Honest options
 
