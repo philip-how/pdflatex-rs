@@ -368,6 +368,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         p.align
                     };
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
+                    if let Some(sz) = uniform_text_size(&p.inlines) {
+                        cfg.base_size = sz;
+                        cfg.baselineskip = sz * 1.2;
+                    }
                     let key = paragraph_key(p.id, &cfg, self.context_hash);
                     let layout = if let Some(cached) = self.cache.paragraph(key) {
                         cached
@@ -558,7 +562,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let mut style = TextStyle::default().with_size(self.cfg.base_size);
                     style.bold = true;
                     let mut head = Vec::new();
-                    if t.kind == "proof" {
+                    if t.kind.is_empty() && t.title.is_none() {
+                        // Theorem-like environment defined without a printed
+                        // heading (e.g. the `parag` environments in old papers).
+                    } else if t.kind == "proof" {
                         style.bold = false;
                         style.italic = true;
                         if let Some(title) = &t.title {
@@ -787,6 +794,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let mut cfg = self.par_cfg(body_width);
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
+                        if let Some(sz) = uniform_text_size(&body_inlines) {
+                            cfg.base_size = sz;
+                            cfg.baselineskip = sz * 1.2;
+                        }
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         label_hb.shift(0.0, -first_baseline);
@@ -1409,6 +1420,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let mut cfg = self.par_cfg(1_000_000.0);
                             cfg.indent = 0.0;
                             cfg.align = Align::Left;
+                            if let Some(sz) = uniform_text_size(&p.inlines) {
+                                cfg.base_size = sz;
+                                cfg.baselineskip = sz * 1.2;
+                            }
                             let l = self.par.layout(&p.inlines, &cfg);
                             natural[col.min(ncols - 1)] = natural[col.min(ncols - 1)]
                                 .max(l.lines.iter().map(|l| l.width).fold(0.0, f64::max));
@@ -1489,6 +1504,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     if let Block::Paragraph(p) = b {
                         let mut cfg = self.par_cfg(cell_width - 2.0 * pad);
                         cfg.indent = 0.0;
+                        if let Some(sz) = uniform_text_size(&p.inlines) {
+                            cfg.base_size = sz;
+                            cfg.baselineskip = sz * 1.2;
+                        }
                         cfg.align = match align {
                             ColumnAlign::Left => Align::Left,
                             ColumnAlign::Center => Align::Center,
@@ -2328,6 +2347,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         wide: &[VBox],
     ) -> Page {
         let mut items = Vec::new();
+        if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
+            for f in floats {
+                eprintln!(
+                    "page {number} float {:?} h={} d={} items={}",
+                    f.placement,
+                    f.vbox.height,
+                    f.vbox.depth,
+                    match &f.vbox.items {
+                        BoxItems::Owned(v) => v.len(),
+                        _ => 0,
+                    }
+                );
+            }
+        }
         let mut span_offset = 0.0;
         for span in spans.iter().chain(wide.iter()) {
             let baseline_from_top = span_offset + span.height;
@@ -2656,6 +2689,38 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
         }
         items
+    }
+}
+
+fn uniform_text_size(inlines: &[Inline]) -> Option<Pt> {
+    let mut min = f64::INFINITY;
+    let mut max = 0.0f64;
+    let mut seen = false;
+    fn scan(inlines: &[Inline], min: &mut f64, max: &mut f64, seen: &mut bool) {
+        for inline in inlines {
+            match inline {
+                Inline::Text { style, .. } => {
+                    let size = style.size_pt();
+                    *min = min.min(size);
+                    *max = max.max(size);
+                    *seen = true;
+                }
+                Inline::Superscript(v)
+                | Inline::Subscript(v)
+                | Inline::HBox(v)
+                | Inline::Framed(v) => scan(v, min, max, seen),
+                Inline::ColorBox { children, .. }
+                | Inline::Link { children, .. }
+                | Inline::Rotated { children, .. } => scan(children, min, max, seen),
+                _ => {}
+            }
+        }
+    }
+    scan(inlines, &mut min, &mut max, &mut seen);
+    if seen && (max - min).abs() < 0.01 {
+        Some(max)
+    } else {
+        None
     }
 }
 

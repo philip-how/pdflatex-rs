@@ -241,6 +241,23 @@ impl Parser {
                 blocks.extend(inner);
                 continue;
             }
+            if tok.is_char('$') {
+                let next = self.ex.next();
+                if next.as_ref().is_some_and(|t| t.is_char('$')) {
+                    let tokens = self.collect_until_display_dollar(tok.line);
+                    blocks.push(self.build_display_math(tokens, "displaymath", tok.line));
+                    self.next_indent = false;
+                    continue;
+                }
+                if let Some(n) = next {
+                    self.ex.unread(n);
+                }
+                self.ex.unread(tok.clone());
+                if let Some(p) = self.parse_paragraph(tok.line) {
+                    blocks.push(Block::Paragraph(p));
+                }
+                continue;
+            }
             match &tok.kind {
                 TokenKind::Verbatim(text) => {
                     blocks.push(Block::Verbatim {
@@ -866,19 +883,20 @@ impl Parser {
                 TokenKind::Char('$', Cat::MathShift) => {
                     let next = self.ex.next();
                     if next.as_ref().is_some_and(|t| t.is_char('$')) {
-                        // $$ ... $$ inside a paragraph becomes a display-like
-                        // inline equation; collect it as one box.
-                        let tokens = self.collect_until_display_dollar(tok.line);
-                        let expr = math::parse_expr(&tokens, true, &mut self.diags);
-                        out.push(Inline::Math(expr));
-                    } else {
+                        // A $$...$$ display is a block, not an inline box:
+                        // stop the paragraph so the caller can typeset it.
                         if let Some(n) = next {
                             self.ex.unread(n);
                         }
-                        let tokens = self.collect_until_dollar(tok.line);
-                        let expr = math::parse_expr(&tokens, false, &mut self.diags);
-                        out.push(Inline::Math(expr));
+                        self.ex.unread(tok.clone());
+                        break;
                     }
+                    if let Some(n) = next {
+                        self.ex.unread(n);
+                    }
+                    let tokens = self.collect_until_dollar(tok.line);
+                    let expr = math::parse_expr(&tokens, false, &mut self.diags);
+                    out.push(Inline::Math(expr));
                 }
                 TokenKind::Char('~', _) | TokenKind::Char('\u{a0}', _) => {
                     out.push(Inline::Nbsp);
@@ -2741,17 +2759,20 @@ impl Parser {
         } else {
             String::new()
         };
-        Block::Theorem(TheoremBlock {
-            kind: if kind_title.is_empty() {
-                env.to_string()
-            } else {
-                kind_title
-            },
-            title: None,
-            number,
-            body,
-            line,
-        })
+        if kind_title.is_empty() {
+            Block::Aligned {
+                align: Align::Justify,
+                blocks: body,
+            }
+        } else {
+            Block::Theorem(TheoremBlock {
+                kind: kind_title,
+                title: None,
+                number,
+                body,
+                line,
+            })
+        }
     }
 
     fn parse_proof(&mut self, line: u32) -> Block {
