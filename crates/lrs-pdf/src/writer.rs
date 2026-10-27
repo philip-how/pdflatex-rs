@@ -375,7 +375,7 @@ fn write_fonts(
         }
         let data = fonts.font(*font_id);
         let tag = subset_tag(index);
-        let base_name = format!("{tag}+{}", sanitize_name(&data.name));
+        let base_name = format!("{tag}+{}", tex_font_name(&data.name));
         let gid_hash = hash_gids(gids);
         let key = (*font_id, gid_hash);
         let cached = if let Some(c) = cache.fonts.get(&key) {
@@ -1298,7 +1298,8 @@ fn write_info(meta: &PdfMetadata) -> String {
         out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
     }
     out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1)");
-    out.push_str(&format!(" /CreationDate ({})", pdf_date()));
+    let date = pdf_date();
+    out.push_str(&format!(" /CreationDate ({date}) /ModDate ({date})"));
     out.push_str(" >>");
     out
 }
@@ -1342,6 +1343,39 @@ fn subset_tag(index: usize) -> String {
         n /= 26;
     }
     String::from_utf8_lossy(&chars).to_string()
+}
+
+/// Map bundled font names to the PostScript names used by pdfLaTeX with
+/// Latin Modern, e.g. `LM Roman 12 Bold` -> `LMRoman12-Bold`.
+fn tex_font_name(name: &str) -> String {
+    let rest = name
+        .strip_prefix("LM ")
+        .or_else(|| name.strip_prefix("Latin Modern "));
+    if let Some(rest) = rest {
+        let (family, styles) = if let Some(f) = rest.strip_prefix("Roman Caps ") {
+            ("RomanCaps", f)
+        } else if let Some(f) = rest.strip_prefix("Roman ") {
+            ("Roman", f)
+        } else if let Some(f) = rest.strip_prefix("Sans ") {
+            ("Sans", f)
+        } else if let Some(f) = rest.strip_prefix("Mono ") {
+            ("Mono", f)
+        } else {
+            return sanitize_name(name);
+        };
+        let mut parts = styles.split_whitespace();
+        let size = parts.next().unwrap_or("");
+        let style: Vec<&str> = parts.collect();
+        let suffix = match style.as_slice() {
+            [] => "Regular",
+            ["Bold"] => "Bold",
+            ["Italic"] | ["Oblique"] => "Italic",
+            ["Bold", "Italic"] | ["Bold", "Oblique"] => "BoldItalic",
+            _ => "Regular",
+        };
+        return format!("LM{family}{size}-{suffix}");
+    }
+    sanitize_name(name)
 }
 
 fn sanitize_name(name: &str) -> String {
@@ -1414,10 +1448,15 @@ fn pdf_uri(s: &str) -> String {
 
 fn pdf_date() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let secs = std::env::var("SOURCE_DATE_EPOCH")
+        .ok()
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0)
+        });
     let days = secs.div_euclid(86400);
     let rem = secs.rem_euclid(86400);
     let (y, m, d) = civil_from_days(days);

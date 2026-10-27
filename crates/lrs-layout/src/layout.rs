@@ -72,8 +72,8 @@ impl Default for LayoutConfig {
         Self {
             page_width: 597.50787,
             page_height: 845.04684,
-            margin_left: 134.0,
-            margin_top: 125.0,
+            margin_left: 134.27,
+            margin_top: 125.27,
             text_width: 345.0,
             text_height: 550.0,
             columns: 1,
@@ -421,7 +421,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         }
                         inlines.push(Inline::Space(Length::Pt(
-                            size * if h.level <= 1 { 1.27 } else { 1.0 },
+                            size * if h.level <= 1 { 1.27 } else { 1.12 },
                         )));
                     }
                     inlines.extend(restyle_title(&h.title, style));
@@ -623,7 +623,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     if !self.meta.author.is_empty() {
                         out.push(VNode::Glue {
-                            height: 14.0,
+                            height: 17.1,
                             stretch: 0.0,
                             shrink: 0.0,
                         });
@@ -637,7 +637,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     if !self.meta.date.is_empty() {
                         out.push(VNode::Glue {
-                            height: 14.0,
+                            height: 13.4,
                             stretch: 0.0,
                             shrink: 0.0,
                         });
@@ -650,7 +650,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     out.push(VNode::Glue {
-                        height: 20.0,
+                        height: 25.0,
                         stretch: 2.0,
                         shrink: 2.0,
                     });
@@ -824,6 +824,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
                 Block::Figure(f) => {
+                    if std::env::var("LRS_DEBUG_FIG").is_ok() {
+                        eprintln!(
+                            "figure x={x} width={width} columns={}",
+                            self.cfg.column_count()
+                        );
+                    }
                     let wide = f.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
                     let mut nodes = Vec::new();
@@ -842,6 +848,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         nodes.extend(inner);
                     }
                     if !f.caption.is_empty() {
+                        nodes.push(VNode::Glue {
+                            height: 5.0,
+                            stretch: 1.0,
+                            shrink: 0.0,
+                        });
                         let mut style = TextStyle::default().with_size(self.cfg.base_size);
                         style.bold = true;
                         let mut cap = Vec::new();
@@ -1249,8 +1260,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         x: Pt,
         align: Align,
     ) {
-        let indent = 20.0;
-        let label_gap = 6.0;
+        let indent = 7.0;
+        let label_gap = 4.5;
         for item in &list.items {
             out.push(VNode::Penalty { value: 50 });
             let mut label_hb = item
@@ -1290,7 +1301,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     }
 
     fn layout_table(&mut self, out: &mut Vec<VNode>, table: &TableBlock, width: Pt, x: Pt) {
-        if !table.caption.is_empty() {
+        if !table.caption.is_empty() && table.caption_above {
             let mut style = TextStyle::default().with_size(self.cfg.base_size);
             style.bold = true;
             let mut cap = Vec::new();
@@ -1444,7 +1455,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
             }
-            y = y_top + row_height + 3.0;
+            y = y_top + row_height + 1.0;
             if ri + 1 == table.header_rows && table.header_rows > 0 {
                 hb.items.push(Item::Rule {
                     x: 0.0,
@@ -1453,7 +1464,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     height: 0.6,
                     color: 0,
                 });
-                y += 3.0;
+                y += 1.0;
             }
         }
         let height = y + 2.0;
@@ -1490,11 +1501,28 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         vb.x = x;
         vb.content_hash = lrs_tex::hash(&(table.id, total_width.to_bits()));
         out.push(VNode::Box(vb));
-        out.push(VNode::Glue {
-            height: 8.0,
-            stretch: 1.0,
-            shrink: 2.0,
-        });
+        if !table.caption.is_empty() && !table.caption_above {
+            out.push(VNode::Glue {
+                height: 10.0,
+                stretch: 1.0,
+                shrink: 0.0,
+            });
+            let mut style = TextStyle::default().with_size(self.cfg.base_size);
+            style.bold = true;
+            let mut cap = Vec::new();
+            if !table.number.is_empty() {
+                cap.push(Inline::Text {
+                    text: format!("Table {}: ", table.number),
+                    style,
+                });
+            }
+            cap.extend(table.caption.clone());
+            let mut cfg = self.par_cfg(width - 30.0);
+            cfg.align = Align::Center;
+            cfg.indent = 0.0;
+            let hb = self.par.layout(&cap, &cfg);
+            self.push_paragraph(out, Rc::new(hb), x + 15.0);
+        }
     }
 
     fn inline_hb(&self, inlines: &[Inline], size: Pt) -> HB {
@@ -1822,14 +1850,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 pos += 1;
                 continue;
             }
-            // Skip leading glue, penalties and page breaks.
-            while pos < material.len()
-                && matches!(
-                    material[pos],
-                    VNode::Glue { .. } | VNode::Penalty { .. } | VNode::PageBreak { .. }
-                )
-            {
-                pos += 1;
+            // Skip leading glue, penalties and page breaks, then honour any
+            // column-mode change that follows them.
+            loop {
+                while pos < material.len()
+                    && matches!(
+                        material[pos],
+                        VNode::Glue { .. } | VNode::Penalty { .. } | VNode::PageBreak { .. }
+                    )
+                {
+                    pos += 1;
+                }
+                if let Some(VNode::SetColumns(columns)) = material.get(pos) {
+                    self.cfg.columns = *columns;
+                    pos += 1;
+                    continue;
+                }
+                break;
             }
             if pos >= material.len() && pending.is_empty() && pending_wide.is_empty() {
                 break;
@@ -1877,10 +1914,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             let float_budget = (self.cfg.text_height - span_height).max(48.0) - reserve;
-            let (page_floats, mut deferred_floats) = self.pack_items(
+            let (mut page_floats, mut deferred_floats) = self.pack_items(
                 float_candidates,
                 float_budget,
-                |f| f.vbox.height + f.vbox.depth + 6.0,
+                |f| f.vbox.height + f.vbox.depth + 8.7,
                 |f, factor| {
                     scale_vbox(&mut f.vbox, factor);
                     f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
@@ -1888,7 +1925,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             );
             let float_height: f64 = page_floats
                 .iter()
-                .map(|f| f.vbox.height + f.vbox.depth + 6.0)
+                .map(|f| f.vbox.height + f.vbox.depth + 8.7)
                 .sum();
             let mut next_floats: Vec<FloatBox> = Vec::new();
             let mut next_wide: Vec<VBox> = Vec::new();
@@ -1923,6 +1960,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let initial_height = if col_idx == 0 { float_height } else { 0.0 };
                 let mut i = pos;
                 let mut height = initial_height;
+                let mut min_end = pos;
                 let mut last_break: Option<(usize, bool)> = None;
                 let mut footnotes: HashSet<usize> = HashSet::new();
                 let mut footnote_height = 0.0;
@@ -1970,7 +2008,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             break;
                         }
                         VNode::Float(f) => {
-                            next_floats.push(f.clone());
+                            let fh = f.vbox.height + f.vbox.depth + 8.7;
+                            let placeable = col_idx == 0
+                                && f.placement != 'H'
+                                && height + fh + footer_height(footnote_height)
+                                    <= self.cfg.text_height - span_height + 0.01;
+                            if placeable {
+                                page_floats.push(f.clone());
+                                height += fh;
+                                min_end = i + 1;
+                            } else {
+                                next_floats.push(f.clone());
+                            }
                             i += 1;
                         }
                         VNode::WideFloat(vb) => {
@@ -1997,6 +2046,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 } else {
                     (i, false, false)
                 };
+                if end < min_end {
+                    end = min_end;
+                    advance = true;
+                }
                 if end <= pos {
                     if col_idx == 0 && !page_floats.is_empty() {
                         // Only the pending floats fit on this page.
@@ -2144,7 +2197,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let (floats, deferred_floats) = self.pack_items(
                 std::mem::take(&mut pending),
                 (self.cfg.text_height - wide_height).max(48.0),
-                |f| f.vbox.height + f.vbox.depth + 6.0,
+                |f| f.vbox.height + f.vbox.depth + 8.7,
                 |f, factor| {
                     scale_vbox(&mut f.vbox, factor);
                     f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
@@ -2260,7 +2313,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         let text = number.to_string();
         let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
-        let x = (self.cfg.page_width - hb.width) / 2.0;
+        let x = self.cfg.margin_left + (self.cfg.text_width - hb.width) / 2.0;
         let y =
             self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
         hb.shift(x, y);
@@ -2335,7 +2388,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             items.extend(shifted);
-            cursor += b.height + b.depth + 6.0;
+            cursor += b.height + b.depth + 8.7;
             first_box = false;
             let _ = f.placement;
         }
@@ -2420,14 +2473,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         if !bottom_floats.is_empty() {
             let total: f64 = bottom_floats
                 .iter()
-                .map(|f| f.vbox.height + f.vbox.depth + 6.0)
-                .sum();
+                .map(|f| f.vbox.height + f.vbox.depth)
+                .sum::<f64>()
+                + 8.7 * (bottom_floats.len() as f64 - 1.0).max(0.0);
             let mut from_top = self.cfg.text_height - total;
             for f in bottom_floats {
                 let b = &f.vbox;
+                if std::env::var("LRS_DEBUG_FLOAT").is_ok() {
+                    eprintln!(
+                        "bottom float h={} d={} total={total} from_top={from_top}",
+                        b.height, b.depth
+                    );
+                }
                 let baseline_from_top = from_top + b.height;
-                let baseline_y =
-                    self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
                 let x = left + b.x;
                 let mut shifted = match &b.items {
                     BoxItems::Owned(items) => items.clone(),
@@ -2471,7 +2530,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
                 items.extend(shifted);
-                from_top += b.height + b.depth + 6.0;
+                from_top += b.height + b.depth + 8.7;
             }
         }
         if !footnote_ids.is_empty() {
@@ -2480,7 +2539,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .filter_map(|id| self.footnotes.get(*id))
                 .map(|f| f.height + f.depth + 2.0)
                 .sum();
-            let bottom = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height;
+            let bottom_float_height: f64 = floats
+                .iter()
+                .filter(|f| f.placement == 'b')
+                .map(|f| f.vbox.height + f.vbox.depth)
+                .sum::<f64>()
+                + 8.7
+                    * (floats.iter().filter(|f| f.placement == 'b').count() as f64 - 1.0).max(0.0);
+            let bottom = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height
+                + bottom_float_height
+                + 20.0;
             let sep_y = bottom + area + 4.0;
             items.push(Item::Rule {
                 x: left,

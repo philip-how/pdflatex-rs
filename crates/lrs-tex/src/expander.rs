@@ -413,9 +413,8 @@ impl Expander {
                 return Some(());
             }
             "makeatletter" | "makeatother" | "ExplSyntaxOn" | "ExplSyntaxOff" | "protect"
-            | "ignorespaces" | "unskip" | "relax" | "nobreak" | "allowbreak" | "sloppy"
-            | "fussy" | "raggedbottom" | "flushbottom" | "smallskip" | "medskip" | "bigskip"
-            | "noindent" | "indent" | "centering" | "raggedright" | "raggedleft" => {
+            | "ignorespaces" | "unskip" | "relax" | "nobreak" | "allowbreak" | "raggedbottom"
+            | "flushbottom" => {
                 return Some(());
             }
             "today" => {
@@ -1460,6 +1459,11 @@ impl Expander {
             .map(|c| Token::char(c, Cat::Other, line))
             .collect();
         self.push_tokens(tokens);
+    }
+
+    /// Replay raw tokens ahead of the current input stream.
+    pub fn replay_tokens(&mut self, tokens: Vec<Token>) {
+        self.push_tokens(tokens)
     }
 
     fn push_tokens(&mut self, tokens: Vec<Token>) {

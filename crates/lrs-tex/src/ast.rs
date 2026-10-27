@@ -135,6 +135,7 @@ pub enum Inline {
     },
     Math(MathExpr),
     Space(Length),
+    Kern(Length),
     Nbsp,
     HFill,
     PageNumber,
@@ -305,6 +306,8 @@ pub struct TableBlock {
     pub wide: bool,
     pub line: u32,
     pub header_rows: usize,
+    /// True when `\\caption` appeared before the tabular material.
+    pub caption_above: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

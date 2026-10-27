@@ -170,6 +170,14 @@ impl<'a> ParagraphLayouter<'a> {
                         shrink: 0.0,
                     });
                 }
+                Inline::Kern(len) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let width = resolve_length(len, cfg.base_size, cfg.width);
+                    nodes.push(Node::Box(HBox {
+                        hb: HB::from_items(width, 0.0, 0.0, Vec::new()),
+                        footnotes: Vec::new(),
+                    }));
+                }
                 Inline::HFill => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::Glue {
@@ -524,7 +532,7 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                     start = end;
-                    if i + 1 < breaks.len() {
+                    if start < chars.len() {
                         nodes.push(Node::Penalty {
                             value: 50,
                             flagged: true,
@@ -828,6 +836,9 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::Space(len) => {
                     let w = resolve_length(len, size, 345.0);
                     hb.width += w;
+                }
+                Inline::Kern(len) => {
+                    hb.width += resolve_length(len, size, 345.0);
                 }
                 Inline::Superscript(items) => {
                     let mut sub = self.inline_hbox(items, size * 0.7);

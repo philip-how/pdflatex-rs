@@ -89,6 +89,8 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         list_depth: 0,
         meta: Metadata::default(),
         float_caption: Vec::new(),
+        float_content_seen: false,
+        float_caption_above: false,
         float_number: String::new(),
         float_starred: false,
         in_float: None,
@@ -115,6 +117,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
     }
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
+    blocks = merge_float_paragraphs(blocks);
     assign_ids(&mut blocks);
     let doc = Document {
         blocks,
@@ -167,6 +170,8 @@ struct Parser {
     list_depth: usize,
     meta: Metadata,
     float_caption: Vec<Inline>,
+    float_content_seen: bool,
+    float_caption_above: bool,
     float_number: String,
     float_starred: bool,
     in_float: Option<String>,
@@ -191,6 +196,17 @@ impl Parser {
     // ------------------------------------------------------------------
 
     fn parse_blocks(&mut self, term: Term) -> (Vec<Block>, BlockStop) {
+        let saved_align = self.align;
+        let saved_indent = self.next_indent;
+        let result = self.parse_blocks_scoped(term.clone());
+        if !matches!(term, Term::Top) {
+            self.align = saved_align;
+            self.next_indent = saved_indent;
+        }
+        result
+    }
+
+    fn parse_blocks_scoped(&mut self, term: Term) -> (Vec<Block>, BlockStop) {
         let mut blocks = Vec::new();
         loop {
             let Some(tok) = self.ex.next() else {
@@ -558,6 +574,7 @@ impl Parser {
             }
         }
         let caption = self.parse_arg_inlines(self.default_style);
+        self.float_caption_above = !self.float_content_seen;
         self.float_caption = caption;
         self.float_starred = starred;
         let _ = line;
@@ -633,6 +650,9 @@ impl Parser {
             }
             "tabular" | "tabular*" | "array" => {
                 blocks.push(self.parse_table(&name, line));
+                if self.in_float.is_some() {
+                    self.float_content_seen = true;
+                }
             }
             "equation" | "equation*" | "align" | "align*" | "gather" | "gather*" | "multline"
             | "multline*" | "eqnarray" | "eqnarray*" | "displaymath" => {
@@ -913,8 +933,25 @@ impl Parser {
                     }
                     true
                 } else {
+                    // The environment name was consumed while peeking.  Put it
+                    // back so the block parser can dispatch the environment.
+                    let mut replay = vec![Token::begin_group(line)];
+                    for c in env.chars() {
+                        let cat = if c.is_ascii_alphabetic() {
+                            Cat::Letter
+                        } else {
+                            Cat::Other
+                        };
+                        replay.push(Token::char(c, cat, line));
+                    }
+                    replay.push(Token::end_group(line));
+                    self.ex.replay_tokens(replay);
                     false
                 }
+            }
+            "/" => {
+                out.push(Inline::Kern(Length::Em(0.08)));
+                true
             }
             "(" => {
                 let tokens = self.collect_until_control(")", line);
@@ -1860,8 +1897,7 @@ impl Parser {
             }
             .to_string()
         };
-        let mut style = self.default_style;
-        style.bold = kind == ListKind::Enumerate;
+        let style = self.default_style;
         Some(vec![Inline::Text { text, style }])
     }
 
@@ -2215,7 +2251,10 @@ impl Parser {
             self.in_float.take(),
         );
         self.in_float = Some(env.to_string());
+        self.float_content_seen = false;
+        self.float_caption_above = false;
         let (content, _) = self.parse_blocks(Term::Env(env.to_string()));
+        let caption_above = self.float_caption_above;
         let caption = std::mem::take(&mut self.float_caption);
         let number = std::mem::take(&mut self.float_number);
         let starred = self.float_starred;
@@ -2235,6 +2274,7 @@ impl Parser {
             }
             if let Some(Block::Table(mut t)) = table {
                 t.caption = caption;
+                t.caption_above = caption_above;
                 t.number = if starred { String::new() } else { number };
                 t.placement = placement;
                 t.wide = wide;
@@ -2344,6 +2384,7 @@ impl Parser {
                             wide,
                             line,
                             header_rows,
+                            caption_above: false,
                         });
                     }
                     _ => {
@@ -2498,6 +2539,7 @@ impl Parser {
             wide,
             line,
             header_rows,
+            caption_above: false,
         })
     }
 
@@ -2632,6 +2674,56 @@ impl Parser {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// LaTeX floats do not interrupt the surrounding paragraph, so paragraphs
+/// separated only by figure/table blocks are merged and the floats are moved
+/// ahead of the combined paragraph.
+fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
+    let mut out = Vec::new();
+    let mut floats: Vec<Block> = Vec::new();
+    let mut para: Option<Paragraph> = None;
+    let mut after_float = false;
+    for block in blocks {
+        match block {
+            Block::Figure(_) | Block::Table(_) => {
+                if para.is_some() {
+                    floats.push(block);
+                    after_float = true;
+                } else {
+                    out.push(block);
+                }
+            }
+            Block::Paragraph(p) => {
+                if let Some(acc) = &mut para {
+                    if after_float {
+                        acc.inlines.extend(p.inlines);
+                        after_float = false;
+                    } else {
+                        let done = std::mem::replace(acc, p);
+                        out.append(&mut floats);
+                        out.push(Block::Paragraph(done));
+                    }
+                } else {
+                    out.append(&mut floats);
+                    para = Some(p);
+                }
+            }
+            other => {
+                if let Some(p) = para.take() {
+                    out.append(&mut floats);
+                    out.push(Block::Paragraph(p));
+                }
+                after_float = false;
+                out.push(other);
+            }
+        }
+    }
+    if let Some(p) = para {
+        out.append(&mut floats);
+        out.push(Block::Paragraph(p));
+    }
+    out
+}
 
 fn current_date() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};

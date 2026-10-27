@@ -172,9 +172,18 @@ impl Engine {
         }
         let layout_time = t.elapsed();
         let t = Instant::now();
+        let has_hyperref = expanded_source.contains("hyperref");
         let meta = PdfMetadata {
-            title: plain_text(&doc.meta.title),
-            author: plain_text(&doc.meta.author),
+            title: if has_hyperref {
+                plain_text(&doc.meta.title)
+            } else {
+                String::new()
+            },
+            author: if has_hyperref {
+                plain_text(&doc.meta.author)
+            } else {
+                String::new()
+            },
             subject: String::new(),
             keywords: String::new(),
             creator: "latex-rs".into(),
@@ -458,8 +467,8 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
         base_font_size: size,
         text_width: tw,
         text_height: th,
-        margin_left: 134.0,
-        margin_top: 125.0,
+        margin_left: 134.27,
+        margin_top: 125.27,
     }
 }
 
@@ -478,19 +487,22 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     } else {
         (597.50787, 845.04684)
     };
+    let twocolumn = options.iter().any(|o| o == "twocolumn");
+    // article's twocolumn option uses a wider text block and a 10pt gutter.
+    let (tw, ml, gap) = if twocolumn {
+        (469.75, 72.27, 10.0)
+    } else {
+        (tw, 134.27, 18.0)
+    };
     LayoutConfig {
         page_width: pw,
         page_height: ph,
-        margin_left: 134.0,
-        margin_top: 125.0,
+        margin_left: ml,
+        margin_top: 125.27,
         text_width: tw,
         text_height: th,
-        columns: if options.iter().any(|o| o == "twocolumn") {
-            2
-        } else {
-            1
-        },
-        column_gap: 18.0,
+        columns: if twocolumn { 2 } else { 1 },
+        column_gap: gap,
         top_skip: 10.0,
         footskip: 30.0,
         base_size: size,
