@@ -741,7 +741,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(b));
                 }
                 Block::Bibliography(entries) => {
-                    let mut style = TextStyle::default().with_size(self.cfg.base_size * 1.2);
+                    out.push(VNode::Glue {
+                        height: 17.8,
+                        stretch: 2.0,
+                        shrink: 1.0,
+                    });
+                    let mut style = TextStyle::default().with_size(self.cfg.base_size * 1.44);
                     style.bold = true;
                     let mut cfg = self.par_cfg(width);
                     cfg.align = Align::Left;
@@ -755,38 +760,52 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     );
                     self.push_paragraph(&mut out, Rc::new(hb), x);
                     out.push(VNode::Glue {
-                        height: 6.0,
+                        height: 6.4,
                         stretch: 1.0,
                         shrink: 1.0,
                     });
                     for entry in entries {
-                        let mut inlines = entry.label.clone();
-                        inlines.push(Inline::Text {
-                            text: "  ".into(),
-                            style: TextStyle::default().with_size(self.cfg.base_size),
-                        });
+                        let mut label_hb = self.inline_hb(&entry.label, self.cfg.base_size);
+                        let body_x = 15.5;
+                        let body_width = (width - body_x).max(24.0);
+                        let mut body_inlines = Vec::new();
                         let mut rest: Vec<Block> = Vec::new();
                         for (i, b) in entry.body.iter().enumerate() {
                             if i == 0 {
                                 match b {
-                                    Block::Paragraph(p) => inlines.extend(p.inlines.clone()),
+                                    Block::Paragraph(p) => body_inlines.extend(p.inlines.clone()),
                                     other => rest.push(other.clone()),
                                 }
                             } else {
                                 rest.push(b.clone());
                             }
                         }
-                        let mut cfg = self.par_cfg(width);
+                        let mut cfg = self.par_cfg(body_width);
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
-                        let l = self.par.layout(&inlines, &cfg);
-                        self.push_paragraph(&mut out, Rc::new(l), x);
-                        if !rest.is_empty() {
-                            let inner = self.layout_blocks(&rest, width, x, Align::Justify);
+                        let l = self.par.layout(&body_inlines, &cfg);
+                        let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
+                        label_hb.shift(0.0, -first_baseline);
+                        let mut lab =
+                            VBox::plain(label_hb.width, first_baseline, 0.0, label_hb.items);
+                        lab.x = x;
+                        lab.content_hash =
+                            lrs_tex::hash(&(label_hb.width.to_bits(), first_baseline.to_bits()));
+                        out.push(VNode::Box(lab));
+                        let mut body_out = Vec::new();
+                        self.push_paragraph(&mut body_out, Rc::new(l), x + body_x);
+                        out.append(&mut body_out);
+                        for b in &rest {
+                            let inner = self.layout_blocks(
+                                std::slice::from_ref(b),
+                                body_width,
+                                x + body_x,
+                                Align::Justify,
+                            );
                             out.extend(inner);
                         }
                         out.push(VNode::Glue {
-                            height: 3.0,
+                            height: 3.7,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -2411,6 +2430,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let baseline_from_top = cursor + b.height;
                     let baseline_y =
                         self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                    if std::env::var("LRS_DEBUG_BOX").is_ok() {
+                        eprintln!(
+                            "box cursor={cursor:.2} h={:.2} d={:.2} baseline={baseline_y:.2}",
+                            b.height, b.depth
+                        );
+                    }
                     let x = left + b.x;
                     let mut shifted = match &b.items {
                         BoxItems::Owned(items) => items.clone(),

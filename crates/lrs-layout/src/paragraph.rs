@@ -509,11 +509,21 @@ impl<'a> ParagraphLayouter<'a> {
             }
             return;
         }
-        if fragments.len() == 1 && text.chars().count() >= 5 && !text.contains('\u{a0}') {
+        let hyph_end = text
+            .trim_end_matches(|c: char| {
+                matches!(
+                    c,
+                    '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\'' | '"'
+                )
+            })
+            .len();
+        let core = &text[..hyph_end];
+        let tail = &text[hyph_end..];
+        if fragments.len() == 1 && core.chars().count() >= 5 && !core.contains('\u{a0}') {
             let style = fragments[0].1;
-            let breaks = self.hyph.hyphenate(&text);
+            let breaks = self.hyph.hyphenate(core);
             if !breaks.is_empty() {
-                let chars: Vec<char> = text.chars().collect();
+                let chars: Vec<char> = core.chars().collect();
                 let mut start = 0;
                 let hyphen = self.shape_piece("-", style);
                 let hyphen_box = HBox {
@@ -527,6 +537,9 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                     let piece: String = chars[start..end].iter().collect();
                     let hb = self.shape_piece(&piece, style);
+                    if std::env::var("LRS_DEBUG_BREAKS").is_ok() {
+                        eprintln!("  hyp piece {:?} w={:.2}", piece, hb.width);
+                    }
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),
@@ -541,8 +554,15 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                 }
                 if start < chars.len() {
-                    let piece: String = chars[start..].iter().collect();
+                    let mut piece: String = chars[start..].iter().collect();
+                    piece.push_str(tail);
                     let hb = self.shape_piece(&piece, style);
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                } else if !tail.is_empty() {
+                    let hb = self.shape_piece(tail, style);
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),

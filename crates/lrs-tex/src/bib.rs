@@ -68,6 +68,7 @@ pub fn resolve_bibliographies(source: &str, base: &Path) -> String {
             if selected.is_empty() {
                 out.push_str(&source[start..end]);
             } else {
+                selected.sort_by(|a, b| plain_sort_key(a).cmp(&plain_sort_key(b)));
                 out.push_str(&render(&selected));
             }
         }
@@ -439,58 +440,115 @@ fn render(entries: &[Entry]) -> String {
 
 fn format_entry(entry: &Entry) -> String {
     let mut parts = Vec::new();
-    if let Some(author) = entry
+    let authors = entry
         .fields
         .get("author")
-        .or_else(|| entry.fields.get("editor"))
-    {
-        parts.push(format!("{}.", trim_period(author)));
+        .or_else(|| entry.fields.get("editor"));
+    if let Some(author) = authors {
+        parts.push(format!("{}.", trim_period(&format_names(author))));
     }
-    if let Some(title) = entry.fields.get("title") {
-        parts.push(format!("{}.", trim_period(title)));
-    }
+    let title = entry.fields.get("title").map(|t| title_case(t));
+    let year = entry
+        .fields
+        .get("year")
+        .or_else(|| entry.fields.get("date"))
+        .map(|s| s.trim().to_string());
     match entry.kind.as_str() {
         "article" => {
+            if let Some(title) = &title {
+                parts.push(format!("{}.", trim_period(title)));
+            }
             if let Some(journal) = entry.fields.get("journal") {
-                let mut venue = format!("\\emph{{{}}}.", trim_period(journal));
+                let mut venue = format!("\\emph{{{}}}", trim_period(journal));
                 if let Some(volume) = entry.fields.get("volume") {
                     venue.push_str(&format!(" {volume}"));
-                }
-                if let Some(number) = entry.fields.get("number") {
-                    venue.push_str(&format!("({number})"));
+                    if let Some(number) = entry.fields.get("number") {
+                        venue.push_str(&format!("({number})"));
+                    }
                 }
                 if let Some(pages) = entry.fields.get("pages") {
-                    venue.push_str(&format!(", {pages}"));
+                    venue.push_str(&format!(":{}", pages.replace('-', "--")));
+                }
+                if let Some(year) = &year {
+                    venue.push_str(&format!(", {year}."));
+                } else {
+                    venue.push('.');
                 }
                 parts.push(venue);
+            } else if let Some(year) = &year {
+                parts.push(format!("{year}."));
             }
         }
         "inproceedings" | "conference" => {
-            if let Some(book) = entry.fields.get("booktitle") {
-                parts.push(format!("In \\emph{{{}}}.", trim_period(book)));
+            if let Some(title) = &title {
+                parts.push(format!("{}.", trim_period(title)));
             }
-            if let Some(pages) = entry.fields.get("pages") {
-                parts.push(format!("{pages}."));
+            if let Some(book) = entry.fields.get("booktitle") {
+                let mut venue = format!("In \\emph{{{}}}", trim_period(book));
+                if let Some(pages) = entry.fields.get("pages") {
+                    venue.push_str(&format!(", pages {}", pages.replace('-', "--")));
+                }
+                if let Some(year) = &year {
+                    venue.push_str(&format!(", {year}."));
+                } else {
+                    venue.push('.');
+                }
+                parts.push(venue);
+            } else if let Some(year) = &year {
+                parts.push(format!("{year}."));
             }
         }
         "book" => {
+            if let Some(title) = &title {
+                parts.push(format!("\\emph{{{}}}.", trim_period(title)));
+            }
             if let Some(publisher) = entry.fields.get("publisher") {
-                parts.push(format!("{}.", trim_period(publisher)));
+                let mut place = trim_period(publisher).to_string();
+                if let Some(year) = &year {
+                    place.push_str(&format!(", {year}"));
+                }
+                parts.push(format!("{place}."));
+            } else if let Some(year) = &year {
+                parts.push(format!("{year}."));
             }
         }
-        "phdthesis" => parts.push("PhD thesis.".to_string()),
-        "mastersthesis" => parts.push("Master's thesis.".to_string()),
+        "phdthesis" => {
+            if let Some(title) = &title {
+                parts.push(format!("\\emph{{{}}}.", trim_period(title)));
+            }
+            parts.push("PhD thesis.".to_string());
+            if let Some(year) = &year {
+                parts.push(format!("{year}."));
+            }
+        }
+        "mastersthesis" => {
+            if let Some(title) = &title {
+                parts.push(format!("\\emph{{{}}}.", trim_period(title)));
+            }
+            parts.push("Master's thesis.".to_string());
+            if let Some(year) = &year {
+                parts.push(format!("{year}."));
+            }
+        }
         "techreport" => {
+            if let Some(title) = &title {
+                parts.push(format!("{}.", trim_period(title)));
+            }
             if let Some(institution) = entry.fields.get("institution") {
                 parts.push(format!("{}.", trim_period(institution)));
             }
+            if let Some(year) = &year {
+                parts.push(format!("{year}."));
+            }
         }
-        _ => {}
-    }
-    if let Some(year) = entry.fields.get("year") {
-        parts.push(format!("{}.", trim_period(year)));
-    } else if let Some(date) = entry.fields.get("date") {
-        parts.push(format!("{}.", trim_period(date)));
+        _ => {
+            if let Some(title) = &title {
+                parts.push(format!("{}.", trim_period(title)));
+            }
+            if let Some(year) = &year {
+                parts.push(format!("{year}."));
+            }
+        }
     }
     if parts.is_empty() {
         entry
@@ -502,6 +560,150 @@ fn format_entry(entry: &Entry) -> String {
     } else {
         parts.join(" ")
     }
+}
+
+fn plain_sort_key(entry: &Entry) -> (String, String, String) {
+    let author = entry
+        .fields
+        .get("author")
+        .or_else(|| entry.fields.get("editor"))
+        .map(|s| {
+            split_names(s)
+                .first()
+                .map(|n| {
+                    n.split(',')
+                        .next()
+                        .unwrap_or(n)
+                        .split_whitespace()
+                        .last()
+                        .unwrap_or("")
+                        .to_ascii_lowercase()
+                })
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    let year = entry
+        .fields
+        .get("year")
+        .or_else(|| entry.fields.get("date"))
+        .cloned()
+        .unwrap_or_default();
+    let title = entry
+        .fields
+        .get("title")
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    (author, year, title)
+}
+
+fn split_names(raw: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut current = String::new();
+    let mut depth = 0i32;
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' => {
+                depth += 1;
+                current.push(c);
+            }
+            '}' => {
+                depth -= 1;
+                current.push(c);
+            }
+            ' ' if depth == 0 && current.to_ascii_lowercase().ends_with("and") => {
+                let trimmed = current.trim_end();
+                let cut = trimmed.len().saturating_sub(3);
+                names.push(trimmed[..cut].trim().to_string());
+                current.clear();
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.trim().is_empty() {
+        names.push(current.trim().to_string());
+    }
+    names.retain(|n| !n.is_empty());
+    names
+}
+
+fn format_names(raw: &str) -> String {
+    let names = split_names(raw);
+    let total = names.len();
+    let others = names
+        .iter()
+        .any(|n| n.trim().eq_ignore_ascii_case("others"));
+    let keep = if total > 3 { 3 } else { total };
+    let formatted: Vec<String> = names
+        .iter()
+        .filter(|n| !n.trim().eq_ignore_ascii_case("others"))
+        .take(keep)
+        .map(|n| format_name(n))
+        .collect();
+    let mut out = match formatted.len() {
+        0 => String::new(),
+        1 => formatted[0].clone(),
+        2 => format!("{} and {}", formatted[0], formatted[1]),
+        _ => format!("{}, {}, and {}", formatted[0], formatted[1], formatted[2]),
+    };
+    if total > 3 || others {
+        if formatted.len() > 1 {
+            out = formatted.join(", ");
+        } else if let Some(first) = formatted.first() {
+            out = first.clone();
+        }
+        out.push_str(", et al.");
+        return out;
+    }
+    out
+}
+
+fn format_name(name: &str) -> String {
+    let name = name.trim().trim_matches(|c| c == '{' || c == '}');
+    if let Some((last, first)) = name.split_once(',') {
+        format!("{} {}", first.trim(), last.trim())
+    } else {
+        name.to_string()
+    }
+}
+
+fn title_case(title: &str) -> String {
+    let mut out = String::with_capacity(title.len());
+    let mut capitalize = true;
+    let mut chars = title.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '{' {
+            // Braced groups protect their spelling (e.g. {TeX}, {BERT}).
+            let mut depth = 1;
+            out.push(c);
+            while let Some(&inner) = chars.peek() {
+                chars.next();
+                out.push(inner);
+                if inner == '{' {
+                    depth += 1;
+                } else if inner == '}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+            }
+            capitalize = false;
+            continue;
+        }
+        if capitalize && c.is_alphabetic() {
+            out.push(c.to_ascii_uppercase());
+            capitalize = false;
+        } else {
+            out.push(c.to_ascii_lowercase());
+            if c == ':' {
+                capitalize = true;
+            } else if capitalize && c.is_whitespace() {
+                capitalize = true;
+            }
+        }
+    }
+    out
 }
 
 fn trim_period(s: &str) -> &str {
