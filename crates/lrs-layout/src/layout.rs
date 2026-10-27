@@ -461,7 +461,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::DisplayMath(d) => {
                     out.push(VNode::Glue {
-                        height: 10.0,
+                        height: 5.0,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -480,7 +480,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                     out.push(VNode::Penalty { value: 0 });
                     out.push(VNode::Glue {
-                        height: 10.0,
+                        height: 5.0,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -1224,15 +1224,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         };
         let start = ((width - total) / 2.0).max(0.0);
         let mut hb = HB::new();
-        let mut y = 0.0;
+        let mut baseline = 0.0;
         let mut first = true;
+        let mut prev_depth: f64 = 0.0;
         let mut height: f64 = 0.0;
         let mut depth: f64 = 0.0;
         for row in rows {
-            let baseline = if first { 0.0 } else { y };
-            first = false;
             let row_height = row.cells.iter().map(|c| c.height).fold(0.0, f64::max);
             let row_depth = row.cells.iter().map(|c| c.depth).fold(0.0, f64::max);
+            if first {
+                height = row_height;
+            } else {
+                baseline +=
+                    (prev_depth + row_height + self.cfg.lineskip).max(self.cfg.baselineskip);
+            }
+            first = false;
             if aligned && row.cells.len() >= 2 {
                 let mut left = row.cells[0].clone();
                 left.shift(start + left_w - left.width, -baseline);
@@ -1257,13 +1263,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     x += cell.width + gap;
                 }
             }
-            height = height.max(baseline + row_height);
-            depth = depth.max(row_depth);
+            depth = depth.max(baseline + row_depth);
             if let Some(mut n) = row.number {
                 n.shift(width - n.width, -baseline);
                 hb.items.extend(n.items);
             }
-            y += row_height + row_depth + self.cfg.base_size * 0.5;
+            prev_depth = row_depth;
         }
         hb.width = width;
         hb.height = height;

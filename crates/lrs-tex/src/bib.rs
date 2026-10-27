@@ -21,9 +21,19 @@ struct Entry {
 /// textual include pass; this is the fallback for sources that only ship a
 /// `.bib` file.
 pub fn resolve_bibliographies(source: &str, base: &Path) -> String {
+    resolve_bibliographies_with_job(source, base, None)
+}
+
+/// Like [`resolve_bibliographies`], but prefers the preprocessed `.bbl` for
+/// the given job name (as LaTeX's `\bibliography` does).
+pub fn resolve_bibliographies_with_job(source: &str, base: &Path, job: Option<&str>) -> String {
     if !source.contains("\\bibliography") {
         return source.to_string();
     }
+    let bbl = job.and_then(|job| {
+        let path = base.join(format!("{job}.bbl"));
+        std::fs::read_to_string(path).ok()
+    });
     let cited = cited_keys(source);
     let all = cited.is_empty() || has_nocite_all(source);
     let mut out = String::with_capacity(source.len());
@@ -31,6 +41,12 @@ pub fn resolve_bibliographies(source: &str, base: &Path) -> String {
     let mut search = 0;
     while let Some((start, files, end)) = find_bibliography(source, search) {
         out.push_str(&source[last..start]);
+        if let Some(bbl) = &bbl {
+            out.push_str(bbl);
+            last = end;
+            search = end;
+            continue;
+        }
         let mut entries = Vec::new();
         let mut seen = HashSet::new();
         for file in files.split(',') {

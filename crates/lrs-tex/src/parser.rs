@@ -221,7 +221,7 @@ impl Parser {
                     return (blocks, BlockStop::EndGroup);
                 }
                 self.warn(tok.line, "unmatched '}'");
-                return (blocks, BlockStop::EndGroup);
+                continue;
             }
             if tok.is_begin_group() {
                 self.ex.begin_scope();
@@ -241,19 +241,21 @@ impl Parser {
                 TokenKind::Control(name) => {
                     if &**name == "end" {
                         let env = self.read_env_name().unwrap_or_default();
-                        return match &term {
+                        match &term {
                             Term::Env(expected) if expected == &env => {
-                                (blocks, BlockStop::EndEnv(env))
+                                return (blocks, BlockStop::EndEnv(env));
                             }
-                            Term::Top if env == "document" => (blocks, BlockStop::EndEnv(env)),
+                            Term::Top if env == "document" => {
+                                return (blocks, BlockStop::EndEnv(env));
+                            }
                             _ => {
                                 self.warn(
                                     tok.line,
                                     format!("\\end{{{env}}} does not match the open environment"),
                                 );
-                                (blocks, BlockStop::EndEnv(env))
+                                continue;
                             }
-                        };
+                        }
                     }
                     if &**name == "item" || &**name == "bibitem" {
                         self.ex.unread(tok);
@@ -1931,7 +1933,7 @@ impl Parser {
                 .iter()
                 .map(|c| math::parse_expr(c, true, &mut self.diags))
                 .collect();
-            let number = if starred || ann.no_number {
+            let number = if starred || ann.no_number || env == "displaymath" {
                 None
             } else {
                 self.ex.step_counter("equation");

@@ -74,7 +74,18 @@ impl Engine {
             .unwrap_or_else(|| std::path::Path::new("."));
         let t = Instant::now();
         let (expanded_source, mut input_diags) = lrs_tex::input::expand_inputs(source, base_dir);
-        let expanded_source = lrs_tex::bib::resolve_bibliographies(&expanded_source, base_dir);
+        let job = std::path::Path::new(name)
+            .file_stem()
+            .and_then(|s| s.to_str());
+        let expanded_source =
+            lrs_tex::bib::resolve_bibliographies_with_job(&expanded_source, base_dir, job);
+        if std::env::var("LRS_DEBUG_BIB").is_ok() {
+            eprintln!(
+                "bib debug: bbl={} bibliography={}",
+                expanded_source.contains("Bengio1994"),
+                expanded_source.contains("\\bibliography")
+            );
+        }
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         apply_geometry(&mut layout_cfg, &expanded_source);
         apply_setlength(&mut layout_cfg, &expanded_source);
