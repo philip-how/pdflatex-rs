@@ -405,16 +405,11 @@ fn write_fonts(
         let font_file_id = store.add(cached.file_stream.clone());
         let bbox = data.bbox;
         let scale = 1000.0 / data.upem;
-        let mut flags = 32u32;
-        if data.name.contains("Roman") || data.name.contains("Sans") {
-            flags |= 2;
-        }
-        if data.italic_angle.abs() > 1.0 {
-            flags |= 64;
-        }
-        if data.name.contains("Bold") {
-            flags |= 262_144;
-        }
+        let italic = data.italic_angle.abs() > 1.0;
+        // Match the flags used by the Latin Modern Type 1 fonts shipped with
+        // pdfLaTeX so that consumers classify the embedded face identically.
+        let flags = if italic { 98u32 } else { 4u32 };
+        let (ascent, descent, cap_height) = tex_vmetrics(&data);
         let descriptor = format!(
             "<< /Type /FontDescriptor /FontName /{} /Flags {} /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {} 0 R >>",
             base_name,
@@ -423,10 +418,10 @@ fn write_fonts(
             fmt(bbox[1] * scale),
             fmt(bbox[2] * scale),
             fmt(bbox[3] * scale),
-            fmt(data.italic_angle),
-            fmt(data.ascent * scale),
-            fmt(data.descent * scale),
-            fmt(data.cap_height * scale),
+            fmt(data.italic_angle.round()),
+            fmt(ascent * scale),
+            fmt(descent * scale),
+            fmt(cap_height * scale),
             font_file_id
         );
         let descriptor_id = store.add(descriptor.into_bytes());
@@ -1349,6 +1344,31 @@ fn subset_tag(index: usize) -> String {
 
 /// Map bundled font names to the PostScript names used by pdfLaTeX with
 /// Latin Modern, e.g. `LM Roman 12 Bold` -> `LMRoman12-Bold`.
+/// Latin Modern Type 1 vertical metrics, in units per em.  PyMuPDF and
+/// other consumers derive glyph bounding boxes from these values.
+fn tex_vmetrics(data: &lrs_layout::font::FontData) -> (f64, f64, f64) {
+    let name = data.name.as_str();
+    let upem = data.upem.max(1.0);
+    let (a, d, c) = if name.contains("Roman Caps") {
+        (0.527, 0.0, 0.689)
+    } else if name.contains("Mono") {
+        (0.599, -0.222, 0.599)
+    } else if name.contains("Bold") {
+        (0.699, -0.194, 0.699)
+    } else if name.contains("Roman") {
+        (0.689, -0.194, 0.689)
+    } else if name.contains("Sans") {
+        (0.694, -0.194, 0.694)
+    } else {
+        (
+            data.ascent / upem,
+            data.descent / upem,
+            data.cap_height / upem,
+        )
+    };
+    (a * upem, d * upem, c * upem)
+}
+
 fn tex_font_name(name: &str) -> String {
     let rest = name
         .strip_prefix("LM ")
