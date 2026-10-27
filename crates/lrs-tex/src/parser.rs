@@ -102,6 +102,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         ops: 0,
         bibitem_labels: options.bibitem_labels,
         column_types: HashMap::new(),
+        colors: HashMap::new(),
     };
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
@@ -186,6 +187,7 @@ struct Parser {
     ops: usize,
     bibitem_labels: bool,
     column_types: HashMap<char, (usize, String)>,
+    colors: HashMap<String, u32>,
 }
 
 impl Parser {
@@ -522,10 +524,43 @@ impl Parser {
                 let _ = self.ex.read_group();
                 true
             }
-            "definecolor" | "colorlet" => {
+            "definecolor" => {
                 let _ = self.ex.read_optional_group();
-                let _ = self.ex.read_group();
-                let _ = self.ex.read_group();
+                let name = self.read_group_string(line).unwrap_or_default();
+                let model = self.read_group_string(line).unwrap_or_default();
+                let spec = self.read_group_string(line).unwrap_or_default();
+                let rgb = match model.trim().to_ascii_lowercase().as_str() {
+                    "html" => u32::from_str_radix(spec.trim().trim_start_matches('#'), 16).ok(),
+                    "rgb" => {
+                        let vals: Vec<f64> = spec
+                            .split(',')
+                            .filter_map(|v| v.trim().parse::<f64>().ok())
+                            .collect();
+                        if vals.len() == 3 {
+                            let c = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+                            Some((c(vals[0]) << 16) | (c(vals[1]) << 8) | c(vals[2]))
+                        } else {
+                            None
+                        }
+                    }
+                    "gray" => spec.trim().parse::<f64>().ok().map(|v| {
+                        let g = (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+                        (g << 16) | (g << 8) | g
+                    }),
+                    _ => parse_color(&spec),
+                };
+                if let Some(rgb) = rgb {
+                    self.colors.insert(name.trim().to_string(), rgb);
+                }
+                true
+            }
+            "colorlet" => {
+                let _ = self.ex.read_optional_group();
+                let name = self.read_group_string(line).unwrap_or_default();
+                let spec = self.read_group_string(line).unwrap_or_default();
+                if let Some(rgb) = self.lookup_color(&spec) {
+                    self.colors.insert(name.trim().to_string(), rgb);
+                }
                 true
             }
             "input" | "include" => {
@@ -1163,7 +1198,7 @@ impl Parser {
             }
             "colorbox" => {
                 let color = self.read_group_string(line).unwrap_or_default();
-                let rgb = parse_color(&color).unwrap_or(0xffffff);
+                let rgb = self.lookup_color(&color).unwrap_or(0xffffff);
                 let inner = self.parse_arg_inlines(*style);
                 out.push(Inline::ColorBox {
                     color: rgb,
@@ -1174,14 +1209,14 @@ impl Parser {
             "textcolor" => {
                 let color = self.read_group_string(line).unwrap_or_default();
                 let mut s = *style;
-                s.color = parse_color(&color).unwrap_or(s.color);
+                s.color = self.lookup_color(&color).unwrap_or(s.color);
                 let inner = self.parse_arg_inlines(s);
                 extend_inlines(out, inner);
                 true
             }
             "color" => {
                 let color = self.read_group_string(line).unwrap_or_default();
-                if let Some(rgb) = parse_color(&color) {
+                if let Some(rgb) = self.lookup_color(&color) {
                     style.color = rgb;
                 }
                 true
@@ -1898,6 +1933,26 @@ impl Parser {
             }
             out
         }
+    }
+
+    fn lookup_color(&self, spec: &str) -> Option<u32> {
+        let spec = spec.trim();
+        if let Some((base, rest)) = spec.split_once('!') {
+            let (pct, other) = match rest.split_once('!') {
+                Some((p, o)) => (p, Some(o)),
+                None => (rest, None),
+            };
+            let base = self.lookup_color(base)?;
+            let other = other.and_then(|o| self.lookup_color(o)).unwrap_or(0xffffff);
+            let t = (pct.trim().trim_end_matches('%').parse::<f64>().ok()? / 100.0).clamp(0.0, 1.0);
+            let mix = |a: u32, b: u32| (a as f64 * t + b as f64 * (1.0 - t)).round() as u32;
+            return Some(
+                (mix((base >> 16) & 0xff, (other >> 16) & 0xff) << 16)
+                    | (mix((base >> 8) & 0xff, (other >> 8) & 0xff) << 8)
+                    | mix(base & 0xff, other & 0xff),
+            );
+        }
+        self.colors.get(spec).copied().or_else(|| parse_color(spec))
     }
 
     fn read_group_string(&mut self, line: u32) -> Option<String> {
