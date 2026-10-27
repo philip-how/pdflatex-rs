@@ -58,11 +58,11 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 
 | Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
 |---:|---:|---:|---:|
-| 19 | 3.5 ms | 99.3 ms | 28.6x |
-| 56 | 10.8 ms | 151.1 ms | 14.0x |
-| 139 | 26.0 ms | 267.4 ms | 10.3x |
+| 19 | 3.5 ms | 99.5 ms | 28.7x |
+| 56 | 10.5 ms | 151.5 ms | 14.5x |
+| 139 | 26.3 ms | 268.5 ms | 10.2x |
 
-Cold compilation is 38.3 ms / 99.7 ms / 243.9 ms for the same corpus, also
+Cold compilation is 37.0 ms / 99.5 ms / 240.3 ms for the same corpus, also
 faster than pdflatex on this machine.
 
 ![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
@@ -86,14 +86,16 @@ The supported subset and the compatibility roadmap are documented in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).  In particular:
 
 - PDF figures are imported as vector Form XObjects (first page; `page=` and
-  `trim=` are not interpreted yet).
+  `trim=` are not interpreted yet).  EPS/PostScript figures use labelled
+  placeholders.
 - Explicit `[t]`/`[b]` floats are placed at the top/bottom of the next page.
   Default/`[h]` figures and tables stay together with their captions and are
   scaled down slightly when a block would otherwise overflow a page; complex
   multi-page float queues are not yet implemented.
-- `\input`, included `.bbl` files and `\graphicspath` are supported; BibTeX
-  itself is not executed.
-- Two-column layout, TikZ, and BibTeX/Biber execution are not implemented.
+- `\input`, included `.bbl` files and `\graphicspath` are supported; a
+  pre-generated `.bbl` is preferred and a built-in reader handles common
+  `.bib` entries as a fallback.  BibTeX/Biber themselves are not executed.
+- Two-column layout and TikZ are not implemented.
 - Unsupported commands produce diagnostics and degrade gracefully.
 
 ## License

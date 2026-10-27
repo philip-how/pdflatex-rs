@@ -169,7 +169,7 @@ fn watch(args: &[String]) -> ExitCode {
                 || p.extension().is_some_and(|e| {
                     matches!(
                         e.to_string_lossy().to_ascii_lowercase().as_str(),
-                        "tex" | "bbl" | "png" | "jpg" | "jpeg"
+                        "tex" | "bbl" | "bib" | "png" | "jpg" | "jpeg"
                     )
                 })
         });
@@ -211,7 +211,7 @@ fn dependency_stamp(root: &Path) -> u64 {
                 .extension()
                 .map(|e| e.to_string_lossy().to_ascii_lowercase())
                 .unwrap_or_default();
-            if !matches!(ext.as_str(), "tex" | "bbl" | "png" | "jpg" | "jpeg") {
+            if !matches!(ext.as_str(), "tex" | "bbl" | "bib" | "png" | "jpg" | "jpeg") {
                 continue;
             }
             let Ok(meta) = entry.metadata() else { continue };

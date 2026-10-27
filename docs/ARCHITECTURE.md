@@ -67,7 +67,9 @@ that paragraph, reuses all other blocks, and replaces one PDF content stream.
 The writer emits PDF 1.7 directly.  PNG images are decoded to RGB/RGBA and
 embedded as Flate-compressed image XObjects (alpha as a separate SMask); JPEG
 data is embedded as DCTDecode.  PDF figures are imported as vector Form
-XObjects, recursively copying their fonts, images and graphics states.  Fonts are subsetted without glyph-id
+XObjects, recursively copying their fonts, images and graphics states.  The
+`bib` module provides a small BibTeX database reader that generates a
+`thebibliography` environment when a source ships a `.bib` file but no `.bbl`.  Fonts are subsetted without glyph-id
 renumbering (simplifying composite handling), embedded as CIDFontType2 with
 Identity-H encoding, and accompanied by `W` widths and a `ToUnicode` CMap.
 Content streams and font programs use predictable Flate compression.  Bookmarks,

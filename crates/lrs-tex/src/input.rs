@@ -86,6 +86,7 @@ fn expand(
             let (name, after) = control_word(source, i);
             if name == "bibliography" {
                 if let Some((files, next)) = read_filename(source, after) {
+                    let mut missing_bib = Vec::new();
                     for file in files.split(',') {
                         let file = file.trim();
                         let path = base.join(format!("{file}.bbl"));
@@ -105,11 +106,19 @@ fn expand(
                                 continue;
                             }
                         }
-                        diags.warning(
-                            line,
-                            1,
-                            format!("bibliography {file}.bbl not found; run BibTeX first"),
-                        );
+                        let bib = base.join(format!("{file}.bib"));
+                        if bib.is_file() {
+                            missing_bib.push(file);
+                        } else {
+                            diags.warning(
+                                line,
+                                1,
+                                format!("bibliography {file}.bbl/.bib not found; run BibTeX first"),
+                            );
+                        }
+                    }
+                    if !missing_bib.is_empty() {
+                        out.push_str(&format!("\\bibliography{{{}}}", missing_bib.join(",")));
                     }
                     line += source[i..next].matches('\n').count() as u32;
                     i = next;

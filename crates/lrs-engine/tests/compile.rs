@@ -205,3 +205,29 @@ fn keeps_tall_blocks_and_never_drops_content() {
     assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
     assert!(result.stats.pages >= 2, "tall blocks should use two pages");
 }
+
+#[test]
+fn resolves_a_bib_file_without_bbl() {
+    let base = std::env::temp_dir().join(format!("loom-bib-engine-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(
+        base.join("refs.bib"),
+        "@article{k, author={A. Author}, title={A Paper}, journal={J}, year={2024}}",
+    )
+    .unwrap();
+    let src = r#"\documentclass{article}
+\begin{document}
+See \cite{k}.
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}"#;
+    let path = base.join("paper.tex");
+    std::fs::write(&path, src).unwrap();
+    let mut engine = Engine::new();
+    let result = engine.compile_file(&path).expect("bib document");
+    assert!(!result.diagnostics.has_errors(), "{}", result.diagnostics);
+    assert!(result.diagnostics.is_empty(), "{}", result.diagnostics);
+    assert_eq!(result.stats.pages, 1);
+    let _ = std::fs::remove_dir_all(&base);
+}

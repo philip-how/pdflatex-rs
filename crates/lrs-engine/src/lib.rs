@@ -74,6 +74,7 @@ impl Engine {
             .unwrap_or_else(|| std::path::Path::new("."));
         let t = Instant::now();
         let (expanded_source, mut input_diags) = lrs_tex::input::expand_inputs(source, base_dir);
+        let expanded_source = lrs_tex::bib::resolve_bibliographies(&expanded_source, base_dir);
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
         apply_geometry(&mut layout_cfg, &expanded_source);
         let mut parse_options = parse_options_for(&class.0, &class.1);

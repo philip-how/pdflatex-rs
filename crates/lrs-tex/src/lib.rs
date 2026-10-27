@@ -1,6 +1,7 @@
 //! TeX tokenization, macro expansion, and LaTeX parsing.
 
 pub mod ast;
+pub mod bib;
 pub mod diag;
 pub mod expander;
 pub mod input;
