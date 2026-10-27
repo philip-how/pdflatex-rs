@@ -54,7 +54,9 @@ Measured on an Intel i5-1135G7 with a generated math-heavy corpus
 | 139 | 24.9 ms | 268.4 ms | 10.8x |
 
 Cold compilation is 36.5 ms / 96.1 ms / 233.8 ms for the same corpus, also
-faster than pdflatex on this machine.  Incremental latency stays low because
+faster than pdflatex on this machine.
+
+![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
 paragraphs, display math, vertical block material, page display lists and
 compressed PDF page streams are all content-addressed and reused.
 
