@@ -91,6 +91,7 @@ fn expand(
                         let path = base.join(format!("{file}.bbl"));
                         if path.is_file() {
                             if let Ok(text) = std::fs::read_to_string(&path) {
+                                let text = clean_bbl(&text);
                                 out.push('\n');
                                 expand(
                                     &text,
@@ -286,4 +287,15 @@ pub fn graphics_paths(source: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// natbib `.bbl` files start with a TeX conditional that only defines
+/// `\natexlab` when the package has not already done so.  The engine has no
+/// `\ifx`/`\csname` expansion, and the definition is irrelevant for the
+/// document-level bibliography, so drop this line before textual inclusion.
+fn clean_bbl(text: &str) -> String {
+    text.replace(
+        "\\expandafter\\ifx\\csname natexlab\\endcsname\\relax\\def\\natexlab#1{#1}\\fi",
+        "",
+    )
 }

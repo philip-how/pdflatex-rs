@@ -885,6 +885,11 @@ impl<'a> MathParser<'a> {
                 if let Some(t) = symbols::text_symbol(name) {
                     return Some(MathNode::Text(t.to_string()));
                 }
+                if symbols::declaration_style(name).is_some()
+                    || symbols::font_size_factor(name).is_some()
+                {
+                    return None;
+                }
                 self.diags
                     .warning(line, 1, format!("unknown math command \\{name}"));
                 if self.peek().is_some_and(|t| t.is_begin_group()) {

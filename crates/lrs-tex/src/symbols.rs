@@ -615,13 +615,13 @@ pub fn declaration_style(name: &str) -> Option<(u8, bool, bool, bool, bool)> {
     Some(match name {
         "bfseries" | "bf" => (0, true, false, false, false),
         "mdseries" => (0, false, false, false, false),
-        "itshape" | "em" => (0, false, true, false, false),
+        "itshape" | "em" | "it" | "sl" => (0, false, true, false, false),
         "slshape" => (0, false, true, false, false),
         "upshape" => (0, false, false, false, false),
-        "scshape" => (0, false, false, true, false),
-        "ttfamily" => (2, false, false, false, false),
-        "sffamily" => (1, false, false, false, false),
-        "rmfamily" => (0, false, false, false, false),
+        "scshape" | "sc" => (0, false, false, true, false),
+        "ttfamily" | "tt" => (2, false, false, false, false),
+        "sffamily" | "sf" => (1, false, false, false, false),
+        "rmfamily" | "rm" => (0, false, false, false, false),
         "normalfont" => (0, false, false, false, false),
         _ => return None,
     })

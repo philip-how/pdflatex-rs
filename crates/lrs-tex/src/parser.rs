@@ -97,6 +97,8 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
     };
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
+    p.ex.define_simple_macro("arraystretch", "1");
+    p.ex.define_simple_macro("baselinestretch", "1");
     let (mut blocks, stop) = p.parse_blocks(Term::Top);
     if !matches!(stop, BlockStop::Eof | BlockStop::EndEnv(_)) {
         // A stray \item at top level is recoverable.
@@ -376,12 +378,16 @@ impl Parser {
                 self.caption_command(line);
                 true
             }
-            "bibliography" | "bibliographystyle" | "printbibliography" => {
+            "bibliography" => {
                 let _ = self.ex.read_group();
                 self.warn(
                     line,
-                    format!("\\{name} requires BibTeX; use a thebibliography environment"),
+                    "\\bibliography was not resolved from a .bbl file; author a thebibliography environment",
                 );
+                true
+            }
+            "bibliographystyle" | "printbibliography" => {
+                let _ = self.ex.read_group();
                 true
             }
             "pagestyle" | "thispagestyle" | "pagenumbering" | "geometry" | "hypersetup"
@@ -591,6 +597,19 @@ impl Parser {
             }
             "thebibliography" => {
                 blocks.push(self.parse_bibliography(line));
+            }
+            "tikzpicture" | "axis" => {
+                let _ = self.collect_until_env(&name, line);
+                blocks.push(Block::Paragraph(Paragraph {
+                    id: 0,
+                    inlines: vec![Inline::Text {
+                        text: "[TikZ graphic]".into(),
+                        style: TextStyle::default().with_size(self.base_size * 0.8),
+                    }],
+                    align: Align::Center,
+                    indent: false,
+                    line,
+                }));
             }
             "proof" => {
                 blocks.push(self.parse_proof(line));
@@ -980,8 +999,8 @@ impl Parser {
                 out.push(Inline::Ref { key, kind });
                 true
             }
-            "cite" | "citep" | "citet" | "citeauthor" | "citeyear" | "parencite" | "textcite"
-            | "autocite" => {
+            "cite" | "citep" | "citet" | "newcite" | "shortcite" | "citeauthor" | "citeyear"
+            | "parencite" | "textcite" | "autocite" => {
                 let key = self.read_group_string(line).unwrap_or_default();
                 out.push(Inline::Ref {
                     key,
@@ -1071,6 +1090,65 @@ impl Parser {
                 out.push(Inline::PageNumber);
                 true
             }
+            "natexlab" => {
+                let inner = self.parse_arg_inlines(*style);
+                extend_inlines(out, inner);
+                true
+            }
+            "xspace" => {
+                let next = self.ex.peek_non_space();
+                let no_space = next.is_none_or(|t| {
+                    t.is_end_group()
+                        || matches!(
+                            t.kind,
+                            TokenKind::Char(
+                                '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\'',
+                                _
+                            )
+                        )
+                });
+                if !no_space {
+                    self.push_text(out, " ", *style);
+                }
+                true
+            }
+            "hyphenation" => {
+                let _ = self.ex.read_group();
+                true
+            }
+            "eg" | "Eg" => {
+                self.push_text(out, if name == "eg" { "e.g." } else { "E.g." }, *style);
+                true
+            }
+            "ie" | "Ie" => {
+                self.push_text(out, if name == "ie" { "i.e." } else { "I.e." }, *style);
+                true
+            }
+            "vs" | "Vs" => {
+                self.push_text(out, if name == "vs" { "vs." } else { "Vs." }, *style);
+                true
+            }
+            "etal" => {
+                self.push_text(out, "et al.", *style);
+                true
+            }
+            "etc" => {
+                self.push_text(out, "etc.", *style);
+                true
+            }
+            "fontsize" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "selectfont" => true,
+            "newcolumntype" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "aclfinalcopy" | "cvprfinalcopy" | "cvprfinalcopy*" => true,
             "hspace" | "hspace*" => {
                 let len = self.parse_length_arg(line);
                 out.push(Inline::Space(len));
@@ -1724,6 +1802,26 @@ impl Parser {
         }
     }
 
+    fn skip_parenthesized_options(&mut self) {
+        if let Some(t) = self.ex.peek_non_space() {
+            if matches!(t.kind, TokenKind::Char('(', _)) {
+                let mut depth = 0i32;
+                while let Some(t) = self.ex.next() {
+                    match t.kind {
+                        TokenKind::Char('(', _) => depth += 1,
+                        TokenKind::Char(')', _) => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
     fn parse_table(&mut self, env: &str, line: u32) -> Block {
         if env == "tabular*" {
             let _width = self.ex.read_group();
@@ -1753,6 +1851,9 @@ impl Parser {
                     }
                     "bottomrule" => pending_rule = RuleWeight::Thick,
                     "cline" | "cmidrule" | "specialrule" => {
+                        if name == "cmidrule" {
+                            self.skip_parenthesized_options();
+                        }
                         let _ = self.ex.read_group();
                         pending_rule = RuleWeight::Normal;
                     }

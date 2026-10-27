@@ -93,3 +93,33 @@ After.
         |b| matches!(b, Block::Verbatim { text, .. } if text.contains("line one\n  line two"))
     ));
 }
+
+#[test]
+fn common_legacy_macros_and_booktabs_are_quiet() {
+    let src = r#"\documentclass{article}
+\begin{document}
+\begin{center}
+{
+\begin{tabular}{lc}
+\toprule
+\cmidrule(r{0.2cm}){1-2}
+A & B \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+Use \eg, \ie, \vs, \etal, \etc and BERT\xspace is a model.
+\end{document}
+"#;
+    let (doc, diags) = parse(src, ParseOptions::default());
+    assert!(!diags.has_errors(), "{diags}");
+    assert!(diags.is_empty(), "unexpected diagnostics: {diags}");
+    fn has_table(blocks: &[Block]) -> bool {
+        blocks.iter().any(|b| match b {
+            Block::Table(_) => true,
+            Block::Aligned { blocks, .. } => has_table(blocks),
+            _ => false,
+        })
+    }
+    assert!(has_table(&doc.blocks));
+}
