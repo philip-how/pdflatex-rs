@@ -46,6 +46,7 @@ pub struct LayoutConfig {
     pub title_leading: Option<Pt>,
     pub title_top_extra: Option<Pt>,
     pub show_date: Option<bool>,
+    pub bibliography_size: Option<Pt>,
     pub author_leading: Option<Pt>,
     pub base_size: Pt,
     pub par_indent: Pt,
@@ -115,6 +116,7 @@ impl Default for LayoutConfig {
             title_leading: None,
             title_top_extra: None,
             show_date: None,
+            bibliography_size: None,
             author_leading: None,
             base_size: 10.0,
             par_indent: 15.0,
@@ -703,13 +705,34 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             style: TextStyle::default().with_size(self.cfg.base_size),
                         });
                     }
-                    let mut cfg = self.par_cfg(width);
-                    cfg.align = Align::Left;
-                    cfg.indent = 0.0;
-                    let hl = self.par.layout(&head, &cfg);
-                    self.push_paragraph(&mut out, Rc::new(hl), x);
-                    out.push(VNode::Penalty { value: 10000 });
-                    let body = self.layout_blocks(&t.body, width, x, align);
+                    // amsthm's default style sets the heading inline with the
+                    // first paragraph, not on a separate line.
+                    let body = if head.is_empty() {
+                        t.body.clone()
+                    } else {
+                        let mut body = t.body.clone();
+                        if let Some(Block::Paragraph(p)) = body.first_mut() {
+                            let mut merged = head.clone();
+                            merged.push(Inline::Text {
+                                text: " ".into(),
+                                style: TextStyle::default().with_size(self.cfg.base_size),
+                            });
+                            merged.extend(std::mem::take(&mut p.inlines));
+                            p.inlines = merged;
+                        } else {
+                            let mut prefix = vec![Block::Paragraph(lrs_tex::Paragraph {
+                                id: 0,
+                                inlines: head.clone(),
+                                align: Align::Left,
+                                indent: false,
+                                line: t.line,
+                            })];
+                            prefix.extend(t.body.clone());
+                            body = prefix;
+                        }
+                        body
+                    };
+                    let body = self.layout_blocks(&body, width, x, align);
                     out.extend(body);
                 }
                 Block::Title { .. } => {
@@ -889,16 +912,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(b));
                 }
                 Block::Bibliography(entries) => {
+                    if std::env::var("LRS_DEBUG_BIB").is_ok() {
+                        eprintln!(
+                            "bibliography width={width:.1} colw={:.1} cols={}",
+                            self.cfg.column_width(),
+                            self.cfg.column_count()
+                        );
+                    }
                     out.push(VNode::Glue {
                         height: 17.8,
                         stretch: 2.0,
                         shrink: 1.0,
                     });
-                    let mut style = TextStyle::default().with_size(self.cfg.base_size * 1.44);
+                    let head_size = if self.cfg.base_size >= 11.5 {
+                        17.28
+                    } else {
+                        12.0
+                    };
+                    let mut style = TextStyle::default().with_size(head_size);
                     style.bold = true;
                     let mut cfg = self.par_cfg(width);
                     cfg.align = Align::Left;
                     cfg.indent = 0.0;
+                    cfg.base_size = head_size;
+                    cfg.baselineskip = head_size * 1.2;
                     let hb = self.par.layout(
                         &[Inline::Text {
                             text: "References".into(),
@@ -912,9 +949,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 1.0,
                         shrink: 1.0,
                     });
+                    // The .bbl may be wrapped in a size group ({\small ...});
+                    // otherwise the class's bibliography size applies.
+                    let mut entry_size = self.cfg.bibliography_size.unwrap_or(self.cfg.base_size);
+                    if let Some(first) = entries.first() {
+                        let mut probe: Vec<Inline> = first.label.clone();
+                        for b in &first.body {
+                            if let Block::Paragraph(p) = b {
+                                probe.extend(p.inlines.clone());
+                                break;
+                            }
+                        }
+                        if let Some(sz) = uniform_text_size(&probe) {
+                            if sz < self.cfg.base_size - 0.01 {
+                                entry_size = sz;
+                            }
+                        }
+                    }
+                    let hang = if entries.first().map(|e| e.had_optional).unwrap_or(false) {
+                        entry_size
+                    } else {
+                        let widest = entries
+                            .iter()
+                            .map(|e| self.par.inline_hbox(&e.label, entry_size).width)
+                            .fold(0.0f64, f64::max);
+                        widest + entry_size * 0.45
+                    };
                     for entry in entries {
-                        let mut label_hb = self.inline_hb(&entry.label, self.cfg.base_size);
-                        let body_x = 15.5;
+                        let mut label_hb = self.inline_hb(&entry.label, entry_size);
+                        let body_x = hang;
                         let body_width = (width - body_x).max(24.0);
                         let mut body_inlines = Vec::new();
                         let mut rest: Vec<Block> = Vec::new();
@@ -928,17 +991,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 rest.push(b.clone());
                             }
                         }
+                        let body_inlines = restyle_size_inlines(&body_inlines, entry_size);
                         let mut cfg = self.par_cfg(body_width);
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
-                        if let Some(sz) = uniform_text_size(&body_inlines) {
-                            cfg.base_size = sz;
-                            cfg.baselineskip = if (sz - self.cfg.base_size).abs() < 0.05 {
-                                self.cfg.baselineskip
-                            } else {
-                                sz * 1.2
-                            };
-                        }
+                        cfg.base_size = entry_size;
+                        cfg.baselineskip = entry_size * 1.1;
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         label_hb.shift(0.0, -first_baseline);
@@ -2201,6 +2259,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     }
 
     fn build_pages(&mut self, material: &[VNode]) -> Vec<Page> {
+        if std::env::var("LRS_DEBUG_PAGES").is_ok() {
+            eprintln!("material len {}", material.len());
+            for k in material.len().saturating_sub(14)..material.len() {
+                let d = match &material[k] {
+                    VNode::Box(b) => format!("box h={:.1}", b.height),
+                    VNode::Glue { height, .. } => format!("glue {height:.1}"),
+                    VNode::Penalty { value } => format!("pen {value}"),
+                    VNode::Float(f) => format!("float {:?} h={:.1}", f.placement, f.vbox.height),
+                    VNode::Span(b) => format!("span h={:.1}", b.height),
+                    VNode::WideFloat(b) => format!("wide h={:.1}", b.height),
+                    VNode::PageBreak { .. } => "pagebreak".into(),
+                    VNode::FullPage { .. } => "fullpage".into(),
+                    VNode::SetColumns(_) => "cols".into(),
+                };
+                eprintln!("  tail {k}: {d}");
+            }
+        }
         let mut pages = Vec::new();
         let mut pos = 0usize;
         let mut page_no = 1u32;
@@ -2255,6 +2330,26 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     continue;
                 }
                 break;
+            }
+            if std::env::var("LRS_DEBUG_PAGES").is_ok()
+                && pos + 2 >= material.len().saturating_sub(20)
+            {
+                for k in pos..material.len().min(pos + 12) {
+                    let d = match &material[k] {
+                        VNode::Box(b) => format!("box h={:.1}", b.height),
+                        VNode::Glue { height, .. } => format!("glue {height:.1}"),
+                        VNode::Penalty { value } => format!("pen {value}"),
+                        VNode::Float(f) => {
+                            format!("float {:?} h={:.1}", f.placement, f.vbox.height)
+                        }
+                        VNode::Span(b) => format!("span h={:.1}", b.height),
+                        VNode::WideFloat(b) => format!("wide h={:.1}", b.height),
+                        VNode::PageBreak { .. } => "pagebreak".into(),
+                        VNode::FullPage { .. } => "fullpage".into(),
+                        VNode::SetColumns(_) => "cols".into(),
+                    };
+                    eprintln!("  tail {k}: {d}");
+                }
             }
             if pos >= material.len() && pending.is_empty() && pending_wide.is_empty() {
                 break;
@@ -2508,6 +2603,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut note_ids: Vec<usize> = footnotes.into_iter().collect();
                 note_ids.sort_unstable();
                 if std::env::var("LRS_DEBUG_PAGES").is_ok() {
+                    if let Some(n) = material.get(end) {
+                        let d = match n {
+                            VNode::Box(b) => format!("box h={:.1} d={:.1}", b.height, b.depth),
+                            VNode::Glue { height, .. } => format!("glue h={height:.1}"),
+                            VNode::Penalty { value } => format!("penalty {value}"),
+                            VNode::Float(f) => {
+                                format!("float h={:.1}", f.vbox.height + f.vbox.depth)
+                            }
+                            VNode::Span(_) => "span".into(),
+                            VNode::WideFloat(b) => format!("wide h={:.1}", b.height + b.depth),
+                            VNode::PageBreak { .. } => "pagebreak".into(),
+                            VNode::FullPage { .. } => "fullpage".into(),
+                            VNode::SetColumns(_) => "setcolumns".into(),
+                        };
+                        eprintln!("  end node {end}: {d}");
+                    }
                     eprintln!(
                         "page {page_no} col {col_idx}: nodes {pos}..{end} height {height:.2} span {span_height:.2} text {:.2} floats {} forced {forced} next {next}",
                         self.cfg.text_height,
@@ -3225,15 +3336,20 @@ fn front_matter_len(blocks: &[Block]) -> usize {
 }
 
 fn float_placement(spec: &str) -> Option<char> {
-    if spec.is_empty() || spec.contains('H') {
+    if spec.contains('H') {
         return None;
     }
     if spec.contains('t') {
         Some('t')
     } else if spec.contains('b') {
         Some('b')
+    } else if spec.contains('h') {
+        // A here-float that does not fit is deferred; treating it as an
+        // unbreakable inline box would leave a hole at the bottom of a page.
+        Some('h')
     } else {
-        None
+        // LaTeX's default placement is [tbp].
+        Some('t')
     }
 }
 

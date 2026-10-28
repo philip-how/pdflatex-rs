@@ -333,6 +333,8 @@ pub struct FigureBlock {
 pub struct BibEntry {
     pub key: String,
     pub label: Vec<Inline>,
+    /// True when the .bbl supplied an optional `[author(year)]` label.
+    pub had_optional: bool,
     pub body: Vec<Block>,
 }
 

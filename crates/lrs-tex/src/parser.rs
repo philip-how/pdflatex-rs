@@ -322,6 +322,14 @@ impl Parser {
                 true
             }
             "documentclass" | "usepackage" => true,
+            "numberwithin" => {
+                let counter = self.read_group_string(line).unwrap_or_default();
+                let within = self.read_group_string(line).unwrap_or_default();
+                if !counter.trim().is_empty() && !within.trim().is_empty() {
+                    self.ex.number_within(counter.trim(), within.trim());
+                }
+                true
+            }
             "title" => {
                 self.meta.title = self.parse_arg_inlines(self.default_style);
                 true
@@ -387,7 +395,12 @@ impl Parser {
                 });
                 true
             }
-            "pagebreak" | "nopagebreak" | "allowdisplaybreaks" => true,
+            "pagebreak" => {
+                let _ = self.ex.read_optional_group();
+                blocks.push(Block::PageBreak { clear: false });
+                true
+            }
+            "nopagebreak" | "allowdisplaybreaks" => true,
             "onecolumn" | "twocolumn" => {
                 let _ = self.ex.read_optional_group();
                 blocks.push(Block::PageBreak { clear: true });
@@ -1632,8 +1645,11 @@ impl Parser {
                 true
             }
             "numberwithin" => {
-                let _ = self.ex.read_group();
-                let _ = self.ex.read_group();
+                let counter = self.read_group_string(line).unwrap_or_default();
+                let within = self.read_group_string(line).unwrap_or_default();
+                if !counter.trim().is_empty() && !within.trim().is_empty() {
+                    self.ex.number_within(counter.trim(), within.trim());
+                }
                 true
             }
             "patchAmsMathEnvironmentForLineno" | "patchAmsMathEnvironmentForLineno*" => {
@@ -2952,6 +2968,7 @@ impl Parser {
         let mut current: Vec<Block> = Vec::new();
         let mut current_key = String::new();
         let mut current_label: Vec<Inline> = Vec::new();
+        let mut had_optional_current = false;
         let mut started = false;
         loop {
             let (blocks, stop) = self.parse_blocks(Term::Env("thebibliography".into()));
@@ -2978,9 +2995,11 @@ impl Parser {
                         entries.push(BibEntry {
                             key: std::mem::take(&mut current_key),
                             label: std::mem::take(&mut current_label),
+                            had_optional: had_optional_current,
                             body: std::mem::take(&mut current),
                         });
                     }
+                    had_optional_current = optional.is_some();
                     started = true;
                     current_key = key.clone();
                     if !key.is_empty() {
@@ -3007,6 +3026,7 @@ impl Parser {
                         entries.push(BibEntry {
                             key: current_key,
                             label: current_label,
+                            had_optional: had_optional_current,
                             body: current,
                         });
                     }

@@ -674,6 +674,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         author_leading: None,
         title_top_extra: None,
         show_date: None,
+        bibliography_size: None,
         base_size: size,
         par_indent: if size >= 10.9 { size * 1.5 } else { 15.0 },
         par_skip: 0.0,
@@ -1093,6 +1094,15 @@ fn latex_font_size(name: &str) -> Option<f64> {
         "\\@xpt" => 10.0,
         "\\@xipt" => 10.95,
         "\\@xiipt" => 12.0,
+        "\\xpt" => 10.0,
+        "\\ixpt" => 9.0,
+        "\\viipt" => 7.0,
+        "\\vipt" => 6.0,
+        "\\xiipt" => 12.0,
+        "\\xivpt" => 14.4,
+        "\\xviipt" => 17.28,
+        "\\xxpt" => 20.74,
+        "\\xxvpt" => 24.88,
         "\\@xivpt" => 14.4,
         "\\@xviipt" => 17.28,
         "\\@xxpt" => 20.74,
@@ -1136,6 +1146,35 @@ fn apply_font_sizes(cfg: &mut LayoutConfig, source: &str) {
             );
         }
         rest = r;
+    }
+    // Some classes define \normalsize through the 2.09 \@setsize helper.
+    // Only honour it when it really redefines \normalsize (not the
+    // compatibility-only \@normalsize).
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\def\\normalsize") {
+        let after = &rest[pos + "\\def\\normalsize".len()..];
+        rest = after;
+        let after = after.trim_start();
+        let Some(after) = after.strip_prefix('{') else {
+            continue;
+        };
+        let after = after.trim_start();
+        let Some(after) = after.strip_prefix("\\@setsize\\normalsize") else {
+            continue;
+        };
+        if let Some((skip, tail)) = read_braced_dim(after) {
+            cfg.baselineskip = skip;
+            let tail = tail.trim_start();
+            if let Some(name) = tail.strip_prefix('\\') {
+                let end = name
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
+                    .unwrap_or(name.len());
+                let name = format!("\\{}", &name[..end]);
+                if let Some(size) = latex_font_size(&name) {
+                    cfg.base_size = size;
+                }
+            }
+        }
     }
 }
 

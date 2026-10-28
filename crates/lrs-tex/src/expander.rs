@@ -1176,13 +1176,17 @@ impl Expander {
                     "DeclareRobustCommand" => {}
                     _ => {}
                 }
-                let scope = self.scope;
+                // Counter formatting macros (	hesection, 	heequation, ...)
+                // are global in LaTeX; keeping them scoped makes equation
+                // numbering disappear when a preamble group closes.
+                let counter_macro = name.starts_with("the");
+                let scope = if counter_macro { 0 } else { self.scope };
                 let def = MacroDef {
                     params,
                     default,
                     body,
                     scope,
-                    global: false,
+                    global: counter_macro,
                 };
                 self.insert_macro(name, def);
                 return;
@@ -1534,6 +1538,27 @@ impl Expander {
     pub fn set_counter(&mut self, name: &str, value: i64) {
         self.counters.values.insert(name.into(), value);
     }
+    /// Implements `\numberwithin{counter}{within}`: reset the counter when
+    /// the parent steps and number it as `<parent>.<counter>`.
+    pub fn number_within(&mut self, counter: &str, within: &str) {
+        self.counters
+            .resets
+            .entry(within.into())
+            .or_default()
+            .push(counter.into());
+        let (tokens, _) = crate::lexer::lex(&format!("\\the{within}.\\arabic{{{counter}}}"));
+        self.macros.insert(
+            Rc::from(format!("the{counter}")),
+            MacroDef {
+                params: 0,
+                default: None,
+                body: tokens,
+                scope: 0,
+                global: true,
+            },
+        );
+    }
+
     pub fn step_counter(&mut self, name: &str) -> i64 {
         let value = self.counters.values.entry(name.into()).or_insert(0);
         *value += 1;

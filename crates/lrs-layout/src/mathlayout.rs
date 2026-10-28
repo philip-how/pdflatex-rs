@@ -192,7 +192,7 @@ impl<'a> MathLayouter<'a> {
                 atom.big = true;
                 atom.limits = *limits;
                 if self.display {
-                    let target = self.size * 1.25;
+                    let target = self.size * 1.0;
                     let gid = self.fonts.font(self.math_font).glyph_index(*ch);
                     if let Some(gid) = gid {
                         if let Some(v) = self
@@ -204,6 +204,16 @@ impl<'a> MathLayouter<'a> {
                             atom.big = true;
                             atom.limits = *limits;
                         }
+                    }
+                    // TeX sets \int from the 10pt extension font even in a
+                    // 12pt document; keep the glyph from growing with the
+                    // surrounding text.
+                    if *ch == '\u{222b}' && self.size > 10.1 {
+                        let factor = 10.0 / self.size;
+                        crate::display::scale_items(&mut atom.hb.items, factor);
+                        atom.hb.width *= factor;
+                        atom.hb.height *= factor;
+                        atom.hb.depth *= factor;
                     }
                 }
                 atom
@@ -632,8 +642,10 @@ impl<'a> MathLayouter<'a> {
             };
         }
         let mut out = HB::new();
+        // TeX drops the superscript baseline by roughly a quarter em from
+        // the top of the base before applying the minimum shift.
         let sup_shift =
-            (base_height - self.scaled(100.0)).max(constants.superscript_shift_up * scale);
+            (base_height - self.scaled(250.0)).max(constants.superscript_shift_up * scale);
         let sub_shift =
             (base_depth + self.scaled(80.0)).max(constants.subscript_shift_down * scale);
         let script_space = self.scaled(30.0);
