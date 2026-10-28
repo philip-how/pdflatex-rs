@@ -163,9 +163,7 @@ impl Engine {
                 layout_cfg.title_tail = Some(-3.7);
             }
         }
-        if layout_cfg.column_count() == 2
-            && class.0 == "article"
-            && layout_cfg.title_tail.is_none()
+        if layout_cfg.column_count() == 2 && class.0 == "article" && layout_cfg.title_tail.is_none()
         {
             // article.cls twocolumn \maketitle skips (2em / 1.5em / 1em /
             // 2em) as measured against the pdfTeX reference.
