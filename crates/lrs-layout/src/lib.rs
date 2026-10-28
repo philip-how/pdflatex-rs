@@ -7,11 +7,13 @@ pub mod geom;
 pub mod hyphen;
 pub mod image;
 pub mod layout;
+pub mod math_enc;
 pub mod mathlayout;
 pub mod mathnames;
 pub mod paragraph;
 pub mod text;
 pub mod tfm;
+pub mod tounicode;
 
 pub use display::{HB, Item};
 pub use font::{FontBook, FontId};

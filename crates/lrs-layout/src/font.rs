@@ -561,21 +561,46 @@ struct RawMetrics {
 
 fn math_alias(ch: char) -> Option<&'static str> {
     Some(match ch {
-        '\u{03f5}' => "epsilon",
+        '\u{03f5}' => "epsilon1",
         '\u{03b5}' => "epsilon",
+        '\u{00b7}' => "periodcentered",
         '\u{0302}' => "hatwide",
         '\u{22a4}' => "latticetop",
         '\u{2016}' => "bardbl",
         '\u{2211}' => "summationtext",
-        '\u{222b}' => "integral",
+        '\u{220f}' => "producttext",
+        '\u{2210}' => "coproducttext",
+        '\u{222b}' => "integraltext",
+        '\u{222c}' | '\u{222d}' | '\u{222e}' => "integraltext",
+        '\u{22c3}' => "uniontext",
+        '\u{22c2}' => "intersectiontext",
+        '\u{22c0}' => "logicalandtext",
+        '\u{22c1}' => "logicalortext",
         '\u{221a}' => "radical",
         '\u{2212}' => "minus",
         '\u{2260}' => "notequal",
         '\u{2282}' => "propersubset",
         '\u{2202}' => "partialdiff",
         '\u{2026}' => "ellipsis",
+        '\u{211d}' => "R",
+        '\u{2102}' => "C",
+        '\u{2115}' => "N",
+        '\u{211a}' => "Q",
+        '\u{2124}' => "Z",
+        '\u{210d}' => "H",
+        '\u{2119}' => "P",
         _ => return None,
     })
+}
+
+fn tex_encoding_maps(names: &[&'static str; 256]) -> (Vec<Option<String>>, HashMap<String, u8>) {
+    let mut forward = Vec::with_capacity(256);
+    let mut reverse = HashMap::new();
+    for (code, name) in names.iter().enumerate() {
+        forward.push(Some((*name).to_string()));
+        reverse.insert((*name).to_string(), code as u8);
+    }
+    (forward, reverse)
 }
 
 fn parse_afm_encoding(bytes: &[u8]) -> (Vec<Option<String>>, HashMap<String, u8>) {
@@ -840,6 +865,17 @@ impl FontData {
 
 /// All fonts used by a document.  Glyph->Unicode mappings are accumulated here
 /// while shaping and later emitted in the PDF's ToUnicode CMaps.
+/// One Type 1 glyph located by its TFM slot, with TeX metrics.
+pub struct Type1Slot {
+    pub font: FontId,
+    pub key: u16,
+    pub width: f64,
+    pub height: f64,
+    pub depth: f64,
+    pub italic: f64,
+    pub text: String,
+}
+
 pub struct FontBook {
     pub fonts: Vec<FontData>,
     text: HashMap<TextKey, FontId>,
@@ -1652,7 +1688,12 @@ impl FontBook {
                     afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
                 });
                 fonts[id.0 as usize].tfm_name = Some($tfm);
-                let (names, reverse) = parse_afm_encoding(afm_bytes);
+                let encoding: &[&str; 256] = if $tfm.starts_with("lmmi") {
+                    &crate::math_enc::MATHIT
+                } else {
+                    &crate::math_enc::MATHSY
+                };
+                let (names, reverse) = tex_encoding_maps(encoding);
                 fonts[id.0 as usize].glyph_names = names;
                 fonts[id.0 as usize].name_to_code = reverse;
                 $map.insert($design, id);
@@ -1669,7 +1710,11 @@ impl FontBook {
                     afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
                 });
                 fonts[id.0 as usize].tfm_name = Some($tfm);
-                let (names, reverse) = parse_afm_encoding(afm_bytes);
+                let (names, reverse) = if $tfm.starts_with("lmex") {
+                    tex_encoding_maps(&crate::math_enc::MATHEX)
+                } else {
+                    parse_afm_encoding(afm_bytes)
+                };
                 fonts[id.0 as usize].glyph_names = names;
                 fonts[id.0 as usize].name_to_code = reverse;
                 $field = Some(id);
@@ -1830,8 +1875,8 @@ impl FontBook {
     fn math_font_run(&self, font: FontId, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
         let data = self.font(font);
         let gid = data.glyph_index(ch)?;
-        let name = crate::mathnames::math_glyph_name(ch)
-            .or_else(|| math_alias(ch))
+        let name = math_alias(ch)
+            .or_else(|| crate::mathnames::math_glyph_name(ch))
             .map(str::to_string)
             .or_else(|| {
                 data.face()
@@ -1849,7 +1894,10 @@ impl FontBook {
         data.tfm_widths
             .borrow_mut()
             .insert(gid, advance as f32 / size as f32);
-        self.record_unicode(font, gid, &ch.to_string());
+        let text = crate::tounicode::glyph_unicode(&name)
+            .map(str::to_string)
+            .unwrap_or_else(|| ch.to_string());
+        self.record_unicode(font, gid, &text);
         let run = ShapedRun {
             width: advance,
             height,
@@ -1868,7 +1916,7 @@ impl FontBook {
         Some((font, Rc::new(run)))
     }
 
-    fn math_symbol_font(&self, size: f64) -> Option<FontId> {
+    pub fn math_symbol_face(&self, size: f64) -> Option<FontId> {
         let design = if size < 5.5 {
             5
         } else if size < 6.5 {
@@ -1885,17 +1933,150 @@ impl FontBook {
         self.math_symbols.get(&design).copied()
     }
 
+    pub fn math_extension_face(&self) -> Option<FontId> {
+        self.math_extension
+    }
+
+    pub fn math_bb_face(&self) -> Option<FontId> {
+        self.math_bb
+    }
+
+    /// A math symbol font parameter (1-based TeX `\fontdimen` number) at
+    /// the given style size, in TeX points.
+    pub fn mathsy_param(&self, size: f64, number: usize) -> f64 {
+        let Some(font) = self.math_symbol_face(size) else {
+            return 0.0;
+        };
+        let Some(tfm) = self.tfm_for_font(font, size) else {
+            return 0.0;
+        };
+        let z = (size * 65536.0).round() as i64;
+        tfm.param_scaled(number - 1, z) as f64 / 65536.0
+    }
+
+    /// A math extension font parameter (1-based TeX `\fontdimen` number) at
+    /// the given style size, in TeX points.
+    pub fn mathex_param(&self, size: f64, number: usize) -> f64 {
+        let Some(font) = self.math_extension else {
+            return 0.0;
+        };
+        let Some(tfm) = self.tfm_for_font(font, size) else {
+            return 0.0;
+        };
+        let z = (size * 65536.0).round() as i64;
+        tfm.param_scaled(number - 1, z) as f64 / 65536.0
+    }
+
+    /// TFM width/height/depth/italic for one glyph slot, in TeX points.
+    pub fn tfm_metrics(&self, font: FontId, size: f64, code: u8) -> Option<(f64, f64, f64, f64)> {
+        let tfm = self.tfm_for_font(font, size)?;
+        let z = (size * 65536.0).round() as i64;
+        Some((
+            tfm.width_scaled(code, z) as f64 / 65536.0,
+            tfm.height_scaled(code, z) as f64 / 65536.0,
+            tfm.depth_scaled(code, z) as f64 / 65536.0,
+            tfm.italic_scaled(code, z) as f64 / 65536.0,
+        ))
+    }
+
+    /// Build a glyph reference for a TFM slot of a Type 1 math face.
+    pub fn type1_slot(
+        &self,
+        font: FontId,
+        size: f64,
+        code: u8,
+        fallback: Option<char>,
+    ) -> Option<Type1Slot> {
+        let data = self.font(font);
+        let tfm = self.tfm_for_font(font, size)?;
+        if !tfm.has(code) {
+            return None;
+        }
+        let z = (size * 65536.0).round() as i64;
+        let width = tfm.width_scaled(code, z) as f64 / 65536.0;
+        let height = tfm.height_scaled(code, z) as f64 / 65536.0;
+        let depth = tfm.depth_scaled(code, z) as f64 / 65536.0;
+        let italic = tfm.italic_scaled(code, z) as f64 / 65536.0;
+        let key = 0x8000 | code as u16;
+        data.t1_codes.borrow_mut().insert(key, code);
+        data.tfm_widths
+            .borrow_mut()
+            .insert(key, width as f32 / size as f32);
+        let name = data.glyph_names.get(code as usize).cloned().flatten();
+        let text = name
+            .as_deref()
+            .and_then(crate::tounicode::glyph_unicode)
+            .map(str::to_string)
+            .or_else(|| fallback.map(|c| c.to_string()))
+            .unwrap_or_default();
+        if !text.is_empty() {
+            self.record_unicode(font, key, &text);
+        }
+        Some(Type1Slot {
+            font,
+            key,
+            width,
+            height,
+            depth,
+            italic,
+            text,
+        })
+    }
+
+    /// TFM italic correction for a shaped glyph, in TeX points.
+    pub fn glyph_italic(&self, font: FontId, gid: u16, size: f64) -> f64 {
+        let data = self.font(font);
+        let Some(code) = data.t1_codes.borrow().get(&gid).copied() else {
+            return 0.0;
+        };
+        let Some(tfm) = self.tfm_for_font(font, size) else {
+            return 0.0;
+        };
+        let z = (size * 65536.0).round() as i64;
+        tfm.italic_scaled(code, z) as f64 / 65536.0
+    }
+
+    pub fn next_larger(&self, font: FontId, code: u8) -> Option<u8> {
+        self.tfm_for_font(font, 10.0)?.next_larger(code)
+    }
+
+    pub fn ext_recipe(&self, font: FontId, code: u8) -> Option<[u8; 4]> {
+        self.tfm_for_font(font, 10.0)?.ext_recipe(code)
+    }
+
+    pub fn has_code(&self, font: FontId, code: u8) -> bool {
+        self.tfm_for_font(font, 10.0)
+            .map(|t| t.has(code))
+            .unwrap_or(false)
+    }
+
     /// Select a Type1 face for a simple math character.  Lowercase/uppercase
     /// Latin and Greek use the TeX math italic family; digits and punctuation
     /// use the roman text font; other symbols try the symbols, extension and
     /// blackboard fonts.
     pub fn math_char_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
+        if matches!(
+            ch,
+            '\u{211d}'
+                | '\u{2102}'
+                | '\u{2115}'
+                | '\u{211a}'
+                | '\u{2124}'
+                | '\u{210d}'
+                | '\u{2119}'
+                | '\u{2113}'
+        ) {
+            if let Some(font) = self.math_bb {
+                let run = self.math_font_run(font, ch, size);
+                return run;
+            }
+        }
         let letter = ch.is_ascii_alphabetic() || ('\u{0370}'..='\u{03ff}').contains(&ch);
         if letter {
             let font = self.math_italic_font(size)?;
             return self.math_font_run(font, ch, size);
         }
-        if ch.is_ascii_digit() || "+-,.=()[]<>/:;!?".contains(ch) {
+        if ch.is_ascii_digit() || "+()[]!?:;=".contains(ch) {
             let font = self.text_font_sized(
                 TextKey {
                     family: crate::text::Family::Serif,
@@ -1910,11 +2091,18 @@ impl FontBook {
                 .next();
         }
         if let Some(font) = self.math_italic_font(size) {
+            if ",./<>".contains(ch) {
+                if let Some(run) = self.math_font_run(font, ch, size) {
+                    return Some(run);
+                }
+            }
+        }
+        if let Some(font) = self.math_italic_font(size) {
             if let Some(run) = self.math_font_run(font, ch, size) {
                 return Some(run);
             }
         }
-        if let Some(font) = self.math_symbol_font(size) {
+        if let Some(font) = self.math_symbol_face(size) {
             if let Some(run) = self.math_font_run(font, ch, size) {
                 return Some(run);
             }

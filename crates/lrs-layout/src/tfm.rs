@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Tfm {
     /// Width in em units, indexed by encoding slot.
     widths: Vec<f32>,
@@ -28,6 +28,12 @@ pub struct Tfm {
     kern_fix: HashMap<(u8, u8), i32>,
     /// Exact fix_word font dimensions (`\fontdimen`).
     param_fix: Vec<i32>,
+    /// Characters whose TFM char_info has a nonzero width index.
+    exists: [bool; 256],
+    /// TeX `list_tag` next-larger character, indexed by encoding slot.
+    next_larger: Vec<Option<u8>>,
+    /// TeX `ext_tag` recipes as [top, mid, bot, rep].
+    ext_recipes: Vec<Option<[u8; 4]>>,
     /// TeX's `\fontdimen2` (interword space) in em units.
     pub space: f32,
     /// `\fontdimen3` (space stretch) in em units.
@@ -116,6 +122,8 @@ impl Tfm {
         let mut italics = vec![0.0; 256];
         let mut italic_fix = vec![0; 256];
         let mut exists = [false; 256];
+        let mut next_larger: Vec<Option<u8>> = vec![None; 256];
+        let mut ext_recipes: Vec<Option<[u8; 4]>> = vec![None; 256];
         for c in bc..=ec {
             let info = words[char_base + c];
             let width_index = (info >> 24) as usize;
@@ -134,6 +142,16 @@ impl Tfm {
             depth_fix[slot] = *depth_table_fix.get(depth_index).unwrap_or(&0);
             italics[slot] = *italic_table.get(italic_index).unwrap_or(&0.0);
             italic_fix[slot] = *italic_table_fix.get(italic_index).unwrap_or(&0);
+            let tag = (info >> 8) & 0x3;
+            if tag == 2 {
+                next_larger[slot] = Some((info & 0xff) as u8);
+            } else if tag == 3 {
+                let recipe_index = (info & 0xff) as usize;
+                if let Some(word) = words.get(exten_base + recipe_index) {
+                    let bytes = word.to_be_bytes();
+                    ext_recipes[slot] = Some(bytes);
+                }
+            }
         }
         // Ligature/kern programs.
         let mut ligatures = HashMap::new();
@@ -206,6 +224,9 @@ impl Tfm {
             kerns,
             kern_fix,
             param_fix,
+            exists,
+            next_larger,
+            ext_recipes,
             space: param(1),
             stretch: param(2),
             shrink: param(3),
@@ -216,7 +237,7 @@ impl Tfm {
     }
 
     pub fn has(&self, code: u8) -> bool {
-        self.widths[code as usize] != 0.0
+        self.exists[code as usize]
     }
 
     pub fn width(&self, code: u8) -> f32 {
@@ -282,6 +303,30 @@ impl Tfm {
 
     pub fn italic_scaled(&self, code: u8, z: i64) -> i64 {
         Self::store_scaled(self.italic_fix[code as usize], z)
+    }
+
+    pub fn next_larger(&self, code: u8) -> Option<u8> {
+        self.next_larger[code as usize]
+    }
+
+    pub fn ext_recipe(&self, code: u8) -> Option<[u8; 4]> {
+        self.ext_recipes[code as usize]
+    }
+
+    pub fn width_fix(&self, code: u8) -> i32 {
+        self.width_fix[code as usize]
+    }
+
+    pub fn height_fix(&self, code: u8) -> i32 {
+        self.height_fix[code as usize]
+    }
+
+    pub fn depth_fix(&self, code: u8) -> i32 {
+        self.depth_fix[code as usize]
+    }
+
+    pub fn italic_fix(&self, code: u8) -> i32 {
+        self.italic_fix[code as usize]
     }
 
     pub fn kern_scaled(&self, left: u8, right: u8, z: i64) -> i64 {

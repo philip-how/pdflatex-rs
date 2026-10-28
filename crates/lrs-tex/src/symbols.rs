@@ -496,13 +496,13 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "sum" => big('∑'),
         "prod" => big('∏'),
         "coprod" => big('∐'),
-        "int" => big('∫'),
-        "iint" => big('∬'),
-        "iiint" => big('∭'),
-        "iiiint" => big('⨌'),
-        "oint" => big('∮'),
-        "oiint" => big('∯'),
-        "oiiint" => big('∰'),
+        "int" => big_nolimits('∫'),
+        "iint" => big_nolimits('∬'),
+        "iiint" => big_nolimits('∭'),
+        "iiiint" => big_nolimits('⨌'),
+        "oint" => big_nolimits('∮'),
+        "oiint" => big_nolimits('∯'),
+        "oiiint" => big_nolimits('∰'),
         "bigcup" => big('⋃'),
         "bigcap" => big('⋂'),
         "bigvee" => big('⋁'),
@@ -538,6 +538,13 @@ fn big(ch: char) -> Option<MathNode> {
     Some(MathNode::BigOp {
         ch,
         limits: Default::default(),
+    })
+}
+
+fn big_nolimits(ch: char) -> Option<MathNode> {
+    Some(MathNode::BigOp {
+        ch,
+        limits: crate::ast::Limits::No,
     })
 }
 

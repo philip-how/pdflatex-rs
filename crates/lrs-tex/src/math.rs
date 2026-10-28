@@ -454,6 +454,22 @@ impl<'a> MathParser<'a> {
                 None => prime,
             });
         }
+        // TeX's make_math_accent swaps sub/superscripts into a single
+        // character nucleus, so \widehat v_t accents v_t as one box.
+        if let MathNode::Accent { kind, body } = &base {
+            if matches!(**body, MathNode::Symbol(_)) {
+                let inner = MathNode::Script {
+                    base: body.clone(),
+                    sup: sup.map(Box::new),
+                    sub: sub.map(Box::new),
+                    primes,
+                };
+                return MathNode::Accent {
+                    kind: *kind,
+                    body: Box::new(inner),
+                };
+            }
+        }
         MathNode::Script {
             base: Box::new(base),
             sup: sup.map(Box::new),
@@ -864,7 +880,18 @@ impl<'a> MathParser<'a> {
             })),
             "\\" => Some(MathNode::Space(MathSpace::Medium)),
             "prime" => Some(char_symbol('′')),
-            "dots" | "ldots" | "cdots" => Some(char_symbol('…')),
+            "cdots" | "dotsb" | "dotsc" | "dotsm" | "dotsi" | "dotso" => {
+                let dot = || {
+                    MathNode::Symbol(MathSymbol {
+                        ch: '·',
+                        class: AtomClass::Punct,
+                        alphabet: MathAlphabet::Normal,
+                        fallback: None,
+                    })
+                };
+                Some(MathNode::Row(vec![dot(), dot(), dot()]))
+            }
+            "dots" | "ldots" => Some(char_symbol('…')),
             "colon" => Some(MathNode::Symbol(MathSymbol {
                 ch: ':',
                 class: AtomClass::Punct,

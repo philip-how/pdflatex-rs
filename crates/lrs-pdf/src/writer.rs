@@ -655,6 +655,22 @@ fn type1_encoding_name(fonts: &FontBook, data: &FontData, code: u8) -> Option<St
     t1_name(code).map(str::to_string)
 }
 
+/// pdfTeX prefixes subset fonts with a six-letter tag; pymupdf truncates
+/// font names to 30 characters including the tag, so the tag must be present
+/// for long names to normalise identically.
+fn subset_tag_name(name: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in name.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let mut tag = String::with_capacity(6);
+    for i in 0..6 {
+        tag.push((b'A' + ((h >> (i * 5)) % 26) as u8) as char);
+    }
+    tag
+}
+
 fn write_type1_font(
     store: &mut ObjectStore,
     fonts: &FontBook,
@@ -753,9 +769,14 @@ fn write_type1_font(
         face_descent,
         face_cap,
     ));
+    let tagged_name = format!(
+        "{}+{}",
+        subset_tag_name(&info.afm.font_name),
+        info.afm.font_name
+    );
     let descriptor = format!(
         "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile {} 0 R >>",
-        info.afm.font_name,
+        tagged_name,
         fmt(info.afm.bbox[0]),
         fmt(info.afm.bbox[1]),
         fmt(info.afm.bbox[2]),
@@ -771,7 +792,7 @@ fn write_type1_font(
     let to_unicode_id = store.add(stream_object("", tounicode.as_bytes(), options.compress));
     let font = format!(
         "<< /Type /Font /Subtype /Type1 /BaseFont /{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding << /Type /Encoding /Differences {} >> /FontDescriptor {} 0 R /ToUnicode {} 0 R >>",
-        info.afm.font_name, min_code, max_code, widths, differences, descriptor_id, to_unicode_id
+        tagged_name, min_code, max_code, widths, differences, descriptor_id, to_unicode_id
     );
     let id = store.add(font.into_bytes());
     (id, format!("F{}", font_id.0 + 1))
@@ -1538,23 +1559,44 @@ fn page_content(
                     height,
                     color,
                 } => {
-                    close_text(text, content);
-                    close_text(text, content);
-                    close_text(text, content);
                     flush(group.take(), text, links, fonts, resources, type1_fonts);
+                    close_text(text, content);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
-                    content.push_str(&format!(
-                        "{} {} {} rg {} {} {} {} re f\n",
-                        fmt(r),
-                        fmt(g),
-                        fmt(b),
-                        fmt(to_bp(*x)),
-                        fmt(to_bp(*y)),
-                        fmt(to_bp(*width)),
-                        fmt(to_bp(*height))
-                    ));
+                    // pdfTeX draws rules whose narrow dimension is at most
+                    // one point as a stroked centre line; thicker rules are
+                    // filled rectangles.
+                    let thin = width.min(*height);
+                    if thin <= 1.0 && *width > 0.0 && *height > 0.0 {
+                        let (x1, y1, x2, y2) = if *width >= *height {
+                            (*x, *y + *height / 2.0, *x + *width, *y + *height / 2.0)
+                        } else {
+                            (*x + *width / 2.0, *y, *x + *width / 2.0, *y + *height)
+                        };
+                        content.push_str(&format!(
+                            "q {} {} {} RG {} w 0 J [] 0 d {} {} m {} {} l S Q\n",
+                            fmt(r),
+                            fmt(g),
+                            fmt(b),
+                            fmt_trunc3(to_bp(thin)),
+                            fmt_trunc3(to_bp(x1)),
+                            fmt_trunc3(to_bp(y1)),
+                            fmt_trunc3(to_bp(x2)),
+                            fmt_trunc3(to_bp(y2))
+                        ));
+                    } else {
+                        content.push_str(&format!(
+                            "{} {} {} rg {} {} {} {} re f\n",
+                            fmt(r),
+                            fmt(g),
+                            fmt(b),
+                            fmt_trunc3(to_bp(*x)),
+                            fmt_trunc3(to_bp(*y)),
+                            fmt_trunc3(to_bp(*width)),
+                            fmt_trunc3(to_bp(*height))
+                        ));
+                    }
                 }
                 Item::Image {
                     image,
@@ -1611,10 +1653,8 @@ fn page_content(
                     thickness,
                     color,
                 } => {
-                    close_text(text, content);
-                    close_text(text, content);
-                    close_text(text, content);
                     flush(group.take(), text, links, fonts, resources, type1_fonts);
+                    close_text(text, content);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1638,10 +1678,8 @@ fn page_content(
                     color,
                     filled,
                 } => {
-                    close_text(text, content);
-                    close_text(text, content);
-                    close_text(text, content);
                     flush(group.take(), text, links, fonts, resources, type1_fonts);
+                    close_text(text, content);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1984,6 +2022,26 @@ fn fmt_media(v: f64) -> String {
 }
 
 /// pdfTeX prints text positions with three decimal places.
+fn fmt_trunc3(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".to_string();
+    }
+    let q = (v * 1000.0).trunc() as i64;
+    let sign = if q < 0 { "-" } else { "" };
+    let a = q.unsigned_abs();
+    let whole = a / 1000;
+    let frac = a % 1000;
+    if frac == 0 {
+        format!("{sign}{whole}")
+    } else {
+        let mut f = format!("{frac:03}");
+        while f.ends_with('0') {
+            f.pop();
+        }
+        format!("{sign}{whole}.{f}")
+    }
+}
+
 fn fmt_pos(v: f64) -> String {
     if !v.is_finite() {
         return "0".to_string();

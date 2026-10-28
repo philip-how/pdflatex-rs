@@ -562,8 +562,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::DisplayMath(d) => {
                     prev_para_depth = None;
+                    let after_display =
+                        block_index > 0 && matches!(blocks[block_index - 1], Block::DisplayMath(_));
+                    let (above, below) = if after_display {
+                        (1.0, 6.0)
+                    } else {
+                        (7.0, 10.0)
+                    };
                     out.push(VNode::Glue {
-                        height: 5.0,
+                        height: above,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -582,7 +589,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                     out.push(VNode::Penalty { value: 0 });
                     out.push(VNode::Glue {
-                        height: 5.0,
+                        height: below,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -1655,7 +1662,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         if rows.is_empty() {
             return HB::new();
         }
-        let gap = self.cfg.base_size;
+        let gap = if aligned {
+            let quad_sp = (self.cfg.base_size * 65536.0).round() as i64;
+            (quad_sp / 18 * 5) as f64 / 65536.0
+        } else {
+            self.cfg.base_size
+        };
         let (left_w, right_w) = if aligned {
             let left = rows
                 .iter()
@@ -1680,6 +1692,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .fold(0.0, f64::max)
         };
         let start = ((width - total) / 2.0).max(0.0);
+        if std::env::var("LRS_DEBUG_DISPLAY").is_ok() {
+            eprintln!(
+                "display env={} width={} aligned={} left_w={} right_w={} gap={} total={} start={} rows={}",
+                d.env,
+                width,
+                aligned,
+                left_w,
+                right_w,
+                gap,
+                total,
+                start,
+                rows.len()
+            );
+            for (ri, r) in rows.iter().enumerate() {
+                eprintln!(
+                    "  row {} cells={:?}",
+                    ri,
+                    r.cells
+                        .iter()
+                        .map(|c| (c.width, c.height, c.depth))
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
         let mut hb = HB::new();
         let mut baseline = 0.0;
         let mut first = true;
@@ -1693,7 +1729,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 height = row_height;
             } else {
                 baseline +=
-                    (prev_depth + row_height + self.cfg.lineskip).max(self.cfg.baselineskip);
+                    (prev_depth + row_height + self.cfg.lineskip + 3.0).max(self.cfg.baselineskip);
             }
             first = false;
             if aligned && row.cells.len() >= 2 {
