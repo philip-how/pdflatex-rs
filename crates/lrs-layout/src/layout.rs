@@ -426,6 +426,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         p.align
                     };
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
+                    if cfg.align == Align::Center {
+                        cfg.indent = 0.0;
+                    }
                     if let Some(sz) = uniform_text_size(&p.inlines) {
                         cfg.base_size = sz;
                         cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or_else(|| {
