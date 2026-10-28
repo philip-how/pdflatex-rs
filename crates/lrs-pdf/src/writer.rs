@@ -197,7 +197,7 @@ pub fn write_pdf_cached(
         let mut annot_ids = Vec::new();
         for (url, rect) in annotations {
             let annot = format!(
-                "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 0] /A << /S /URI /URI {} >> >>",
+                "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 1] /A << /S /URI /URI {} >> >>",
                 fmt(rect[0]),
                 fmt(rect[1]),
                 fmt(rect[2]),
@@ -285,9 +285,29 @@ pub fn write_pdf_cached(
     };
     let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
     if let Some(outline_id) = outlines {
+        let first_heading = layout
+            .headings
+            .iter()
+            .find(|h| h.page > 0 && h.page as usize <= page_ids.len() && !h.number.is_empty())
+            .map(|h| {
+                (
+                    page_ids[h.page as usize - 1],
+                    to_bp(h.x),
+                    to_bp(h.y),
+                )
+            });
         catalog.push_str(&format!(
             " /Outlines {outline_id} 0 R /PageMode /UseOutlines"
         ));
+        if !page_ids.is_empty() {
+            catalog.push_str(&format!(
+                " /OpenAction << /S /GoTo /D [{} 0 R /Fit] >>",
+                page_ids[0]
+            ));
+        }
+        if let Some(names_id) = write_destinations(&mut store, layout, &page_ids, first_heading) {
+            catalog.push_str(&format!(" /Names {names_id} 0 R"));
+        }
     }
     catalog.push_str(" >>");
     let catalog_id = store.add(catalog.into_bytes());
@@ -412,6 +432,10 @@ fn page_hash(page: &Page) -> u64 {
                     };
                     page_hash(&sub).hash(&mut h);
                 }
+            }
+            Item::LinkBox { url, .. } => {
+                7u8.hash(&mut h);
+                url.hash(&mut h);
             }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);
@@ -728,31 +752,38 @@ fn write_type1_font(
         h.finish()
     };
     let key = (font_id, code_hash);
-    let (file_stream, widths, differences, tounicode) =
-        if let Some(c) = cache.type1_fonts.get(&key).cloned() {
-            (c.file_stream, c.widths, c.differences, c.tounicode)
+    let (file_stream, widths, differences, tounicode) = if let Some(c) =
+        cache.type1_fonts.get(&key).cloned()
+    {
+        (c.file_stream, c.widths, c.differences, c.tounicode)
+    } else {
+        let (program, len1, len2, len3) = info.subset(&names);
+        let file_stream = stream_object(
+            &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
+            &program,
+            options.compress,
+        );
+        let tounicode = if info.afm.font_name == "LINE10" || info.afm.font_name == "LCIRCLE10" {
+            // pdfTeX gives builtin-encoded picture fonts only the space
+            // mapping; undefined control codes extract as U+FFFD.
+            "%%!PS-Adobe-3.0 Resource-CMap\n%%DocumentNeededResources: ProcSet (CIDInit)\n%%IncludeResource: ProcSet (CIDInit)\n%%BeginResource: CMap (TeX-builtin-0)\n%%Title: (TeX-builtin-0 TeX builtin 0)\n%%Version: 1.000\n%%EndComments\n/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo\n<< /Registry (TeX)\n/Ordering (builtin)\n/Supplement 0\n>> def\n/CMapName /TeX-builtin-0 def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n0 beginbfrange\nendbfrange\n1 beginbfchar\n<A0> <0020>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n%%EndResource\n%%EOF\n".to_string()
         } else {
-            let (program, len1, len2, len3) = info.subset(&names);
-            let file_stream = stream_object(
-                &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
-                &program,
-                options.compress,
-            );
-            let tounicode = to_unicode_simple(fonts, font_id, &codes);
-            if cache.type1_fonts.len() > 256 {
-                cache.type1_fonts.clear();
-            }
-            cache.type1_fonts.insert(
-                key,
-                CachedType1 {
-                    file_stream: file_stream.clone(),
-                    widths: widths.clone(),
-                    differences: differences.clone(),
-                    tounicode: tounicode.clone(),
-                },
-            );
-            (file_stream, widths, differences, tounicode)
+            to_unicode_simple(fonts, font_id, &codes)
         };
+        if cache.type1_fonts.len() > 256 {
+            cache.type1_fonts.clear();
+        }
+        cache.type1_fonts.insert(
+            key,
+            CachedType1 {
+                file_stream: file_stream.clone(),
+                widths: widths.clone(),
+                differences: differences.clone(),
+                tounicode: tounicode.clone(),
+            },
+        );
+        (file_stream, widths, differences, tounicode)
+    };
     let font_file_id = store.add(file_stream);
     let face = tex_face_metrics(&data.name);
     let (face_ascent, face_descent, face_cap, stem_v) = match face {
@@ -1349,6 +1380,14 @@ fn page_content(
     fn move_text(text: &mut TextStream, x_pt: f64, y_pt: f64) -> (i64, i64) {
         let x_sp = (x_pt * 65536.0).round() as i64;
         let y_sp = (y_pt * 65536.0).round() as i64;
+        if std::env::var("LRS_ABS_TM2").is_ok() {
+            let (qx, ox) = divide_scaled(x_sp, 6_578_176, 5);
+            let (qy, oy) = divide_scaled(y_sp, 6_578_176, 5);
+            text.buf
+                .push_str(&format!("1 0 0 1 {} {} Tm\n", fmt_milli(qx), fmt_milli(qy)));
+            text.origin_sp = Some((ox, oy));
+            return (ox, oy);
+        }
         let (qx, qy, nx, ny) = if let Some((px, py)) = text.origin_sp {
             let (qx, ox) = divide_scaled(x_sp - px, 6_578_176, 5);
             let (qy, oy) = divide_scaled(y_sp - py, 6_578_176, 5);
@@ -1358,6 +1397,12 @@ fn page_content(
             let (qy, oy) = divide_scaled(y_sp, 6_578_176, 5);
             (qx, qy, ox, oy)
         };
+        if std::env::var("LRS_DEBUG_TD").is_ok() && (qx.abs() + qy.abs()) > 1000 {
+            eprintln!(
+                "Td x={} y={} delta=({}, {}) prev={:?}",
+                x_pt, y_pt, qx, qy, text.origin_sp
+            );
+        }
         if text.origin_sp.is_none() || qx != 0 || qy != 0 {
             text.buf
                 .push_str(&format!("{} {} Td\n", fmt_milli(qx), fmt_milli(qy)));
@@ -1402,17 +1447,7 @@ fn page_content(
             .iter()
             .map(|(x, gid)| *x + advance(*gid))
             .fold(f64::NEG_INFINITY, f64::max);
-        if let Some(url) = &group.link {
-            links.push((
-                url.clone(),
-                [
-                    to_bp(min_x),
-                    to_bp(group.y - group.size * 0.3),
-                    to_bp(max_x),
-                    to_bp(group.y + group.size * 0.85),
-                ],
-            ));
-        }
+        let _ = (&group.link, min_x, max_x);
         if !text.open {
             text.buf.push_str("BT\n");
             text.open = true;
@@ -1454,6 +1489,11 @@ fn page_content(
             let mut delta_sp = 0i64;
             for (target, gid) in &group.glyphs {
                 if let Some(code) = data.t1_codes.borrow().get(gid).copied() {
+                    // pdfTeX writes interword spaces as TJ adjustments, never
+                    // as glyphs; the gap to the next glyph absorbs the width.
+                    if code == 32 {
+                        continue;
+                    }
                     let cur_sp = (*target * 65536.0).round() as i64;
                     let d = cur_sp - (start_sp + delta_sp);
                     let (s, s_out) = divide_scaled(d, pdf_font_size, 3);
@@ -1659,16 +1699,15 @@ fn page_content(
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
                     content.push_str(&format!(
-                        "1 J 1 j {} {} {} RG {} w {} {} m {} {} l S
-",
+                        "1 J 1 j {} {} {} RG {} w {} {} m {} {} l S\n",
                         fmt(r),
                         fmt(g),
                         fmt(b),
-                        fmt(to_bp(*thickness)),
-                        fmt(to_bp(*x1)),
-                        fmt(to_bp(*y1)),
-                        fmt(to_bp(*x2)),
-                        fmt(to_bp(*y2))
+                        fmt_trunc3(to_bp(*thickness)),
+                        fmt_trunc3(to_bp(*x1)),
+                        fmt_trunc3(to_bp(*y1)),
+                        fmt_trunc3(to_bp(*x2)),
+                        fmt_trunc3(to_bp(*y2))
                     ));
                 }
                 Item::Circle {
@@ -1717,8 +1756,8 @@ fn page_content(
                     angle,
                     items: inner,
                 } => {
-                    close_text(text, content);
                     flush(group.take(), text, links, fonts, resources, type1_fonts);
+                    close_text(text, content);
                     let theta = angle.to_radians();
                     let (sin, cos) = theta.sin_cos();
                     let px = to_bp(*x);
@@ -1747,6 +1786,22 @@ fn page_content(
                         type1_fonts,
                     );
                     content.push_str("Q Q Q\n");
+                }
+                Item::LinkBox {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    url,
+                } => {
+                    let m = to_bp(1.0);
+                    let rect = [
+                        fmt_trunc3(to_bp(*x1) - m).parse::<f64>().unwrap_or(0.0),
+                        fmt_trunc3(to_bp(*y1) - m).parse::<f64>().unwrap_or(0.0),
+                        fmt_trunc3(to_bp(*x2) + m).parse::<f64>().unwrap_or(0.0),
+                        fmt_trunc3(to_bp(*y2) + m).parse::<f64>().unwrap_or(0.0),
+                    ];
+                    links.push((url.clone(), rect));
                 }
                 Item::Anchor { .. } => {}
             }
@@ -1778,6 +1833,107 @@ fn page_content(
     (content.into_bytes(), links)
 }
 
+fn hyperref_name(level: u8, number: &str) -> Option<String> {
+    let kind = match level {
+        0 => "part",
+        1 => "chapter",
+        2 => "section",
+        3 => "subsection",
+        4 => "subsubsection",
+        5 => "paragraph",
+        _ => "subparagraph",
+    };
+    if number.is_empty() {
+        None
+    } else {
+        Some(format!("{kind}.{number}"))
+    }
+}
+
+fn write_destinations(
+    store: &mut ObjectStore,
+    layout: &LayoutResult,
+    page_ids: &[u32],
+    first_heading: Option<(u32, f64, f64)>,
+) -> Option<u32> {
+    if page_ids.is_empty() || layout.headings.iter().all(|h| h.page == 0 || h.number.is_empty()) {
+        return None;
+    }
+    let mut entries: Vec<(String, String)> = Vec::new();
+    let first_page = page_ids[0];
+    let first = first_heading.unwrap_or((
+        first_page,
+        to_bp(first_x_hint(layout)),
+        to_bp(layout.media_height - 87.27),
+    ));
+    let (doc_page, doc_x, doc_y) = first;
+    entries.push((
+        "Doc-Start".to_string(),
+        format!(
+            "<< /D [{} 0 R /XYZ {} {} null] >>",
+            doc_page,
+            fmt_trunc3(doc_x),
+            fmt_trunc3(doc_y)
+        ),
+    ));
+    let page_x = to_bp(first_x_hint(layout)) - 1.0;
+    let page_y = to_bp(layout.media_height - (72.27 + 16.0) + 1.00375);
+    for (i, page_id) in page_ids.iter().enumerate() {
+        entries.push((
+            format!("page.{}", i + 1),
+            format!(
+                "<< /D [{} 0 R /XYZ {} {} null] >>",
+                page_id,
+                fmt_trunc3(page_x),
+                fmt_trunc3(page_y)
+            ),
+        ));
+    }
+    for h in &layout.headings {
+        if h.page == 0 || h.number.is_empty() {
+            continue;
+        }
+        let Some(name) = hyperref_name(h.level, &h.number) else {
+            continue;
+        };
+        let page_id = page_ids[h.page as usize - 1];
+        entries.push((
+            name,
+            format!(
+                "<< /D [{} 0 R /XYZ {} {} null] >>",
+                page_id,
+                fmt_trunc3(to_bp(h.x)),
+                fmt_trunc3(to_bp(h.y))
+            ),
+        ));
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.dedup_by(|a, b| a.0 == b.0);
+    let limits = format!(
+        "[ ({}) ({}) ]",
+        pdf_escape(&entries.first()?.0),
+        pdf_escape(&entries.last()?.0)
+    );
+    let mut names = String::new();
+    for (name, dest) in &entries {
+        names.push_str(&format!(" ({}) {}\n", pdf_escape(name), dest));
+    }
+    let tree = format!(
+        "<< /Dests << /Limits {} /Names [{}] >> >>",
+        limits, names
+    );
+    Some(store.add(tree.into_bytes()))
+}
+
+fn first_x_hint(layout: &LayoutResult) -> f64 {
+    layout
+        .headings
+        .iter()
+        .find(|h| h.page > 0 && h.number.len() > 0)
+        .map(|h| h.x)
+        .unwrap_or(72.27)
+}
+
 fn write_outlines(
     store: &mut ObjectStore,
     layout: &LayoutResult,
@@ -1795,20 +1951,27 @@ fn write_outlines(
     let root_id = store.add(Vec::new());
     let mut ids = Vec::new();
     for h in &items {
-        let page_id = page_ids[h.page as usize - 1];
         let title = plain_text(&h.title);
         let title = if h.number.is_empty() || !options.bookmarks_numbered {
             title
         } else {
             format!("{} {}", h.number, title)
         };
-        let dest_y = to_bp(layout.media_height - 72.0);
+        let action = match hyperref_name(h.level, &h.number) {
+            Some(name) => format!(
+                "/A << /S /GoTo /D ({}) >>",
+                pdf_escape(&name)
+            ),
+            None => format!(
+                "/Dest [{} 0 R /XYZ {} {} null]",
+                page_ids[h.page as usize - 1],
+                fmt_trunc3(to_bp(h.x)),
+                fmt_trunc3(to_bp(h.y))
+            ),
+        };
         let obj = format!(
-            "<< /Title {} /Parent {} 0 R /Dest [{} 0 R /XYZ 0 {} null] >>",
-            pdf_string(&title),
-            root_id,
-            page_id,
-            fmt(dest_y)
+            "<< /Title {} /Parent {root_id} 0 R {action} >>",
+            pdf_utf16_string(&title)
         );
         ids.push(store.add(obj.into_bytes()));
     }
@@ -1841,18 +2004,11 @@ fn plain_text(inlines: &[lrs_tex::Inline]) -> String {
 
 fn write_info(meta: &PdfMetadata) -> String {
     let mut out = String::from("<<");
-    if !meta.title.is_empty() {
-        out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
-    }
-    if !meta.author.is_empty() {
-        out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
-    }
-    if !meta.subject.is_empty() {
-        out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
-    }
-    if !meta.keywords.is_empty() {
-        out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
-    }
+    // pdfTeX writes these keys even when empty.
+    out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
+    out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
+    out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
+    out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
     out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1) /Trapped /False");
     let date = pdf_date();
     out.push_str(&format!(" /CreationDate ({date}) /ModDate ({date})"));
@@ -2026,19 +2182,14 @@ fn fmt_trunc3(v: f64) -> String {
     if !v.is_finite() {
         return "0".to_string();
     }
-    let q = (v * 1000.0).trunc() as i64;
-    let sign = if q < 0 { "-" } else { "" };
-    let a = q.unsigned_abs();
-    let whole = a / 1000;
-    let frac = a % 1000;
-    if frac == 0 {
-        format!("{sign}{whole}")
+    // pdfTeX prints rule coordinates with printf("%.3f"): rounded, not
+    // truncated.  Trimming keeps the stream compact.
+    let s = format!("{v:.3}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-0" {
+        "0".to_string()
     } else {
-        let mut f = format!("{frac:03}");
-        while f.ends_with('0') {
-            f.pop();
-        }
-        format!("{sign}{whole}.{f}")
+        s.to_string()
     }
 }
 
@@ -2066,6 +2217,21 @@ fn fmt(v: f64) -> String {
     } else {
         s.to_string()
     }
+}
+
+fn pdf_escape(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('(', "\\(")
+        .replace(')', "\\)")
+}
+
+fn pdf_utf16_string(s: &str) -> String {
+    let mut out = String::from("<FEFF");
+    for unit in s.encode_utf16() {
+        out.push_str(&format!("{unit:04X}"));
+    }
+    out.push('>');
+    out
 }
 
 fn pdf_string(s: &str) -> String {

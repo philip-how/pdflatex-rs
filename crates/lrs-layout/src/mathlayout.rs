@@ -115,6 +115,17 @@ impl<'a> MathLayouter<'a> {
         units * self.fonts.font(self.math_font).scale(self.size)
     }
 
+    /// TeX `half(x)`: truncating integer division in scaled points.
+    fn half(v: Pt) -> Pt {
+        let sp = (v * 65536.0).round() as i64;
+        (sp / 2) as f64 / 65536.0
+    }
+
+    /// A TeX dimension rounded to whole scaled points.
+    fn sp_round(v: Pt) -> Pt {
+        (v * 65536.0).round() / 65536.0
+    }
+
     fn style_size(&self, style: MathStyle) -> Pt {
         // TeX selects dedicated script fonts: 7pt in a 10pt document and
         // 8/6pt in 11pt and 12pt documents.  A fixed 0.7 ratio gets 12pt
@@ -290,7 +301,8 @@ impl<'a> MathLayouter<'a> {
                     _ => 0.0,
                 };
                 if mu != 0.0 {
-                    let quad_sp = (self.size * 65536.0).round() as i64;
+                    let quad = self.fonts.mathsy_param(self.size, 6);
+                    let quad_sp = (quad * 65536.0).round() as i64;
                     let mu_sp = quad_sp / 18;
                     result.width += (mu_sp * mu as i64) as f64 / 65536.0;
                 }
@@ -720,7 +732,7 @@ impl<'a> MathLayouter<'a> {
         let axis = self.axis(self.size);
         let h = atom.hb.height;
         let d = atom.hb.depth;
-        let dy = axis - (h - d) / 2.0;
+        let dy = axis - Self::half(h - d);
         atom.hb.shift(0.0, dy);
         atom.hb.height = h + dy;
         atom.hb.depth = d - dy;
@@ -878,7 +890,7 @@ impl<'a> MathLayouter<'a> {
             } else {
                 theta
             };
-            let delta = theta / 2.0;
+            let delta = Self::half(theta);
             let delta1 = clr - ((shift_up - x.depth) - (axis + delta));
             let delta2 = clr - ((axis - delta) - (z.height - shift_down));
             if delta1 > 0.0 {
@@ -894,22 +906,22 @@ impl<'a> MathLayouter<'a> {
             } else {
                 3.0 * rule
             };
-            let delta = (clr - ((shift_up - x.depth) - (z.height - shift_down))) / 2.0;
+            let delta = Self::half(clr - ((shift_up - x.depth) - (z.height - shift_down)));
             if delta > 0.0 {
                 shift_up += delta;
                 shift_down += delta;
             }
         }
-        let null = 1.2;
+        let null = 78643.0 / 65536.0;
         let mut hb = HB::new();
         hb.width = null + width + null;
         hb.height = shift_up + x.height;
         hb.depth = z.depth + shift_down;
         let mut xi = x.items;
-        crate::display::shift_items(&mut xi, null + (width - x.width) / 2.0, shift_up);
+        crate::display::shift_items(&mut xi, null + Self::half(width - x.width), shift_up);
         hb.items.extend(xi);
         if bar {
-            let delta = theta / 2.0;
+            let delta = Self::half(theta);
             hb.items.push(Item::Rule {
                 x: null,
                 y: axis - delta,
@@ -919,7 +931,7 @@ impl<'a> MathLayouter<'a> {
             });
         }
         let mut zi = z.items;
-        crate::display::shift_items(&mut zi, null + (width - z.width) / 2.0, -shift_down);
+        crate::display::shift_items(&mut zi, null + Self::half(width - z.width), -shift_down);
         hb.items.extend(zi);
         self.style = old_style;
         self.size = old_size;
@@ -948,7 +960,7 @@ impl<'a> MathLayouter<'a> {
         let delim = self.var_delimiter((sf, sc), (lf, lc), target);
         let delta = delim.raw_depth - (cb.height + cb.depth + clr);
         if delta > 0.0 {
-            clr += delta / 2.0;
+            clr += Self::half(delta);
         }
         let up = cb.height + clr;
         let mut items = delim.items;
@@ -1194,12 +1206,12 @@ impl<'a> MathLayouter<'a> {
         let l_empty = matches!(left, Delimiter::Empty);
         let r_empty = matches!(right, Delimiter::Empty);
         let lw = if l_empty {
-            1.2
+            78643.0 / 65536.0
         } else {
             l.as_ref().map(|b| b.width).unwrap_or(0.0)
         };
         let rw = if r_empty {
-            1.2
+            78643.0 / 65536.0
         } else {
             r.as_ref().map(|b| b.width).unwrap_or(0.0)
         };
@@ -1522,7 +1534,7 @@ impl<'a> MathLayouter<'a> {
             });
         let xheight = self.mathsy_at(self.size, 5);
         let delta = body_h.min(xheight);
-        let accent_x = (select_w - accent.width) / 2.0 + skew;
+        let accent_x = Self::half(select_w - accent.width) + skew;
         let accent_y = accent.depth - delta + body_h;
         let mut items: Vec<Item> = Vec::new();
         let mut accent_items = vec![Item::GlyphRun {
@@ -1607,7 +1619,7 @@ impl<'a> MathLayouter<'a> {
         let (w_tip, h_tip, d_tip, _) = tip(124);
         let natural = 4.0 * w_tip;
         let width = cb.width.max(natural);
-        let rule_w = (width - natural) / 2.0;
+        let rule_w = Self::half(width - natural);
         let mut brace_items: Vec<Item> = Vec::new();
         let mut glyphs: Vec<(u8, f64)> = Vec::new();
         let mut rules: Vec<f64> = Vec::new();
@@ -1786,7 +1798,7 @@ impl<'a> MathLayouter<'a> {
         let axis = self.scaled(250.0);
         let top = hb.height;
         let bottom = hb.depth;
-        let shift = axis - (top - bottom) / 2.0;
+        let shift = axis - Self::half(top - bottom);
         hb.shift(0.0, shift);
         hb.height = top + shift;
         hb.depth = bottom - shift;
@@ -1840,7 +1852,7 @@ impl<'a> MathLayouter<'a> {
                 out.depth = out.depth.max(b.depth);
                 out.width = (out.width + gap).max(0.0) + b.width;
             } else if matches!(right, Delimiter::Empty) {
-                out.width += 1.2;
+                out.width += 78643.0 / 65536.0;
                 out.height = out.height.max(2.5);
                 out.depth = out.depth.max(-2.5);
             }
@@ -1891,7 +1903,8 @@ impl<'a> MathLayouter<'a> {
 
     fn space_width(&self, space: MathSpace) -> Pt {
         let em = self.size;
-        let quad_sp = (em * 65536.0).round() as i64;
+        let quad = self.fonts.mathsy_param(em, 6);
+        let quad_sp = (quad * 65536.0).round() as i64;
         let mu_sp = quad_sp / 18;
         let mu = |n: i64| (mu_sp * n) as f64 / 65536.0;
         match space {

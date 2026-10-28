@@ -1,5 +1,5 @@
 use crate::display::{HB, Item, PositionedGlyph};
-use crate::font::{FontBook, TextKey};
+use crate::font::{FontBook, FontId, TextKey};
 use crate::geom::Pt;
 use crate::hyphen::Hyphenator;
 use crate::image::ImageStore;
@@ -122,6 +122,7 @@ impl<'a> ParagraphLayouter<'a> {
         let nodes = self.build_nodes(inlines, cfg);
         let mut lines = self.break_lines(&nodes, cfg);
         self.stack_lines(&mut lines, cfg);
+        self.append_link_boxes(&mut lines, cfg);
         let height = lines.first().map(|l| l.height).unwrap_or(0.0);
         let depth = lines
             .last()
@@ -395,8 +396,12 @@ impl<'a> ParagraphLayouter<'a> {
                     style.size = (cfg.base_size * 0.7 * 100.0).round() as u16;
                     let text = format!("{}", footnote_number(*idx, inlines));
                     let mut hb = self.shape_piece(text.as_str(), style);
-                    hb.shift(0.0, cfg.base_size * 0.35);
-                    hb.height += cfg.base_size * 0.35;
+                    let raise = cfg.base_size * 0.3629;
+                    hb.shift(0.0, raise);
+                    hb.height += raise;
+                    // LaTeX's \\textsuperscript adds \\scriptspace after
+                    // the mark; the following glue starts after it.
+                    hb.width += 0.5;
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: vec![*idx],
@@ -969,63 +974,266 @@ impl<'a> ParagraphLayouter<'a> {
         hb.height = h;
         hb.depth = 0.0;
         for it in items {
-            match it {
-                lrs_tex::PictureItem::Line {
-                    x1,
-                    y1,
-                    x2,
-                    y2,
-                    thickness,
-                    color,
-                } => {
-                    hb.items.push(Item::Line {
-                        x1: *x1 as f64 / 10.0,
-                        y1: *y1 as f64 / 10.0,
-                        x2: *x2 as f64 / 10.0,
-                        y2: *y2 as f64 / 10.0,
-                        thickness: (*thickness as f64 / 10.0).max(0.4),
-                        color: *color,
-                    });
-                }
-                lrs_tex::PictureItem::Circle {
-                    x,
-                    y,
-                    diameter,
-                    color,
-                } => {
-                    hb.items.push(Item::Circle {
-                        x: *x as f64 / 10.0,
-                        y: *y as f64 / 10.0,
-                        diameter: *diameter as f64 / 10.0,
-                        color: *color,
-                        filled: false,
-                    });
-                }
-                lrs_tex::PictureItem::Fill {
-                    x,
-                    y,
-                    width,
-                    height,
-                    color,
-                } => {
-                    hb.items.push(Item::Rule {
-                        x: *x as f64 / 10.0,
-                        y: *y as f64 / 10.0,
-                        width: *width as f64 / 10.0,
-                        height: *height as f64 / 10.0,
-                        color: *color,
-                    });
-                }
-                lrs_tex::PictureItem::Text { x, y, inlines } => {
-                    let mut sub = self.inline_hbox(inlines, size);
-                    let dx = *x as f64 / 10.0 - sub.width / 2.0;
-                    let dy = *y as f64 / 10.0 - (sub.height - sub.depth) / 2.0;
-                    sub.shift(dx, dy);
-                    hb.items.extend(sub.items);
-                }
-            }
+            self.picture_item(&mut hb, it, size);
         }
         hb
+    }
+
+    fn picture_item(&self, hb: &mut HB, item: &lrs_tex::PictureItem, size: Pt) {
+        match item {
+            lrs_tex::PictureItem::Line {
+                x1,
+                y1,
+                dir_x,
+                dir_y,
+                length,
+                vector,
+                color,
+                ..
+            } => {
+                let x = *x1 as f64 / 10.0;
+                let y = *y1 as f64 / 10.0;
+                let len = *length as f64 / 10.0;
+                let font = self.fonts.line10_face();
+                let whole = self.fonts.font_param(font, 10.0, 8);
+                if *dir_y == 0 {
+                    let sign = if *dir_x < 0 { -1.0 } else { 1.0 };
+                    hb.items.push(Item::Line {
+                        x1: x,
+                        y1: y,
+                        x2: x + sign * len,
+                        y2: y,
+                        thickness: whole,
+                        color: *color,
+                    });
+                } else if *dir_x == 0 {
+                    let sign = if *dir_y < 0 { -1.0 } else { 1.0 };
+                    hb.items.push(Item::Line {
+                        x1: x,
+                        y1: y,
+                        x2: x,
+                        y2: y + sign * len,
+                        thickness: whole,
+                        color: *color,
+                    });
+                } else {
+                    self.picture_sline(hb, x, y, *dir_x, *dir_y, len, *vector, *color);
+                }
+            }
+            lrs_tex::PictureItem::Circle {
+                x,
+                y,
+                diameter,
+                color,
+            } => self.picture_circle(
+                hb,
+                *x as f64 / 10.0,
+                *y as f64 / 10.0,
+                *diameter as f64 / 10.0,
+                *color,
+            ),
+            lrs_tex::PictureItem::Fill {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } => {
+                hb.items.push(Item::Rule {
+                    x: *x as f64 / 10.0,
+                    y: *y as f64 / 10.0,
+                    width: *width as f64 / 10.0,
+                    height: *height as f64 / 10.0,
+                    color: *color,
+                });
+            }
+            lrs_tex::PictureItem::Text {
+                x,
+                y,
+                width,
+                height,
+                inlines,
+            } => {
+                let mut sub = self.inline_hbox(inlines, size);
+                let bx = *x as f64 / 10.0;
+                let by = *y as f64 / 10.0;
+                if *width > 0 || *height > 0 {
+                    let bw = *width as f64 / 10.0;
+                    let bh = *height as f64 / 10.0;
+                    let dx = bx + (bw - sub.width) / 2.0;
+                    let dy = by + (bh - (sub.height + sub.depth)) / 2.0 + sub.depth;
+                    sub.shift(dx, dy);
+                } else {
+                    sub.shift(bx, by);
+                }
+                hb.items.extend(sub.items);
+            }
+        }
+    }
+
+    fn picture_glyph(&self, hb: &mut HB, font: FontId, code: u8, size: Pt, x: Pt, y: Pt) {
+        let Some(slot) = self.fonts.type1_slot(font, size, code, None) else {
+            return;
+        };
+        hb.height = hb.height.max(y + slot.height);
+        hb.depth = hb.depth.max(-y + slot.depth);
+        hb.items.push(Item::GlyphRun {
+            font,
+            size,
+            x,
+            y,
+            glyphs: vec![PositionedGlyph {
+                gid: slot.key,
+                x: 0.0,
+                y: 0.0,
+                advance: slot.width,
+            }],
+            color: 0,
+            link: None,
+        });
+    }
+
+    /// LaTeX's \@getlinechar: LINE10's bank of slope glyphs.
+    fn line_char(x: i32, y: i32) -> u8 {
+        let mut n = x * 8 - 9;
+        if y > 0 {
+            n += y;
+        } else {
+            n += -y + 64;
+        }
+        n.rem_euclid(256) as u8
+    }
+
+    /// LaTeX's \@getrarrow.
+    fn right_arrow(x: i32, y: i32) -> u8 {
+        let b = y.abs();
+        let n = match b {
+            0 => 45,
+            1 => {
+                if x < 3 {
+                    x * 24 - 6
+                } else if x == 3 {
+                    49
+                } else {
+                    58
+                }
+            }
+            2 => {
+                if x < 3 {
+                    x * 24 - 3
+                } else {
+                    51
+                }
+            }
+            3 => x * 16 - 2,
+            _ => x * 16 + 7,
+        };
+        let n = if y < 0 { n + 64 } else { n };
+        n.rem_euclid(256) as u8
+    }
+
+    fn picture_sline(
+        &self,
+        hb: &mut HB,
+        x: Pt,
+        y: Pt,
+        dir_x: i32,
+        dir_y: i32,
+        len: Pt,
+        vector: bool,
+        _color: u32,
+    ) {
+        let font = self.fonts.line10_face();
+        let mut xarg = dir_x;
+        let mut yyarg = dir_y;
+        let neg = xarg < 0;
+        if neg {
+            xarg = -xarg;
+            yyarg = -yyarg;
+        }
+        if xarg > 6 || yyarg.abs() > 6 || len <= 0.0 {
+            return;
+        }
+        let code = Self::line_char(xarg, yyarg);
+        let Some(slot) = self.fonts.type1_slot(font, 10.0, code, None) else {
+            return;
+        };
+        let sp = |v: f64| (v * 65536.0).round() as i64;
+        let to_pt = |v: i64| v as f64 / 65536.0;
+        let wd_sp = sp(slot.width);
+        let ht_sp = sp(slot.height);
+        let len_sp = sp(len);
+        if wd_sp <= 0 {
+            return;
+        }
+        let sign = if yyarg > 0 { 1.0 } else { -1.0 };
+        let dir_x_sign = if neg { -1.0 } else { 1.0 };
+        let place = |hb: &mut HB, xpos: i64, ypos: i64, code: u8| {
+            self.picture_glyph(
+                hb,
+                font,
+                code,
+                10.0,
+                x + dir_x_sign * to_pt(xpos),
+                y + sign * to_pt(ypos),
+            );
+        };
+        let mut clnwd = wd_sp;
+        let mut clnht = 0i64;
+        while clnwd < len_sp {
+            place(hb, clnwd - wd_sp, clnht, code);
+            clnht += ht_sp;
+            clnwd += wd_sp;
+        }
+        clnht -= ht_sp;
+        clnwd -= wd_sp;
+        let tempdima = len_sp - clnwd;
+        let tempdimb = tempdima - wd_sp;
+        let final_x = clnwd + tempdimb;
+        let tempcnta = tempdima * 1000 / wd_sp;
+        clnht += ht_sp * tempcnta / 1000;
+        place(hb, final_x, clnht, code);
+        if vector {
+            let arrow = Self::right_arrow(xarg, yyarg);
+            place(hb, final_x, clnht, arrow);
+        }
+    }
+
+    fn picture_circle(&self, hb: &mut HB, x: Pt, y: Pt, d: Pt, _color: u32) {
+        let font = self.fonts.lcircle10_face();
+        if d > 15.5 {
+            let mut n = ((d + 2.0) / 4.0).floor() as i32;
+            if n > 10 {
+                n = 10;
+            }
+            if n > 0 {
+                n -= 1;
+            }
+            let base = (4 * n).rem_euclid(256) as u8;
+            let Some(slot) = self.fonts.type1_slot(font, 10.0, base, None) else {
+                return;
+            };
+            let wd = slot.width;
+            let ovro = slot.height;
+            for (code, dx, dy) in [
+                (base.wrapping_add(2), -ovro, -ovro),
+                (base.wrapping_add(1), -ovro + wd, -ovro),
+                (base.wrapping_add(3), -ovro, -ovro + wd),
+                (base, -ovro + wd, -ovro + wd),
+            ] {
+                self.picture_glyph(hb, font, code, 10.0, x + dx, y + dy);
+            }
+        } else {
+            let mut n = ((d + 0.5) / 1.0).floor() as i32;
+            if n > 15 {
+                n = 15;
+            }
+            if n > 0 {
+                n -= 1;
+            }
+            let code = (n + 96).rem_euclid(256) as u8;
+            self.picture_glyph(hb, font, code, 10.0, x, y);
+        }
     }
 
     fn rotated_hb(&self, angle: f64, inlines: &[Inline], size: Pt) -> HB {
@@ -1039,15 +1247,17 @@ impl<'a> ParagraphLayouter<'a> {
         // rotated height and depth; the contents keep their own origin.
         let cos = cos.abs();
         let sin = sin.abs();
+        let mut items = inner.items;
+        crate::display::shift_items(&mut items, h * sin, 0.0);
         HB::from_items(
             w * cos + h * sin,
             w * sin + h * cos,
             d * cos,
             vec![Item::Rotated {
-                x: 0.0,
+                x: h * sin,
                 y: 0.0,
                 angle,
-                items: inner.items,
+                items,
             }],
         )
     }
@@ -1061,9 +1271,10 @@ impl<'a> ParagraphLayouter<'a> {
     ) -> HB {
         let inner = self.inline_hbox(inlines, size);
         let pad = 3.0;
-        let width = inner.width + pad * 2.0;
-        let height = inner.height + pad;
-        let depth = inner.depth + pad;
+        let thickness = if frame { 26214.0 / 65536.0 } else { 0.0 };
+        let width = inner.width + 2.0 * (pad + thickness);
+        let height = inner.height + pad + thickness;
+        let depth = inner.depth + pad + thickness;
         let mut items = Vec::new();
         if let Some(color) = background {
             items.push(Item::Rule {
@@ -1075,12 +1286,15 @@ impl<'a> ParagraphLayouter<'a> {
             });
         }
         if frame {
-            let thickness = 0.4;
+            // TeX draws the frame in this order: top, left, right, bottom,
+            // with the sides spanning between the horizontal rule centres.
+            let side_y = -depth + thickness / 2.0;
+            let side_h = height + depth - thickness;
             for (x, y, w, h) in [
-                (0.0, -depth, width, thickness),
                 (0.0, height - thickness, width, thickness),
-                (0.0, -depth, thickness, height + depth),
-                (width - thickness, -depth, thickness, height + depth),
+                (0.0, side_y, thickness, side_h),
+                (width - thickness, side_y, thickness, side_h),
+                (0.0, -depth, width, thickness),
             ] {
                 items.push(Item::Rule {
                     x,
@@ -1092,7 +1306,7 @@ impl<'a> ParagraphLayouter<'a> {
             }
         }
         let mut content = inner;
-        content.shift(pad, 0.0);
+        content.shift(pad + thickness, 0.0);
         items.extend(content.items);
         HB::from_items(width, height, depth, items)
     }
@@ -1308,6 +1522,24 @@ impl<'a> ParagraphLayouter<'a> {
     }
 
     fn break_chunk(&self, nodes: &[Node], cfg: &ParagraphConfig, first_chunk: bool) -> Vec<Line> {
+        if std::env::var("LRS_DEBUG_NODES").is_ok() && (cfg.width - 345.0).abs() < 1.0 {
+            eprintln!("chunk first={first_chunk} n={}", nodes.len());
+            for (i, nd) in nodes.iter().enumerate() {
+                match nd {
+                    Node::Box(b) => eprintln!("  {i} box w={:.2}", b.hb.width),
+                    Node::Glue {
+                        width,
+                        stretch,
+                        shrink,
+                    } => {
+                        eprintln!("  {i} glue w={width:.2} s={stretch:.2} h={shrink:.2}")
+                    }
+                    Node::Penalty { value, .. } => eprintln!("  {i} pen {value}"),
+                    Node::ForcedBreak => eprintln!("  {i} break"),
+                    Node::Anchor(_) => {}
+                }
+            }
+        }
         #[derive(Clone, Debug)]
         struct Active {
             pos: usize,
@@ -1395,10 +1627,9 @@ impl<'a> ParagraphLayouter<'a> {
                     let natural = width + extra_hyphen;
                     let at_end = bp == n;
                     let (ratio, badness) = if at_end {
-                        // TeX's final line carries \parfillskip (infinite
-                        // stretch), so underfull badness is zero.  It may be
-                        // overfull only as far as the spaces can shrink;
-                        // beyond that it is an infeasible active node.
+                        // The final line carries \parfillskip (infinite
+                        // stretch), so underfull badness is zero.  A line
+                        // overfull beyond the available shrink is infeasible.
                         if natural > target + shrink + 0.01 {
                             continue;
                         }
@@ -1427,11 +1658,7 @@ impl<'a> ParagraphLayouter<'a> {
                         (-10.0, 10000.0)
                     };
                     if std::env::var("LRS_DEBUG_BREAKS").is_ok()
-                        && ((bp <= 4)
-                            || ((cfg.width - 185.0).abs() < 1.0
-                                && state.pos == 0
-                                && bp >= 16
-                                && bp <= 26))
+                        && ((cfg.width - 345.0).abs() < 1.0 && natural > 280.0)
                     {
                         eprintln!(
                             "W {cw:.2} bp {bp} star {} natural {:.2} stretch {:.2} shrink {:.2} target {target:.2} ratio {ratio:.2} bad {badness:.1} tol {tol}",
@@ -1563,6 +1790,67 @@ impl<'a> ParagraphLayouter<'a> {
         lines
     }
 
+    /// pdfTeX creates one annotation per line a hyperref link touches: the
+    /// fragment spans from the link start (first line) or line start to the
+    /// line end or link end (last line), using the line's height and depth.
+    fn append_link_boxes(&self, lines: &mut [Line], cfg: &ParagraphConfig) {
+        let mut occurrences: Vec<std::collections::HashMap<String, (f64, f64)>> = Vec::new();
+        for line in lines.iter() {
+            let mut map: std::collections::HashMap<String, (f64, f64)> =
+                std::collections::HashMap::new();
+            for item in &line.hb.items {
+                if let Item::GlyphRun {
+                    x,
+                    glyphs,
+                    link: Some(url),
+                    ..
+                } = item
+                {
+                    for g in glyphs {
+                        let gx = *x + g.x;
+                        let entry = map.entry(url.to_string()).or_insert((gx, gx + g.advance));
+                        entry.0 = entry.0.min(gx);
+                        entry.1 = entry.1.max(gx + g.advance);
+                    }
+                }
+            }
+            occurrences.push(map);
+        }
+        let mut seen: std::collections::HashMap<String, (usize, usize)> =
+            std::collections::HashMap::new();
+        for (li, map) in occurrences.iter().enumerate() {
+            for url in map.keys() {
+                let e = seen.entry(url.clone()).or_insert((li, li));
+                e.1 = li;
+            }
+        }
+        for (url, (first, last)) in seen {
+            for li in first..=last {
+                let Some(line) = lines.get_mut(li) else {
+                    continue;
+                };
+                let occ = occurrences[li].get(&url);
+                let left = if li == first {
+                    occ.map(|o| o.0).unwrap_or(0.0)
+                } else {
+                    0.0
+                };
+                let right = if li == last {
+                    occ.map(|o| o.1).unwrap_or(0.0)
+                } else {
+                    cfg.width
+                };
+                line.hb.items.push(Item::LinkBox {
+                    x1: left,
+                    y1: -line.depth,
+                    x2: right,
+                    y2: line.height,
+                    url: url.clone(),
+                });
+            }
+        }
+    }
+
     fn build_line(
         &self,
         nodes: &[Node],
@@ -1652,6 +1940,10 @@ impl<'a> ParagraphLayouter<'a> {
         let stretch_sp = (stretch * 65536.0).round() as i64;
         let shrink_sp = (shrink * 65536.0).round() as i64;
         let target_sp = (target * 65536.0).round() as i64;
+        // The last line carries \parfillskip, so it needs no stretch, but an
+        // overfull last line still uses all available shrink (glue set -1)
+        // and warns; TeX ships it rather than re-breaking.
+        let last_shrinks = is_last && natural_sp > target_sp && shrink_sp > 0;
         let ratio = if justify && !is_last {
             if natural_sp < target_sp {
                 if stretch > 1.0e8 || stretch_sp == 0 {
@@ -1664,9 +1956,12 @@ impl<'a> ParagraphLayouter<'a> {
             } else {
                 0.0
             }
+        } else if last_shrinks {
+            ((target_sp - natural_sp) as f64 / shrink_sp as f64).max(-1.0)
         } else {
             0.0
         };
+        let apply_glue = (justify && !is_last) || last_shrinks;
         let offset_sp = if cfg.align == Align::Center {
             ((target_sp - natural_sp).max(0) + 1) / 2
         } else if cfg.align == Align::Right {
@@ -1701,7 +1996,7 @@ impl<'a> ParagraphLayouter<'a> {
                     shrink: h,
                 } => {
                     let mut w_sp = (*width * 65536.0).round() as i64;
-                    if justify && !is_last {
+                    if apply_glue {
                         if ratio >= 0.0 {
                             w_sp += (ratio * (*s * 65536.0).round()).round() as i64;
                         } else {
@@ -1794,6 +2089,12 @@ impl<'a> ParagraphLayouter<'a> {
                     advance = prev_depth + line.height + cfg.lineskip;
                 }
                 line.baseline_advance = advance;
+                if std::env::var("LRS_DEBUG_LINES").is_ok() && (leading - 12.0).abs() > 0.0001 {
+                    eprintln!(
+                        "line adv={advance:?} leading={leading:?} h={:?} d={:?}",
+                        line.height, line.depth
+                    );
+                }
             }
             prev_depth = line.depth;
         }
@@ -1814,61 +2115,67 @@ fn is_legal_break(nodes: &[Node], bp: usize) -> bool {
 }
 
 fn greedy_breaks(nodes: &[Node], cfg: &ParagraphConfig) -> Vec<(usize, usize)> {
-    // Last-resort breaker used only when the demerits pass finds no solution.
-    // Break at the last legal breakpoint that still fits the measure; never
-    // emit a line that overflows, which would squeeze words on top of each
-    // other in the renderer.
+    // TeX's emergency pass keeps a feasible line whenever one exists and
+    // otherwise ships the remainder as one overfull line (with a warning),
+    // rather than breaking at an arbitrary later point.
+    let n = nodes.len();
+    let mut pw = vec![0.0; n + 1];
+    let mut ps = vec![0.0; n + 1];
+    let mut ph = vec![0.0; n + 1];
+    for (i, node) in nodes.iter().enumerate() {
+        let (w, st, sh) = match node {
+            Node::Box(b) => (b.hb.width, 0.0, 0.0),
+            Node::Glue {
+                width,
+                stretch,
+                shrink,
+            } => (*width, *stretch, *shrink),
+            _ => (0.0, 0.0, 0.0),
+        };
+        pw[i + 1] = pw[i] + w;
+        ps[i + 1] = ps[i] + st;
+        ph[i + 1] = ph[i] + sh;
+    }
     let mut out = Vec::new();
     let mut start = 0usize;
-    let mut last_break: Option<usize> = None;
-    let mut width = 0.0;
-    let mut i = 0usize;
-    while i < nodes.len() {
-        match &nodes[i] {
-            Node::Box(b) => {
-                let next = width + b.hb.width;
-                if next > cfg.width + 0.01 {
-                    if let Some(bp) = last_break.filter(|bp| *bp > start) {
-                        out.push((start, bp));
-                        start = bp + 1;
-                        width = 0.0;
-                        last_break = None;
-                        i = start;
-                        continue;
-                    }
-                }
-                width = next;
+    let mut first = true;
+    while start < n {
+        let target = cfg.width - if first { cfg.indent } else { 0.0 };
+        let mut chosen = None;
+        for bp in start..=n {
+            if bp <= start {
+                continue;
             }
-            Node::Glue { width: w, .. } => {
-                let next = width + w;
-                if next > cfg.width + 0.01 {
-                    if let Some(bp) = last_break.filter(|bp| *bp > start) {
-                        out.push((start, bp));
-                        start = bp + 1;
-                        width = 0.0;
-                        last_break = None;
-                        i = start;
-                        continue;
-                    }
-                }
-                width = next;
-                last_break = Some(i);
+            if !is_legal_break(nodes, bp) {
+                continue;
             }
-            Node::Penalty { value, .. } if *value < 10000 => {
-                last_break = Some(i);
+            if matches!(nodes.get(bp), Some(Node::ForcedBreak)) {
+                chosen = Some(bp);
+                break;
             }
-            Node::ForcedBreak => {
-                out.push((start, i));
-                start = i + 1;
-                width = 0.0;
-                last_break = None;
+            let natural = pw[bp] - pw[start];
+            let stretch = ps[bp] - ps[start];
+            let shrink = ph[bp] - ph[start];
+            let feasible = if natural <= target {
+                stretch > 0.0 && (target - natural) / stretch <= 1.0
+            } else {
+                natural <= target + shrink + 0.01
+            };
+            if feasible {
+                chosen = Some(bp);
             }
-            _ => {}
         }
-        i += 1;
-    }
-    if start < nodes.len() {
-        out.push((start, nodes.len()));
+        match chosen {
+            Some(bp) => {
+                out.push((start, bp));
+                start = bp + 1;
+                first = false;
+            }
+            None => {
+                out.push((start, n));
+                break;
+            }
+        }
     }
     out.retain(|(a, b)| b > a);
     out
@@ -2092,6 +2399,20 @@ fn hash_hb(hb: &HB) -> u64 {
                 x.to_bits().hash(&mut h);
                 y.to_bits().hash(&mut h);
                 key.hash(&mut h);
+            }
+            Item::LinkBox {
+                x1,
+                y1,
+                x2,
+                y2,
+                url,
+            } => {
+                7u8.hash(&mut h);
+                x1.to_bits().hash(&mut h);
+                y1.to_bits().hash(&mut h);
+                x2.to_bits().hash(&mut h);
+                y2.to_bits().hash(&mut h);
+                url.hash(&mut h);
             }
         }
     }

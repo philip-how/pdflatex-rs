@@ -417,6 +417,12 @@ pub enum PictureItem {
         x2: i32,
         y2: i32,
         thickness: i32,
+        /// Direction argument of \\line/\\vector, and its length in
+        /// deci-points (used to select LINE10 glyphs).
+        dir_x: i32,
+        dir_y: i32,
+        length: i32,
+        vector: bool,
         color: u32,
     },
     Circle {
@@ -435,6 +441,9 @@ pub enum PictureItem {
     Text {
         x: i32,
         y: i32,
+        /// Explicit \makebox width/height in deci-points (0 = natural).
+        width: i32,
+        height: i32,
         inlines: Vec<Inline>,
     },
 }

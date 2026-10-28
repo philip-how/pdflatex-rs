@@ -753,7 +753,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         // Elsevier's A4 two-column layout.
         (468.0, 64.7, 24.5, 636.0, 106.0)
     } else if twocolumn {
-        (469.0, ((pw - 469.75) / 2.0).max(10.0f64), 10.0, th, 125.27)
+        let odds = ((pw - 469.0) / 2.0 - 72.27).round();
+        (469.0, (72.27 + odds).max(10.0), 10.0, th, 125.27)
     } else {
         // size10/11/12.clo round \oddsidemargin to a whole point via
         // \@settopoint, so the text block sits at x = 1in + round(...).
@@ -795,7 +796,13 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         show_date: None,
         bibliography_size: None,
         base_size: size,
-        par_indent: if size >= 10.9 { size * 1.5 } else { 15.0 },
+        par_indent: if twocolumn || elsarticle {
+            size
+        } else if size >= 10.9 {
+            size * 1.5
+        } else {
+            15.0
+        },
         par_skip: 0.0,
         baselineskip: if size >= 11.9 {
             14.5

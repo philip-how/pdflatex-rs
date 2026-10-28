@@ -2531,24 +2531,12 @@ impl Parser {
                         x2: (ex * 10.0).round() as i32,
                         y2: (ey * 10.0).round() as i32,
                         thickness: 4,
+                        dir_x: dx as i32,
+                        dir_y: dy as i32,
+                        length: (len * 10.0).round() as i32,
+                        vector: name == "vector",
                         color: 0,
                     });
-                    if name == "vector" {
-                        let angle = (ey - y).atan2(ex - x);
-                        let head = 6.0f64.min(len / 2.0);
-                        for delta in [0.4f64, -0.4] {
-                            let hx = ex - head * (angle + delta).cos();
-                            let hy = ey - head * (angle + delta).sin();
-                            items.push(PictureItem::Line {
-                                x1: (ex * 10.0).round() as i32,
-                                y1: (ey * 10.0).round() as i32,
-                                x2: (hx * 10.0).round() as i32,
-                                y2: (hy * 10.0).round() as i32,
-                                thickness: 4,
-                                color: 0,
-                            });
-                        }
-                    }
                 }
                 "circle" => {
                     let mut filled = false;
@@ -2585,20 +2573,17 @@ impl Parser {
                     let text = tokens_to_string(&group);
                     let text = normalize_tex_text(&text);
                     if !text.trim().is_empty() {
+                        let (bw, bh) = dims.unwrap_or((0.0, 0.0));
                         items.push(PictureItem::Text {
                             x: (x * 10.0).round() as i32,
                             y: (y * 10.0).round() as i32,
+                            width: (bw * 10.0).round() as i32,
+                            height: (bh * 10.0).round() as i32,
                             inlines: vec![Inline::Text {
                                 text,
                                 style: TextStyle::default().with_size(self.base_size),
                             }],
                         });
-                        if let Some((w, h)) = dims {
-                            // Explicitly sized picture boxes get a visible
-                            // reference frame only when framed, so remember
-                            // nothing beyond the text here.
-                            let _ = (w, h);
-                        }
                     }
                 }
                 "put" => {
@@ -3222,10 +3207,36 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
                                     _ => None,
                                 })
                                 .unwrap_or_default();
-                            acc.inlines.push(Inline::Text {
-                                text: " ".into(),
-                                style,
-                            });
+                            // A float between two runs of text leaves one
+                            // interword space.  LaTeX restores the
+                            // spacefactor saved at \\begin{float}, so when
+                            // the preceding text ends a sentence these are
+                            // sentence spaces (width plus \\fontdimen7 and
+                            // triple stretch).
+                            let sentence = acc
+                                .inlines
+                                .iter()
+                                .rev()
+                                .find_map(|i| match i {
+                                    Inline::Text { text, .. } => text.chars().last(),
+                                    Inline::Math(_) => Some('x'),
+                                    _ => None,
+                                })
+                                .is_some_and(|c| matches!(c, '.' | '!' | '?'));
+                            for _ in 0..floats.len().max(1) {
+                                if sentence {
+                                    acc.inlines.push(Inline::StretchSpace {
+                                        width: Length::Em(0.444444),
+                                        stretch: Length::Em(0.499997),
+                                        shrink: Length::Em(0.037036),
+                                    });
+                                } else {
+                                    acc.inlines.push(Inline::Text {
+                                        text: " ".into(),
+                                        style,
+                                    });
+                                }
+                            }
                         }
                         acc.inlines.extend(p.inlines);
                         after_float = false;

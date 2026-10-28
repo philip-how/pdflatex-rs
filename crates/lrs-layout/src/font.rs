@@ -891,6 +891,8 @@ pub struct FontBook {
     math_symbols: HashMap<u16, FontId>,
     math_extension: Option<FontId>,
     math_bb: Option<FontId>,
+    line10: FontId,
+    lcircle10: FontId,
     tfms: HashMap<&'static str, crate::tfm::Tfm>,
     /// Use OT1 (rm-*) metrics instead of T1 (ec-*) metrics.
     pub ot1: bool,
@@ -1320,6 +1322,8 @@ impl FontBook {
             };
         }
         load_tfms!(
+            "line10",
+            "lcircle10",
             "ec-lmr5",
             "ec-lmr6",
             "ec-lmr7",
@@ -1738,6 +1742,10 @@ impl FontBook {
         add_math_single!(math_extension, "lmex10.pfb", "lmex10.afm", "lmex10");
         let mut math_bb = None;
         add_math_single!(math_bb, "msbm10.pfb", "msbm10.afm", "msbm10");
+        let mut line10 = None;
+        add_math_single!(line10, "line10.pfb", "line10.afm", "line10");
+        let mut lcircle10 = None;
+        add_math_single!(lcircle10, "lcircle10.pfb", "lcircle10.afm", "lcircle10");
         let mut text = HashMap::new();
         for (family, bold, italic, id) in [
             (Family::Serif, false, false, serif_regular),
@@ -1790,6 +1798,8 @@ impl FontBook {
             math_symbols,
             math_extension,
             math_bb,
+            line10: line10.expect("bundled line10"),
+            lcircle10: lcircle10.expect("bundled lcircle10"),
             tfms,
             ot1: false,
             used: RefCell::new(HashMap::new()),
@@ -1939,6 +1949,23 @@ impl FontBook {
 
     pub fn math_bb_face(&self) -> Option<FontId> {
         self.math_bb
+    }
+
+    pub fn line10_face(&self) -> FontId {
+        self.line10
+    }
+
+    pub fn lcircle10_face(&self) -> FontId {
+        self.lcircle10
+    }
+
+    /// A 1-based TeX `\fontdimen` number for a Type 1 face in TeX points.
+    pub fn font_param(&self, font: FontId, size: f64, number: usize) -> f64 {
+        let Some(tfm) = self.tfm_for_font(font, size) else {
+            return 0.0;
+        };
+        let z = (size * 65536.0).round() as i64;
+        tfm.param_scaled(number - 1, z) as f64 / 65536.0
     }
 
     /// A math symbol font parameter (1-based TeX `\fontdimen` number) at
@@ -2371,7 +2398,16 @@ impl FontBook {
         let data = self.font(font);
         if let Some(tfm) = self.tfm_for_font(font, size) {
             if let Some(run) = self.shape_tfm(font, size, tfm, text) {
+                if std::env::var("LRS_DEBUG_SHAPE").is_ok() && text.contains("Rotated") {
+                    eprintln!("shape_tfm {text:?} w={} h={} d={}", run.width, run.height, run.depth);
+                }
                 return run;
+            }
+            if std::env::var("LRS_DEBUG_SHAPE").is_ok() && text.contains("Rotated") {
+                eprintln!(
+                    "shape_tfm FAILED for {text:?} font={} size={size}",
+                    data.name
+                );
             }
         }
         let mut buffer = rustybuzz::UnicodeBuffer::new();

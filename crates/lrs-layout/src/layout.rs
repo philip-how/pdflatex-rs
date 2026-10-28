@@ -168,6 +168,10 @@ pub struct HeadingPlacement {
     pub number: String,
     pub title: Vec<Inline>,
     pub page: u32,
+    /// Destination point (page coordinates, TeX points from bottom-left),
+    /// matching hyperref's named section destination.
+    pub x: Pt,
+    pub y: Pt,
 }
 
 #[derive(Clone, Debug)]
@@ -420,10 +424,38 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 continue;
             }
             let out_start = out.len();
+            if std::env::var("LRS_DEBUG_BLOCKS").is_ok() {
+                eprintln!("block {:?} x={x:.2} width={width:.2}", block_name(block));
+            }
             let headings_start = self.headings.len();
             let heading_index_start = self.heading_index;
             match block {
                 Block::Paragraph(p) => {
+                    if std::env::var("LRS_DEBUG_PARA2").is_ok() {
+                        let first_text = p
+                            .inlines
+                            .iter()
+                            .find_map(|i| match i {
+                                Inline::Text { text, .. } => Some(text.clone()),
+                                _ => None,
+                            })
+                            .unwrap_or_default();
+                        eprintln!("paragraph id={} first={:?}", p.id, first_text);
+                        if std::env::var("LRS_DEBUG_INLINES").is_ok()
+                            && first_text.starts_with("Text before")
+                        {
+                            for i in &p.inlines {
+                                match i {
+                                    Inline::Text { text, .. } => eprint!("[T {:?}]", text),
+                                    Inline::Footnote(n) => eprint!("[FN {}]", n),
+                                    Inline::Math(_) => eprint!("[M]"),
+                                    Inline::Space(l) => eprint!("[S {:?}]", l),
+                                    _ => eprint!("[?]"),
+                                }
+                            }
+                            eprintln!();
+                        }
+                    }
                     let mut cfg = self.par_cfg(width);
                     cfg.align = if p.align == Align::Justify {
                         align
@@ -452,6 +484,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cache.insert_paragraph(key, layout.clone());
                         layout
                     };
+                    if std::env::var("LRS_DEBUG_LINEBREAK").is_ok() && (width - 345.0).abs() < 0.01
+                    {
+                        for (li, line) in layout.lines.iter().enumerate() {
+                            eprintln!(
+                                "line {li} natural={:.2} width={:.2} h={:.2} d={:.2} adv={:.2} count={}",
+                                line.natural_width,
+                                line.width,
+                                line.height,
+                                line.depth,
+                                line.baseline_advance,
+                                line.hb.items.len()
+                            );
+                        }
+                    }
                     if let (Some(depth), Some(first)) = (prev_para_depth, layout.lines.first()) {
                         let leading = first.leading;
                         let advance = if depth + first.height > leading - self.cfg.lineskiplimit {
@@ -460,6 +506,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             leading
                         };
                         let glue = (advance - depth - first.height).max(0.0);
+                        if std::env::var("LRS_DEBUG_PARA").is_ok() {
+                            eprintln!(
+                                "para glue depth={depth} h1={} leading={} advance={} glue={} par_skip={}",
+                                first.height, leading, advance, glue, self.cfg.par_skip
+                            );
+                        }
                         out.push(VNode::Glue {
                             height: self.cfg.par_skip + glue,
                             stretch: 1.0,
@@ -468,7 +520,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     self.push_paragraph(&mut out, layout.clone(), x);
                     prev_para_depth = layout.lines.last().map(|line| line.depth);
-                    if !matches!(blocks.get(block_index + 1), Some(Block::Paragraph(_))) {
+                    if !matches!(
+                        blocks.get(block_index + 1),
+                        Some(Block::Paragraph(_)) | Some(Block::VSpace(_))
+                    ) {
                         let baseline_glue =
                             (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
                         out.push(VNode::Glue {
@@ -545,6 +600,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         number: h.number.clone(),
                         title: h.title.clone(),
                         page: 0,
+                        x: 0.0,
+                        y: 0.0,
                     });
                     self.heading_index += 1;
                     let heading_depth = layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
@@ -604,6 +661,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     self.layout_list(&mut out, l, width, x, align);
                 }
                 Block::Quote(inner) => {
+                    if std::env::var("LRS_DEBUG_QUOTE").is_ok() {
+                        eprintln!("quote block at x={x} width={width}");
+                    }
                     prev_para_depth = None;
                     let indent = 20.0;
                     out.push(VNode::Glue {
@@ -884,8 +944,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let l = self.par.layout(&date, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
+                    let column_adjust = if self.cfg.column_count() > 1 {
+                        -1.43
+                    } else {
+                        0.0
+                    };
                     out.push(VNode::Glue {
                         height: 25.0
+                            + column_adjust
                             + self.cfg.title_tail.unwrap_or(0.0)
                             + if self.cfg.title_tail.is_some() {
                                 5.9
@@ -1175,11 +1241,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let wide = f.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
                     let mut nodes = Vec::new();
-                    nodes.push(VNode::Glue {
-                        height: 8.0,
-                        stretch: 1.0,
-                        shrink: 1.0,
-                    });
                     for b in &f.content {
                         let inner = self.layout_blocks(
                             std::slice::from_ref(b),
@@ -1191,8 +1252,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     if !f.caption.is_empty() {
                         nodes.push(VNode::Glue {
-                            height: 5.0,
-                            stretch: 1.0,
+                            height: 11.11,
+                            stretch: 0.0,
                             shrink: 0.0,
                         });
                         let style = TextStyle::default().with_size(self.cfg.base_size);
@@ -1210,11 +1271,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let hb = self.par.layout(&cap, &cfg);
                         self.push_paragraph(&mut nodes, Rc::new(hb), x + 15.0);
                     }
-                    nodes.push(VNode::Glue {
-                        height: 8.0,
-                        stretch: 1.0,
-                        shrink: 2.0,
-                    });
                     nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
                     if wide {
                         out.push(VNode::WideFloat(
@@ -1272,71 +1328,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     items,
                     ..
                 } => {
-                    let w = self.resolve(width);
-                    let h = self.resolve(height);
-                    let mut hb = HB::new();
-                    hb.width = w;
-                    hb.height = h;
-                    hb.depth = 0.0;
-                    for it in items {
-                        match it {
-                            lrs_tex::PictureItem::Line {
-                                x1,
-                                y1,
-                                x2,
-                                y2,
-                                thickness,
-                                color,
-                            } => {
-                                hb.items.push(Item::Line {
-                                    x1: *x1 as f64 / 10.0,
-                                    y1: *y1 as f64 / 10.0,
-                                    x2: *x2 as f64 / 10.0,
-                                    y2: *y2 as f64 / 10.0,
-                                    thickness: (*thickness as f64 / 10.0).max(0.4),
-                                    color: *color,
-                                });
-                            }
-                            lrs_tex::PictureItem::Circle {
-                                x,
-                                y,
-                                diameter,
-                                color,
-                            } => {
-                                hb.items.push(Item::Circle {
-                                    x: *x as f64 / 10.0,
-                                    y: *y as f64 / 10.0,
-                                    diameter: *diameter as f64 / 10.0,
-                                    color: *color,
-                                    filled: false,
-                                });
-                            }
-                            lrs_tex::PictureItem::Fill {
-                                x,
-                                y,
-                                width,
-                                height,
-                                color,
-                            } => {
-                                hb.items.push(Item::Rule {
-                                    x: *x as f64 / 10.0,
-                                    y: *y as f64 / 10.0,
-                                    width: *width as f64 / 10.0,
-                                    height: *height as f64 / 10.0,
-                                    color: *color,
-                                });
-                            }
-                            lrs_tex::PictureItem::Text { x, y, inlines } => {
-                                let mut sub = self.par.inline_hbox(inlines, self.cfg.base_size);
-                                let dx = *x as f64 / 10.0 - sub.width / 2.0;
-                                let dy = *y as f64 / 10.0 - (sub.height - sub.depth) / 2.0;
-                                sub.shift(dx, dy);
-                                hb.items.extend(sub.items);
-                            }
-                        }
-                    }
+                    let hb = self
+                        .par
+                        .picture_hb(width, height, items, self.cfg.base_size);
                     let content_hash = lrs_tex::hash(&items);
-                    let mut vb = VBox::plain(w, h, 0.0, hb.items);
+                    let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items);
                     vb.x = x + if x == 0.0 { self.cfg.par_indent } else { 0.0 };
                     vb.content_hash = content_hash;
                     out.push(VNode::Box(vb));
@@ -1377,6 +1373,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                 }
                 Block::VSpace(len) => {
+                    if std::env::var("LRS_DEBUG_VS").is_ok() {
+                        eprintln!("vspace {:?} resolved {}", len, self.resolve(len));
+                    }
                     out.push(VNode::Glue {
                         height: self.resolve(len),
                         stretch: 0.0,
@@ -1777,9 +1776,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         x: Pt,
         align: Align,
     ) {
-        let indent = 7.0;
-        let label_gap = 4.5;
+        let indent = 7.222;
+        let label_gap = 4.777;
+        let mut first = true;
         for item in &list.items {
+            if first {
+                out.push(VNode::Glue {
+                    height: 2.224,
+                    stretch: 2.0,
+                    shrink: 4.0,
+                });
+                first = false;
+            }
             out.push(VNode::Penalty { value: 50 });
             let mut label_hb = item
                 .label
@@ -1812,7 +1820,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             out.push(VNode::Box(lab));
             out.extend(inner);
             out.push(VNode::Glue {
-                height: 2.0,
+                height: 2.22,
                 stretch: 1.0,
                 shrink: 1.0,
             });
@@ -1843,7 +1851,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             });
         }
         let ncols = table.columns.len().max(1);
-        let pad = 5.0;
+        let tabcolsep = 6.0;
+        let arrayrule = 26214.0 / 65536.0;
+        // Natural width of every column: the widest single-line cell.
         let mut natural = vec![0.0f64; ncols];
         let mut cell_layouts: Vec<Vec<Vec<ParagraphLayout>>> = Vec::new();
         for row in &table.rows {
@@ -1852,28 +1862,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             for cell in &row.cells {
                 let mut layouts = Vec::new();
                 for b in &cell.blocks {
-                    match b {
-                        Block::Paragraph(p) => {
-                            let mut cfg = self.par_cfg(1_000_000.0);
-                            cfg.indent = 0.0;
-                            cfg.align = Align::Left;
-                            if let Some(sz) = uniform_text_size(&p.inlines) {
-                                cfg.base_size = sz;
-                                cfg.baselineskip =
-                                    self.cfg.paragraph_leading.unwrap_or_else(|| {
-                                        if (sz - self.cfg.base_size).abs() < 0.05 {
-                                            self.cfg.baselineskip
-                                        } else {
-                                            sz * 1.2
-                                        }
-                                    });
-                            }
-                            let l = self.par.layout(&p.inlines, &cfg);
-                            natural[col.min(ncols - 1)] = natural[col.min(ncols - 1)]
-                                .max(l.lines.iter().map(|l| l.width).fold(0.0, f64::max));
-                            layouts.push(l);
+                    if let Block::Paragraph(p) = b {
+                        let mut cfg = self.par_cfg(1_000_000.0);
+                        cfg.indent = 0.0;
+                        cfg.align = Align::Left;
+                        if let Some(sz) = uniform_text_size(&p.inlines) {
+                            cfg.base_size = sz;
+                            cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or_else(|| {
+                                if (sz - self.cfg.base_size).abs() < 0.05 {
+                                    self.cfg.baselineskip
+                                } else {
+                                    sz * 1.2
+                                }
+                            });
                         }
-                        _ => {}
+                        let l = self.par.layout(&p.inlines, &cfg);
+                        if std::env::var("LRS_DEBUG_TABLE").is_ok() {
+                            eprintln!(
+                                "  cell widths {:?}",
+                                l.lines
+                                    .iter()
+                                    .map(|l| (l.width, l.hb.width))
+                                    .collect::<Vec<_>>()
+                            );
+                        }
+                        let w = l.lines.iter().map(|l| l.width).fold(0.0, f64::max);
+                        if col < ncols {
+                            natural[col] = natural[col].max(w);
+                        }
+                        layouts.push(l);
                     }
                 }
                 row_layouts.push(layouts);
@@ -1881,168 +1898,197 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             cell_layouts.push(row_layouts);
         }
-        let mut fixed_total = 0.0;
-        let mut auto_natural = 0.0;
+        // Fixed-width columns override the natural width.
         for (i, c) in table.columns.iter().enumerate() {
+            if i >= ncols {
+                break;
+            }
             match &c.width {
-                Some(Length::Pt(v)) => fixed_total += *v + 2.0 * pad,
-                Some(Length::Em(v)) => fixed_total += *v * self.cfg.base_size + 2.0 * pad,
-                _ => auto_natural += natural.get(i).copied().unwrap_or(0.0) + 2.0 * pad,
+                Some(Length::Pt(v)) => natural[i] = *v,
+                Some(Length::Em(v)) => natural[i] = *v * self.cfg.base_size,
+                _ => {}
             }
         }
-        let available = (width - fixed_total).max(24.0);
-        let scale = if auto_natural > available && auto_natural > 0.0 {
-            available / auto_natural
-        } else {
-            1.0
-        };
-        let col_widths: Vec<f64> = table
+        // Vertical rules live between columns and on the outer edges.
+        let mut rule_after = vec![false; ncols];
+        for i in 0..ncols.saturating_sub(1) {
+            rule_after[i] = table
+                .columns
+                .get(i)
+                .map(|c| c.right_border)
+                .unwrap_or(false)
+                || table
+                    .columns
+                    .get(i + 1)
+                    .map(|c| c.left_border)
+                    .unwrap_or(false);
+        }
+        let edge_left = table
             .columns
-            .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                let w = match &c.width {
-                    Some(Length::Pt(v)) => *v,
-                    Some(Length::Em(v)) => *v * self.cfg.base_size,
-                    _ => natural.get(i).copied().unwrap_or(0.0) * scale,
-                };
-                (w + 2.0 * pad).max(10.0)
-            })
-            .collect();
-        let total_width: f64 = col_widths.iter().sum();
-        let mut hb = HB::new();
-        let mut y: f64 = 0.0;
+            .first()
+            .map(|c| c.left_border)
+            .unwrap_or(false);
+        let edge_right = table
+            .columns
+            .last()
+            .map(|c| c.right_border)
+            .unwrap_or(false);
+        let mut xs = vec![0.0f64; ncols];
+        let mut cursor = 0.0;
+        for i in 0..ncols {
+            cursor += tabcolsep;
+            xs[i] = cursor;
+            cursor += natural[i];
+            cursor += tabcolsep;
+        }
+        let total_width = cursor;
+        if std::env::var("LRS_DEBUG_TABLE").is_ok() {
+            eprintln!(
+                "table natural={:?} total={} xs={:?}",
+                natural, total_width, xs
+            );
+        }
+        let size_scale = self.cfg.base_size / 10.0;
+        let strut_h = 8.4 * size_scale;
+        let strut_d = 3.6 * size_scale;
+        // Lay out rows geometrically first: a horizontal rule above a row
+        // occupies a band of the table height.
+        let arrayrule = 26214.0 / 65536.0;
+        let rule_h = |w: RuleWeight| match w {
+            RuleWeight::None => 0.0,
+            RuleWeight::Normal => arrayrule * size_scale,
+            RuleWeight::Thick => 1.0 * size_scale,
+        };
+        let mut row_geo: Vec<(f64, f64, f64)> = Vec::new();
+        let mut y = 0.0f64;
+        for row in &table.rows {
+            y += rule_h(row.rule_above);
+            let top = y;
+            y += strut_h + strut_d;
+            row_geo.push((top, top + strut_h, y));
+        }
+        let total_height = y;
+
+        let mut items: Vec<Item> = Vec::new();
+        let mut boundary_x = vec![0.0f64; ncols + 1];
+        {
+            let mut vx = 0.0;
+            for i in 0..ncols {
+                vx += tabcolsep + natural[i] + tabcolsep;
+                boundary_x[i + 1] = vx;
+            }
+        }
+        // TeX paints table contents in reading order: cell text, the
+        // vertical rule that follows it, then the next cell.  Horizontal
+        // rules sit between rows.  Keeping this order matters because a
+        // rule flushes the pending text run in the PDF writer.
+        let mut hline = |items: &mut Vec<Item>, band_bottom: f64, t: f64| {
+            if t > 0.0 {
+                items.push(Item::Rule {
+                    x: 0.0,
+                    y: strut_h - band_bottom - t,
+                    width: total_width,
+                    height: t,
+                    color: 0,
+                });
+            }
+        };
+        let lead = table
+            .rows
+            .first()
+            .map(|r| rule_h(r.rule_above))
+            .unwrap_or(0.0);
+        if lead > 0.0 {
+            hline(&mut items, lead, lead);
+        }
         for (ri, row) in table.rows.iter().enumerate() {
-            let rule_h = match row.rule_above {
-                RuleWeight::None => 0.0,
-                RuleWeight::Normal => 0.4,
-                RuleWeight::Thick => 1.0,
-            };
-            if rule_h > 0.0 {
-                hb.items.push(Item::Rule {
-                    x: 0.0,
-                    y: -y,
-                    width: total_width,
-                    height: rule_h,
+            let (top, baseline, bottom) = row_geo[ri];
+            let mut col = 0usize;
+            if edge_left {
+                items.push(Item::Rule {
+                    x: -arrayrule / 2.0,
+                    y: strut_h - bottom,
+                    width: arrayrule,
+                    height: bottom - top,
                     color: 0,
                 });
-                y += rule_h + 2.0;
             }
-            let y_top = y;
-            let mut prepared: Vec<(Vec<ParagraphLayout>, f64, ColumnAlign, usize, usize)> =
-                Vec::new();
-            let mut col = 0;
-            let mut row_height: f64 = 0.0;
-            for cell in &row.cells {
-                let span = cell.span.max(1);
-                let cell_width: f64 = col_widths.iter().skip(col).take(span).sum();
-                let align = cell.align.unwrap_or(
-                    table
-                        .columns
-                        .get(col)
-                        .map(|c| c.align)
-                        .unwrap_or(ColumnAlign::Left),
-                );
-                let mut layouts = Vec::new();
-                for b in &cell.blocks {
-                    if let Block::Paragraph(p) = b {
-                        let mut cfg = self.par_cfg(cell_width - 2.0 * pad);
-                        cfg.indent = 0.0;
-                        if let Some(sz) = uniform_text_size(&p.inlines) {
-                            cfg.base_size = sz;
-                            cfg.baselineskip = if (sz - self.cfg.base_size).abs() < 0.05 {
-                                self.cfg.baselineskip
+            if let Some(layouts_row) = cell_layouts.get(ri) {
+                for (cell, layouts) in row.cells.iter().zip(layouts_row.iter()) {
+                    let span = cell.span.max(1);
+                    if col >= ncols {
+                        break;
+                    }
+                    let cell_w: f64 = natural.iter().skip(col).take(span).sum::<f64>()
+                        + if span > 1 {
+                            (span as f64 - 1.0) * (2.0 * tabcolsep + arrayrule)
+                        } else {
+                            0.0
+                        };
+                    let align = cell.align.unwrap_or(
+                        table
+                            .columns
+                            .get(col)
+                            .map(|c| c.align)
+                            .unwrap_or(ColumnAlign::Left),
+                    );
+                    for l in layouts {
+                        let mut bl = 0.0;
+                        for (li, line) in l.lines.iter().enumerate() {
+                            if li == 0 {
+                                bl = line.height;
                             } else {
-                                sz * 1.2
+                                bl += line.baseline_advance;
+                            }
+                            let dx = match align {
+                                ColumnAlign::Left => 0.0,
+                                ColumnAlign::Center => (cell_w - line.hb.width) / 2.0,
+                                ColumnAlign::Right => cell_w - line.hb.width,
                             };
+                            let mut copy = line.hb.clone();
+                            copy.shift(xs[col] + dx, strut_h - baseline - (bl - line.height));
+                            items.extend(copy.items);
                         }
-                        cfg.align = match align {
-                            ColumnAlign::Left => Align::Left,
-                            ColumnAlign::Center => Align::Center,
-                            ColumnAlign::Right => Align::Right,
-                        };
-                        layouts.push(self.par.layout(&p.inlines, &cfg));
                     }
-                }
-                let mut cell_h: f64 = 0.0;
-                let mut baseline: f64 = 0.0;
-                for l in &layouts {
-                    for (li, line) in l.lines.iter().enumerate() {
-                        if li == 0 && baseline == 0.0 {
-                            baseline = line.height;
-                        } else {
-                            baseline += line.baseline_advance;
-                        }
-                        cell_h = cell_h.max(baseline + line.depth);
+                    let last = (col + span).min(ncols);
+                    if last < ncols && rule_after[last - 1] {
+                        items.push(Item::Rule {
+                            x: boundary_x[last] - arrayrule / 2.0,
+                            y: strut_h - bottom,
+                            width: arrayrule,
+                            height: bottom - top,
+                            color: 0,
+                        });
                     }
-                }
-                row_height = row_height.max(cell_h);
-                prepared.push((layouts, cell_h, align, col, span));
-                col += span;
-            }
-            for (layouts, _cell_h, align, col, span) in prepared {
-                let cell_width: f64 = col_widths.iter().skip(col).take(span).sum();
-                let mut baseline = 0.0;
-                for l in &layouts {
-                    for (li, line) in l.lines.iter().enumerate() {
-                        if li == 0 && baseline == 0.0 {
-                            baseline = line.height;
-                        } else {
-                            baseline += line.baseline_advance;
-                        }
-                        let mut copy = line.hb.clone();
-                        let inner_width = cell_width - 2.0 * pad;
-                        let dx = match align {
-                            ColumnAlign::Left => 0.0,
-                            ColumnAlign::Center => (inner_width - copy.width) / 2.0,
-                            ColumnAlign::Right => inner_width - copy.width,
-                        };
-                        let cx: f64 = col_widths.iter().take(col).sum::<f64>() + pad + dx;
-                        copy.shift(cx, -(y_top + baseline));
-                        hb.items.extend(copy.items);
-                    }
+                    col = last;
                 }
             }
-            y = y_top + row_height + 1.0;
-            if ri + 1 == table.header_rows && table.header_rows > 0 {
-                hb.items.push(Item::Rule {
-                    x: 0.0,
-                    y: -y,
-                    width: total_width,
-                    height: 0.6,
+            if edge_right {
+                items.push(Item::Rule {
+                    x: boundary_x[ncols] - arrayrule / 2.0,
+                    y: strut_h - bottom,
+                    width: arrayrule,
+                    height: bottom - top,
                     color: 0,
                 });
-                y += 1.0;
+            }
+            if ri + 1 < table.rows.len() {
+                let next = rule_h(table.rows[ri + 1].rule_above);
+                if next > 0.0 {
+                    hline(&mut items, bottom, next);
+                }
+            } else {
+                let below = rule_h(row.rule_below);
+                if below > 0.0 {
+                    hline(&mut items, bottom, below);
+                }
             }
         }
-        let height = y + 2.0;
-        // Vertical rules.
-        for (i, col) in table.columns.iter().enumerate() {
-            let x0: f64 = col_widths.iter().take(i).sum();
-            if col.left_border {
-                hb.items.push(Item::Rule {
-                    x: x0,
-                    y: -height,
-                    width: 0.4,
-                    height,
-                    color: 0,
-                });
-            }
-            if col.right_border {
-                hb.items.push(Item::Rule {
-                    x: x0 + col_widths[i] - 0.4,
-                    y: -height,
-                    width: 0.4,
-                    height,
-                    color: 0,
-                });
-            }
-        }
+        let mut hb = HB::new();
         hb.width = total_width;
-        // Table items are placed downwards from the top baseline, so the
-        // box's vertical extent is depth, not height.
-        hb.height = 0.0;
-        hb.depth = height;
+        hb.height = strut_h;
+        hb.depth = (total_height - strut_h).max(0.0);
+        hb.items = items;
         let offset = (width - total_width).max(0.0) / 2.0;
         hb.shift(offset, 0.0);
         let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items);
@@ -2051,8 +2097,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         out.push(VNode::Box(vb));
         if !table.caption.is_empty() && !table.caption_above {
             out.push(VNode::Glue {
-                height: 10.0,
-                stretch: 1.0,
+                height: 11.00,
+                stretch: 0.0,
                 shrink: 0.0,
             });
             let style = TextStyle::default().with_size(self.cfg.base_size);
@@ -2241,12 +2287,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             let note_width = self.cfg.column_width();
-            let note_indent = self.cfg.base_size * 1.11;
+            let note_indent = self.cfg.base_size * 1.1133;
             let marker_size = note_size * 0.75;
             let marker_text = note.number.to_string();
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
-            let body_x = marker.width + note_size * 0.145;
+            let body_x = marker.width + note_size * 0.0625;
             let mut cfg = self.par_cfg((note_width - note_indent - body_x).max(24.0));
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
@@ -2268,6 +2314,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 + layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
             let mut hb = HB::new();
             let mut baseline = 0.0;
+            marker.shift(note_indent, note_size * 0.352);
+            hb.items.extend(marker.items);
             for (i, line) in layout.lines.iter().enumerate() {
                 if i > 0 {
                     baseline += line.baseline_advance;
@@ -2276,8 +2324,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 copy.shift(note_indent + body_x, -baseline);
                 hb.items.extend(copy.items);
             }
-            marker.shift(note_indent, note_size * 0.352);
-            hb.items.extend(marker.items);
             hb.width = note_width;
             hb.height = height;
             hb.depth = depth;
@@ -2876,10 +2922,25 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             page.hash = hash_page(1, material, &columns, &[], &[], &[]);
             pages.push(page);
         }
-        // Map the synthetic heading anchors by insertion order.
+        // Map the synthetic heading anchors by insertion order and remember
+        // their destination point for hyperref-compatible outlines.
         for (i, h) in self.headings.iter_mut().enumerate() {
             if let Some(p) = self.page_map.get(&format!("__heading_{i}")) {
                 h.page = *p;
+            }
+        }
+        for page in &pages {
+            for item in page.items.iter() {
+                if let Item::Anchor { x, y, key } = item {
+                    if let Some(rest) = key.strip_prefix("__heading_") {
+                        if let Ok(idx) = rest.parse::<usize>() {
+                            if let Some(h) = self.headings.get_mut(idx) {
+                                h.x = *x;
+                                h.y = *y;
+                            }
+                        }
+                    }
+                }
             }
         }
         pages
@@ -2954,6 +3015,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *iy += baseline_y;
                         self.page_map.insert(key.clone(), number);
                     }
+                    Item::LinkBox { x1, y1, x2, y2, .. } => {
+                        *x1 += x;
+                        *y1 += baseline_y;
+                        *x2 += x;
+                        *y2 += baseline_y;
+                    }
                 }
             }
             items.extend(shifted);
@@ -3003,7 +3070,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
-        for f in floats.iter().filter(|f| f.placement == 't') {
+        let top_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 't').collect();
+        for (fi, f) in top_floats.iter().enumerate() {
             let b = &f.vbox;
             let baseline_from_top = cursor + b.height;
             let baseline_y =
@@ -3049,6 +3117,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *iy += baseline_y;
                         self.page_map.insert(key.clone(), number);
                     }
+                    Item::LinkBox { x1, y1, x2, y2, .. } => {
+                        *x1 += x;
+                        *y1 += baseline_y;
+                        *x2 += x;
+                        *y2 += baseline_y;
+                    }
                 }
             }
             if std::env::var("LRS_DEBUG_FLOAT").is_ok() {
@@ -3066,7 +3140,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 );
             }
             items.extend(shifted);
-            cursor += b.height + b.depth + 8.7;
+            cursor += b.height
+                + b.depth
+                + if fi + 1 < top_floats.len() {
+                    12.0
+                } else {
+                    20.3
+                };
             first_box = false;
             let _ = f.placement;
         }
@@ -3091,6 +3171,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         - self.cfg.margin_top
                         - top_offset
                         - baseline_from_top;
+                    if std::env::var("LRS_DEBUG_COL").is_ok() {
+                        eprintln!(
+                            "col box cursor={cursor:.4} h={:.4} d={:.4} baseline={baseline_y:.4} top_off={top_offset:.4}",
+                            b.height, b.depth
+                        );
+                    }
                     if std::env::var("LRS_DEBUG_BOX").is_ok() {
                         eprintln!(
                             "box cursor={cursor:.6} h={:.6} d={:.6} baseline={baseline_y:.6} sp={}",
@@ -3142,12 +3228,29 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 *iy += baseline_y;
                                 self.page_map.insert(key.clone(), number);
                             }
+                            Item::LinkBox { x1, y1, x2, y2, .. } => {
+                                *x1 += x;
+                                *y1 += baseline_y;
+                                *x2 += x;
+                                *y2 += baseline_y;
+                            }
                         }
                     }
                     items.extend(shifted);
                     cursor += b.height + b.depth;
                 }
-                VNode::Glue { height, .. } => cursor += height,
+                VNode::Glue {
+                    height,
+                    stretch,
+                    shrink,
+                } => {
+                    if std::env::var("LRS_DEBUG_GLUE2").is_ok() && *height > 0.5 {
+                        eprintln!(
+                            "glue cursor={cursor:.4} h={height:.4} st={stretch:.3} sh={shrink:.3} left={left:.2}"
+                        );
+                    }
+                    cursor += height;
+                }
                 VNode::Penalty { .. }
                 | VNode::PageBreak { .. }
                 | VNode::Float(_)
@@ -3157,6 +3260,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 | VNode::SetColumns(_) => {}
             }
         }
+        let bottom_float_start = items.len();
         let bottom_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 'b').collect();
         if !bottom_floats.is_empty() {
             let total: f64 = bottom_floats
@@ -3217,6 +3321,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             *iy += baseline_y;
                             self.page_map.insert(key.clone(), number);
                         }
+                        Item::LinkBox { x1, y1, x2, y2, .. } => {
+                            *x1 += x;
+                            *y1 += baseline_y;
+                            *x2 += x;
+                            *y2 += baseline_y;
+                        }
                     }
                 }
                 items.extend(shifted);
@@ -3239,24 +3349,32 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let bottom = self.cfg.media_height - self.cfg.margin_top - self.cfg.text_height
                 + bottom_float_height
                 + 20.0;
-            let sep_y = bottom + area + 4.0;
-            items.push(Item::Rule {
+            let first_h = footnote_ids
+                .iter()
+                .filter_map(|id| self.footnotes.get(*id))
+                .next()
+                .map(|f| f.height)
+                .unwrap_or(0.0);
+            let sep_y = bottom + area - first_h + 9.308;
+            let mut fn_items: Vec<Item> = Vec::new();
+            fn_items.push(Item::Rule {
                 x: left,
                 y: sep_y,
-                width: self.cfg.column_width() * 0.3,
+                width: self.cfg.column_width() * 0.4,
                 height: 0.4,
                 color: 0,
             });
             let mut fy = bottom + area;
             for id in footnote_ids {
                 if let Some(f) = self.footnotes.get(*id) {
-                    fy -= f.height;
+                    fy -= f.height - 0.018;
                     let mut hb = f.hb.clone();
                     hb.shift(left, fy);
-                    items.extend(hb.items);
+                    fn_items.extend(hb.items);
                     fy -= f.depth + 2.0;
                 }
             }
+            items.splice(bottom_float_start..bottom_float_start, fn_items);
         }
         items
     }
@@ -3529,6 +3647,12 @@ fn scale_vbox(vb: &mut VBox, factor: f64) {
                     *x *= factor;
                     *y *= factor;
                 }
+                Item::LinkBox { x1, y1, x2, y2, .. } => {
+                    *x1 *= factor;
+                    *y1 *= factor;
+                    *x2 *= factor;
+                    *y2 *= factor;
+                }
             }
         }
     }
@@ -3552,6 +3676,10 @@ fn center_vbox(vb: &mut VBox, width: f64) {
                 Item::Rotated { x, items, .. } => {
                     *x += delta;
                     crate::display::shift_items(items, delta, 0.0);
+                }
+                Item::LinkBox { x1, x2, .. } => {
+                    *x1 += delta;
+                    *x2 += delta;
                 }
             }
         }
@@ -3613,6 +3741,12 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
                         Item::Anchor { x: ix, y: iy, .. } => {
                             *ix += x;
                             *iy += baseline;
+                        }
+                        Item::LinkBox { x1, y1, x2, y2, .. } => {
+                            *x1 += x;
+                            *y1 += baseline;
+                            *x2 += x;
+                            *y2 += baseline;
                         }
                     }
                 }

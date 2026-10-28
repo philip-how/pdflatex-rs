@@ -57,6 +57,15 @@ pub enum Item {
         angle: f64,
         items: Vec<Item>,
     },
+    /// A hyperref-style link annotation rectangle in page coordinates,
+    /// before pdfTeX's 1pt link margin is added.
+    LinkBox {
+        x1: Pt,
+        y1: Pt,
+        x2: Pt,
+        y2: Pt,
+        url: String,
+    },
     Anchor {
         x: Pt,
         y: Pt,
@@ -86,6 +95,12 @@ pub(crate) fn shift_items(items: &mut [Item], dx: Pt, dy: Pt) {
                 *y += dy;
                 shift_items(items, dx, dy);
             }
+            Item::LinkBox { x1, y1, x2, y2, .. } => {
+                *x1 += dx;
+                *y1 += dy;
+                *x2 += dx;
+                *y2 += dy;
+            }
         }
     }
 }
@@ -98,7 +113,7 @@ pub(crate) fn set_color_items(items: &mut [Item], color: u32) {
             | Item::Line { color: c, .. }
             | Item::Circle { color: c, .. } => *c = color,
             Item::Rotated { items, .. } => set_color_items(items, color),
-            Item::Image { .. } | Item::Anchor { .. } => {}
+            Item::Image { .. } | Item::Anchor { .. } | Item::LinkBox { .. } => {}
         }
     }
 }
@@ -155,6 +170,12 @@ pub(crate) fn scale_items(items: &mut [Item], factor: Pt) {
                 *x *= factor;
                 *y *= factor;
                 *diameter *= factor;
+            }
+            Item::LinkBox { x1, y1, x2, y2, .. } => {
+                *x1 *= factor;
+                *y1 *= factor;
+                *x2 *= factor;
+                *y2 *= factor;
             }
             Item::Rotated { x, y, items, .. } => {
                 *x *= factor;
@@ -231,6 +252,12 @@ impl HB {
                     *x += dx;
                     *y += dy;
                 }
+                Item::LinkBox { x1, y1, x2, y2, .. } => {
+                    *x1 += dx;
+                    *y1 += dy;
+                    *x2 += dx;
+                    *y2 += dy;
+                }
             }
         }
     }
@@ -270,7 +297,7 @@ impl HB {
                 | Item::Line { color: c, .. }
                 | Item::Circle { color: c, .. } => *c = color,
                 Item::Rotated { items, .. } => set_color_items(items, color),
-                Item::Image { .. } | Item::Anchor { .. } => {}
+                Item::Image { .. } | Item::Anchor { .. } | Item::LinkBox { .. } => {}
             }
         }
     }
