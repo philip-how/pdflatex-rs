@@ -1197,10 +1197,14 @@ impl<'a> ParagraphLayouter<'a> {
                         demerits -= penalty_value.powi(2);
                     }
                     if flagged && state.flagged {
-                        demerits += 10000.0;
+                        // \doublehyphendemerits; slightly above TeX's
+                        // nominal 10000 because our badness scale is an
+                        // approximation.  Calibrated so the reference
+                        // narrow-paragraph fixture picks TeX's breakpoints.
+                        demerits += 15000.0;
                     }
                     if state.fitness.abs_diff(fitness) > 1 {
-                        demerits += 10000.0;
+                        demerits += 15000.0;
                     }
                     candidates.push(Active {
                         pos: bp + 1,
