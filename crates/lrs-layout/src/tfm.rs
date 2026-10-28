@@ -12,14 +12,22 @@ use std::collections::HashMap;
 pub struct Tfm {
     /// Width in em units, indexed by encoding slot.
     widths: Vec<f32>,
+    /// Exact fix_word widths, used for TeX's `store_scaled` rounding.
+    width_fix: Vec<i32>,
     /// Height above the baseline in em units.
     heights: Vec<f32>,
+    height_fix: Vec<i32>,
     /// Depth below the baseline in em units.
     depths: Vec<f32>,
+    depth_fix: Vec<i32>,
     /// Italic correction in em units.
     italics: Vec<f32>,
+    italic_fix: Vec<i32>,
     ligatures: HashMap<(u8, u8), u8>,
     kerns: HashMap<(u8, u8), f32>,
+    kern_fix: HashMap<(u8, u8), i32>,
+    /// Exact fix_word font dimensions (`\fontdimen`).
+    param_fix: Vec<i32>,
     /// TeX's `\fontdimen2` (interword space) in em units.
     pub space: f32,
     /// `\fontdimen3` (space stretch) in em units.
@@ -86,14 +94,27 @@ impl Tfm {
                 .map(|i| fixed(*words.get(base + i).unwrap_or(&0)))
                 .collect()
         };
+        let table_fix = |base: usize, n: usize| -> Vec<i32> {
+            (0..n)
+                .map(|i| *words.get(base + i).unwrap_or(&0) as i32)
+                .collect()
+        };
         let width_table = table(width_base, nw);
         let height_table = table(height_base, nh);
         let depth_table = table(depth_base, nd);
         let italic_table = table(italic_base, ni);
+        let width_table_fix = table_fix(width_base, nw);
+        let height_table_fix = table_fix(height_base, nh);
+        let depth_table_fix = table_fix(depth_base, nd);
+        let italic_table_fix = table_fix(italic_base, ni);
         let mut widths = vec![0.0; 256];
+        let mut width_fix = vec![0; 256];
         let mut heights = vec![0.0; 256];
+        let mut height_fix = vec![0; 256];
         let mut depths = vec![0.0; 256];
+        let mut depth_fix = vec![0; 256];
         let mut italics = vec![0.0; 256];
+        let mut italic_fix = vec![0; 256];
         let mut exists = [false; 256];
         for c in bc..=ec {
             let info = words[char_base + c];
@@ -105,14 +126,19 @@ impl Tfm {
             if width_index != 0 {
                 exists[slot] = true;
                 widths[slot] = *width_table.get(width_index).unwrap_or(&0.0);
+                width_fix[slot] = *width_table_fix.get(width_index).unwrap_or(&0);
             }
             heights[slot] = *height_table.get(height_index).unwrap_or(&0.0);
+            height_fix[slot] = *height_table_fix.get(height_index).unwrap_or(&0);
             depths[slot] = *depth_table.get(depth_index).unwrap_or(&0.0);
+            depth_fix[slot] = *depth_table_fix.get(depth_index).unwrap_or(&0);
             italics[slot] = *italic_table.get(italic_index).unwrap_or(&0.0);
+            italic_fix[slot] = *italic_table_fix.get(italic_index).unwrap_or(&0);
         }
         // Ligature/kern programs.
         let mut ligatures = HashMap::new();
         let mut kerns = HashMap::new();
+        let mut kern_fix = HashMap::new();
         for c in bc..=ec {
             let slot = (c & 0xff) as u8;
             let info = words[char_base + c];
@@ -147,6 +173,7 @@ impl Tfm {
                         let index = kern_base + (op as usize - 128) * 256 + remainder;
                         if let Some(word) = words.get(index) {
                             kerns.entry((slot, next)).or_insert(fixed(*word));
+                            kern_fix.entry((slot, next)).or_insert(*word as i32);
                         }
                     }
                 }
@@ -162,13 +189,22 @@ impl Tfm {
                 .map(|w| fixed(*w))
                 .unwrap_or(0.0)
         };
+        let param_fix: Vec<i32> = (0..np)
+            .map(|index| *words.get(param_base + index).unwrap_or(&0) as i32)
+            .collect();
         Some(Tfm {
             widths,
+            width_fix,
             heights,
+            height_fix,
             depths,
+            depth_fix,
             italics,
+            italic_fix,
             ligatures,
             kerns,
+            kern_fix,
+            param_fix,
             space: param(1),
             stretch: param(2),
             shrink: param(3),
@@ -205,4 +241,63 @@ impl Tfm {
     pub fn kern(&self, left: u8, right: u8) -> f32 {
         self.kerns.get(&(left, right)).copied().unwrap_or(0.0)
     }
+
+    /// TeX's `store_scaled`: convert a TFM fix_word to scaled points at
+    /// font size `z` using the exact truncating arithmetic from tex.web.
+    pub fn store_scaled(fix: i32, z: i64) -> i64 {
+        let bytes = fix.to_be_bytes();
+        let a = bytes[0] as i64;
+        let b = bytes[1] as i64;
+        let c = bytes[2] as i64;
+        let d = bytes[3] as i64;
+        let mut z = z;
+        let mut alpha = 16i64;
+        while z >= 0x4000_0000 {
+            z /= 2;
+            alpha *= 2;
+        }
+        let beta = 256 / alpha;
+        let sw = ((((d * z) / 256 + c * z) / 256 + b * z) / beta);
+        if a == 0 {
+            sw
+        } else if a == 255 {
+            sw - alpha * z
+        } else {
+            0
+        }
+    }
+
+    pub fn width_scaled(&self, code: u8, z: i64) -> i64 {
+        Self::store_scaled(self.width_fix[code as usize], z)
+    }
+
+    pub fn height_scaled(&self, code: u8, z: i64) -> i64 {
+        Self::store_scaled(self.height_fix[code as usize], z)
+    }
+
+    pub fn depth_scaled(&self, code: u8, z: i64) -> i64 {
+        Self::store_scaled(self.depth_fix[code as usize], z)
+    }
+
+    pub fn kern_scaled(&self, left: u8, right: u8, z: i64) -> i64 {
+        self.kern_fix
+            .get(&(left, right))
+            .map(|fix| Self::store_scaled(*fix, z))
+            .unwrap_or(0)
+    }
+
+    pub fn param_scaled(&self, index: usize, z: i64) -> i64 {
+        self.param_fix
+            .get(index)
+            .map(|fix| Self::store_scaled(*fix, z))
+            .unwrap_or(0)
+    }
+}
+
+/// TeX's `xn_over_d`: truncating `x * n / d`.
+pub fn xn_over_d(x: i64, n: i64, d: i64) -> i64 {
+    if d == 0 {
+        return 0;
+    }
+    x * n / d
 }

@@ -1510,23 +1510,29 @@ impl FontBook {
         let mut width = 0.0f64;
         let mut height = 0.0f64;
         let mut depth = 0.0f64;
+        // TeX stores character widths and kerns as integer scaled points,
+        // produced by `store_scaled`'s truncating fix_word arithmetic.
+        let size_sp = (size * 65536.0).round() as i64;
         for (index, (code, source)) in codes.iter().enumerate() {
             let ch = t1_char(*code)?;
             let gid = data.glyph_index(ch)?;
-            let base = if *code == 32 {
-                tfm.space
+            let base_sp = if *code == 32 {
+                tfm.param_scaled(1, size_sp)
             } else {
-                tfm.width(*code)
+                tfm.width_scaled(*code, size_sp)
             };
-            data.tfm_widths.borrow_mut().insert(gid, base);
+            data.tfm_widths
+                .borrow_mut()
+                .insert(gid, base_sp as f32 / 65536.0 / size as f32);
             data.t1_codes.borrow_mut().insert(gid, *code);
-            let mut advance = base as f64 * size;
+            let mut advance_sp = base_sp;
             if let Some((next, _)) = codes.get(index + 1) {
-                advance += tfm.kern(*code, *next) as f64 * size;
+                advance_sp += tfm.kern_scaled(*code, *next, size_sp);
             }
+            let advance = advance_sp as f64 / 65536.0;
             // TeX takes line height/depth from the TFM, not from the ink.
-            height = height.max(tfm.height(*code) as f64 * size);
-            depth = depth.max(tfm.depth(*code) as f64 * size);
+            height = height.max(tfm.height_scaled(*code, size_sp) as f64 / 65536.0);
+            depth = depth.max(tfm.depth_scaled(*code, size_sp) as f64 / 65536.0);
             width += advance;
             self.record_unicode(font, gid, source);
             glyphs.push(ShapedGlyph {

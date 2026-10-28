@@ -278,6 +278,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         context_hash: u64,
     ) -> Self {
         let par = ParagraphLayouter::new(fonts, hyph, images);
+        let mut cfg = cfg;
+        // TeX dimensions are truncated to scaled points when lengths are
+        // scanned; do the same for page margins so glyph targets land on the
+        // same sp grid as pdfTeX.
+        cfg.margin_left = (cfg.margin_left * 65536.0).floor() / 65536.0;
         let hits_start = cache.hits;
         let misses_start = cache.misses;
         Self {
@@ -542,7 +547,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         page: 0,
                     });
                     self.heading_index += 1;
+                    let heading_depth = layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
                     self.push_paragraph(&mut out, layout, x);
+                    // TeX inserts baselineskip glue between the heading box
+                    // and the first paragraph line, using the heading depth.
+                    prev_para_depth = Some(heading_depth);
                     // Keep a heading with the material that follows it.
                     out.push(VNode::Penalty { value: 10000 });
                     out.push(VNode::Glue {
@@ -1582,15 +1591,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn heading_space(&self, level: u8, before: bool) -> Pt {
         let em = self.cfg.base_size;
+        let ex = self
+            .fonts
+            .tfm_for(crate::font::MetricsFamily::Regular, em)
+            .map(|t| t.param_scaled(4, (em * 65536.0).round() as i64) as f64 / 65536.0)
+            .unwrap_or(0.43055 * em);
         match (level, before) {
             (0, true) => 1.5 * em,
             (0, false) => em,
-            (1, true) => 1.5 * em,
-            (1, false) => em,
-            (2, true) => 1.2 * em,
-            (2, false) => 1.2103 * em,
-            (3, true) => 0.9 * em,
-            (3, false) => 0.4 * em,
+            (1, true) => 3.5 * ex,
+            (1, false) => 2.3 * ex,
+            (2, true) => 3.5 * ex,
+            (2, false) => 2.3 * ex,
+            (3, true) => 3.25 * ex,
+            (3, false) => 1.5 * ex,
             (_, true) => 0.6 * em,
             (_, false) => 0.2 * em,
         }
@@ -3027,8 +3041,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         - baseline_from_top;
                     if std::env::var("LRS_DEBUG_BOX").is_ok() {
                         eprintln!(
-                            "box cursor={cursor:.2} h={:.2} d={:.2} baseline={baseline_y:.2}",
-                            b.height, b.depth
+                            "box cursor={cursor:.6} h={:.6} d={:.6} baseline={baseline_y:.6} sp={}",
+                            b.height,
+                            b.depth,
+                            (baseline_y * 65536.0).round() as i64
                         );
                     }
                     let x = left + b.x;

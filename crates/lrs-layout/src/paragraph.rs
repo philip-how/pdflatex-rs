@@ -567,13 +567,17 @@ impl<'a> ParagraphLayouter<'a> {
         self.fonts
             .tfm_for(self.fonts.font(font).metrics, size)
             .map(|tfm| {
+                let size_sp = (size * 65536.0).round() as i64;
                 if let Some(lig) = tfm.ligature(ca, cb) {
                     // Joining the two pieces across a discretionary forms a
                     // ligature (f+f -> ff / ffi).  The line is narrower by
                     // the difference between the ligature and the two pieces.
-                    (tfm.width(lig) - tfm.width(ca) - tfm.width(cb)) as f64 * size
+                    (tfm.width_scaled(lig, size_sp)
+                        - tfm.width_scaled(ca, size_sp)
+                        - tfm.width_scaled(cb, size_sp)) as f64
+                        / 65536.0
                 } else {
-                    tfm.kern(ca, cb) as f64 * size
+                    tfm.kern_scaled(ca, cb, size_sp) as f64 / 65536.0
                 }
             })
             .unwrap_or(0.0)
@@ -778,6 +782,105 @@ impl<'a> ParagraphLayouter<'a> {
         hb
     }
 
+    /// A hyphenation box made of exactly one glyph run, with the source
+    /// characters recovered from the T1 codes (ligature glyphs are expanded
+    /// back to their component letters).
+    fn single_run_text(
+        &self,
+        hb: &HB,
+    ) -> Option<(crate::font::FontId, f64, u32, Option<Arc<str>>, String)> {
+        let mut found = None;
+        for item in &hb.items {
+            let Item::GlyphRun {
+                font,
+                size,
+                glyphs,
+                color,
+                link,
+                ..
+            } = item
+            else {
+                return None;
+            };
+            if found.is_some() {
+                return None;
+            }
+            let data = self.fonts.font(*font);
+            let codes = data.t1_codes.borrow();
+            let mut text = String::new();
+            for g in glyphs {
+                let code = *codes.get(&g.gid)?;
+                let ch = crate::font::t1_char(code)?;
+                match ch {
+                    '\u{fb00}' => text.push_str("ff"),
+                    '\u{fb01}' => text.push_str("fi"),
+                    '\u{fb02}' => text.push_str("fl"),
+                    '\u{fb03}' => text.push_str("ffi"),
+                    '\u{fb04}' => text.push_str("ffl"),
+                    _ => text.push(ch),
+                }
+            }
+            found = Some((*font, *size, *color, link.clone(), text));
+        }
+        found
+    }
+
+    fn shape_single_font(
+        &self,
+        font: crate::font::FontId,
+        size: f64,
+        color: u32,
+        link: Option<Arc<str>>,
+        text: &str,
+    ) -> HB {
+        let runs = self.fonts.shape_runs(font, size, text);
+        let mut hb = HB::new();
+        for (run_font, run) in runs {
+            let mut glyphs = Vec::with_capacity(run.glyphs.len());
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color,
+                    link: link.clone(),
+                }],
+            ));
+        }
+        hb
+    }
+
+    /// pdfTeX joins the two halves of a non-breaking discretionary into one
+    /// word before shaping, so `of` + `fice` becomes the single `ffi`
+    /// ligature.  Reproduce that when a flagged penalty stays inside a line.
+    fn merge_hyphen_boxes(&self, left: &HBox, right: &HBox) -> Option<HBox> {
+        let (font, size, color, link, mut text) = self.single_run_text(&left.hb)?;
+        let (rfont, rsize, rcolor, rlink, rtext) = self.single_run_text(&right.hb)?;
+        if font != rfont || (size - rsize).abs() > 1e-9 || color != rcolor || link != rlink {
+            return None;
+        }
+        text.push_str(&rtext);
+        let hb = self.shape_single_font(font, size, color, link, &text);
+        let mut footnotes = left.footnotes.clone();
+        footnotes.extend(right.footnotes.iter().copied());
+        Some(HBox { hb, footnotes })
+    }
+
     fn space_glue(&self, style: TextStyle, space_factor: u32, frenchspacing: bool) -> Node {
         let size = style.size_pt();
         let family = Family::from(style.family);
@@ -790,16 +893,24 @@ impl<'a> ParagraphLayouter<'a> {
             size,
         );
         if let Some(tfm) = self.fonts.tfm_for(self.fonts.font(font).metrics, size) {
-            let scale = space_factor as f64 / 1000.0;
-            let mut width = tfm.space as f64 * size;
+            // TeX's app_space: scale the fontdimens with store_scaled, then
+            // multiply stretch/shrink by xn_over_d's truncating arithmetic.
+            let size_sp = (size * 65536.0).round() as i64;
+            let mut width = tfm.param_scaled(1, size_sp);
             if space_factor >= 2000 && !frenchspacing {
-                width += tfm.extra_space as f64 * size;
+                width += tfm.param_scaled(6, size_sp);
             }
+            let stretch =
+                crate::tfm::xn_over_d(tfm.param_scaled(2, size_sp), space_factor as i64, 1000);
+            let shrink = crate::tfm::xn_over_d(
+                tfm.param_scaled(3, size_sp),
+                1000,
+                (space_factor as i64).max(1),
+            );
             return Node::Glue {
-                width,
-                stretch: tfm.stretch as f64 * size * scale,
-                // TeX's app_space divides the shrink by the space factor.
-                shrink: tfm.shrink as f64 * size / scale.max(0.001),
+                width: width as f64 / 65536.0,
+                stretch: stretch as f64 / 65536.0,
+                shrink: shrink as f64 / 65536.0,
             };
         }
         let space = self
@@ -1435,24 +1546,59 @@ impl<'a> ParagraphLayouter<'a> {
         is_last: bool,
         first_chunk: bool,
     ) -> Line {
+        // Join non-breaking discretionaries before measuring the line, the
+        // way TeX re-forms ligatures across the two halves of a word.
+        let mut effective: Vec<Node> = nodes[start..end].to_vec();
+        let mut merge_at = 0usize;
+        while merge_at + 2 < effective.len() {
+            let can_merge = matches!(&effective[merge_at], Node::Box(_))
+                && matches!(
+                    &effective[merge_at + 1],
+                    Node::Penalty {
+                        flagged: true,
+                        hyphen: Some(_),
+                        ..
+                    }
+                )
+                && matches!(&effective[merge_at + 2], Node::Box(_));
+            if can_merge {
+                let merged = {
+                    let Node::Box(left) = &effective[merge_at] else {
+                        unreachable!()
+                    };
+                    let Node::Box(right) = &effective[merge_at + 2] else {
+                        unreachable!()
+                    };
+                    self.merge_hyphen_boxes(left, right)
+                };
+                if let Some(merged) = merged {
+                    effective[merge_at] = Node::Box(merged);
+                    effective.remove(merge_at + 1);
+                    effective.remove(merge_at + 1);
+                    continue;
+                }
+            }
+            merge_at += 1;
+        }
         let mut natural = 0.0;
         let mut stretch = 0.0;
         let mut shrink = 0.0;
+        let sp = |v: f64| (v * 65536.0).round() / 65536.0;
         let mut hyphen: Option<HBox> = None;
         let mut hyphenated = false;
-        for node in &nodes[start..end] {
+        for node in &effective {
             match node {
-                Node::Box(b) => natural += b.hb.width,
+                Node::Box(b) => natural += sp(b.hb.width),
                 Node::Glue {
                     width,
                     stretch: s,
                     shrink: h,
                 } => {
-                    natural += width;
-                    stretch += s;
-                    shrink += h;
+                    natural += sp(*width);
+                    stretch += sp(*s);
+                    shrink += sp(*h);
                 }
-                Node::Penalty { kern, .. } => natural += *kern,
+                Node::Penalty { kern, .. } => natural += sp(*kern),
                 Node::ForcedBreak => {}
                 Node::Anchor(_) => {}
             }
@@ -1467,40 +1613,50 @@ impl<'a> ParagraphLayouter<'a> {
             hyphen = Some(h.clone());
         }
         if let Some(h) = &hyphen {
-            natural += h.hb.width;
+            natural += sp(h.hb.width);
         }
         let first_line = start == 0 && first_chunk;
         let target = cfg.width - if first_line { cfg.indent } else { 0.0 };
         let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none()
             || cfg.align == Align::Justify && !is_last;
+        // TeX computes justified glue from integer scaled points and rounds
+        // every glue item separately.  Doing the same avoids sub-sp drift in
+        // the PDF's TJ corrections.
+        let natural_sp = (natural * 65536.0).round() as i64;
+        let stretch_sp = (stretch * 65536.0).round() as i64;
+        let shrink_sp = (shrink * 65536.0).round() as i64;
+        let target_sp = (target * 65536.0).round() as i64;
         let ratio = if justify && !is_last {
-            if natural < target {
-                if stretch > 1.0e8 {
+            if natural_sp < target_sp {
+                if stretch > 1.0e8 || stretch_sp == 0 {
                     0.0
-                } else if stretch > 0.0 {
-                    (target - natural) / stretch
                 } else {
-                    0.0
+                    (target_sp - natural_sp) as f64 / stretch_sp as f64
                 }
-            } else if shrink > 0.0 {
-                (target - natural) / shrink
+            } else if shrink_sp > 0 {
+                (target_sp - natural_sp) as f64 / shrink_sp as f64
             } else {
                 0.0
             }
         } else {
             0.0
         };
-        let offset = if cfg.align == Align::Center {
-            (target - natural).max(0.0) / 2.0
+        let offset_sp = if cfg.align == Align::Center {
+            ((target_sp - natural_sp).max(0) + 1) / 2
         } else if cfg.align == Align::Right {
-            (target - natural).max(0.0)
+            (target_sp - natural_sp).max(0)
         } else {
-            0.0
+            0
         };
-        let mut x = if first_line { cfg.indent } else { 0.0 } + offset;
+        let mut x_sp = if first_line {
+            (cfg.indent * 65536.0).round() as i64
+        } else {
+            0
+        } + offset_sp;
+        let mut x = x_sp as f64 / 65536.0;
         let mut hb = HB::new();
         let mut footnotes = Vec::new();
-        for node in &nodes[start..end] {
+        for node in &effective {
             match node {
                 Node::Box(b) => {
                     let mut copy = b.hb.clone();
@@ -1510,24 +1666,29 @@ impl<'a> ParagraphLayouter<'a> {
                     hb.height = hb.height.max(b.hb.height);
                     hb.depth = hb.depth.max(b.hb.depth);
                     footnotes.extend(b.footnotes.iter().copied());
-                    x += b.hb.width;
+                    x_sp += (b.hb.width * 65536.0).round() as i64;
+                    x = x_sp as f64 / 65536.0;
                 }
                 Node::Glue {
                     width,
                     stretch: s,
                     shrink: h,
                 } => {
-                    let mut w = *width;
+                    let mut w_sp = (*width * 65536.0).round() as i64;
                     if justify && !is_last {
                         if ratio >= 0.0 {
-                            w += ratio * s;
+                            w_sp += (ratio * (*s * 65536.0).round()).round() as i64;
                         } else {
-                            w += ratio * h;
+                            w_sp += (ratio * (*h * 65536.0).round()).round() as i64;
                         }
                     }
-                    x += w;
+                    x_sp += w_sp;
+                    x = x_sp as f64 / 65536.0;
                 }
-                Node::Penalty { kern, .. } => x += *kern,
+                Node::Penalty { kern, .. } => {
+                    x_sp += (*kern * 65536.0).round() as i64;
+                    x = x_sp as f64 / 65536.0;
+                }
                 Node::ForcedBreak => {}
                 Node::Anchor(key) => {
                     hb.items.push(Item::Anchor {
@@ -1539,21 +1700,25 @@ impl<'a> ParagraphLayouter<'a> {
             }
         }
         if let Some(h) = hyphen {
+            // Place the hyphen at the end of the last glyph's advance.  The
+            // box width can include a rounding unit that TeX does not carry
+            // into the pre-break hyphen position.
+            let mut hyphen_x = x;
+            for item in hb.items.iter().rev() {
+                if let Item::GlyphRun { x: rx, glyphs, .. } = item {
+                    if let Some(g) = glyphs.last() {
+                        hyphen_x = rx + g.x + g.advance;
+                    }
+                    break;
+                }
+            }
             let mut copy = h.hb;
-            copy.shift(x, 0.0);
+            copy.shift(hyphen_x, 0.0);
             hb.items.extend(copy.items);
-            hb.width = hb.width.max(x + copy.width);
+            hb.width = hb.width.max(hyphen_x + copy.width);
             hb.height = hb.height.max(copy.height);
             hb.depth = hb.depth.max(copy.depth);
         }
-        // A strut keeps the baseline grid stable.
-        // TeX's line strut is approximately 0.7em high and 0.2em deep.  Using
-        // the font's hhea ascender here would make every line taller than the
-        // baseline distance (and break the page grid).
-        let ascender = cfg.base_size * 0.7;
-        let descender = cfg.base_size * 0.2;
-        hb.height = hb.height.max(ascender);
-        hb.depth = hb.depth.max(descender);
         let line_width = hb.width;
         let line_height = hb.height;
         let line_depth = hb.depth;

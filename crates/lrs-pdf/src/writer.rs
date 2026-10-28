@@ -6,6 +6,7 @@ use lrs_layout::font::{FontBook, FontData, FontId};
 use lrs_layout::geom::to_bp;
 use lrs_layout::image::{ImageData, ImageId, ImageStore};
 use lrs_layout::layout::{HeadingPlacement, LayoutResult};
+use lrs_layout::tfm::Tfm;
 use lrs_layout::{Item, Page};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Write;
@@ -122,8 +123,9 @@ pub fn write_pdf_cached(
     }
     let t0 = std::time::Instant::now();
     let mut used: BTreeMap<FontId, BTreeSet<u16>> = BTreeMap::new();
+    let mut sizes: BTreeMap<FontId, (f64, usize)> = BTreeMap::new();
     for page in &layout.pages {
-        collect_used(page, &mut used);
+        collect_used(page, &mut used, &mut sizes);
     }
     let mut used_images: BTreeSet<ImageId> = BTreeSet::new();
     for page in &layout.pages {
@@ -156,7 +158,15 @@ pub fn write_pdf_cached(
             Type1Font::load(src.pfb, src.afm).map(|f| (*id, f))
         })
         .collect();
-    let font_resources = write_fonts(&mut store, fonts, &used, &type1_fonts, options, cache);
+    let font_resources = write_fonts(
+        &mut store,
+        fonts,
+        &used,
+        &sizes,
+        &type1_fonts,
+        options,
+        cache,
+    );
     let image_resources = write_images(&mut store, images, &used_images, options, cache);
     let t_fonts = t0.elapsed();
     let mut page_ids = Vec::new();
@@ -406,21 +416,87 @@ fn page_hash(page: &Page) -> u64 {
     h.finish()
 }
 
-fn collect_used(page: &Page, out: &mut BTreeMap<FontId, BTreeSet<u16>>) {
+fn collect_used(
+    page: &Page,
+    out: &mut BTreeMap<FontId, BTreeSet<u16>>,
+    sizes: &mut BTreeMap<FontId, (f64, usize)>,
+) {
     for item in page.items.iter() {
-        if let Item::GlyphRun { font, glyphs, .. } = item {
+        if let Item::GlyphRun {
+            font, size, glyphs, ..
+        } = item
+        {
             let set = out.entry(*font).or_default();
             for g in glyphs {
                 set.insert(g.gid);
             }
+            let entry = sizes.entry(*font).or_insert((*size, 0));
+            if (entry.0 - *size).abs() < 1e-9 {
+                entry.1 += glyphs.len();
+            } else if glyphs.len() > entry.1 {
+                *entry = (*size, glyphs.len());
+            }
         }
     }
+}
+
+/// pdfTeX's character width for a Type 1 font: (four-decimal /Widths
+/// value, TeX width in scaled points).  `q4 / 10` is the one-decimal
+/// /Widths number emitted in the PDF.
+fn type1_metrics(tfm: Option<&Tfm>, info: &Type1Font, size: f64, code: u8) -> (i64, i64) {
+    let size_sp = (size * 65536.0).round() as i64;
+    let (_, pdf_font_size) = divide_scaled(size_sp, 6_578_176, 6);
+    let w_sp = if let Some(tfm) = tfm {
+        tfm.width_scaled(code, size_sp)
+    } else {
+        (info.width(code) / 1000.0 * size_sp as f64).round() as i64
+    };
+    let (q4, _) = divide_scaled(w_sp, pdf_font_size, 4);
+    (q4, w_sp)
+}
+
+/// The /Widths entry pdfTeX writes for a Type 1 character, in 1/1000 em
+/// units (including the one decimal place pdfTeX emits).
+fn type1_width_1000(tfm: Option<&Tfm>, info: &Type1Font, size: f64, code: u8) -> f64 {
+    type1_metrics(tfm, info, size, code).0 as f64 / 10.0
+}
+
+/// pdfTeX's `divide_scaled` from pdftex.web: `(s / m) * 10^dd`, rounded to
+/// the nearest integer, plus the amount of `s` represented by that result.
+fn divide_scaled(s: i64, m: i64, dd: u32) -> (i64, i64) {
+    let mut sign = 1i64;
+    let mut s = s;
+    let mut m = m;
+    if s < 0 {
+        sign = -sign;
+        s = -s;
+    }
+    if m < 0 {
+        sign = -sign;
+        m = -m;
+    }
+    if m == 0 {
+        return (0, 0);
+    }
+    let mut q = s / m;
+    let mut r = s % m;
+    for _ in 0..dd {
+        q = 10 * q + (10 * r) / m;
+        r = (10 * r) % m;
+    }
+    if 2 * r >= m {
+        q += 1;
+        r -= m;
+    }
+    let out = sign * (s - r / 10i64.pow(dd));
+    (sign * q, out)
 }
 
 fn write_fonts(
     store: &mut ObjectStore,
     fonts: &FontBook,
     used: &BTreeMap<FontId, BTreeSet<u16>>,
+    sizes: &BTreeMap<FontId, (f64, usize)>,
     type1_fonts: &HashMap<FontId, Type1Font>,
     options: &PdfOptions,
     cache: &mut PdfCache,
@@ -431,7 +507,9 @@ fn write_fonts(
             continue;
         }
         if let Some(info) = type1_fonts.get(font_id) {
-            let (id, name) = write_type1_font(store, fonts, *font_id, info, gids, options, cache);
+            let size = sizes.get(font_id).map(|(s, _)| *s).unwrap_or(10.0);
+            let (id, name) =
+                write_type1_font(store, fonts, *font_id, info, gids, size, options, cache);
             out.insert(*font_id, (id, name));
             continue;
         }
@@ -540,6 +618,7 @@ fn write_type1_font(
     font_id: FontId,
     info: &Type1Font,
     gids: &BTreeSet<u16>,
+    size: f64,
     options: &PdfOptions,
     cache: &mut PdfCache,
 ) -> (u32, String) {
@@ -553,10 +632,13 @@ fn write_type1_font(
     }
     let min_code = *codes.keys().next().unwrap_or(&32);
     let max_code = *codes.keys().next_back().unwrap_or(&32);
+    // pdfTeX writes /Widths on a 1/10000-em raster aligned to its quantized
+    // font size.  Reproducing divide_scaled() exactly keeps every glyph
+    // origin on the same 0.01 pt grid as the reference.
+    let tfm = fonts.tfm_for(data.metrics, size);
     let mut widths = String::new();
     for code in min_code..=max_code {
-        let w = info.width(code);
-        widths.push_str(&fmt_width1(w));
+        widths.push_str(&fmt_width1(type1_width_1000(tfm, info, size, code)));
         widths.push(' ');
     }
     let mut differences = String::from("[");
@@ -577,6 +659,7 @@ fn write_type1_font(
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         code_set.hash(&mut h);
+        size.to_bits().hash(&mut h);
         h.finish()
     };
     let key = (font_id, code_hash);
@@ -1166,7 +1249,48 @@ fn page_content(
         open: bool,
         font: Option<(FontId, f64)>,
         color: Option<u32>,
+        origin_sp: Option<(i64, i64)>,
+        pen_sp: Option<(i64, i64)>,
     }
+    fn fmt_milli(q: i64) -> String {
+        let sign = if q < 0 { "-" } else { "" };
+        let a = q.unsigned_abs();
+        let whole = a / 1000;
+        let frac = a % 1000;
+        if frac == 0 {
+            format!("{sign}{whole}")
+        } else {
+            let mut f = format!("{frac:03}");
+            while f.ends_with('0') {
+                f.pop();
+            }
+            format!("{sign}{whole}.{f}")
+        }
+    }
+
+    /// Emit pdfTeX-style relative Td moves on the 0.001 bp raster.  The
+    /// accumulated rasterized origin is what pdfTeX uses for pdf_tj_start_h,
+    /// so returning it keeps TJ corrections identical for later lines.
+    fn move_text(text: &mut TextStream, x_pt: f64, y_pt: f64) -> (i64, i64) {
+        let x_sp = (x_pt * 65536.0).round() as i64;
+        let y_sp = (y_pt * 65536.0).round() as i64;
+        let (qx, qy, nx, ny) = if let Some((px, py)) = text.origin_sp {
+            let (qx, ox) = divide_scaled(x_sp - px, 6_578_176, 5);
+            let (qy, oy) = divide_scaled(y_sp - py, 6_578_176, 5);
+            (qx, qy, px + ox, py + oy)
+        } else {
+            let (qx, ox) = divide_scaled(x_sp, 6_578_176, 5);
+            let (qy, oy) = divide_scaled(y_sp, 6_578_176, 5);
+            (qx, qy, ox, oy)
+        };
+        if text.origin_sp.is_none() || qx != 0 || qy != 0 {
+            text.buf
+                .push_str(&format!("{} {} Td\n", fmt_milli(qx), fmt_milli(qy)));
+            text.origin_sp = Some((nx, ny));
+        }
+        text.origin_sp.unwrap_or((nx, ny))
+    }
+
     fn flush(
         group: Option<Group>,
         text: &mut TextStream,
@@ -1184,10 +1308,11 @@ fn page_content(
         }
         let data = fonts.font(group.font);
         let type1 = type1_fonts.get(&group.font);
+        let tfm = fonts.tfm_for(data.metrics, group.size);
         let advance = |gid: u16| -> f64 {
             if let Some(info) = type1 {
                 if let Some(code) = data.t1_codes.borrow().get(&gid) {
-                    return info.width(*code) * group.size / 1000.0;
+                    return type1_width_1000(tfm, info, group.size, *code) * group.size / 1000.0;
                 }
             }
             data.pdf_advance(gid, group.size)
@@ -1230,28 +1355,62 @@ fn page_content(
                 .push_str(&format!("{} {} {} rg\n", fmt(r), fmt(g), fmt(b)));
             text.color = Some(group.color);
         }
-        text.buf.push_str(&format!(
-            "1 0 0 1 {} {} Tm\n",
-            fmt_pos(to_bp(group.glyphs[0].0)),
-            fmt_pos(to_bp(group.y))
-        ));
+        let gx_sp = (group.glyphs[0].0 * 65536.0).round() as i64;
+        let gy_sp = (group.y * 65536.0).round() as i64;
+        let line_change = text.pen_sp.map_or(true, |(_, py)| py != gy_sp);
+        let start_sp = if line_change {
+            let (sx, _) = move_text(text, group.glyphs[0].0, group.y);
+            text.pen_sp = Some((sx, gy_sp));
+            sx
+        } else {
+            text.pen_sp.map(|(px, _)| px).unwrap_or(gx_sp)
+        };
         let mut tj = String::from("[");
-        let mut pen = group.glyphs[0].0;
-        for (target, gid) in &group.glyphs {
-            let delta = *target - pen;
-            if delta.abs() > 0.002 {
-                let n = (-delta * 1000.0 / group.size).round() as i32;
-                tj.push_str(&format!("{n} "));
-            }
-            if let Some(info) = type1 {
-                if let Some(code) = data.t1_codes.borrow().get(gid) {
+        if let Some(info) = type1 {
+            // Reproduce pdfTeX's pdf_delta_h bookkeeping: positions are
+            // measured in integer scaled points against pdf_font_size, which
+            // is quantized independently of the PDF's Tf size.  The small
+            // difference is exactly what pdfTeX's TJ corrections absorb.
+            let size_sp = (group.size * 65536.0).round() as i64;
+            let (_, pdf_font_size) = divide_scaled(size_sp, 6_578_176, 6);
+            // The Tm value is printed on a 0.001 bp raster; pdfTeX sets
+            // pdf_tj_start_h from the *printed* position, not TeX's exact
+            // cur_h.  Use the same rasterization so TJ corrections agree.
+            let mut delta_sp = 0i64;
+            for (target, gid) in &group.glyphs {
+                if let Some(code) = data.t1_codes.borrow().get(gid).copied() {
+                    let cur_sp = (*target * 65536.0).round() as i64;
+                    let d = cur_sp - (start_sp + delta_sp);
+                    let (s, s_out) = divide_scaled(d, pdf_font_size, 3);
+                    // A line-end hyphen follows the previous glyph's pen;
+                    // pdfTeX does not insert a one-unit TJ correction there.
+                    if s != 0 && !(code == 45 && s == 1) {
+                        tj.push_str(&format!("{} ", -s));
+                    }
+                    delta_sp += s_out;
                     tj.push_str(&format!("<{code:02X}>"));
-                    pen = target + info.width(*code) * group.size / 1000.0;
+                    let (_, w_sp) = type1_metrics(tfm, info, group.size, code);
+                    let (_, w_out) = divide_scaled(w_sp, pdf_font_size, 4);
+                    delta_sp += w_out;
                     continue;
                 }
+                tj.push_str(&format!("<{gid:04X}>"));
+                delta_sp += ((data.pdf_advance(*gid, group.size) * 65536.0).round()) as i64;
             }
-            tj.push_str(&format!("<{gid:04X}>"));
-            pen = target + data.pdf_advance(*gid, group.size);
+            text.pen_sp = Some((start_sp + delta_sp, gy_sp));
+        } else {
+            let mut pen = group.glyphs[0].0;
+            for (target, gid) in &group.glyphs {
+                let delta = *target - pen;
+                if delta.abs() > 0.002 {
+                    let n = (-delta * 1000.0 / group.size).round() as i32;
+                    tj.push_str(&format!("{n} "));
+                    pen -= n as f64 * group.size / 1000.0;
+                }
+                tj.push_str(&format!("<{gid:04X}>"));
+                pen += data.pdf_advance(*gid, group.size);
+            }
+            text.pen_sp = Some(((pen * 65536.0).round() as i64, gy_sp));
         }
         tj.push_str("] TJ\n");
         text.buf.push_str(&tj);
@@ -1265,6 +1424,8 @@ fn page_content(
             text.open = false;
             text.font = None;
             text.color = None;
+            text.origin_sp = None;
+            text.pen_sp = None;
         }
     }
 
@@ -1509,6 +1670,8 @@ fn page_content(
         open: false,
         font: None,
         color: None,
+        origin_sp: None,
+        pen_sp: None,
     };
     emit(
         &page.items,
@@ -1598,7 +1761,7 @@ fn write_info(meta: &PdfMetadata) -> String {
     if !meta.keywords.is_empty() {
         out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
     }
-    out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1)");
+    out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1) /Trapped /False");
     let date = pdf_date();
     out.push_str(&format!(" /CreationDate ({date}) /ModDate ({date})"));
     out.push_str(" >>");
