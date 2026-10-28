@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: working tree after 42e3c3a
+Engine commit: 4af75b1
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -67,6 +67,37 @@ source is not switched to Latin Modern by the harness), and Ricci.
 
 The harness diff that implements these tolerances is checked in as
 `benchmarks/compare-tolerances.patch`.
+
+## v2 suite (`latex-semantic-v2`)
+
+The new suite requires exact pixels at 144/288 DPI, exact glyph origins and
+bounds, and equal embedded font-outline inventories; the earlier semantic
+tolerances no longer apply.  Current score: 0/5 smoke, but the diagnostics are
+much narrower than before.
+
+Now matching in the text case:
+
+- text span segmentation, font per span, sequence numbers and paint order
+  (one BT/ET per text region, pdfTeX-style Tf reuse);
+- line and page geometry, font names, line breaks, baselines, glyph sequence;
+- FontDescriptor ascent/descent/cap-height/stem/bbox values.
+
+Remaining text-case gaps, in order of size:
+
+- `fonts`: candidates embed TrueType/CID programs; the reference embeds
+  subset Type1 programs.  Outlines must be the same Latin Modern Type1
+  outlines, and Type1 subsetting must include the same glyph set.
+- `raster`: every pixel must match, so the same Type1 outlines and
+  scaled-point-exact positions are required.
+- `glyph_position`/`text_paint`: ink bounds differ (OpenType vs Type1) and
+  glyph origins differ by up to ~0.01pt because the reference uses AFM
+  widths and scaled-point arithmetic; `spacewidth` also comes from the code-32
+  glyph of the Type1 program.
+- `document_semantics`: only `/PTEX.Fullbanner` and `/Trapped /False` differ;
+  the banner is pdfTeX technical provenance (the suite currently gates it).
+
+Other cases add the known math font-family, inline-picture, float/footnote and
+link/path differences.
 
 ## Latest engine work
 
