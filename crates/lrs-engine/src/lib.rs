@@ -89,6 +89,19 @@ impl Engine {
             );
         }
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
+        // LaTeX 2.09 (\documentstyle) defaults to A4; LaTeX2e defaults to
+        // US Letter.  The corpus contains both.
+        let has_paper_option = class
+            .1
+            .iter()
+            .any(|o| matches!(o.as_str(), "a4paper" | "letterpaper"));
+        if expanded_source.contains("\\documentstyle") && !has_paper_option {
+            layout_cfg.page_width = 597.50787;
+            layout_cfg.page_height = 845.04684;
+            if layout_cfg.column_count() == 1 {
+                layout_cfg.margin_left = (layout_cfg.page_width - layout_cfg.text_width) / 2.0;
+            }
+        }
         apply_geometry(&mut layout_cfg, &expanded_source);
         apply_setlength(&mut layout_cfg, &expanded_source);
         apply_length_assignments(&mut layout_cfg, &expanded_source);

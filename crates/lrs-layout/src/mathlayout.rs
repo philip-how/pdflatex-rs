@@ -645,7 +645,7 @@ impl<'a> MathLayouter<'a> {
         // TeX drops the superscript baseline by roughly a quarter em from
         // the top of the base before applying the minimum shift.
         let sup_shift =
-            (base_height - self.scaled(250.0)).max(constants.superscript_shift_up * scale);
+            (base_height - self.scaled(330.0)).max(constants.superscript_shift_up * scale);
         let sub_shift =
             (base_depth + self.scaled(80.0)).max(constants.subscript_shift_down * scale);
         let script_space = self.scaled(30.0);
