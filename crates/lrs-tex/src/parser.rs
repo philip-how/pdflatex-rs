@@ -458,6 +458,39 @@ impl Parser {
                 }));
                 true
             }
+            "hfuzz"
+            | "vfuzz"
+            | "tolerance"
+            | "pretolerance"
+            | "emergencystretch"
+            | "hbadness"
+            | "vbadness"
+            | "widowpenalty"
+            | "clubpenalty"
+            | "brokenpenalty"
+            | "interlinepenalty"
+            | "linepenalty"
+            | "hyphenpenalty"
+            | "exhyphenpenalty"
+            | "doublehyphendemerits"
+            | "finalhyphendemerits"
+            | "adjdemerits"
+            | "displaywidowpenalty"
+            | "predisplaypenalty"
+            | "postdisplaypenalty"
+            | "abovedisplayskip"
+            | "belowdisplayskip"
+            | "abovedisplayshortskip"
+            | "belowdisplayshortskip"
+            | "parskip" => {
+                if let Some(t) = self.ex.peek_non_space() {
+                    if t.is_char('=') {
+                        self.ex.next();
+                    }
+                }
+                let _ = self.parse_length_arg(line);
+                true
+            }
             "vskip" => {
                 let len = self.parse_length_arg(line);
                 blocks.push(Block::VSpace(len));
@@ -1545,6 +1578,38 @@ impl Parser {
                     height,
                     depth: Length::ZERO,
                 });
+                true
+            }
+            "hfuzz"
+            | "vfuzz"
+            | "tolerance"
+            | "pretolerance"
+            | "emergencystretch"
+            | "hbadness"
+            | "vbadness"
+            | "widowpenalty"
+            | "clubpenalty"
+            | "brokenpenalty"
+            | "interlinepenalty"
+            | "linepenalty"
+            | "hyphenpenalty"
+            | "exhyphenpenalty"
+            | "doublehyphendemerits"
+            | "finalhyphendemerits"
+            | "adjdemerits"
+            | "displaywidowpenalty"
+            | "predisplaypenalty"
+            | "postdisplaypenalty"
+            | "abovedisplayskip"
+            | "belowdisplayskip"
+            | "abovedisplayshortskip"
+            | "belowdisplayshortskip" => {
+                if let Some(t) = self.ex.peek_non_space() {
+                    if t.is_char('=') {
+                        self.ex.next();
+                    }
+                }
+                let _ = self.parse_length_arg(line);
                 true
             }
             "vskip" => {

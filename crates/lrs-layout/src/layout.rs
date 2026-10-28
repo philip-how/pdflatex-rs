@@ -2071,16 +2071,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 text: format!("{}  ", note.number),
                 style: TextStyle::default().with_size(self.cfg.base_size * 0.8),
             }];
+            let note_size = self.cfg.base_size * 0.8;
             for b in &note.blocks {
                 if let Block::Paragraph(p) = b {
-                    inlines.extend(p.inlines.clone());
+                    inlines.extend(restyle_size_inlines(&p.inlines, note_size));
                 }
             }
             let note_width = self.cfg.column_width();
             let mut cfg = self.par_cfg(note_width);
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
-            cfg.base_size = self.cfg.base_size * 0.8;
+            cfg.base_size = note_size;
             cfg.baselineskip = self.cfg.base_size * 0.96;
             let layout = self.par.layout(&inlines, &cfg);
             let height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
@@ -2275,6 +2276,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             } else {
                 0.0
             };
+            let span_footnotes: Vec<usize> = {
+                let mut v = Vec::new();
+                for s in &spans {
+                    for id in &s.footnotes {
+                        if !v.contains(id) {
+                            v.push(*id);
+                        }
+                    }
+                }
+                v
+            };
             let span_only: f64 = spans.iter().map(|b| b.height + b.depth).sum();
             let wide_budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
             let (mut wide_top, mut deferred_wide) = self.pack_items(
@@ -2367,8 +2379,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut height = initial_height;
                 let mut min_end = pos;
                 let mut last_break: Option<(usize, bool)> = None;
-                let mut footnotes: HashSet<usize> = HashSet::new();
-                let mut footnote_height = 0.0;
+                let mut footnotes: HashSet<usize> = if col_idx == 0 {
+                    span_footnotes.iter().copied().collect()
+                } else {
+                    HashSet::new()
+                };
+                let mut footnote_height: f64 = footnotes
+                    .iter()
+                    .filter_map(|id| self.footnotes.get(*id))
+                    .map(|f| f.height + f.depth + 2.0)
+                    .sum();
                 while i < material.len() {
                     match &material[i] {
                         VNode::Box(b) => {
@@ -3312,9 +3332,15 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
     let mut cursor = 0.0;
     let mut width: f64 = 0.0;
     let mut height: Option<f64> = None;
+    let mut footnotes: Vec<usize> = Vec::new();
     for node in &nodes {
         match node {
             VNode::Box(b) => {
+                for id in &b.footnotes {
+                    if !footnotes.contains(id) {
+                        footnotes.push(*id);
+                    }
+                }
                 let group_height = *height.get_or_insert(cursor + b.height);
                 let baseline = group_height - (cursor + b.height);
                 let mut shifted = match &b.items {
@@ -3374,7 +3400,7 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
             depth: (cursor - height).max(0.0),
             x: 0.0,
             items: BoxItems::Owned(items),
-            footnotes: Vec::new(),
+            footnotes,
             content_hash: hash,
         },
         placement,
@@ -3524,6 +3550,28 @@ fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
     }
     flush(&mut pending, &line_text, &mut out2);
     out2
+}
+
+fn restyle_size_inlines(inlines: &[Inline], size: Pt) -> Vec<Inline> {
+    inlines
+        .iter()
+        .map(|inline| match inline {
+            Inline::Text { text, style } => Inline::Text {
+                text: text.clone(),
+                style: style.with_size(size),
+            },
+            Inline::Link { url, children } => Inline::Link {
+                url: url.clone(),
+                children: restyle_size_inlines(children, size),
+            },
+            Inline::HBox(children) => Inline::HBox(restyle_size_inlines(children, size)),
+            Inline::Superscript(children) => {
+                Inline::Superscript(restyle_size_inlines(children, size))
+            }
+            Inline::Subscript(children) => Inline::Subscript(restyle_size_inlines(children, size)),
+            other => other.clone(),
+        })
+        .collect()
 }
 
 fn restyle_size(blocks: &[Block], size: Pt) -> Vec<Block> {

@@ -628,8 +628,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     } else {
         (345.0, 550.0)
     };
-    let letter = options.iter().any(|o| o == "letterpaper");
-    let (pw, ph) = if letter {
+    let letter = !options.iter().any(|o| o == "a4paper");
+    let (pw, ph): (f64, f64) = if letter {
         (614.295, 794.97)
     } else {
         (597.50787, 845.04684)
@@ -641,9 +641,9 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         // Elsevier's A4 two-column layout.
         (468.0, 64.7, 24.5, 636.0, 106.0)
     } else if twocolumn {
-        (469.75, 72.27, 10.0, th, 125.27)
+        (469.75, ((pw - 469.75) / 2.0).max(10.0f64), 10.0, th, 125.27)
     } else {
-        (tw, 134.27, 18.0, th, 125.27)
+        (tw, ((pw - tw) / 2.0).max(10.0f64), 18.0, th, 125.27)
     };
     LayoutConfig {
         page_width: pw,
@@ -1673,6 +1673,22 @@ fn balanced_group(s: &str, open: usize) -> (String, usize) {
         i += 1;
     }
     (s[open + 1..].to_string(), s.len())
+}
+
+fn parse_dim_rel(s: &str, base: f64) -> Option<f64> {
+    let s = s.trim();
+    let split = s
+        .char_indices()
+        .find(|(_, c)| c.is_ascii_alphabetic())
+        .map(|(i, _)| i)
+        .unwrap_or(s.len());
+    let value: f64 = s[..split].trim().parse().ok()?;
+    let unit = s[split..].trim();
+    Some(match unit {
+        "em" => value * base,
+        "ex" => value * base * 0.43,
+        _ => parse_dim(s)?,
+    })
 }
 
 fn parse_dim(s: &str) -> Option<f64> {
