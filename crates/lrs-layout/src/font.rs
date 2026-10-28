@@ -559,6 +559,25 @@ struct RawMetrics {
     top_accent: f64,
 }
 
+fn math_alias(ch: char) -> Option<&'static str> {
+    Some(match ch {
+        '\u{03f5}' => "epsilon",
+        '\u{03b5}' => "epsilon",
+        '\u{0302}' => "hatwide",
+        '\u{22a4}' => "latticetop",
+        '\u{2016}' => "bardbl",
+        '\u{2211}' => "summationtext",
+        '\u{222b}' => "integral",
+        '\u{221a}' => "radical",
+        '\u{2212}' => "minus",
+        '\u{2260}' => "notequal",
+        '\u{2282}' => "propersubset",
+        '\u{2202}' => "partialdiff",
+        '\u{2026}' => "ellipsis",
+        _ => return None,
+    })
+}
+
 fn parse_afm_encoding(bytes: &[u8]) -> (Vec<Option<String>>, HashMap<String, u8>) {
     let mut names = vec![None; 256];
     let mut reverse = HashMap::new();
@@ -1310,6 +1329,14 @@ impl FontBook {
             "lmmi9",
             "lmmi10",
             "lmmi12",
+            "lmsy5",
+            "lmsy6",
+            "lmsy7",
+            "lmsy8",
+            "lmsy9",
+            "lmsy10",
+            "lmex10",
+            "msbm10",
             "rm-lmr5",
             "rm-lmr6",
             "rm-lmr7",
@@ -1804,6 +1831,7 @@ impl FontBook {
         let data = self.font(font);
         let gid = data.glyph_index(ch)?;
         let name = crate::mathnames::math_glyph_name(ch)
+            .or_else(|| math_alias(ch))
             .map(str::to_string)
             .or_else(|| {
                 data.face()
@@ -1880,6 +1908,11 @@ impl FontBook {
                 .shape_runs(font, size, &ch.to_string())
                 .into_iter()
                 .next();
+        }
+        if let Some(font) = self.math_italic_font(size) {
+            if let Some(run) = self.math_font_run(font, ch, size) {
+                return Some(run);
+            }
         }
         if let Some(font) = self.math_symbol_font(size) {
             if let Some(run) = self.math_font_run(font, ch, size) {
