@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: e060d7c + working tree
+Engine commit: f34d95c + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,21 +29,21 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts from `results/papers-final6`:
+Page counts from `results/papers-final7`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 16 |
+| attention | 16 | 15 |
 | resnet | 15 | 14 |
 | adam | 15 | 15 |
 | gan | 9 | 9 |
-| bert | 18 | 19 |
+| bert | 18 | 18 |
 | higgs | 45 | 44 |
 | shor | 28 | 30 |
 | ricci | 39 | 42 |
 
-Attention, Adam and GAN match exactly. ResNet and Higgs are one page short,
-BERT one page over (a float-queue artifact); Shor and Ricci over-produce.
+Adam, GAN and BERT match exactly. Attention, ResNet and Higgs are one page
+short; Shor and Ricci over-produce.
 
 ## Correctness fixes landed this round
 
