@@ -531,7 +531,10 @@ impl<'a> ParagraphLayouter<'a> {
                     footnotes: Vec::new(),
                 };
                 for (i, pos) in breaks.iter().enumerate() {
-                    let end = (*pos + 1).min(chars.len());
+                    let _ = i;
+                    // `hyphenate` returns the number of characters before the
+                    // break, so the fragment ends exactly at that index.
+                    let end = (*pos).min(chars.len());
                     if end <= start {
                         continue;
                     }
@@ -1115,10 +1118,20 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         (-10.0, 10000.0)
                     };
-                    if std::env::var("LRS_DEBUG_BREAKS").is_ok() && bp <= 4 {
+                    if std::env::var("LRS_DEBUG_BREAKS").is_ok()
+                        && ((bp <= 4)
+                            || ((cfg.width - 185.0).abs() < 1.0
+                                && state.pos == 0
+                                && bp >= 16
+                                && bp <= 26))
+                    {
                         eprintln!(
-                            "bp {bp} star {} natural {:.2} stretch {:.2} target {target:.2} ratio {ratio:.2} bad {badness:.1} tol {tol}",
-                            state.pos, natural, stretch
+                            "W {cw:.2} bp {bp} star {} natural {:.2} stretch {:.2} shrink {:.2} target {target:.2} ratio {ratio:.2} bad {badness:.1} tol {tol}",
+                            state.pos,
+                            natural,
+                            stretch,
+                            shrink,
+                            cw = cfg.width
                         );
                     }
                     if !forced && (ratio < -1.0 || badness > *tol) {
@@ -1416,26 +1429,45 @@ fn is_legal_break(nodes: &[Node], bp: usize) -> bool {
 }
 
 fn greedy_breaks(nodes: &[Node], cfg: &ParagraphConfig) -> Vec<(usize, usize)> {
+    // Last-resort breaker used only when the demerits pass finds no solution.
+    // Break at the last legal breakpoint that still fits the measure; never
+    // emit a line that overflows, which would squeeze words on top of each
+    // other in the renderer.
     let mut out = Vec::new();
-    let mut start = 0;
-    let mut last_break = None;
+    let mut start = 0usize;
+    let mut last_break: Option<usize> = None;
     let mut width = 0.0;
-    let mut i = 0;
+    let mut i = 0usize;
     while i < nodes.len() {
         match &nodes[i] {
-            Node::Box(b) => width += b.hb.width,
-            Node::Glue { width: w, .. } => {
-                width += w;
-                last_break = Some(i);
-                if width > cfg.width {
-                    if let Some(bp) = last_break {
+            Node::Box(b) => {
+                let next = width + b.hb.width;
+                if next > cfg.width + 0.01 {
+                    if let Some(bp) = last_break.filter(|bp| *bp > start) {
                         out.push((start, bp));
                         start = bp + 1;
                         width = 0.0;
+                        last_break = None;
                         i = start;
                         continue;
                     }
                 }
+                width = next;
+            }
+            Node::Glue { width: w, .. } => {
+                let next = width + w;
+                if next > cfg.width + 0.01 {
+                    if let Some(bp) = last_break.filter(|bp| *bp > start) {
+                        out.push((start, bp));
+                        start = bp + 1;
+                        width = 0.0;
+                        last_break = None;
+                        i = start;
+                        continue;
+                    }
+                }
+                width = next;
+                last_break = Some(i);
             }
             Node::Penalty { value, .. } if *value < 10000 => {
                 last_break = Some(i);
@@ -1444,6 +1476,7 @@ fn greedy_breaks(nodes: &[Node], cfg: &ParagraphConfig) -> Vec<(usize, usize)> {
                 out.push((start, i));
                 start = i + 1;
                 width = 0.0;
+                last_break = None;
             }
             _ => {}
         }

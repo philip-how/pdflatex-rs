@@ -209,9 +209,14 @@ impl Hyphenator {
         let len = word.chars().count();
         let mut out = Vec::new();
         for k in 0..len.saturating_sub(1) {
-            if scores[k + 2] % 2 == 1 {
-                let left = k + 1;
-                let right = len - left;
+            // scores are boundary weights: boundary 0 is before the first
+            // character of the padded word, so the boundary after word
+            // character k (which sits at padded index k + 1) is k + 1.
+            if scores[k + 1] % 2 == 1 {
+                // `k` is already the number of characters to the left of
+                // the boundary.
+                let left = k;
+                let right = len - k;
                 if left >= self.left_min && right >= self.right_min {
                     out.push(k);
                 }

@@ -561,8 +561,14 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         author_size: None,
         title_lead: None,
         author_lead: None,
+        title_tail: None,
+        abstract_size: None,
+        abstract_leading: None,
+        paragraph_leading: None,
         title_bold: false,
         author_bold: false,
+        title_leading: None,
+        author_leading: None,
         base_size: size,
         par_indent: if size >= 11.0 { size * 1.5 } else { 15.0 },
         par_skip: 0.0,
@@ -755,27 +761,6 @@ fn extract_definitions(text: &str) -> String {
                     break;
                 }
             }
-        }
-        if captured_end.is_none()
-            && (rest.starts_with("\\newenvironment") || rest.starts_with("\\renewenvironment"))
-        {
-            let cmd_len = if rest.starts_with("\\renewenvironment") {
-                17
-            } else {
-                15
-            };
-            let mut j = i + cmd_len;
-            if j < text.len() && text.as_bytes()[j] == b'*' {
-                j += 1;
-            }
-            j = skip_optional_group(text, j);
-            // Name group.
-            j = read_braced_at(text, j).unwrap_or(j);
-            j = skip_optional_group(text, j);
-            j = skip_optional_group(text, j);
-            j = read_braced_at(text, j).unwrap_or(j);
-            j = read_braced_at(text, j).unwrap_or(j);
-            captured_end = Some(j);
         }
         if captured_end.is_none()
             && (rest.starts_with("\\DeclareMathOperator") || rest.starts_with("\\newtheorem"))
@@ -975,6 +960,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
         apply_maketitle_sizes(cfg, &text);
+        apply_abstract_style(cfg, &text);
         if text.contains("\\twocolumn") {
             cfg.columns = 2;
         }
@@ -1056,6 +1042,120 @@ fn latex_absolute_size(name: &str, base: f64) -> Option<f64> {
     })
 }
 
+fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
+    let mut found = None;
+    for marker in ["\\renewenvironment{abstract}", "\\newenvironment{abstract}"] {
+        if let Some(p) = source.find(marker) {
+            found = Some(p + marker.len());
+            break;
+        }
+    }
+    let start = match found {
+        Some(p) => p,
+        None => {
+            // Comments may mention the abstract environment before its
+            // definition; scan occurrences and keep the one with a font
+            // specification nearby.
+            let mut best = None;
+            let mut from = 0usize;
+            while let Some(p) = source[from..].find("abstract") {
+                let abs = from + p;
+                let window = &source[abs..(abs + 1200).min(source.len())];
+                if window.contains("\\@setsize") {
+                    best = Some(abs);
+                    break;
+                }
+                from = abs + 8;
+            }
+            match best {
+                Some(p) => p,
+                None => return,
+            }
+        }
+    };
+    let body = &source[start..(start + 1200).min(source.len())];
+    let Some(sp) = body.find("\\@setsize") else {
+        return;
+    };
+    let after = &body[sp + 9..];
+    // \\@setsize\\normalsize{12pt}\\xpt\\@xpt
+    let mut rest = after.trim_start();
+    if let Some(g) = rest.strip_prefix("\\normalsize") {
+        rest = g.trim_start();
+    }
+    let (lead, rest) = read_braced_dim(rest)
+        .map(|(v, r)| (Some(v), r))
+        .unwrap_or((None, rest));
+    let rest = rest.trim_start();
+    // In LaTeX 2.09 compatibility, \xpt expands to \@xpt (10pt) and
+    // \ixpt to \@ixpt (9pt), independent of the class size option.
+    let font = if let Some(r) = rest.strip_prefix("\\xpt") {
+        let _ = r;
+        Some(10.0)
+    } else if let Some(r) = rest.strip_prefix("\\ixpt") {
+        let _ = r;
+        Some(9.0)
+    } else if let Some(r) = rest.strip_prefix("\\viipt") {
+        let _ = r;
+        Some(7.0)
+    } else if let Some(r) = rest.strip_prefix("\\vipt") {
+        let _ = r;
+        Some(6.0)
+    } else {
+        None
+    };
+    if std::env::var("LRS_DEBUG_ABS").is_ok() {
+        eprintln!(
+            "abstract style: lead={lead:?} font={font:?} base={}",
+            cfg.base_size
+        );
+    }
+    cfg.abstract_leading = lead;
+    cfg.abstract_size = font;
+}
+
+fn find_size_leading(source: &str, name: &str) -> Option<f64> {
+    for marker in [
+        format!("\\def\\{name}"),
+        format!("\\newcommand\\{name}"),
+        format!("\\renewcommand\\{name}"),
+        format!("\\providecommand\\{name}"),
+    ] {
+        if let Some(p) = source.find(&marker) {
+            let body = &source[p..(p + 200).min(source.len())];
+            if let Some(sp) = body.find("\\\\@setsize") {
+                let after = &body[sp + 9..];
+                let mut rest = after.trim_start();
+                if let Some(g) = rest.strip_prefix("\\\\normalsize") {
+                    rest = g.trim_start();
+                }
+                if let Some((v, _)) = read_braced_dim(rest) {
+                    return Some(v);
+                }
+            }
+            // Standard classes use \\@setfontsize\\Large\\@xivpt{18}.
+            if let Some(sp) = body.find("\\\\@setfontsize") {
+                let after = &body[sp + 14..];
+                if let Some(open) = after.find('{') {
+                    if let Some(close) = after[open..].find('}') {
+                        if let Some(v) = parse_dim(&after[open + 1..open + close]) {
+                            return Some(v);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn read_braced_dim(input: &str) -> Option<(f64, &str)> {
+    let start = input.find('{')?;
+    let end = input[start + 1..].find('}')? + start + 1;
+    let v = parse_dim(&input[start + 1..end])?;
+    Some((v, &input[end + 1..]))
+}
+
 fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
     let pos = source
         .find("\\def\\@maketitle")
@@ -1075,6 +1175,14 @@ fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
                 break;
             }
         }
+    }
+    // Leading for the title line comes from the class's definition of the
+    // size command used before \\@title (e.g. \\def\\Large{...{16pt}...}).
+    if let Some(name) = ["LARGE", "Large", "large", "huge", "Huge"]
+        .iter()
+        .find(|n| title_part.contains(&format!("\\\\{n}")))
+    {
+        cfg.title_leading = find_size_leading(source, name);
     }
     if let Some(vp) = title_part.find("\\vskip") {
         let after = &title_part[vp + 6..];
@@ -1097,8 +1205,34 @@ fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
             cfg.title_lead = Some(v);
         }
     }
+    if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
+        let after_author = &body[au..];
+        if let Some(vp) = after_author.find("\\vskip") {
+            let after = after_author[vp + 6..].trim_start();
+            let mut end = 0usize;
+            let mut seen_unit = false;
+            for (i, c) in after.char_indices() {
+                if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+                    end = i + c.len_utf8();
+                } else if c.is_ascii_alphabetic() {
+                    seen_unit = true;
+                    end = i + c.len_utf8();
+                } else if seen_unit {
+                    break;
+                } else {
+                    break;
+                }
+            }
+            if let Some(v) = parse_dim(&after[..end]) {
+                cfg.title_tail = Some(v);
+            }
+        }
+    }
     if cfg.author_size.is_none() && body.contains("\\large") {
         cfg.author_size = latex_absolute_size("large", cfg.base_size);
+    }
+    if cfg.author_size.is_some() {
+        cfg.author_leading = find_size_leading(source, "large");
     }
     if source.contains("\\bf\\@author") || source.contains("\\bfseries\\@author") {
         cfg.author_bold = true;

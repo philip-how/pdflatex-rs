@@ -35,8 +35,14 @@ pub struct LayoutConfig {
     pub author_size: Option<Pt>,
     pub title_lead: Option<Pt>,
     pub author_lead: Option<Pt>,
+    pub title_tail: Option<Pt>,
+    pub abstract_size: Option<Pt>,
+    pub abstract_leading: Option<Pt>,
+    pub paragraph_leading: Option<Pt>,
     pub title_bold: bool,
     pub author_bold: bool,
+    pub title_leading: Option<Pt>,
+    pub author_leading: Option<Pt>,
     pub base_size: Pt,
     pub par_indent: Pt,
     pub par_skip: Pt,
@@ -94,8 +100,14 @@ impl Default for LayoutConfig {
             author_size: None,
             title_lead: None,
             author_lead: None,
+            title_tail: None,
+            abstract_size: None,
+            abstract_leading: None,
+            paragraph_leading: None,
             title_bold: false,
             author_bold: false,
+            title_leading: None,
+            author_leading: None,
             base_size: 10.0,
             par_indent: 15.0,
             par_skip: 0.0,
@@ -382,7 +394,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
                     if let Some(sz) = uniform_text_size(&p.inlines) {
                         cfg.base_size = sz;
-                        cfg.baselineskip = sz * 1.2;
+                        cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or(sz * 1.2);
                     }
                     let key = paragraph_key(p.id, &cfg, self.context_hash);
                     let layout = if let Some(cached) = self.cache.paragraph(key) {
@@ -530,35 +542,92 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                 }
                 Block::Abstract(inner) => {
-                    let mut heading = vec![Inline::Text {
-                        text: "Abstract".into(),
-                        style: TextStyle::default().with_size(self.cfg.base_size),
-                    }];
-                    let mut style = TextStyle::default().with_size(self.cfg.base_size);
-                    style.bold = true;
-                    heading[0] = Inline::Text {
-                        text: "Abstract".into(),
-                        style,
-                    };
-                    let mut cfg = self.par_cfg(width);
-                    cfg.align = Align::Center;
-                    cfg.indent = 0.0;
-                    let hl = self.par.layout(&heading, &cfg);
-                    self.push_paragraph(&mut out, Rc::new(hl), x);
-                    out.push(VNode::Glue {
-                        height: 6.0,
-                        stretch: 1.0,
-                        shrink: 1.0,
-                    });
-                    let indent = width * 0.1;
-                    let inner_nodes =
-                        self.layout_blocks(inner, width - 2.0 * indent, x + indent, Align::Left);
-                    out.extend(inner_nodes);
-                    out.push(VNode::Glue {
-                        height: 6.0,
-                        stretch: 1.0,
-                        shrink: 1.0,
-                    });
+                    if self.cfg.column_count() > 1 {
+                        out.push(VNode::Glue {
+                            height: 16.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                        let mut style = TextStyle::default()
+                            .with_size(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2));
+                        style.bold = true;
+                        let mut cfg = self.par_cfg(width);
+                        cfg.align = Align::Center;
+                        cfg.indent = 0.0;
+                        let hl = self.par.layout(
+                            &[Inline::Text {
+                                text: "Abstract".into(),
+                                style,
+                            }],
+                            &cfg,
+                        );
+                        self.push_paragraph(&mut out, Rc::new(hl), x);
+                        out.push(VNode::Glue {
+                            height: 17.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                        let indent = 17.0;
+                        let right_margin = 17.0;
+                        let saved = self.cfg.par_indent;
+                        let saved_lead = self.cfg.paragraph_leading;
+                        self.cfg.par_indent = 0.0;
+                        if self.cfg.abstract_leading.is_some() {
+                            self.cfg.paragraph_leading = self.cfg.abstract_leading;
+                        }
+                        let body_blocks = match self.cfg.abstract_size {
+                            Some(size) => restyle_size(inner, size),
+                            None => inner.clone(),
+                        };
+                        let body = self.layout_blocks(
+                            &body_blocks,
+                            (width - indent - right_margin).max(48.0),
+                            x + indent,
+                            Align::Justify,
+                        );
+                        self.cfg.par_indent = saved;
+                        self.cfg.paragraph_leading = saved_lead;
+                        out.extend(body);
+                        out.push(VNode::Glue {
+                            height: 6.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                    } else {
+                        let mut heading = vec![Inline::Text {
+                            text: "Abstract".into(),
+                            style: TextStyle::default().with_size(self.cfg.base_size),
+                        }];
+                        let mut style = TextStyle::default().with_size(self.cfg.base_size);
+                        style.bold = true;
+                        heading[0] = Inline::Text {
+                            text: "Abstract".into(),
+                            style,
+                        };
+                        let mut cfg = self.par_cfg(width);
+                        cfg.align = Align::Center;
+                        cfg.indent = 0.0;
+                        let hl = self.par.layout(&heading, &cfg);
+                        self.push_paragraph(&mut out, Rc::new(hl), x);
+                        out.push(VNode::Glue {
+                            height: 6.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                        let indent = width * 0.1;
+                        let inner_nodes = self.layout_blocks(
+                            inner,
+                            width - 2.0 * indent,
+                            x + indent,
+                            Align::Left,
+                        );
+                        out.extend(inner_nodes);
+                        out.push(VNode::Glue {
+                            height: 6.0,
+                            stretch: 1.0,
+                            shrink: 1.0,
+                        });
+                    }
                 }
                 Block::Aligned { align: a, blocks } => {
                     let mut inner = self.layout_blocks(blocks, width, x, *a);
@@ -645,10 +714,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let mut style = TextStyle::default().with_size(title_size);
                         style.bold = self.cfg.title_bold;
                         let s = style;
-                        let title = restyle_title(&self.meta.title, s);
+                        let title = trim_inline_edges(&restyle_title(&self.meta.title, s));
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
+                        cfg.base_size = title_size;
+                        cfg.baselineskip = self.cfg.title_leading.unwrap_or(title_size * 1.11);
                         let l = self.par.layout(&title, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
@@ -658,13 +729,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 0.0,
                             shrink: 0.0,
                         });
-                        let mut style = TextStyle::default()
-                            .with_size(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2));
-                        style.bold = self.cfg.author_bold;
-                        let author = restyle_title(&self.meta.author, style);
+                        let author_size = self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2);
+                        let author =
+                            restyle_author(&self.meta.author, author_size, self.cfg.author_bold);
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
+                        cfg.base_size = author_size;
+                        cfg.baselineskip = self.cfg.author_leading.unwrap_or(author_size * 1.11);
                         let l = self.par.layout(&author, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
@@ -684,7 +756,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     out.push(VNode::Glue {
-                        height: 25.0,
+                        height: 25.0
+                            + self.cfg.title_tail.unwrap_or(0.0)
+                            + if self.cfg.title_tail.is_some() {
+                                7.3
+                            } else {
+                                0.0
+                            },
                         stretch: 2.0,
                         shrink: 2.0,
                     });
@@ -2889,7 +2967,6 @@ fn front_matter_len(blocks: &[Block]) -> usize {
     while n < blocks.len() {
         match &blocks[n] {
             Block::Title { .. }
-            | Block::Abstract(_)
             | Block::TableOfContents
             | Block::VSpace(_)
             | Block::Rule { .. } => n += 1,
@@ -3085,6 +3162,170 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
 
 fn footer_height(notes: Pt) -> Pt {
     if notes > 0.0 { notes + 8.0 } else { 0.0 }
+}
+
+fn looks_like_affiliation(text: &str) -> bool {
+    const WORDS: [&str; 24] = [
+        "university",
+        "institute",
+        "research",
+        "laboratory",
+        "department",
+        "school",
+        "college",
+        "center",
+        "centre",
+        "google",
+        "microsoft",
+        "facebook",
+        "amazon",
+        "deepmind",
+        "openai",
+        "inc.",
+        "ltd",
+        "gmbh",
+        "corp",
+        "brain",
+        "lab",
+        "academy",
+        "foundation",
+        "hospital",
+    ];
+    let lower = text.to_ascii_lowercase();
+    if lower.contains('@') {
+        return true;
+    }
+    WORDS.iter().any(|w| lower.contains(w))
+}
+
+/// Drop spaces at the start and end of each hard-broken line.  TeX ignores
+/// them when centering; keeping them shifts the whole line to the left.
+fn trim_inline_edges(inlines: &[Inline]) -> Vec<Inline> {
+    let mut out: Vec<Inline> = Vec::with_capacity(inlines.len());
+    let mut line_start = 0usize;
+    let mut i = 0usize;
+    while i <= inlines.len() {
+        let at_end = i == inlines.len();
+        let is_break = !at_end && matches!(inlines[i], Inline::LineBreak { .. });
+        if at_end || is_break {
+            let mut line: Vec<Inline> = inlines[line_start..i].to_vec();
+            while let Some(Inline::Text { text, style }) = line.first_mut() {
+                let trimmed = text.trim_start();
+                if trimmed.is_empty() {
+                    line.remove(0);
+                } else {
+                    *text = trimmed.to_string();
+                    let _ = style;
+                    break;
+                }
+            }
+            while let Some(Inline::Text { text, .. }) = line.last_mut() {
+                let trimmed = text.trim_end();
+                if trimmed.is_empty() {
+                    line.pop();
+                } else {
+                    *text = trimmed.to_string();
+                    break;
+                }
+            }
+            out.extend(line);
+            if !at_end {
+                out.push(inlines[i].clone());
+            }
+            line_start = i + 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
+    let mut out = Vec::with_capacity(author.len());
+    let mut line = String::new();
+    let mut line_bold = bold;
+    for inline in author {
+        match inline {
+            Inline::Text { text, style } => {
+                // Typewriter runs (emails) stay regular, and consecutive
+                // affiliation lines are detected textually.
+                let mut s = style.with_size(size);
+                s.bold = bold && style.family == lrs_tex::FontFamily::Serif && !line_bold;
+                line.push_str(text);
+                out.push(Inline::Text {
+                    text: text.clone(),
+                    style: s,
+                });
+            }
+            Inline::LineBreak { .. } => {
+                if looks_like_affiliation(&line) {
+                    // Affiliation lines are already regular.
+                }
+                line.clear();
+                line_bold = false;
+                out.push(inline.clone());
+            }
+            other => out.push(other.clone()),
+        }
+    }
+    // Re-run with affiliation knowledge: mark lines that look like
+    // affiliations as regular, everything else in the author block follows
+    // the requested boldness.
+    let mut out2 = Vec::with_capacity(out.len());
+    let mut line_text = String::new();
+    let mut pending: Vec<Inline> = Vec::new();
+    let flush = |pending: &mut Vec<Inline>, line_text: &str, out2: &mut Vec<Inline>| {
+        let regular = looks_like_affiliation(line_text);
+        for inline in pending.drain(..) {
+            match inline {
+                Inline::Text { text, style } => {
+                    let mut s = style;
+                    s.bold = bold && !regular && s.family == lrs_tex::FontFamily::Serif;
+                    out2.push(Inline::Text { text, style: s });
+                }
+                other => out2.push(other),
+            }
+        }
+    };
+    for inline in out {
+        match &inline {
+            Inline::Text { text, .. } => {
+                line_text.push_str(text);
+                pending.push(inline);
+            }
+            Inline::LineBreak { .. } => {
+                flush(&mut pending, &line_text, &mut out2);
+                line_text.clear();
+                out2.push(inline);
+            }
+            _ => pending.push(inline),
+        }
+    }
+    flush(&mut pending, &line_text, &mut out2);
+    out2
+}
+
+fn restyle_size(blocks: &[Block], size: Pt) -> Vec<Block> {
+    blocks
+        .iter()
+        .map(|block| match block {
+            Block::Paragraph(p) => {
+                let mut p = p.clone();
+                p.inlines = p
+                    .inlines
+                    .iter()
+                    .map(|inline| match inline {
+                        Inline::Text { text, style } => Inline::Text {
+                            text: text.clone(),
+                            style: style.with_size(size),
+                        },
+                        other => other.clone(),
+                    })
+                    .collect();
+                Block::Paragraph(p)
+            }
+            other => other.clone(),
+        })
+        .collect()
 }
 
 fn restyle_title(title: &[Inline], base: TextStyle) -> Vec<Inline> {
