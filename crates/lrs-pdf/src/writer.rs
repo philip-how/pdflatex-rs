@@ -419,25 +419,37 @@ fn write_fonts(
             cache.fonts.get(&key).unwrap()
         };
         let font_file_id = store.add(cached.file_stream.clone());
-        let bbox = data.bbox;
-        let scale = 1000.0 / data.upem;
+        let face = tex_face_metrics(&data.name);
+        let (bbox, ascent, descent, cap_height, stem_v) = match face {
+            Some((asc, desc, cap, stem, bbox)) => (bbox, asc, desc, cap, stem),
+            None => {
+                let (asc, desc, cap) = tex_vmetrics(&data);
+                (
+                    data.bbox,
+                    asc * 1000.0 / data.upem,
+                    desc * 1000.0 / data.upem,
+                    cap * 1000.0 / data.upem,
+                    80.0,
+                )
+            }
+        };
         let italic = data.italic_angle.abs() > 1.0;
         // Match the flags used by the Latin Modern Type 1 fonts shipped with
         // pdfLaTeX so that consumers classify the embedded face identically.
         let flags = if italic { 98u32 } else { 4u32 };
-        let (ascent, descent, cap_height) = tex_vmetrics(&data);
         let descriptor = format!(
-            "<< /Type /FontDescriptor /FontName /{} /Flags {} /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {} 0 R >>",
+            "<< /Type /FontDescriptor /FontName /{} /Flags {} /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile2 {} 0 R >>",
             base_name,
             flags,
-            fmt(bbox[0] * scale),
-            fmt(bbox[1] * scale),
-            fmt(bbox[2] * scale),
-            fmt(bbox[3] * scale),
+            fmt(bbox[0]),
+            fmt(bbox[1]),
+            fmt(bbox[2]),
+            fmt(bbox[3]),
             fmt(data.italic_angle.round()),
-            fmt(ascent * scale),
-            fmt(descent * scale),
-            fmt(cap_height * scale),
+            fmt(ascent),
+            fmt(descent),
+            fmt(cap_height),
+            fmt(stem_v),
             font_file_id
         );
         let descriptor_id = store.add(descriptor.into_bytes());
@@ -952,9 +964,15 @@ fn page_content(
         y: f64,
         glyphs: Vec<(f64, u16)>,
     }
+    struct TextStream {
+        buf: String,
+        open: bool,
+        font: Option<(FontId, f64)>,
+        color: Option<u32>,
+    }
     fn flush(
         group: Option<Group>,
-        content: &mut String,
+        text: &mut TextStream,
         links: &mut Vec<(String, [f64; 4])>,
         fonts: &FontBook,
         resources: &HashMap<FontId, (u32, String)>,
@@ -988,6 +1006,28 @@ fn page_content(
                 ],
             ));
         }
+        if !text.open {
+            text.buf.push_str("BT\n");
+            text.open = true;
+        }
+        if text.font != Some((group.font, group.size)) {
+            text.buf
+                .push_str(&format!("/{} {} Tf\n", resource, fmt(to_bp(group.size))));
+            text.font = Some((group.font, group.size));
+        }
+        if text.color != Some(group.color) {
+            let r = ((group.color >> 16) & 0xff) as f64 / 255.0;
+            let g = ((group.color >> 8) & 0xff) as f64 / 255.0;
+            let b = (group.color & 0xff) as f64 / 255.0;
+            text.buf
+                .push_str(&format!("{} {} {} rg\n", fmt(r), fmt(g), fmt(b)));
+            text.color = Some(group.color);
+        }
+        text.buf.push_str(&format!(
+            "1 0 0 1 {} {} Tm\n",
+            fmt_pos(to_bp(group.glyphs[0].0)),
+            fmt_pos(to_bp(group.y))
+        ));
         let mut tj = String::from("[");
         let mut pen = group.glyphs[0].0;
         for (target, gid) in &group.glyphs {
@@ -999,26 +1039,25 @@ fn page_content(
             tj.push_str(&format!("<{gid:04X}>"));
             pen = target + data.pdf_advance(*gid, group.size);
         }
-        tj.push_str("] TJ");
-        let r = ((group.color >> 16) & 0xff) as f64 / 255.0;
-        let g = ((group.color >> 8) & 0xff) as f64 / 255.0;
-        let b = (group.color & 0xff) as f64 / 255.0;
-        content.push_str(&format!(
-            "BT /{} {} Tf {} {} {} rg 1 0 0 1 {} {} Tm {} ET\n",
-            resource,
-            fmt(to_bp(group.size)),
-            fmt(r),
-            fmt(g),
-            fmt(b),
-            fmt(to_bp(group.glyphs[0].0)),
-            fmt(to_bp(group.y)),
-            tj
-        ));
+        tj.push_str("] TJ\n");
+        text.buf.push_str(&tj);
+    }
+
+    fn close_text(text: &mut TextStream, content: &mut String) {
+        if text.open {
+            text.buf.push_str("ET\n");
+            content.push_str(&text.buf);
+            text.buf.clear();
+            text.open = false;
+            text.font = None;
+            text.color = None;
+        }
     }
 
     fn emit(
         items: &[Item],
         content: &mut String,
+        text: &mut TextStream,
         links: &mut Vec<(String, [f64; 4])>,
         fonts: &FontBook,
         resources: &HashMap<FontId, (u32, String)>,
@@ -1047,7 +1086,7 @@ fn page_content(
                                 && (g.y - target_y).abs() < 0.001
                         });
                         if !same {
-                            flush(group.take(), content, links, fonts, resources);
+                            flush(group.take(), text, links, fonts, resources);
                             group = Some(Group {
                                 font: *font,
                                 size: *size,
@@ -1069,7 +1108,10 @@ fn page_content(
                     height,
                     color,
                 } => {
-                    flush(group.take(), content, links, fonts, resources);
+                    close_text(text, content);
+                    close_text(text, content);
+                    close_text(text, content);
+                    flush(group.take(), text, links, fonts, resources);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1091,7 +1133,8 @@ fn page_content(
                     width,
                     height,
                 } => {
-                    flush(group.take(), content, links, fonts, resources);
+                    close_text(text, content);
+                    flush(group.take(), text, links, fonts, resources);
                     if let Some(p) = image_resources.get(image) {
                         let w = to_bp(*width);
                         let h = to_bp(*height);
@@ -1138,7 +1181,10 @@ fn page_content(
                     thickness,
                     color,
                 } => {
-                    flush(group.take(), content, links, fonts, resources);
+                    close_text(text, content);
+                    close_text(text, content);
+                    close_text(text, content);
+                    flush(group.take(), text, links, fonts, resources);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1162,7 +1208,10 @@ fn page_content(
                     color,
                     filled,
                 } => {
-                    flush(group.take(), content, links, fonts, resources);
+                    close_text(text, content);
+                    close_text(text, content);
+                    close_text(text, content);
+                    flush(group.take(), text, links, fonts, resources);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1200,7 +1249,8 @@ fn page_content(
                     angle,
                     items: inner,
                 } => {
-                    flush(group.take(), content, links, fonts, resources);
+                    close_text(text, content);
+                    flush(group.take(), text, links, fonts, resources);
                     let theta = angle.to_radians();
                     let (sin, cos) = theta.sin_cos();
                     let px = to_bp(*x);
@@ -1218,20 +1268,36 @@ fn page_content(
                         fmt(-px),
                         fmt(-py)
                     ));
-                    emit(inner, content, links, fonts, resources, image_resources);
+                    emit(
+                        inner,
+                        content,
+                        text,
+                        links,
+                        fonts,
+                        resources,
+                        image_resources,
+                    );
                     content.push_str("Q Q Q\n");
                 }
                 Item::Anchor { .. } => {}
             }
         }
-        flush(group.take(), content, links, fonts, resources);
+        flush(group.take(), text, links, fonts, resources);
+        close_text(text, content);
     }
 
     let mut content = String::new();
     let mut links = Vec::new();
+    let mut text = TextStream {
+        buf: String::new(),
+        open: false,
+        font: None,
+        color: None,
+    };
     emit(
         &page.items,
         &mut content,
+        &mut text,
         &mut links,
         fonts,
         resources,
@@ -1367,6 +1433,42 @@ fn subset_tag(index: usize) -> String {
 /// Latin Modern, e.g. `LM Roman 12 Bold` -> `LMRoman12-Bold`.
 /// Latin Modern Type 1 vertical metrics, in units per em.  PyMuPDF and
 /// other consumers derive glyph bounding boxes from these values.
+
+/// Descriptor metrics pdfTeX writes for the Latin Modern faces.  They come
+/// from the Type1 private dictionaries, not from the OpenType hhea table.
+fn tex_face_metrics(name: &str) -> Option<(f64, f64, f64, f64, [f64; 4])> {
+    Some(match name {
+        "LM Roman 10" => (689.0, -194.0, 689.0, 69.0, [-430.0, -290.0, 1417.0, 1127.0]),
+        "LM Roman 10 Bold" => (
+            699.0,
+            -194.0,
+            699.0,
+            114.0,
+            [-486.0, -295.0, 1607.0, 1133.0],
+        ),
+        "LM Roman 10 Italic" => (689.0, -194.0, 689.0, 56.0, [-458.0, -290.0, 1386.0, 1125.0]),
+        "LM Roman 10 Bold Italic" => (
+            699.0,
+            -194.0,
+            699.0,
+            114.0,
+            [-518.0, -307.0, 1565.0, 1147.0],
+        ),
+        "LM Roman Caps 10" => (527.0, 0.0, 689.0, 89.0, [-496.0, -290.0, 1501.0, 1100.0]),
+        "LM Mono 10" => (599.0, -222.0, 599.0, 69.0, [-451.0, -316.0, 731.0, 1016.0]),
+        "LM Roman 9" => (689.0, -194.0, 689.0, 90.0, [-443.0, -292.0, 1454.0, 1128.0]),
+        "LM Roman 12" => (689.0, -194.0, 689.0, 65.0, [-422.0, -280.0, 1394.0, 1127.0]),
+        "LM Roman 12 Bold" => (
+            684.0,
+            -194.0,
+            684.0,
+            109.0,
+            [-476.0, -289.0, 1577.0, 1137.0],
+        ),
+        _ => return None,
+    })
+}
+
 fn tex_vmetrics(data: &lrs_layout::font::FontData) -> (f64, f64, f64) {
     let name = data.name.as_str();
     let upem = data.upem.max(1.0);
@@ -1435,6 +1537,20 @@ fn sanitize_name(name: &str) -> String {
 
 /// pdfTeX writes page dimensions in big points with at most three decimals.
 fn fmt_media(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".to_string();
+    }
+    let s = format!("{v:.3}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-0" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+/// pdfTeX prints text positions with three decimal places.
+fn fmt_pos(v: f64) -> String {
     if !v.is_finite() {
         return "0".to_string();
     }
