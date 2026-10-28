@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: c170c67 + working tree
+Engine commit: e060d7c + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,21 +29,21 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts from `results/papers-final5`:
+Page counts from `results/papers-final6`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 15 |
+| attention | 16 | 16 |
 | resnet | 15 | 14 |
 | adam | 15 | 15 |
 | gan | 9 | 9 |
-| bert | 18 | 18 |
+| bert | 18 | 19 |
 | higgs | 45 | 44 |
 | shor | 28 | 30 |
 | ricci | 39 | 42 |
 
-Adam, GAN and BERT match exactly; Attention, ResNet and Higgs are one page
-short; Shor and Ricci still over-produce.
+Attention, Adam and GAN match exactly. ResNet and Higgs are one page short,
+BERT one page over (a float-queue artifact); Shor and Ricci over-produce.
 
 ## Correctness fixes landed this round
 
@@ -94,6 +94,9 @@ short; Shor and Ricci still over-produce.
 - LaTeX 2.09 `\documentstyle` documents keep A4 geometry.
 - Bookmarks are emitted only when the document loads an outline package
   such as hyperref, matching pdfLaTeX's default (no `/Outlines`).
+- Top floats never rise above the column in which they are declared and are
+  capped by `\topfraction` (0.7); bottom floats may stay in their declaring
+  column.
 
 ## Why exact visual/structure is still a blocker
 

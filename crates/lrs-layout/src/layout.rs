@@ -2521,10 +2521,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 // column it starts in; anything declared after
                                 // text moves to the next column or page, as
                                 // TeX's output routine does.
-                                let placeable = at_column_top
+                                // Bottom floats may stay in the column in
+                                // which they were declared; top floats may
+                                // only rise to a column that has not yet
+                                // started.
+                                let placeable = (at_column_top || f.placement == 'b')
                                     && f.placement != 'H'
                                     && height + fh + footer_height(footnote_height) <= room
-                                    && height + fh <= room * 0.7;
+                                    && (f.placement == 'b' || height + fh <= room * 0.7);
                                 if placeable {
                                     page_floats.push(f.clone());
                                     height += fh;
