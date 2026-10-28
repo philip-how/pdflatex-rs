@@ -1621,11 +1621,19 @@ impl<'a> ParagraphLayouter<'a> {
             bp: 0,
         }];
         let mut best_at_end: Option<usize> = None;
-        let mut passes = [(cfg.tolerance, 0.0), (cfg.tolerance, cfg.emergency_stretch)];
+        // TeX retries with \tolerance=10000 when no feasible break sequence
+        // exists at the requested tolerance, so overfull paragraphs still
+        // produce sensible line breaks instead of one giant line.
+        let mut passes = [
+            (cfg.tolerance, 0.0),
+            (cfg.tolerance.max(10_000.0), cfg.emergency_stretch),
+        ];
         if cfg.emergency_stretch <= 0.0 {
             passes[1].1 = 0.0;
         }
         let mut success = false;
+        let mut used_greedy = false;
+        let mut greedy_result: Option<Vec<(usize, usize)>> = None;
         for (tol, emergency) in passes.iter_mut() {
             best_at_end = None;
             for bp in 0..=n {
@@ -1778,6 +1786,20 @@ impl<'a> ParagraphLayouter<'a> {
                 success = true;
                 break;
             }
+            if *tol <= cfg.tolerance {
+                // TeX's first fallback is the greedy break pass: it keeps a
+                // feasible line and ships the remainder overfull.  Only when
+                // even that cannot form a line do we retry the DP with
+                // \tolerance=10000 (long paragraphs whose first line is
+                // merely loose, not broken).
+                let greedy = greedy_breaks(nodes, cfg);
+                if greedy.len() > 1 {
+                    greedy_result = Some(greedy);
+                    used_greedy = true;
+                    success = true;
+                    break;
+                }
+            }
             // Retry with a fresh set of states.
             states = vec![Active {
                 pos: 0,
@@ -1788,8 +1810,8 @@ impl<'a> ParagraphLayouter<'a> {
                 bp: 0,
             }];
         }
-        let mut breaks: Vec<(usize, usize)> = Vec::new();
-        if success {
+        let mut breaks: Vec<(usize, usize)> = greedy_result.unwrap_or_default();
+        if success && !used_greedy {
             if let Some(mut idx) = best_at_end {
                 loop {
                     let s = &states[idx];

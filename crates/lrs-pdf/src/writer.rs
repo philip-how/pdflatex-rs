@@ -955,7 +955,10 @@ fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) 
         }
     }
     let mut map: HashMap<ObjectId, u32> = HashMap::new();
-    let resources = serialize_pdf_object(&Object::Dictionary(resources), &doc, store, &mut map)?;
+    let mut cache: HashMap<String, u32> = HashMap::new();
+    let resources =
+        serialize_pdf_object(&Object::Dictionary(resources), &doc, store, &mut map, &mut cache)?;
+    let resources = intern_resources(resources, store, &mut cache);
     let content = doc.get_page_content(page_id).ok()?;
     let content = strip_optional_content(&content);
     // Normalise the source page to a unit square so the shared image
@@ -978,7 +981,7 @@ fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) 
     );
     if let Ok(page_dict) = doc.get_dictionary(page_id) {
         if let Ok(group) = page_dict.get(b"Group") {
-            if let Some(group) = serialize_pdf_object(group, &doc, store, &mut map) {
+            if let Some(group) = serialize_pdf_object(group, &doc, store, &mut map, &mut cache) {
                 dict.push_str(&format!(" /Group {group}"));
             }
         }
@@ -991,11 +994,28 @@ fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) 
     Some(store.add(object))
 }
 
+/// Share identical resource dictionaries between imported form XObjects.
+/// Without this, every nested form inlines its own copy of the whole
+/// resource graph and PDF visitors see an exponential object tree.
+fn intern_resources(
+    serialized: String,
+    store: &mut ObjectStore,
+    cache: &mut HashMap<String, u32>,
+) -> String {
+    if let Some(id) = cache.get(&serialized) {
+        return format!("{id} 0 R");
+    }
+    let id = store.add(serialized.clone().into_bytes());
+    cache.insert(serialized, id);
+    format!("{id} 0 R")
+}
+
 fn serialize_pdf_object(
     object: &lopdf::Object,
     doc: &lopdf::Document,
     store: &mut ObjectStore,
     map: &mut HashMap<lopdf::ObjectId, u32>,
+    cache: &mut HashMap<String, u32>,
 ) -> Option<String> {
     use lopdf::Object;
     Some(match object {
@@ -1023,7 +1043,7 @@ fn serialize_pdf_object(
             let mut out = String::from("[");
             for item in items {
                 out.push(' ');
-                out.push_str(&serialize_pdf_object(item, doc, store, map)?);
+                out.push_str(&serialize_pdf_object(item, doc, store, map, cache)?);
             }
             out.push_str(" ]");
             out
@@ -1037,14 +1057,14 @@ fn serialize_pdf_object(
                 out.push_str(&format!(
                     " /{} {}",
                     pdf_name(key),
-                    serialize_pdf_object(value, doc, store, map)?
+                    serialize_pdf_object(value, doc, store, map, cache)?
                 ));
             }
             out.push_str(" >>");
             out
         }
         Object::Reference(id) => {
-            let new_id = copy_pdf_object(*id, doc, store, map)?;
+            let new_id = copy_pdf_object(*id, doc, store, map, cache)?;
             format!("{new_id} 0 R")
         }
         Object::Stream(_) => return None,
@@ -1056,6 +1076,7 @@ fn copy_pdf_object(
     doc: &lopdf::Document,
     store: &mut ObjectStore,
     map: &mut HashMap<lopdf::ObjectId, u32>,
+    cache: &mut HashMap<String, u32>,
 ) -> Option<u32> {
     if let Some(new_id) = map.get(&id) {
         return Some(*new_id);
@@ -1067,14 +1088,28 @@ fn copy_pdf_object(
         lopdf::Object::Stream(stream) => {
             let mut dict = stream.dict.clone();
             dict.remove(b"Length");
+            let mut resources_ref = String::new();
+            if let Ok(lopdf::Object::Dictionary(resources)) = dict.get(b"Resources") {
+                let resources = serialize_pdf_object(
+                    &lopdf::Object::Dictionary(resources.clone()),
+                    doc,
+                    store,
+                    map,
+                    cache,
+                )?;
+                let reference = intern_resources(resources, store, cache);
+                dict.remove(b"Resources");
+                resources_ref = format!(" /Resources {reference}");
+            }
             let serialized =
-                serialize_pdf_object(&lopdf::Object::Dictionary(dict), doc, store, map)?;
+                serialize_pdf_object(&lopdf::Object::Dictionary(dict), doc, store, map, cache)?;
             let mut out = format!(
-                "<< {} /Length {} >>\nstream\n",
+                "<< {}{} /Length {} >>\nstream\n",
                 serialized
                     .trim_start_matches("<<")
                     .trim_end_matches(">>")
                     .trim(),
+                resources_ref,
                 stream.content.len()
             )
             .into_bytes();
@@ -1082,7 +1117,7 @@ fn copy_pdf_object(
             out.extend_from_slice(b"\nendstream");
             out
         }
-        other => serialize_pdf_object(other, doc, store, map)?.into_bytes(),
+        other => serialize_pdf_object(other, doc, store, map, cache)?.into_bytes(),
     };
     store.set(new_id, body);
     Some(new_id)
