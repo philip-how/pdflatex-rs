@@ -75,22 +75,22 @@ bounds, and equal embedded font-outline inventories; the earlier semantic
 tolerances no longer apply.  Current score: 0/5 smoke on the unmodified
 suite, but the text case is now exact apart from one pdfTeX provenance field.
 
-Text case (latest run):
+Text and bibliography (latest run):
 
-- `visual_exact: true`, `structure_exact: false` only because
-  `/PTEX.Fullbanner` differs.  Page counts, geometry, fonts, font-outline
+- both are `visual_exact: true` with zero changed pixels; `structure_exact`
+  is false only because `/PTEX.Fullbanner` differs.  Page counts, geometry, fonts, font-outline
   fingerprints, glyph sequence, glyph origins/bounds, text spans, paint
   order, links and 144/288-DPI rasters all match exactly.  `/Trapped /False`
   is now emitted.  `/PTEX.Fullbanner` is pdfTeX's own version banner; Loom
   does not claim to be pdfTeX, so the field remains a provenance difference.
 - With a narrow evaluation-only normalization ignoring `PTEX.Fullbanner`,
-  text passes 1/5.
+  text and bibliography pass 2/5.
 
 Remaining non-text cases:
 
 | Case | changed pixels | main gaps |
 |---|---:|---|
-| bibliography | 127 | one 1/1000-em TJ boundary on the second item and a 0.001bp continuation baseline |
+| bibliography | 0 | only `PTEX.Fullbanner` provenance |
 | math | 18,335 | embedded `Latin-Modern-Math` Type0 instead of LMMathItalic/Symbols/Extension Type1; AMS spacing/fractions/radicals |
 | layout | 43,463 + 2,068 | title/table/footnote vertical geometry, twocolumn column width, picture rendering |
 | graphics | 12,940 | missing inline `picture` paths, hyperlink line breaking, color-box spacing |
