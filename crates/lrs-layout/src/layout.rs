@@ -2940,6 +2940,59 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         for node in nodes {
             match node {
+                VNode::Float(f) => {
+                    let b = &f.vbox;
+                    let baseline_from_top = cursor + b.height;
+                    let baseline_y =
+                        self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                    let x = left + b.x;
+                    let mut shifted = match &b.items {
+                        BoxItems::Owned(items) => items.clone(),
+                        BoxItems::ParagraphLine(layout, line) => {
+                            layout.lines[*line].hb.items.clone()
+                        }
+                    };
+                    for item in &mut shifted {
+                        match item {
+                            Item::GlyphRun { x: ix, y: iy, .. } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                            }
+                            Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                            }
+                            Item::Line { x1, y1, x2, y2, .. } => {
+                                *x1 += x;
+                                *y1 += baseline_y;
+                                *x2 += x;
+                                *y2 += baseline_y;
+                            }
+                            Item::Circle { x: ix, y: iy, .. } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                            }
+                            Item::Rotated {
+                                x: ix,
+                                y: iy,
+                                items,
+                                ..
+                            } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                                crate::display::shift_items(items, x, baseline_y);
+                            }
+                            Item::Anchor { x: ix, y: iy, key } => {
+                                *ix += x;
+                                *iy += baseline_y;
+                                self.page_map.insert(key.clone(), number);
+                            }
+                        }
+                    }
+                    items.extend(shifted);
+                    cursor += b.height + b.depth;
+                    first_box = false;
+                }
                 VNode::Box(b) => {
                     let anchor_only = match &b.items {
                         BoxItems::Owned(items) => {
@@ -3312,14 +3365,13 @@ fn float_placement(spec: &str) -> Option<char> {
     if spec.contains('H') {
         return None;
     }
-    if spec.contains('t') {
+    if spec.contains('h') {
+        // LaTeX tries the here position before the top of the next page.
+        Some('h')
+    } else if spec.contains('t') {
         Some('t')
     } else if spec.contains('b') {
         Some('b')
-    } else if spec.contains('h') {
-        // A here-float that does not fit is deferred; treating it as an
-        // unbreakable inline box would leave a hole at the bottom of a page.
-        Some('h')
     } else {
         // LaTeX's default placement is [tbp].
         Some('t')
