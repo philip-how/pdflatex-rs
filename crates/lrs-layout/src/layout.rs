@@ -31,6 +31,12 @@ pub struct LayoutConfig {
     pub footskip: Pt,
     pub head_height: Pt,
     pub head_sep: Pt,
+    pub title_size: Option<Pt>,
+    pub author_size: Option<Pt>,
+    pub title_lead: Option<Pt>,
+    pub author_lead: Option<Pt>,
+    pub title_bold: bool,
+    pub author_bold: bool,
     pub base_size: Pt,
     pub par_indent: Pt,
     pub par_skip: Pt,
@@ -84,6 +90,12 @@ impl Default for LayoutConfig {
             footskip: 30.0,
             head_height: 12.0,
             head_sep: 25.0,
+            title_size: None,
+            author_size: None,
+            title_lead: None,
+            author_lead: None,
+            title_bold: false,
+            author_bold: false,
             base_size: 10.0,
             par_indent: 15.0,
             par_skip: 0.0,
@@ -617,13 +629,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.extend(body);
                 }
                 Block::Title { .. } => {
+                    if std::env::var("LRS_DEBUG_TITLE").is_ok() {
+                        eprintln!(
+                            "layout title bold={} author_bold={}",
+                            self.cfg.title_bold, self.cfg.author_bold
+                        );
+                    }
                     out.push(VNode::Glue {
-                        height: 30.0,
+                        height: self.cfg.title_lead.unwrap_or(30.0),
                         stretch: 2.0,
                         shrink: 2.0,
                     });
                     if !self.meta.title.is_empty() {
-                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.728);
+                        let title_size = self.cfg.title_size.unwrap_or(self.cfg.base_size * 1.728);
+                        let mut style = TextStyle::default().with_size(title_size);
+                        style.bold = self.cfg.title_bold;
                         let s = style;
                         let title = restyle_title(&self.meta.title, s);
                         let mut cfg = self.par_cfg(width);
@@ -634,11 +654,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     if !self.meta.author.is_empty() {
                         out.push(VNode::Glue {
-                            height: 17.1,
+                            height: 17.1 + self.cfg.author_lead.unwrap_or(0.0),
                             stretch: 0.0,
                             shrink: 0.0,
                         });
-                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.2);
+                        let mut style = TextStyle::default()
+                            .with_size(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2));
+                        style.bold = self.cfg.author_bold;
                         let author = restyle_title(&self.meta.author, style);
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
@@ -652,7 +674,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 0.0,
                             shrink: 0.0,
                         });
-                        let style = TextStyle::default().with_size(self.cfg.base_size * 1.2);
+                        let style = TextStyle::default()
+                            .with_size(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2));
                         let date = restyle_title(&self.meta.date, style);
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;

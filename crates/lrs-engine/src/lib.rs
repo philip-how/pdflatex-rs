@@ -557,6 +557,12 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         footskip: 30.0,
         head_height: 12.0,
         head_sep: 25.0,
+        title_size: None,
+        author_size: None,
+        title_lead: None,
+        author_lead: None,
+        title_bold: false,
+        author_bold: false,
         base_size: size,
         par_indent: if size >= 11.0 { size * 1.5 } else { 15.0 },
         par_skip: 0.0,
@@ -968,6 +974,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_length_assignments(cfg, &text);
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
+        apply_maketitle_sizes(cfg, &text);
         if text.contains("\\twocolumn") {
             cfg.columns = 2;
         }
@@ -1028,6 +1035,117 @@ fn apply_font_sizes(cfg: &mut LayoutConfig, source: &str) {
             );
         }
         rest = r;
+    }
+}
+
+fn latex_absolute_size(name: &str, base: f64) -> Option<f64> {
+    let (large, larger, largest, huge) = if base >= 11.5 {
+        (14.4, 17.28, 20.74, 24.88)
+    } else if base >= 10.5 {
+        (12.0, 14.4, 17.28, 20.74)
+    } else {
+        (12.0, 14.4, 17.28, 20.74)
+    };
+    Some(match name {
+        "large" => large,
+        "Large" => larger,
+        "LARGE" => largest,
+        "huge" => huge,
+        "Huge" => 24.88,
+        _ => return None,
+    })
+}
+
+fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
+    let pos = source
+        .find("\\def\\@maketitle")
+        .or_else(|| source.find("\\renewcommand\\@maketitle"))
+        .or_else(|| source.find("\\@maketitle"));
+    let Some(pos) = pos else {
+        return;
+    };
+    let body = &source[pos..(pos + 900).min(source.len())];
+    let title_part = body.split("\\@title").next().unwrap_or(body);
+    for name in ["LARGE", "Large", "large", "huge", "Huge"] {
+        let pat = format!("\\{name}");
+        if let Some(p) = title_part.find(&pat) {
+            // Ignore unrelated uses before the title macro's own content.
+            if p < 500 {
+                cfg.title_size = latex_absolute_size(name, cfg.base_size);
+                break;
+            }
+        }
+    }
+    if let Some(vp) = title_part.find("\\vskip") {
+        let after = &title_part[vp + 6..];
+        let after = after.trim_start();
+        let mut end = 0usize;
+        let mut seen_unit = false;
+        for (i, c) in after.char_indices() {
+            if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+                end = i + c.len_utf8();
+            } else if c.is_ascii_alphabetic() {
+                seen_unit = true;
+                end = i + c.len_utf8();
+            } else if seen_unit {
+                break;
+            } else {
+                break;
+            }
+        }
+        if let Some(v) = parse_dim(&after[..end]) {
+            cfg.title_lead = Some(v);
+        }
+    }
+    if cfg.author_size.is_none() && body.contains("\\large") {
+        cfg.author_size = latex_absolute_size("large", cfg.base_size);
+    }
+    if source.contains("\\bf\\@author") || source.contains("\\bfseries\\@author") {
+        cfg.author_bold = true;
+    } else if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
+        let author_start = body[..au].rfind("\\hbox").unwrap_or(0);
+        if body[author_start..au].contains("\\bf") || body[author_start..au].contains("\\bfseries")
+        {
+            cfg.author_bold = true;
+        }
+    }
+    if title_part.contains("\\bf") || title_part.contains("\\bfseries") {
+        cfg.title_bold = true;
+    }
+    // The second \vskip before the author block sets the title/author gap.
+    if let Some(tp) = body.find("\\@title") {
+        let after_title = &body[tp..];
+        if let Some(vp) = after_title.find("\\vskip") {
+            let after = after_title[vp + 6..].trim_start();
+            let mut end = 0usize;
+            let mut seen_unit = false;
+            for (i, c) in after.char_indices() {
+                if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+                    end = i + c.len_utf8();
+                } else if c.is_ascii_alphabetic() {
+                    seen_unit = true;
+                    end = i + c.len_utf8();
+                } else if seen_unit {
+                    break;
+                } else {
+                    break;
+                }
+            }
+            if let Some(v) = parse_dim(&after[..end]) {
+                cfg.author_lead = Some(v);
+            }
+        }
+    }
+    if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
+        let before = &body[..au];
+        for name in ["LARGE", "Large", "large"] {
+            if let Some(p) = before.rfind(&format!("\\{name}")) {
+                if au - p < 400 {
+                    cfg.author_size = latex_absolute_size(name, cfg.base_size);
+                    break;
+                }
+            }
+        }
     }
 }
 
