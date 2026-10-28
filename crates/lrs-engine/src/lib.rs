@@ -107,6 +107,20 @@ impl Engine {
         apply_length_assignments(&mut layout_cfg, &expanded_source);
         apply_addtolength(&mut layout_cfg, &expanded_source);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
+        if layout_cfg.title_lead.is_none()
+            && layout_cfg.column_count() == 1
+            && class.0 != "elsarticle"
+            && !expanded_source.contains("\\documentstyle")
+        {
+            // Plain article.cls: \null + \vskip 2em before the title.
+            layout_cfg.title_lead = Some(4.0 * layout_cfg.base_size);
+            if layout_cfg.base_size >= 11.5 {
+                layout_cfg.author_lead = Some(3.3);
+                layout_cfg.title_tail = Some(6.7);
+            } else {
+                layout_cfg.title_tail = Some(-3.7);
+            }
+        }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         let natbib = expanded_source.contains("natbib");
         let natbib_numbers = natbib

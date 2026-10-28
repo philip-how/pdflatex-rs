@@ -742,12 +742,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             self.cfg.title_bold, self.cfg.author_bold
                         );
                     }
-                    out.push(VNode::Glue {
-                        height: self.cfg.title_lead.unwrap_or(30.0)
-                            + self.cfg.title_top_extra.unwrap_or(0.0),
-                        stretch: 2.0,
-                        shrink: 2.0,
-                    });
+                    let lead = self.cfg.title_lead.unwrap_or(30.0)
+                        + self.cfg.title_top_extra.unwrap_or(0.0);
+                    if self.cfg.column_count() == 1 {
+                        // Leading glue is dropped at the top of a page; an
+                        // empty box keeps the class's title skip.
+                        out.push(VNode::Box(VBox::plain(0.0, lead, 0.0, Vec::new())));
+                    } else {
+                        out.push(VNode::Glue {
+                            height: lead,
+                            stretch: 2.0,
+                            shrink: 2.0,
+                        });
+                    }
                     if !self.meta.title.is_empty() {
                         let title_size = self.cfg.title_size.unwrap_or(self.cfg.base_size * 1.728);
                         let mut style = TextStyle::default().with_size(title_size);
