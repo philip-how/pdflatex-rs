@@ -86,6 +86,9 @@ enum Node {
         value: i32,
         flagged: bool,
         hyphen: Option<HBox>,
+        /// Kerning between the characters on either side of this
+        /// discretionary point, applied when the line does not break here.
+        kern: f64,
     },
     ForcedBreak,
     Anchor(String),
@@ -153,6 +156,7 @@ impl<'a> ParagraphLayouter<'a> {
                                 value: 10000,
                                 flagged: false,
                                 hyphen: None,
+                                kern: 0.0,
                             });
                             nodes.push(self.space_glue(*style, 1000, cfg.frenchspacing));
                             space_factor = 1000;
@@ -173,6 +177,7 @@ impl<'a> ParagraphLayouter<'a> {
                         value: 10000,
                         flagged: false,
                         hyphen: None,
+                        kern: 0.0,
                     });
                     nodes.push(self.space_glue(style, 1000, cfg.frenchspacing));
                 }
@@ -534,6 +539,46 @@ impl<'a> ParagraphLayouter<'a> {
         HB::from_items(w, h, 0.0, items)
     }
 
+    /// TeX keeps the kerning between the two characters on either side of a
+    /// discretionary hyphen when the line does not break there.
+    fn kern_at(&self, chars: &[char], styles: &[TextStyle], left: usize, base: Pt) -> f64 {
+        let (Some(a), Some(b)) = (chars.get(left), chars.get(left + 1)) else {
+            return 0.0;
+        };
+        let (Some(sa), Some(sb)) = (styles.get(left), styles.get(left + 1)) else {
+            return 0.0;
+        };
+        if sa.family != sb.family || sa.bold != sb.bold || sa.italic != sb.italic {
+            return 0.0;
+        }
+        let (Some(ca), Some(cb)) = (crate::font::t1_code(*a), crate::font::t1_code(*b)) else {
+            return 0.0;
+        };
+        let size = sa.size_pt().max(0.01);
+        let font = self.fonts.text_font_sized(
+            TextKey {
+                family: Family::from(sa.family),
+                bold: sa.bold,
+                italic: sa.italic,
+            },
+            size,
+        );
+        let _ = base;
+        self.fonts
+            .tfm_for(self.fonts.font(font).metrics, size)
+            .map(|tfm| {
+                if let Some(lig) = tfm.ligature(ca, cb) {
+                    // Joining the two pieces across a discretionary forms a
+                    // ligature (f+f -> ff / ffi).  The line is narrower by
+                    // the difference between the ligature and the two pieces.
+                    (tfm.width(lig) - tfm.width(ca) - tfm.width(cb)) as f64 * size
+                } else {
+                    tfm.kern(ca, cb) as f64 * size
+                }
+            })
+            .unwrap_or(0.0)
+    }
+
     fn flush_word(&self, word: &mut WordBuilder, nodes: &mut Vec<Node>, cfg: &ParagraphConfig) {
         if word.fragments.is_empty() {
             return;
@@ -557,6 +602,7 @@ impl<'a> ParagraphLayouter<'a> {
                         value: 50,
                         flagged: false,
                         hyphen: None,
+                        kern: 0.0,
                     });
                     start = i + 1;
                 }
@@ -616,6 +662,7 @@ impl<'a> ParagraphLayouter<'a> {
                                 hb: hyphen,
                                 footnotes: Vec::new(),
                             }),
+                            kern: self.kern_at(&chars, &styles, start - 1, cfg.base_size),
                         });
                     }
                 }
@@ -1194,6 +1241,7 @@ impl<'a> ParagraphLayouter<'a> {
                             value,
                             flagged: f,
                             hyphen,
+                            ..
                         }) => {
                             flagged = *f;
                             if *f {
@@ -1404,7 +1452,7 @@ impl<'a> ParagraphLayouter<'a> {
                     stretch += s;
                     shrink += h;
                 }
-                Node::Penalty { .. } => {}
+                Node::Penalty { kern, .. } => natural += *kern,
                 Node::ForcedBreak => {}
                 Node::Anchor(_) => {}
             }
@@ -1479,7 +1527,7 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                     x += w;
                 }
-                Node::Penalty { .. } => {}
+                Node::Penalty { kern, .. } => x += *kern,
                 Node::ForcedBreak => {}
                 Node::Anchor(key) => {
                     hb.items.push(Item::Anchor {
