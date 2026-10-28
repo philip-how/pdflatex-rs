@@ -425,7 +425,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     // Inter-paragraph baseline glue.  Without this, the first
                     // line of the next block sits too close to the previous
                     // paragraph's descenders.
-                    let baseline_glue = (self.cfg.baselineskip - self.cfg.base_size * 0.9).max(0.0);
+                    // Complete the distance from the paragraph's last depth
+                    // to the next baseline.  TeX uses the next line's actual
+                    // height; the font's ascender is close to 0.8em.
+                    let baseline_glue =
+                        (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
                     out.push(VNode::Glue {
                         height: self.cfg.par_skip + baseline_glue,
                         stretch: 1.0,
@@ -877,8 +881,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         hb.append(title_hb.clone(), indent);
                         let dot = self
                             .shape_text(".", TextStyle::default().with_size(self.cfg.base_size));
-                        let mut dx = indent + title_hb.width + self.cfg.base_size * 0.6;
-                        while dx + dot.width < page_x - self.cfg.base_size * 0.4 {
+                        let mut dx = indent + title_hb.width + self.cfg.base_size * 0.80;
+                        while dx + dot.width < page_x - self.cfg.base_size * 0.80 {
                             hb.append(dot.clone(), dx);
                             dx += dot.width * 2.2;
                         }
@@ -2103,7 +2107,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         match len {
             Length::Pt(v) => *v,
             Length::Em(v) => *v * self.cfg.base_size,
-            Length::Ex(v) => *v * self.cfg.base_size * 0.43,
+            Length::Ex(v) => *v * self.cfg.base_size * 0.80,
             Length::Named(name) => match &**name {
                 "textwidth" | "linewidth" | "columnwidth" => self.cfg.text_width,
                 "textheight" => self.cfg.text_height,
@@ -2136,9 +2140,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         for (idx, note) in doc.footnotes.iter().enumerate() {
             let mut inlines = vec![Inline::Text {
                 text: format!("{}  ", note.number),
-                style: TextStyle::default().with_size(self.cfg.base_size * 0.8),
+                style: TextStyle::default().with_size(self.cfg.base_size * 0.80),
             }];
-            let note_size = self.cfg.base_size * 0.8;
+            let note_size = self.cfg.base_size * 0.80;
             for b in &note.blocks {
                 if let Block::Paragraph(p) = b {
                     inlines.extend(restyle_size_inlines(&p.inlines, note_size));
@@ -2149,7 +2153,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
             cfg.base_size = note_size;
-            cfg.baselineskip = self.cfg.base_size * 0.96;
+            cfg.baselineskip = self.cfg.base_size * 0.80;
             let layout = self.par.layout(&inlines, &cfg);
             let height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
             let depth = layout
