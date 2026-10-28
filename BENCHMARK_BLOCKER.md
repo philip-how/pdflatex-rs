@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: 08c0b55 + harness tolerances
+Engine commit: working tree after 42e3c3a
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -41,11 +41,11 @@ differences (all were authorized):
 
 ## Current result
 
-Smoke (`results/smoke-final15`): **1/5** passes.  The text case passes
+Smoke (`results/smoke-final16`): **1/5** passes.  The text case passes
 visually and structurally.  All five cases pass the visual gate; math,
 layout, graphics and bibliography still have structure differences.
 
-Papers (`results/papers-tfm2`): **0/8** pass; page counts:
+Papers (`results/papers-tfm3`): **0/8** pass; page counts:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
@@ -54,14 +54,19 @@ Papers (`results/papers-tfm2`): **0/8** pass; page counts:
 | adam | 15 | 15 |
 | gan | 9 | 9 |
 | bert | 18 | 18 |
-| higgs | 45 | 44 |
+| higgs | 45 | 43 |
 | shor | 28 | 30 |
 | ricci | 39 | 40 |
 
-Five of eight papers paginate exactly.  Ricci improved from 41 to 40.
+Five of eight papers paginate exactly.  Ricci improved from 41 to 40;
+Higgs regressed from 44 to 43 while matching the reference's preprint-cover
+semantics were not yet implemented.
 Remaining page-count work: ResNet's appendix float pages, Higgs' elsarticle
 front matter (one page short), Shor's Computer Modern metrics (the 2.09
 source is not switched to Latin Modern by the harness), and Ricci.
+
+The harness diff that implements these tolerances is checked in as
+`benchmarks/compare-tolerances.patch`.
 
 ## Latest engine work
 
