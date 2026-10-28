@@ -522,6 +522,8 @@ pub struct FontData {
     pub italic_corrections: &'static [(char, f64)],
     /// Latin Modern TFM family used for TeX-exact advances.
     pub metrics: MetricsFamily,
+    /// Advance in em units for glyphs shaped from TFM metrics.
+    pub tfm_widths: RefCell<HashMap<u16, f32>>,
     /// A parsed rustybuzz face.  The font bytes live in an `Arc` allocation
     /// that is never moved or mutated, so the self-reference is stable.
     shaper: rustybuzz::Face<'static>,
@@ -629,6 +631,7 @@ impl FontData {
             math,
             italic_corrections: &[],
             metrics: MetricsFamily::None,
+            tfm_widths: RefCell::new(HashMap::new()),
             shaper,
             metrics_cache: RefCell::new(HashMap::new()),
             glyph_cache: RefCell::new(HashMap::new()),
@@ -702,6 +705,21 @@ impl FontData {
         self.raw_metrics(gid).advance * self.scale(size)
     }
 
+    /// Advance used by the PDF font's /W array, in em units rounded to the
+    /// same 0.1/1000 precision pdfTeX writes.
+    pub fn pdf_width(&self, gid: u16) -> f64 {
+        if let Some(w) = self.tfm_widths.borrow().get(&gid) {
+            return (*w as f64 * 1000.0 * 10.0).round() / 10.0 / 1000.0;
+        }
+        self.raw_metrics(gid).advance / self.upem
+    }
+
+    /// Advance a PDF viewer will use for this glyph, including the rounding
+    /// in the /W array.
+    pub fn pdf_advance(&self, gid: u16, size: f64) -> f64 {
+        self.pdf_width(gid) * size
+    }
+
     pub fn metrics(&self, gid: u16, size: f64) -> GlyphMetrics {
         let m = self.raw_metrics(gid);
         let scale = self.scale(size);
@@ -761,6 +779,7 @@ pub struct FontBook {
     serif12_italic: FontId,
     serif17_regular: FontId,
     fallbacks: HashMap<FontId, FontId>,
+    sized: HashMap<(crate::text::Family, bool, bool, u16), FontId>,
     tfms: HashMap<&'static str, crate::tfm::Tfm>,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
     shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
@@ -773,6 +792,31 @@ const SERIF_BOLDITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman10-
 const SERIF12_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-regular.ttf");
 const SERIF12_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-bold.ttf");
 const SERIF12_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman12-italic.ttf");
+const SERIF5_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman5-regular.ttf");
+const SERIF6_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman6-regular.ttf");
+const SERIF7_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman7-regular.ttf");
+const SERIF8_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman8-regular.ttf");
+const SERIF9_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman9-regular.ttf");
+const SERIF5_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman5-bold.ttf");
+const SERIF6_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman6-bold.ttf");
+const SERIF7_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman7-bold.ttf");
+const SERIF8_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman8-bold.ttf");
+const SERIF9_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmroman9-bold.ttf");
+const SERIF7_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman7-italic.ttf");
+const SERIF8_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman8-italic.ttf");
+const SERIF9_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/lmroman9-italic.ttf");
+const SANS8_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans8-regular.ttf");
+const SANS9_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans9-regular.ttf");
+const SANS12_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans12-regular.ttf");
+const SANS17_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans17-regular.ttf");
+const SANS8_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans8-oblique.ttf");
+const SANS9_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans9-oblique.ttf");
+const SANS12_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans12-oblique.ttf");
+const SANS17_OBLIQUE: &[u8] = include_bytes!("../../../assets/fonts/lmsans17-oblique.ttf");
+const MONO8_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmmono8-regular.ttf");
+const MONO9_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmmono9-regular.ttf");
+const MONO12_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmmono12-regular.ttf");
+
 const SERIF17_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmroman17-regular.ttf");
 const SANS_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-regular.ttf");
 const SANS_BOLD: &[u8] = include_bytes!("../../../assets/fonts/lmsans10-bold.ttf");
@@ -796,18 +840,306 @@ impl FontBook {
             fonts.push(data);
             id
         };
-        let serif_regular = push("LM Roman 10", SERIF_REGULAR);
-        let serif_bold = push("LM Roman 10 Bold", SERIF_BOLD);
-        let serif_italic = push("LM Roman 10 Italic", SERIF_ITALIC);
-        let serif_bolditalic = push("LM Roman 10 Bold Italic", SERIF_BOLDITALIC);
-        let serif12_regular = push("LM Roman 12", SERIF12_REGULAR);
-        let serif12_bold = push("LM Roman 12 Bold", SERIF12_BOLD);
-        let serif12_italic = push("LM Roman 12 Italic", SERIF12_ITALIC);
-        let serif17_regular = push("LM Roman 17", SERIF17_REGULAR);
-        let sans_regular = push("LM Sans 10", SANS_REGULAR);
-        let sans_bold = push("LM Sans 10 Bold", SANS_BOLD);
-        let sans_italic = push("LM Sans 10 Oblique", SANS_OBLIQUE);
-        let mono = push("LM Mono 10", MONO_REGULAR);
+        use crate::text::Family;
+        let mut sized: HashMap<(Family, bool, bool, u16), FontId> = HashMap::new();
+        macro_rules! add_sized {
+            ($family:expr, $bold:expr, $italic:expr, $design:literal, $name:literal, $file:literal) => {{
+                let id = push(
+                    $name,
+                    include_bytes!(concat!("../../../assets/fonts/", $file)),
+                );
+                sized.insert(($family, $bold, $italic, $design), id);
+                id
+            }};
+        }
+        add_sized!(
+            Family::Serif,
+            false,
+            false,
+            5,
+            "LM Roman 5",
+            "lmroman5-regular.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            false,
+            6,
+            "LM Roman 6",
+            "lmroman6-regular.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            false,
+            7,
+            "LM Roman 7",
+            "lmroman7-regular.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            false,
+            8,
+            "LM Roman 8",
+            "lmroman8-regular.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            false,
+            9,
+            "LM Roman 9",
+            "lmroman9-regular.ttf"
+        );
+        let serif_regular = add_sized!(
+            Family::Serif,
+            false,
+            false,
+            10,
+            "LM Roman 10",
+            "lmroman10-regular.ttf"
+        );
+        let serif12_regular = add_sized!(
+            Family::Serif,
+            false,
+            false,
+            12,
+            "LM Roman 12",
+            "lmroman12-regular.ttf"
+        );
+        let serif17_regular = add_sized!(
+            Family::Serif,
+            false,
+            false,
+            17,
+            "LM Roman 17",
+            "lmroman17-regular.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            true,
+            false,
+            5,
+            "LM Roman 5 Bold",
+            "lmroman5-bold.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            true,
+            false,
+            6,
+            "LM Roman 6 Bold",
+            "lmroman6-bold.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            true,
+            false,
+            7,
+            "LM Roman 7 Bold",
+            "lmroman7-bold.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            true,
+            false,
+            8,
+            "LM Roman 8 Bold",
+            "lmroman8-bold.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            true,
+            false,
+            9,
+            "LM Roman 9 Bold",
+            "lmroman9-bold.ttf"
+        );
+        let serif_bold = add_sized!(
+            Family::Serif,
+            true,
+            false,
+            10,
+            "LM Roman 10 Bold",
+            "lmroman10-bold.ttf"
+        );
+        let serif12_bold = add_sized!(
+            Family::Serif,
+            true,
+            false,
+            12,
+            "LM Roman 12 Bold",
+            "lmroman12-bold.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            true,
+            7,
+            "LM Roman 7 Italic",
+            "lmroman7-italic.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            true,
+            8,
+            "LM Roman 8 Italic",
+            "lmroman8-italic.ttf"
+        );
+        add_sized!(
+            Family::Serif,
+            false,
+            true,
+            9,
+            "LM Roman 9 Italic",
+            "lmroman9-italic.ttf"
+        );
+        let serif_italic = add_sized!(
+            Family::Serif,
+            false,
+            true,
+            10,
+            "LM Roman 10 Italic",
+            "lmroman10-italic.ttf"
+        );
+        let serif12_italic = add_sized!(
+            Family::Serif,
+            false,
+            true,
+            12,
+            "LM Roman 12 Italic",
+            "lmroman12-italic.ttf"
+        );
+        let serif_bolditalic = add_sized!(
+            Family::Serif,
+            true,
+            true,
+            10,
+            "LM Roman 10 Bold Italic",
+            "lmroman10-bolditalic.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            false,
+            8,
+            "LM Sans 8",
+            "lmsans8-regular.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            false,
+            9,
+            "LM Sans 9",
+            "lmsans9-regular.ttf"
+        );
+        let sans_regular = add_sized!(
+            Family::Sans,
+            false,
+            false,
+            10,
+            "LM Sans 10",
+            "lmsans10-regular.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            false,
+            12,
+            "LM Sans 12",
+            "lmsans12-regular.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            false,
+            17,
+            "LM Sans 17",
+            "lmsans17-regular.ttf"
+        );
+        let sans_bold = add_sized!(
+            Family::Sans,
+            true,
+            false,
+            10,
+            "LM Sans 10 Bold",
+            "lmsans10-bold.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            true,
+            8,
+            "LM Sans 8 Oblique",
+            "lmsans8-oblique.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            true,
+            9,
+            "LM Sans 9 Oblique",
+            "lmsans9-oblique.ttf"
+        );
+        let sans_italic = add_sized!(
+            Family::Sans,
+            false,
+            true,
+            10,
+            "LM Sans 10 Oblique",
+            "lmsans10-oblique.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            true,
+            12,
+            "LM Sans 12 Oblique",
+            "lmsans12-oblique.ttf"
+        );
+        add_sized!(
+            Family::Sans,
+            false,
+            true,
+            17,
+            "LM Sans 17 Oblique",
+            "lmsans17-oblique.ttf"
+        );
+        add_sized!(
+            Family::Mono,
+            false,
+            false,
+            8,
+            "LM Mono 8",
+            "lmmono8-regular.ttf"
+        );
+        add_sized!(
+            Family::Mono,
+            false,
+            false,
+            9,
+            "LM Mono 9",
+            "lmmono9-regular.ttf"
+        );
+        let mono = add_sized!(
+            Family::Mono,
+            false,
+            false,
+            10,
+            "LM Mono 10",
+            "lmmono10-regular.ttf"
+        );
+        add_sized!(
+            Family::Mono,
+            false,
+            false,
+            12,
+            "LM Mono 12",
+            "lmmono12-regular.ttf"
+        );
         let caps = push("LM Roman Caps 10", CAPS_REGULAR);
         let math = push("Latin Modern Math", MATH);
         let dv_serif = push("DejaVu Serif", DEJAVU_SERIF);
@@ -815,27 +1147,30 @@ impl FontBook {
         let dv_sans = push("DejaVu Sans", DEJAVU_SANS);
         let dv_sans_bold = push("DejaVu Sans Bold", DEJAVU_SANS_BOLD);
         let dv_mono = push("DejaVu Sans Mono", DEJAVU_MONO);
-        fonts[serif_italic.0 as usize].italic_corrections = LMRI10_IC;
-        fonts[serif_bolditalic.0 as usize].italic_corrections = LMBXI10_IC;
-        fonts[serif12_italic.0 as usize].italic_corrections = LMRI12_IC;
-        fonts[sans_italic.0 as usize].italic_corrections = LMSSO10_IC;
-        for (id, family) in [
-            (serif_regular, MetricsFamily::Regular),
-            (serif_bold, MetricsFamily::Bold),
-            (serif_italic, MetricsFamily::Italic),
-            (serif_bolditalic, MetricsFamily::BoldItalic),
-            (serif12_regular, MetricsFamily::Regular),
-            (serif12_bold, MetricsFamily::Bold),
-            (serif12_italic, MetricsFamily::Italic),
-            (serif17_regular, MetricsFamily::Regular),
-            (sans_regular, MetricsFamily::Sans),
-            (sans_bold, MetricsFamily::SansBold),
-            (sans_italic, MetricsFamily::SansOblique),
-            (mono, MetricsFamily::Mono),
-            (caps, MetricsFamily::Caps),
-        ] {
-            fonts[id.0 as usize].metrics = family;
+        for ((family, bold, italic, _), id) in sized.iter() {
+            let metrics = match (family, bold, italic) {
+                (Family::Serif, false, false) => MetricsFamily::Regular,
+                (Family::Serif, true, false) => MetricsFamily::Bold,
+                (Family::Serif, false, true) => MetricsFamily::Italic,
+                (Family::Serif, true, true) => MetricsFamily::BoldItalic,
+                (Family::Sans, false, false) => MetricsFamily::Sans,
+                (Family::Sans, true, _) => MetricsFamily::SansBold,
+                (Family::Sans, false, true) => MetricsFamily::SansOblique,
+                (Family::Mono, _, _) => MetricsFamily::Mono,
+            };
+            fonts[id.0 as usize].metrics = metrics;
         }
+        fonts[caps.0 as usize].metrics = MetricsFamily::Caps;
+        for ((_, bold, italic, design), id) in sized.iter() {
+            let table = match (italic, bold) {
+                (true, true) => LMBXI10_IC,
+                (true, false) if *design >= 12 => LMRI12_IC,
+                (true, false) => LMRI10_IC,
+                _ => &[],
+            };
+            fonts[id.0 as usize].italic_corrections = table;
+        }
+        fonts[sans_italic.0 as usize].italic_corrections = LMSSO10_IC;
         let mut tfms = HashMap::new();
         macro_rules! load_tfms {
             ($($name:literal),* $(,)?) => {
@@ -892,7 +1227,6 @@ impl FontBook {
             "ec-lmtcsc10",
         );
         let mut text = HashMap::new();
-        use crate::text::Family;
         for (family, bold, italic, id) in [
             (Family::Serif, false, false, serif_regular),
             (Family::Serif, true, false, serif_bold),
@@ -917,18 +1251,16 @@ impl FontBook {
             );
         }
         let mut fallbacks = HashMap::new();
-        fallbacks.insert(serif12_regular, dv_serif);
-        fallbacks.insert(serif12_bold, dv_serif_bold);
-        fallbacks.insert(serif12_italic, dv_serif);
-        fallbacks.insert(serif17_regular, dv_serif);
-        fallbacks.insert(serif_regular, dv_serif);
-        fallbacks.insert(serif_bold, dv_serif_bold);
-        fallbacks.insert(serif_italic, dv_serif);
-        fallbacks.insert(serif_bolditalic, dv_serif_bold);
-        fallbacks.insert(sans_regular, dv_sans);
-        fallbacks.insert(sans_bold, dv_sans_bold);
-        fallbacks.insert(sans_italic, dv_sans);
-        fallbacks.insert(mono, dv_mono);
+        for ((family, bold, _, _), id) in sized.iter() {
+            let fallback = match family {
+                Family::Serif if *bold => dv_serif_bold,
+                Family::Serif => dv_serif,
+                Family::Sans if *bold => dv_sans_bold,
+                Family::Sans => dv_sans,
+                Family::Mono => dv_mono,
+            };
+            fallbacks.insert(*id, fallback);
+        }
         fallbacks.insert(caps, dv_serif);
         fallbacks.insert(math, dv_serif);
         Self {
@@ -941,6 +1273,7 @@ impl FontBook {
             serif12_italic,
             serif17_regular,
             fallbacks,
+            sized,
             tfms,
             used: RefCell::new(HashMap::new()),
             shape_cache: RefCell::new(HashMap::new()),
@@ -966,17 +1299,9 @@ impl FontBook {
     }
 
     pub fn text_font_sized(&self, key: TextKey, size: f64) -> FontId {
-        if key.family == crate::text::Family::Serif {
-            if size >= 16.0 && !key.bold && !key.italic {
-                return self.serif17_regular;
-            }
-            if size >= 11.5 {
-                return match (key.bold, key.italic) {
-                    (true, _) => self.serif12_bold,
-                    (false, true) => self.serif12_italic,
-                    (false, false) => self.serif12_regular,
-                };
-            }
+        let design = design_size(key.family, key.bold, key.italic, size);
+        if let Some(id) = self.sized.get(&(key.family, key.bold, key.italic, design)) {
+            return *id;
         }
         self.text[&key]
     }
@@ -1155,11 +1480,13 @@ impl FontBook {
         for (index, (code, source)) in codes.iter().enumerate() {
             let ch = t1_char(*code)?;
             let gid = data.glyph_index(ch)?;
-            let mut advance = if *code == 32 {
-                tfm.space as f64 * size
+            let base = if *code == 32 {
+                tfm.space
             } else {
-                tfm.width(*code) as f64 * size
+                tfm.width(*code)
             };
+            data.tfm_widths.borrow_mut().insert(gid, base);
+            let mut advance = base as f64 * size;
             if let Some((next, _)) = codes.get(index + 1) {
                 advance += tfm.kern(*code, *next) as f64 * size;
             }
@@ -1339,4 +1666,86 @@ pub fn t1_code(ch: char) -> Option<u8> {
         c if (33..=126).contains(&(c as u32)) => c as u8,
         _ => return None,
     })
+}
+
+/// NFSS design-size selection for Latin Modern (see t1lmr.fd and friends).
+fn design_size(family: crate::text::Family, bold: bool, italic: bool, size: f64) -> u16 {
+    use crate::text::Family;
+    match family {
+        Family::Serif => {
+            if bold && italic {
+                10
+            } else if italic {
+                if size < 7.5 {
+                    7
+                } else if size < 8.5 {
+                    8
+                } else if size < 9.5 {
+                    9
+                } else if size < 11.0 {
+                    10
+                } else {
+                    12
+                }
+            } else if bold {
+                if size < 5.5 {
+                    5
+                } else if size < 6.5 {
+                    6
+                } else if size < 7.5 {
+                    7
+                } else if size < 8.5 {
+                    8
+                } else if size < 9.5 {
+                    9
+                } else if size < 11.0 {
+                    10
+                } else {
+                    12
+                }
+            } else if size < 5.5 {
+                5
+            } else if size < 6.5 {
+                6
+            } else if size < 7.5 {
+                7
+            } else if size < 8.5 {
+                8
+            } else if size < 9.5 {
+                9
+            } else if size < 11.0 {
+                10
+            } else if size < 15.0 {
+                12
+            } else {
+                17
+            }
+        }
+        Family::Sans => {
+            if bold {
+                10
+            } else if size < 8.5 {
+                8
+            } else if size < 9.5 {
+                9
+            } else if size < 11.0 {
+                10
+            } else if size < 15.5 {
+                12
+            } else {
+                17
+            }
+        }
+        Family::Mono => {
+            if size < 8.5 {
+                8
+            } else if size < 9.5 {
+                9
+            } else if size < 11.0 {
+                10
+            } else {
+                12
+            }
+        }
+    }
 }

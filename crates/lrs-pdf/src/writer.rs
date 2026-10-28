@@ -488,8 +488,8 @@ fn widths_array(data: &FontData, gids: &BTreeSet<u16>) -> String {
         }
         out.push_str(&format!("{start} ["));
         for gid in run {
-            let advance = data.advance(gid, 1000.0);
-            out.push_str(&format!("{} ", advance.round() as i32));
+            let width = data.pdf_width(gid) * 1000.0;
+            out.push_str(&format!("{width:.1} "));
         }
         out.push_str("] ");
     }
@@ -997,7 +997,7 @@ fn page_content(
                 tj.push_str(&format!("{n} "));
             }
             tj.push_str(&format!("<{gid:04X}>"));
-            pen = target + data.advance(*gid, group.size);
+            pen = target + data.pdf_advance(*gid, group.size);
         }
         tj.push_str("] TJ");
         let r = ((group.color >> 16) & 0xff) as f64 / 255.0;

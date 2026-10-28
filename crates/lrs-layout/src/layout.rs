@@ -393,7 +393,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_blocks(&mut self, blocks: &[Block], width: Pt, x: Pt, align: Align) -> Vec<VNode> {
         let mut out = Vec::new();
-        for block in blocks {
+        // Depth of the last line of the preceding paragraph, when the next
+        // block is another paragraph.  TeX's \baselineskip glue completes
+        // the distance to the next baseline using that depth and the next
+        // line's height.
+        let mut prev_para_depth: Option<f64> = None;
+        for (block_index, block) in blocks.iter().enumerate() {
             let key = block_key(
                 block,
                 width,
@@ -406,6 +411,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 out.extend(cached.nodes.iter().cloned());
                 self.headings.extend(cached.headings.iter().cloned());
                 self.heading_index += cached.heading_count;
+                prev_para_depth = None;
                 continue;
             }
             let out_start = out.len();
@@ -438,22 +444,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cache.insert_paragraph(key, layout.clone());
                         layout
                     };
-                    self.push_paragraph(&mut out, layout, x);
-                    // Inter-paragraph baseline glue.  Without this, the first
-                    // line of the next block sits too close to the previous
-                    // paragraph's descenders.
-                    // Complete the distance from the paragraph's last depth
-                    // to the next baseline.  TeX uses the next line's actual
-                    // height; the font's ascender is close to 0.8em.
-                    let baseline_glue =
-                        (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
-                    out.push(VNode::Glue {
-                        height: self.cfg.par_skip + baseline_glue,
-                        stretch: 1.0,
-                        shrink: 0.0,
-                    });
+                    if let (Some(depth), Some(first)) = (prev_para_depth, layout.lines.first()) {
+                        let leading = first.leading;
+                        let advance = if depth + first.height > leading - self.cfg.lineskiplimit {
+                            depth + first.height + self.cfg.lineskip
+                        } else {
+                            leading
+                        };
+                        let glue = (advance - depth - first.height).max(0.0);
+                        out.push(VNode::Glue {
+                            height: self.cfg.par_skip + glue,
+                            stretch: 1.0,
+                            shrink: 0.0,
+                        });
+                    }
+                    self.push_paragraph(&mut out, layout.clone(), x);
+                    prev_para_depth = layout.lines.last().map(|line| line.depth);
+                    if !matches!(blocks.get(block_index + 1), Some(Block::Paragraph(_))) {
+                        let baseline_glue =
+                            (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
+                        out.push(VNode::Glue {
+                            height: self.cfg.par_skip + baseline_glue,
+                            stretch: 1.0,
+                            shrink: 0.0,
+                        });
+                        prev_para_depth = None;
+                    }
                 }
                 Block::Heading(h) => {
+                    prev_para_depth = None;
                     if h.level <= 2 {
                         out.push(VNode::Penalty { value: 60 });
                         out.push(VNode::Glue {
@@ -530,6 +549,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                 }
                 Block::DisplayMath(d) => {
+                    prev_para_depth = None;
                     out.push(VNode::Glue {
                         height: 5.0,
                         stretch: 2.0,
@@ -556,6 +576,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                 }
                 Block::List(l) => {
+                    prev_para_depth = None;
                     out.push(VNode::Glue {
                         height: 0.0,
                         stretch: 0.0,
@@ -564,6 +585,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     self.layout_list(&mut out, l, width, x, align);
                 }
                 Block::Quote(inner) => {
+                    prev_para_depth = None;
                     let indent = 20.0;
                     out.push(VNode::Glue {
                         height: 4.0,
@@ -580,6 +602,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                 }
                 Block::Abstract(inner) => {
+                    prev_para_depth = None;
                     if self.cfg.column_count() > 1 {
                         out.push(VNode::Glue {
                             height: 16.0,
@@ -1563,7 +1586,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (1, true) => 1.5 * em,
             (1, false) => em,
             (2, true) => 1.2 * em,
-            (2, false) => 1.2 * em,
+            (2, false) => 1.2103 * em,
             (3, true) => 0.9 * em,
             (3, false) => 0.4 * em,
             (_, true) => 0.6 * em,

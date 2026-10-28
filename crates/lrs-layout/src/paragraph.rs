@@ -51,6 +51,8 @@ pub struct Line {
     pub hyphenated: bool,
     /// Baseline distance from the previous line (zero for the first line).
     pub baseline_advance: Pt,
+    /// \baselineskip in effect after this line's content.
+    pub leading: Pt,
     pub footnotes: Vec<usize>,
     pub hash: u64,
 }
@@ -648,22 +650,9 @@ impl<'a> ParagraphLayouter<'a> {
         let family = Family::from(style.family);
         let mut hb = HB::new();
         if style.smallcaps {
-            // Uppercase letters keep their normal height; lowercase letters use
-            // the caps font, whose lowercase slots contain small capitals.
-            let mut run = String::new();
-            let mut caps = false;
-            for c in text.chars() {
-                let this_caps = c.is_lowercase();
-                if this_caps != caps && !run.is_empty() {
-                    hb = hb.hcat(self.shape_run(&run, style, family, caps, size));
-                    run.clear();
-                }
-                caps = this_caps;
-                run.push(c);
-            }
-            if !run.is_empty() {
-                hb = hb.hcat(self.shape_run(&run, style, family, caps, size));
-            }
+            // \scshape selects the caps font for the whole run (uppercase
+            // glyphs included, as in LaTeX's lmcsc10).
+            hb = self.shape_run(text, style, family, true, size);
         } else {
             hb = self.shape_run(text, style, family, false, size);
         }
@@ -1502,6 +1491,20 @@ impl<'a> ParagraphLayouter<'a> {
         let line_height = hb.height;
         let line_depth = hb.depth;
         let hash = hash_hb(&hb);
+        let last_size = hb
+            .items
+            .iter()
+            .rev()
+            .find_map(|item| match item {
+                Item::GlyphRun { size, .. } => Some(*size),
+                _ => None,
+            })
+            .unwrap_or(cfg.base_size);
+        let leading = if (last_size - cfg.base_size).abs() < 0.05 {
+            cfg.baselineskip
+        } else {
+            latex_leading(last_size, cfg.base_size)
+        };
         Line {
             hb,
             natural_width: natural,
@@ -1515,6 +1518,7 @@ impl<'a> ParagraphLayouter<'a> {
             },
             hyphenated,
             baseline_advance: 0.0,
+            leading,
             footnotes,
             hash,
         }
@@ -1526,8 +1530,9 @@ impl<'a> ParagraphLayouter<'a> {
             if i == 0 {
                 line.baseline_advance = 0.0;
             } else {
-                let mut advance = cfg.baselineskip;
-                if prev_depth + line.height > cfg.baselineskip - cfg.lineskiplimit {
+                let leading = line.leading.max(cfg.baselineskip * 0.5);
+                let mut advance = leading;
+                if prev_depth + line.height > leading - cfg.lineskiplimit {
                     advance = prev_depth + line.height + cfg.lineskip;
                 }
                 line.baseline_advance = advance;
@@ -1669,6 +1674,30 @@ fn sfcode(c: char, frenchspacing: bool) -> Option<u32> {
         }
         _ => 1000,
     })
+}
+
+/// LaTeX's size-declaration leading table for the standard classes.
+fn latex_leading(size: Pt, _base: Pt) -> Pt {
+    let table = [
+        (5.0, 6.0),
+        (6.0, 7.0),
+        (7.0, 8.0),
+        (8.0, 9.5),
+        (9.0, 11.0),
+        (10.0, 12.0),
+        (10.95, 13.6),
+        (12.0, 14.5),
+        (14.4, 18.0),
+        (17.28, 22.0),
+        (20.74, 25.0),
+        (24.88, 30.0),
+    ];
+    for (s, l) in table {
+        if (size - s).abs() < 0.15 {
+            return l;
+        }
+    }
+    size * 1.2
 }
 
 fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {
