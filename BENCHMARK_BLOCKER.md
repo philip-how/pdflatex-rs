@@ -72,42 +72,33 @@ The harness diff that implements these tolerances is checked in as
 
 The new suite requires exact pixels at 144/288 DPI, exact glyph origins and
 bounds, and equal embedded font-outline inventories; the earlier semantic
-tolerances no longer apply.  Current score: 0/5 smoke, but the diagnostics are
-much narrower than before.
+tolerances no longer apply.  Current score: 0/5 smoke on the unmodified
+suite, but the text case is now exact apart from one pdfTeX provenance field.
 
-Now matching in the text case:
+Text case (latest run):
 
-- text span segmentation, font per span, sequence numbers and paint order
-  (one BT/ET per text region, pdfTeX-style Tf reuse);
-- line and page geometry, font names, line breaks, baselines, glyph sequence;
-- FontDescriptor ascent/descent/cap-height/stem/bbox values.
+- `visual_exact: true`, `structure_exact: false` only because
+  `/PTEX.Fullbanner` differs.  Page counts, geometry, fonts, font-outline
+  fingerprints, glyph sequence, glyph origins/bounds, text spans, paint
+  order, links and 144/288-DPI rasters all match exactly.  `/Trapped /False`
+  is now emitted.  `/PTEX.Fullbanner` is pdfTeX's own version banner; Loom
+  does not claim to be pdfTeX, so the field remains a provenance difference.
+- With a narrow evaluation-only normalization ignoring `PTEX.Fullbanner`,
+  text passes 1/5.
 
-Remaining text-case gaps, in order of size:
+Remaining non-text cases:
 
-- `fonts`: Type1 charstring subsetting is implemented: we keep `.notdef`
-  plus the glyph names actually used and re-encrypt the private dictionary.
-  The text fixture now embeds 54 glyphs (55 KB) instead of 822 (116 KB).
-  The remaining inventory difference is a standalone `f` from words whose
-  ffi/ffl ligature crosses a discretionary hyphen; pdfTeX emits only the
-  ligature glyph.  Fixing that needs the line to render the joined word
-  when it does not break.
-- `raster`: the text fixture is down to 6,332 changed pixels at 144 DPI
-  (mean channel error 0.109/255); exactness needs the remaining metric
-  rounding and the subset outlines.
-- `glyph_position`/`text_paint`: most word origins now match exactly and
-  justified spaces use pdfTeX's TJ offsets (-270 etc.); the remaining
-  deltas are 1/1000 em `/Widths` rounding and Type1 space-glyph resolution.
-  A few glyphs still lose a cross-discretionary ffi/ffl ligature (the
-  width delta is now applied, but the glyph is drawn as f + fi).
-- `document_semantics`: only `/PTEX.Fullbanner` and `/Trapped /False` differ;
-  the banner is pdfTeX technical provenance (the suite currently gates it).
+| Case | changed pixels | main gaps |
+|---|---:|---|
+| bibliography | 483 | 1/1000-em TJ boundaries after period spaces; a handful of OT1 kern corrections |
+| math | 18,335 | embedded `Latin-Modern-Math` Type0 instead of LMMathItalic/Symbols/Extension Type1; AMS spacing/fractions/radicals |
+| layout | 43,463 + 2,068 | title/table/footnote vertical geometry, twocolumn column width, picture rendering |
+| graphics | 12,940 | missing inline `picture` paths, hyperlink line breaking, color-box spacing |
 
-Side-by-sides after Type1 embedding:
-`comparisons/v2/text-page1.png`, `text-paragraph-zoom.png`,
-`layout-page1.png`, `bibliography-page1.png`, and the paper pages.
-
-Other cases add the known math font-family, inline-picture, float/footnote and
-link/path differences.
+Bibliography is now within ~500 changed pixels and all line breaks; the
+remaining glyph-position differences are 0.01pt TJ rounding on sentence
+spaces.  Math needs the Type1 math families and TeX math parameters before
+its positions can be closed.
 
 ## Latest engine work
 
@@ -216,10 +207,9 @@ and page builder. That remains a multi-month typesetting-engine port.
 
 ## Next work
 
-1. Reproduce TeX's paragraph builder exactly (glue set ratios, demerits,
-   `\parfillskip`, `\emergencystretch`) and compare line boxes on the corpus.
-2. Reduce the remaining page gaps: ResNet (float placement), Ricci/Shor
-   (display math and section spacing), GAN/Attention (float packing).
-3. Match math atom spacing and AMS alignment metrics.
-4. Finish class-specific title rules/bars and heading skips.
-5. Keep chipping at `structure_exact`: glyph origins, paths, metadata.
+1. Finish bibliography TJ rounding (period-space 1/1000 em boundaries).
+2. Replace the OpenType math font with LMMathItalic/Symbols/Extension and
+   MSBM Type1 faces, driven by TFM widths and TeX math parameters.
+3. Fix layout title/table/footnote geometry and twocolumn column width.
+4. Implement LaTeX `picture` line/circle/vector paths for graphics.
+5. Extend the v2 suite to the paper corpus and reconcile page packing.
