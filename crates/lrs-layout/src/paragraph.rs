@@ -201,6 +201,10 @@ impl<'a> ParagraphLayouter<'a> {
                         });
                     }
                 }
+                Inline::ColumnBreak | Inline::RowBreak => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::ForcedBreak);
+                }
                 Inline::Rule {
                     width,
                     height,
@@ -862,6 +866,19 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Nbsp => {
                     hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
+                }
+                Inline::ColumnBreak | Inline::RowBreak => {}
+                Inline::Footnote(idx) => {
+                    let marks = [
+                        "\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}",
+                    ];
+                    let mark = marks.get(*idx % marks.len()).copied().unwrap_or("*");
+                    let mut s = TextStyle::default().with_size(size * 0.7);
+                    s.bold = false;
+                    let mut sup = self.shape_piece(mark, s);
+                    sup.shift(0.0, size * 0.35);
+                    sup.height += size * 0.35;
+                    hb = hb.hcat(sup);
                 }
                 Inline::Math(expr) => {
                     let m = crate::mathlayout::layout_expr(

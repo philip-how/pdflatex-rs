@@ -1389,6 +1389,16 @@ fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
     // Classes such as CVPR and NIPS never print \@date, even when the
     // document has one.
     cfg.show_date = Some(body.contains("\\@date"));
+
+    // NIPS/ICLR-style title bars: the author block starts below a rule and a
+    // fixed strut; the title sits below a top rule.
+    if body.contains("\\@bottomtitlebar") {
+        cfg.author_lead = Some(45.9);
+        cfg.author_leading = Some(cfg.base_size * 1.2);
+    }
+    if body.contains("\\@toptitlebar") {
+        cfg.title_top_extra = Some(14.0);
+    }
 }
 
 fn has_bold(text: &str) -> bool {

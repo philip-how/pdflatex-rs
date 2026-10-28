@@ -1088,10 +1088,12 @@ impl Parser {
                 self.push_text(out, "    ", *style);
                 true
             }
-            "And" | "AND" => {
-                out.push(Inline::LineBreak {
-                    extra: Length::ZERO,
-                });
+            "And" => {
+                out.push(Inline::ColumnBreak);
+                true
+            }
+            "AND" => {
+                out.push(Inline::RowBreak);
                 true
             }
             "newblock" => {

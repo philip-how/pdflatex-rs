@@ -186,6 +186,7 @@ struct ColumnSlice {
     start: usize,
     end: usize,
     footnotes: Vec<usize>,
+    floats: Vec<FloatBox>,
 }
 
 #[derive(Clone, Debug)]
@@ -733,21 +734,39 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     if !self.meta.author.is_empty() {
+                        if std::env::var("LRS_DEBUG_BOX").is_ok() {
+                            eprintln!(
+                                "author gap lead={:?} tail={:?}",
+                                self.cfg.author_lead, self.cfg.title_tail
+                            );
+                        }
                         out.push(VNode::Glue {
                             height: 17.1 + self.cfg.author_lead.unwrap_or(0.0),
                             stretch: 0.0,
                             shrink: 0.0,
                         });
                         let author_size = self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2);
-                        let author =
-                            restyle_author(&self.meta.author, author_size, self.cfg.author_bold);
-                        let mut cfg = self.par_cfg(width);
-                        cfg.align = Align::Center;
-                        cfg.indent = 0.0;
-                        cfg.base_size = author_size;
-                        cfg.baselineskip = self.cfg.author_leading.unwrap_or(author_size * 1.11);
-                        let l = self.par.layout(&author, &cfg);
-                        self.push_paragraph(&mut out, Rc::new(l), x);
+                        let author = trim_inline_edges(&restyle_author(
+                            &self.meta.author,
+                            author_size,
+                            self.cfg.author_bold,
+                        ));
+                        if author
+                            .iter()
+                            .any(|i| matches!(i, Inline::ColumnBreak | Inline::RowBreak))
+                        {
+                            let vb = self.author_grid(&author, width, author_size);
+                            out.push(VNode::Box(vb));
+                        } else {
+                            let mut cfg = self.par_cfg(width);
+                            cfg.align = Align::Center;
+                            cfg.indent = 0.0;
+                            cfg.base_size = author_size;
+                            cfg.baselineskip =
+                                self.cfg.author_leading.unwrap_or(author_size * 1.11);
+                            let l = self.par.layout(&author, &cfg);
+                            self.push_paragraph(&mut out, Rc::new(l), x);
+                        }
                     }
                     if self.cfg.show_date.unwrap_or(!self.meta.date.is_empty())
                         && !self.meta.date.is_empty()
@@ -1254,6 +1273,140 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             self.cache.insert_material(key, Rc::new(cached));
         }
         out
+    }
+
+    fn author_grid(&mut self, author: &[Inline], width: Pt, size: Pt) -> VBox {
+        let leading = self.cfg.author_leading.unwrap_or(size * 1.2);
+        // Split into author cells (ColumnBreak) and forced rows (RowBreak).
+        // Each cell is a vertical tabular of name/affiliation/email lines.
+        let mut forced_rows: Vec<Vec<Vec<Vec<Inline>>>> = vec![Vec::new()];
+        let mut cell: Vec<Vec<Inline>> = Vec::new();
+        let mut line: Vec<Inline> = Vec::new();
+        let mut push_cell = |cell: &mut Vec<Vec<Inline>>,
+                             line: &mut Vec<Inline>,
+                             rows: &mut Vec<Vec<Vec<Vec<Inline>>>>| {
+            cell.push(std::mem::take(line));
+            let cell = std::mem::take(cell);
+            if !cell.iter().all(|l| l.is_empty()) {
+                rows.last_mut().unwrap().push(cell);
+            }
+        };
+        for inline in author {
+            match inline {
+                Inline::RowBreak => {
+                    push_cell(&mut cell, &mut line, &mut forced_rows);
+                    if !forced_rows.last().unwrap().is_empty() {
+                        forced_rows.push(Vec::new());
+                    }
+                }
+                Inline::ColumnBreak => {
+                    push_cell(&mut cell, &mut line, &mut forced_rows);
+                }
+                Inline::LineBreak { .. } => {
+                    cell.push(std::mem::take(&mut line));
+                }
+                other => line.push(other.clone()),
+            }
+        }
+        push_cell(&mut cell, &mut line, &mut forced_rows);
+        if forced_rows.last().map(|r| r.is_empty()).unwrap_or(false) {
+            forced_rows.pop();
+        }
+
+        // Measure cells, then pack them into visual rows.
+        struct Cell {
+            hb: HB,
+        }
+        let mut rows: Vec<Vec<Cell>> = Vec::new();
+        for forced in forced_rows {
+            let mut cells: Vec<Cell> = Vec::new();
+            for cell in forced {
+                let lines: Vec<HB> = cell
+                    .iter()
+                    .filter(|l| !l.is_empty())
+                    .map(|l| self.par.inline_hbox(l, size))
+                    .collect();
+                if lines.is_empty() {
+                    continue;
+                }
+                let cw = lines.iter().fold(0.0f64, |m, l| m.max(l.width));
+                let mut items = Vec::new();
+                for (i, l) in lines.iter().enumerate() {
+                    let dx = (cw - l.width) / 2.0;
+                    let dy = -(i as f64) * leading;
+                    let mut copy = l.clone();
+                    copy.shift(dx, dy);
+                    items.extend(copy.items);
+                }
+                let height = lines[0].height;
+                let depth = (lines.len() as f64 - 1.0) * leading + lines.last().unwrap().depth;
+                cells.push(Cell {
+                    hb: HB::from_items(cw, height, depth, items),
+                });
+            }
+            // Greedy wrapping; keep a gap wide enough for the fil glue that
+            // TeX distributes between author tabulars.
+            let min_gap = size * 1.5;
+            let mut row: Vec<Cell> = Vec::new();
+            let mut used = 0.0;
+            for c in cells {
+                let extra = if row.is_empty() {
+                    c.hb.width
+                } else {
+                    c.hb.width + min_gap
+                };
+                if !row.is_empty() && used + extra > width {
+                    rows.push(std::mem::take(&mut row));
+                    used = 0.0;
+                }
+                used += if row.is_empty() {
+                    c.hb.width
+                } else {
+                    c.hb.width + min_gap
+                };
+                row.push(c);
+            }
+            if !row.is_empty() {
+                rows.push(row);
+            }
+        }
+
+        let mut items = Vec::new();
+        let mut top = 0.0;
+        let mut height = 0.0;
+        for (ri, row) in rows.iter().enumerate() {
+            let rh = row.iter().fold(0.0f64, |m, c| m.max(c.hb.height));
+            let rd = row.iter().fold(0.0f64, |m, c| m.max(c.hb.depth));
+            if ri == 0 {
+                height = rh;
+            }
+            let baseline = top + rh;
+            let total: f64 = row.iter().map(|c| c.hb.width).sum();
+            let slack = (width - total).max(0.0);
+            let n = row.len().max(1) as f64;
+            let left = slack / (2.0 * n);
+            let gap = slack / n;
+            let mut x = left;
+            for c in row {
+                let mut copy = c.hb.clone();
+                copy.shift(x, -baseline);
+                items.extend(copy.items);
+                x += c.hb.width + gap;
+            }
+            top += rh + rd;
+            if ri + 1 < rows.len() {
+                top += 14.7;
+            }
+        }
+        VBox {
+            width,
+            height,
+            depth: (top - height).max(0.0),
+            x: 0.0,
+            items: BoxItems::Owned(items),
+            footnotes: Vec::new(),
+            content_hash: 0,
+        }
     }
 
     fn par_cfg(&self, width: Pt) -> ParagraphConfig {
@@ -2185,7 +2338,31 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     break;
                 }
 
-                let initial_height = if col_idx == 0 { float_height } else { 0.0 };
+                let mut column_floats: Vec<FloatBox> = Vec::new();
+                let mut initial_height = if col_idx == 0 { float_height } else { 0.0 };
+                if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
+                    eprintln!(
+                        "col {col_idx} start pos {pos} next_floats {} page_floats {}",
+                        next_floats.len(),
+                        page_floats.len()
+                    );
+                }
+                if col_idx > 0 && !next_floats.is_empty() {
+                    // Top floats deferred from an earlier column may move to
+                    // the top of this column, matching TeX's column floats.
+                    let mut rest = Vec::new();
+                    for f in next_floats.drain(..) {
+                        let fh = f.vbox.height + f.vbox.depth + 8.7;
+                        let room = self.cfg.text_height - span_height;
+                        if f.placement != 'H' && initial_height + fh <= room * 0.75 {
+                            column_floats.push(f);
+                            initial_height += fh;
+                        } else {
+                            rest.push(f);
+                        }
+                    }
+                    next_floats = rest;
+                }
                 let mut i = pos;
                 let mut height = initial_height;
                 let mut min_end = pos;
@@ -2237,13 +2414,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         VNode::Float(f) => {
                             let fh = f.vbox.height + f.vbox.depth + 8.7;
-                            let placeable = col_idx == 0
+                            let at_column_top = i == pos;
+                            let room = self.cfg.text_height - span_height + 0.01;
+                            if col_idx == 0 {
+                                let placeable = f.placement != 'H'
+                                    && height + fh + footer_height(footnote_height) <= room;
+                                if placeable {
+                                    page_floats.push(f.clone());
+                                    height += fh;
+                                    min_end = i + 1;
+                                } else {
+                                    next_floats.push(f.clone());
+                                }
+                            } else if at_column_top
                                 && f.placement != 'H'
-                                && height + fh + footer_height(footnote_height)
-                                    <= self.cfg.text_height - span_height + 0.01;
-                            if placeable {
-                                page_floats.push(f.clone());
-                                height += fh;
+                                && initial_height + fh + footer_height(footnote_height) <= room
+                            {
+                                column_floats.push(f.clone());
                                 min_end = i + 1;
                             } else {
                                 next_floats.push(f.clone());
@@ -2296,7 +2483,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 note_ids.sort_unstable();
                 if std::env::var("LRS_DEBUG_PAGES").is_ok() {
                     eprintln!(
-                        "page {page_no} col {col_idx}: nodes {pos}..{end} height {height:.2} forced {forced} next {next}"
+                        "page {page_no} col {col_idx}: nodes {pos}..{end} height {height:.2} span {span_height:.2} text {:.2} floats {} forced {forced} next {next}",
+                        self.cfg.text_height,
+                        column_floats.len()
                     );
                     if std::env::var("LRS_DEBUG_NODES").is_ok() {
                         for (idx, node) in material[pos..end].iter().enumerate() {
@@ -2331,6 +2520,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     start: pos,
                     end,
                     footnotes: note_ids,
+                    floats: column_floats,
                 });
                 pos = next;
                 let clear_break =
@@ -2364,11 +2554,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 start,
                                 end: split,
                                 footnotes: Vec::new(),
+                                floats: Vec::new(),
                             },
                             ColumnSlice {
                                 start: split,
                                 end,
                                 footnotes: Vec::new(),
+                                floats: Vec::new(),
                             },
                         ];
                     }
@@ -2387,6 +2579,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     start: pos,
                     end: pos,
                     footnotes: Vec::new(),
+                    floats: Vec::new(),
                 });
             }
 
@@ -2439,6 +2632,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     start: pos.min(material.len()),
                     end: pos.min(material.len()),
                     footnotes: Vec::new(),
+                    floats: Vec::new(),
                 });
             }
             if columns.is_empty() {
@@ -2542,7 +2736,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let step = self.cfg.column_step();
         for (idx, col) in columns.iter().enumerate() {
             let left = self.cfg.margin_left + idx as f64 * step;
-            let col_floats: &[FloatBox] = if idx == 0 { floats } else { &[] };
+            let col_floats: &[FloatBox] = if idx == 0 { floats } else { &col.floats };
             let column_items = self.place_column(
                 number,
                 &material[col.start..col.end],
@@ -2871,6 +3065,7 @@ fn hash_page(
             page_no.wrapping_add((idx as u32).wrapping_mul(1_000_003)),
         )
         .hash(&mut h);
+        hash_floats(&col.floats, page_no.wrapping_add(idx as u32)).hash(&mut h);
     }
     hash_floats(floats, page_no).hash(&mut h);
     spans.len().hash(&mut h);
@@ -3283,7 +3478,7 @@ fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
                     style: s,
                 });
             }
-            Inline::LineBreak { .. } => {
+            Inline::LineBreak { .. } | Inline::ColumnBreak | Inline::RowBreak => {
                 if looks_like_affiliation(&line) {
                     // Affiliation lines are already regular.
                 }
@@ -3319,7 +3514,7 @@ fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
                 line_text.push_str(text);
                 pending.push(inline);
             }
-            Inline::LineBreak { .. } => {
+            Inline::LineBreak { .. } | Inline::ColumnBreak | Inline::RowBreak => {
                 flush(&mut pending, &line_text, &mut out2);
                 line_text.clear();
                 out2.push(inline);

@@ -147,6 +147,10 @@ pub enum Inline {
     LineBreak {
         extra: Length,
     },
+    /// NIPS/ICLR style `\And`: starts the next author column.
+    ColumnBreak,
+    /// NIPS/ICLR style `\AND`: starts the next author row.
+    RowBreak,
     Rule {
         width: Length,
         height: Length,
