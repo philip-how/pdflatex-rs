@@ -86,3 +86,37 @@ fn lays_out_math() {
     assert!(hb.width > 20.0);
     assert!(hb.height > 5.0);
 }
+
+#[test]
+fn breaks_loose_paragraphs_with_emergency_pass() {
+    // A long paragraph whose first line is loose rather than overfull used to
+    // collapse into a single off-page line because the emergency pass kept
+    // the normal tolerance.  TeX retries at \tolerance=10000; so must we.
+    let body = "word word $x^2+y_1=z^2$ word ".repeat(8);
+    let src = format!("\\documentclass{{article}}\\begin{{document}}\n{body}\n\\end{{document}}");
+    let (doc, diags) = parse(&src, ParseOptions::default());
+    assert!(!diags.has_errors(), "{diags}");
+    let p = doc
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Paragraph(p) => Some(p),
+            _ => None,
+        })
+        .unwrap();
+    let fonts = FontBook::load_builtin();
+    let hyph = Hyphenator::english();
+    let images = ImageStore::default();
+    let layouter = ParagraphLayouter::new(&fonts, &hyph, &images);
+    let layout = layouter.layout(&p.inlines, &ParagraphConfig::default());
+    assert!(
+        layout.lines.len() >= 3,
+        "expected several lines, got {}",
+        layout.lines.len()
+    );
+    assert!(
+        layout.lines.iter().all(|l| l.width < 400.0),
+        "line collapsed past the measure: {:?}",
+        layout.lines.iter().map(|l| l.width).collect::<Vec<_>>()
+    );
+}
