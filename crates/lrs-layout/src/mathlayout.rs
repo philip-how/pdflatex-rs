@@ -912,7 +912,7 @@ impl<'a> MathLayouter<'a> {
                 shift_down += delta;
             }
         }
-        let null = 78643.0 / 65536.0;
+        let null: Pt = 78643.0 / 65536.0;
         let mut hb = HB::new();
         hb.width = null + width + null;
         hb.height = shift_up + x.height;
@@ -922,9 +922,11 @@ impl<'a> MathLayouter<'a> {
         hb.items.extend(xi);
         if bar {
             let delta = Self::half(theta);
+            // The bar sits on the axis; TeX's fraction builder keeps the
+            // rule centre one scaled point above the truncated half-theta.
             hb.items.push(Item::Rule {
                 x: null,
-                y: axis - delta,
+                y: axis - delta + 1.0 / 65536.0,
                 width,
                 height: theta,
                 color: 0,
@@ -1620,47 +1622,60 @@ impl<'a> MathLayouter<'a> {
         let natural = 4.0 * w_tip;
         let width = cb.width.max(natural);
         let rule_w = Self::half(width - natural);
-        let mut brace_items: Vec<Item> = Vec::new();
-        let mut glyphs: Vec<(u8, f64)> = Vec::new();
-        let mut rules: Vec<f64> = Vec::new();
-        if matches!(kind, AccentKind::Underbrace) {
-            glyphs.push((124, 0.0));
-            rules.push(w_tip);
-            glyphs.push((123, w_tip + rule_w));
-            glyphs.push((122, 2.0 * w_tip + rule_w));
-            rules.push(3.0 * w_tip + rule_w);
-            glyphs.push((125, 3.0 * w_tip + 2.0 * rule_w));
-        } else {
-            glyphs.push((122, 0.0));
-            rules.push(w_tip);
-            glyphs.push((125, w_tip + rule_w));
-            glyphs.push((124, 2.0 * w_tip + rule_w));
-            rules.push(3.0 * w_tip + rule_w);
-            glyphs.push((123, 3.0 * w_tip + 2.0 * rule_w));
+        // pdfTeX paints the brace as alternating glyph pieces and leader
+        // rules, so preserve that interleaving: the rules end the current
+        // text run exactly where pdfTeX does.
+        enum Piece {
+            Glyph(u8, f64),
+            Rule(f64),
         }
-        brace_items.extend(rules.into_iter().map(|x| Item::Rule {
-            x,
-            y: 0.0,
-            width: rule_w,
-            height: h_tip,
-            color: 0,
-        }));
-        for (code, at) in glyphs {
-            if let Some(slot) = self.fonts.type1_slot(ext, old_size, code, None) {
-                brace_items.push(Item::GlyphRun {
-                    font: ext,
-                    size: old_size,
+        let pieces = if matches!(kind, AccentKind::Underbrace) {
+            vec![
+                Piece::Glyph(124, 0.0),
+                Piece::Rule(w_tip),
+                Piece::Glyph(123, w_tip + rule_w),
+                Piece::Glyph(122, 2.0 * w_tip + rule_w),
+                Piece::Rule(3.0 * w_tip + rule_w),
+                Piece::Glyph(125, 3.0 * w_tip + 2.0 * rule_w),
+            ]
+        } else {
+            vec![
+                Piece::Glyph(122, 0.0),
+                Piece::Rule(w_tip),
+                Piece::Glyph(125, w_tip + rule_w),
+                Piece::Glyph(124, 2.0 * w_tip + rule_w),
+                Piece::Rule(3.0 * w_tip + rule_w),
+                Piece::Glyph(123, 3.0 * w_tip + 2.0 * rule_w),
+            ]
+        };
+        let mut brace_items: Vec<Item> = Vec::new();
+        for piece in pieces {
+            match piece {
+                Piece::Rule(at) => brace_items.push(Item::Rule {
                     x: at,
                     y: 0.0,
-                    glyphs: vec![PositionedGlyph {
-                        gid: slot.key,
-                        x: 0.0,
-                        y: 0.0,
-                        advance: slot.width,
-                    }],
+                    width: rule_w,
+                    height: h_tip,
                     color: 0,
-                    link: None,
-                });
+                }),
+                Piece::Glyph(code, at) => {
+                    if let Some(slot) = self.fonts.type1_slot(ext, old_size, code, None) {
+                        brace_items.push(Item::GlyphRun {
+                            font: ext,
+                            size: old_size,
+                            x: at,
+                            y: 0.0,
+                            glyphs: vec![PositionedGlyph {
+                                gid: slot.key,
+                                x: 0.0,
+                                y: 0.0,
+                                advance: slot.width,
+                            }],
+                            color: 0,
+                            link: None,
+                        });
+                    }
+                }
             }
         }
         let gap = 3.0;

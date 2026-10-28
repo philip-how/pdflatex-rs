@@ -1691,6 +1691,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .fold(0.0, f64::max)
         };
         let start = ((width - total) / 2.0).max(0.0);
+        // TeX's \hfil pair rounds the alignment offset on the scaled-point
+        // grid; the second glue absorbs the odd unit.
+        let start = if aligned { start - 1.0 / 65536.0 } else { start };
         if std::env::var("LRS_DEBUG_DISPLAY").is_ok() {
             eprintln!(
                 "display env={} width={} aligned={} left_w={} right_w={} gap={} total={} start={} rows={}",
