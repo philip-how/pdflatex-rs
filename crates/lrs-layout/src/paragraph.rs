@@ -147,6 +147,15 @@ impl<'a> ParagraphLayouter<'a> {
                             let space = self.space_glue(*style, space_factor, cfg.frenchspacing);
                             nodes.push(space);
                             space_factor = 1000;
+                        } else if c == '\u{a0}' {
+                            self.flush_word(&mut word, &mut nodes, cfg);
+                            nodes.push(Node::Penalty {
+                                value: 10000,
+                                flagged: false,
+                                hyphen: None,
+                            });
+                            nodes.push(self.space_glue(*style, 1000, cfg.frenchspacing));
+                            space_factor = 1000;
                         } else {
                             word.push_char(c, *style);
                             if let Some(next) = sfcode(c, cfg.frenchspacing) {
@@ -156,7 +165,16 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                 }
                 Inline::Nbsp => {
-                    word.push_char('\u{a0}', word.last_style().unwrap_or_default());
+                    // TeX's ~ is \penalty10000\ (a nonbreaking interword
+                    // space glue), not a no-break-space character.
+                    let style = word.last_style().unwrap_or_default();
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Penalty {
+                        value: 10000,
+                        flagged: false,
+                        hyphen: None,
+                    });
+                    nodes.push(self.space_glue(style, 1000, cfg.frenchspacing));
                 }
                 Inline::Math(expr) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -909,7 +927,8 @@ impl<'a> ParagraphLayouter<'a> {
                     if let Some(c) = text.chars().last() {
                         last = Some((c, s));
                     }
-                    hb = hb.hcat(self.shape_piece(text, s));
+                    let text = text.replace('\u{a0}', " ");
+                    hb = hb.hcat(self.shape_piece(&text, s));
                 }
                 Inline::Nbsp => {
                     hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
@@ -1545,7 +1564,10 @@ impl<'a> ParagraphLayouter<'a> {
 fn is_legal_break(nodes: &[Node], bp: usize) -> bool {
     match nodes.get(bp) {
         None => true,
-        Some(Node::Glue { .. }) => true,
+        Some(Node::Glue { .. }) => matches!(
+            bp.checked_sub(1).and_then(|i| nodes.get(i)),
+            Some(Node::Box(_)) | Some(Node::ForcedBreak) | Some(Node::Anchor(_))
+        ),
         Some(Node::Penalty { value, .. }) => *value < 10000,
         Some(Node::ForcedBreak) => true,
         Some(Node::Box(_)) | Some(Node::Anchor(_)) => false,

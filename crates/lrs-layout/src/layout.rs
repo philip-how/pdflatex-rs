@@ -964,14 +964,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::Bibliography(entries) => {
                     out.push(VNode::Glue {
-                        height: 17.8,
+                        height: 16.79,
                         stretch: 2.0,
                         shrink: 1.0,
                     });
                     let head_size = if self.cfg.base_size >= 11.5 {
                         17.28
                     } else {
-                        12.0
+                        14.4
                     };
                     let mut style = TextStyle::default().with_size(head_size);
                     style.bold = true;
@@ -989,7 +989,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     );
                     self.push_paragraph(&mut out, Rc::new(hb), x);
                     out.push(VNode::Glue {
-                        height: 6.4,
+                        height: 5.02,
                         stretch: 1.0,
                         shrink: 1.0,
                     });
@@ -1040,7 +1040,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
                         cfg.base_size = entry_size;
-                        cfg.baselineskip = entry_size * 1.1;
+                        cfg.baselineskip = entry_size * 1.2;
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         label_hb.shift(0.0, -first_baseline);
@@ -1063,7 +1063,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             out.extend(inner);
                         }
                         out.push(VNode::Glue {
-                            height: 3.7,
+                            height: 4.0,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -1173,8 +1173,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 1.0,
                             shrink: 0.0,
                         });
-                        let mut style = TextStyle::default().with_size(self.cfg.base_size);
-                        style.bold = true;
+                        let style = TextStyle::default().with_size(self.cfg.base_size);
                         let mut cap = Vec::new();
                         if !f.number.is_empty() {
                             cap.push(Inline::Text {
@@ -1766,8 +1765,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_table(&mut self, out: &mut Vec<VNode>, table: &TableBlock, width: Pt, x: Pt) {
         if !table.caption.is_empty() && table.caption_above {
-            let mut style = TextStyle::default().with_size(self.cfg.base_size);
-            style.bold = true;
+            let style = TextStyle::default().with_size(self.cfg.base_size);
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
@@ -2000,8 +1998,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 stretch: 1.0,
                 shrink: 0.0,
             });
-            let mut style = TextStyle::default().with_size(self.cfg.base_size);
-            style.bold = true;
+            let style = TextStyle::default().with_size(self.cfg.base_size);
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
