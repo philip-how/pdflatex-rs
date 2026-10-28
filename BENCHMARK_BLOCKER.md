@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: aaa50e3 + working tree
+Engine commit: f3b79d6 + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,21 +29,21 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts from `results/papers-final8`:
+Page counts from `results/papers-final9`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 15 |
+| attention | 16 | 16 |
 | resnet | 15 | 14 |
 | adam | 15 | 15 |
 | gan | 9 | 9 |
 | bert | 18 | 18 |
-| higgs | 45 | 44 |
+| higgs | 45 | 45 |
 | shor | 28 | 30 |
-| ricci | 39 | 40 |
+| ricci | 39 | 41 |
 
-Adam, GAN and BERT match exactly. Attention, ResNet and Higgs are one page
-short; Shor is two over and Ricci one over.
+Five of eight papers now paginate exactly (attention, adam, gan, bert,
+higgs). ResNet is one page short; Shor and Ricci are two pages over.
 
 ## Correctness fixes landed this round
 
@@ -103,6 +103,9 @@ short; Shor is two over and Ricci one over.
   accents are anchored by glyph ink rather than font baselines.  This cut
   Ricci from 42 to 40 pages and fixed the inflated line heights around
   `\bar` and superscripts.
+- The inter-paragraph baseline gap now uses the font ascender (0.8em)
+  instead of 0.9em, matching TeX's interline glue for lines without
+  descenders.  Attention and Higgs reached their exact page counts.
 
 ## Why exact visual/structure is still a blocker
 
