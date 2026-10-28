@@ -794,6 +794,8 @@ pub struct FontBook {
     fallbacks: HashMap<FontId, FontId>,
     sized: HashMap<(crate::text::Family, bool, bool, u16), FontId>,
     tfms: HashMap<&'static str, crate::tfm::Tfm>,
+    /// Use OT1 (rm-*) metrics instead of T1 (ec-*) metrics.
+    pub ot1: bool,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
     shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
 }
@@ -1258,6 +1260,43 @@ impl FontBook {
             "ec-lmtt12",
             "ec-lmcsc10",
             "ec-lmtcsc10",
+            "rm-lmr5",
+            "rm-lmr6",
+            "rm-lmr7",
+            "rm-lmr8",
+            "rm-lmr9",
+            "rm-lmr10",
+            "rm-lmr12",
+            "rm-lmr17",
+            "rm-lmbx5",
+            "rm-lmbx6",
+            "rm-lmbx7",
+            "rm-lmbx8",
+            "rm-lmbx9",
+            "rm-lmbx10",
+            "rm-lmbx12",
+            "rm-lmri7",
+            "rm-lmri8",
+            "rm-lmri9",
+            "rm-lmri10",
+            "rm-lmri12",
+            "rm-lmbxi10",
+            "rm-lmss8",
+            "rm-lmss9",
+            "rm-lmss10",
+            "rm-lmss12",
+            "rm-lmss17",
+            "rm-lmssbx10",
+            "rm-lmsso8",
+            "rm-lmsso9",
+            "rm-lmsso10",
+            "rm-lmsso12",
+            "rm-lmsso17",
+            "rm-lmtt8",
+            "rm-lmtt9",
+            "rm-lmtt10",
+            "rm-lmtt12",
+            "rm-lmcsc10",
         );
         let mut text = HashMap::new();
         for (family, bold, italic, id) in [
@@ -1308,6 +1347,7 @@ impl FontBook {
             fallbacks,
             sized,
             tfms,
+            ot1: false,
             used: RefCell::new(HashMap::new()),
             shape_cache: RefCell::new(HashMap::new()),
         }
@@ -1408,62 +1448,67 @@ impl FontBook {
         entry.entry(gid).or_insert_with(|| text.to_string());
     }
 
+    pub fn set_ot1(&mut self, ot1: bool) {
+        self.ot1 = ot1;
+    }
+
     /// TFM family for a text font at a given size, following the NFSS design
     /// size ranges in Latin Modern's .fd files.
     pub fn tfm_for(&self, family: MetricsFamily, size: f64) -> Option<&crate::tfm::Tfm> {
-        let key = match family {
+        let base = match family {
             MetricsFamily::None => return None,
             MetricsFamily::Regular => match size {
-                s if s < 5.5 => "ec-lmr5",
-                s if s < 6.5 => "ec-lmr6",
-                s if s < 7.5 => "ec-lmr7",
-                s if s < 8.5 => "ec-lmr8",
-                s if s < 9.5 => "ec-lmr9",
-                s if s < 11.0 => "ec-lmr10",
-                s if s < 15.0 => "ec-lmr12",
-                _ => "ec-lmr17",
+                s if s < 5.5 => "lmr5",
+                s if s < 6.5 => "lmr6",
+                s if s < 7.5 => "lmr7",
+                s if s < 8.5 => "lmr8",
+                s if s < 9.5 => "lmr9",
+                s if s < 11.0 => "lmr10",
+                s if s < 15.0 => "lmr12",
+                _ => "lmr17",
             },
             MetricsFamily::Bold => match size {
-                s if s < 5.5 => "ec-lmbx5",
-                s if s < 6.5 => "ec-lmbx6",
-                s if s < 7.5 => "ec-lmbx7",
-                s if s < 8.5 => "ec-lmbx8",
-                s if s < 9.5 => "ec-lmbx9",
-                s if s < 11.0 => "ec-lmbx10",
-                _ => "ec-lmbx12",
+                s if s < 5.5 => "lmbx5",
+                s if s < 6.5 => "lmbx6",
+                s if s < 7.5 => "lmbx7",
+                s if s < 8.5 => "lmbx8",
+                s if s < 9.5 => "lmbx9",
+                s if s < 11.0 => "lmbx10",
+                _ => "lmbx12",
             },
             MetricsFamily::Italic => match size {
-                s if s < 7.5 => "ec-lmri7",
-                s if s < 8.5 => "ec-lmri8",
-                s if s < 9.5 => "ec-lmri9",
-                s if s < 11.0 => "ec-lmri10",
-                _ => "ec-lmri12",
+                s if s < 7.5 => "lmri7",
+                s if s < 8.5 => "lmri8",
+                s if s < 9.5 => "lmri9",
+                s if s < 11.0 => "lmri10",
+                _ => "lmri12",
             },
-            MetricsFamily::BoldItalic => "ec-lmbxi10",
+            MetricsFamily::BoldItalic => "lmbxi10",
             MetricsFamily::Sans => match size {
-                s if s < 8.5 => "ec-lmss8",
-                s if s < 9.5 => "ec-lmss9",
-                s if s < 11.0 => "ec-lmss10",
-                s if s < 15.5 => "ec-lmss12",
-                _ => "ec-lmss17",
+                s if s < 8.5 => "lmss8",
+                s if s < 9.5 => "lmss9",
+                s if s < 11.0 => "lmss10",
+                s if s < 15.5 => "lmss12",
+                _ => "lmss17",
             },
-            MetricsFamily::SansBold => "ec-lmssbx10",
+            MetricsFamily::SansBold => "lmssbx10",
             MetricsFamily::SansOblique => match size {
-                s if s < 8.5 => "ec-lmsso8",
-                s if s < 9.5 => "ec-lmsso9",
-                s if s < 11.0 => "ec-lmsso10",
-                s if s < 15.5 => "ec-lmsso12",
-                _ => "ec-lmsso17",
+                s if s < 8.5 => "lmsso8",
+                s if s < 9.5 => "lmsso9",
+                s if s < 11.0 => "lmsso10",
+                s if s < 15.5 => "lmsso12",
+                _ => "lmsso17",
             },
             MetricsFamily::Mono => match size {
-                s if s < 8.5 => "ec-lmtt8",
-                s if s < 9.5 => "ec-lmtt9",
-                s if s < 11.0 => "ec-lmtt10",
-                _ => "ec-lmtt12",
+                s if s < 8.5 => "lmtt8",
+                s if s < 9.5 => "lmtt9",
+                s if s < 11.0 => "lmtt10",
+                _ => "lmtt12",
             },
-            MetricsFamily::Caps => "ec-lmcsc10",
+            MetricsFamily::Caps => "lmcsc10",
         };
-        self.tfms.get(key)
+        let key = format!("{}{base}", if self.ot1 { "rm-" } else { "ec-" });
+        self.tfms.get(key.as_str())
     }
 
     fn shape_tfm(

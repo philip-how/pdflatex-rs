@@ -976,7 +976,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::Bibliography(entries) => {
                     out.push(VNode::Glue {
-                        height: 16.79,
+                        height: 16.4356,
                         stretch: 2.0,
                         shrink: 1.0,
                     });
@@ -1001,7 +1001,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     );
                     self.push_paragraph(&mut out, Rc::new(hb), x);
                     out.push(VNode::Glue {
-                        height: 5.02,
+                        height: 8.1253,
                         stretch: 1.0,
                         shrink: 1.0,
                     });
@@ -1029,7 +1029,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             .iter()
                             .map(|e| self.par.inline_hbox(&e.label, entry_size).width)
                             .fold(0.0f64, f64::max);
-                        widest + entry_size * 0.45
+                        widest + entry_size * 0.5
                     };
                     for entry in entries {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
@@ -1075,7 +1075,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             out.extend(inner);
                         }
                         out.push(VNode::Glue {
-                            height: 4.0,
+                            height: 4.279,
                             stretch: 1.0,
                             shrink: 1.0,
                         });

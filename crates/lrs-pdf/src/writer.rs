@@ -612,6 +612,19 @@ fn fmt_width1(v: f64) -> String {
     }
 }
 
+/// pdfTeX's descriptor Ascent/Descent/CapHeight come from the TFM at the
+/// font's current size (`getcharheight('h')`, etc.), not from the AFM.
+fn type1_tfm_vertical(fonts: &FontBook, data: &FontData, size: f64) -> Option<(f64, f64, f64)> {
+    let tfm = fonts.tfm_for(data.metrics, size)?;
+    let z = (size * 65536.0).round() as i64;
+    if z <= 0 {
+        return None;
+    }
+    let height = |code: u8| tfm.height_scaled(code, z) as f64 * 1000.0 / z as f64;
+    let descent = -(tfm.depth_scaled(b'y', z) as f64 * 1000.0 / z as f64);
+    Some((height(b'h').round(), descent.round(), height(b'H').round()))
+}
+
 fn write_type1_font(
     store: &mut ObjectStore,
     fonts: &FontBook,
@@ -690,7 +703,7 @@ fn write_type1_font(
         };
     let font_file_id = store.add(file_stream);
     let face = tex_face_metrics(&data.name);
-    let (ascent, descent, cap_height, stem_v) = match face {
+    let (face_ascent, face_descent, face_cap, stem_v) = match face {
         Some((asc, desc, cap, stem, _)) => (asc, desc, cap, stem),
         None => (
             info.afm.ascender.round(),
@@ -699,6 +712,8 @@ fn write_type1_font(
             80.0,
         ),
     };
+    let (ascent, descent, cap_height) =
+        type1_tfm_vertical(fonts, data, size).unwrap_or((face_ascent, face_descent, face_cap));
     let descriptor = format!(
         "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile {} 0 R >>",
         info.afm.font_name,

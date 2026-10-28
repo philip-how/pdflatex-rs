@@ -143,6 +143,11 @@ impl Engine {
             layout_cfg.media_width = layout_cfg.page_width;
             layout_cfg.media_height = layout_cfg.page_height;
         }
+        // Latin Modern's T1 (ec-*) TFMs differ from its OT1 (rm-*) TFMs.
+        // Documents that do not load [T1]{fontenc} use OT1 metrics.
+        let uses_t1 = expanded_scan.contains("fontenc")
+            && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
+        self.fonts.set_ot1(!uses_t1);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         if layout_cfg.title_lead.is_none()
             && layout_cfg.column_count() == 1

@@ -163,7 +163,14 @@ impl<'a> ParagraphLayouter<'a> {
                         } else {
                             word.push_char(c, *style);
                             if let Some(next) = sfcode(c, cfg.frenchspacing) {
-                                space_factor = next;
+                                // TeX keeps a sentence-ending period after an
+                                // uppercase initial ("P. Kingma") at sf 1000.
+                                space_factor =
+                                    if matches!(c, '.' | '!' | '?') && space_factor == 999 {
+                                        1000
+                                    } else {
+                                        next
+                                    };
                             }
                         }
                     }

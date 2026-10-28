@@ -163,7 +163,8 @@ impl Tfm {
                     break;
                 };
                 let skip = (command >> 24) as u8;
-                if skip < 128 {
+                // skip==128 is a terminal command that is still executed.
+                if skip <= 128 {
                     let next = (command >> 16) as u8;
                     let op = (command >> 8) as u8;
                     let remainder = (command & 0xff) as usize;
@@ -300,4 +301,27 @@ pub fn xn_over_d(x: i64, n: i64, d: i64) -> i64 {
         return 0;
     }
     x * n / d
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Tfm;
+
+    #[test]
+    fn parses_kern_programs() {
+        for (name, bytes) in [
+            (
+                "ec-lmr10",
+                &include_bytes!("../../../assets/fonts/tfm/ec-lmr10.tfm")[..],
+            ),
+            (
+                "rm-lmr10",
+                &include_bytes!("../../../assets/fonts/tfm/rm-lmr10.tfm")[..],
+            ),
+        ] {
+            let tfm = Tfm::parse(bytes).unwrap();
+            assert!(tfm.kern(80, 46) < 0.0, "{name} missing P-period kern");
+            assert!(tfm.kern(84, 111) < 0.0, "{name} missing T-o kern");
+        }
+    }
 }
