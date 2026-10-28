@@ -71,6 +71,13 @@ pub enum Item {
         y: Pt,
         key: String,
     },
+    /// A colour-stack boundary: pdfTeX emits the pushed colour and the
+    /// restored colour and starts a new TJ array without leaving the text
+    /// object.  pymupdf exposes this as a span boundary.
+    TextBreak {
+        tint: u32,
+        restore: u32,
+    },
 }
 
 pub(crate) fn shift_items(items: &mut [Item], dx: Pt, dy: Pt) {
@@ -101,6 +108,7 @@ pub(crate) fn shift_items(items: &mut [Item], dx: Pt, dy: Pt) {
                 *x2 += dx;
                 *y2 += dy;
             }
+            Item::TextBreak { .. } => {}
         }
     }
 }
@@ -113,7 +121,10 @@ pub(crate) fn set_color_items(items: &mut [Item], color: u32) {
             | Item::Line { color: c, .. }
             | Item::Circle { color: c, .. } => *c = color,
             Item::Rotated { items, .. } => set_color_items(items, color),
-            Item::Image { .. } | Item::Anchor { .. } | Item::LinkBox { .. } => {}
+            Item::Image { .. }
+            | Item::Anchor { .. }
+            | Item::LinkBox { .. }
+            | Item::TextBreak { .. } => {}
         }
     }
 }
@@ -186,6 +197,7 @@ pub(crate) fn scale_items(items: &mut [Item], factor: Pt) {
                 *x *= factor;
                 *y *= factor;
             }
+            Item::TextBreak { .. } => {}
         }
     }
 }
@@ -258,6 +270,7 @@ impl HB {
                     *x2 += dx;
                     *y2 += dy;
                 }
+                Item::TextBreak { .. } => {}
             }
         }
     }
@@ -297,7 +310,10 @@ impl HB {
                 | Item::Line { color: c, .. }
                 | Item::Circle { color: c, .. } => *c = color,
                 Item::Rotated { items, .. } => set_color_items(items, color),
-                Item::Image { .. } | Item::Anchor { .. } | Item::LinkBox { .. } => {}
+                Item::Image { .. }
+                | Item::Anchor { .. }
+                | Item::LinkBox { .. }
+                | Item::TextBreak { .. } => {}
             }
         }
     }

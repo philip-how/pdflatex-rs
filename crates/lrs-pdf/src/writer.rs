@@ -18,6 +18,9 @@ pub struct PdfMetadata {
     pub subject: String,
     pub keywords: String,
     pub creator: String,
+    /// hyperref (or another pdfinfo-using package) is what makes pdfTeX emit
+    /// the empty Info dictionary keys.
+    pub hyperref: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -197,7 +200,7 @@ pub fn write_pdf_cached(
         let mut annot_ids = Vec::new();
         for (url, rect) in annotations {
             let annot = format!(
-                "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 1] /A << /S /URI /URI {} >> >>",
+                "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 1] /C [0 1 1] /H /I /A << /Type /Action /S /URI /URI {} >> >>",
                 fmt(rect[0]),
                 fmt(rect[1]),
                 fmt(rect[2]),
@@ -436,6 +439,11 @@ fn page_hash(page: &Page) -> u64 {
             Item::LinkBox { url, .. } => {
                 7u8.hash(&mut h);
                 url.hash(&mut h);
+            }
+            Item::TextBreak { tint, restore } => {
+                8u8.hash(&mut h);
+                tint.hash(&mut h);
+                restore.hash(&mut h);
             }
             Item::Anchor { x, y, key } => {
                 2u8.hash(&mut h);
@@ -1476,6 +1484,18 @@ fn page_content(
             text.pen_sp.map(|(px, _)| px).unwrap_or(gx_sp)
         };
         let mut tj = String::from("[");
+        // pdfTeX groups every run of characters that needs no TJ correction
+        // into one PDF string.  pymupdf accumulates the font widths per
+        // string in binary floating point, so the grouping itself affects the
+        // extracted origins; reproduce it exactly.
+        fn flush_hex(tj: &mut String, hex: &mut String) {
+            if !hex.is_empty() {
+                tj.push('<');
+                tj.push_str(hex);
+                tj.push('>');
+                hex.clear();
+            }
+        }
         if let Some(info) = type1 {
             // Reproduce pdfTeX's pdf_delta_h bookkeeping: positions are
             // measured in integer scaled points against pdf_font_size, which
@@ -1487,11 +1507,14 @@ fn page_content(
             // pdf_tj_start_h from the *printed* position, not TeX's exact
             // cur_h.  Use the same rasterization so TJ corrections agree.
             let mut delta_sp = 0i64;
+            let mut hex = String::new();
             for (target, gid) in &group.glyphs {
                 if let Some(code) = data.t1_codes.borrow().get(gid).copied() {
                     // pdfTeX writes interword spaces as TJ adjustments, never
-                    // as glyphs; the gap to the next glyph absorbs the width.
+                    // as glyphs; close the current string at the space and
+                    // let the next glyph's correction carry its width.
                     if code == 32 {
+                        flush_hex(&mut tj, &mut hex);
                         continue;
                     }
                     let cur_sp = (*target * 65536.0).round() as i64;
@@ -1500,35 +1523,51 @@ fn page_content(
                     // A line-end hyphen follows the previous glyph's pen;
                     // pdfTeX does not insert a one-unit TJ correction there.
                     if s != 0 && !(code == 45 && s == 1) {
+                        flush_hex(&mut tj, &mut hex);
                         tj.push_str(&format!("{} ", -s));
+                        delta_sp += s_out;
                     }
-                    delta_sp += s_out;
-                    tj.push_str(&format!("<{code:02X}>"));
+                    hex.push_str(&format!("{code:02X}"));
                     let (_, w_sp) = type1_metrics(tfm, info, group.size, code);
                     let (_, w_out) = divide_scaled(w_sp, pdf_font_size, 4);
                     delta_sp += w_out;
                     continue;
                 }
+                flush_hex(&mut tj, &mut hex);
                 tj.push_str(&format!("<{gid:04X}>"));
                 delta_sp += ((data.pdf_advance(*gid, group.size) * 65536.0).round()) as i64;
             }
+            flush_hex(&mut tj, &mut hex);
             text.pen_sp = Some((start_sp + delta_sp, gy_sp));
         } else {
             let mut pen = group.glyphs[0].0;
+            let mut hex = String::new();
             for (target, gid) in &group.glyphs {
                 let delta = *target - pen;
                 if delta.abs() > 0.002 {
                     let n = (-delta * 1000.0 / group.size).round() as i32;
+                    flush_hex(&mut tj, &mut hex);
                     tj.push_str(&format!("{n} "));
                     pen -= n as f64 * group.size / 1000.0;
                 }
-                tj.push_str(&format!("<{gid:04X}>"));
+                hex.push_str(&format!("{gid:04X}"));
                 pen += data.pdf_advance(*gid, group.size);
             }
+            flush_hex(&mut tj, &mut hex);
             text.pen_sp = Some(((pen * 65536.0).round() as i64, gy_sp));
         }
         tj.push_str("] TJ\n");
         text.buf.push_str(&tj);
+    }
+
+    /// Append buffered text operators to the page content without ending the
+    /// text object, so operators emitted directly into `content` (pdfTeX's
+    /// colour-stack changes) appear in the right place inside `BT`/`ET`.
+    fn flush_text_buffer(text: &mut TextStream, content: &mut String) {
+        if text.open && !text.buf.is_empty() {
+            content.push_str(&text.buf);
+            text.buf.clear();
+        }
     }
 
     fn close_text(text: &mut TextStream, content: &mut String) {
@@ -1609,25 +1648,29 @@ fn page_content(
                     // filled rectangles.
                     let thin = width.min(*height);
                     if thin <= 1.0 && *width > 0.0 && *height > 0.0 {
-                        let (x1, y1, x2, y2) = if *width >= *height {
-                            (*x, *y + *height / 2.0, *x + *width, *y + *height / 2.0)
+                        let (x1, y1, dx, dy) = if *width >= *height {
+                            (*x, *y + *height / 2.0, *width, 0.0)
                         } else {
-                            (*x + *width / 2.0, *y, *x + *width / 2.0, *y + *height)
+                            (*x + *width / 2.0, *y, 0.0, *height)
                         };
+                        // pdfTeX positions every rule with a translation
+                        // matrix and draws the centre line relative to it, so
+                        // the PDF consumer adds the rounded origin and length
+                        // in exactly the same floating-point order.
                         content.push_str(&format!(
-                            "q {} {} {} RG {} w 0 J [] 0 d {} {} m {} {} l S Q\n",
+                            "q\n{} {} {} RG\n1 0 0 1 {} {} cm\n[]0 d 0 J {} w 0 0 m {} {} l S\nQ\n",
                             fmt(r),
                             fmt(g),
                             fmt(b),
-                            fmt_trunc3(to_bp(thin)),
                             fmt_trunc3(to_bp(x1)),
                             fmt_trunc3(to_bp(y1)),
-                            fmt_trunc3(to_bp(x2)),
-                            fmt_trunc3(to_bp(y2))
+                            fmt_trunc3(to_bp(thin)),
+                            fmt_trunc3(to_bp(dx)),
+                            fmt_trunc3(to_bp(dy))
                         ));
                     } else {
                         content.push_str(&format!(
-                            "{} {} {} rg {} {} {} {} re f\n",
+                            "{} {} {} rg\nq\n1 0 0 1 {} {} cm\n0 0 {} {} re f\nQ\n",
                             fmt(r),
                             fmt(g),
                             fmt(b),
@@ -1699,15 +1742,15 @@ fn page_content(
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
                     content.push_str(&format!(
-                        "1 J 1 j {} {} {} RG {} w {} {} m {} {} l S\n",
+                        "q\n{} {} {} RG\n1 0 0 1 {} {} cm\n[]0 d 0 J {} w 0 0 m {} {} l S\nQ\n",
                         fmt(r),
                         fmt(g),
                         fmt(b),
-                        fmt_trunc3(to_bp(*thickness)),
                         fmt_trunc3(to_bp(*x1)),
                         fmt_trunc3(to_bp(*y1)),
-                        fmt_trunc3(to_bp(*x2)),
-                        fmt_trunc3(to_bp(*y2))
+                        fmt_trunc3(to_bp(*thickness)),
+                        fmt_trunc3(to_bp(*x2 - *x1)),
+                        fmt_trunc3(to_bp(*y2 - *y1))
                     ));
                 }
                 Item::Circle {
@@ -1759,7 +1802,9 @@ fn page_content(
                     flush(group.take(), text, links, fonts, resources, type1_fonts);
                     close_text(text, content);
                     let theta = angle.to_radians();
-                    let (sin, cos) = theta.sin_cos();
+                    // graphicx uses the four-decimal trig table values.
+                    let sin = (theta.sin() * 10_000.0).round() / 10_000.0;
+                    let cos = (theta.cos() * 10_000.0).round() / 10_000.0;
                     let px = to_bp(*x);
                     let py = to_bp(*y);
                     let e = px - (px * cos - py * sin);
@@ -1802,6 +1847,32 @@ fn page_content(
                         fmt_trunc3(to_bp(*y2) + m).parse::<f64>().unwrap_or(0.0),
                     ];
                     links.push((url.clone(), rect));
+                }
+                Item::TextBreak { tint, restore } => {
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
+                    flush_text_buffer(text, content);
+                    let tr = ((tint >> 16) & 0xff) as f64 / 255.0;
+                    let tg = ((tint >> 8) & 0xff) as f64 / 255.0;
+                    let tb = (tint & 0xff) as f64 / 255.0;
+                    let rr = ((restore >> 16) & 0xff) as f64 / 255.0;
+                    let rg = ((restore >> 8) & 0xff) as f64 / 255.0;
+                    let rb = (restore & 0xff) as f64 / 255.0;
+                    content.push_str(&format!(
+                        "{} {} {} rg {} {} {} RG {} {} {} g {} {} {} G\n",
+                        fmt(tr),
+                        fmt(tg),
+                        fmt(tb),
+                        fmt(tr),
+                        fmt(tg),
+                        fmt(tb),
+                        fmt(rr),
+                        fmt(rg),
+                        fmt(rb),
+                        fmt(rr),
+                        fmt(rg),
+                        fmt(rb)
+                    ));
+                    text.color = Some(*restore);
                 }
                 Item::Anchor { .. } => {}
             }
@@ -2004,11 +2075,14 @@ fn plain_text(inlines: &[lrs_tex::Inline]) -> String {
 
 fn write_info(meta: &PdfMetadata) -> String {
     let mut out = String::from("<<");
-    // pdfTeX writes these keys even when empty.
-    out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
-    out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
-    out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
-    out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
+    // pdfTeX writes these keys even when empty, but only when a package (in
+    // practice hyperref) has called \pdfinfo.
+    if meta.hyperref {
+        out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
+        out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
+        out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
+        out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
+    }
     out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1) /Trapped /False");
     let date = pdf_date();
     out.push_str(&format!(" /CreationDate ({date}) /ModDate ({date})"));

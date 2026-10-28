@@ -3021,6 +3021,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *x2 += x;
                         *y2 += baseline_y;
                     }
+                    Item::TextBreak { .. } => {}
                 }
             }
             items.extend(shifted);
@@ -3123,6 +3124,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         *x2 += x;
                         *y2 += baseline_y;
                     }
+                    Item::TextBreak { .. } => {}
                 }
             }
             if std::env::var("LRS_DEBUG_FLOAT").is_ok() {
@@ -3234,6 +3236,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 *x2 += x;
                                 *y2 += baseline_y;
                             }
+                            Item::TextBreak { .. } => {}
                         }
                     }
                     items.extend(shifted);
@@ -3327,6 +3330,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             *x2 += x;
                             *y2 += baseline_y;
                         }
+                        Item::TextBreak { .. } => {}
                     }
                 }
                 items.extend(shifted);
@@ -3653,6 +3657,7 @@ fn scale_vbox(vb: &mut VBox, factor: f64) {
                     *x2 *= factor;
                     *y2 *= factor;
                 }
+                Item::TextBreak { .. } => {}
             }
         }
     }
@@ -3681,6 +3686,7 @@ fn center_vbox(vb: &mut VBox, width: f64) {
                     *x1 += delta;
                     *x2 += delta;
                 }
+                Item::TextBreak { .. } => {}
             }
         }
     }
@@ -3748,6 +3754,7 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
                             *x2 += x;
                             *y2 += baseline;
                         }
+                        Item::TextBreak { .. } => {}
                     }
                 }
                 items.extend(shifted);

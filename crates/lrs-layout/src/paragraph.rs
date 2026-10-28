@@ -424,23 +424,51 @@ impl<'a> ParagraphLayouter<'a> {
                     for child in children {
                         match child {
                             Inline::Text { text, style } => {
-                                let mut pieces = text.split(' ').peekable();
-                                while let Some(piece) = pieces.next() {
-                                    if !piece.is_empty() {
-                                        let mut hb = self.shape_piece(piece, *style);
-                                        hb.set_link(&arc);
-                                        nodes.push(Node::Box(HBox {
-                                            hb,
-                                            footnotes: Vec::new(),
-                                        }));
-                                    }
-                                    if pieces.peek().is_some() {
+                                // Link text participates in TeX's ordinary
+                                // space-factor state: the space after an
+                                // uppercase initial uses sf 999, not 1000.
+                                let mut piece = String::new();
+                                for c in text.chars() {
+                                    if c == ' ' {
+                                        if !piece.is_empty() {
+                                            let mut hb = self.shape_piece(&piece, *style);
+                                            hb.set_link(&arc);
+                                            nodes.push(Node::Box(HBox {
+                                                hb,
+                                                footnotes: Vec::new(),
+                                            }));
+                                            piece.clear();
+                                        }
                                         nodes.push(self.space_glue(
                                             *style,
-                                            1000,
+                                            space_factor,
                                             cfg.frenchspacing,
                                         ));
+                                        space_factor = 1000;
+                                    } else {
+                                        piece.push(c);
+                                        if let Some(next) = sfcode(c, cfg.frenchspacing) {
+                                            space_factor = if c == '.'
+                                                && cfg.bib_period_sf
+                                            {
+                                                1000
+                                            } else if matches!(c, '.' | '!' | '?')
+                                                && space_factor == 999
+                                            {
+                                                1000
+                                            } else {
+                                                next
+                                            };
+                                        }
                                     }
+                                }
+                                if !piece.is_empty() {
+                                    let mut hb = self.shape_piece(&piece, *style);
+                                    hb.set_link(&arc);
+                                    nodes.push(Node::Box(HBox {
+                                        hb,
+                                        footnotes: Vec::new(),
+                                    }));
                                 }
                             }
                             _ => {
@@ -1238,23 +1266,27 @@ impl<'a> ParagraphLayouter<'a> {
 
     fn rotated_hb(&self, angle: f64, inlines: &[Inline], size: Pt) -> HB {
         let inner = self.inline_hbox(inlines, size);
-        let theta = angle.to_radians();
-        let (sin, cos) = theta.sin_cos();
+        let (sin, cos) = tex_trig(angle);
         let w = inner.width;
         let h = inner.height;
         let d = inner.depth;
-        // TeX's \rotatebox advances by the rotated box width and reports the
-        // rotated height and depth; the contents keep their own origin.
-        let cos = cos.abs();
-        let sin = sin.abs();
+        // graphicx measures the rotated box with TeX's dimension arithmetic:
+        // .9063/.4226 are the trig table's four-decimal values and every
+        // product is a truncated scaled-point multiplication.
+        let right = tex_scale(w, cos) - tex_scale(-d, sin);
+        let left = -tex_scale(h, sin);
+        let width = right - left;
+        let height = tex_scale(w, sin) + tex_scale(h, cos);
+        let depth = tex_scale(d, cos);
+        let kern = -left;
         let mut items = inner.items;
-        crate::display::shift_items(&mut items, h * sin, 0.0);
+        crate::display::shift_items(&mut items, kern, 0.0);
         HB::from_items(
-            w * cos + h * sin,
-            w * sin + h * cos,
-            d * cos,
+            width,
+            height,
+            depth,
             vec![Item::Rotated {
-                x: h * sin,
+                x: kern,
                 y: 0.0,
                 angle,
                 items,
@@ -1275,9 +1307,9 @@ impl<'a> ParagraphLayouter<'a> {
         let width = inner.width + 2.0 * (pad + thickness);
         let height = inner.height + pad + thickness;
         let depth = inner.depth + pad + thickness;
-        let mut items = Vec::new();
+        let mut rules = Vec::new();
         if let Some(color) = background {
-            items.push(Item::Rule {
+            rules.push(Item::Rule {
                 x: 0.0,
                 y: -depth,
                 width,
@@ -1285,6 +1317,7 @@ impl<'a> ParagraphLayouter<'a> {
                 color,
             });
         }
+        let mut frame_rules = Vec::new();
         if frame {
             // TeX draws the frame in this order: top, left, right, bottom,
             // with the sides spanning between the horizontal rule centres.
@@ -1296,7 +1329,7 @@ impl<'a> ParagraphLayouter<'a> {
                 (width - thickness, side_y, thickness, side_h),
                 (0.0, -depth, width, thickness),
             ] {
-                items.push(Item::Rule {
+                frame_rules.push(Item::Rule {
                     x,
                     y,
                     width: w,
@@ -1305,9 +1338,21 @@ impl<'a> ParagraphLayouter<'a> {
                 });
             }
         }
+        let mut items = rules;
         let mut content = inner;
         content.shift(pad + thickness, 0.0);
         items.extend(content.items);
+        // The border is painted over the text, as LaTeX's \@framebox does.
+        items.extend(frame_rules);
+        if let Some(tint) = background {
+            // LaTeX pops the color stack when the colorbox ends; pdfTeX
+            // writes the pushed and restored colours inside the text object,
+            // which pymupdf exposes as a span boundary.
+            items.push(Item::TextBreak {
+                tint,
+                restore: 0,
+            });
+        }
         HB::from_items(width, height, depth, items)
     }
 
@@ -2101,6 +2146,33 @@ impl<'a> ParagraphLayouter<'a> {
     }
 }
 
+/// LaTeX's trig table rounds to four decimal places (trig.sty).
+fn tex_trig(angle: f64) -> (f64, f64) {
+    let t = angle.to_radians();
+    (
+        (t.sin() * 10_000.0).round() / 10_000.0,
+        (t.cos() * 10_000.0).round() / 10_000.0,
+    )
+}
+
+/// Multiply a TeX dimension by a decimal factor the way `scan_dimen` does:
+/// the factor becomes a 16.16 fixed point fraction and the product truncates.
+fn tex_scale(dimen: Pt, factor: f64) -> Pt {
+    let v = (dimen * 65536.0).round() as i64;
+    let f = (factor * 65536.0).round() as i64;
+    if v == 0 || f == 0 {
+        return 0.0;
+    }
+    let negative = (v < 0) ^ (f < 0);
+    let magnitude = (v.unsigned_abs() * f.unsigned_abs()) / 65536;
+    let out = if negative {
+        -(magnitude as i64)
+    } else {
+        magnitude as i64
+    };
+    out as f64 / 65536.0
+}
+
 fn is_legal_break(nodes: &[Node], bp: usize) -> bool {
     match nodes.get(bp) {
         None => true,
@@ -2399,6 +2471,11 @@ fn hash_hb(hb: &HB) -> u64 {
                 x.to_bits().hash(&mut h);
                 y.to_bits().hash(&mut h);
                 key.hash(&mut h);
+            }
+            Item::TextBreak { tint, restore } => {
+                8u8.hash(&mut h);
+                tint.hash(&mut h);
+                restore.hash(&mut h);
             }
             Item::LinkBox {
                 x1,

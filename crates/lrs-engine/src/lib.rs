@@ -286,6 +286,7 @@ impl Engine {
             subject: String::new(),
             keywords: String::new(),
             creator: "latex-rs".into(),
+            hyperref: has_hyperref,
         };
         let pdf = write_pdf_cached(
             &layout,
