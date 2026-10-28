@@ -2620,16 +2620,11 @@ impl Parser {
         self.float_starred = saved.2;
         self.in_float = saved.3;
         if is_table {
-            let mut table = None;
+            let mut content = content;
             let mut other = Vec::new();
-            for b in content {
-                if matches!(b, Block::Table(_)) && table.is_none() {
-                    table = Some(b);
-                } else {
-                    other.push(b);
-                }
-            }
-            if let Some(Block::Table(mut t)) = table {
+            let table = extract_first_table(&mut content);
+            other.append(&mut content);
+            if let Some(mut t) = table {
                 t.caption = caption;
                 t.caption_above = caption_above;
                 t.number = if starred { String::new() } else { number };
@@ -3123,6 +3118,33 @@ fn group_subfigures(blocks: Vec<Block>) -> Vec<Block> {
 /// LaTeX floats do not interrupt the surrounding paragraph, so paragraphs
 /// separated only by figure/table blocks are merged and the floats are moved
 /// ahead of the combined paragraph.
+fn extract_first_table(blocks: &mut Vec<Block>) -> Option<TableBlock> {
+    let mut i = 0;
+    while i < blocks.len() {
+        match &mut blocks[i] {
+            Block::Table(_) => {
+                if let Block::Table(t) = blocks.remove(i) {
+                    return Some(t);
+                }
+                return None;
+            }
+            Block::Aligned { blocks, .. } => {
+                if let Some(t) = extract_first_table(blocks) {
+                    return Some(t);
+                }
+            }
+            Block::Quote(blocks) => {
+                if let Some(t) = extract_first_table(blocks) {
+                    return Some(t);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
 fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
     let mut out = Vec::new();
     let mut floats: Vec<Block> = Vec::new();

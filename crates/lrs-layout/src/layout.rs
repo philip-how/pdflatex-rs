@@ -2929,6 +2929,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
             }
+            if std::env::var("LRS_DEBUG_FLOAT").is_ok() {
+                let mut lo = f64::INFINITY;
+                let mut hi = f64::NEG_INFINITY;
+                for item in &shifted {
+                    if let Item::GlyphRun { y, .. } = item {
+                        lo = lo.min(*y);
+                        hi = hi.max(*y);
+                    }
+                }
+                eprintln!(
+                    "float page {number} h={:.1} d={:.1} baseline_y={baseline_y:.1} glyph y {lo:.1}..{hi:.1}",
+                    b.height, b.depth
+                );
+            }
             items.extend(shifted);
             cursor += b.height + b.depth + 8.7;
             first_box = false;
