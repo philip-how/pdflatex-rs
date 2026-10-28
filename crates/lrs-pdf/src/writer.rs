@@ -188,8 +188,8 @@ pub fn write_pdf_cached(
         };
         let page_obj = format!(
             "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} /XObject {} >> /Contents {content_id} 0 R {}>>",
-            fmt(to_bp(page.width)),
-            fmt(to_bp(page.height)),
+            fmt_media(to_bp(page.media_width)),
+            fmt_media(to_bp(page.media_height)),
             fd,
             xobjects,
             annots
@@ -347,6 +347,8 @@ fn page_hash(page: &Page) -> u64 {
                         number: 0,
                         width: 0.0,
                         height: 0.0,
+                        media_width: 0.0,
+                        media_height: 0.0,
                         items: vec![item.clone()].into(),
                         hash: 0,
                     };
@@ -1262,7 +1264,7 @@ fn write_outlines(
         } else {
             format!("{} {}", h.number, title)
         };
-        let dest_y = to_bp(layout.page_height - 72.0);
+        let dest_y = to_bp(layout.media_height - 72.0);
         let obj = format!(
             "<< /Title {} /Parent {} 0 R /Dest [{} 0 R /XYZ 0 {} null] >>",
             pdf_string(&title),
@@ -1429,6 +1431,20 @@ fn sanitize_name(name: &str) -> String {
             }
         })
         .collect()
+}
+
+/// pdfTeX writes page dimensions in big points with at most three decimals.
+fn fmt_media(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".to_string();
+    }
+    let s = format!("{v:.3}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-0" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
 }
 
 fn fmt(v: f64) -> String {

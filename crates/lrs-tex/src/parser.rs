@@ -1109,7 +1109,7 @@ impl Parser {
                 }
             }
             "/" => {
-                out.push(Inline::Kern(Length::Em(0.08)));
+                out.push(Inline::ItalicCorrection);
                 true
             }
             "(" => {
@@ -1174,6 +1174,7 @@ impl Parser {
                 s.italic = true;
                 let inner = self.parse_arg_inlines(s);
                 extend_inlines(out, inner);
+                self.push_italic_correction(out);
                 true
             }
             "emph" => {
@@ -1181,6 +1182,9 @@ impl Parser {
                 s.italic = !s.italic;
                 let inner = self.parse_arg_inlines(s);
                 extend_inlines(out, inner);
+                if s.italic {
+                    self.push_italic_correction(out);
+                }
                 true
             }
             "textmd" => {
@@ -2094,6 +2098,20 @@ impl Parser {
             parse_length_tokens(&group)
         } else {
             self.ex.read_length(line).unwrap_or(Length::ZERO)
+        }
+    }
+
+    /// LaTeX's `\DeclareTextFontCommand` adds the trailing italic
+    /// correction for slanted commands through `\check@icr`, unless the
+    /// next token is in `\nocorrlist` (comma or period).
+    fn push_italic_correction(&mut self, out: &mut Vec<Inline>) {
+        let next = self.ex.next();
+        let nocorr = matches!(&next, Some(t) if t.is_char(',') || t.is_char('.'));
+        if let Some(t) = next {
+            self.ex.unread(t);
+        }
+        if !nocorr {
+            out.push(Inline::ItalicCorrection);
         }
     }
 

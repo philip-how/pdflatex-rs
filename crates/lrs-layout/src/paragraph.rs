@@ -181,6 +181,29 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                 }
+                Inline::ItalicCorrection => {
+                    let ch = word.last_char();
+                    let style = word.last_style().unwrap_or_default();
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    if let Some(ch) = ch {
+                        let size = style.size_pt();
+                        let font = self.fonts.text_font_sized(
+                            TextKey {
+                                family: Family::from(style.family),
+                                bold: style.bold,
+                                italic: style.italic,
+                            },
+                            size,
+                        );
+                        let width = self.fonts.italic_correction(font, ch, size);
+                        if width != 0.0 {
+                            nodes.push(Node::Box(HBox {
+                                hb: HB::from_items(width, 0.0, 0.0, Vec::new()),
+                                footnotes: Vec::new(),
+                            }));
+                        }
+                    }
+                }
                 Inline::HFill => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::Glue {
@@ -857,11 +880,15 @@ impl<'a> ParagraphLayouter<'a> {
 
     pub(crate) fn inline_hbox(&self, inlines: &[Inline], size: Pt) -> HB {
         let mut hb = HB::new();
+        let mut last: Option<(char, TextStyle)> = None;
         for inline in inlines {
             match inline {
                 Inline::Text { text, style } => {
                     let mut s = *style;
                     s.size = (size * 100.0).round() as u16;
+                    if let Some(c) = text.chars().last() {
+                        last = Some((c, s));
+                    }
                     hb = hb.hcat(self.shape_piece(text, s));
                 }
                 Inline::Nbsp => {
@@ -898,6 +925,19 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Kern(len) => {
                     hb.width += resolve_length(len, size, 345.0);
+                }
+                Inline::ItalicCorrection => {
+                    if let Some((ch, style)) = last {
+                        let font = self.fonts.text_font_sized(
+                            TextKey {
+                                family: Family::from(style.family),
+                                bold: style.bold,
+                                italic: style.italic,
+                            },
+                            size,
+                        );
+                        hb.width += self.fonts.italic_correction(font, ch, size);
+                    }
                 }
                 Inline::Superscript(items) => {
                     let mut sub = self.inline_hbox(items, size * 0.7);
@@ -1556,6 +1596,9 @@ impl WordBuilder {
     }
     fn last_style(&self) -> Option<TextStyle> {
         self.fragments.last().map(|f| f.1)
+    }
+    fn last_char(&self) -> Option<char> {
+        self.text.chars().last()
     }
 }
 

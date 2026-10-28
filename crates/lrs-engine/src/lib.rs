@@ -68,7 +68,8 @@ impl Engine {
 
     pub fn compile_source(&mut self, name: &str, source: &str) -> CompileResult {
         let start = Instant::now();
-        let class = scan_class(source);
+        let scan_source = strip_comments(source);
+        let class = scan_class(&scan_source);
         let base_dir = std::path::Path::new(name)
             .parent()
             .unwrap_or_else(|| std::path::Path::new("."));
@@ -95,22 +96,57 @@ impl Engine {
             .1
             .iter()
             .any(|o| matches!(o.as_str(), "a4paper" | "letterpaper"));
-        if expanded_source.contains("\\documentstyle") && !has_paper_option {
+        if strip_comments(&expanded_source).contains("\\documentstyle") && !has_paper_option {
             layout_cfg.page_width = 597.50787;
             layout_cfg.page_height = 845.04684;
             if layout_cfg.column_count() == 1 {
                 layout_cfg.margin_left = (layout_cfg.page_width - layout_cfg.text_width) / 2.0;
             }
         }
+        if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
+            eprintln!(
+                "class={:?} options={:?} initial={}x{}",
+                class.0, class.1, layout_cfg.page_width, layout_cfg.page_height
+            );
+        }
         apply_geometry(&mut layout_cfg, &expanded_source);
+        if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
+            eprintln!(
+                "after geometry {}x{}",
+                layout_cfg.page_width, layout_cfg.page_height
+            );
+        }
         apply_setlength(&mut layout_cfg, &expanded_source);
+        if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
+            eprintln!(
+                "after setlength {}x{}",
+                layout_cfg.page_width, layout_cfg.page_height
+            );
+        }
         apply_length_assignments(&mut layout_cfg, &expanded_source);
         apply_addtolength(&mut layout_cfg, &expanded_source);
+        // pdfTeX's default page size comes from texmf.cnf (A4 here), not from
+        // the LaTeX class.  Loading a graphics/color driver (pdftex.def)
+        // copies \paperwidth/\paperheight into the page box instead.
+        if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
+            eprintln!(
+                "media pre: driver={} page={}x{} src_has_graphicx={}",
+                loads_graphics_driver(&expanded_source),
+                layout_cfg.page_width,
+                layout_cfg.page_height,
+                expanded_source.contains("graphicx")
+            );
+        }
+        let expanded_scan = strip_comments(&expanded_source);
+        if loads_graphics_driver(&expanded_scan) || expanded_scan.contains("\\geometry") {
+            layout_cfg.media_width = layout_cfg.page_width;
+            layout_cfg.media_height = layout_cfg.page_height;
+        }
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         if layout_cfg.title_lead.is_none()
             && layout_cfg.column_count() == 1
             && class.0 != "elsarticle"
-            && !expanded_source.contains("\\documentstyle")
+            && !strip_comments(&expanded_source).contains("\\documentstyle")
         {
             // Plain article.cls: \null + \vskip 2em before the title.
             layout_cfg.title_lead = Some(4.0 * layout_cfg.base_size);
@@ -570,6 +606,37 @@ fn plain_text(inlines: &[Inline]) -> String {
     out.trim().to_string()
 }
 
+/// Remove TeX comments while preserving line structure.  `\%` is a literal
+/// percent sign, not a comment start.
+fn strip_comments(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    for line in source.split_inclusive('\n') {
+        let mut cut = line.len();
+        let bytes = line.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' {
+                let mut slashes = 0;
+                let mut j = i;
+                while j > 0 && bytes[j - 1] == b'\\' {
+                    slashes += 1;
+                    j -= 1;
+                }
+                if slashes % 2 == 0 {
+                    cut = i;
+                    break;
+                }
+            }
+            i += 1;
+        }
+        out.push_str(&line[..cut]);
+        if cut < line.len() {
+            out.push('\n');
+        }
+    }
+    out
+}
+
 fn scan_class(source: &str) -> (String, Vec<String>) {
     if let Some(pos) = source.find("\\documentstyle") {
         let after = &source[pos + "\\documentstyle".len()..];
@@ -658,7 +725,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     } else {
         (345.0, 550.0)
     };
-    let letter = !options.iter().any(|o| o == "a4paper");
+    // elsarticle is an A4 class regardless of options.
+    let letter = _class != "elsarticle" && !options.iter().any(|o| o == "a4paper");
     let (pw, ph): (f64, f64) = if letter {
         (614.295, 794.97)
     } else {
@@ -673,11 +741,17 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     } else if twocolumn {
         (469.75, ((pw - 469.75) / 2.0).max(10.0f64), 10.0, th, 125.27)
     } else {
-        (tw, ((pw - tw) / 2.0).max(10.0f64), 18.0, th, 125.27)
+        // size10/11/12.clo round \oddsidemargin to a whole point via
+        // \@settopoint, so the text block sits at x = 1in + round(...).
+        let odds = ((pw - tw) / 2.0 - 72.27).round();
+        let ml = (72.27 + odds).max(10.0);
+        (tw, ml, 18.0, th, 125.27)
     };
     LayoutConfig {
         page_width: pw,
         page_height: ph,
+        media_width: 597.50787,
+        media_height: 845.04684,
         margin_left: ml,
         margin_top: top,
         text_width: tw,
@@ -1529,12 +1603,51 @@ fn parse_assignment_dim(raw: &str) -> Option<f64> {
     parse_dim(value.trim())
 }
 
+fn loads_graphics_driver(source: &str) -> bool {
+    const PACKAGES: [&str; 8] = [
+        "graphicx", "graphics", "xcolor", "color", "hyperref", "tikz", "pgf", "pdfpages",
+    ];
+    for command in ["\\usepackage", "\\RequirePackage"] {
+        let mut rest = source;
+        while let Some(pos) = rest.find(command) {
+            let after = &rest[pos + command.len()..];
+            let after = after.trim_start();
+            let after = if after.starts_with('[') {
+                match after.find(']') {
+                    Some(end) => &after[end + 1..],
+                    None => after,
+                }
+            } else {
+                after
+            };
+            let after = after.trim_start();
+            if !after.starts_with('{') {
+                rest = after;
+                continue;
+            }
+            let Some(end) = after.find('}') else { break };
+            let body = &after[1..end];
+            if body
+                .split(',')
+                .map(str::trim)
+                .any(|name| PACKAGES.contains(&name))
+            {
+                return true;
+            }
+            rest = &after[end + 1..];
+        }
+    }
+    false
+}
+
 fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
     let keys = [
         "\\textwidth",
         "\\textheight",
         "\\paperwidth",
         "\\paperheight",
+        "\\pdfpagewidth",
+        "\\pdfpageheight",
         "\\oddsidemargin",
         "\\evensidemargin",
         "\\topmargin",
@@ -1564,6 +1677,8 @@ fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
                     "\\textheight" => cfg.text_height = v,
                     "\\paperwidth" => cfg.page_width = v,
                     "\\paperheight" => cfg.page_height = v,
+                    "\\pdfpagewidth" => cfg.media_width = v,
+                    "\\pdfpageheight" => cfg.media_height = v,
                     "\\oddsidemargin" | "\\evensidemargin" => cfg.margin_left = 72.27 + v,
                     "\\topmargin" => cfg.margin_top = 72.27 + v + cfg.head_height + cfg.head_sep,
                     "\\headheight" => {

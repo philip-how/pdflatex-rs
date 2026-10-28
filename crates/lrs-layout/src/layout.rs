@@ -21,6 +21,10 @@ use std::sync::Arc;
 pub struct LayoutConfig {
     pub page_width: Pt,
     pub page_height: Pt,
+    /// Size written to the PDF MediaBox; may differ from the layout paper
+    /// size because pdfTeX's default page size comes from texmf.cnf.
+    pub media_width: Pt,
+    pub media_height: Pt,
     pub margin_left: Pt,
     pub margin_top: Pt,
     pub text_width: Pt,
@@ -91,6 +95,8 @@ impl Default for LayoutConfig {
         Self {
             page_width: 597.50787,
             page_height: 845.04684,
+            media_width: 597.50787,
+            media_height: 845.04684,
             margin_left: 134.27,
             margin_top: 125.27,
             text_width: 345.0,
@@ -134,6 +140,10 @@ pub struct Page {
     pub number: u32,
     pub width: Pt,
     pub height: Pt,
+    /// Media box size.  pdfTeX defaults this to the local paper size (A4 on
+    /// this system) unless a graphics driver copies the class paper size.
+    pub media_width: Pt,
+    pub media_height: Pt,
     pub items: Arc<[Item]>,
     pub hash: u64,
 }
@@ -145,6 +155,8 @@ pub struct LayoutResult {
     pub headings: Vec<HeadingPlacement>,
     pub page_width: Pt,
     pub page_height: Pt,
+    pub media_width: Pt,
+    pub media_height: Pt,
 }
 
 #[derive(Clone, Debug)]
@@ -371,6 +383,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             headings: self.headings.clone(),
             page_width: self.cfg.page_width,
             page_height: self.cfg.page_height,
+            media_width: self.cfg.media_width,
+            media_height: self.cfg.media_height,
         }
     }
 
@@ -474,7 +488,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         }
                         inlines.push(Inline::Space(Length::Pt(
-                            size * if h.level <= 1 { 1.27 } else { 1.12 },
+                            size * if h.level <= 1 { 1.27 } else { 1.125 },
                         )));
                     }
                     inlines.extend(restyle_title(&h.title, style));
@@ -2294,7 +2308,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let page = Page {
                     number: page_no,
                     width: self.cfg.page_width,
-                    height: self.cfg.page_height,
+                    height: self.cfg.media_height,
+                    media_width: self.cfg.media_width,
+                    media_height: self.cfg.media_height,
                     items,
                     hash,
                 };
@@ -2803,7 +2819,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut span_offset = 0.0;
         for span in spans.iter().chain(wide.iter()) {
             let baseline_from_top = span_offset + span.height;
-            let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
+            let baseline_y = self.cfg.media_height - self.cfg.margin_top - baseline_from_top;
             let x = self.cfg.margin_left + span.x;
             let mut shifted = match &span.items {
                 BoxItems::Owned(items) => items.clone(),
@@ -2868,13 +2884,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
         let x = self.cfg.margin_left + (self.cfg.text_width - hb.width) / 2.0;
         let y =
-            self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
+            self.cfg.media_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
         hb.shift(x, y);
         items.extend(hb.items);
         Page {
             number,
             width: self.cfg.page_width,
             height: self.cfg.page_height,
+            media_width: self.cfg.media_width,
+            media_height: self.cfg.media_height,
             items: Arc::from(items),
             hash: 0,
         }
@@ -2896,7 +2914,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let b = &f.vbox;
             let baseline_from_top = cursor + b.height;
             let baseline_y =
-                self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                self.cfg.media_height - self.cfg.margin_top - top_offset - baseline_from_top;
             let x = left + b.x;
             let mut shifted = match &b.items {
                 BoxItems::Owned(items) => items.clone(),
@@ -2976,8 +2994,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         first_box = false;
                     }
                     let baseline_from_top = cursor + b.height;
-                    let baseline_y =
-                        self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                    let baseline_y = self.cfg.media_height
+                        - self.cfg.margin_top
+                        - top_offset
+                        - baseline_from_top;
                     if std::env::var("LRS_DEBUG_BOX").is_ok() {
                         eprintln!(
                             "box cursor={cursor:.2} h={:.2} d={:.2} baseline={baseline_y:.2}",
@@ -3061,7 +3081,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 let baseline_from_top = from_top + b.height;
                 let baseline_y =
-                    self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
+                    self.cfg.media_height - self.cfg.margin_top - top_offset - baseline_from_top;
                 let x = left + b.x;
                 let mut shifted = match &b.items {
                     BoxItems::Owned(items) => items.clone(),
@@ -3121,7 +3141,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .sum::<f64>()
                 + 8.7
                     * (floats.iter().filter(|f| f.placement == 'b').count() as f64 - 1.0).max(0.0);
-            let bottom = self.cfg.page_height - self.cfg.margin_top - self.cfg.text_height
+            let bottom = self.cfg.media_height - self.cfg.margin_top - self.cfg.text_height
                 + bottom_float_height
                 + 20.0;
             let sep_y = bottom + area + 4.0;

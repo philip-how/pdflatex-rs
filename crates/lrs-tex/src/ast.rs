@@ -141,6 +141,8 @@ pub enum Inline {
     Math(MathExpr),
     Space(Length),
     Kern(Length),
+    /// TeX's `\/`: insert the preceding character's italic correction.
+    ItalicCorrection,
     Nbsp,
     HFill,
     PageNumber,
