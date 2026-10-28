@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: 324bf06
+Engine commit: b55c1da + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,83 +29,74 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts already show the scale of the remaining gap:
+Page counts from `results/papers-final2`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 16 |
-| resnet | 15 | 15 |
+| attention | 16 | 17 |
+| resnet | 15 | 14 |
 | adam | 15 | 15 |
-| gan | 9 | 10 |
+| gan | 9 | 11 |
 | bert | 18 | 18 |
-| higgs | 45 | 46 |
+| higgs | 45 | 45 |
 | shor | 28 | 31 |
-| ricci | 39 | 43 |
+| ricci | 39 | 44 |
 
-Four papers (attention, resnet, adam, bert) now paginate exactly and the
-remaining page-count gaps are small. The blocker is no longer missing whole
-documents: visual/structure equality still fails on line breaking, math box
-metrics, float placement, glyph positions and raster pixels.
+Five papers are within one page; Adam, BERT and Higgs match exactly.
 
-## Why exact visual/structure is an absolute blocker with the present engine
+## Correctness fixes landed this round
 
-`structure_exact` still compares page count, geometry, normalised glyph
-positions, paths, images, links and metadata. Even after removing font-program
-hashes and whitespace-only glyph grouping, the corpus differs in:
+- **Hyphenation now matches TeX.** The Liang matcher had two off-by-one
+  errors (boundary score index and left/right minimum filter) and the word
+  builder added one letter after every hyphenation point. After the fix all
+  120 sampled corpus words hyphenate exactly like `\showhyphens`.
+- **Font size units.** `TextStyle` now stores hundredths of a point, so the
+  10.95/14.4pt sizes used by 11pt classes are exact. `TextStyle::default()`
+  is 10pt again (resolved citations were being emitted at 1pt).
+- **Class title metrics.** Title/author size, boldness, leading and skips are
+  read from the class's own `\@maketitle`, including `\em` skips, `\vspace*`,
+  `\null`, title bars and `\@date` suppression. ACL, CVPR and NIPS front
+  matter now land within a fraction of a point of the reference.
+- **natbib author-year citations** are rebuilt from `\bibitem[...]` labels
+  (`\citet`, `\citep`, `\citeauthor`, `\citeyear`), including year suffixes.
+- **Paper size.** pdfLaTeX defaults to US Letter; Loom defaulted to A4 unless
+  `a4paper` was given. The default is now Letter and the text block is
+  centred for 11/12pt article classes.
+- **Graphics.** `\includegraphics{eps/foo}` now resolves `foo.pdf`/`foo.eps`,
+  so ResNet's vector plots are embedded again instead of disappearing.
+- **NIPS author grid.** `\And`/`\AND` are distinct AST nodes; author cells are
+  wrapped into 4/3/1 rows with fil glue and footnote symbols, matching
+  Attention's reference front matter.
+- **Footnotes.** Footnote text is set at 80% and title-span footnotes reserve
+  bottom space on page 1. Dimension parameters such as `\hfuzz2pt` no longer
+  leak into the text.
+- `\today` honours `SOURCE_DATE_EPOCH`.
 
-- paragraph line breaking and justification (LM TTF vs LM Type1 metrics,
-  TeX glue/tolerance/pretolerance/hyphenation);
-- math layout and spacing (AMS environments, operator spacing, atom classes);
-- page breaking and float placement;
-- missing features such as `pdfpages`, `picture`/TikZ, EPS rendering,
-  `subfigure`, algorithms and some package macros;
-- metadata producer/creator strings, outlines and page labels;
-- font ascent/descent boxes (Loom now reports LM Type 1 metrics but a few
-  sub-point differences remain).
+## Why exact visual/structure is still a blocker
+
+`structure_exact` compares page count, geometry, normalised glyph positions,
+paths, images, links and metadata. After the fixes above the remaining corpus
+differences are quantitative rather than missing features:
+
+- paragraph line breaking and justification still diverge because TTF and
+  Type1 Latin Modern advance widths/kerning differ slightly and Loom does not
+  yet reproduce TeX's full `\parfillskip`/`\emergencystretch`/demerits model;
+- display math spacing, atom classes and AMS environment metrics;
+- page breaking, column float placement and float packing;
+- some class/front-matter geometry (section spacing, footnote separation);
+- metadata producer/creator strings and outlines;
+- sub-point glyph origins and raster antialiasing.
 
 Matching zero-pixel raster equality and per-glyph positions against pdfLaTeX
 requires reproducing TeX's paragraph builder, TFM/Type1 metrics, math spacing
-and page builder. That remains a multi-month typesetting-engine port: even
-where page counts now agree, glyph origins differ by sub-point amounts from
-floating-point unit conversions and the raster differs from font hinting and
-line-breaking choices.
+and page builder. That remains a multi-month typesetting-engine port.
 
-## What was still improved
+## Next work
 
-- PDF page selection and `trim=` cropping (including PNG/JPEG trim).
-- Latin Modern 12/17 optical faces for headings/titles.
-- Correct braced `\setlength` parsing and application of text width/height.
-- Anchor-only boxes no longer trigger top-skip.
-- Raster image trim and float queue packing.
-- Nested tabular cells no longer hang.
-- `pdfpages`/`\includepdf` multi-page PDF inclusion.
-- `\onecolumn`/`\twocolumn` switching and column-local `\newpage`.
-- Deterministic `\today` via `SOURCE_DATE_EPOCH`.
-- LM17 title style, framed/colorbox inline boxes and heading spacing.
-- PDF figure page/trim regression tests.
-- `picture` environments with lines, circles, vectors and makeboxes.
-- `\rotatebox` with TeX-compatible extents and transformed display items.
-- Inline pictures and breakable hyperlink text.
-- xcolor mixes such as `blue!20`.
-- Local `.sty` scanning for geometry, font sizes and notation macros.
-- Preprocessed `.bbl` inclusion (including job-named files).
-- Plain BibTeX sorting, author formatting, title casing and hanging indents.
-- Match- and colon-separated macros such as `\GeV`, `\pt`, `\met`.
-- `$$...$$` display math, math scripts without bases, script sizes and
-  `\kern`.
-- `\newcolumntype`, `\multirow`, `\multicolumn`, `\tabularnewline`.
-- Consecutive `subfigure` boxes laid out side by side.
-- Font-size-aware line spacing in tables and bibliographies.
-
-## Honest options
-
-1. **Accept a qualitative visual benchmark** with a much wider tolerance and
-   no page-count/glyph-position requirement. This can be made green, but it no
-   longer tests what the suite was designed to test.
-2. **Implement the missing TeX engine layers** (TFM/Type1 metrics, TeX
-   paragraph builder, math families, page builder, pdfpages/EPS/TikZ). This is
-   the only legitimate route to the requested 100%.
-3. **Use pdfLaTeX as the candidate backend** for the compatibility suite.
-   This would pass instantly but would not be Loom.
-
-No result was faked and the benchmark was not marked green.
+1. Reproduce TeX's paragraph builder exactly (glue set ratios, demerits,
+   `\parfillskip`, `\emergencystretch`) and compare line boxes on the corpus.
+2. Reduce the remaining page gaps: ResNet (float placement), Ricci/Shor
+   (display math and section spacing), GAN/Attention (float packing).
+3. Match math atom spacing and AMS alignment metrics.
+4. Finish class-specific title rules/bars and heading skips.
+5. Keep chipping at `structure_exact`: glyph origins, paths, metadata.

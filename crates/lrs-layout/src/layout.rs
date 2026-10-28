@@ -403,7 +403,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
                     if let Some(sz) = uniform_text_size(&p.inlines) {
                         cfg.base_size = sz;
-                        cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or(sz * 1.2);
+                        cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or_else(|| {
+                            if (sz - self.cfg.base_size).abs() < 0.05 {
+                                self.cfg.baselineskip
+                            } else {
+                                sz * 1.2
+                            }
+                        });
                     }
                     let key = paragraph_key(p.id, &cfg, self.context_hash);
                     let layout = if let Some(cached) = self.cache.paragraph(key) {
