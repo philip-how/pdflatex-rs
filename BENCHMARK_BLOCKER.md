@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: b55c1da + working tree
+Engine commit: c170c67 + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,20 +29,21 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts from `results/papers-final2`:
+Page counts from `results/papers-final5`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
-| attention | 16 | 17 |
+| attention | 16 | 15 |
 | resnet | 15 | 14 |
 | adam | 15 | 15 |
-| gan | 9 | 11 |
+| gan | 9 | 9 |
 | bert | 18 | 18 |
-| higgs | 45 | 45 |
-| shor | 28 | 31 |
-| ricci | 39 | 44 |
+| higgs | 45 | 44 |
+| shor | 28 | 30 |
+| ricci | 39 | 42 |
 
-Five papers are within one page; Adam, BERT and Higgs match exactly.
+Adam, GAN and BERT match exactly; Attention, ResNet and Higgs are one page
+short; Shor and Ricci still over-produce.
 
 ## Correctness fixes landed this round
 
@@ -71,6 +72,25 @@ Five papers are within one page; Adam, BERT and Higgs match exactly.
   bottom space on page 1. Dimension parameters such as `\hfuzz2pt` no longer
   leak into the text.
 - `\today` honours `SOURCE_DATE_EPOCH`.
+
+## More fixes landed this round
+
+- US Letter is now the default paper size (pdfLaTeX's default) and the text
+  block is centred for 11/12pt article classes.
+- NIPS/ICLR `\@setsize\normalsize{11pt}` definitions give the 11pt leading
+  those classes use (GAN dropped from 11 to 9 pages, Attention 17 to 15).
+- `[h]` floats are deferred instead of being typeset as unbreakable boxes;
+  this removed a 150pt hole in GAN and brought it to 9 pages.
+- Theorem/remark labels are set inline with the first paragraph (old papers
+  such as Ricci define dozens of `\newtheorem` paragraph environments).
+- `\numberwithin{equation}{section}` is honoured and counter format macros
+  stay global, so equations are numbered `(3.1)` rather than `(5)`.
+- Bibliography metrics: class size, explicit `{\small ...}` wrapping,
+  widest-label hanging indent for plain `\bibitem`, 1em hang for natbib
+  optional labels, and 80% footnote text.
+- Title-span footnotes reserve bottom space on page 1.
+- Display integrals use the 10pt extension size and superscripts use TeX's
+  quarter-em drop, cutting display heights by ~10%.
 
 ## Why exact visual/structure is still a blocker
 

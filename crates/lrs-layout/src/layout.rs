@@ -912,13 +912,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(b));
                 }
                 Block::Bibliography(entries) => {
-                    if std::env::var("LRS_DEBUG_BIB").is_ok() {
-                        eprintln!(
-                            "bibliography width={width:.1} colw={:.1} cols={}",
-                            self.cfg.column_width(),
-                            self.cfg.column_count()
-                        );
-                    }
                     out.push(VNode::Glue {
                         height: 17.8,
                         stretch: 2.0,
@@ -2259,23 +2252,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     }
 
     fn build_pages(&mut self, material: &[VNode]) -> Vec<Page> {
-        if std::env::var("LRS_DEBUG_PAGES").is_ok() {
-            eprintln!("material len {}", material.len());
-            for k in material.len().saturating_sub(14)..material.len() {
-                let d = match &material[k] {
-                    VNode::Box(b) => format!("box h={:.1}", b.height),
-                    VNode::Glue { height, .. } => format!("glue {height:.1}"),
-                    VNode::Penalty { value } => format!("pen {value}"),
-                    VNode::Float(f) => format!("float {:?} h={:.1}", f.placement, f.vbox.height),
-                    VNode::Span(b) => format!("span h={:.1}", b.height),
-                    VNode::WideFloat(b) => format!("wide h={:.1}", b.height),
-                    VNode::PageBreak { .. } => "pagebreak".into(),
-                    VNode::FullPage { .. } => "fullpage".into(),
-                    VNode::SetColumns(_) => "cols".into(),
-                };
-                eprintln!("  tail {k}: {d}");
-            }
-        }
         let mut pages = Vec::new();
         let mut pos = 0usize;
         let mut page_no = 1u32;
@@ -2603,22 +2579,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut note_ids: Vec<usize> = footnotes.into_iter().collect();
                 note_ids.sort_unstable();
                 if std::env::var("LRS_DEBUG_PAGES").is_ok() {
-                    if let Some(n) = material.get(end) {
-                        let d = match n {
-                            VNode::Box(b) => format!("box h={:.1} d={:.1}", b.height, b.depth),
-                            VNode::Glue { height, .. } => format!("glue h={height:.1}"),
-                            VNode::Penalty { value } => format!("penalty {value}"),
-                            VNode::Float(f) => {
-                                format!("float h={:.1}", f.vbox.height + f.vbox.depth)
-                            }
-                            VNode::Span(_) => "span".into(),
-                            VNode::WideFloat(b) => format!("wide h={:.1}", b.height + b.depth),
-                            VNode::PageBreak { .. } => "pagebreak".into(),
-                            VNode::FullPage { .. } => "fullpage".into(),
-                            VNode::SetColumns(_) => "setcolumns".into(),
-                        };
-                        eprintln!("  end node {end}: {d}");
-                    }
                     eprintln!(
                         "page {page_no} col {col_idx}: nodes {pos}..{end} height {height:.2} span {span_height:.2} text {:.2} floats {} forced {forced} next {next}",
                         self.cfg.text_height,
