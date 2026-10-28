@@ -230,6 +230,7 @@ impl Engine {
             &meta,
             &PdfOptions {
                 compress: self.compress,
+                outlines: source.contains("hyperref") || source.contains("\\pdfbookmark"),
             },
             &mut self.pdf_cache,
         );

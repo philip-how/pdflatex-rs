@@ -21,11 +21,17 @@ pub struct PdfMetadata {
 #[derive(Clone, Debug)]
 pub struct PdfOptions {
     pub compress: bool,
+    /// pdfLaTeX only emits bookmarks when an outline-capable package such as
+    /// hyperref is loaded.
+    pub outlines: bool,
 }
 
 impl Default for PdfOptions {
     fn default() -> Self {
-        Self { compress: true }
+        Self {
+            compress: true,
+            outlines: true,
+        }
     }
 }
 
@@ -210,7 +216,11 @@ pub fn write_pdf_cached(
             *bytes = text.into_bytes();
         }
     }
-    let outlines = write_outlines(&mut store, layout, &page_ids);
+    let outlines = if options.outlines {
+        write_outlines(&mut store, layout, &page_ids)
+    } else {
+        None
+    };
     let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
     if let Some(outline_id) = outlines {
         catalog.push_str(&format!(
