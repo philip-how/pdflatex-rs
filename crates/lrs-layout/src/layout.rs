@@ -1681,12 +1681,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let label_width = label_hb.width.max(8.0);
             let inner_x = x + indent;
             let inner_width = width - indent - label_width - label_gap;
+            let saved_indent = self.cfg.par_indent;
+            self.cfg.par_indent = 0.0;
             let inner = self.layout_blocks(
                 &item.blocks,
                 inner_width,
                 inner_x + label_width + label_gap,
                 align,
             );
+            self.cfg.par_indent = saved_indent;
             let first_baseline = inner
                 .iter()
                 .find_map(|n| match n {

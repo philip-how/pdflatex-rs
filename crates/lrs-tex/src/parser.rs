@@ -3141,6 +3141,33 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
             Block::Paragraph(p) => {
                 if let Some(acc) = &mut para {
                     if after_float {
+                        // A newline after a float is still interword space;
+                        // keep the paragraph flowing without gluing the two
+                        // runs together.
+                        let needs_space = !matches!(
+                            acc.inlines.last(),
+                            Some(Inline::Text { text, .. }) if text.ends_with(' ')
+                                || text.ends_with('\u{a0}')
+                        ) && !matches!(
+                            p.inlines.first(),
+                            Some(Inline::Text { text, .. }) if text.starts_with(' ')
+                                || text.starts_with('\u{a0}')
+                        );
+                        if needs_space {
+                            let style = acc
+                                .inlines
+                                .iter()
+                                .rev()
+                                .find_map(|i| match i {
+                                    Inline::Text { style, .. } => Some(*style),
+                                    _ => None,
+                                })
+                                .unwrap_or_default();
+                            acc.inlines.push(Inline::Text {
+                                text: " ".into(),
+                                style,
+                            });
+                        }
                         acc.inlines.extend(p.inlines);
                         after_float = false;
                     } else {
