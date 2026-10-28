@@ -245,6 +245,8 @@ impl Engine {
             &PdfOptions {
                 compress: self.compress,
                 outlines: source.contains("hyperref") || source.contains("\\pdfbookmark"),
+                bookmarks_numbered: source.contains("bookmarksnumbered=true")
+                    || source.contains("bookmarksnumbered,"),
             },
             &mut self.pdf_cache,
         );

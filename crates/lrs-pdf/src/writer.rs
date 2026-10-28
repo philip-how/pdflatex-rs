@@ -24,6 +24,9 @@ pub struct PdfOptions {
     /// pdfLaTeX only emits bookmarks when an outline-capable package such as
     /// hyperref is loaded.
     pub outlines: bool,
+    /// hyperref's default is to omit section numbers from bookmarks; only
+    /// `bookmarksnumbered=true` includes them.
+    pub bookmarks_numbered: bool,
 }
 
 impl Default for PdfOptions {
@@ -31,6 +34,7 @@ impl Default for PdfOptions {
         Self {
             compress: true,
             outlines: true,
+            bookmarks_numbered: false,
         }
     }
 }
@@ -217,7 +221,7 @@ pub fn write_pdf_cached(
         }
     }
     let outlines = if options.outlines {
-        write_outlines(&mut store, layout, &page_ids)
+        write_outlines(&mut store, layout, &page_ids, options)
     } else {
         None
     };
@@ -1234,7 +1238,12 @@ fn page_content(
     (content.into_bytes(), links)
 }
 
-fn write_outlines(store: &mut ObjectStore, layout: &LayoutResult, page_ids: &[u32]) -> Option<u32> {
+fn write_outlines(
+    store: &mut ObjectStore,
+    layout: &LayoutResult,
+    page_ids: &[u32],
+    options: &PdfOptions,
+) -> Option<u32> {
     let items: Vec<&HeadingPlacement> = layout
         .headings
         .iter()
@@ -1248,7 +1257,7 @@ fn write_outlines(store: &mut ObjectStore, layout: &LayoutResult, page_ids: &[u3
     for h in &items {
         let page_id = page_ids[h.page as usize - 1];
         let title = plain_text(&h.title);
-        let title = if h.number.is_empty() {
+        let title = if h.number.is_empty() || !options.bookmarks_numbered {
             title
         } else {
             format!("{} {}", h.number, title)
