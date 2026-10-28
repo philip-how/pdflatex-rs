@@ -322,6 +322,11 @@ impl Parser {
                 true
             }
             "documentclass" | "usepackage" => true,
+            "documentstyle" => {
+                let _ = self.ex.read_optional_group();
+                let _ = self.ex.read_group();
+                true
+            }
             "numberwithin" => {
                 let counter = self.read_group_string(line).unwrap_or_default();
                 let within = self.read_group_string(line).unwrap_or_default();
@@ -1649,6 +1654,14 @@ impl Parser {
                 let within = self.read_group_string(line).unwrap_or_default();
                 if !counter.trim().is_empty() && !within.trim().is_empty() {
                     self.ex.number_within(counter.trim(), within.trim());
+                }
+                true
+            }
+            "addtoreset" | "@addtoreset" => {
+                let counter = self.read_group_string(line).unwrap_or_default();
+                let within = self.read_group_string(line).unwrap_or_default();
+                if !counter.trim().is_empty() && !within.trim().is_empty() {
+                    self.ex.add_to_reset(counter.trim(), within.trim());
                 }
                 true
             }

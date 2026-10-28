@@ -1538,6 +1538,16 @@ impl Expander {
     pub fn set_counter(&mut self, name: &str, value: i64) {
         self.counters.values.insert(name.into(), value);
     }
+    /// Register that `counter` resets when `within` is stepped
+    /// (`\@addtoreset{counter}{within}`).
+    pub fn add_to_reset(&mut self, counter: &str, within: &str) {
+        self.counters
+            .resets
+            .entry(within.into())
+            .or_default()
+            .push(counter.into());
+    }
+
     /// Implements `\numberwithin{counter}{within}`: reset the counter when
     /// the parent steps and number it as `<parent>.<counter>`.
     pub fn number_within(&mut self, counter: &str, within: &str) {
