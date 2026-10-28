@@ -900,7 +900,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             );
                         }
                         out.push(VNode::Glue {
-                            height: 17.1 + self.cfg.author_lead.unwrap_or(0.0),
+                            height: 17.099 + self.cfg.author_lead.unwrap_or(0.0),
                             stretch: 0.0,
                             shrink: 0.0,
                         });
@@ -950,7 +950,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         0.0
                     };
                     out.push(VNode::Glue {
-                        height: 25.0
+                        height: 25.001
                             + column_adjust
                             + self.cfg.title_tail.unwrap_or(0.0)
                             + if self.cfg.title_tail.is_some() {
@@ -1252,7 +1252,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     if !f.caption.is_empty() {
                         nodes.push(VNode::Glue {
-                            height: 11.11,
+                            height: 11.111,
                             stretch: 0.0,
                             shrink: 0.0,
                         });
@@ -2292,7 +2292,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let marker_text = note.number.to_string();
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
-            let body_x = marker.width + note_size * 0.0625;
+            let body_x = marker.width + note_size * 0.0625 + 0.0005;
             let mut cfg = self.par_cfg((note_width - note_indent - body_x).max(24.0));
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
@@ -2314,7 +2314,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 + layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
             let mut hb = HB::new();
             let mut baseline = 0.0;
-            marker.shift(note_indent, note_size * 0.352);
+            marker.shift(note_indent, note_size * 0.352 + 0.007);
             hb.items.extend(marker.items);
             for (i, line) in layout.lines.iter().enumerate() {
                 if i > 0 {
