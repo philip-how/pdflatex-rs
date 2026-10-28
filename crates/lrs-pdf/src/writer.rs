@@ -213,9 +213,17 @@ pub fn write_pdf_cached(
         }
         // Fonts are listed in the order of `font_resources`; the dictionary
         // maps resource names to object ids.
+        let mut page_fonts: BTreeSet<FontId> = BTreeSet::new();
+        for item in page.items.iter() {
+            if let Item::GlyphRun { font, .. } = item {
+                page_fonts.insert(*font);
+            }
+        }
         let mut fd = String::from("<< ");
-        for (_, (id, name)) in &font_resources {
-            fd.push_str(&format!("/{name} {id} 0 R "));
+        for (font, (id, name)) in &font_resources {
+            if page_fonts.contains(font) {
+                fd.push_str(&format!("/{name} {id} 0 R "));
+            }
         }
         fd.push_str(">>");
         let _ = font_dict;
@@ -614,8 +622,13 @@ fn fmt_width1(v: f64) -> String {
 
 /// pdfTeX's descriptor Ascent/Descent/CapHeight come from the TFM at the
 /// font's current size (`getcharheight('h')`, etc.), not from the AFM.
-fn type1_tfm_vertical(fonts: &FontBook, data: &FontData, size: f64) -> Option<(f64, f64, f64)> {
-    let tfm = fonts.tfm_for(data.metrics, size)?;
+fn type1_tfm_vertical(
+    fonts: &FontBook,
+    font: FontId,
+    data: &FontData,
+    size: f64,
+) -> Option<(f64, f64, f64)> {
+    let tfm = fonts.tfm_for_font(font, size)?;
     let z = (size * 65536.0).round() as i64;
     if z <= 0 {
         return None;
@@ -623,6 +636,23 @@ fn type1_tfm_vertical(fonts: &FontBook, data: &FontData, size: f64) -> Option<(f
     let height = |code: u8| tfm.height_scaled(code, z) as f64 * 1000.0 / z as f64;
     let descent = -(tfm.depth_scaled(b'y', z) as f64 * 1000.0 / z as f64);
     Some((height(b'h').round(), descent.round(), height(b'H').round()))
+}
+
+fn type1_encoding_name(fonts: &FontBook, data: &FontData, code: u8) -> Option<String> {
+    if !data.glyph_names.is_empty() {
+        return data.glyph_names.get(code as usize).cloned().flatten();
+    }
+    if fonts.ot1 {
+        return match code {
+            11 => Some("ff".to_string()),
+            12 => Some("fi".to_string()),
+            13 => Some("fl".to_string()),
+            14 => Some("ffi".to_string()),
+            15 => Some("ffl".to_string()),
+            _ => t1_name(code).map(str::to_string),
+        };
+    }
+    t1_name(code).map(str::to_string)
 }
 
 fn write_type1_font(
@@ -643,12 +673,18 @@ fn write_type1_font(
             codes.entry(*code).or_insert(*gid);
         }
     }
+    let mut names: BTreeMap<u8, String> = BTreeMap::new();
+    for code in codes.keys() {
+        if let Some(name) = type1_encoding_name(fonts, data, *code) {
+            names.insert(*code, name);
+        }
+    }
     let min_code = *codes.keys().next().unwrap_or(&32);
     let max_code = *codes.keys().next_back().unwrap_or(&32);
     // pdfTeX writes /Widths on a 1/10000-em raster aligned to its quantized
     // font size.  Reproducing divide_scaled() exactly keeps every glyph
     // origin on the same 0.01 pt grid as the reference.
-    let tfm = fonts.tfm_for(data.metrics, size);
+    let tfm = fonts.tfm_for_font(font_id, size);
     let mut widths = String::new();
     for code in min_code..=max_code {
         widths.push_str(&fmt_width1(type1_width_1000(tfm, info, size, code)));
@@ -660,7 +696,7 @@ fn write_type1_font(
         if previous.map_or(true, |p| p.wrapping_add(1) != *code) {
             differences.push_str(&format!(" {code}"));
         }
-        if let Some(name) = t1_name(*code) {
+        if let Some(name) = names.get(code) {
             differences.push_str(&format!(" /{name}"));
         }
         previous = Some(*code);
@@ -680,7 +716,7 @@ fn write_type1_font(
         if let Some(c) = cache.type1_fonts.get(&key).cloned() {
             (c.file_stream, c.widths, c.differences, c.tounicode)
         } else {
-            let (program, len1, len2, len3) = info.subset(&code_set);
+            let (program, len1, len2, len3) = info.subset(&names);
             let file_stream = stream_object(
                 &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
                 &program,
@@ -712,8 +748,11 @@ fn write_type1_font(
             80.0,
         ),
     };
-    let (ascent, descent, cap_height) =
-        type1_tfm_vertical(fonts, data, size).unwrap_or((face_ascent, face_descent, face_cap));
+    let (ascent, descent, cap_height) = type1_tfm_vertical(fonts, font_id, data, size).unwrap_or((
+        face_ascent,
+        face_descent,
+        face_cap,
+    ));
     let descriptor = format!(
         "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile {} 0 R >>",
         info.afm.font_name,
@@ -1323,7 +1362,7 @@ fn page_content(
         }
         let data = fonts.font(group.font);
         let type1 = type1_fonts.get(&group.font);
-        let tfm = fonts.tfm_for(data.metrics, group.size);
+        let tfm = fonts.tfm_for_font(group.font, group.size);
         let advance = |gid: u16| -> f64 {
             if let Some(info) = type1 {
                 if let Some(code) = data.t1_codes.borrow().get(&gid) {

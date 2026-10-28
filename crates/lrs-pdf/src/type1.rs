@@ -430,7 +430,13 @@ impl Type1Font {
         let mut clear = self.program[..len1].to_vec();
         let binary = &self.program[len1..len1 + len2];
         let trailing = &self.program[len1 + len2..];
-        rewrite_encoding(&mut clear, codes);
+        let mut names = std::collections::BTreeMap::new();
+        for code in codes {
+            if let Some(name) = t1_name(*code) {
+                names.insert(*code, name.to_string());
+            }
+        }
+        rewrite_encoding(&mut clear, &names);
         let mut out = Vec::with_capacity(clear.len() + binary.len() + trailing.len());
         out.extend_from_slice(&clear);
         out.extend_from_slice(binary);
@@ -446,16 +452,20 @@ impl Type1Font {
     /// Embed only the glyphs named in `codes` plus `.notdef`, the way
     /// pdfTeX subsets Type 1 programs.  Subrs and all other private data are
     /// retained; only the CharStrings dictionary shrinks.
-    pub fn subset(&self, codes: &std::collections::BTreeSet<u8>) -> (Vec<u8>, u32, u32, u32) {
+    pub fn subset(
+        &self,
+        names: &std::collections::BTreeMap<u8, String>,
+    ) -> (Vec<u8>, u32, u32, u32) {
         let len1 = self.len1 as usize;
         let len2 = self.len2 as usize;
         if len1 > self.program.len() || len1 + len2 > self.program.len() {
-            return self.with_encoding(codes);
+            let codes = names.keys().copied().collect();
+            return self.with_encoding(&codes);
         }
         let mut clear = self.program[..len1].to_vec();
         let encrypted = &self.program[len1..len1 + len2];
         let trailing = &self.program[len1 + len2..];
-        rewrite_encoding(&mut clear, codes);
+        rewrite_encoding(&mut clear, names);
         let dec = type1_crypt(encrypted, 55665, false);
         let Some((begin, end, entries)) = parse_charstrings(&dec) else {
             if std::env::var("LRS_DEBUG_T1").is_ok() {
@@ -477,14 +487,13 @@ impl Type1Font {
                     );
                 }
             }
-            return self.with_encoding(codes);
+            let codes = names.keys().copied().collect();
+            return self.with_encoding(&codes);
         };
         let mut wanted: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         wanted.insert(".notdef".to_string());
-        for code in codes {
-            if let Some(name) = t1_name(*code) {
-                wanted.insert(name.to_string());
-            }
+        for name in names.values() {
+            wanted.insert(name.clone());
         }
         let selected: Vec<&(String, Vec<u8>)> = entries
             .iter()
@@ -531,16 +540,14 @@ fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-fn rewrite_encoding(clear: &mut Vec<u8>, codes: &std::collections::BTreeSet<u8>) {
+fn rewrite_encoding(clear: &mut Vec<u8>, names: &std::collections::BTreeMap<u8, String>) {
     if let Some(start) = find_bytes(clear, b"/Encoding 256 array") {
         if let Some(rel_end) = find_bytes(&clear[start..], b"readonly def") {
             let end = start + rel_end + b"readonly def".len();
             let mut enc = String::from("/Encoding 256 array\n");
             enc.push_str("0 1 255 {1 index exch /.notdef put} for\n");
-            for code in codes {
-                if let Some(name) = t1_name(*code) {
-                    enc.push_str(&format!("dup {code}/{name} put\n"));
-                }
+            for (code, name) in names {
+                enc.push_str(&format!("dup {code}/{name} put\n"));
             }
             enc.push_str("readonly def");
             clear.splice(start..end, enc.bytes());

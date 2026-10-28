@@ -528,6 +528,9 @@ pub struct FontData {
     pub italic_corrections: &'static [(char, f64)],
     /// Latin Modern TFM family used for TeX-exact advances.
     pub metrics: MetricsFamily,
+    /// Explicit TFM name for faces that are not selected by MetricsFamily
+    /// (the Type1 math families).
+    pub tfm_name: Option<&'static str>,
     /// Advance in em units for glyphs shaped from TFM metrics.
     pub tfm_widths: RefCell<HashMap<u16, f32>>,
     /// Type1 program + AFM metrics when the face has a pdfTeX-compatible
@@ -535,6 +538,9 @@ pub struct FontData {
     pub type1: Option<Type1Source>,
     /// T1 (Cork) code for each shaped glyph id.
     pub t1_codes: RefCell<HashMap<u16, u8>>,
+    /// Type1 encoding name per slot and reverse map, for math fonts.
+    pub glyph_names: Vec<Option<String>>,
+    pub name_to_code: HashMap<String, u8>,
     /// A parsed rustybuzz face.  The font bytes live in an `Arc` allocation
     /// that is never moved or mutated, so the self-reference is stable.
     shaper: rustybuzz::Face<'static>,
@@ -551,6 +557,36 @@ struct RawMetrics {
     y_min: f64,
     italic: f64,
     top_accent: f64,
+}
+
+fn parse_afm_encoding(bytes: &[u8]) -> (Vec<Option<String>>, HashMap<String, u8>) {
+    let mut names = vec![None; 256];
+    let mut reverse = HashMap::new();
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        for line in text.lines() {
+            let line = line.trim();
+            let Some(rest) = line.strip_prefix("C ") else {
+                continue;
+            };
+            let mut code = None;
+            let mut name = None;
+            for (i, field) in rest.split(';').enumerate() {
+                let field = field.trim();
+                if i == 0 {
+                    code = field.parse::<u16>().ok();
+                } else if let Some(v) = field.strip_prefix("N ") {
+                    name = Some(v.trim().to_string());
+                }
+            }
+            if let (Some(c), Some(n)) = (code, name) {
+                if c < 256 {
+                    names[c as usize] = Some(n.clone());
+                    reverse.insert(n, c as u8);
+                }
+            }
+        }
+    }
+    (names, reverse)
 }
 
 impl FontData {
@@ -642,9 +678,12 @@ impl FontData {
             math,
             italic_corrections: &[],
             metrics: MetricsFamily::None,
+            tfm_name: None,
             tfm_widths: RefCell::new(HashMap::new()),
             type1: None,
             t1_codes: RefCell::new(HashMap::new()),
+            glyph_names: Vec::new(),
+            name_to_code: HashMap::new(),
             shaper,
             metrics_cache: RefCell::new(HashMap::new()),
             glyph_cache: RefCell::new(HashMap::new()),
@@ -793,6 +832,10 @@ pub struct FontBook {
     serif17_regular: FontId,
     fallbacks: HashMap<FontId, FontId>,
     sized: HashMap<(crate::text::Family, bool, bool, u16), FontId>,
+    math_italic: HashMap<u16, FontId>,
+    math_symbols: HashMap<u16, FontId>,
+    math_extension: Option<FontId>,
+    math_bb: Option<FontId>,
     tfms: HashMap<&'static str, crate::tfm::Tfm>,
     /// Use OT1 (rm-*) metrics instead of T1 (ec-*) metrics.
     pub ot1: bool,
@@ -1260,6 +1303,13 @@ impl FontBook {
             "ec-lmtt12",
             "ec-lmcsc10",
             "ec-lmtcsc10",
+            "lmmi5",
+            "lmmi6",
+            "lmmi7",
+            "lmmi8",
+            "lmmi9",
+            "lmmi10",
+            "lmmi12",
             "rm-lmr5",
             "rm-lmr6",
             "rm-lmr7",
@@ -1298,6 +1348,324 @@ impl FontBook {
             "rm-lmtt12",
             "rm-lmcsc10",
         );
+        for ((family, bold, italic, design), id) in sized.iter() {
+            let base = match (*family, *bold, *italic, *design) {
+                (Family::Serif, false, false, 5) => "lmr5",
+                (Family::Serif, false, false, 6) => "lmr6",
+                (Family::Serif, false, false, 7) => "lmr7",
+                (Family::Serif, false, false, 8) => "lmr8",
+                (Family::Serif, false, false, 9) => "lmr9",
+                (Family::Serif, false, false, 10) => "lmr10",
+                (Family::Serif, false, false, 12) => "lmr12",
+                (Family::Serif, false, false, 17) => "lmr17",
+                (Family::Serif, true, false, 5) => "lmbx5",
+                (Family::Serif, true, false, 6) => "lmbx6",
+                (Family::Serif, true, false, 7) => "lmbx7",
+                (Family::Serif, true, false, 8) => "lmbx8",
+                (Family::Serif, true, false, 9) => "lmbx9",
+                (Family::Serif, true, false, 10) => "lmbx10",
+                (Family::Serif, true, false, 12) => "lmbx12",
+                (Family::Serif, false, true, 7) => "lmri7",
+                (Family::Serif, false, true, 8) => "lmri8",
+                (Family::Serif, false, true, 9) => "lmri9",
+                (Family::Serif, false, true, 10) => "lmri10",
+                (Family::Serif, false, true, 12) => "lmri12",
+                (Family::Serif, true, true, 10) => "lmbxi10",
+                (Family::Sans, false, false, 8) => "lmss8",
+                (Family::Sans, false, false, 9) => "lmss9",
+                (Family::Sans, false, false, 10) => "lmss10",
+                (Family::Sans, false, false, 12) => "lmss12",
+                (Family::Sans, false, false, 17) => "lmss17",
+                (Family::Sans, true, false, 10) => "lmssbx10",
+                (Family::Sans, false, true, 8) => "lmsso8",
+                (Family::Sans, false, true, 9) => "lmsso9",
+                (Family::Sans, false, true, 10) => "lmsso10",
+                (Family::Sans, false, true, 12) => "lmsso12",
+                (Family::Sans, false, true, 17) => "lmsso17",
+                (Family::Mono, _, _, 8) => "lmtt8",
+                (Family::Mono, _, _, 9) => "lmtt9",
+                (Family::Mono, _, _, 10) => "lmtt10",
+                (Family::Mono, _, _, 12) => "lmtt12",
+                _ => continue,
+            };
+            let pfb = match base {
+                "lmbx10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx10", ".pfb"))[..]
+                }
+                "lmbx12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx12", ".pfb"))[..]
+                }
+                "lmbx5" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx5", ".pfb"))[..]
+                }
+                "lmbx6" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx6", ".pfb"))[..]
+                }
+                "lmbx7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx7", ".pfb"))[..]
+                }
+                "lmbx8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx8", ".pfb"))[..]
+                }
+                "lmbx9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbx9", ".pfb"))[..]
+                }
+                "lmbxi10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmbxi10", ".pfb"))[..]
+                }
+                "lmr10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr10", ".pfb"))[..]
+                }
+                "lmr12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr12", ".pfb"))[..]
+                }
+                "lmr17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr17", ".pfb"))[..]
+                }
+                "lmr5" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr5", ".pfb"))[..]
+                }
+                "lmr6" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr6", ".pfb"))[..]
+                }
+                "lmr7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr7", ".pfb"))[..]
+                }
+                "lmr8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr8", ".pfb"))[..]
+                }
+                "lmr9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmr9", ".pfb"))[..]
+                }
+                "lmri10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmri10", ".pfb"))[..]
+                }
+                "lmri12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmri12", ".pfb"))[..]
+                }
+                "lmri7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmri7", ".pfb"))[..]
+                }
+                "lmri8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmri8", ".pfb"))[..]
+                }
+                "lmri9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmri9", ".pfb"))[..]
+                }
+                "lmss10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmss10", ".pfb"))[..]
+                }
+                "lmss12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmss12", ".pfb"))[..]
+                }
+                "lmss17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmss17", ".pfb"))[..]
+                }
+                "lmss8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmss8", ".pfb"))[..]
+                }
+                "lmss9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmss9", ".pfb"))[..]
+                }
+                "lmssbx10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmssbx10", ".pfb"))[..]
+                }
+                "lmsso10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmsso10", ".pfb"))[..]
+                }
+                "lmsso12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmsso12", ".pfb"))[..]
+                }
+                "lmsso17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmsso17", ".pfb"))[..]
+                }
+                "lmsso8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmsso8", ".pfb"))[..]
+                }
+                "lmsso9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmsso9", ".pfb"))[..]
+                }
+                "lmtt10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmtt10", ".pfb"))[..]
+                }
+                "lmtt12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmtt12", ".pfb"))[..]
+                }
+                "lmtt8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmtt8", ".pfb"))[..]
+                }
+                "lmtt9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/type1/", "lmtt9", ".pfb"))[..]
+                }
+                _ => continue,
+            };
+            let afm = match base {
+                "lmbx10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx10", ".afm"))[..]
+                }
+                "lmbx12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx12", ".afm"))[..]
+                }
+                "lmbx5" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx5", ".afm"))[..]
+                }
+                "lmbx6" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx6", ".afm"))[..]
+                }
+                "lmbx7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx7", ".afm"))[..]
+                }
+                "lmbx8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx8", ".afm"))[..]
+                }
+                "lmbx9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbx9", ".afm"))[..]
+                }
+                "lmbxi10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmbxi10", ".afm"))[..]
+                }
+                "lmr10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr10", ".afm"))[..]
+                }
+                "lmr12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr12", ".afm"))[..]
+                }
+                "lmr17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr17", ".afm"))[..]
+                }
+                "lmr5" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr5", ".afm"))[..]
+                }
+                "lmr6" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr6", ".afm"))[..]
+                }
+                "lmr7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr7", ".afm"))[..]
+                }
+                "lmr8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr8", ".afm"))[..]
+                }
+                "lmr9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmr9", ".afm"))[..]
+                }
+                "lmri10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmri10", ".afm"))[..]
+                }
+                "lmri12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmri12", ".afm"))[..]
+                }
+                "lmri7" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmri7", ".afm"))[..]
+                }
+                "lmri8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmri8", ".afm"))[..]
+                }
+                "lmri9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmri9", ".afm"))[..]
+                }
+                "lmss10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmss10", ".afm"))[..]
+                }
+                "lmss12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmss12", ".afm"))[..]
+                }
+                "lmss17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmss17", ".afm"))[..]
+                }
+                "lmss8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmss8", ".afm"))[..]
+                }
+                "lmss9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmss9", ".afm"))[..]
+                }
+                "lmssbx10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmssbx10", ".afm"))[..]
+                }
+                "lmsso10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmsso10", ".afm"))[..]
+                }
+                "lmsso12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmsso12", ".afm"))[..]
+                }
+                "lmsso17" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmsso17", ".afm"))[..]
+                }
+                "lmsso8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmsso8", ".afm"))[..]
+                }
+                "lmsso9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmsso9", ".afm"))[..]
+                }
+                "lmtt10" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmtt10", ".afm"))[..]
+                }
+                "lmtt12" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmtt12", ".afm"))[..]
+                }
+                "lmtt8" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmtt8", ".afm"))[..]
+                }
+                "lmtt9" => {
+                    &include_bytes!(concat!("../../../assets/fonts/afm/", "lmtt9", ".afm"))[..]
+                }
+                _ => continue,
+            };
+            fonts[id.0 as usize].type1 = Some(Type1Source { pfb, afm });
+        }
+
+        let mut math_italic: HashMap<u16, FontId> = HashMap::new();
+        macro_rules! add_math_face {
+            ($map:expr, $design:literal, $pfb:literal, $afm:literal, $tfm:literal) => {{
+                let afm_bytes = &include_bytes!(concat!("../../../assets/fonts/afm/", $afm))[..];
+                let data = FontData::load("LM Math", MATH).expect("bundled math font must parse");
+                let id = FontId(fonts.len() as u16);
+                fonts.push(data);
+                fonts[id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+                fonts[id.0 as usize].tfm_name = Some($tfm);
+                let (names, reverse) = parse_afm_encoding(afm_bytes);
+                fonts[id.0 as usize].glyph_names = names;
+                fonts[id.0 as usize].name_to_code = reverse;
+                $map.insert($design, id);
+            }};
+        }
+        macro_rules! add_math_single {
+            ($field:expr, $pfb:literal, $afm:literal, $tfm:literal) => {{
+                let afm_bytes = &include_bytes!(concat!("../../../assets/fonts/afm/", $afm))[..];
+                let data = FontData::load("LM Math", MATH).expect("bundled math font must parse");
+                let id = FontId(fonts.len() as u16);
+                fonts.push(data);
+                fonts[id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+                fonts[id.0 as usize].tfm_name = Some($tfm);
+                let (names, reverse) = parse_afm_encoding(afm_bytes);
+                fonts[id.0 as usize].glyph_names = names;
+                fonts[id.0 as usize].name_to_code = reverse;
+                $field = Some(id);
+            }};
+        }
+        add_math_face!(math_italic, 5, "lmmi5.pfb", "lmmi5.afm", "lmmi5");
+        add_math_face!(math_italic, 6, "lmmi6.pfb", "lmmi6.afm", "lmmi6");
+        add_math_face!(math_italic, 7, "lmmi7.pfb", "lmmi7.afm", "lmmi7");
+        add_math_face!(math_italic, 8, "lmmi8.pfb", "lmmi8.afm", "lmmi8");
+        add_math_face!(math_italic, 9, "lmmi9.pfb", "lmmi9.afm", "lmmi9");
+        add_math_face!(math_italic, 10, "lmmi10.pfb", "lmmi10.afm", "lmmi10");
+        add_math_face!(math_italic, 12, "lmmi12.pfb", "lmmi12.afm", "lmmi12");
+        let mut math_symbols: HashMap<u16, FontId> = HashMap::new();
+        add_math_face!(math_symbols, 5, "lmsy5.pfb", "lmsy5.afm", "lmsy5");
+        add_math_face!(math_symbols, 6, "lmsy6.pfb", "lmsy6.afm", "lmsy6");
+        add_math_face!(math_symbols, 7, "lmsy7.pfb", "lmsy7.afm", "lmsy7");
+        add_math_face!(math_symbols, 8, "lmsy8.pfb", "lmsy8.afm", "lmsy8");
+        add_math_face!(math_symbols, 9, "lmsy9.pfb", "lmsy9.afm", "lmsy9");
+        add_math_face!(math_symbols, 10, "lmsy10.pfb", "lmsy10.afm", "lmsy10");
+        let mut math_extension = None;
+        add_math_single!(math_extension, "lmex10.pfb", "lmex10.afm", "lmex10");
+        let mut math_bb = None;
+        add_math_single!(math_bb, "msbm10.pfb", "msbm10.afm", "msbm10");
         let mut text = HashMap::new();
         for (family, bold, italic, id) in [
             (Family::Serif, false, false, serif_regular),
@@ -1346,6 +1714,10 @@ impl FontBook {
             serif17_regular,
             fallbacks,
             sized,
+            math_italic,
+            math_symbols,
+            math_extension,
+            math_bb,
             tfms,
             ot1: false,
             used: RefCell::new(HashMap::new()),
@@ -1377,6 +1749,154 @@ impl FontBook {
             return *id;
         }
         self.text[&key]
+    }
+
+    pub fn code_char(&self, code: u8) -> Option<char> {
+        if self.ot1 {
+            match code {
+                11 => Some('\u{fb00}'),
+                12 => Some('\u{fb01}'),
+                13 => Some('\u{fb02}'),
+                14 => Some('\u{fb03}'),
+                15 => Some('\u{fb04}'),
+                _ => t1_char(code),
+            }
+        } else {
+            t1_char(code)
+        }
+    }
+
+    pub fn char_code(&self, ch: char) -> Option<u8> {
+        if self.ot1 {
+            match ch {
+                '\u{fb00}' => Some(11),
+                '\u{fb01}' => Some(12),
+                '\u{fb02}' => Some(13),
+                '\u{fb03}' => Some(14),
+                '\u{fb04}' => Some(15),
+                _ => t1_code(ch),
+            }
+        } else {
+            t1_code(ch)
+        }
+    }
+
+    pub fn math_italic_font(&self, size: f64) -> Option<FontId> {
+        let design = if size < 5.5 {
+            5
+        } else if size < 6.5 {
+            6
+        } else if size < 7.5 {
+            7
+        } else if size < 8.5 {
+            8
+        } else if size < 9.5 {
+            9
+        } else if size < 11.0 {
+            10
+        } else {
+            12
+        };
+        self.math_italic.get(&design).copied()
+    }
+
+    fn math_font_run(&self, font: FontId, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
+        let data = self.font(font);
+        let gid = data.glyph_index(ch)?;
+        let name = crate::mathnames::math_glyph_name(ch)
+            .map(str::to_string)
+            .or_else(|| {
+                data.face()
+                    .glyph_name(ttf_parser::GlyphId(gid))
+                    .map(str::to_string)
+            })?;
+        let code = *data.name_to_code.get(&name)?;
+        let tfm = self.tfm_for_font(font, size)?;
+        let size_sp = (size * 65536.0).round() as i64;
+        let advance = tfm.width_scaled(code, size_sp) as f64 / 65536.0;
+        let height = tfm.height_scaled(code, size_sp) as f64 / 65536.0;
+        let depth = tfm.depth_scaled(code, size_sp) as f64 / 65536.0;
+        let italic = tfm.italic_scaled(code, size_sp) as f64 / 65536.0;
+        data.t1_codes.borrow_mut().insert(gid, code);
+        data.tfm_widths
+            .borrow_mut()
+            .insert(gid, advance as f32 / size as f32);
+        self.record_unicode(font, gid, &ch.to_string());
+        let run = ShapedRun {
+            width: advance,
+            height,
+            depth,
+            glyphs: vec![ShapedGlyph {
+                gid,
+                advance,
+                x_offset: 0.0,
+                y_offset: 0.0,
+                cluster: 0,
+            }],
+            font,
+            size,
+        };
+        let _ = italic;
+        Some((font, Rc::new(run)))
+    }
+
+    fn math_symbol_font(&self, size: f64) -> Option<FontId> {
+        let design = if size < 5.5 {
+            5
+        } else if size < 6.5 {
+            6
+        } else if size < 7.5 {
+            7
+        } else if size < 8.5 {
+            8
+        } else if size < 9.5 {
+            9
+        } else {
+            10
+        };
+        self.math_symbols.get(&design).copied()
+    }
+
+    /// Select a Type1 face for a simple math character.  Lowercase/uppercase
+    /// Latin and Greek use the TeX math italic family; digits and punctuation
+    /// use the roman text font; other symbols try the symbols, extension and
+    /// blackboard fonts.
+    pub fn math_char_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
+        let letter = ch.is_ascii_alphabetic() || ('\u{0370}'..='\u{03ff}').contains(&ch);
+        if letter {
+            let font = self.math_italic_font(size)?;
+            return self.math_font_run(font, ch, size);
+        }
+        if ch.is_ascii_digit() || "+-,.=()[]<>/:;!?".contains(ch) {
+            let font = self.text_font_sized(
+                TextKey {
+                    family: crate::text::Family::Serif,
+                    bold: false,
+                    italic: false,
+                },
+                size,
+            );
+            return self
+                .shape_runs(font, size, &ch.to_string())
+                .into_iter()
+                .next();
+        }
+        if let Some(font) = self.math_symbol_font(size) {
+            if let Some(run) = self.math_font_run(font, ch, size) {
+                return Some(run);
+            }
+        }
+        if let Some(font) = self.math_extension {
+            if let Some(run) = self.math_font_run(font, ch, size) {
+                return Some(run);
+            }
+        }
+        if let Some(font) = self.math_bb {
+            if let Some(run) = self.math_font_run(font, ch, size) {
+                return Some(run);
+            }
+        }
+        None
     }
 
     pub fn caps_font(&self) -> FontId {
@@ -1450,6 +1970,15 @@ impl FontBook {
 
     pub fn set_ot1(&mut self, ot1: bool) {
         self.ot1 = ot1;
+    }
+
+    pub fn tfm_for_font(&self, font: FontId, size: f64) -> Option<&crate::tfm::Tfm> {
+        let data = self.font(font);
+        if let Some(name) = data.tfm_name {
+            self.tfms.get(name)
+        } else {
+            self.tfm_for(data.metrics, size)
+        }
     }
 
     /// TFM family for a text font at a given size, following the NFSS design
@@ -1531,7 +2060,7 @@ impl FontBook {
         let data = self.font(font);
         let mut codes: Vec<(u8, String)> = Vec::with_capacity(text.len());
         for ch in text.chars() {
-            let code = t1_code(ch)?;
+            let code = self.char_code(ch)?;
             if code != 32 && !tfm.has(code) {
                 return None;
             }
@@ -1559,7 +2088,7 @@ impl FontBook {
         // produced by `store_scaled`'s truncating fix_word arithmetic.
         let size_sp = (size * 65536.0).round() as i64;
         for (index, (code, source)) in codes.iter().enumerate() {
-            let ch = t1_char(*code)?;
+            let ch = self.code_char(*code)?;
             let gid = data.glyph_index(ch)?;
             let base_sp = if *code == 32 {
                 tfm.param_scaled(1, size_sp)
@@ -1619,7 +2148,7 @@ impl FontBook {
 
     fn shape_uncached(&self, font: FontId, size: f64, text: &str) -> ShapedRun {
         let data = self.font(font);
-        if let Some(tfm) = self.tfm_for(data.metrics, size) {
+        if let Some(tfm) = self.tfm_for_font(font, size) {
             if let Some(run) = self.shape_tfm(font, size, tfm, text) {
                 return run;
             }

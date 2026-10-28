@@ -89,13 +89,17 @@ impl<'a> MathLayouter<'a> {
             MathStyle::Script => {
                 if self.root_size >= 10.4 {
                     8.0
-                } else {
+                } else if self.root_size >= 8.5 {
                     7.0
+                } else {
+                    6.0
                 }
             }
             MathStyle::ScriptScript => {
                 if self.root_size >= 10.4 {
                     6.0
+                } else if self.root_size >= 8.5 {
+                    5.0
                 } else {
                     5.0
                 }
@@ -436,6 +440,31 @@ impl<'a> MathLayouter<'a> {
     }
 
     fn symbol_atom(&mut self, ch: char, class: AtomClass, unicode: Option<char>) -> Atom {
+        let simple = unicode.unwrap_or(ch);
+        if let Some((font, run)) = self.fonts.math_char_run(simple, self.size) {
+            if let Some(g) = run.glyphs.first() {
+                let hb = HB::from_items(
+                    run.width,
+                    run.height,
+                    run.depth,
+                    vec![Item::GlyphRun {
+                        font,
+                        size: self.size,
+                        x: 0.0,
+                        y: 0.0,
+                        glyphs: vec![PositionedGlyph {
+                            gid: g.gid,
+                            x: g.x_offset,
+                            y: g.y_offset,
+                            advance: g.advance,
+                        }],
+                        color: 0,
+                        link: None,
+                    }],
+                );
+                return Atom::new(hb, class);
+            }
+        }
         let font = self.fonts.font(self.math_font);
         let Some(gid) = font.glyph_index(ch) else {
             // Try the un-styled codepoint as a fallback.

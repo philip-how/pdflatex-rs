@@ -8,6 +8,7 @@ pub mod hyphen;
 pub mod image;
 pub mod layout;
 pub mod mathlayout;
+pub mod mathnames;
 pub mod paragraph;
 pub mod text;
 pub mod tfm;

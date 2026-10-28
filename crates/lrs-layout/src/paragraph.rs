@@ -574,7 +574,7 @@ impl<'a> ParagraphLayouter<'a> {
         if sa.family != sb.family || sa.bold != sb.bold || sa.italic != sb.italic {
             return 0.0;
         }
-        let (Some(ca), Some(cb)) = (crate::font::t1_code(*a), crate::font::t1_code(*b)) else {
+        let (Some(ca), Some(cb)) = (self.fonts.char_code(*a), self.fonts.char_code(*b)) else {
             return 0.0;
         };
         let size = sa.size_pt().max(0.01);
@@ -833,7 +833,7 @@ impl<'a> ParagraphLayouter<'a> {
             let mut text = String::new();
             for g in glyphs {
                 let code = *codes.get(&g.gid)?;
-                let ch = crate::font::t1_char(code)?;
+                let ch = self.fonts.code_char(code)?;
                 match ch {
                     '\u{fb00}' => text.push_str("ff"),
                     '\u{fb01}' => text.push_str("fi"),

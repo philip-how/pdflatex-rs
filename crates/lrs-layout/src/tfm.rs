@@ -280,6 +280,10 @@ impl Tfm {
         Self::store_scaled(self.depth_fix[code as usize], z)
     }
 
+    pub fn italic_scaled(&self, code: u8, z: i64) -> i64 {
+        Self::store_scaled(self.italic_fix[code as usize], z)
+    }
+
     pub fn kern_scaled(&self, left: u8, right: u8, z: i64) -> i64 {
         self.kern_fix
             .get(&(left, right))

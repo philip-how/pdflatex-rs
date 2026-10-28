@@ -2197,24 +2197,32 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_footnotes(&mut self, doc: &Document) {
         for (idx, note) in doc.footnotes.iter().enumerate() {
-            let mut inlines = vec![Inline::Text {
-                text: format!("{}  ", note.number),
-                style: TextStyle::default().with_size(self.cfg.base_size * 0.80),
-            }];
             let note_size = self.cfg.base_size * 0.80;
+            let mut body_inlines = Vec::new();
             for b in &note.blocks {
                 if let Block::Paragraph(p) = b {
-                    inlines.extend(restyle_size_inlines(&p.inlines, note_size));
+                    body_inlines.extend(restyle_size_inlines(&p.inlines, note_size));
                 }
             }
             let note_width = self.cfg.column_width();
-            let mut cfg = self.par_cfg(note_width);
+            let note_indent = self.cfg.base_size * 1.11;
+            let marker_size = note_size * 0.75;
+            let marker_text = note.number.to_string();
+            let mut marker =
+                self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
+            let body_x = marker.width + note_size * 0.145;
+            let mut cfg = self.par_cfg((note_width - note_indent - body_x).max(24.0));
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
             cfg.base_size = note_size;
             cfg.baselineskip = self.cfg.base_size * 0.80;
-            let layout = self.par.layout(&inlines, &cfg);
-            let height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
+            let layout = self.par.layout(&body_inlines, &cfg);
+            let height = layout
+                .lines
+                .first()
+                .map(|l| l.height)
+                .unwrap_or(0.0)
+                .max(marker.height + note_size * 0.352);
             let depth = layout
                 .lines
                 .iter()
@@ -2229,9 +2237,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     baseline += line.baseline_advance;
                 }
                 let mut copy = line.hb.clone();
-                copy.shift(0.0, -baseline);
+                copy.shift(note_indent + body_x, -baseline);
                 hb.items.extend(copy.items);
             }
+            marker.shift(note_indent, note_size * 0.352);
+            hb.items.extend(marker.items);
             hb.width = note_width;
             hb.height = height;
             hb.depth = depth;
@@ -2240,6 +2250,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 height.to_bits(),
                 depth.to_bits(),
                 hb.width.to_bits(),
+                body_x.to_bits(),
+                note_indent.to_bits(),
             ));
             self.footnotes.push(FootnoteBox {
                 hb,
