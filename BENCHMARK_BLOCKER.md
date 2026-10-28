@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: 4af75b1
+Engine commit: aebf5f4
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -84,17 +84,25 @@ Now matching in the text case:
 
 Remaining text-case gaps, in order of size:
 
-- `fonts`: candidates embed TrueType/CID programs; the reference embeds
-  subset Type1 programs.  Outlines must be the same Latin Modern Type1
-  outlines, and Type1 subsetting must include the same glyph set.
-- `raster`: every pixel must match, so the same Type1 outlines and
-  scaled-point-exact positions are required.
-- `glyph_position`/`text_paint`: ink bounds differ (OpenType vs Type1) and
-  glyph origins differ by up to ~0.01pt because the reference uses AFM
-  widths and scaled-point arithmetic; `spacewidth` also comes from the code-32
-  glyph of the Type1 program.
+- `fonts`: text faces now embed the Latin Modern Type1 programs, but the
+  reference embeds pdfTeX's *subset* programs.  Our program still carries
+  every glyph; matching the inventory requires implementing Type1
+  charstring subsetting (the AFM/PFB parsers and encoding rewrite are in
+  place).
+- `raster`: the text fixture is down to 6,332 changed pixels at 144 DPI
+  (mean channel error 0.109/255); exactness needs the remaining metric
+  rounding and the subset outlines.
+- `glyph_position`/`text_paint`: most word origins now match exactly and
+  justified spaces use pdfTeX's TJ offsets (-270 etc.); the remaining
+  deltas are 1/1000 em `/Widths` rounding and Type1 space-glyph resolution.
+  A few glyphs still lose a cross-discretionary ffi/ffl ligature (the
+  width delta is now applied, but the glyph is drawn as f + fi).
 - `document_semantics`: only `/PTEX.Fullbanner` and `/Trapped /False` differ;
   the banner is pdfTeX technical provenance (the suite currently gates it).
+
+Side-by-sides after Type1 embedding:
+`comparisons/v2/text-page1.png`, `text-paragraph-zoom.png`,
+`layout-page1.png`, `bibliography-page1.png`, and the paper pages.
 
 Other cases add the known math font-family, inline-picture, float/footnote and
 link/path differences.
