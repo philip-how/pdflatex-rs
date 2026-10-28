@@ -1662,11 +1662,11 @@ fn page_content(
                             fmt(r),
                             fmt(g),
                             fmt(b),
-                            fmt_trunc3(to_bp(x1)),
-                            fmt_trunc3(to_bp(y1)),
-                            fmt_trunc3(to_bp(thin)),
-                            fmt_trunc3(to_bp(dx)),
-                            fmt_trunc3(to_bp(dy))
+                            fmt_dim(x1),
+                            fmt_dim(y1),
+                            fmt_dim(thin),
+                            fmt_dim(dx),
+                            fmt_dim(dy)
                         ));
                     } else {
                         content.push_str(&format!(
@@ -1674,10 +1674,10 @@ fn page_content(
                             fmt(r),
                             fmt(g),
                             fmt(b),
-                            fmt_trunc3(to_bp(*x)),
-                            fmt_trunc3(to_bp(*y)),
-                            fmt_trunc3(to_bp(*width)),
-                            fmt_trunc3(to_bp(*height))
+                            fmt_dim(*x),
+                            fmt_dim(*y),
+                            fmt_dim(*width),
+                            fmt_dim(*height)
                         ));
                     }
                 }
@@ -1746,11 +1746,11 @@ fn page_content(
                         fmt(r),
                         fmt(g),
                         fmt(b),
-                        fmt_trunc3(to_bp(*x1)),
-                        fmt_trunc3(to_bp(*y1)),
-                        fmt_trunc3(to_bp(*thickness)),
-                        fmt_trunc3(to_bp(*x2 - *x1)),
-                        fmt_trunc3(to_bp(*y2 - *y1))
+                        fmt_dim(*x1),
+                        fmt_dim(*y1),
+                        fmt_dim(*thickness),
+                        fmt_dim(*x2 - *x1),
+                        fmt_dim(*y2 - *y1)
                     ));
                 }
                 Item::Circle {
@@ -1839,12 +1839,11 @@ fn page_content(
                     y2,
                     url,
                 } => {
-                    let m = to_bp(1.0);
                     let rect = [
-                        fmt_trunc3(to_bp(*x1) - m).parse::<f64>().unwrap_or(0.0),
-                        fmt_trunc3(to_bp(*y1) - m).parse::<f64>().unwrap_or(0.0),
-                        fmt_trunc3(to_bp(*x2) + m).parse::<f64>().unwrap_or(0.0),
-                        fmt_trunc3(to_bp(*y2) + m).parse::<f64>().unwrap_or(0.0),
+                        fmt_dim(*x1 - 1.0).parse::<f64>().unwrap_or(0.0),
+                        fmt_dim(*y1 - 1.0).parse::<f64>().unwrap_or(0.0),
+                        fmt_dim(*x2 + 1.0).parse::<f64>().unwrap_or(0.0),
+                        fmt_dim(*y2 + 1.0).parse::<f64>().unwrap_or(0.0),
                     ];
                     links.push((url.clone(), rect));
                 }
@@ -1973,8 +1972,8 @@ fn write_destinations(
             format!(
                 "<< /D [{} 0 R /XYZ {} {} null] >>",
                 page_id,
-                fmt_trunc3(to_bp(h.x)),
-                fmt_trunc3(to_bp(h.y))
+                fmt_dim(h.x),
+                fmt_dim(h.y)
             ),
         ));
     }
@@ -2036,8 +2035,8 @@ fn write_outlines(
             None => format!(
                 "/Dest [{} 0 R /XYZ {} {} null]",
                 page_ids[h.page as usize - 1],
-                fmt_trunc3(to_bp(h.x)),
-                fmt_trunc3(to_bp(h.y))
+                fmt_dim(h.x),
+                fmt_dim(h.y)
             ),
         };
         let obj = format!(
@@ -2290,6 +2289,30 @@ fn fmt(v: f64) -> String {
         "0".to_string()
     } else {
         s.to_string()
+    }
+}
+
+/// pdfTeX prints every TeX dimension through `pdf_print_bp`: the value is
+/// stored in scaled points, divided by 100bp on a 1e-5 raster with
+/// round-half-up, then trimmed to at most three decimals.
+fn fmt_dim(pt: f64) -> String {
+    if !pt.is_finite() {
+        return "0".to_string();
+    }
+    let sp = (pt * 65536.0).round() as i64;
+    let (q, _) = divide_scaled(sp, 6_578_176, 5);
+    let sign = if q < 0 { "-" } else { "" };
+    let a = q.unsigned_abs();
+    let whole = a / 1000;
+    let frac = a % 1000;
+    if frac == 0 {
+        format!("{sign}{whole}")
+    } else {
+        let mut f = format!("{frac:03}");
+        while f.ends_with('0') {
+            f.pop();
+        }
+        format!("{sign}{whole}.{f}")
     }
 }
 

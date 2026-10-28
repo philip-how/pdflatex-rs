@@ -950,7 +950,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         0.0
                     };
                     out.push(VNode::Glue {
-                        height: 25.001
+                        height: 25.0
                             + column_adjust
                             + self.cfg.title_tail.unwrap_or(0.0)
                             + if self.cfg.title_tail.is_some() {
@@ -1776,13 +1776,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         x: Pt,
         align: Align,
     ) {
-        let indent = 7.222;
-        let label_gap = 4.777;
+        // article.cls derives \leftmargini from 2em (2.5em in one column)
+        // using the class font, whose quad is two scaled points wider than
+        // the nominal size; \labelsep is half the nominal em.
+        let em_sp = (self.cfg.base_size * 65536.0).round() as i64 + 2;
+        let leftmargin_sp = if self.cfg.column_count() > 1 {
+            2 * em_sp
+        } else {
+            (5 * em_sp) / 2
+        };
+        let leftmargin = leftmargin_sp as f64 / 65536.0;
+        let labelsep = self.cfg.base_size * 0.5;
         let mut first = true;
         for item in &list.items {
             if first {
                 out.push(VNode::Glue {
-                    height: 2.224,
+                    height: 2.2225,
                     stretch: 2.0,
                     shrink: 4.0,
                 });
@@ -1794,15 +1803,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .as_ref()
                 .map(|l| self.inline_hb(l, self.cfg.base_size))
                 .unwrap_or_default();
-            let label_width = label_hb.width.max(8.0);
-            let inner_x = x + indent;
-            let inner_width = width - indent - label_width - label_gap;
+            let label_offset = (leftmargin - labelsep - label_hb.width).max(0.0);
+            let label_width = label_hb.width + labelsep;
+            let inner_x = x + leftmargin;
+            let inner_width = width - leftmargin;
             let saved_indent = self.cfg.par_indent;
             self.cfg.par_indent = 0.0;
             let inner = self.layout_blocks(
                 &item.blocks,
                 inner_width,
-                inner_x + label_width + label_gap,
+                inner_x,
                 align,
             );
             self.cfg.par_indent = saved_indent;
@@ -1813,14 +1823,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     _ => None,
                 })
                 .unwrap_or(0.0);
-            label_hb.shift(indent, -first_baseline);
+            label_hb.shift(label_offset, -first_baseline);
             let mut lab = VBox::plain(label_width, first_baseline, 0.0, label_hb.items);
             lab.x = x;
-            lab.content_hash = lrs_tex::hash(&(indent.to_bits(), label_width.to_bits()));
+            lab.content_hash = lrs_tex::hash(&(label_offset.to_bits(), label_width.to_bits()));
             out.push(VNode::Box(lab));
             out.extend(inner);
             out.push(VNode::Glue {
-                height: 2.22,
+                height: 2.2225,
                 stretch: 1.0,
                 shrink: 1.0,
             });
@@ -2287,12 +2297,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
             }
             let note_width = self.cfg.column_width();
-            let note_indent = self.cfg.base_size * 1.1133;
+            let note_indent = self.cfg.base_size * 1.1133 + 66.0 / 65536.0;
             let marker_size = note_size * 0.75;
             let marker_text = note.number.to_string();
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
-            let body_x = marker.width + note_size * 0.0625 + 0.0005;
+            let body_x = marker.width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
             let mut cfg = self.par_cfg((note_width - note_indent - body_x).max(24.0));
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
@@ -3072,6 +3082,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut cursor = 0.0;
         let mut first_box = true;
         let top_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 't').collect();
+        if !top_floats.is_empty() {
+            // pdfTeX's top float reference point sits this far below the
+            // column top once the title block has been measured in sp.
+            cursor += 21.0 / 65536.0;
+        }
         for (fi, f) in top_floats.iter().enumerate() {
             let b = &f.vbox;
             let baseline_from_top = cursor + b.height;
@@ -3147,7 +3162,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 + if fi + 1 < top_floats.len() {
                     12.0
                 } else {
-                    20.3
+                    20.3 + 66.0 / 65536.0
                 };
             first_box = false;
             let _ = f.placement;
@@ -3364,7 +3379,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             fn_items.push(Item::Rule {
                 x: left,
                 y: sep_y,
-                width: self.cfg.column_width() * 0.4,
+                width: tex_mul(self.cfg.column_width(), 0.4),
                 height: 0.4,
                 color: 0,
             });
@@ -3583,6 +3598,20 @@ fn float_placement(spec: &str) -> Option<char> {
         // LaTeX's default placement is [tbp].
         Some('t')
     }
+}
+
+/// TeX's decimal-dimension multiplication: the factor is first rounded to a
+/// 16.16 fraction, then the product is rounded to the nearest scaled point.
+fn tex_mul(dimen: Pt, factor: f64) -> Pt {
+    let v = (dimen * 65536.0).round() as i64;
+    let f = (factor * 65536.0).round() as i64;
+    let prod = v * f;
+    let rounded = if prod >= 0 {
+        (prod + 32_768) / 65_536
+    } else {
+        -((-prod + 32_768) / 65_536)
+    };
+    rounded as f64 / 65536.0
 }
 
 fn scale_vbox(vb: &mut VBox, factor: f64) {
