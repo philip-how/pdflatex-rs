@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-28
-Engine commit: f34d95c + working tree
+Engine commit: aaa50e3 + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -29,7 +29,7 @@ Suite: /tmp/texbench/test-latex
 Smoke: **0/5** `visual_exact + structure_exact` pass.
 Papers: **0/8** pass.
 
-Page counts from `results/papers-final7`:
+Page counts from `results/papers-final8`:
 
 | Case | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
@@ -40,10 +40,10 @@ Page counts from `results/papers-final7`:
 | bert | 18 | 18 |
 | higgs | 45 | 44 |
 | shor | 28 | 30 |
-| ricci | 39 | 42 |
+| ricci | 39 | 40 |
 
 Adam, GAN and BERT match exactly. Attention, ResNet and Higgs are one page
-short; Shor and Ricci over-produce.
+short; Shor is two over and Ricci one over.
 
 ## Correctness fixes landed this round
 
@@ -94,9 +94,15 @@ short; Shor and Ricci over-produce.
 - LaTeX 2.09 `\documentstyle` documents keep A4 geometry.
 - Bookmarks are emitted only when the document loads an outline package
   such as hyperref, matching pdfLaTeX's default (no `/Outlines`).
-- Top floats never rise above the column in which they are declared and are
-  capped by `\topfraction` (0.7); bottom floats may stay in their declaring
-  column.
+- Top floats are extracted from the column being built and capped by
+  `\topfraction` (0.7); bottom floats may stay in their declaring column.
+- `\documentstyle` and `\@addtoreset` are understood, so 2.09 documents no
+  longer dump class options/counter names into the body.
+- Table captions survive a surrounding `center`/`quote` group.
+- Math scripts use TeX's absolute 7/8/6pt sizes instead of a 0.7 ratio, and
+  accents are anchored by glyph ink rather than font baselines.  This cut
+  Ricci from 42 to 40 pages and fixed the inflated line heights around
+  `\bar` and superscripts.
 
 ## Why exact visual/structure is still a blocker
 
