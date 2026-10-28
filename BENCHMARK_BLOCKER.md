@@ -84,11 +84,13 @@ Now matching in the text case:
 
 Remaining text-case gaps, in order of size:
 
-- `fonts`: text faces now embed the Latin Modern Type1 programs, but the
-  reference embeds pdfTeX's *subset* programs.  Our program still carries
-  every glyph; matching the inventory requires implementing Type1
-  charstring subsetting (the AFM/PFB parsers and encoding rewrite are in
-  place).
+- `fonts`: Type1 charstring subsetting is implemented: we keep `.notdef`
+  plus the glyph names actually used and re-encrypt the private dictionary.
+  The text fixture now embeds 54 glyphs (55 KB) instead of 822 (116 KB).
+  The remaining inventory difference is a standalone `f` from words whose
+  ffi/ffl ligature crosses a discretionary hyphen; pdfTeX emits only the
+  ligature glyph.  Fixing that needs the line to render the joined word
+  when it does not break.
 - `raster`: the text fixture is down to 6,332 changed pixels at 144 DPI
   (mean channel error 0.109/255); exactness needs the remaining metric
   rounding and the subset outlines.

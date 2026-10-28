@@ -348,9 +348,13 @@ impl Afm {
 /// Split a PFB into its clear-text and encrypted portions.
 pub fn pfb_parts(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32, u32)> {
     let mut data = Vec::new();
-    let mut len1 = 0u32;
-    let mut len2 = 0u32;
-    let mut len3 = 0u32;
+    // PFB order is clear text, encrypted binary, then trailing clear text
+    // (512 zeros + cleartomark).  Length1/2/3 in a PDF FontFile refer to
+    // those portions, not to sums of every ASCII segment.
+    let mut clear = 0u32;
+    let mut encrypted = 0u32;
+    let mut trailing = 0u32;
+    let mut saw_binary = false;
     let mut i = 0usize;
     while i + 6 <= bytes.len() {
         if bytes[i] != 0x80 {
@@ -366,9 +370,13 @@ pub fn pfb_parts(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32, u32)> {
         let chunk = &bytes[i..i + len];
         data.extend_from_slice(chunk);
         match kind {
-            1 => len1 += len as u32,
-            2 => len2 += len as u32,
-            3 => len3 += len as u32,
+            1 if !saw_binary && clear == 0 => clear = len as u32,
+            1 => trailing += len as u32,
+            2 => {
+                saw_binary = true;
+                encrypted += len as u32;
+            }
+            3 => trailing += len as u32,
             _ => return None,
         }
         i += len;
@@ -376,7 +384,7 @@ pub fn pfb_parts(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32, u32)> {
     if data.is_empty() {
         return None;
     }
-    Some((data, len1, len2, len3))
+    Some((data, clear, encrypted, trailing))
 }
 
 #[derive(Clone, Debug)]
@@ -422,30 +430,98 @@ impl Type1Font {
         let mut clear = self.program[..len1].to_vec();
         let binary = &self.program[len1..len1 + len2];
         let trailing = &self.program[len1 + len2..];
-        if let Some(start) = find_bytes(&clear, b"/Encoding 256 array") {
-            if let Some(rel_end) = find_bytes(&clear[start..], b"readonly def") {
-                let end = start + rel_end + b"readonly def".len();
-                let mut enc = String::from("/Encoding 256 array\n");
-                enc.push_str("0 1 255 {1 index exch /.notdef put} for\n");
-                for code in codes {
-                    if let Some(name) = t1_name(*code) {
-                        enc.push_str(&format!("dup {code}/{name} put\n"));
-                    }
-                }
-                enc.push_str("readonly def");
-                clear.splice(start..end, enc.bytes());
-            }
-        }
-        let new_len1 = clear.len() as u32;
-        let new_len2 = binary.len() as u32;
-        let new_len3 = trailing.len() as u32;
-        // A PDF /FontFile stream is the concatenated Type 1 program, not the
-        // PFB wrapper with its 0x80 segment headers.
+        rewrite_encoding(&mut clear, codes);
         let mut out = Vec::with_capacity(clear.len() + binary.len() + trailing.len());
         out.extend_from_slice(&clear);
         out.extend_from_slice(binary);
         out.extend_from_slice(trailing);
-        (out, new_len1, new_len2, new_len3)
+        (
+            out,
+            clear.len() as u32,
+            binary.len() as u32,
+            trailing.len() as u32,
+        )
+    }
+
+    /// Embed only the glyphs named in `codes` plus `.notdef`, the way
+    /// pdfTeX subsets Type 1 programs.  Subrs and all other private data are
+    /// retained; only the CharStrings dictionary shrinks.
+    pub fn subset(&self, codes: &std::collections::BTreeSet<u8>) -> (Vec<u8>, u32, u32, u32) {
+        let len1 = self.len1 as usize;
+        let len2 = self.len2 as usize;
+        if len1 > self.program.len() || len1 + len2 > self.program.len() {
+            return self.with_encoding(codes);
+        }
+        let mut clear = self.program[..len1].to_vec();
+        let encrypted = &self.program[len1..len1 + len2];
+        let trailing = &self.program[len1 + len2..];
+        rewrite_encoding(&mut clear, codes);
+        let dec = type1_crypt(encrypted, 55665, false);
+        let Some((begin, end, entries)) = parse_charstrings(&dec) else {
+            if std::env::var("LRS_DEBUG_T1").is_ok() {
+                eprintln!(
+                    "type1 subset: parse_charstrings failed for {}",
+                    self.afm.font_name
+                );
+                let key = find_bytes(&dec, b"/CharStrings");
+                eprintln!(
+                    "  charstrings key {:?}, dec len {} first {:02x?}",
+                    key,
+                    dec.len(),
+                    &dec[..dec.len().min(16)]
+                );
+                if let Some(k) = key {
+                    eprintln!(
+                        "  context {:?}",
+                        String::from_utf8_lossy(&dec[k..(k + 100).min(dec.len())])
+                    );
+                }
+            }
+            return self.with_encoding(codes);
+        };
+        let mut wanted: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        wanted.insert(".notdef".to_string());
+        for code in codes {
+            if let Some(name) = t1_name(*code) {
+                wanted.insert(name.to_string());
+            }
+        }
+        let selected: Vec<&(String, Vec<u8>)> = entries
+            .iter()
+            .filter(|(name, _)| wanted.contains(name))
+            .collect();
+        let mut private = Vec::with_capacity(dec.len());
+        let key = find_bytes(&dec, b"/CharStrings").unwrap_or(begin);
+        private.extend_from_slice(&dec[..key]);
+        private.extend_from_slice(
+            format!(
+                "/CharStrings {} dict dup begin
+",
+                selected.len()
+            )
+            .as_bytes(),
+        );
+        for (name, data) in &selected {
+            private.extend_from_slice(format!("/{name} {} RD ", data.len()).as_bytes());
+            private.extend_from_slice(data);
+            private.extend_from_slice(
+                b" ND
+",
+            );
+        }
+        private.extend_from_slice(b"end");
+        private.extend_from_slice(&dec[end..]);
+        let new_encrypted = type1_crypt(&private, 55665, true);
+        let mut out = Vec::with_capacity(clear.len() + new_encrypted.len() + trailing.len());
+        out.extend_from_slice(&clear);
+        out.extend_from_slice(&new_encrypted);
+        out.extend_from_slice(trailing);
+        (
+            out,
+            clear.len() as u32,
+            new_encrypted.len() as u32,
+            trailing.len() as u32,
+        )
     }
 }
 
@@ -453,4 +529,111 @@ fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
         .position(|window| window == needle)
+}
+
+fn rewrite_encoding(clear: &mut Vec<u8>, codes: &std::collections::BTreeSet<u8>) {
+    if let Some(start) = find_bytes(clear, b"/Encoding 256 array") {
+        if let Some(rel_end) = find_bytes(&clear[start..], b"readonly def") {
+            let end = start + rel_end + b"readonly def".len();
+            let mut enc = String::from("/Encoding 256 array\n");
+            enc.push_str("0 1 255 {1 index exch /.notdef put} for\n");
+            for code in codes {
+                if let Some(name) = t1_name(*code) {
+                    enc.push_str(&format!("dup {code}/{name} put\n"));
+                }
+            }
+            enc.push_str("readonly def");
+            clear.splice(start..end, enc.bytes());
+        }
+    }
+}
+
+fn is_ws(b: u8) -> bool {
+    matches!(b, b' ' | b'\n' | b'\r' | b'\t' | b'\x0c' | 0)
+}
+
+fn skip_ws(data: &[u8], mut pos: usize) -> usize {
+    while pos < data.len() && is_ws(data[pos]) {
+        pos += 1;
+    }
+    pos
+}
+
+fn parse_charstrings(dec: &[u8]) -> Option<(usize, usize, Vec<(String, Vec<u8>)>)> {
+    let key = find_bytes(dec, b"/CharStrings")?;
+    let begin = find_bytes(&dec[key..], b"dict dup begin")? + key + b"dict dup begin".len();
+    let mut pos = skip_ws(dec, begin);
+    let mut entries = Vec::new();
+    loop {
+        pos = skip_ws(dec, pos);
+        if dec.get(pos..)?.starts_with(b"end") {
+            return Some((begin, pos + 3, entries));
+        }
+        if dec.get(pos) != Some(&b'/') {
+            return None;
+        }
+        pos += 1;
+        let name_start = pos;
+        while pos < dec.len() && !is_ws(dec[pos]) && dec[pos] != b'/' {
+            pos += 1;
+        }
+        let name = String::from_utf8(dec[name_start..pos].to_vec()).ok()?;
+        pos = skip_ws(dec, pos);
+        let len_start = pos;
+        while pos < dec.len() && dec[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        if pos == len_start {
+            return None;
+        }
+        let len: usize = std::str::from_utf8(&dec[len_start..pos])
+            .ok()?
+            .parse()
+            .ok()?;
+        pos = skip_ws(dec, pos);
+        let token = dec.get(pos..pos + 2)?;
+        if token != b"RD" && token != b"-|" {
+            return None;
+        }
+        pos += 2;
+        if pos < dec.len() && is_ws(dec[pos]) {
+            pos += 1;
+        }
+        if pos + len > dec.len() {
+            return None;
+        }
+        let data = dec[pos..pos + len].to_vec();
+        pos += len;
+        pos = skip_ws(dec, pos);
+        let token = dec.get(pos..pos + 2)?;
+        if token != b"ND" && token != b"|-" {
+            return None;
+        }
+        pos += 2;
+        entries.push((name, data));
+    }
+}
+
+fn type1_crypt(data: &[u8], mut r: u16, encrypt: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
+    for &b in data {
+        if encrypt {
+            let c = b ^ (r >> 8) as u8;
+            out.push(c);
+            // Type 1 advances the key with the cipher byte in both
+            // directions.
+            r = (c as u16)
+                .wrapping_add(r)
+                .wrapping_mul(52845)
+                .wrapping_add(22719);
+        } else {
+            let p = b ^ (r >> 8) as u8;
+            out.push(p);
+            r = (b as u16)
+                .wrapping_add(r)
+                .wrapping_mul(52845)
+                .wrapping_add(22719);
+        }
+    }
+    out
 }

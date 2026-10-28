@@ -584,7 +584,7 @@ fn write_type1_font(
         if let Some(c) = cache.type1_fonts.get(&key).cloned() {
             (c.file_stream, c.widths, c.differences, c.tounicode)
         } else {
-            let (program, len1, len2, len3) = info.with_encoding(&code_set);
+            let (program, len1, len2, len3) = info.subset(&code_set);
             let file_stream = stream_object(
                 &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
                 &program,
