@@ -492,6 +492,12 @@ const LMSSO10_IC: &[(char, f64)] = &[
     ('~', 0.089666),
 ];
 
+#[derive(Clone, Copy)]
+pub struct Type1Source {
+    pub pfb: &'static [u8],
+    pub afm: &'static [u8],
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MetricsFamily {
     None,
@@ -524,6 +530,11 @@ pub struct FontData {
     pub metrics: MetricsFamily,
     /// Advance in em units for glyphs shaped from TFM metrics.
     pub tfm_widths: RefCell<HashMap<u16, f32>>,
+    /// Type1 program + AFM metrics when the face has a pdfTeX-compatible
+    /// embedding.
+    pub type1: Option<Type1Source>,
+    /// T1 (Cork) code for each shaped glyph id.
+    pub t1_codes: RefCell<HashMap<u16, u8>>,
     /// A parsed rustybuzz face.  The font bytes live in an `Arc` allocation
     /// that is never moved or mutated, so the self-reference is stable.
     shaper: rustybuzz::Face<'static>,
@@ -632,6 +643,8 @@ impl FontData {
             italic_corrections: &[],
             metrics: MetricsFamily::None,
             tfm_widths: RefCell::new(HashMap::new()),
+            type1: None,
+            t1_codes: RefCell::new(HashMap::new()),
             shaper,
             metrics_cache: RefCell::new(HashMap::new()),
             glyph_cache: RefCell::new(HashMap::new()),
@@ -1161,6 +1174,25 @@ impl FontBook {
             fonts[id.0 as usize].metrics = metrics;
         }
         fonts[caps.0 as usize].metrics = MetricsFamily::Caps;
+        macro_rules! set_type1 {
+            ($id:expr, $pfb:literal, $afm:literal) => {
+                fonts[$id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+            };
+        }
+        set_type1!(serif_regular, "lmr10.pfb", "lmr10.afm");
+        set_type1!(serif12_regular, "lmr12.pfb", "lmr12.afm");
+        set_type1!(serif_bold, "lmbx10.pfb", "lmbx10.afm");
+        set_type1!(serif12_bold, "lmbx12.pfb", "lmbx12.afm");
+        set_type1!(serif_italic, "lmri10.pfb", "lmri10.afm");
+        set_type1!(serif_bolditalic, "lmbxi10.pfb", "lmbxi10.afm");
+        set_type1!(mono, "lmtt10.pfb", "lmtt10.afm");
+        set_type1!(caps, "lmcsc10.pfb", "lmcsc10.afm");
+        if let Some(id) = sized.get(&(Family::Serif, false, false, 9)) {
+            set_type1!(*id, "lmr9.pfb", "lmr9.afm");
+        }
         for ((_, bold, italic, design), id) in sized.iter() {
             let table = match (italic, bold) {
                 (true, true) => LMBXI10_IC,
@@ -1224,6 +1256,7 @@ impl FontBook {
             "ec-lmtt9",
             "ec-lmtt10",
             "ec-lmtt12",
+            "ec-lmcsc10",
             "ec-lmtcsc10",
         );
         let mut text = HashMap::new();
@@ -1486,6 +1519,7 @@ impl FontBook {
                 tfm.width(*code)
             };
             data.tfm_widths.borrow_mut().insert(gid, base);
+            data.t1_codes.borrow_mut().insert(gid, *code);
             let mut advance = base as f64 * size;
             if let Some((next, _)) = codes.get(index + 1) {
                 advance += tfm.kern(*code, *next) as f64 * size;
@@ -1637,6 +1671,7 @@ pub fn t1_char(code: u8) -> Option<char> {
         39 => '\u{2019}',
         96 => '\u{2018}',
         33..=126 => char::from_u32(code as u32)?,
+        128..=255 => char::from_u32(code as u32)?,
         _ => return None,
     })
 }
@@ -1663,7 +1698,7 @@ pub fn t1_code(ch: char) -> Option<u8> {
         '\u{fb04}' => 31,
         '\u{0027}' => 39,
         '\u{0060}' => 96,
-        c if (33..=126).contains(&(c as u32)) => c as u8,
+        c if (33..=255).contains(&(c as u32)) => c as u8,
         _ => return None,
     })
 }

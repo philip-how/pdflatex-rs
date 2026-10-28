@@ -1,4 +1,5 @@
 use crate::subset::subset_font;
+use crate::type1::{Type1Font, t1_name};
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use lrs_layout::font::{FontBook, FontData, FontId};
@@ -122,7 +123,28 @@ pub fn write_pdf_cached(
     }
     let t_used = t0.elapsed();
     let mut store = ObjectStore::new();
-    let font_resources = write_fonts(&mut store, fonts, &used, options, cache);
+    let type1_fonts: HashMap<FontId, Type1Font> = used
+        .keys()
+        .filter_map(|id| {
+            let data = fonts.font(*id);
+            let src = data.type1?;
+            let codes = data.t1_codes.borrow();
+            let gids = used.get(id)?;
+            if !gids.iter().all(|g| codes.contains_key(g)) {
+                if std::env::var("LRS_DEBUG_T1").is_ok() {
+                    let missing: Vec<_> = gids
+                        .iter()
+                        .filter(|g| !codes.contains_key(g))
+                        .copied()
+                        .collect();
+                    eprintln!("type1 fallback {:?}: missing {:?}", data.name, missing);
+                }
+                return None;
+            }
+            Type1Font::load(src.pfb, src.afm).map(|f| (*id, f))
+        })
+        .collect();
+    let font_resources = write_fonts(&mut store, fonts, &used, &type1_fonts, options, cache);
     let image_resources = write_images(&mut store, images, &used_images, options, cache);
     let t_fonts = t0.elapsed();
     let mut page_ids = Vec::new();
@@ -131,8 +153,14 @@ pub fn write_pdf_cached(
         let (stream, annotations) = if let Some(cached) = cache.pages.get(&key) {
             (cached.stream.clone(), cached.annotations.clone())
         } else {
-            let (content, annotations) =
-                page_content(page, fonts, &font_resources, &image_resources, options);
+            let (content, annotations) = page_content(
+                page,
+                fonts,
+                &font_resources,
+                &image_resources,
+                &type1_fonts,
+                options,
+            );
             let stream = stream_object("", &content, options.compress);
             cache.pages.insert(
                 key,
@@ -381,12 +409,18 @@ fn write_fonts(
     store: &mut ObjectStore,
     fonts: &FontBook,
     used: &BTreeMap<FontId, BTreeSet<u16>>,
+    type1_fonts: &HashMap<FontId, Type1Font>,
     options: &PdfOptions,
     cache: &mut PdfCache,
 ) -> HashMap<FontId, (u32, String)> {
     let mut out = HashMap::new();
     for (index, (font_id, gids)) in used.iter().enumerate() {
         if gids.is_empty() {
+            continue;
+        }
+        if let Some(info) = type1_fonts.get(font_id) {
+            let (id, name) = write_type1_font(store, fonts, *font_id, info, gids, options);
+            out.insert(*font_id, (id, name));
             continue;
         }
         let data = fonts.font(*font_id);
@@ -472,6 +506,137 @@ fn write_fonts(
         let _ = index;
         out.insert(*font_id, (id, format!("F{}", font_id.0 + 1)));
     }
+    out
+}
+
+fn fmt_width1(v: f64) -> String {
+    if !v.is_finite() {
+        return "0".to_string();
+    }
+    let s = format!("{v:.1}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-0" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+fn write_type1_font(
+    store: &mut ObjectStore,
+    fonts: &FontBook,
+    font_id: FontId,
+    info: &Type1Font,
+    gids: &BTreeSet<u16>,
+    options: &PdfOptions,
+) -> (u32, String) {
+    let data = fonts.font(font_id);
+    let t1_codes = data.t1_codes.borrow();
+    let mut codes: BTreeMap<u8, u16> = BTreeMap::new();
+    for gid in gids {
+        if let Some(code) = t1_codes.get(gid) {
+            codes.entry(*code).or_insert(*gid);
+        }
+    }
+    let min_code = *codes.keys().next().unwrap_or(&32);
+    let max_code = *codes.keys().next_back().unwrap_or(&32);
+    let mut widths = String::new();
+    for code in min_code..=max_code {
+        let w = info.width(code);
+        widths.push_str(&fmt_width1(w));
+        widths.push(' ');
+    }
+    let mut differences = String::from("[");
+    let mut previous: Option<u8> = None;
+    for code in codes.keys() {
+        if previous.map_or(true, |p| p.wrapping_add(1) != *code) {
+            differences.push_str(&format!(" {code}"));
+        }
+        if let Some(name) = t1_name(*code) {
+            differences.push_str(&format!(" /{name}"));
+        }
+        previous = Some(*code);
+    }
+    differences.push_str(" ]");
+
+    let code_set: BTreeSet<u8> = codes.keys().copied().collect();
+    let (program, len1, len2, len3) = info.with_encoding(&code_set);
+    if std::env::var("LRS_DEBUG_T1").is_ok() {
+        eprintln!(
+            "t1 program {:?} first={:02x?} len1={len1} len2={len2}",
+            info.afm.font_name,
+            &program[..program.len().min(8)]
+        );
+    }
+    let file_stream = stream_object(
+        &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
+        &program,
+        options.compress,
+    );
+    let font_file_id = store.add(file_stream);
+    let face = tex_face_metrics(&data.name);
+    let (ascent, descent, cap_height, stem_v) = match face {
+        Some((asc, desc, cap, stem, _)) => (asc, desc, cap, stem),
+        None => (
+            info.afm.ascender.round(),
+            info.afm.descender.round(),
+            info.afm.cap_height.round(),
+            80.0,
+        ),
+    };
+    let descriptor = format!(
+        "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile {} 0 R >>",
+        info.afm.font_name,
+        fmt(info.afm.bbox[0]),
+        fmt(info.afm.bbox[1]),
+        fmt(info.afm.bbox[2]),
+        fmt(info.afm.bbox[3]),
+        fmt(info.afm.italic_angle.round()),
+        fmt(ascent),
+        fmt(descent),
+        fmt(cap_height),
+        fmt(stem_v),
+        font_file_id
+    );
+    let descriptor_id = store.add(descriptor.into_bytes());
+    let tounicode = to_unicode_simple(fonts, font_id, &codes);
+    let to_unicode_id = store.add(stream_object("", tounicode.as_bytes(), options.compress));
+    let font = format!(
+        "<< /Type /Font /Subtype /Type1 /BaseFont /{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding << /Type /Encoding /Differences {} >> /FontDescriptor {} 0 R /ToUnicode {} 0 R >>",
+        info.afm.font_name, min_code, max_code, widths, differences, descriptor_id, to_unicode_id
+    );
+    let id = store.add(font.into_bytes());
+    (id, format!("F{}", font_id.0 + 1))
+}
+
+fn to_unicode_simple(fonts: &FontBook, font: FontId, codes: &BTreeMap<u8, u16>) -> String {
+    let used = fonts.used.borrow();
+    let mapping = used.get(&font);
+    let mut pairs = Vec::new();
+    for (code, gid) in codes {
+        let text = mapping
+            .and_then(|m| m.get(gid))
+            .cloned()
+            .unwrap_or_else(|| "\u{fffd}".to_string());
+        let mut hex = String::new();
+        for unit in text.encode_utf16() {
+            hex.push_str(&format!("{unit:04X}"));
+        }
+        pairs.push((*code, hex));
+    }
+    let mut out = String::new();
+    out.push_str("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
+    out.push_str("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n");
+    out.push_str("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n");
+    out.push_str("1 begincodespacerange\n<00> <FF>\nendcodespacerange\n");
+    for chunk in pairs.chunks(100) {
+        out.push_str(&format!("{} beginbfchar\n", chunk.len()));
+        for (code, text) in chunk {
+            out.push_str(&format!("<{code:02X}> <{text}>\n"));
+        }
+        out.push_str("endbfchar\n");
+    }
+    out.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
     out
 }
 
@@ -954,6 +1119,7 @@ fn page_content(
     fonts: &FontBook,
     resources: &HashMap<FontId, (u32, String)>,
     image_resources: &HashMap<ImageId, ImagePlacement>,
+    type1_fonts: &HashMap<FontId, Type1Font>,
     _options: &PdfOptions,
 ) -> (Vec<u8>, Vec<(String, [f64; 4])>) {
     struct Group {
@@ -976,6 +1142,7 @@ fn page_content(
         links: &mut Vec<(String, [f64; 4])>,
         fonts: &FontBook,
         resources: &HashMap<FontId, (u32, String)>,
+        type1_fonts: &HashMap<FontId, Type1Font>,
     ) {
         let Some(group) = group else { return };
         let Some((_, resource)) = resources.get(&group.font) else {
@@ -985,6 +1152,15 @@ fn page_content(
             return;
         }
         let data = fonts.font(group.font);
+        let type1 = type1_fonts.get(&group.font);
+        let advance = |gid: u16| -> f64 {
+            if let Some(info) = type1 {
+                if let Some(code) = data.t1_codes.borrow().get(&gid) {
+                    return info.width(*code) * group.size / 1000.0;
+                }
+            }
+            data.pdf_advance(gid, group.size)
+        };
         let min_x = group
             .glyphs
             .iter()
@@ -993,7 +1169,7 @@ fn page_content(
         let max_x = group
             .glyphs
             .iter()
-            .map(|(x, gid)| *x + data.advance(*gid, group.size))
+            .map(|(x, gid)| *x + advance(*gid))
             .fold(f64::NEG_INFINITY, f64::max);
         if let Some(url) = &group.link {
             links.push((
@@ -1036,6 +1212,13 @@ fn page_content(
                 let n = (-delta * 1000.0 / group.size).round() as i32;
                 tj.push_str(&format!("{n} "));
             }
+            if let Some(info) = type1 {
+                if let Some(code) = data.t1_codes.borrow().get(gid) {
+                    tj.push_str(&format!("<{code:02X}>"));
+                    pen = target + info.width(*code) * group.size / 1000.0;
+                    continue;
+                }
+            }
             tj.push_str(&format!("<{gid:04X}>"));
             pen = target + data.pdf_advance(*gid, group.size);
         }
@@ -1062,6 +1245,7 @@ fn page_content(
         fonts: &FontBook,
         resources: &HashMap<FontId, (u32, String)>,
         image_resources: &HashMap<ImageId, ImagePlacement>,
+        type1_fonts: &HashMap<FontId, Type1Font>,
     ) {
         let mut group: Option<Group> = None;
         for item in items.iter() {
@@ -1086,7 +1270,7 @@ fn page_content(
                                 && (g.y - target_y).abs() < 0.001
                         });
                         if !same {
-                            flush(group.take(), text, links, fonts, resources);
+                            flush(group.take(), text, links, fonts, resources, type1_fonts);
                             group = Some(Group {
                                 font: *font,
                                 size: *size,
@@ -1111,7 +1295,7 @@ fn page_content(
                     close_text(text, content);
                     close_text(text, content);
                     close_text(text, content);
-                    flush(group.take(), text, links, fonts, resources);
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1134,7 +1318,7 @@ fn page_content(
                     height,
                 } => {
                     close_text(text, content);
-                    flush(group.take(), text, links, fonts, resources);
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
                     if let Some(p) = image_resources.get(image) {
                         let w = to_bp(*width);
                         let h = to_bp(*height);
@@ -1184,7 +1368,7 @@ fn page_content(
                     close_text(text, content);
                     close_text(text, content);
                     close_text(text, content);
-                    flush(group.take(), text, links, fonts, resources);
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1211,7 +1395,7 @@ fn page_content(
                     close_text(text, content);
                     close_text(text, content);
                     close_text(text, content);
-                    flush(group.take(), text, links, fonts, resources);
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
                     let r = ((color >> 16) & 0xff) as f64 / 255.0;
                     let g = ((color >> 8) & 0xff) as f64 / 255.0;
                     let b = (color & 0xff) as f64 / 255.0;
@@ -1250,7 +1434,7 @@ fn page_content(
                     items: inner,
                 } => {
                     close_text(text, content);
-                    flush(group.take(), text, links, fonts, resources);
+                    flush(group.take(), text, links, fonts, resources, type1_fonts);
                     let theta = angle.to_radians();
                     let (sin, cos) = theta.sin_cos();
                     let px = to_bp(*x);
@@ -1276,13 +1460,14 @@ fn page_content(
                         fonts,
                         resources,
                         image_resources,
+                        type1_fonts,
                     );
                     content.push_str("Q Q Q\n");
                 }
                 Item::Anchor { .. } => {}
             }
         }
-        flush(group.take(), text, links, fonts, resources);
+        flush(group.take(), text, links, fonts, resources, type1_fonts);
         close_text(text, content);
     }
 
@@ -1302,6 +1487,7 @@ fn page_content(
         fonts,
         resources,
         image_resources,
+        type1_fonts,
     );
     (content.into_bytes(), links)
 }
