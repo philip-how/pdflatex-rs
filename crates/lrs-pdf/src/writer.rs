@@ -63,10 +63,20 @@ struct CachedRaster {
     height: u32,
 }
 
+#[derive(Default, Clone)]
+struct CachedType1 {
+    file_stream: Vec<u8>,
+    widths: String,
+    differences: String,
+    tounicode: String,
+}
+
 #[derive(Default)]
 pub struct PdfCache {
     pages: HashMap<u64, CachedPage>,
     fonts: HashMap<(FontId, u64), CachedFont>,
+    type1_fonts: HashMap<(FontId, u64), CachedType1>,
+    type1_parsed: HashMap<FontId, Option<Type1Font>>,
     images: HashMap<ImageId, CachedRaster>,
     compress: Option<bool>,
 }
@@ -78,6 +88,8 @@ impl PdfCache {
     pub fn clear(&mut self) {
         self.pages.clear();
         self.fonts.clear();
+        self.type1_fonts.clear();
+        self.type1_parsed.clear();
         self.images.clear();
     }
 }
@@ -419,7 +431,7 @@ fn write_fonts(
             continue;
         }
         if let Some(info) = type1_fonts.get(font_id) {
-            let (id, name) = write_type1_font(store, fonts, *font_id, info, gids, options);
+            let (id, name) = write_type1_font(store, fonts, *font_id, info, gids, options, cache);
             out.insert(*font_id, (id, name));
             continue;
         }
@@ -529,6 +541,7 @@ fn write_type1_font(
     info: &Type1Font,
     gids: &BTreeSet<u16>,
     options: &PdfOptions,
+    cache: &mut PdfCache,
 ) -> (u32, String) {
     let data = fonts.font(font_id);
     let t1_codes = data.t1_codes.borrow();
@@ -560,19 +573,38 @@ fn write_type1_font(
     differences.push_str(" ]");
 
     let code_set: BTreeSet<u8> = codes.keys().copied().collect();
-    let (program, len1, len2, len3) = info.with_encoding(&code_set);
-    if std::env::var("LRS_DEBUG_T1").is_ok() {
-        eprintln!(
-            "t1 program {:?} first={:02x?} len1={len1} len2={len2}",
-            info.afm.font_name,
-            &program[..program.len().min(8)]
-        );
-    }
-    let file_stream = stream_object(
-        &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
-        &program,
-        options.compress,
-    );
+    let code_hash = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        code_set.hash(&mut h);
+        h.finish()
+    };
+    let key = (font_id, code_hash);
+    let (file_stream, widths, differences, tounicode) =
+        if let Some(c) = cache.type1_fonts.get(&key).cloned() {
+            (c.file_stream, c.widths, c.differences, c.tounicode)
+        } else {
+            let (program, len1, len2, len3) = info.with_encoding(&code_set);
+            let file_stream = stream_object(
+                &format!("/Length1 {len1} /Length2 {len2} /Length3 {len3}"),
+                &program,
+                options.compress,
+            );
+            let tounicode = to_unicode_simple(fonts, font_id, &codes);
+            if cache.type1_fonts.len() > 256 {
+                cache.type1_fonts.clear();
+            }
+            cache.type1_fonts.insert(
+                key,
+                CachedType1 {
+                    file_stream: file_stream.clone(),
+                    widths: widths.clone(),
+                    differences: differences.clone(),
+                    tounicode: tounicode.clone(),
+                },
+            );
+            (file_stream, widths, differences, tounicode)
+        };
     let font_file_id = store.add(file_stream);
     let face = tex_face_metrics(&data.name);
     let (ascent, descent, cap_height, stem_v) = match face {
@@ -599,7 +631,6 @@ fn write_type1_font(
         font_file_id
     );
     let descriptor_id = store.add(descriptor.into_bytes());
-    let tounicode = to_unicode_simple(fonts, font_id, &codes);
     let to_unicode_id = store.add(stream_object("", tounicode.as_bytes(), options.compress));
     let font = format!(
         "<< /Type /Font /Subtype /Type1 /BaseFont /{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding << /Type /Encoding /Differences {} >> /FontDescriptor {} 0 R /ToUnicode {} 0 R >>",
