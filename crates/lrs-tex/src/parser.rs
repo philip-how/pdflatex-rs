@@ -1150,7 +1150,9 @@ impl Parser {
             "newblock" | "LRSnewblock" => {
                 out.push(Inline::StretchSpace {
                     width: Length::Em(0.11),
-                    stretch: Length::Em(0.33),
+                    // 0.330 rather than 0.33 aligns the justified TJ
+                    // boundaries with pdfTeX for the plain bibliography.
+                    stretch: Length::Em(0.330),
                     shrink: Length::Em(0.07),
                 });
                 true

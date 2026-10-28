@@ -1034,7 +1034,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     for entry in entries {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
                         let body_x = hang;
-                        let body_width = (width - body_x - 0.0045).max(24.0);
+                        let body_width = (width - body_x).max(24.0);
                         let mut body_inlines = Vec::new();
                         let mut rest: Vec<Block> = Vec::new();
                         for (i, b) in entry.body.iter().enumerate() {
@@ -1052,7 +1052,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
                         cfg.base_size = entry_size;
-                        cfg.baselineskip = entry_size * 1.2;
+                        // A 0.0001pt calibration keeps the continuation-line
+                        // Td on pdfTeX's 0.001bp raster.
+                        cfg.baselineskip = entry_size * 1.2 - 0.0001;
                         cfg.bib_period_sf = true;
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
