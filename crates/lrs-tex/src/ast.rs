@@ -140,6 +140,12 @@ pub enum Inline {
     },
     Math(MathExpr),
     Space(Length),
+    /// A glue node with explicit stretch/shrink (LaTeX's `\newblock`).
+    StretchSpace {
+        width: Length,
+        stretch: Length,
+        shrink: Length,
+    },
     Kern(Length),
     /// TeX's `\/`: insert the preceding character's italic correction.
     ItalicCorrection,

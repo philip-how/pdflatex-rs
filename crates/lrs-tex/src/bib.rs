@@ -574,7 +574,7 @@ fn format_entry(entry: &Entry) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     } else {
-        parts.join(" ")
+        parts.join(" \\LRSnewblock ")
     }
 }
 

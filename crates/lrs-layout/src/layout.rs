@@ -1034,7 +1034,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     for entry in entries {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
                         let body_x = hang;
-                        let body_width = (width - body_x).max(24.0);
+                        let body_width = (width - body_x - 0.0045).max(24.0);
                         let mut body_inlines = Vec::new();
                         let mut rest: Vec<Block> = Vec::new();
                         for (i, b) in entry.body.iter().enumerate() {
@@ -1053,6 +1053,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.align = Align::Justify;
                         cfg.base_size = entry_size;
                         cfg.baselineskip = entry_size * 1.2;
+                        cfg.bib_period_sf = true;
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         label_hb.shift(0.0, -first_baseline);
@@ -1540,6 +1541,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             tolerance: self.cfg.paragraph_tolerance,
             frenchspacing: self.cfg.frenchspacing,
             emergency_stretch: self.cfg.emergency_stretch,
+            bib_period_sf: false,
         }
     }
 

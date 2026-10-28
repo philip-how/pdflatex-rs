@@ -21,6 +21,8 @@ pub struct ParagraphConfig {
     pub emergency_stretch: Pt,
     /// \frenchspacing disables extra space after sentence punctuation.
     pub frenchspacing: bool,
+    /// thebibliography sets \sfcode`. to 1000.
+    pub bib_period_sf: bool,
 }
 
 impl Default for ParagraphConfig {
@@ -36,6 +38,7 @@ impl Default for ParagraphConfig {
             tolerance: 200.0,
             emergency_stretch: 0.0,
             frenchspacing: false,
+            bib_period_sf: false,
         }
     }
 }
@@ -165,12 +168,13 @@ impl<'a> ParagraphLayouter<'a> {
                             if let Some(next) = sfcode(c, cfg.frenchspacing) {
                                 // TeX keeps a sentence-ending period after an
                                 // uppercase initial ("P. Kingma") at sf 1000.
-                                space_factor =
-                                    if matches!(c, '.' | '!' | '?') && space_factor == 999 {
-                                        1000
-                                    } else {
-                                        next
-                                    };
+                                space_factor = if c == '.' && cfg.bib_period_sf {
+                                    1000
+                                } else if matches!(c, '.' | '!' | '?') && space_factor == 999 {
+                                    1000
+                                } else {
+                                    next
+                                };
                             }
                         }
                     }
@@ -211,6 +215,18 @@ impl<'a> ParagraphLayouter<'a> {
                         width,
                         stretch: 0.0,
                         shrink: 0.0,
+                    });
+                }
+                Inline::StretchSpace {
+                    width,
+                    stretch,
+                    shrink,
+                } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Glue {
+                        width: resolve_length(width, cfg.base_size, cfg.width),
+                        stretch: resolve_length(stretch, cfg.base_size, cfg.width),
+                        shrink: resolve_length(shrink, cfg.base_size, cfg.width),
                     });
                 }
                 Inline::Kern(len) => {
@@ -1126,6 +1142,9 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::Space(len) => {
                     let w = resolve_length(len, size, 345.0);
                     hb.width += w;
+                }
+                Inline::StretchSpace { width, .. } => {
+                    hb.width += resolve_length(width, size, 345.0);
                 }
                 Inline::Kern(len) => {
                     hb.width += resolve_length(len, size, 345.0);

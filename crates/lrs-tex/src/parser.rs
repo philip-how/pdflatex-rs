@@ -1147,8 +1147,12 @@ impl Parser {
                 out.push(Inline::RowBreak);
                 true
             }
-            "newblock" => {
-                self.push_text(out, " ", *style);
+            "newblock" | "LRSnewblock" => {
+                out.push(Inline::StretchSpace {
+                    width: Length::Em(0.11),
+                    stretch: Length::Em(0.33),
+                    shrink: Length::Em(0.07),
+                });
                 true
             }
             "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae" | "AE"
