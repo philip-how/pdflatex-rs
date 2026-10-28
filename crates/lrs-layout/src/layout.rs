@@ -864,7 +864,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         && !self.meta.date.is_empty()
                     {
                         out.push(VNode::Glue {
-                            height: 13.4,
+                            height: 15.2,
                             stretch: 0.0,
                             shrink: 0.0,
                         });

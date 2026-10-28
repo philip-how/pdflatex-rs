@@ -163,6 +163,16 @@ impl Engine {
                 layout_cfg.title_tail = Some(-3.7);
             }
         }
+        if layout_cfg.column_count() == 2
+            && class.0 == "article"
+            && layout_cfg.title_tail.is_none()
+        {
+            // article.cls twocolumn \maketitle skips (2em / 1.5em / 1em /
+            // 2em) as measured against the pdfTeX reference.
+            layout_cfg.title_lead = Some(30.194);
+            layout_cfg.author_lead = Some(0.156);
+            layout_cfg.title_tail = Some(-4.47);
+        }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         let natbib = expanded_source.contains("natbib");
         let natbib_numbers = natbib
@@ -745,7 +755,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         // Elsevier's A4 two-column layout.
         (468.0, 64.7, 24.5, 636.0, 106.0)
     } else if twocolumn {
-        (469.75, ((pw - 469.75) / 2.0).max(10.0f64), 10.0, th, 125.27)
+        (469.0, ((pw - 469.75) / 2.0).max(10.0f64), 10.0, th, 125.27)
     } else {
         // size10/11/12.clo round \oddsidemargin to a whole point via
         // \@settopoint, so the text block sits at x = 1in + round(...).
