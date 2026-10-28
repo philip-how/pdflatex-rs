@@ -41,6 +41,8 @@ pub struct MathLayouter<'a> {
     fonts: &'a FontBook,
     math_font: FontId,
     size: Pt,
+    /// Point size of the surrounding text (the root of the script chain).
+    root_size: Pt,
     style: MathStyle,
     display: bool,
     alphabet: Option<MathAlphabet>,
@@ -52,6 +54,7 @@ pub fn layout_expr(fonts: &FontBook, expr: &[MathNode], env: MathEnv) -> HB {
         fonts,
         math_font: fonts.math_font(),
         size: env.size,
+        root_size: env.size,
         style: env.style,
         display: env.display,
         alphabet: None,
@@ -78,8 +81,26 @@ impl<'a> MathLayouter<'a> {
     }
 
     fn style_size(&self, style: MathStyle) -> Pt {
-        let cur = style_scale(self.style);
-        self.size * style_scale(style) / cur
+        // TeX selects dedicated script fonts: 7pt in a 10pt document and
+        // 8/6pt in 11pt and 12pt documents.  A fixed 0.7 ratio gets 12pt
+        // documents wrong (8.4 instead of 8).
+        match style {
+            MathStyle::Display | MathStyle::Text => self.root_size,
+            MathStyle::Script => {
+                if self.root_size >= 10.4 {
+                    8.0
+                } else {
+                    7.0
+                }
+            }
+            MathStyle::ScriptScript => {
+                if self.root_size >= 10.4 {
+                    6.0
+                } else {
+                    5.0
+                }
+            }
+        }
     }
 
     fn layout_row(&mut self, nodes: &[MathNode]) -> Atom {
@@ -285,7 +306,7 @@ impl<'a> MathLayouter<'a> {
             MathNode::Style { style, body } => {
                 let old_style = self.style;
                 let old_size = self.size;
-                let __new_size = self.size * style_scale(*style) / style_scale(self.style);
+                let __new_size = self.style_size(*style);
                 self.style = *style;
                 self.size = __new_size;
                 let atom = self.layout_atom(body);
@@ -478,7 +499,7 @@ impl<'a> MathLayouter<'a> {
         };
         let old_style = self.style;
         let old_size = self.size;
-        let __new_size = self.size * style_scale(target_style) / style_scale(self.style);
+        let __new_size = self.style_size(target_style);
         self.style = target_style;
         self.size = __new_size;
         let num = self.layout_atom(num);
@@ -593,7 +614,7 @@ impl<'a> MathLayouter<'a> {
         let old_style = self.style;
         let old_size = self.size;
         let script_style = self.style.next_script();
-        let __new_size = self.size * style_scale(script_style) / style_scale(self.style);
+        let __new_size = self.style_size(script_style);
         self.style = script_style;
         self.size = __new_size;
         let sup = sup.map(|n| self.layout_atom(n));
@@ -863,7 +884,26 @@ impl<'a> MathLayouter<'a> {
             }
         }
         let gap = self.scaled(60.0);
-        let y = body.hb.height + gap + accent_hb.depth;
+        // Glyph metrics count from the font baseline; an accent's ink usually
+        // floats well above it.  Anchor the ink bottom, not the baseline.
+        let mut shift_down = 0.0;
+        let mut ink_height = accent_hb.height;
+        if let Some(Item::GlyphRun {
+            font, size, glyphs, ..
+        }) = accent_hb.items.first()
+        {
+            if let Some(g) = glyphs.first() {
+                let m = self.fonts.font(*font).metrics(g.gid, *size);
+                shift_down = -m.y_min;
+                ink_height = m.height - m.y_min;
+            }
+        }
+        for item in &mut accent_hb.items {
+            crate::display::shift_items(std::slice::from_mut(item), 0.0, shift_down);
+        }
+        accent_hb.height = ink_height;
+        accent_hb.depth = 0.0;
+        let y = body.hb.height + gap;
         let x = (body.hb.width - accent_hb.width) / 2.0;
         accent_hb.shift(x, y);
         let mut hb = body.hb;
@@ -883,7 +923,7 @@ impl<'a> MathLayouter<'a> {
         } else {
             MathStyle::Text
         };
-        let __new_size = self.size * style_scale(target_style) / style_scale(self.style);
+        let __new_size = self.style_size(target_style);
         self.style = target_style;
         self.size = __new_size;
         let mut cells: Vec<Vec<HB>> = Vec::new();
@@ -1054,12 +1094,6 @@ impl<'a> MathLayouter<'a> {
     }
 }
 
-fn style_scale(style: MathStyle) -> f64 {
-    match style {
-        MathStyle::Display | MathStyle::Text => 1.0,
-        MathStyle::Script => 0.7,
-        MathStyle::ScriptScript => 0.5,
-    }
 }
 
 fn class_of(node: &MathNode) -> AtomClass {

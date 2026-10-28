@@ -17,8 +17,12 @@ pub struct TextKey {
 pub struct GlyphMetrics {
     pub advance: f64,
     pub width: f64,
+    /// Top of the ink above the baseline.
     pub height: f64,
+    /// Bottom of the ink below the baseline (positive downward).
     pub depth: f64,
+    /// Signed y of the ink bottom in the glyph's own coordinate system.
+    pub y_min: f64,
     pub italic: f64,
     pub top_accent: f64,
 }
@@ -136,6 +140,7 @@ struct RawMetrics {
     width: f64,
     height: f64,
     depth: f64,
+    y_min: f64,
     italic: f64,
     top_accent: f64,
 }
@@ -258,13 +263,14 @@ impl FontData {
         let face = self.face();
         let g = ttf_parser::GlyphId(gid);
         let advance = face.glyph_hor_advance(g).unwrap_or(0) as f64;
-        let (width, height, depth) = match face.glyph_bounding_box(g) {
+        let (width, height, depth, y_min) = match face.glyph_bounding_box(g) {
             Some(bb) => (
                 (bb.x_max - bb.x_min) as f64,
                 bb.y_max as f64,
                 (-bb.y_min).max(0) as f64,
+                bb.y_min as f64,
             ),
-            None => (0.0, 0.0, 0.0),
+            None => (0.0, 0.0, 0.0, 0.0),
         };
         let mut italic = 0.0;
         let mut top_accent = 0.0;
@@ -287,6 +293,7 @@ impl FontData {
             width,
             height,
             depth,
+            y_min,
             italic,
             top_accent,
         };
@@ -306,6 +313,7 @@ impl FontData {
             width: m.width * scale,
             height: m.height * scale,
             depth: m.depth * scale,
+            y_min: m.y_min * scale,
             italic: m.italic * scale,
             top_accent: m.top_accent * scale,
         }
