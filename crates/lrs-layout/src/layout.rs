@@ -39,9 +39,13 @@ pub struct LayoutConfig {
     pub abstract_size: Option<Pt>,
     pub abstract_leading: Option<Pt>,
     pub paragraph_leading: Option<Pt>,
+    pub paragraph_tolerance: f64,
+    pub emergency_stretch: Pt,
     pub title_bold: bool,
     pub author_bold: bool,
     pub title_leading: Option<Pt>,
+    pub title_top_extra: Option<Pt>,
+    pub show_date: Option<bool>,
     pub author_leading: Option<Pt>,
     pub base_size: Pt,
     pub par_indent: Pt,
@@ -104,9 +108,13 @@ impl Default for LayoutConfig {
             abstract_size: None,
             abstract_leading: None,
             paragraph_leading: None,
+            paragraph_tolerance: 200.0,
+            emergency_stretch: 0.0,
             title_bold: false,
             author_bold: false,
             title_leading: None,
+            title_top_extra: None,
+            show_date: None,
             author_leading: None,
             base_size: 10.0,
             par_indent: 15.0,
@@ -705,7 +713,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                     }
                     out.push(VNode::Glue {
-                        height: self.cfg.title_lead.unwrap_or(30.0),
+                        height: self.cfg.title_lead.unwrap_or(30.0)
+                            + self.cfg.title_top_extra.unwrap_or(0.0),
                         stretch: 2.0,
                         shrink: 2.0,
                     });
@@ -740,7 +749,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let l = self.par.layout(&author, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
-                    if !self.meta.date.is_empty() {
+                    if self.cfg.show_date.unwrap_or(!self.meta.date.is_empty())
+                        && !self.meta.date.is_empty()
+                    {
                         out.push(VNode::Glue {
                             height: 13.4,
                             stretch: 0.0,
@@ -759,7 +770,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         height: 25.0
                             + self.cfg.title_tail.unwrap_or(0.0)
                             + if self.cfg.title_tail.is_some() {
-                                7.3
+                                5.9
                             } else {
                                 0.0
                             },
@@ -897,7 +908,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.align = Align::Justify;
                         if let Some(sz) = uniform_text_size(&body_inlines) {
                             cfg.base_size = sz;
-                            cfg.baselineskip = sz * 1.2;
+                            cfg.baselineskip = if (sz - self.cfg.base_size).abs() < 0.05 {
+                                self.cfg.baselineskip
+                            } else {
+                                sz * 1.2
+                            };
                         }
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
@@ -1250,7 +1265,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             baselineskip: self.cfg.baselineskip,
             lineskip: self.cfg.lineskip,
             lineskiplimit: self.cfg.lineskiplimit,
-            tolerance: 200.0,
+            tolerance: self.cfg.paragraph_tolerance,
+            emergency_stretch: self.cfg.emergency_stretch,
         }
     }
 
@@ -1523,7 +1539,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             cfg.align = Align::Left;
                             if let Some(sz) = uniform_text_size(&p.inlines) {
                                 cfg.base_size = sz;
-                                cfg.baselineskip = sz * 1.2;
+                                cfg.baselineskip =
+                                    self.cfg.paragraph_leading.unwrap_or_else(|| {
+                                        if (sz - self.cfg.base_size).abs() < 0.05 {
+                                            self.cfg.baselineskip
+                                        } else {
+                                            sz * 1.2
+                                        }
+                                    });
                             }
                             let l = self.par.layout(&p.inlines, &cfg);
                             natural[col.min(ncols - 1)] = natural[col.min(ncols - 1)]
@@ -1607,7 +1630,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.indent = 0.0;
                         if let Some(sz) = uniform_text_size(&p.inlines) {
                             cfg.base_size = sz;
-                            cfg.baselineskip = sz * 1.2;
+                            cfg.baselineskip = if (sz - self.cfg.base_size).abs() < 0.05 {
+                                self.cfg.baselineskip
+                            } else {
+                                sz * 1.2
+                            };
                         }
                         cfg.align = match align {
                             ColumnAlign::Left => Align::Left,
@@ -1732,7 +1759,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             match inline {
                 Inline::Text { text, style } => {
                     let mut s = *style;
-                    s.size = (size * 10.0).round() as u16;
+                    s.size = (size * 100.0).round() as u16;
                     out = out.hcat(self.shape_text(&text, s));
                 }
                 Inline::Nbsp => {
@@ -1829,7 +1856,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     fn verbatim_hb(&self, text: &str) -> HB {
         let style = TextStyle {
             family: FontFamily::Mono,
-            size: (self.cfg.base_size * 10.0) as u16,
+            size: (self.cfg.base_size * 100.0) as u16,
             ..TextStyle::default()
         };
         let line_height = self.cfg.base_size * 1.15;

@@ -17,6 +17,8 @@ pub struct ParagraphConfig {
     pub lineskip: Pt,
     pub lineskiplimit: Pt,
     pub tolerance: f64,
+    /// Virtual extra stretch used for badness (TeX's \emergencystretch).
+    pub emergency_stretch: Pt,
 }
 
 impl Default for ParagraphConfig {
@@ -30,6 +32,7 @@ impl Default for ParagraphConfig {
             lineskip: 1.0,
             lineskiplimit: 0.0,
             tolerance: 200.0,
+            emergency_stretch: 0.0,
         }
     }
 }
@@ -306,7 +309,7 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::Footnote(idx) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let mut style = TextStyle::default().with_size(cfg.base_size * 0.7);
-                    style.size = (cfg.base_size * 0.7 * 10.0).round() as u16;
+                    style.size = (cfg.base_size * 0.7 * 100.0).round() as u16;
                     let text = format!("{}", footnote_number(*idx, inlines));
                     let mut hb = self.shape_piece(text.as_str(), style);
                     hb.shift(0.0, cfg.base_size * 0.35);
@@ -519,50 +522,46 @@ impl<'a> ParagraphLayouter<'a> {
             .len();
         let core = &text[..hyph_end];
         let tail = &text[hyph_end..];
-        if fragments.len() == 1 && core.chars().count() >= 5 && !core.contains('\u{a0}') {
-            let style = fragments[0].1;
+        let char_count = core.chars().count();
+        if char_count >= 5 && !core.contains('\u{a0}') {
             let breaks = self.hyph.hyphenate(core);
             if !breaks.is_empty() {
-                let chars: Vec<char> = core.chars().collect();
-                let mut start = 0;
-                let hyphen = self.shape_piece("-", style);
-                let hyphen_box = HBox {
-                    hb: hyphen,
-                    footnotes: Vec::new(),
-                };
-                for (i, pos) in breaks.iter().enumerate() {
-                    let _ = i;
+                let chars: Vec<char> = text.chars().collect();
+                let mut styles: Vec<TextStyle> = Vec::with_capacity(chars.len());
+                for (frag, style) in &fragments {
+                    for _ in frag.chars() {
+                        styles.push(*style);
+                    }
+                }
+                let mut start = 0usize;
+                for pos in breaks.iter() {
                     // `hyphenate` returns the number of characters before the
                     // break, so the fragment ends exactly at that index.
-                    let end = (*pos).min(chars.len());
+                    let end = (*pos).min(char_count);
                     if end <= start {
                         continue;
                     }
-                    let piece: String = chars[start..end].iter().collect();
-                    let hb = self.shape_piece(&piece, style);
+                    let hb = self.shape_styled_range(&chars, &styles, start, end);
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),
                     }));
                     start = end;
-                    if start < chars.len() {
+                    if start < char_count {
+                        let style = styles[start - 1];
+                        let hyphen = self.shape_piece("-", style);
                         nodes.push(Node::Penalty {
                             value: 50,
                             flagged: true,
-                            hyphen: Some(hyphen_box.clone()),
+                            hyphen: Some(HBox {
+                                hb: hyphen,
+                                footnotes: Vec::new(),
+                            }),
                         });
                     }
                 }
                 if start < chars.len() {
-                    let mut piece: String = chars[start..].iter().collect();
-                    piece.push_str(tail);
-                    let hb = self.shape_piece(&piece, style);
-                    nodes.push(Node::Box(HBox {
-                        hb,
-                        footnotes: Vec::new(),
-                    }));
-                } else if !tail.is_empty() {
-                    let hb = self.shape_piece(tail, style);
+                    let hb = self.shape_styled_range(&chars, &styles, start, chars.len());
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),
@@ -580,6 +579,29 @@ impl<'a> ParagraphLayouter<'a> {
             hb,
             footnotes: Vec::new(),
         }));
+    }
+
+    fn shape_styled_range(
+        &self,
+        chars: &[char],
+        styles: &[TextStyle],
+        start: usize,
+        end: usize,
+    ) -> HB {
+        let mut hb = HB::new();
+        let mut run_start = start;
+        let mut i = start + 1;
+        while i <= end {
+            if i == end || styles.get(i) != styles.get(run_start) {
+                let piece: String = chars[run_start..i].iter().collect();
+                if let Some(style) = styles.get(run_start) {
+                    hb = hb.hcat(self.shape_piece(&piece, *style));
+                }
+                run_start = i;
+            }
+            i += 1;
+        }
+        hb
     }
 
     fn shape_piece(&self, text: &str, style: TextStyle) -> HB {
@@ -835,7 +857,7 @@ impl<'a> ParagraphLayouter<'a> {
             match inline {
                 Inline::Text { text, style } => {
                     let mut s = *style;
-                    s.size = (size * 10.0).round() as u16;
+                    s.size = (size * 100.0).round() as u16;
                     hb = hb.hcat(self.shape_piece(text, s));
                 }
                 Inline::Nbsp => {
@@ -1042,9 +1064,12 @@ impl<'a> ParagraphLayouter<'a> {
             bp: 0,
         }];
         let mut best_at_end: Option<usize> = None;
-        let mut tolerances = [cfg.tolerance, 1000.0, 10000.0];
+        let mut passes = [(cfg.tolerance, 0.0), (cfg.tolerance, cfg.emergency_stretch)];
+        if cfg.emergency_stretch <= 0.0 {
+            passes[1].1 = 0.0;
+        }
         let mut success = false;
-        for tol in tolerances.iter_mut() {
+        for (tol, emergency) in passes.iter_mut() {
             best_at_end = None;
             for bp in 0..=n {
                 if !is_legal_break(nodes, bp) {
@@ -1089,9 +1114,11 @@ impl<'a> ParagraphLayouter<'a> {
                     let natural = width + extra_hyphen;
                     let at_end = bp == n;
                     let (ratio, badness) = if at_end {
-                        if natural > target + 0.01 {
-                            // The paragraph's last line may not overflow.  If it
-                            // does, earlier breakpoints must be used.
+                        // TeX's final line carries \parfillskip (infinite
+                        // stretch), so underfull badness is zero.  It may be
+                        // overfull only as far as the spaces can shrink;
+                        // beyond that it is an infeasible active node.
+                        if natural > target + shrink + 0.01 {
                             continue;
                         }
                         (0.0, 0.0)
@@ -1104,8 +1131,8 @@ impl<'a> ParagraphLayouter<'a> {
                     } else if natural <= target {
                         if stretch > 1.0e8 {
                             (0.0, 0.0)
-                        } else if stretch > 0.0 {
-                            let r = (target - natural) / stretch;
+                        } else if stretch + *emergency > 0.0 {
+                            let r = (target - natural) / (stretch + *emergency);
                             (r, 100.0 * r.powi(3))
                         } else if natural < target - 0.01 {
                             (0.0, 10000.0)

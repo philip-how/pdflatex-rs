@@ -42,7 +42,7 @@ impl Default for ParseOptions {
 pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics) {
     let (class_name, class_options) = scan_documentclass(source);
     if class_options.iter().any(|o| o == "11pt") {
-        options.base_font_size = 11.0;
+        options.base_font_size = 10.95;
         options.text_width = 360.0;
     } else if class_options.iter().any(|o| o == "12pt") {
         options.base_font_size = 12.0;
@@ -1259,12 +1259,35 @@ impl Parser {
                 out.push(Inline::Ref { key, kind });
                 true
             }
-            "cite" | "citep" | "citet" | "newcite" | "shortcite" | "citeauthor" | "citeyear"
-            | "parencite" | "textcite" | "autocite" => {
+            "cite" | "newcite" | "shortcite" | "citet" | "textcite" => {
                 let key = self.read_group_string(line).unwrap_or_default();
                 out.push(Inline::Ref {
                     key,
-                    kind: RefKind::Cite,
+                    kind: RefKind::CiteText,
+                });
+                true
+            }
+            "citep" | "parencite" | "autocite" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                out.push(Inline::Ref {
+                    key,
+                    kind: RefKind::CiteParen,
+                });
+                true
+            }
+            "citeauthor" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                out.push(Inline::Ref {
+                    key,
+                    kind: RefKind::CiteAuthor,
+                });
+                true
+            }
+            "citeyear" | "citeyearpar" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                out.push(Inline::Ref {
+                    key,
+                    kind: RefKind::CiteYear,
                 });
                 true
             }
@@ -1859,7 +1882,7 @@ impl Parser {
                     return true;
                 }
                 if let Some(factor) = symbols::font_size_factor(name) {
-                    style.size = (self.base_size * factor * 10.0).round() as u16;
+                    style.size = (self.base_size * factor * 100.0).round() as u16;
                     return true;
                 }
                 false

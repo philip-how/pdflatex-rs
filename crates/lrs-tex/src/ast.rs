@@ -80,7 +80,7 @@ pub struct TextStyle {
     pub italic: bool,
     pub smallcaps: bool,
     pub underline: bool,
-    /// Font size in tenths of a point.
+    /// Font size in hundredths of a point.
     pub size: u16,
     pub color: u32,
 }
@@ -93,7 +93,7 @@ impl Default for TextStyle {
             italic: false,
             smallcaps: false,
             underline: false,
-            size: 100,
+            size: 1000,
             color: 0,
         }
     }
@@ -101,10 +101,10 @@ impl Default for TextStyle {
 
 impl TextStyle {
     pub fn size_pt(&self) -> f64 {
-        self.size as f64 / 10.0
+        self.size as f64 / 100.0
     }
     pub fn with_size(mut self, pt: f64) -> Self {
-        self.size = (pt * 10.0).round().clamp(1.0, 6000.0) as u16;
+        self.size = (pt * 100.0).round().clamp(1.0, 60000.0) as u16;
         self
     }
     pub fn scaled(mut self, factor: f64) -> Self {
@@ -124,6 +124,11 @@ pub enum RefKind {
     EqRef,
     PageRef,
     Cite,
+    /// natbib author-year forms: parenthetical, textual, author-only, year-only.
+    CiteParen,
+    CiteText,
+    CiteAuthor,
+    CiteYear,
     Nameref,
 }
 

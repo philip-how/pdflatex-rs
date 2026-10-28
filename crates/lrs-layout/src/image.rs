@@ -230,6 +230,8 @@ impl ImageStore {
                 c.push(d.join(format!("{path}.png")));
                 c.push(d.join(format!("{path}.jpg")));
                 c.push(d.join(format!("{path}.jpeg")));
+                c.push(d.join(format!("{path}.pdf")));
+                c.push(d.join(format!("{path}.eps")));
                 c.push(d.join(p));
             }
             c

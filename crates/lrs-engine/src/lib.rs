@@ -277,44 +277,145 @@ fn find_page_ref(inlines: &[Inline]) -> bool {
     })
 }
 
+#[derive(Clone, Debug)]
+struct CiteInfo {
+    number: usize,
+    author: Option<String>,
+    year: Option<String>,
+}
+
+fn inline_plain_text(inlines: &[Inline]) -> String {
+    let mut out = String::new();
+    for inline in inlines {
+        match inline {
+            Inline::Text { text, .. } => out.push_str(text),
+            Inline::Nbsp | Inline::Space(_) => out.push(' '),
+            Inline::HBox(children)
+            | Inline::Link { children, .. }
+            | Inline::Superscript(children)
+            | Inline::Subscript(children)
+            | Inline::Framed(children)
+            | Inline::ColorBox { children, .. }
+            | Inline::Rotated { children, .. } => out.push_str(&inline_plain_text(children)),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn split_bib_label(label: &str) -> (String, Option<String>) {
+    // natbib: "Peters et al.(2018)Peters, Neumann, ..."
+    if let Some(open) = label.find('(') {
+        if let Some(close_rel) = label[open..].find(')') {
+            let close = open + close_rel;
+            let author = label[..open].trim().replace('~', " ");
+            let year = label[open + 1..close].trim().to_string();
+            return (author, Some(year));
+        }
+    }
+    (label.trim().replace('~', " "), None)
+}
+
 fn resolve_references(doc: &mut Document, pages: Option<&LayoutResult>) {
-    let citations: HashMap<String, usize> = doc
-        .citations
-        .iter()
-        .enumerate()
-        .map(|(i, key)| (key.clone(), i + 1))
-        .collect();
+    let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
+    for block in &doc.blocks {
+        if let lrs_tex::Block::Bibliography(list) = block {
+            for entry in list {
+                let text = inline_plain_text(&entry.label);
+                let (author, year) = split_bib_label(&text);
+                if !author.is_empty() {
+                    entries.insert(entry.key.clone(), (author, year));
+                }
+            }
+        }
+    }
+    let mut cites: HashMap<String, CiteInfo> = HashMap::new();
+    for (i, key) in doc.citations.iter().enumerate() {
+        let (author, year) = entries.get(key).cloned().unwrap_or((String::new(), None));
+        cites.insert(
+            key.clone(),
+            CiteInfo {
+                number: i + 1,
+                author: if author.is_empty() {
+                    None
+                } else {
+                    Some(author)
+                },
+                year,
+            },
+        );
+    }
     let labels = doc.labels.clone();
     let page_map = pages.map(|p| p.anchors.clone()).unwrap_or_default();
     let mut f = |inlines: &mut Vec<Inline>| {
-        resolve_inline_vec(inlines, &labels, &citations, &page_map);
+        resolve_inline_vec(inlines, &labels, &cites, &page_map);
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
+}
+
+fn cite_parts<'a>(
+    key: &str,
+    kind: &RefKind,
+    cites: &'a HashMap<String, CiteInfo>,
+) -> Vec<(Option<&'a str>, Option<&'a str>, Option<usize>)> {
+    key.split(',')
+        .filter(|k| !k.trim().is_empty())
+        .map(|k| {
+            let info = cites.get(k.trim());
+            (
+                info.and_then(|c| c.author.as_deref()),
+                info.and_then(|c| c.year.as_deref()),
+                info.map(|c| c.number),
+            )
+        })
+        .collect()
+}
+
+fn format_citation(key: &str, kind: &RefKind, cites: &HashMap<String, CiteInfo>) -> String {
+    let parts = cite_parts(key, kind, cites);
+    let author_year = parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+    let body = parts
+        .iter()
+        .map(|(author, year, number)| match kind {
+            RefKind::CiteAuthor => author
+                .map(|a| a.to_string())
+                .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into())),
+            RefKind::CiteYear => year
+                .map(|y| y.to_string())
+                .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into())),
+            RefKind::CiteText if author_year => {
+                format!("{} ({})", author.unwrap(), year.unwrap())
+            }
+            RefKind::CiteParen | RefKind::Cite if author_year => {
+                format!("{}, {}", author.unwrap(), year.unwrap())
+            }
+            _ => number.map(|n| n.to_string()).unwrap_or_else(|| "?".into()),
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    match kind {
+        RefKind::CiteAuthor | RefKind::CiteYear => body,
+        RefKind::CiteText if author_year => body,
+        _ if author_year => format!("({body})"),
+        _ => format!("[{body}]"),
+    }
 }
 
 fn resolve_inline_vec(
     inlines: &mut Vec<Inline>,
     labels: &HashMap<String, lrs_tex::LabelInfo>,
-    citations: &HashMap<String, usize>,
+    cites: &HashMap<String, CiteInfo>,
     pages: &HashMap<String, u32>,
 ) {
     for inline in inlines.iter_mut() {
         match inline {
             Inline::Ref { key, kind } => {
                 let text = match kind {
-                    RefKind::Cite => {
-                        let mut nums = Vec::new();
-                        for k in key.split(',') {
-                            if let Some(n) = citations.get(k.trim()) {
-                                nums.push(n.to_string());
-                            }
-                        }
-                        if nums.is_empty() {
-                            "[?]".to_string()
-                        } else {
-                            format!("[{}]", nums.join(", "))
-                        }
-                    }
+                    RefKind::Cite
+                    | RefKind::CiteParen
+                    | RefKind::CiteText
+                    | RefKind::CiteAuthor
+                    | RefKind::CiteYear => format_citation(key, kind, cites),
                     RefKind::PageRef => {
                         let page = pages
                             .get(key)
@@ -345,7 +446,7 @@ fn resolve_inline_vec(
             | Inline::HBox(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children) => {
-                resolve_inline_vec(children, labels, citations, pages);
+                resolve_inline_vec(children, labels, cites, pages);
             }
             Inline::Image { .. } => {}
             _ => {}
@@ -493,7 +594,7 @@ fn base_size(options: &[String]) -> f64 {
     if options.iter().any(|o| o == "12pt") {
         12.0
     } else if options.iter().any(|o| o == "11pt") {
-        11.0
+        10.95
     } else {
         10.0
     }
@@ -503,7 +604,7 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
     let size = base_size(options);
     let (tw, th) = if size >= 12.0 {
         (390.0, 550.0)
-    } else if size >= 11.0 {
+    } else if size >= 10.9 {
         (360.0, 550.0)
     } else {
         (345.0, 550.0)
@@ -522,7 +623,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     let size = base_size(options);
     let (tw, th) = if size >= 12.0 {
         (390.0, 550.0)
-    } else if size >= 11.0 {
+    } else if size >= 10.9 {
         (360.0, 550.0)
     } else {
         (345.0, 550.0)
@@ -565,14 +666,24 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_size: None,
         abstract_leading: None,
         paragraph_leading: None,
+        paragraph_tolerance: 200.0,
+        emergency_stretch: 0.0,
         title_bold: false,
         author_bold: false,
         title_leading: None,
         author_leading: None,
+        title_top_extra: None,
+        show_date: None,
         base_size: size,
-        par_indent: if size >= 11.0 { size * 1.5 } else { 15.0 },
+        par_indent: if size >= 10.9 { size * 1.5 } else { 15.0 },
         par_skip: 0.0,
-        baselineskip: size * 1.2,
+        baselineskip: if size >= 11.9 {
+            14.5
+        } else if size >= 10.9 {
+            13.6
+        } else {
+            12.0
+        },
         lineskip: 1.0,
         lineskiplimit: 0.0,
         toc: Vec::new(),
@@ -964,6 +1075,10 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         if text.contains("\\twocolumn") {
             cfg.columns = 2;
         }
+        if text.contains("\\sloppy") {
+            cfg.paragraph_tolerance = 9999.0;
+            cfg.emergency_stretch = 3.0 * cfg.base_size;
+        }
         apply_local_styles(cfg, &text, base, depth + 1);
     }
 }
@@ -1104,12 +1219,6 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
     } else {
         None
     };
-    if std::env::var("LRS_DEBUG_ABS").is_ok() {
-        eprintln!(
-            "abstract style: lead={lead:?} font={font:?} base={}",
-            cfg.base_size
-        );
-    }
     cfg.abstract_leading = lead;
     cfg.abstract_size = font;
 }
@@ -1123,10 +1232,10 @@ fn find_size_leading(source: &str, name: &str) -> Option<f64> {
     ] {
         if let Some(p) = source.find(&marker) {
             let body = &source[p..(p + 200).min(source.len())];
-            if let Some(sp) = body.find("\\\\@setsize") {
+            if let Some(sp) = body.find("\\@setsize") {
                 let after = &body[sp + 9..];
                 let mut rest = after.trim_start();
-                if let Some(g) = rest.strip_prefix("\\\\normalsize") {
+                if let Some(g) = rest.strip_prefix("\\normalsize") {
                     rest = g.trim_start();
                 }
                 if let Some((v, _)) = read_braced_dim(rest) {
@@ -1134,7 +1243,7 @@ fn find_size_leading(source: &str, name: &str) -> Option<f64> {
                 }
             }
             // Standard classes use \\@setfontsize\\Large\\@xivpt{18}.
-            if let Some(sp) = body.find("\\\\@setfontsize") {
+            if let Some(sp) = body.find("\\@setfontsize") {
                 let after = &body[sp + 14..];
                 if let Some(open) = after.find('{') {
                     if let Some(close) = after[open..].find('}') {
@@ -1156,6 +1265,39 @@ fn read_braced_dim(input: &str) -> Option<(f64, &str)> {
     Some((v, &input[end + 1..]))
 }
 
+fn read_dim_prefix(text: &str) -> Option<(f64, &str)> {
+    let after = text.trim_start();
+    let mut end = 0usize;
+    let mut seen_unit = false;
+    for (i, c) in after.char_indices() {
+        if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
+            end = i + c.len_utf8();
+        } else if c.is_ascii_alphabetic() {
+            seen_unit = true;
+            end = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    if !seen_unit {
+        return None;
+    }
+    parse_dim(&after[..end]).map(|v| (v, &after[end..]))
+}
+
+fn last_size_before(body: &str, limit: usize) -> Option<(usize, &'static str)> {
+    let mut best: Option<(usize, &'static str)> = None;
+    for name in ["LARGE", "Large", "large", "huge", "Huge"] {
+        let pat = format!("\\{name}");
+        if let Some(p) = body[..limit].rfind(&pat) {
+            if best.map(|(bp, _)| p > bp).unwrap_or(true) {
+                best = Some((p, name));
+            }
+        }
+    }
+    best
+}
+
 fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
     let pos = source
         .find("\\def\\@maketitle")
@@ -1164,123 +1306,93 @@ fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
     let Some(pos) = pos else {
         return;
     };
-    let body = &source[pos..(pos + 900).min(source.len())];
-    let title_part = body.split("\\@title").next().unwrap_or(body);
-    for name in ["LARGE", "Large", "large", "huge", "Huge"] {
-        let pat = format!("\\{name}");
-        if let Some(p) = title_part.find(&pat) {
-            // Ignore unrelated uses before the title macro's own content.
-            if p < 500 {
-                cfg.title_size = latex_absolute_size(name, cfg.base_size);
-                break;
+    let body = &source[pos..(pos + 1500).min(source.len())];
+    let title_pos = body.find("\\@title");
+    let author_pos = body.find("\\@author").or_else(|| body.find("\\outauthor"));
+
+    if let Some(tp) = title_pos {
+        if let Some((p, name)) = last_size_before(body, tp) {
+            cfg.title_size = latex_absolute_size(name, cfg.base_size);
+            cfg.title_leading = find_size_leading(source, name);
+            cfg.title_bold = has_bold(&body[p..tp]);
+        }
+        if let Some(vp) = body[..tp].find("\\vskip") {
+            if let Some((v, _)) = read_dim_prefix(&body[vp + 6..]) {
+                cfg.title_lead = Some(v);
             }
         }
     }
-    // Leading for the title line comes from the class's definition of the
-    // size command used before \\@title (e.g. \\def\\Large{...{16pt}...}).
-    if let Some(name) = ["LARGE", "Large", "large", "huge", "Huge"]
-        .iter()
-        .find(|n| title_part.contains(&format!("\\\\{n}")))
-    {
-        cfg.title_leading = find_size_leading(source, name);
-    }
-    if let Some(vp) = title_part.find("\\vskip") {
-        let after = &title_part[vp + 6..];
-        let after = after.trim_start();
-        let mut end = 0usize;
-        let mut seen_unit = false;
-        for (i, c) in after.char_indices() {
-            if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
-                end = i + c.len_utf8();
-            } else if c.is_ascii_alphabetic() {
-                seen_unit = true;
-                end = i + c.len_utf8();
-            } else if seen_unit {
-                break;
-            } else {
-                break;
-            }
-        }
-        if let Some(v) = parse_dim(&after[..end]) {
-            cfg.title_lead = Some(v);
-        }
-    }
-    if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
-        let after_author = &body[au..];
-        if let Some(vp) = after_author.find("\\vskip") {
-            let after = after_author[vp + 6..].trim_start();
-            let mut end = 0usize;
-            let mut seen_unit = false;
-            for (i, c) in after.char_indices() {
-                if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
-                    end = i + c.len_utf8();
-                } else if c.is_ascii_alphabetic() {
-                    seen_unit = true;
-                    end = i + c.len_utf8();
-                } else if seen_unit {
-                    break;
-                } else {
-                    break;
+
+    if let Some(ap) = author_pos {
+        let mut chosen = last_size_before(body, ap);
+        if let Some((p, name)) = chosen {
+            // A tabular that starts after the size declaration resets the
+            // font group; e.g. NIPS' \LARGE belongs to the title only.
+            if let Some(tab) = body[p..ap].rfind("\\begin{tabular}") {
+                if body[p..p + tab].contains('}') {
+                    chosen = None;
                 }
             }
-            if let Some(v) = parse_dim(&after[..end]) {
+            let _ = name;
+        }
+        if let Some((p, name)) = chosen {
+            cfg.author_size = latex_absolute_size(name, cfg.base_size);
+            cfg.author_leading = find_size_leading(source, name);
+            cfg.author_bold = has_bold(&body[p..ap]);
+        } else {
+            cfg.author_size = Some(cfg.base_size);
+            cfg.author_leading = Some(cfg.baselineskip);
+            let tab = body[..ap].rfind("\\begin{tabular}").unwrap_or(0);
+            cfg.author_bold = has_bold(&body[tab..ap]);
+        }
+        if source.contains("\\bf\\@author") || source.contains("\\bfseries\\@author") {
+            cfg.author_bold = true;
+        }
+        // Vertical gap between the title and the author block.
+        if let Some(tp) = title_pos {
+            if tp < ap {
+                let between = &body[tp..ap];
+                if let Some(vp) = between.find("\\vskip") {
+                    if let Some((v, _)) = read_dim_prefix(&between[vp + 6..]) {
+                        cfg.author_lead = Some(v);
+                    }
+                } else if let Some(vp) = between.find("\\vspace*") {
+                    if let Some((v, _)) = read_braced_dim(&between[vp..]) {
+                        // A starred vspace is measured between the title box
+                        // (including its depth) and the following line box;
+                        // the layout's fixed title/depth allowance already
+                        // covers part of it.
+                        cfg.author_lead = Some((v - 8.0).max(0.0));
+                    }
+                }
+            }
+        }
+        if std::env::var("LRS_DEBUG_TITLE").is_ok() {
+            eprintln!(
+                "maketitle title_pos={:?} author_pos={:?} author_lead={:?}",
+                title_pos, author_pos, cfg.author_lead
+            );
+        }
+        if let Some(vp) = body[ap..].find("\\vskip") {
+            if let Some((v, _)) = read_dim_prefix(&body[ap + vp + 6..]) {
                 cfg.title_tail = Some(v);
             }
         }
     }
-    if cfg.author_size.is_none() && body.contains("\\large") {
-        cfg.author_size = latex_absolute_size("large", cfg.base_size);
-    }
-    if cfg.author_size.is_some() {
-        cfg.author_leading = find_size_leading(source, "large");
-    }
-    if source.contains("\\bf\\@author") || source.contains("\\bfseries\\@author") {
-        cfg.author_bold = true;
-    } else if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
-        let author_start = body[..au].rfind("\\hbox").unwrap_or(0);
-        if body[author_start..au].contains("\\bf") || body[author_start..au].contains("\\bfseries")
-        {
-            cfg.author_bold = true;
+
+    // \null before the title starts an empty line in the vertical list.
+    if let Some(tp) = title_pos {
+        if body[..tp].contains("\\null") {
+            cfg.title_top_extra = Some(8.0);
         }
     }
-    if title_part.contains("\\bf") || title_part.contains("\\bfseries") {
-        cfg.title_bold = true;
-    }
-    // The second \vskip before the author block sets the title/author gap.
-    if let Some(tp) = body.find("\\@title") {
-        let after_title = &body[tp..];
-        if let Some(vp) = after_title.find("\\vskip") {
-            let after = after_title[vp + 6..].trim_start();
-            let mut end = 0usize;
-            let mut seen_unit = false;
-            for (i, c) in after.char_indices() {
-                if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' {
-                    end = i + c.len_utf8();
-                } else if c.is_ascii_alphabetic() {
-                    seen_unit = true;
-                    end = i + c.len_utf8();
-                } else if seen_unit {
-                    break;
-                } else {
-                    break;
-                }
-            }
-            if let Some(v) = parse_dim(&after[..end]) {
-                cfg.author_lead = Some(v);
-            }
-        }
-    }
-    if let Some(au) = body.find("\\outauthor").or_else(|| body.find("\\@author")) {
-        let before = &body[..au];
-        for name in ["LARGE", "Large", "large"] {
-            if let Some(p) = before.rfind(&format!("\\{name}")) {
-                if au - p < 400 {
-                    cfg.author_size = latex_absolute_size(name, cfg.base_size);
-                    break;
-                }
-            }
-        }
-    }
+    // Classes such as CVPR and NIPS never print \@date, even when the
+    // document has one.
+    cfg.show_date = Some(body.contains("\\@date"));
+}
+
+fn has_bold(text: &str) -> bool {
+    text.contains("\\bf") || text.contains("\\bfseries")
 }
 
 fn apply_addtolength(cfg: &mut LayoutConfig, source: &str) {
