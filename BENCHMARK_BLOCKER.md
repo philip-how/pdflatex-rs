@@ -91,6 +91,9 @@ short; Shor and Ricci still over-produce.
 - Title-span footnotes reserve bottom space on page 1.
 - Display integrals use the 10pt extension size and superscripts use TeX's
   quarter-em drop, cutting display heights by ~10%.
+- LaTeX 2.09 `\documentstyle` documents keep A4 geometry.
+- Bookmarks are emitted only when the document loads an outline package
+  such as hyperref, matching pdfLaTeX's default (no `/Outlines`).
 
 ## Why exact visual/structure is still a blocker
 
