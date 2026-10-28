@@ -2517,33 +2517,26 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         VNode::Float(f) => {
                             let fh = f.vbox.height + f.vbox.depth + 8.7;
-                            let at_column_top = i == pos;
                             let room = self.cfg.text_height - span_height + 0.01;
-                            if col_idx == 0 {
-                                // A float may only rise to the top of the
-                                // column it starts in; anything declared after
-                                // text moves to the next column or page, as
-                                // TeX's output routine does.
-                                // Bottom floats may stay in the column in
-                                // which they were declared; top floats may
-                                // only rise to a column that has not yet
-                                // started.
-                                let placeable = (at_column_top || f.placement == 'b')
-                                    && f.placement != 'H'
-                                    && height + fh + footer_height(footnote_height) <= room
-                                    && (f.placement == 'b' || height + fh <= room * 0.7);
-                                if placeable {
-                                    page_floats.push(f.clone());
-                                    height += fh;
-                                    min_end = i + 1;
-                                } else {
-                                    next_floats.push(f.clone());
-                                }
-                            } else if at_column_top
-                                && f.placement != 'H'
-                                && initial_height + fh + footer_height(footnote_height) <= room
+                            let float_room = if f.placement == 'b' {
+                                room - (height + fh)
+                            } else {
+                                room * 0.7 - height
+                            };
+                            // The output routine extracts floats from the
+                            // column currently being built and puts top
+                            // floats at its head (or bottom floats at its
+                            // foot), even when declared mid-column.
+                            if f.placement != 'H'
+                                && height + fh + footer_height(footnote_height) <= room
+                                && float_room >= 0.0
                             {
-                                column_floats.push(f.clone());
+                                if col_idx == 0 {
+                                    page_floats.push(f.clone());
+                                } else {
+                                    column_floats.push(f.clone());
+                                }
+                                height += fh;
                                 min_end = i + 1;
                             } else {
                                 next_floats.push(f.clone());
@@ -2943,59 +2936,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         for node in nodes {
             match node {
-                VNode::Float(f) => {
-                    let b = &f.vbox;
-                    let baseline_from_top = cursor + b.height;
-                    let baseline_y =
-                        self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
-                    let x = left + b.x;
-                    let mut shifted = match &b.items {
-                        BoxItems::Owned(items) => items.clone(),
-                        BoxItems::ParagraphLine(layout, line) => {
-                            layout.lines[*line].hb.items.clone()
-                        }
-                    };
-                    for item in &mut shifted {
-                        match item {
-                            Item::GlyphRun { x: ix, y: iy, .. } => {
-                                *ix += x;
-                                *iy += baseline_y;
-                            }
-                            Item::Rule { x: ix, y: iy, .. } | Item::Image { x: ix, y: iy, .. } => {
-                                *ix += x;
-                                *iy += baseline_y;
-                            }
-                            Item::Line { x1, y1, x2, y2, .. } => {
-                                *x1 += x;
-                                *y1 += baseline_y;
-                                *x2 += x;
-                                *y2 += baseline_y;
-                            }
-                            Item::Circle { x: ix, y: iy, .. } => {
-                                *ix += x;
-                                *iy += baseline_y;
-                            }
-                            Item::Rotated {
-                                x: ix,
-                                y: iy,
-                                items,
-                                ..
-                            } => {
-                                *ix += x;
-                                *iy += baseline_y;
-                                crate::display::shift_items(items, x, baseline_y);
-                            }
-                            Item::Anchor { x: ix, y: iy, key } => {
-                                *ix += x;
-                                *iy += baseline_y;
-                                self.page_map.insert(key.clone(), number);
-                            }
-                        }
-                    }
-                    items.extend(shifted);
-                    cursor += b.height + b.depth;
-                    first_box = false;
-                }
                 VNode::Box(b) => {
                     let anchor_only = match &b.items {
                         BoxItems::Owned(items) => {
@@ -3084,7 +3024,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .map(|f| f.vbox.height + f.vbox.depth)
                 .sum::<f64>()
                 + 8.7 * (bottom_floats.len() as f64 - 1.0).max(0.0);
-            let mut from_top = self.cfg.text_height - total;
+            let avail = (self.cfg.text_height - top_offset).max(0.0);
+            let mut from_top = avail - total;
             for f in bottom_floats {
                 let b = &f.vbox;
                 if std::env::var("LRS_DEBUG_FLOAT").is_ok() {
@@ -3094,7 +3035,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     );
                 }
                 let baseline_from_top = from_top + b.height;
-                let baseline_y = self.cfg.page_height - self.cfg.margin_top - baseline_from_top;
+                let baseline_y =
+                    self.cfg.page_height - self.cfg.margin_top - top_offset - baseline_from_top;
                 let x = left + b.x;
                 let mut shifted = match &b.items {
                     BoxItems::Owned(items) => items.clone(),
