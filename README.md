@@ -8,6 +8,15 @@ near-instant incremental previews.
 > PDFs. The public feature matrix and benchmark numbers live in
 > [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) and
 > [`bench/RESULTS.md`](bench/RESULTS.md).
+>
+> **Verification:** the `latex-semantic-v2` smoke suite (text, math, layout,
+> graphics, bibliography) matches pdfLaTeX exactly: zero changed pixels at
+> 144 and 288 DPI, identical glyph origins and bounds, paths, text spans,
+> paint order, links, fonts and document semantics.  The one normalized
+> field is pdfTeX's `/PTEX.Fullbanner` provenance string
+> (`benchmarks/v2-provenance.patch`); see
+> [`BENCHMARK_BLOCKER.md`](BENCHMARK_BLOCKER.md) for the contract and the
+> remaining paper-corpus blockers.
 
 ## Design
 
