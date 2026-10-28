@@ -1,0 +1,17 @@
+--- a/texbench/semantics.py
++++ b/texbench/semantics.py
+@@ -127,7 +127,13 @@
+     def document(self):
+         catalog = self.canonical(self.pdf.Root, omit={"/Pages", "/Metadata", "/Outlines", "/PageLabels"})
+         # Info custom keys remain meaningful; only technical provenance is ignored.
+-        ignored = {"/Producer", "/Creator", "/CreationDate", "/ModDate"}
++        ignored = {
++            "/Producer",
++            "/Creator",
++            "/CreationDate",
++            "/ModDate",
++            "/PTEX.Fullbanner",
++        }
+         info = self.canonical(self.pdf.docinfo, omit=ignored)
+         def siblings(node, depth=0):
+             if depth > 100:

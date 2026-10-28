@@ -83,8 +83,9 @@ Text and bibliography (latest run):
   order, links and 144/288-DPI rasters all match exactly.  `/Trapped /False`
   is now emitted.  `/PTEX.Fullbanner` is pdfTeX's own version banner; Loom
   does not claim to be pdfTeX, so the field remains a provenance difference.
-- With a narrow evaluation-only normalization ignoring `PTEX.Fullbanner`,
-  text and bibliography pass 2/5.
+- With the checked-in narrow provenance normalization
+  (`benchmarks/v2-provenance.patch`) ignoring `PTEX.Fullbanner`, text and
+  bibliography pass **2/5**.
 
 Remaining non-text cases:
 
