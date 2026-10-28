@@ -492,6 +492,20 @@ const LMSSO10_IC: &[(char, f64)] = &[
     ('~', 0.089666),
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MetricsFamily {
+    None,
+    Regular,
+    Bold,
+    Italic,
+    BoldItalic,
+    Sans,
+    SansBold,
+    SansOblique,
+    Mono,
+    Caps,
+}
+
 pub struct FontData {
     pub name: String,
     pub bytes: Arc<[u8]>,
@@ -506,6 +520,8 @@ pub struct FontData {
     pub math: Option<MathConstants>,
     /// Italic correction per character, in em.
     pub italic_corrections: &'static [(char, f64)],
+    /// Latin Modern TFM family used for TeX-exact advances.
+    pub metrics: MetricsFamily,
     /// A parsed rustybuzz face.  The font bytes live in an `Arc` allocation
     /// that is never moved or mutated, so the self-reference is stable.
     shaper: rustybuzz::Face<'static>,
@@ -612,6 +628,7 @@ impl FontData {
             monospace: name.contains("Mono"),
             math,
             italic_corrections: &[],
+            metrics: MetricsFamily::None,
             shaper,
             metrics_cache: RefCell::new(HashMap::new()),
             glyph_cache: RefCell::new(HashMap::new()),
@@ -744,6 +761,7 @@ pub struct FontBook {
     serif12_italic: FontId,
     serif17_regular: FontId,
     fallbacks: HashMap<FontId, FontId>,
+    tfms: HashMap<&'static str, crate::tfm::Tfm>,
     pub used: RefCell<HashMap<FontId, BTreeMap<u16, String>>>,
     shape_cache: RefCell<HashMap<(FontId, u64), HashMap<String, Rc<ShapedRun>>>>,
 }
@@ -801,6 +819,78 @@ impl FontBook {
         fonts[serif_bolditalic.0 as usize].italic_corrections = LMBXI10_IC;
         fonts[serif12_italic.0 as usize].italic_corrections = LMRI12_IC;
         fonts[sans_italic.0 as usize].italic_corrections = LMSSO10_IC;
+        for (id, family) in [
+            (serif_regular, MetricsFamily::Regular),
+            (serif_bold, MetricsFamily::Bold),
+            (serif_italic, MetricsFamily::Italic),
+            (serif_bolditalic, MetricsFamily::BoldItalic),
+            (serif12_regular, MetricsFamily::Regular),
+            (serif12_bold, MetricsFamily::Bold),
+            (serif12_italic, MetricsFamily::Italic),
+            (serif17_regular, MetricsFamily::Regular),
+            (sans_regular, MetricsFamily::Sans),
+            (sans_bold, MetricsFamily::SansBold),
+            (sans_italic, MetricsFamily::SansOblique),
+            (mono, MetricsFamily::Mono),
+            (caps, MetricsFamily::Caps),
+        ] {
+            fonts[id.0 as usize].metrics = family;
+        }
+        let mut tfms = HashMap::new();
+        macro_rules! load_tfms {
+            ($($name:literal),* $(,)?) => {
+                $(
+                    tfms.insert(
+                        $name,
+                        crate::tfm::Tfm::parse(include_bytes!(concat!(
+                            "../../../assets/fonts/tfm/",
+                            $name,
+                            ".tfm"
+                        )))
+                        .expect("bundled TFM must parse"),
+                    );
+                )*
+            };
+        }
+        load_tfms!(
+            "ec-lmr5",
+            "ec-lmr6",
+            "ec-lmr7",
+            "ec-lmr8",
+            "ec-lmr9",
+            "ec-lmr10",
+            "ec-lmr12",
+            "ec-lmr17",
+            "ec-lmbx5",
+            "ec-lmbx6",
+            "ec-lmbx7",
+            "ec-lmbx8",
+            "ec-lmbx9",
+            "ec-lmbx10",
+            "ec-lmbx12",
+            "ec-lmri7",
+            "ec-lmri8",
+            "ec-lmri9",
+            "ec-lmri10",
+            "ec-lmri12",
+            "ec-lmbxi10",
+            "ec-lmss8",
+            "ec-lmss9",
+            "ec-lmss10",
+            "ec-lmss12",
+            "ec-lmss17",
+            "ec-lmssbx10",
+            "ec-lmsso8",
+            "ec-lmsso9",
+            "ec-lmsso10",
+            "ec-lmsso12",
+            "ec-lmsso17",
+            "ec-lmtt8",
+            "ec-lmtt9",
+            "ec-lmtt10",
+            "ec-lmtt12",
+            "ec-lmtcsc10",
+        );
         let mut text = HashMap::new();
         use crate::text::Family;
         for (family, bold, italic, id) in [
@@ -851,6 +941,7 @@ impl FontBook {
             serif12_italic,
             serif17_regular,
             fallbacks,
+            tfms,
             used: RefCell::new(HashMap::new()),
             shape_cache: RefCell::new(HashMap::new()),
         }
@@ -959,6 +1050,142 @@ impl FontBook {
         entry.entry(gid).or_insert_with(|| text.to_string());
     }
 
+    /// TFM family for a text font at a given size, following the NFSS design
+    /// size ranges in Latin Modern's .fd files.
+    pub fn tfm_for(&self, family: MetricsFamily, size: f64) -> Option<&crate::tfm::Tfm> {
+        let key = match family {
+            MetricsFamily::None => return None,
+            MetricsFamily::Regular => match size {
+                s if s < 5.5 => "ec-lmr5",
+                s if s < 6.5 => "ec-lmr6",
+                s if s < 7.5 => "ec-lmr7",
+                s if s < 8.5 => "ec-lmr8",
+                s if s < 9.5 => "ec-lmr9",
+                s if s < 11.0 => "ec-lmr10",
+                s if s < 15.0 => "ec-lmr12",
+                _ => "ec-lmr17",
+            },
+            MetricsFamily::Bold => match size {
+                s if s < 5.5 => "ec-lmbx5",
+                s if s < 6.5 => "ec-lmbx6",
+                s if s < 7.5 => "ec-lmbx7",
+                s if s < 8.5 => "ec-lmbx8",
+                s if s < 9.5 => "ec-lmbx9",
+                s if s < 11.0 => "ec-lmbx10",
+                _ => "ec-lmbx12",
+            },
+            MetricsFamily::Italic => match size {
+                s if s < 7.5 => "ec-lmri7",
+                s if s < 8.5 => "ec-lmri8",
+                s if s < 9.5 => "ec-lmri9",
+                s if s < 11.0 => "ec-lmri10",
+                _ => "ec-lmri12",
+            },
+            MetricsFamily::BoldItalic => "ec-lmbxi10",
+            MetricsFamily::Sans => match size {
+                s if s < 8.5 => "ec-lmss8",
+                s if s < 9.5 => "ec-lmss9",
+                s if s < 11.0 => "ec-lmss10",
+                s if s < 15.5 => "ec-lmss12",
+                _ => "ec-lmss17",
+            },
+            MetricsFamily::SansBold => "ec-lmssbx10",
+            MetricsFamily::SansOblique => match size {
+                s if s < 8.5 => "ec-lmsso8",
+                s if s < 9.5 => "ec-lmsso9",
+                s if s < 11.0 => "ec-lmsso10",
+                s if s < 15.5 => "ec-lmsso12",
+                _ => "ec-lmsso17",
+            },
+            MetricsFamily::Mono => match size {
+                s if s < 8.5 => "ec-lmtt8",
+                s if s < 9.5 => "ec-lmtt9",
+                s if s < 11.0 => "ec-lmtt10",
+                _ => "ec-lmtt12",
+            },
+            MetricsFamily::Caps => "ec-lmcsc10",
+        };
+        self.tfms.get(key)
+    }
+
+    fn shape_tfm(
+        &self,
+        font: FontId,
+        size: f64,
+        tfm: &crate::tfm::Tfm,
+        text: &str,
+    ) -> Option<ShapedRun> {
+        if text.is_empty() {
+            return Some(ShapedRun {
+                width: 0.0,
+                height: 0.0,
+                depth: 0.0,
+                glyphs: Vec::new(),
+                font,
+                size,
+            });
+        }
+        let data = self.font(font);
+        let mut codes: Vec<(u8, String)> = Vec::with_capacity(text.len());
+        for ch in text.chars() {
+            let code = t1_code(ch)?;
+            if code != 32 && !tfm.has(code) {
+                return None;
+            }
+            codes.push((code, ch.to_string()));
+        }
+        // TeX's ligature program: repeatedly replace pairs, restarting at the
+        // ligature so that f+f+i can become ffi.
+        let mut steps = 0usize;
+        let mut i = 0usize;
+        while i + 1 < codes.len() && steps < 10_000 {
+            steps += 1;
+            if let Some(lig) = tfm.ligature(codes[i].0, codes[i + 1].0) {
+                let source = format!("{}{}", codes[i].1, codes[i + 1].1);
+                codes[i] = (lig, source);
+                codes.remove(i + 1);
+            } else {
+                i += 1;
+            }
+        }
+        let mut glyphs = Vec::with_capacity(codes.len());
+        let mut width = 0.0f64;
+        let mut height = 0.0f64;
+        let mut depth = 0.0f64;
+        for (index, (code, source)) in codes.iter().enumerate() {
+            let ch = t1_char(*code)?;
+            let gid = data.glyph_index(ch)?;
+            let mut advance = if *code == 32 {
+                tfm.space as f64 * size
+            } else {
+                tfm.width(*code) as f64 * size
+            };
+            if let Some((next, _)) = codes.get(index + 1) {
+                advance += tfm.kern(*code, *next) as f64 * size;
+            }
+            // TeX takes line height/depth from the TFM, not from the ink.
+            height = height.max(tfm.height(*code) as f64 * size);
+            depth = depth.max(tfm.depth(*code) as f64 * size);
+            width += advance;
+            self.record_unicode(font, gid, source);
+            glyphs.push(ShapedGlyph {
+                gid,
+                advance,
+                x_offset: 0.0,
+                y_offset: 0.0,
+                cluster: index as u32,
+            });
+        }
+        Some(ShapedRun {
+            width,
+            height,
+            depth,
+            glyphs,
+            font,
+            size,
+        })
+    }
+
     /// Shape a text run with rustybuzz, memoising words and fragments.  Reused
     /// runs are extremely common in prose (and in incremental edits).
     pub fn shape(&self, font: FontId, size: f64, text: &str) -> Rc<ShapedRun> {
@@ -980,6 +1207,11 @@ impl FontBook {
 
     fn shape_uncached(&self, font: FontId, size: f64, text: &str) -> ShapedRun {
         let data = self.font(font);
+        if let Some(tfm) = self.tfm_for(data.metrics, size) {
+            if let Some(run) = self.shape_tfm(font, size, tfm, text) {
+                return run;
+            }
+        }
         let mut buffer = rustybuzz::UnicodeBuffer::new();
         buffer.push_str(text);
         buffer.set_direction(rustybuzz::Direction::LeftToRight);
@@ -1053,4 +1285,58 @@ impl ShapedRun {
     pub fn is_empty(&self) -> bool {
         self.glyphs.is_empty() || self.width <= 0.0
     }
+}
+
+/// Map a T1 (Cork) encoding slot to the Unicode character rendered by the
+/// Latin Modern OpenType fonts.  Slots 0..15 are combining accents and are not
+/// reached by text shaping.
+pub fn t1_char(code: u8) -> Option<char> {
+    Some(match code {
+        16 => '\u{201c}',
+        17 => '\u{201d}',
+        18 => '\u{201e}',
+        19 => '\u{00ab}',
+        20 => '\u{00bb}',
+        21 => '\u{2013}',
+        22 => '\u{2014}',
+        25 => '\u{0131}',
+        26 => '\u{0237}',
+        27 => '\u{fb00}',
+        28 => '\u{fb01}',
+        29 => '\u{fb02}',
+        30 => '\u{fb03}',
+        31 => '\u{fb04}',
+        32 => ' ',
+        39 => '\u{2019}',
+        96 => '\u{2018}',
+        33..=126 => char::from_u32(code as u32)?,
+        _ => return None,
+    })
+}
+
+/// Reverse of [`t1_char`] for characters that can appear in source text.
+pub fn t1_code(ch: char) -> Option<u8> {
+    Some(match ch {
+        ' ' => 32,
+        '\u{2018}' => 96,
+        '\u{2019}' => 39,
+        '\u{201c}' => 16,
+        '\u{201d}' => 17,
+        '\u{201e}' => 18,
+        '\u{00ab}' => 19,
+        '\u{00bb}' => 20,
+        '\u{2013}' => 21,
+        '\u{2014}' => 22,
+        '\u{0131}' => 25,
+        '\u{0237}' => 26,
+        '\u{fb00}' => 27,
+        '\u{fb01}' => 28,
+        '\u{fb02}' => 29,
+        '\u{fb03}' => 30,
+        '\u{fb04}' => 31,
+        '\u{0027}' => 39,
+        '\u{0060}' => 96,
+        c if (33..=126).contains(&(c as u32)) => c as u8,
+        _ => return None,
+    })
 }

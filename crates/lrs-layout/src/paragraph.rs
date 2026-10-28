@@ -19,6 +19,8 @@ pub struct ParagraphConfig {
     pub tolerance: f64,
     /// Virtual extra stretch used for badness (TeX's \emergencystretch).
     pub emergency_stretch: Pt,
+    /// \frenchspacing disables extra space after sentence punctuation.
+    pub frenchspacing: bool,
 }
 
 impl Default for ParagraphConfig {
@@ -33,6 +35,7 @@ impl Default for ParagraphConfig {
             lineskiplimit: 0.0,
             tolerance: 200.0,
             emergency_stretch: 0.0,
+            frenchspacing: false,
         }
     }
 }
@@ -132,16 +135,21 @@ impl<'a> ParagraphLayouter<'a> {
     fn build_nodes(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> Vec<Node> {
         let mut nodes = Vec::new();
         let mut word = WordBuilder::default();
+        let mut space_factor: u32 = 1000;
         for inline in inlines {
             match inline {
                 Inline::Text { text, style } => {
                     for c in text.chars() {
                         if c == ' ' {
                             self.flush_word(&mut word, &mut nodes, cfg);
-                            let space = self.space_glue(*style);
+                            let space = self.space_glue(*style, space_factor, cfg.frenchspacing);
                             nodes.push(space);
+                            space_factor = 1000;
                         } else {
                             word.push_char(c, *style);
+                            if let Some(next) = sfcode(c, cfg.frenchspacing) {
+                                space_factor = next;
+                            }
                         }
                     }
                 }
@@ -374,7 +382,11 @@ impl<'a> ParagraphLayouter<'a> {
                                         }));
                                     }
                                     if pieces.peek().is_some() {
-                                        nodes.push(self.space_glue(*style));
+                                        nodes.push(self.space_glue(
+                                            *style,
+                                            1000,
+                                            cfg.frenchspacing,
+                                        ));
                                     }
                                 }
                             }
@@ -712,7 +724,7 @@ impl<'a> ParagraphLayouter<'a> {
         hb
     }
 
-    fn space_glue(&self, style: TextStyle) -> Node {
+    fn space_glue(&self, style: TextStyle, space_factor: u32, frenchspacing: bool) -> Node {
         let size = style.size_pt();
         let family = Family::from(style.family);
         let font = self.fonts.text_font_sized(
@@ -723,16 +735,35 @@ impl<'a> ParagraphLayouter<'a> {
             },
             size,
         );
+        if let Some(tfm) = self.fonts.tfm_for(self.fonts.font(font).metrics, size) {
+            let scale = space_factor as f64 / 1000.0;
+            let mut width = tfm.space as f64 * size;
+            if space_factor >= 2000 && !frenchspacing {
+                width += tfm.extra_space as f64 * size;
+            }
+            return Node::Glue {
+                width,
+                stretch: tfm.stretch as f64 * size * scale,
+                // TeX's app_space divides the shrink by the space factor.
+                shrink: tfm.shrink as f64 * size / scale.max(0.001),
+            };
+        }
         let space = self
             .fonts
             .font(font)
             .glyph_index(' ')
             .map(|g| self.fonts.font(font).metrics(g, size).advance)
             .unwrap_or(size * 0.333);
+        let scale = space_factor as f64 / 1000.0;
+        let extra = if space_factor >= 2000 && !frenchspacing {
+            space * 0.3333
+        } else {
+            0.0
+        };
         Node::Glue {
-            width: space,
-            stretch: space * 0.5,
-            shrink: space / 3.0,
+            width: space + extra,
+            stretch: space * 0.5 * scale,
+            shrink: space / 3.0 / scale.max(0.001),
         }
     }
 
@@ -1237,14 +1268,14 @@ impl<'a> ParagraphLayouter<'a> {
                         demerits -= penalty_value.powi(2);
                     }
                     if flagged && state.flagged {
-                        // \doublehyphendemerits; slightly above TeX's
-                        // nominal 10000 because our badness scale is an
-                        // approximation.  Calibrated so the reference
-                        // narrow-paragraph fixture picks TeX's breakpoints.
-                        demerits += 15000.0;
+                        demerits += 10000.0;
                     }
                     if state.fitness.abs_diff(fitness) > 1 {
-                        demerits += 15000.0;
+                        demerits += 10000.0;
+                    }
+                    if at_end && state.flagged {
+                        // \finalhyphendemerits
+                        demerits += 5000.0;
                     }
                     candidates.push(Active {
                         pos: bp + 1,
@@ -1600,6 +1631,44 @@ impl WordBuilder {
     fn last_char(&self) -> Option<char> {
         self.text.chars().last()
     }
+}
+
+/// TeX's default character space factors (LaTeX's \nonfrenchspacing).
+fn sfcode(c: char, frenchspacing: bool) -> Option<u32> {
+    Some(match c {
+        'A'..='Z' => 999,
+        'a'..='z' | '0'..='9' => 1000,
+        ')' | '\'' | ']' => return None,
+        '.' | '!' | '?' => {
+            if frenchspacing {
+                1000
+            } else {
+                3000
+            }
+        }
+        ':' => {
+            if frenchspacing {
+                1000
+            } else {
+                2000
+            }
+        }
+        ';' => {
+            if frenchspacing {
+                1000
+            } else {
+                1500
+            }
+        }
+        ',' => {
+            if frenchspacing {
+                1000
+            } else {
+                1250
+            }
+        }
+        _ => 1000,
+    })
 }
 
 fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {

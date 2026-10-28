@@ -10,6 +10,7 @@ pub mod layout;
 pub mod mathlayout;
 pub mod paragraph;
 pub mod text;
+pub mod tfm;
 
 pub use display::{HB, Item};
 pub use font::{FontBook, FontId};

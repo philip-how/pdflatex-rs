@@ -109,6 +109,7 @@ impl Engine {
                 class.0, class.1, layout_cfg.page_width, layout_cfg.page_height
             );
         }
+        layout_cfg.frenchspacing = strip_comments(&expanded_source).contains("\\frenchspacing");
         apply_geometry(&mut layout_cfg, &expanded_source);
         if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
             eprintln!(
@@ -771,6 +772,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_leading: None,
         paragraph_leading: None,
         paragraph_tolerance: 200.0,
+        frenchspacing: false,
         emergency_stretch: 0.0,
         title_bold: false,
         author_bold: false,

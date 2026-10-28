@@ -44,6 +44,8 @@ pub struct LayoutConfig {
     pub abstract_leading: Option<Pt>,
     pub paragraph_leading: Option<Pt>,
     pub paragraph_tolerance: f64,
+    /// True when the document calls \frenchspacing.
+    pub frenchspacing: bool,
     pub emergency_stretch: Pt,
     pub title_bold: bool,
     pub author_bold: bool,
@@ -116,6 +118,7 @@ impl Default for LayoutConfig {
             abstract_leading: None,
             paragraph_leading: None,
             paragraph_tolerance: 200.0,
+            frenchspacing: false,
             emergency_stretch: 0.0,
             title_bold: false,
             author_bold: false,
@@ -1501,6 +1504,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             lineskip: self.cfg.lineskip,
             lineskiplimit: self.cfg.lineskiplimit,
             tolerance: self.cfg.paragraph_tolerance,
+            frenchspacing: self.cfg.frenchspacing,
             emergency_stretch: self.cfg.emergency_stretch,
         }
     }
