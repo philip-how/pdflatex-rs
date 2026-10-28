@@ -90,15 +90,15 @@ Remaining non-text cases:
 
 | Case | changed pixels | main gaps |
 |---|---:|---|
-| bibliography | 483 | 1/1000-em TJ boundaries after period spaces; a handful of OT1 kern corrections |
+| bibliography | 127 | one 1/1000-em TJ boundary on the second item and a 0.001bp continuation baseline |
 | math | 18,335 | embedded `Latin-Modern-Math` Type0 instead of LMMathItalic/Symbols/Extension Type1; AMS spacing/fractions/radicals |
 | layout | 43,463 + 2,068 | title/table/footnote vertical geometry, twocolumn column width, picture rendering |
 | graphics | 12,940 | missing inline `picture` paths, hyperlink line breaking, color-box spacing |
 
-Bibliography is now within ~500 changed pixels and all line breaks; the
-remaining glyph-position differences are 0.01pt TJ rounding on sentence
-spaces.  Math needs the Type1 math families and TeX math parameters before
-its positions can be closed.
+Bibliography is now within ~130 changed pixels and all line breaks; the
+remaining differences are one 1/1000-em TJ boundary and a 0.001bp baseline
+on the continuation line.  Math needs the Type1 math families and TeX math
+parameters before its positions can be closed.
 
 ## Latest engine work
 
