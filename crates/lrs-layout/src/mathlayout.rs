@@ -1094,8 +1094,6 @@ impl<'a> MathLayouter<'a> {
     }
 }
 
-}
-
 fn class_of(node: &MathNode) -> AtomClass {
     match node {
         MathNode::Symbol(s) => s.class,
