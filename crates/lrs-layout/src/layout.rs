@@ -2366,6 +2366,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             };
             let span_only: f64 = spans.iter().map(|b| b.height + b.depth).sum();
             let wide_budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
+            if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
+                eprintln!(
+                    "page {page_no} wide candidates {} budget {wide_budget:.1} heights {:?}",
+                    wide_candidates.len(),
+                    wide_candidates
+                        .iter()
+                        .map(|b| (b.height + b.depth).round())
+                        .collect::<Vec<_>>()
+                );
+            }
             let (mut wide_top, mut deferred_wide) = self.pack_items(
                 wide_candidates,
                 wide_budget,
@@ -2429,13 +2439,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
                 let mut column_floats: Vec<FloatBox> = Vec::new();
                 let mut initial_height = if col_idx == 0 { float_height } else { 0.0 };
-                if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
-                    eprintln!(
-                        "col {col_idx} start pos {pos} next_floats {} page_floats {}",
-                        next_floats.len(),
-                        page_floats.len()
-                    );
-                }
                 if col_idx > 0 && !next_floats.is_empty() {
                     // Top floats deferred from an earlier column may move to
                     // the top of this column, matching TeX's column floats.
@@ -2443,7 +2446,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     for f in next_floats.drain(..) {
                         let fh = f.vbox.height + f.vbox.depth + 8.7;
                         let room = self.cfg.text_height - span_height;
-                        if f.placement != 'H' && initial_height + fh <= room * 0.75 {
+                        if f.placement != 'H' && initial_height + fh <= room * 0.7 {
                             column_floats.push(f);
                             initial_height += fh;
                         } else {
@@ -2514,8 +2517,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let at_column_top = i == pos;
                             let room = self.cfg.text_height - span_height + 0.01;
                             if col_idx == 0 {
-                                let placeable = f.placement != 'H'
-                                    && height + fh + footer_height(footnote_height) <= room;
+                                // A float may only rise to the top of the
+                                // column it starts in; anything declared after
+                                // text moves to the next column or page, as
+                                // TeX's output routine does.
+                                let placeable = at_column_top
+                                    && f.placement != 'H'
+                                    && height + fh + footer_height(footnote_height) <= room
+                                    && height + fh <= room * 0.7;
                                 if placeable {
                                     page_floats.push(f.clone());
                                     height += fh;
