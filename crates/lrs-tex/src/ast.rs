@@ -271,6 +271,8 @@ pub struct DisplayMath {
 pub struct ListBlock {
     pub kind: ListKind,
     pub items: Vec<ListItem>,
+    /// enumitem's `leftmargin=...` override, if present.
+    pub left_margin: Option<Length>,
     pub line: u32,
 }
 

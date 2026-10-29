@@ -2550,7 +2550,11 @@ fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
                 .find(|c: char| c == '\n' || c == '%' || c == '}' || c == '\\' || c == ';')
                 .unwrap_or(r.len());
             let candidate = r[..end].trim();
-            if let Some(v) = parse_assignment_dim(candidate) {
+            // Dimensions may be written in em/ex, which depend on the
+            // current font size (BERT's class sets \parindent 1em).
+            if let Some(v) = parse_dimension_prefix(candidate, cfg.base_size)
+                .or_else(|| parse_assignment_dim(candidate))
+            {
                 match key {
                     "\\textwidth" => cfg.text_width = v,
                     "\\textheight" => cfg.text_height = v,

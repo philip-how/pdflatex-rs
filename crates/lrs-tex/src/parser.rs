@@ -1055,13 +1055,19 @@ impl Parser {
                 blocks.extend(inner);
             }
             "itemize" | "enumerate" | "description" => {
-                let _ = self.ex.read_optional_group();
+                let options = self.ex.read_optional_group().unwrap_or_default();
+                let option_text = tokens_to_string(&options);
+                let left_margin = option_text.split(',').find_map(|part| {
+                    let part = part.trim();
+                    let value = part.strip_prefix("leftmargin=")?;
+                    Some(parse_length_string(value.trim()))
+                });
                 let kind = match name.as_str() {
                     "itemize" => ListKind::Itemize,
                     "enumerate" => ListKind::Enumerate,
                     _ => ListKind::Description,
                 };
-                blocks.push(self.parse_list(kind, &name, line));
+                blocks.push(self.parse_list(kind, &name, line, left_margin));
             }
             "center" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
@@ -2693,7 +2699,13 @@ impl Parser {
     // Lists
     // ------------------------------------------------------------------
 
-    fn parse_list(&mut self, kind: ListKind, env: &str, line: u32) -> Block {
+    fn parse_list(
+        &mut self,
+        kind: ListKind,
+        env: &str,
+        line: u32,
+        left_margin: Option<Length>,
+    ) -> Block {
         self.list_depth += 1;
         let mut items: Vec<ListItem> = Vec::new();
         let mut current: Vec<Block> = Vec::new();
@@ -2755,7 +2767,12 @@ impl Parser {
             }
         }
         self.list_depth -= 1;
-        Block::List(ListBlock { kind, items, line })
+        Block::List(ListBlock {
+            kind,
+            items,
+            left_margin,
+            line,
+        })
     }
 
     fn default_list_label(&mut self, kind: ListKind) -> Option<Vec<Inline>> {

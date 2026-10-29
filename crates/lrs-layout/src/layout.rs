@@ -2652,7 +2652,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         } else {
             (5 * em_sp) / 2
         };
-        let leftmargin = leftmargin_sp as f64 / 65536.0;
+        let leftmargin = list
+            .left_margin
+            .as_ref()
+            .map(|l| {
+                crate::paragraph::resolve_length(
+                    l,
+                    self.cfg.base_size,
+                    width,
+                    self.cfg.text_width,
+                    self.cfg.text_height,
+                )
+            })
+            .unwrap_or(leftmargin_sp as f64 / 65536.0);
         let labelsep = self.cfg.base_size * 0.5;
         let mut first = true;
         let item_count = list.items.len();
