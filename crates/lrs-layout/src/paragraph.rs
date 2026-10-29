@@ -1891,7 +1891,16 @@ impl<'a> ParagraphLayouter<'a> {
                 e.1 = li;
             }
         }
-        for (url, (first, last)) in seen {
+        // HashMap iteration order is randomized per process; sort by the
+        // link's first appearance (line, then left edge) so clean rebuilds
+        // produce identical annotation order.
+        let mut order: Vec<(String, (usize, usize))> = seen.into_iter().collect();
+        order.sort_by(|a, b| {
+            let la = occurrences[a.1 .0].get(&a.0).map(|o| o.0).unwrap_or(0.0);
+            let lb = occurrences[b.1 .0].get(&b.0).map(|o| o.0).unwrap_or(0.0);
+            (a.1 .0, la.to_bits(), &a.0).cmp(&(b.1 .0, lb.to_bits(), &b.0))
+        });
+        for (url, (first, last)) in order {
             for li in first..=last {
                 let Some(line) = lines.get_mut(li) else {
                     continue;
