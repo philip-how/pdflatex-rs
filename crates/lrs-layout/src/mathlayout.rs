@@ -604,7 +604,7 @@ impl<'a> MathLayouter<'a> {
     fn not_equal_atom(&mut self, class: AtomClass) -> Atom {
         // LaTeX's \ne is \not=: an equals sign with a zero-width slash
         // overlaid at the same origin (lmsy negationslash has width 0).
-        let text = self.fonts.text_font_sized(
+        let text = self.fonts.math_text_font_sized(
             TextKey {
                 family: Family::Serif,
                 bold: false,
@@ -1271,7 +1271,7 @@ impl<'a> MathLayouter<'a> {
 
     fn delimiter_spec(&self, delim: &Delimiter) -> Option<((FontId, u8), (FontId, u8))> {
         let ch = lrs_tex::symbols::math_delimiter_char(delim)?;
-        let text = self.fonts.text_font_sized(
+        let text = self.fonts.math_text_font_sized(
             TextKey {
                 family: Family::Serif,
                 bold: false,
@@ -1476,7 +1476,7 @@ impl<'a> MathLayouter<'a> {
             }
         }
 
-        let text = self.fonts.text_font_sized(
+        let text = self.fonts.math_text_font_sized(
             TextKey {
                 family: Family::Serif,
                 bold: false,
@@ -1877,7 +1877,7 @@ impl<'a> MathLayouter<'a> {
     }
 
     fn text_hb(&mut self, text: &str, size: Pt) -> HB {
-        let font = self.fonts.text_font_sized(
+        let font = self.fonts.math_text_font_sized(
             TextKey {
                 family: Family::Serif,
                 bold: false,

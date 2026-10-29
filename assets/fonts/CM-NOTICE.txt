@@ -1,0 +1,4 @@
+Computer Modern Type 1 fonts and TFMs are the AMS/TeX public-domain
+distribution (Knuth's Computer Modern, converted by the AMS).  They are
+included here so documents that do not request Latin Modern can use the
+same metrics and outlines as pdfLaTeX.

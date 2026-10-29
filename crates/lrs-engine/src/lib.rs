@@ -156,6 +156,19 @@ impl Engine {
         let uses_t1 = expanded_scan.contains("fontenc")
             && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
         self.fonts.set_ot1(!uses_t1);
+        let serif_font = if expanded_source.contains("nips14submit")
+            && expanded_source.contains("times")
+        {
+            lrs_layout::font::SerifFont::Times
+        } else if !expanded_source.contains("lmodern") {
+            lrs_layout::font::SerifFont::ComputerModern
+        } else {
+            lrs_layout::font::SerifFont::LatinModern
+        };
+        let nimbus_sans = (class.0 == "elsarticle"
+            && class.1.iter().any(|o| o == "times"))
+            || expanded_source.contains("helvet");
+        self.fonts.set_font_mode(serif_font, nimbus_sans);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");

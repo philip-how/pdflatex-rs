@@ -707,7 +707,7 @@ impl<'a> ParagraphLayouter<'a> {
         );
         let _ = base;
         self.fonts
-            .tfm_for(self.fonts.font(font).metrics, size)
+            .tfm_for_font(font, size)
             .map(|tfm| {
                 let size_sp = (size * 65536.0).round() as i64;
                 if let Some(lig) = tfm.ligature(ca, cb) {
@@ -1034,7 +1034,7 @@ impl<'a> ParagraphLayouter<'a> {
             },
             size,
         );
-        if let Some(tfm) = self.fonts.tfm_for(self.fonts.font(font).metrics, size) {
+        if let Some(tfm) = self.fonts.tfm_for_font(font, size) {
             // TeX's app_space: scale the fontdimens with store_scaled, then
             // multiply stretch/shrink by xn_over_d's truncating arithmetic.
             let size_sp = (size * 65536.0).round() as i64;

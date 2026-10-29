@@ -499,6 +499,13 @@ pub struct Type1Source {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SerifFont {
+    LatinModern,
+    Times,
+    ComputerModern,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MetricsFamily {
     None,
     Regular,
@@ -887,9 +894,20 @@ pub struct FontBook {
     serif17_regular: FontId,
     fallbacks: HashMap<FontId, FontId>,
     sized: HashMap<(crate::text::Family, bool, bool, u16), FontId>,
+    times_serif: HashMap<(bool, bool), FontId>,
+    times_sans: HashMap<(bool, bool), FontId>,
+    cm_sized: HashMap<(crate::text::Family, bool, bool, u16), FontId>,
+    serif_font: SerifFont,
+    nimbus_sans: bool,
     math_italic: HashMap<u16, FontId>,
     math_symbols: HashMap<u16, FontId>,
     math_extension: Option<FontId>,
+    cm_math_italic: HashMap<u16, FontId>,
+    cm_math_symbols: HashMap<u16, FontId>,
+    cm_math_extension: Option<FontId>,
+    cm_caps: Option<FontId>,
+    times_mono: FontId,
+    cm_mono: FontId,
     math_bb: Option<FontId>,
     line10: FontId,
     lcircle10: FontId,
@@ -948,20 +966,22 @@ const DEJAVU_MONO: &[u8] = include_bytes!("../../../assets/fonts/DejaVuSansMono.
 impl FontBook {
     pub fn load_builtin() -> Self {
         let mut fonts = Vec::new();
-        let mut push = |name: &str, bytes: &'static [u8]| -> FontId {
-            let data = FontData::load(name, bytes)
-                .unwrap_or_else(|| panic!("bundled font {name} failed to parse"));
-            let id = FontId(fonts.len() as u16);
-            fonts.push(data);
-            id
-        };
+        macro_rules! push {
+            ($name:expr, $bytes:expr) => {{
+                let data = FontData::load($name, $bytes)
+                    .unwrap_or_else(|| panic!("bundled font {} failed to parse", $name));
+                let id = FontId(fonts.len() as u16);
+                fonts.push(data);
+                id
+            }};
+        }
         use crate::text::Family;
         let mut sized: HashMap<(Family, bool, bool, u16), FontId> = HashMap::new();
         macro_rules! add_sized {
             ($family:expr, $bold:expr, $italic:expr, $design:literal, $name:literal, $file:literal) => {{
-                let id = push(
+                let id = push!(
                     $name,
-                    include_bytes!(concat!("../../../assets/fonts/", $file)),
+                    include_bytes!(concat!("../../../assets/fonts/", $file))
                 );
                 sized.insert(($family, $bold, $italic, $design), id);
                 id
@@ -1255,13 +1275,79 @@ impl FontBook {
             "LM Mono 12",
             "lmmono12-regular.ttf"
         );
-        let caps = push("LM Roman Caps 10", CAPS_REGULAR);
-        let math = push("Latin Modern Math", MATH);
-        let dv_serif = push("DejaVu Serif", DEJAVU_SERIF);
-        let dv_serif_bold = push("DejaVu Serif Bold", DEJAVU_SERIF_BOLD);
-        let dv_sans = push("DejaVu Sans", DEJAVU_SANS);
-        let dv_sans_bold = push("DejaVu Sans Bold", DEJAVU_SANS_BOLD);
-        let dv_mono = push("DejaVu Sans Mono", DEJAVU_MONO);
+        let caps = push!("LM Roman Caps 10", CAPS_REGULAR);
+        let math = push!("Latin Modern Math", MATH);
+        let mut times_serif: HashMap<(bool, bool), FontId> = HashMap::new();
+        let mut times_sans: HashMap<(bool, bool), FontId> = HashMap::new();
+        let mut cm_sized: HashMap<(crate::text::Family, bool, bool, u16), FontId> = HashMap::new();
+        macro_rules! add_alt {
+            ($map:expr, $key:expr, $family:expr, $bold:expr, $italic:expr, $design:expr,
+             $name:literal, $ttf:expr, $tfm:literal, $pfb:literal, $afm:literal, $metrics:expr) => {{
+                let id = push!($name, $ttf);
+                fonts[id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+                fonts[id.0 as usize].tfm_name = Some($tfm);
+                fonts[id.0 as usize].metrics = $metrics;
+                $map.insert($key, id);
+                let _ = ($family, $bold, $italic, $design);
+            }};
+        }
+        // Times / Nimbus Roman.
+        add_alt!(times_serif, (false, false), Family::Serif, false, false, 10,
+            "Times Roman", SERIF_REGULAR, "ptmr8t", "utmr8a.pfb", "utmr8a.afm", MetricsFamily::Regular);
+        add_alt!(times_serif, (true, false), Family::Serif, true, false, 10,
+            "Times Bold", SERIF_BOLD, "ptmb8t", "utmb8a.pfb", "utmb8a.afm", MetricsFamily::Bold);
+        add_alt!(times_serif, (false, true), Family::Serif, false, true, 10,
+            "Times Italic", SERIF_REGULAR, "ptmri8t", "utmri8a.pfb", "utmri8a.afm", MetricsFamily::Italic);
+        add_alt!(times_serif, (true, true), Family::Serif, true, true, 10,
+            "Times Bold Italic", SERIF_BOLD, "ptmbi8t", "utmbi8a.pfb", "utmbi8a.afm", MetricsFamily::BoldItalic);
+        // Nimbus Sans.
+        add_alt!(times_sans, (false, false), Family::Sans, false, false, 10,
+            "Nimbus Sans", SANS_REGULAR, "phvr8t", "uhvr8a.pfb", "uhvr8a.afm", MetricsFamily::Sans);
+        add_alt!(times_sans, (true, false), Family::Sans, true, false, 10,
+            "Nimbus Sans Bold", SANS_BOLD, "phvb8t", "uhvb8a.pfb", "uhvb8a.afm", MetricsFamily::SansBold);
+        add_alt!(times_sans, (false, true), Family::Sans, false, true, 10,
+            "Nimbus Sans Oblique", SANS_REGULAR, "phvro8t", "uhvro8a.pfb", "uhvro8a.afm", MetricsFamily::SansOblique);
+        add_alt!(times_sans, (true, true), Family::Sans, true, true, 10,
+            "Nimbus Sans Bold Oblique", SANS_BOLD, "phvbo8t", "uhvbo8a.pfb", "uhvbo8a.afm", MetricsFamily::SansBold);
+        let times_mono = push!("Nimbus Mono", MONO_REGULAR);
+        fonts[times_mono.0 as usize].type1 = Some(Type1Source {
+            pfb: include_bytes!("../../../assets/fonts/type1/ucrr8a.pfb"),
+            afm: include_bytes!("../../../assets/fonts/afm/ucrr8a.afm"),
+        });
+        fonts[times_mono.0 as usize].tfm_name = Some("pcrr8t");
+        // Computer Modern.
+        macro_rules! cm_face {
+            ($bold:expr, $italic:expr, $design:literal, $name:literal, $tfm:literal, $pfb:literal, $afm:literal, $metrics:expr) => {
+                add_alt!(cm_sized, (Family::Serif, $bold, $italic, $design), Family::Serif, $bold, $italic, $design,
+                    $name, SERIF_REGULAR, $tfm, $pfb, $afm, $metrics);
+            };
+        }
+        cm_face!(false, false, 5, "CM Roman 5", "cmr5", "cmr5.pfb", "cmr5.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 6, "CM Roman 6", "cmr6", "cmr6.pfb", "cmr6.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 7, "CM Roman 7", "cmr7", "cmr7.pfb", "cmr7.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 8, "CM Roman 8", "cmr8", "cmr8.pfb", "cmr8.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 9, "CM Roman 9", "cmr9", "cmr9.pfb", "cmr9.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 10, "CM Roman 10", "cmr10", "cmr10.pfb", "cmr10.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 12, "CM Roman 12", "cmr12", "cmr12.pfb", "cmr12.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 17, "CM Roman 17", "cmr17", "cmr17.pfb", "cmr17.afm", MetricsFamily::Regular);
+        cm_face!(true, false, 7, "CM Bold 7", "cmbx7", "cmbx7.pfb", "cmbx7.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 8, "CM Bold 8", "cmbx8", "cmbx8.pfb", "cmbx8.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 9, "CM Bold 9", "cmbx9", "cmbx9.pfb", "cmbx9.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 10, "CM Bold 10", "cmbx10", "cmbx10.pfb", "cmbx10.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 12, "CM Bold 12", "cmbx12", "cmbx12.pfb", "cmbx12.afm", MetricsFamily::Bold);
+        cm_face!(false, true, 7, "CM Italic 7", "cmti7", "cmti7.pfb", "cmti7.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 8, "CM Italic 8", "cmti8", "cmti8.pfb", "cmti8.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 9, "CM Italic 9", "cmti9", "cmti9.pfb", "cmti9.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 10, "CM Italic 10", "cmti10", "cmti10.pfb", "cmti10.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 12, "CM Italic 12", "cmti12", "cmti12.pfb", "cmti12.afm", MetricsFamily::Italic);
+        let dv_serif = push!("DejaVu Serif", DEJAVU_SERIF);
+        let dv_serif_bold = push!("DejaVu Serif Bold", DEJAVU_SERIF_BOLD);
+        let dv_sans = push!("DejaVu Sans", DEJAVU_SANS);
+        let dv_sans_bold = push!("DejaVu Sans Bold", DEJAVU_SANS_BOLD);
+        let dv_mono = push!("DejaVu Sans Mono", DEJAVU_MONO);
         for ((family, bold, italic, _), id) in sized.iter() {
             let metrics = match (family, bold, italic) {
                 (Family::Serif, false, false) => MetricsFamily::Regular,
@@ -1414,6 +1500,49 @@ impl FontBook {
             "rm-lmtt10",
             "rm-lmtt12",
             "rm-lmcsc10",
+            "ptmr8t",
+            "ptmb8t",
+            "ptmri8t",
+            "ptmbi8t",
+            "phvr8t",
+            "phvb8t",
+            "phvro8t",
+            "phvbo8t",
+            "cmr5",
+            "cmr6",
+            "cmr7",
+            "cmr8",
+            "cmr9",
+            "cmr10",
+            "cmr12",
+            "cmr17",
+            "cmbx7",
+            "cmbx8",
+            "cmbx9",
+            "cmbx10",
+            "cmbx12",
+            "cmti7",
+            "cmti8",
+            "cmti9",
+            "cmti10",
+            "cmti12",
+            "cmmi5",
+            "cmmi6",
+            "cmmi7",
+            "cmmi8",
+            "cmmi9",
+            "cmmi10",
+            "cmmi12",
+            "cmsy5",
+            "cmsy6",
+            "cmsy7",
+            "cmsy8",
+            "cmsy9",
+            "cmsy10",
+            "cmex10",
+            "cmcsc10",
+            "cmtt10",
+            "pcrr8t",
         );
         for ((family, bold, italic, design), id) in sized.iter() {
             let base = match (*family, *bold, *italic, *design) {
@@ -1746,6 +1875,70 @@ impl FontBook {
         add_math_single!(line10, "line10.pfb", "line10.afm", "line10");
         let mut lcircle10 = None;
         add_math_single!(lcircle10, "lcircle10.pfb", "lcircle10.afm", "lcircle10");
+        macro_rules! add_cm_math_face {
+            ($map:expr, $design:literal, $pfb:literal, $afm:literal, $tfm:literal, $enc:expr) => {{
+                let data = FontData::load("CM Math", MATH).expect("bundled math font must parse");
+                let id = FontId(fonts.len() as u16);
+                fonts.push(data);
+                fonts[id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+                fonts[id.0 as usize].tfm_name = Some($tfm);
+                let (names, reverse) = tex_encoding_maps($enc);
+                fonts[id.0 as usize].glyph_names = names;
+                fonts[id.0 as usize].name_to_code = reverse;
+                $map.insert($design, id);
+            }};
+        }
+        let mut cm_math_italic: HashMap<u16, FontId> = HashMap::new();
+        add_cm_math_face!(cm_math_italic, 5, "cmmi5.pfb", "cmmi5.afm", "cmmi5", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 6, "cmmi6.pfb", "cmmi6.afm", "cmmi6", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 7, "cmmi7.pfb", "cmmi7.afm", "cmmi7", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 8, "cmmi8.pfb", "cmmi8.afm", "cmmi8", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 9, "cmmi9.pfb", "cmmi9.afm", "cmmi9", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 10, "cmmi10.pfb", "cmmi10.afm", "cmmi10", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 12, "cmmi12.pfb", "cmmi12.afm", "cmmi12", &crate::math_enc::MATHIT);
+        let mut cm_math_symbols: HashMap<u16, FontId> = HashMap::new();
+        add_cm_math_face!(cm_math_symbols, 5, "cmsy5.pfb", "cmsy5.afm", "cmsy5", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 6, "cmsy6.pfb", "cmsy6.afm", "cmsy6", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 7, "cmsy7.pfb", "cmsy7.afm", "cmsy7", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 8, "cmsy8.pfb", "cmsy8.afm", "cmsy8", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 9, "cmsy9.pfb", "cmsy9.afm", "cmsy9", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 10, "cmsy10.pfb", "cmsy10.afm", "cmsy10", &crate::math_enc::MATHSY);
+        let mut cm_math_extension = None;
+        {
+            let data = FontData::load("CM Math", MATH).expect("bundled math font must parse");
+            let id = FontId(fonts.len() as u16);
+            fonts.push(data);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/cmex10.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/cmex10.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("cmex10");
+            let (names, reverse) = tex_encoding_maps(&crate::math_enc::MATHEX);
+            fonts[id.0 as usize].glyph_names = names;
+            fonts[id.0 as usize].name_to_code = reverse;
+            cm_math_extension = Some(id);
+        }
+        let cm_caps = {
+            let id = push!("CM Caps 10", SERIF_REGULAR);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/cmcsc10.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/cmcsc10.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("cmcsc10");
+            Some(id)
+        };
+        let cm_mono = {
+            let id = push!("CM Typewriter 10", MONO_REGULAR);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/cmtt10.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/cmtt10.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("cmtt10");
+            id
+        };
         let mut text = HashMap::new();
         for (family, bold, italic, id) in [
             (Family::Serif, false, false, serif_regular),
@@ -1783,6 +1976,20 @@ impl FontBook {
         }
         fallbacks.insert(caps, dv_serif);
         fallbacks.insert(math, dv_serif);
+        for id in times_serif.values() {
+            fallbacks.insert(*id, dv_serif);
+        }
+        for id in times_sans.values() {
+            fallbacks.insert(*id, dv_sans);
+        }
+        for id in cm_sized.values() {
+            fallbacks.insert(*id, dv_serif);
+        }
+        if let Some(id) = cm_caps {
+            fallbacks.insert(id, dv_serif);
+        }
+        fallbacks.insert(times_mono, dv_serif);
+        fallbacks.insert(cm_mono, dv_serif);
         Self {
             fonts,
             text,
@@ -1794,9 +2001,20 @@ impl FontBook {
             serif17_regular,
             fallbacks,
             sized,
+            times_serif,
+            times_sans,
+            cm_sized,
+            serif_font: SerifFont::LatinModern,
+            nimbus_sans: false,
             math_italic,
             math_symbols,
             math_extension,
+            cm_math_italic,
+            cm_math_symbols,
+            cm_math_extension,
+            cm_caps,
+            times_mono,
+            cm_mono,
             math_bb,
             line10: line10.expect("bundled line10"),
             lcircle10: lcircle10.expect("bundled lcircle10"),
@@ -1821,12 +2039,76 @@ impl FontBook {
             .unwrap_or(0.0)
     }
 
+    pub fn set_font_mode(&mut self, serif: SerifFont, nimbus_sans: bool) {
+        self.serif_font = serif;
+        self.nimbus_sans = nimbus_sans;
+    }
+
     pub fn text_font(&self, key: TextKey) -> FontId {
-        self.text[&key]
+        self.text_font_sized(key, 10.0)
+    }
+
+    /// Text faces used inside math formulas.  The `times` package changes
+    /// text fonts only; math operators and \mathbf stay in CM/LM (the
+    /// lmodern profile's Latin Modern here).
+    pub fn math_text_font_sized(&self, key: TextKey, size: f64) -> FontId {
+        if self.serif_font == SerifFont::LatinModern {
+            let design = design_size(key.family, key.bold, key.italic, size);
+            if let Some(id) = self.sized.get(&(key.family, key.bold, key.italic, design)) {
+                return *id;
+            }
+            return self.text[&key];
+        }
+        let design = design_size(key.family, key.bold, key.italic, size);
+        if let Some(id) = self
+            .cm_sized
+            .get(&(key.family, key.bold, key.italic, design))
+        {
+            return *id;
+        }
+        self.text_font_sized(key, size)
     }
 
     pub fn text_font_sized(&self, key: TextKey, size: f64) -> FontId {
         let design = design_size(key.family, key.bold, key.italic, size);
+        if key.family == crate::text::Family::Serif {
+            match self.serif_font {
+                SerifFont::Times => {
+                    if let Some(id) = self.times_serif.get(&(key.bold, key.italic)) {
+                        return *id;
+                    }
+                }
+                SerifFont::ComputerModern => {
+                    if let Some(id) = self
+                        .cm_sized
+                        .get(&(key.family, key.bold, key.italic, design))
+                    {
+                        return *id;
+                    }
+                    // Nearest available CM design for an unlisted size.
+                    if let Some(id) = self.sized.keys()
+                        .filter(|(f, b, i, _)| *f == key.family && *b == key.bold && *i == key.italic)
+                        .min_by_key(|(_, _, _, d)| (*d as i32 - design as i32).abs())
+                        .and_then(|k| self.cm_sized.get(k).copied())
+                    {
+                        return id;
+                    }
+                }
+                SerifFont::LatinModern => {}
+            }
+        }
+        if key.family == crate::text::Family::Sans && self.nimbus_sans {
+            if let Some(id) = self.times_sans.get(&(key.bold, key.italic)) {
+                return *id;
+            }
+        }
+        if key.family == crate::text::Family::Mono {
+            match self.serif_font {
+                SerifFont::Times => return self.times_mono,
+                SerifFont::ComputerModern => return self.cm_mono,
+                SerifFont::LatinModern => {}
+            }
+        }
         if let Some(id) = self.sized.get(&(key.family, key.bold, key.italic, design)) {
             return *id;
         }
@@ -1879,6 +2161,11 @@ impl FontBook {
         } else {
             12
         };
+        if self.serif_font != SerifFont::LatinModern {
+            if let Some(id) = self.cm_math_italic.get(&design) {
+                return Some(*id);
+            }
+        }
         self.math_italic.get(&design).copied()
     }
 
@@ -1940,10 +2227,20 @@ impl FontBook {
         } else {
             10
         };
+        if self.serif_font != SerifFont::LatinModern {
+            if let Some(id) = self.cm_math_symbols.get(&design) {
+                return Some(*id);
+            }
+        }
         self.math_symbols.get(&design).copied()
     }
 
     pub fn math_extension_face(&self) -> Option<FontId> {
+        if self.serif_font != SerifFont::LatinModern {
+            if let Some(id) = self.cm_math_extension {
+                return Some(id);
+            }
+        }
         self.math_extension
     }
 
@@ -2148,6 +2445,11 @@ impl FontBook {
     }
 
     pub fn caps_font(&self) -> FontId {
+        if self.serif_font != SerifFont::LatinModern {
+            if let Some(id) = self.cm_caps {
+                return id;
+            }
+        }
         self.caps
     }
 
@@ -2169,7 +2471,17 @@ impl FontBook {
         if text.is_empty() {
             return Vec::new();
         }
-        if text.is_ascii() {
+        let primary_ok = |ch: char| {
+            let Some(code) = self.char_code(ch) else {
+                return false;
+            };
+            self.font(font).glyph_index(ch).is_some()
+                && self
+                    .tfm_for_font(font, size)
+                    .map(|tfm| code == 32 || tfm.has(code))
+                    .unwrap_or(true)
+        };
+        if text.chars().all(primary_ok) {
             return vec![(font, self.shape(font, size, text))];
         }
         let fallback = self.fallback(font);
@@ -2177,7 +2489,7 @@ impl FontBook {
         let mut start = 0usize;
         let mut current = font;
         for (idx, ch) in text.char_indices() {
-            let want = if self.font(font).glyph_index(ch).is_some() {
+            let want = if primary_ok(ch) {
                 font
             } else if self.font(fallback).glyph_index(ch).is_some() {
                 fallback
