@@ -294,28 +294,30 @@ pub fn write_pdf_cached(
     } else {
         None
     };
+    let first_heading = layout
+        .headings
+        .iter()
+        .find(|h| h.page > 0 && h.page as usize <= page_ids.len() && !h.number.is_empty())
+        .map(|h| {
+            (
+                page_ids[h.page as usize - 1],
+                to_bp(h.x),
+                to_bp(h.y),
+            )
+        });
     let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
     if let Some(outline_id) = outlines {
-        let first_heading = layout
-            .headings
-            .iter()
-            .find(|h| h.page > 0 && h.page as usize <= page_ids.len() && !h.number.is_empty())
-            .map(|h| {
-                (
-                    page_ids[h.page as usize - 1],
-                    to_bp(h.x),
-                    to_bp(h.y),
-                )
-            });
         catalog.push_str(&format!(
             " /Outlines {outline_id} 0 R /PageMode /UseOutlines"
         ));
-        if !page_ids.is_empty() {
-            catalog.push_str(&format!(
-                " /OpenAction << /S /GoTo /D [{} 0 R /Fit] >>",
-                page_ids[0]
-            ));
-        }
+    } else if meta.hyperref {
+        catalog.push_str(" /PageMode /UseNone");
+    }
+    if meta.hyperref && !page_ids.is_empty() {
+        catalog.push_str(&format!(
+            " /OpenAction << /S /GoTo /D [{} 0 R /Fit] >>",
+            page_ids[0]
+        ));
         if let Some(names_id) = write_destinations(&mut store, layout, &page_ids, first_heading) {
             catalog.push_str(&format!(" /Names {names_id} 0 R"));
         }
@@ -1976,9 +1978,29 @@ fn hyperref_name(level: u8, number: &str) -> Option<String> {
     };
     if number.is_empty() {
         None
+    } else if level == 2 && number.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+        Some(format!("appendix.{number}"))
     } else {
         Some(format!("{kind}.{number}"))
     }
+}
+
+/// Find a named anchor item in the laid-out pages.
+fn layout_anchor(
+    layout: &LayoutResult,
+    page_ids: &[u32],
+    key: &str,
+) -> Option<(u32, f64, f64)> {
+    for (i, page) in layout.pages.iter().enumerate() {
+        for item in page.items.iter() {
+            if let Item::Anchor { x, y, key: k } = item {
+                if k == key {
+                    return Some((*page_ids.get(i)?, to_bp(*x), to_bp(*y)));
+                }
+            }
+        }
+    }
+    None
 }
 
 fn write_destinations(
@@ -1997,7 +2019,8 @@ fn write_destinations(
         to_bp(first_x_hint(layout)),
         to_bp(layout.media_height - 87.27),
     ));
-    let (doc_page, doc_x, doc_y) = first;
+    let (doc_page, doc_x, doc_y) =
+        layout_anchor(layout, page_ids, "__doc_start").unwrap_or(first);
     entries.push((
         "Doc-Start".to_string(),
         format!(

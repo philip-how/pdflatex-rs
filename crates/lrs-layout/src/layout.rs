@@ -1103,6 +1103,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 2.0,
                         shrink: 2.0,
                     });
+                    let mut doc_start = VBox::plain(
+                        0.0,
+                        0.0,
+                        0.0,
+                        vec![Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key: "__doc_start".into(),
+                        }],
+                    );
+                    doc_start.x = x;
+                    doc_start.content_hash = lrs_tex::hash(&"__doc_start");
+                    out.push(VNode::Box(doc_start));
                 }
                 Block::Cover { id, journal } => {
                     let cover_left = 57.5;
