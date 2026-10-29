@@ -188,6 +188,19 @@ license/notice files.  Remaining font-family gaps are small design variants
 (CMR9/CMR5 and Nimbus Sans at some sizes) rather than whole-document
 selection.
 
+## Corpus metrics (v2 comparator, 100 DPI compare of the current PDFs)
+
+| Paper | text diffs | glyph-style | glyph-position | main cause |
+|---|---:|---:|---:|---|
+| gan | 96 | 842 | 26,264 | hyphenation/line breaks, figure images, display spacing |
+| attention | 354 | 22,082 | 6,748 | microtype per-line font expansion |
+| resnet | 792 | 4,742 | 46,843 | two-column float/table flow, line breaks |
+| bert | 1,416 | 10,185 | 33,833 | table text order, justified space extraction |
+
+The style counts include the reference's per-line microtype expansion on
+attention; the position counts are dominated by pages that differ by one
+line at a page boundary, not by individual glyph metrics.
+
 ## Next work
 
 1. Microtype: attention's reference PDF uses per-line horizontal font
