@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-29
-Engine commit: e0980e9
+Engine commit: 7681083
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -143,6 +143,13 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
 2. Ricci pagination: reproduce TeX's display-math spacing and line breaks in
    the 12pt article; page 2 prose now matches the pretolerance-pass breaks,
    but display blocks and the page 3/4 boundary still cost three pages.
+3. Microtype expansion: attention's reference glyphs are horizontally
+   expanded per line (10.06/9.86pt).  The line-break demand is essentially
+   `target/natural` per line, but matching pdfTeX requires expanded font
+   variants with horizontal-only scaling.
+4. BERT/A attention text: missing spaces in some justified abstract lines
+   (words are emitted in separate text objects) and per-paragraph spacing
+   still account for the remaining ~1.5k text differences.
 3. Attention font expansion: the reference uses microtype (glyphs at
    10.2/9.8/10.1/9.9pt); Loom still typesets at 10.0pt.  This is the main
    remaining pixel-level difference on that paper.
