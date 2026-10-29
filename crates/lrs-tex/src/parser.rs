@@ -24,6 +24,9 @@ pub struct ParseOptions {
     /// Honour optional `\bibitem[author(year)]{...}` labels (natbib's
     /// author-year mode) instead of ignoring them and numbering entries.
     pub bibitem_labels: bool,
+    /// Size declarations overridden by document styles, e.g. naaclhlt2019
+    /// redefines \small as 9pt instead of size11.clo's 10pt.
+    pub size_overrides: Vec<(String, f64)>,
 }
 
 impl Default for ParseOptions {
@@ -35,6 +38,7 @@ impl Default for ParseOptions {
             margin_left: 134.0,
             margin_top: 88.0,
             bibitem_labels: false,
+            size_overrides: Vec::new(),
         }
     }
 }
@@ -110,6 +114,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         line_count: source.lines().count() as u32,
         ops: 0,
         bibitem_labels: options.bibitem_labels,
+        size_overrides: options.size_overrides,
         column_types: HashMap::new(),
         colors: HashMap::new(),
     };
@@ -207,11 +212,21 @@ struct Parser {
     line_count: u32,
     ops: usize,
     bibitem_labels: bool,
+    size_overrides: Vec<(String, f64)>,
     column_types: HashMap<char, (usize, String)>,
     colors: HashMap<String, u32>,
 }
 
 impl Parser {
+    fn command_size(&self, name: &str) -> Option<f64> {
+        self.size_overrides
+            .iter()
+            .rev()
+            .find(|(n, _)| n == name)
+            .map(|(_, size)| *size)
+            .or_else(|| symbols::latex_size(name, self.class_size))
+    }
+
     fn warn(&mut self, line: u32, msg: impl Into<String>) {
         self.diags.warning(line, 1, msg);
     }
@@ -711,7 +726,7 @@ impl Parser {
                     };
                     return true;
                 }
-                if let Some(size) = symbols::latex_size(name, self.class_size) {
+                if let Some(size) = self.command_size(name) {
                     self.default_style = self.default_style.with_size(size);
                     return true;
                 }
@@ -2207,7 +2222,7 @@ impl Parser {
                     style.underline = underline;
                     return true;
                 }
-                if let Some(size) = symbols::latex_size(name, self.class_size) {
+                if let Some(size) = self.command_size(name) {
                     style.size = (size * 100.0).round() as u16;
                     return true;
                 }

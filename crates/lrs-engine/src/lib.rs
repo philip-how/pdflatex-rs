@@ -204,6 +204,7 @@ impl Engine {
             layout_cfg.title_tail = Some(-4.47);
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
+        parse_options.size_overrides = layout_cfg.size_overrides.clone();
         let natbib = expanded_source.contains("natbib");
         let natbib_numbers = natbib
             && (expanded_source.contains("[numbers]")
@@ -872,6 +873,7 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
         margin_left: 134.27,
         margin_top: 125.27,
         bibitem_labels: false,
+        size_overrides: Vec::new(),
     }
 }
 
@@ -993,6 +995,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             15.0
         },
         par_skip: 0.0,
+        size_overrides: Vec::new(),
         baselineskip: if size >= 11.9 {
             14.5
         } else if size >= 10.9 {
@@ -1386,6 +1389,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_length_assignments(cfg, &text);
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
+        apply_size_overrides(cfg, &text);
         apply_section_styles(cfg, &text);
         apply_caption_style(cfg, &text);
         apply_notice_style(cfg, &text, &options);
@@ -1428,6 +1432,47 @@ fn latex_font_size(name: &str) -> Option<f64> {
         "\\@xxvpt" => 24.88,
         _ => return None,
     })
+}
+
+fn apply_size_overrides(cfg: &mut LayoutConfig, source: &str) {
+    for name in [
+        "tiny",
+        "scriptsize",
+        "footnotesize",
+        "small",
+        "normalsize",
+        "large",
+        "Large",
+        "LARGE",
+        "huge",
+        "Huge",
+    ] {
+        let markers = [
+            format!("\\def\\{name}{{"),
+            format!("\\renewcommand{{\\{name}}}{{"),
+            format!("\\renewcommand\\{name}{{"),
+        ];
+        for marker in markers {
+            let Some(pos) = source.find(&marker) else {
+                continue;
+            };
+            let rest = &source[pos + marker.len() - 1..];
+            let (body, _) = balanced_group(rest, 0);
+            let mut r = body.as_str();
+            while let Some(pos) = r.find('\\') {
+                r = &r[pos + 1..];
+                let end = r
+                    .find(|c: char| !c.is_ascii_alphabetic())
+                    .unwrap_or(r.len());
+                let command = format!("\\{}", &r[..end]);
+                if let Some(size) = latex_font_size(&command) {
+                    cfg.size_overrides.push((name.to_string(), size));
+                    break;
+                }
+                r = &r[end..];
+            }
+        }
+    }
 }
 
 fn style_macro_value(source: &str, name: &str) -> Option<String> {

@@ -50,6 +50,8 @@ pub struct LayoutConfig {
     pub abstract_leading: Option<Pt>,
     pub paragraph_leading: Option<Pt>,
     pub paragraph_tolerance: f64,
+    /// Font-size declarations overridden by document styles.
+    pub size_overrides: Vec<(String, f64)>,
     /// True when the document calls \frenchspacing.
     pub frenchspacing: bool,
     pub emergency_stretch: Pt,
@@ -156,6 +158,7 @@ impl Default for LayoutConfig {
             abstract_leading: None,
             paragraph_leading: None,
             paragraph_tolerance: 200.0,
+            size_overrides: Vec::new(),
             frenchspacing: false,
             emergency_stretch: 0.0,
             title_bold: false,
