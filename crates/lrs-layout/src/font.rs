@@ -1545,6 +1545,7 @@ impl FontBook {
             "cmtt10",
             "pcrr8t",
             "tcrm1000",
+            "msbm10",
         );
         for ((family, bold, italic, design), id) in sized.iter() {
             let base = match (*family, *bold, *italic, *design) {
@@ -2402,7 +2403,7 @@ impl FontBook {
     /// use the roman text font; other symbols try the symbols, extension and
     /// blackboard fonts.
     pub fn math_char_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
-        if matches!(
+        let blackboard = matches!(
             ch,
             '\u{211d}'
                 | '\u{2102}'
@@ -2412,10 +2413,21 @@ impl FontBook {
                 | '\u{210d}'
                 | '\u{2119}'
                 | '\u{2113}'
-        ) {
+                | '\u{212c}'
+                | '\u{2130}'
+                | '\u{2131}'
+                | '\u{2133}'
+        ) || ('\u{1d538}'..='\u{1d56b}').contains(&ch)
+            || ('\u{1d7d8}'..='\u{1d7e1}').contains(&ch);
+        if blackboard {
             if let Some(font) = self.math_bb {
-                let run = self.math_font_run(font, ch, size);
-                return run;
+                use unicode_normalization::UnicodeNormalization;
+                if let Some(base) = ch.to_string().nfkd().find(|c| c.is_ascii_alphanumeric()) {
+                    if let Some(run) = self.math_font_run(font, base, size) {
+                        return Some(run);
+                    }
+                }
+                return self.math_font_run(font, ch, size);
             }
         }
         let letter = ch.is_ascii_alphabetic() || ('\u{0370}'..='\u{03ff}').contains(&ch);
