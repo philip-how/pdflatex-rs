@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
-Date: 2026-10-28
-Engine commit: aebf5f4
+Date: 2026-10-29
+Engine commit: 000a818 + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -50,13 +50,39 @@ spans, paint order, paths, links, outline, and document semantics.
 Without the narrow provenance normalization the only remaining difference is
 pdfTeX's own `/PTEX.Fullbanner` Info entry, which Loom does not claim.
 
-Papers: the local pdfLaTeX references for several papers are rejected by the
-v2 inspector before comparison (`duplicate /Group key` warnings from the
-TikZ transparency groups emitted by this TeX Live build), and Loom's imported
-figure Form XObjects exceed the inspector's 500k-node budget on the attention
-paper (each TikZ page import carries ~490 nested forms).  The papers suite
-therefore needs a client-side fix for the reference PDFs plus flattening or
-resource sharing in the PDF-figure importer before it can be scored.
+Papers: all eight corpus PDFs now build, and seven of the eight match
+pdfLaTeX's page count exactly:
+
+| Paper | pdfLaTeX pages | Loom pages |
+|---|---:|---:|
+| attention | 16 | 16 |
+| bert | 18 | 18 |
+| higgs | 45 | 45 |
+| shor | 28 | 28 |
+| resnet | 15 | 15 |
+| adam | 15 | 15 |
+| gan | 9 | 9 |
+| ricci | 39 | 42 |
+
+Structural fixes in this round: the elsarticle preprint cover, title and
+author sizes; per-column top-float lists for two-column papers; LaTeX 2.09
+margins/text height/running heads; `\bibitem[author(year)]` labels and
+author-year/compressed numeric citations; bibliography `\itemsep`; float
+captions taking the class size and separator; `\flushleft` ragged-right
+paragraphs without needless hyphenation; shared `\thanks` marks and
+`\footnotemark[n]`; CVPR's italic full-width abstract.
+
+Ricci is math-heavy: the remaining three pages come from paragraph line
+breaks around inline/display math (the section starts drift by one page per
+few sections), not from missing content.
+
+The local pdfLaTeX references for attention and BERT are still rejected by
+the v2 inspector before comparison (`duplicate /Group key` warnings from the
+TikZ transparency groups emitted by this TeX Live build).  The attention
+candidate's inspector-budget problem is gone: per-page resource dictionaries
+now list only painted images, so its semantic graph is 82,861 nodes (the
+Higgs graph is 96,696).  Those two references need a client-side inspector
+fix before they can be scored.
 
 The harness diff that implements these tolerances is checked in as
 `benchmarks/compare-tolerances.patch`.
@@ -92,12 +118,16 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
 
 ## Next work
 
-1. Make the papers suite evaluable: normalize the reference TikZ `/Group`
-   duplicate-key issue (or pin the pdfTeX/pgf pair used to build it) and
-   flatten imported PDF figures so a page's semantic graph stays under the
-   inspector budget.
-2. Reconcile paper pagination (ResNet appendix floats, elsarticle front
-   matter, LaTeX 2.09 Shor metrics, Ricci) once the suite can run.
-3. Keep the smoke suite at 5/5 while extending coverage to the generated
-   benchmark corpus and adding regression fixtures for the line-breaking
-   emergency passes.
+1. Ricci pagination: reproduce TeX's inline-math spacing and line breaks in
+   the 12pt article, which currently costs about one page per four sections.
+2. Attention font expansion: the reference uses microtype (glyphs at
+   10.2/9.8/10.1/9.9pt); Loom still typesets at 10.0pt.  This is the main
+   remaining pixel-level difference on that paper.
+3. Papers glyph/raster parity: page counts and semantics now line up, but
+   per-glyph positions still drift where line breaking or float placement
+   differs by a line.  Measure each paper with the tolerant inspector and
+   drive the largest per-page deltas down.
+4. Make the papers suite evaluable: normalize the reference TikZ `/Group`
+   duplicate-key issue (or pin the pdfTeX/pgf pair used to build it).
+5. Keep the smoke suite at 5/5 while extending coverage to the generated
+   benchmark corpus and adding regression fixtures.
