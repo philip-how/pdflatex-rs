@@ -657,7 +657,12 @@ impl Parser {
                 let _ = self.ex.read_group();
                 true
             }
-            "pagestyle" | "thispagestyle" | "pagenumbering" | "geometry" | "hypersetup"
+            "pagenumbering" => {
+                let style = self.read_group_string(line).unwrap_or_default();
+                blocks.push(Block::PageNumbering { style, line });
+                true
+            }
+            "pagestyle" | "thispagestyle" | "geometry" | "hypersetup"
             | "graphicspath" | "lstset" | "captionsetup" | "sisetup" | "setlist"
             | "addbibresource" | "usetikzlibrary" | "pgfplotsset" | "crefname" | "Crefname"
             | "newcommand*" => {

@@ -54,6 +54,8 @@ pub struct LayoutConfig {
     pub array_stretch: f64,
     /// Font-size declarations overridden by document styles.
     pub size_overrides: Vec<(String, f64)>,
+    /// False when the document selects \pagestyle{empty}.
+    pub page_numbers: bool,
     /// True when the document calls \frenchspacing.
     pub frenchspacing: bool,
     pub emergency_stretch: Pt,
@@ -162,6 +164,7 @@ impl Default for LayoutConfig {
             paragraph_tolerance: 200.0,
             array_stretch: 1.0,
             size_overrides: Vec::new(),
+            page_numbers: true,
             frenchspacing: false,
             emergency_stretch: 0.0,
             title_bold: false,
@@ -1725,6 +1728,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
                 Block::SetColumns { .. } => {}
+                Block::PageNumbering { style, .. } => {
+                    let key = format!("__page_numbering_{style}");
+                    let mut vb = VBox::plain(
+                        0.0,
+                        0.0,
+                        0.0,
+                        vec![Item::Anchor { x: 0.0, y: 0.0, key }],
+                    );
+                    vb.x = x;
+                    vb.content_hash = lrs_tex::hash(&style);
+                    out.push(VNode::Box(vb));
+                }
                 Block::IncludePdf {
                     path,
                     first_page,
@@ -3886,7 +3901,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let cover_page = spans
             .iter()
             .any(|s| s.height >= self.cfg.text_height - 1.0);
-        if (self.cfg.page_header.is_none() || number == 1) && !cover_page && !notice_page {
+        if self.cfg.page_numbers
+            && (self.cfg.page_header.is_none() || number == 1)
+            && !cover_page
+            && !notice_page
+        {
             let mut hb =
                 self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
             let x = self.cfg.margin_left + even_shift + (self.cfg.text_width - hb.width) / 2.0;
@@ -5017,6 +5036,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::PageBreak { .. } => "page break",
         Block::IncludePdf { .. } => "included PDF",
         Block::SetColumns { .. } => "columns",
+        Block::PageNumbering { .. } => "page numbering",
         Block::Picture { .. } => "picture",
         Block::Subfigure { .. } => "subfigure",
         Block::Row { .. } => "row",

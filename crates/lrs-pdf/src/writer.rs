@@ -32,6 +32,8 @@ pub struct PdfOptions {
     /// hyperref's default is to omit section numbers from bookmarks; only
     /// `bookmarksnumbered=true` includes them.
     pub bookmarks_numbered: bool,
+    /// LaTeX's tocdepth; hyperref bookmarks stop at this sectioning level.
+    pub toc_depth: u8,
 }
 
 impl Default for PdfOptions {
@@ -40,6 +42,7 @@ impl Default for PdfOptions {
             compress: true,
             outlines: true,
             bookmarks_numbered: false,
+            toc_depth: 3,
         }
     }
 }
@@ -321,6 +324,9 @@ pub fn write_pdf_cached(
         if let Some(names_id) = write_destinations(&mut store, layout, &page_ids, first_heading) {
             catalog.push_str(&format!(" /Names {names_id} 0 R"));
         }
+    }
+    if let Some(labels_id) = write_page_labels(&mut store, layout) {
+        catalog.push_str(&format!(" /PageLabels {labels_id} 0 R"));
     }
     catalog.push_str(" >>");
     let catalog_id = store.add(catalog.into_bytes());
@@ -2164,6 +2170,40 @@ fn write_destinations(
     Some(store.add(format!("<< /Dests {root} 0 R >>").into_bytes()))
 }
 
+fn write_page_labels(store: &mut ObjectStore, layout: &LayoutResult) -> Option<u32> {
+    let mut marks: Vec<(usize, String)> = Vec::new();
+    for (i, page) in layout.pages.iter().enumerate() {
+        for item in page.items.iter() {
+            if let Item::Anchor { key, .. } = item {
+                if let Some(style) = key.strip_prefix("__page_numbering_") {
+                    let pdf_style = match style {
+                        "roman" => "r",
+                        "Roman" => "R",
+                        "alph" => "a",
+                        "Alph" => "A",
+                        _ => "D",
+                    };
+                    marks.push((i, pdf_style.to_string()));
+                }
+            }
+        }
+    }
+    if marks.is_empty() {
+        return None;
+    }
+    marks.sort_by_key(|(page, _)| *page);
+    marks.dedup_by_key(|(page, _)| *page);
+    let mut nums = String::from("[0 << /S /D /St 1 >>");
+    for (page, style) in marks {
+        if page == 0 {
+            continue;
+        }
+        nums.push_str(&format!(" {page} << /S /{style} /St 1 >>"));
+    }
+    nums.push(']');
+    Some(store.add(format!("<< /Nums {nums} >>").into_bytes()))
+}
+
 fn first_x_hint(layout: &LayoutResult) -> f64 {
     layout
         .headings
@@ -2182,14 +2222,51 @@ fn write_outlines(
     let items: Vec<&HeadingPlacement> = layout
         .headings
         .iter()
-        .filter(|h| h.page > 0 && (h.page as usize) <= page_ids.len())
+        .filter(|h| {
+            h.page > 0
+                && (h.page as usize) <= page_ids.len()
+                && h.level <= 1u8.saturating_add(options.toc_depth)
+        })
         .collect();
     if items.is_empty() {
         return None;
     }
+    struct Node {
+        item: usize,
+        level: u8,
+        children: Vec<usize>,
+    }
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut roots: Vec<usize> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    for (i, h) in items.iter().enumerate() {
+        while let Some(&top) = stack.last() {
+            if nodes[top].level >= h.level {
+                stack.pop();
+            } else {
+                break;
+            }
+        }
+        let id = nodes.len();
+        nodes.push(Node {
+            item: i,
+            level: h.level,
+            children: Vec::new(),
+        });
+        if let Some(&parent) = stack.last() {
+            nodes[parent].children.push(id);
+        } else {
+            roots.push(id);
+        }
+        stack.push(id);
+    }
     let root_id = store.add(Vec::new());
-    let mut ids = Vec::new();
-    for h in &items {
+    let mut ids: Vec<u32> = Vec::with_capacity(nodes.len());
+    for _ in &nodes {
+        ids.push(store.add(Vec::new()));
+    }
+    for (nid, node) in nodes.iter().enumerate() {
+        let h = items[node.item];
         let title = plain_text(&h.title);
         let title = if h.number.is_empty() || !options.bookmarks_numbered {
             title
@@ -2197,10 +2274,7 @@ fn write_outlines(
             format!("{} {}", h.number, title)
         };
         let action = match hyperref_name(h.level, &h.number) {
-            Some(name) => format!(
-                "/A << /S /GoTo /D ({}) >>",
-                pdf_escape(&name)
-            ),
+            Some(name) => format!("/A << /S /GoTo /D ({}) >>", pdf_escape(&name)),
             None => format!(
                 "/Dest [{} 0 R /XYZ {} {} null]",
                 page_ids[h.page as usize - 1],
@@ -2208,16 +2282,54 @@ fn write_outlines(
                 fmt_dim(h.y)
             ),
         };
+        let parent = nodes
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p.children.contains(&nid))
+            .map(|(pi, _)| format!("/Parent {} 0 R", ids[pi]))
+            .unwrap_or_else(|| format!("/Parent {root_id} 0 R"));
+        let mut prev_next = String::new();
+        if let Some(siblings) = nodes
+            .iter()
+            .find(|p| p.children.contains(&nid))
+            .map(|p| p.children.clone())
+        {
+            if let Some(pos) = siblings.iter().position(|&c| c == nid) {
+                if pos > 0 {
+                    prev_next.push_str(&format!(" /Prev {} 0 R", ids[siblings[pos - 1]]));
+                }
+                if pos + 1 < siblings.len() {
+                    prev_next.push_str(&format!(" /Next {} 0 R", ids[siblings[pos + 1]]));
+                }
+            }
+        } else if let Some(pos) = roots.iter().position(|&c| c == nid) {
+            if pos > 0 {
+                prev_next.push_str(&format!(" /Prev {} 0 R", ids[roots[pos - 1]]));
+            }
+            if pos + 1 < roots.len() {
+                prev_next.push_str(&format!(" /Next {} 0 R", ids[roots[pos + 1]]));
+            }
+        }
+        let mut kids = String::new();
+        if let Some(&first) = node.children.first() {
+            let last = *node.children.last().unwrap();
+            let count = node.children.len();
+            kids.push_str(&format!(
+                " /First {} 0 R /Last {} 0 R /Count -{count}",
+                ids[first], ids[last]
+            ));
+        }
         let obj = format!(
-            "<< /Title {} /Parent {root_id} 0 R {action} >>",
+            "<< /Title {} {parent}{prev_next}{kids} {action} >>",
             pdf_utf16_string(&title)
         );
-        ids.push(store.add(obj.into_bytes()));
+        store.set(ids[nid], obj.into_bytes());
     }
-    let first = ids[0];
-    let last = *ids.last().unwrap();
-    let count = ids.len();
-    let root = format!("<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>");
+    let first = ids[roots[0]];
+    let last = ids[*roots.last().unwrap()];
+    let count = roots.len();
+    let root =
+        format!("<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>");
     store.set(root_id, root.into_bytes());
     Some(root_id)
 }

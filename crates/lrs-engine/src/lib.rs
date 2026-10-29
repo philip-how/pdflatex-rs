@@ -332,6 +332,7 @@ impl Engine {
                     || source.contains("\\pdfbookmark"),
                 bookmarks_numbered: source.contains("bookmarksnumbered=true")
                     || source.contains("bookmarksnumbered,"),
+                toc_depth: scan_toc_depth(&expanded_source),
             },
             &mut self.pdf_cache,
         );
@@ -857,6 +858,22 @@ fn base_size(options: &[String]) -> f64 {
     }
 }
 
+fn scan_toc_depth(source: &str) -> u8 {
+    let mut depth = 3u8;
+    let marker = "\\setcounter{tocdepth}";
+    let mut rest = source;
+    while let Some(pos) = rest.find(marker) {
+        rest = &rest[pos + marker.len()..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        if let Ok(v) = body.trim().parse::<u8>() {
+            depth = v;
+        }
+        rest = &rest[next..];
+    }
+    depth
+}
+
 fn scan_arraystretch(source: &str) -> f64 {
     let mut value = 1.0;
     let mut rest = source;
@@ -954,6 +971,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         paragraph_tolerance: 200.0,
         array_stretch: 1.0,
         size_overrides: Vec::new(),
+        page_numbers: true,
         frenchspacing: false,
         emergency_stretch: 0.0,
         title_bold: false,
@@ -1407,6 +1425,9 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
         apply_size_overrides(cfg, &text);
+        if strip_comments(&text).contains("\\pagestyle{empty}") {
+            cfg.page_numbers = false;
+        }
         apply_section_styles(cfg, &text);
         apply_caption_style(cfg, &text);
         apply_notice_style(cfg, &text, &options);

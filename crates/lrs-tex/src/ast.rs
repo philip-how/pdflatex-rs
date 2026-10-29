@@ -416,6 +416,11 @@ pub enum Block {
         columns: usize,
         line: u32,
     },
+    /// `\pagenumbering{style}`: restart page numbering, keeping the style.
+    PageNumbering {
+        style: String,
+        line: u32,
+    },
     /// One or more pages from an external PDF (`\includepdf`).
     IncludePdf {
         path: String,
