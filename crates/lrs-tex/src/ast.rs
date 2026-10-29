@@ -315,6 +315,9 @@ pub struct ColumnSpec {
     pub width: Option<Length>,
     pub left_border: bool,
     pub right_border: bool,
+    /// `@{}` on this column's outer edge suppresses the tabcolsep there.
+    pub left_guard: bool,
+    pub right_guard: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

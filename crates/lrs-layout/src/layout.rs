@@ -2932,13 +2932,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             .unwrap_or(false);
         let mut xs = vec![0.0f64; ncols];
         let mut cursor = 0.0;
+        let left_guard = table
+            .columns
+            .first()
+            .map(|c| c.left_guard)
+            .unwrap_or(false);
+        let right_guard = table
+            .columns
+            .last()
+            .map(|c| c.right_guard)
+            .unwrap_or(false);
         for i in 0..ncols {
-            cursor += tabcolsep;
+            cursor += if i == 0 && left_guard { 0.0 } else { tabcolsep };
             xs[i] = cursor;
             cursor += natural[i];
             cursor += tabcolsep;
         }
-        let total_width = cursor;
+        let total_width = cursor - if right_guard { tabcolsep } else { 0.0 };
         if std::env::var("LRS_DEBUG_TABLE").is_ok() {
             eprintln!(
                 "table natural={:?} total={} xs={:?}",

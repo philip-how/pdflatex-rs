@@ -4466,6 +4466,7 @@ fn parse_column_spec_with(
     let mut cols = Vec::new();
     let mut i = 0;
     let mut border_left = false;
+    let mut guard_left = false;
     while i < tokens.len() {
         let t = &tokens[i];
         match t.as_char() {
@@ -4475,6 +4476,8 @@ fn parse_column_spec_with(
                     width: None,
                     left_border: border_left,
                     right_border: false,
+                    left_guard: guard_left,
+                    right_guard: false,
                 });
                 border_left = false;
             }
@@ -4484,6 +4487,8 @@ fn parse_column_spec_with(
                     width: None,
                     left_border: border_left,
                     right_border: false,
+                    left_guard: guard_left,
+                    right_guard: false,
                 });
                 border_left = false;
             }
@@ -4493,6 +4498,8 @@ fn parse_column_spec_with(
                     width: None,
                     left_border: border_left,
                     right_border: false,
+                    left_guard: guard_left,
+                    right_guard: false,
                 });
                 border_left = false;
             }
@@ -4515,12 +4522,21 @@ fn parse_column_spec_with(
                     width,
                     left_border: border_left,
                     right_border: false,
+                    left_guard: guard_left,
+                    right_guard: false,
                 });
                 border_left = false;
             }
             Some('@') => {
                 if tokens.get(i + 1).is_some_and(|t| t.is_begin_group()) {
                     let (_, next) = math::take_group(tokens, i + 1);
+                    if cols.is_empty() {
+                        guard_left = true;
+                    } else if next >= tokens.len() {
+                        if let Some(last) = cols.last_mut() {
+                            last.right_guard = true;
+                        }
+                    }
                     i = next;
                     continue;
                 }
@@ -4570,6 +4586,8 @@ fn parse_column_spec_with(
                     width,
                     left_border: border_left,
                     right_border: false,
+                    left_guard: guard_left,
+                    right_guard: false,
                 });
                 border_left = false;
             }
@@ -4583,6 +4601,8 @@ fn parse_column_spec_with(
             width: None,
             left_border: false,
             right_border: false,
+            left_guard: false,
+            right_guard: false,
         });
     }
     cols
