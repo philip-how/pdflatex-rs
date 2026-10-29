@@ -85,6 +85,9 @@ pub struct LayoutConfig {
     /// Horizontal inset for the abstract body (None = class default 17pt).
     pub abstract_inset: Option<Pt>,
     pub abstract_heading_size: Option<Pt>,
+    /// Conference notice printed at the bottom of page 1 (NIPS/ICLR styles).
+    pub first_page_notice: Option<String>,
+    pub notice_size: Option<Pt>,
     pub par_indent: Pt,
     pub par_skip: Pt,
     pub baselineskip: Pt,
@@ -176,6 +179,8 @@ impl Default for LayoutConfig {
             abstract_italic: false,
             abstract_inset: None,
             abstract_heading_size: None,
+            first_page_notice: None,
+            notice_size: None,
             par_indent: 15.0,
             par_skip: 0.0,
             baselineskip: 12.0,
@@ -3675,6 +3680,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             items.extend(column_items);
         }
         let text = number.to_string();
+        let mut notice_page = false;
+        if number == 1 {
+            if let Some(notice) = &self.cfg.first_page_notice {
+                let size = self.cfg.notice_size.unwrap_or(self.cfg.footnote_size);
+                let mut hb = self.shape_text(notice, TextStyle::default().with_size(size));
+                let x = self.cfg.margin_left + even_shift
+                    + (self.cfg.text_width - hb.width).max(0.0) / 2.0;
+                let baseline_from_top = 742.3;
+                let y = self.cfg.media_height - baseline_from_top;
+                hb.shift(x, y);
+                items.extend(hb.items);
+                notice_page = true;
+            }
+        }
         if let Some((leftmark, rightmark)) = &self.cfg.page_header {
             if number > 1 {
                 // LaTeX's myheadings: even pages have the page number at the
@@ -3712,7 +3731,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let cover_page = spans
             .iter()
             .any(|s| s.height >= self.cfg.text_height - 1.0);
-        if (self.cfg.page_header.is_none() || number == 1) && !cover_page {
+        if (self.cfg.page_header.is_none() || number == 1) && !cover_page && !notice_page {
             let mut hb =
                 self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
             let x = self.cfg.margin_left + even_shift + (self.cfg.text_width - hb.width) / 2.0;

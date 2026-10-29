@@ -934,6 +934,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_italic: false,
         abstract_inset: None,
         abstract_heading_size: None,
+        first_page_notice: None,
+        notice_size: None,
         footnote_leading: if size >= 11.9 {
             12.0
         } else if size >= 10.9 {
@@ -1344,6 +1346,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_font_sizes(cfg, &text);
         apply_section_styles(cfg, &text);
         apply_caption_style(cfg, &text);
+        apply_notice_style(cfg, &text, &options);
         apply_bibliography_style(cfg, &text);
         apply_maketitle_sizes(cfg, &text);
         apply_abstract_style(cfg, &text);
@@ -1383,6 +1386,44 @@ fn latex_font_size(name: &str) -> Option<f64> {
         "\\@xxvpt" => 24.88,
         _ => return None,
     })
+}
+
+fn style_macro_value(source: &str, name: &str) -> Option<String> {
+    let marker = format!("\\newcommand{{\\{name}}}");
+    let pos = source.find(&marker)?;
+    let rest = &source[pos + marker.len()..];
+    let open = rest.find('{')?;
+    let (body, _) = balanced_group(rest, open);
+    Some(body.trim().to_string())
+}
+
+/// Conference notice string for NIPS/ICLR camera-ready styles.
+fn apply_notice_style(cfg: &mut LayoutConfig, source: &str, options: &str) {
+    let source = strip_comments(source);
+    if !source.contains("\\@noticestring") {
+        return;
+    }
+    let final_copy = options.split(',').any(|o| o.trim() == "final");
+    if !final_copy {
+        return;
+    }
+    let marker = "\\newcommand{\\@noticestring}";
+    let Some(pos) = source.find(marker) else { return };
+    let rest = &source[pos + marker.len()..];
+    let Some(open) = rest.find('{') else { return };
+    let (body, _) = balanced_group(rest, open);
+    let mut text = body;
+    for name in ["@nipsordinal", "@nipsyear", "@nipslocation"] {
+        if let Some(value) = style_macro_value(&source, name) {
+            text = text.replace(&format!("\\{name}"), &value);
+        }
+    }
+    text = text.replace("\\/", "").replace('%', "");
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !text.is_empty() {
+        cfg.first_page_notice = Some(text);
+        cfg.notice_size = Some(9.0);
+    }
 }
 
 /// Read `\\def\\thebibliography` overrides (LaTeX 2.09 and custom styles):
