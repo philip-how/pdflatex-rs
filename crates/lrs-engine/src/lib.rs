@@ -200,6 +200,7 @@ impl Engine {
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
         if layout_cfg.heading_number_period {
+            layout_cfg.bibliography_leading = Some(9.45);
             if let Some(v) = layout_cfg.title_tail.as_mut() {
                 *v += 6.0;
             }
@@ -317,6 +318,7 @@ impl Engine {
         parse_options.margin_left = layout_cfg.margin_left;
         parse_options.margin_top = layout_cfg.margin_top;
         let (mut doc, diagnostics) = lrs_tex::parse(&expanded_source, parse_options);
+
 
         let parse_time = t.elapsed();
         self.images.set_base(base_dir);
@@ -1118,6 +1120,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         title_top_extra: None,
         show_date: if elsarticle { Some(false) } else { None },
         bibliography_size: None,
+        bibliography_leading: None,
         bibliography_no_label: false,
         bibliography_hang: None,
         bibliography_heading: None,

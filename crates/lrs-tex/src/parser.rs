@@ -3774,6 +3774,9 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
                     if let Some(p) = para.take() {
                         out.push(Block::Paragraph(p));
                     }
+                    // Flush any page floats collected before this here-float
+                    // so source order is preserved.
+                    out.append(&mut floats);
                     out.push(block);
                     after_float = false;
                 } else if para.is_some() {

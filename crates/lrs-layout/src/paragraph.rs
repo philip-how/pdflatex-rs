@@ -1844,7 +1844,7 @@ impl<'a> ParagraphLayouter<'a> {
                         // stretch), so underfull badness is zero.  An
                         // overfull final line has badness 10000 and is only
                         // accepted by the tolerance-10000 retry, as in TeX.
-                        if natural > target + 0.01 {
+                        if natural > target + 0.1 {
                             // An overfull last line is only feasible when it
                             // fits with the available shrink; even then TeX
                             // gives it badness 10000 so a shorter final line

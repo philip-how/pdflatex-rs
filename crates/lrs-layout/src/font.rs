@@ -2444,12 +2444,14 @@ impl FontBook {
                 }
             }
         }
-        if let Some(font) = self.math_italic_font(size) {
+        // TeX's math symbols (CMSY/LMMathSymbols) carry bullets, arrows,
+        // relations and delimiters; try them before italic fallbacks.
+        if let Some(font) = self.math_symbol_face(size) {
             if let Some(run) = self.math_font_run(font, ch, size) {
                 return Some(run);
             }
         }
-        if let Some(font) = self.math_symbol_face(size) {
+        if let Some(font) = self.math_italic_font(size) {
             if let Some(run) = self.math_font_run(font, ch, size) {
                 return Some(run);
             }

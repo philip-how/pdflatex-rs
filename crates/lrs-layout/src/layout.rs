@@ -77,6 +77,7 @@ pub struct LayoutConfig {
     pub title_top_extra: Option<Pt>,
     pub show_date: Option<bool>,
     pub bibliography_size: Option<Pt>,
+    pub bibliography_leading: Option<Pt>,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -196,6 +197,7 @@ impl Default for LayoutConfig {
             title_top_extra: None,
             show_date: None,
             bibliography_size: None,
+            bibliography_leading: None,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -1603,7 +1605,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             cfg.align = if *ragged { Align::Left } else { Align::Justify };
                             cfg.ragged_right = *ragged;
                             cfg.base_size = entry_size;
-                            cfg.baselineskip = entry_size * 1.2 - 0.0001;
+                            cfg.baselineskip = self
+                                .cfg
+                                .bibliography_leading
+                                .unwrap_or(entry_size * 1.2 - 0.0001);
                             cfg.bib_period_sf = true;
                             let l = self.par.layout(&body_inlines, &cfg);
                             self.push_paragraph(&mut out, Rc::new(l), x + hang);
@@ -1632,7 +1637,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.base_size = entry_size;
                         // A 0.0001pt calibration keeps the continuation-line
                         // Td on pdfTeX's 0.001bp raster.
-                        cfg.baselineskip = entry_size * 1.2 - 0.0001;
+                        cfg.baselineskip = self
+                            .cfg
+                            .bibliography_leading
+                            .unwrap_or(entry_size * 1.2 - 0.0001);
                         cfg.bib_period_sf = true;
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
