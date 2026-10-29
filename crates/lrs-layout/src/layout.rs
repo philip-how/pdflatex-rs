@@ -1052,9 +1052,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             shrink: 0.0,
                         });
                         let author_size = self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2);
+                        let default_author =
+                            lrs_tex::symbols::latex_size("large", self.cfg.base_size)
+                                .unwrap_or(self.cfg.base_size * 1.2);
+                        let author_scale = author_size / default_author;
                         let author = trim_inline_edges(&restyle_author(
                             &self.meta.author,
-                            author_size,
+                            author_scale,
                             self.cfg.author_bold,
                         ));
                         if author
@@ -4744,7 +4748,7 @@ fn trim_inline_edges(inlines: &[Inline]) -> Vec<Inline> {
     out
 }
 
-fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
+fn restyle_author(author: &[Inline], scale: f64, bold: bool) -> Vec<Inline> {
     let mut out = Vec::with_capacity(author.len());
     let mut line = String::new();
     let mut line_bold = bold;
@@ -4753,7 +4757,7 @@ fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
             Inline::Text { text, style } => {
                 // Typewriter runs (emails) stay regular, and consecutive
                 // affiliation lines are detected textually.
-                let mut s = style.with_size(size);
+                let mut s = style.with_size(style.size_pt() * scale);
                 s.bold = bold && style.family == lrs_tex::FontFamily::Serif && !line_bold;
                 line.push_str(text);
                 out.push(Inline::Text {

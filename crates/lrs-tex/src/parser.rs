@@ -361,7 +361,14 @@ impl Parser {
                 true
             }
             "author" => {
-                self.meta.author = self.parse_arg_inlines(self.default_style);
+                // article.cls sets the author block in \large; keep that
+                // size so inline declarations such as \normalsize or
+                // \footnotesize inside the author group remain relative.
+                let style = self.default_style.with_size(
+                    symbols::latex_size("large", self.class_size)
+                        .unwrap_or(self.base_size * 1.2),
+                );
+                self.meta.author = self.parse_arg_inlines(style);
                 true
             }
             "date" => {
