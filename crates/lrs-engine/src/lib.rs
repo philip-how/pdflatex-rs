@@ -236,7 +236,8 @@ impl Engine {
             layout_cfg.bibliography_size = Some(9.0);
             layout_cfg.display_above_extra = 20.0;
             layout_cfg.display_below_extra = 12.7;
-            layout_cfg.heading_before_extra += 4.0;
+            layout_cfg.display_plain_above_extra = -4.3;
+            layout_cfg.display_plain_below_extra = -3.0;
             layout_cfg.heading_after_extra = -1.8;
         }
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
@@ -1102,6 +1103,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         heading_after_extra: 0.0,
         display_above_extra: 0.0,
         display_below_extra: 0.0,
+        display_plain_above_extra: 0.0,
+        display_plain_below_extra: 0.0,
         title_lead: None,
         author_lead: None,
         title_tail: None,

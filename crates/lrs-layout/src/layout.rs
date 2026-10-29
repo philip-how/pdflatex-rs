@@ -66,6 +66,8 @@ pub struct LayoutConfig {
     /// Extra space around display math for a class whose skips differ.
     pub display_above_extra: Pt,
     pub display_below_extra: Pt,
+    pub display_plain_above_extra: Pt,
+    pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
     /// True when the document calls \frenchspacing.
@@ -191,6 +193,8 @@ impl Default for LayoutConfig {
             heading_after_extra: 0.0,
             display_above_extra: 0.0,
             display_below_extra: 0.0,
+            display_plain_above_extra: 0.0,
+            display_plain_below_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
             emergency_stretch: 0.0,
@@ -833,7 +837,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             + if limit_display {
                                 self.cfg.display_above_extra
                             } else {
-                                0.0
+                                self.cfg.display_plain_above_extra
                             },
                         stretch: 2.0,
                         shrink: 5.0,
@@ -857,7 +861,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             + if limit_display {
                                 self.cfg.display_below_extra
                             } else {
-                                0.0
+                                self.cfg.display_plain_below_extra
                             },
                         stretch: 2.0,
                         shrink: 5.0,
@@ -1011,7 +1015,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cfg.paragraph_leading = saved_lead;
                         out.extend(inner_nodes);
                         out.push(VNode::Glue {
-                            height: 6.0,
+                            height: if self.cfg.custom_abstract { 10.0 } else { 6.0 },
                             stretch: 1.0,
                             shrink: 1.0,
                         });
