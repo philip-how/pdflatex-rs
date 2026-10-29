@@ -388,6 +388,8 @@ pub enum Block {
         entries: Vec<BibEntry>,
         /// LaTeX's \itemsep for the thebibliography list.
         itemsep: Option<Length>,
+        /// The bibliography is wrapped in \raggedright.
+        ragged: bool,
     },
     Rule {
         width: Length,

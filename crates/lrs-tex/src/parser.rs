@@ -3255,6 +3255,7 @@ impl Parser {
         Block::Bibliography {
             entries,
             itemsep: self.bib_itemsep.take(),
+            ragged: self.align == Align::Left,
         }
     }
 }

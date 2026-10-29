@@ -735,6 +735,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         block_index > 0 && matches!(blocks[block_index - 1], Block::DisplayMath(_));
                     let (above, below) = if after_display {
                         (1.0, 6.0)
+                    } else if self.cfg.base_size >= 11.5 {
+                        (12.0, 12.0)
+                    } else if self.cfg.base_size >= 10.5 {
+                        (11.0, 11.0)
                     } else {
                         (7.0, 10.0)
                     };
@@ -1361,7 +1365,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     b.content_hash = lrs_tex::hash(key);
                     out.push(VNode::Box(b));
                 }
-                Block::Bibliography { entries, itemsep } => {
+                Block::Bibliography {
+                    entries,
+                    itemsep,
+                    ragged,
+                } => {
                     out.push(VNode::Glue {
                         height: 16.4356,
                         stretch: 2.0,
@@ -1458,7 +1466,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let hang_width = (width - hang).max(24.0);
                             let mut cfg = self.par_cfg(hang_width);
                             cfg.indent = -hang;
-                            cfg.align = Align::Justify;
+                            cfg.align = if *ragged { Align::Left } else { Align::Justify };
+                            cfg.ragged_right = *ragged;
                             cfg.base_size = entry_size;
                             cfg.baselineskip = entry_size * 1.2 - 0.0001;
                             cfg.bib_period_sf = true;
@@ -1484,7 +1493,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         let mut cfg = self.par_cfg(body_width);
                         cfg.indent = 0.0;
-                        cfg.align = Align::Justify;
+                        cfg.align = if *ragged { Align::Left } else { Align::Justify };
+                        cfg.ragged_right = *ragged;
                         cfg.base_size = entry_size;
                         // A 0.0001pt calibration keeps the continuation-line
                         // Td on pdfTeX's 0.001bp raster.
@@ -2139,6 +2149,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut prev_depth: f64 = 0.0;
         let mut height: f64 = 0.0;
         let mut depth: f64 = 0.0;
+        let row_count = rows.len();
         for row in rows {
             let row_height = row.cells.iter().map(|c| c.height).fold(0.0, f64::max);
             let row_depth = row.cells.iter().map(|c| c.depth).fold(0.0, f64::max);
@@ -2146,7 +2157,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 height = row_height;
             } else {
                 baseline +=
-                    (prev_depth + row_height + self.cfg.lineskip + 3.0).max(self.cfg.baselineskip);
+                    (prev_depth + row_height + self.cfg.lineskip).max(self.cfg.baselineskip) + 3.0;
             }
             first = false;
             if aligned && row.cells.len() >= 2 {
@@ -2986,53 +2997,114 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             merged.extend(float_candidates.into_iter().map(FloatCand::Narrow));
             merged.sort_by_key(|c| c.order());
             let budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
-            let keep_first = false;
-            let mut blocked = [false, false];
-            let mut has_normal = [false, false];
-            let mut used = 0.0;
-            let mut kept: Vec<FloatCand> = Vec::new();
-            let mut deferred: Vec<FloatCand> = Vec::new();
-            for cand in merged {
-                let k = if cand.kind() == 't' { 1 } else { 0 };
-                if blocked[k]
-                    || (matches!(cand, FloatCand::Wide(_)) && has_normal[k])
-                {
-                    blocked[k] = true;
-                    deferred.push(cand);
-                    continue;
-                }
-                let h = cand.height();
-                // Never shrink a float: defer it to the next page instead.
-                if used + h <= budget || (keep_first && kept.is_empty()) {
-                    used += h;
-                    if matches!(cand, FloatCand::Narrow(_)) {
-                        has_normal[k] = true;
-                    }
-                    kept.push(cand);
-                } else {
-                    blocked[k] = true;
-                    deferred.push(cand);
-                }
+            if std::env::var("LRS_DEBUG_MERGE").is_ok() {
+                eprintln!(
+                    "merge page {page_no} budget={budget:.1} span={span_only:.1} reserve={reserve:.1} cands={:?}",
+                    merged
+                        .iter()
+                        .map(|c| (c.kind(), c.order(), c.height().round()))
+                        .collect::<Vec<_>>()
+                );
             }
+            let keep_first = false;
+            let two_col_narrow = self.cfg.column_count() == 2
+                && !merged.is_empty()
+                && merged.iter().all(|c| matches!(c, FloatCand::Narrow(_)));
             let mut wide_top: Vec<VBox> = Vec::new();
             let mut page_floats: Vec<FloatBox> = Vec::new();
-            for cand in kept {
-                match cand {
-                    FloatCand::Wide(w) => wide_top.push(w.vbox),
-                    FloatCand::Narrow(f) => page_floats.push(f),
-                }
-            }
+            let mut page_floats_col1: Vec<FloatBox> = Vec::new();
             let mut deferred_wide: Vec<WideBox> = Vec::new();
             let mut deferred_floats: Vec<FloatBox> = Vec::new();
-            for cand in deferred {
-                match cand {
-                    FloatCand::Wide(w) => deferred_wide.push(w),
-                    FloatCand::Narrow(f) => deferred_floats.push(f),
+            if two_col_narrow {
+                // Two-column pages have an independent top-float area per
+                // column.  Distribute the queued floats across the columns
+                // in document order, respecting LaTeX's topfraction.
+                let col_budget = (self.cfg.text_height * 0.7).max(48.0) + 2.0;
+                let mut used = [0.0f64, 0.0f64];
+                let mut blocked = [false, false];
+                if std::env::var("LRS_DEBUG_MERGE").is_ok() {
+                    eprintln!("  per-column packing budget {col_budget:.1}");
+                }
+                for cand in merged {
+                    let FloatCand::Narrow(f) = cand else { continue };
+                    let k = if f.kind == 't' { 1 } else { 0 };
+                    if blocked[k] {
+                        deferred_floats.push(f);
+                        continue;
+                    }
+                    let h = f.vbox.height + f.vbox.depth + 8.7;
+                    let first = if used[0] <= used[1] { 0 } else { 1 };
+                    let second = 1 - first;
+                    let pick = if used[first] + h <= col_budget {
+                        Some(first)
+                    } else if used[second] + h <= col_budget {
+                        Some(second)
+                    } else {
+                        None
+                    };
+                    match pick {
+                        Some(0) => {
+                            used[0] += h;
+                            page_floats.push(f);
+                        }
+                        Some(_) => {
+                            used[1] += h;
+                            page_floats_col1.push(f);
+                        }
+                        None => {
+                            blocked[k] = true;
+                            deferred_floats.push(f);
+                        }
+                    }
+                }
+            } else {
+                let mut blocked = [false, false];
+                let mut has_normal = [false, false];
+                let mut used = 0.0;
+                let mut kept: Vec<FloatCand> = Vec::new();
+                let mut deferred: Vec<FloatCand> = Vec::new();
+                for cand in merged {
+                    let k = if cand.kind() == 't' { 1 } else { 0 };
+                    if blocked[k]
+                        || (matches!(cand, FloatCand::Wide(_)) && has_normal[k])
+                    {
+                        blocked[k] = true;
+                        deferred.push(cand);
+                        continue;
+                    }
+                    let h = cand.height();
+                    // Never shrink a float: defer it to the next page instead.
+                    if used + h <= budget || (keep_first && kept.is_empty()) {
+                        used += h;
+                        if matches!(cand, FloatCand::Narrow(_)) {
+                            has_normal[k] = true;
+                        }
+                        kept.push(cand);
+                    } else {
+                        blocked[k] = true;
+                        deferred.push(cand);
+                    }
+                }
+                for cand in kept {
+                    match cand {
+                        FloatCand::Wide(w) => wide_top.push(w.vbox),
+                        FloatCand::Narrow(f) => page_floats.push(f),
+                    }
+                }
+                for cand in deferred {
+                    match cand {
+                        FloatCand::Wide(w) => deferred_wide.push(w),
+                        FloatCand::Narrow(f) => deferred_floats.push(f),
+                    }
                 }
             }
             let span_height: f64 =
                 span_only + wide_top.iter().map(|b| b.height + b.depth).sum::<f64>();
             let float_height: f64 = page_floats
+                .iter()
+                .map(|f| f.vbox.height + f.vbox.depth + 8.7)
+                .sum();
+            let float_height_col1: f64 = page_floats_col1
                 .iter()
                 .map(|f| f.vbox.height + f.vbox.depth + 8.7)
                 .sum();
@@ -3073,8 +3145,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     break;
                 }
 
-                let mut column_floats: Vec<FloatBox> = Vec::new();
-                let mut initial_height = if col_idx == 0 { float_height } else { 0.0 };
+                let mut column_floats: Vec<FloatBox> = if col_idx == 1 {
+                    std::mem::take(&mut page_floats_col1)
+                } else {
+                    Vec::new()
+                };
+                let mut initial_height = if col_idx == 0 {
+                    float_height
+                } else if col_idx == 1 {
+                    float_height_col1
+                } else {
+                    0.0
+                };
                 if col_idx > 0 && !next_floats.is_empty() {
                     // Top floats deferred from an earlier column may move to
                     // the top of this column, matching TeX's column floats.
