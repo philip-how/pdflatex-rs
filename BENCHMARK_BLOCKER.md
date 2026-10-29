@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 5d5695b (plus the current layout/math work)
+Engine commit: 2b36d3b (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -206,14 +206,28 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 96 | 842 | 26,264 | hyphenation/line breaks, figure images, display spacing |
+| gan | 85 | 841 | 26,270 | hyphenation/line breaks, figure images, display spacing |
 | attention | 354 | 22,082 | 6,748 | microtype per-line font expansion |
 | resnet | 893 | 2,644 | 34,627 | two-column float/table flow, line breaks |
-| bert | 1,446 | 10,073 | 34,419 | wide-float page placement, table text order |
+| bert | 1,299 | 10,065 | 33,943 | wide-float page placement, table text order |
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
 line at a page boundary, not by individual glyph metrics.
+
+## Dimension-parsing fixes
+
+- `\setlength{\tabcolsep}` (absolute or em) is now read and resolved at
+  the table's own font size, so BERT's 0.3em tabular padding matches.
+- `@{}` column guards suppress the outer tabcolsep.
+- `\parindent 1em`, `\topsep 4pt`, `\baselineskip ...em` now resolve
+  em/ex against the current font size instead of being treated as
+  point values.
+- enumitem `\begin{itemize}[leftmargin=1em]` is retained on the list and
+  used by the list layout.
+
+These changes made BERT's paragraph indent (82.9pt) and first bullet's
+line breaks match the reference, and cut BERT text differences by ~150.
 
 ## Next work
 
