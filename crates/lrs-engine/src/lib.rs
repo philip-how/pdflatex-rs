@@ -295,18 +295,12 @@ impl Engine {
         let t = Instant::now();
         let has_hyperref = expanded_source.contains("hyperref");
         let meta = PdfMetadata {
-            title: if has_hyperref {
-                plain_text(&doc.meta.title)
-            } else {
-                String::new()
-            },
-            author: if has_hyperref {
-                plain_text(&doc.meta.author)
-            } else {
-                String::new()
-            },
-            subject: String::new(),
-            keywords: String::new(),
+            // pdfLaTeX leaves these empty unless \hypersetup sets pdfinfo;
+            // \title/\author alone do not populate the Info dictionary.
+            title: hypersetup_value(&expanded_source, "pdftitle").unwrap_or_default(),
+            author: hypersetup_value(&expanded_source, "pdfauthor").unwrap_or_default(),
+            subject: hypersetup_value(&expanded_source, "pdfsubject").unwrap_or_default(),
+            keywords: hypersetup_value(&expanded_source, "pdfkeywords").unwrap_or_default(),
             creator: "latex-rs".into(),
             hyperref: has_hyperref,
         };
@@ -317,7 +311,8 @@ impl Engine {
             &meta,
             &PdfOptions {
                 compress: self.compress,
-                outlines: source.contains("hyperref") || source.contains("\\pdfbookmark"),
+                outlines: (source.contains("hyperref") && !source.contains("bookmarks=false"))
+                    || source.contains("\\pdfbookmark"),
                 bookmarks_numbered: source.contains("bookmarksnumbered=true")
                     || source.contains("bookmarksnumbered,"),
             },
@@ -429,6 +424,35 @@ fn split_bib_label(label: &str) -> (String, Option<String>) {
         }
     }
     (label.replace('~', " "), None)
+}
+
+fn hypersetup_value(source: &str, key: &str) -> Option<String> {
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\hypersetup") {
+        rest = &rest[pos + "\\hypersetup".len()..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        let needle = format!("{key}=");
+        if let Some(k) = body.find(&needle) {
+            let value = body[k + needle.len()..].trim_start();
+            let value = if let Some(stripped) = value.strip_prefix('{') {
+                let (inner, _) = balanced_group(stripped, 0);
+                inner
+            } else {
+                value
+                    .split(|c: char| c == ',' || c == '}')
+                    .next()
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let value = value.trim().trim_matches('"').to_string();
+            if !value.is_empty() {
+                return Some(value);
+            }
+        }
+        rest = &rest[next..];
+    }
+    None
 }
 
 fn resolve_references(
