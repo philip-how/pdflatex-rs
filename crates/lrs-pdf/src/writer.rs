@@ -2059,9 +2059,6 @@ fn write_destinations(
         let name = if h.number.is_empty() {
             // hyperref gives unnumbered sectioning commands a
             // `section*.N` destination (e.g. \section*{References}).
-            if h.level > 4 {
-                continue;
-            }
             starred_sections += 1;
             format!("section*.{starred_sections}")
         } else {

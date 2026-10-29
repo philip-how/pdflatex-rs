@@ -118,6 +118,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         column_types: HashMap::new(),
         colors: HashMap::new(),
     };
+    p.ex.set_counter("secnumdepth", 3);
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
     p.ex.define_simple_macro("arraystretch", "1");
@@ -136,6 +137,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
             style: TextStyle::default().with_size(options.base_font_size),
         }];
     }
+    p.ex.set_counter("secnumdepth", 3);
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
     blocks = merge_float_paragraphs(blocks);
@@ -759,7 +761,17 @@ impl Parser {
             "paragraph" => 5,
             _ => 6,
         };
-        let number = if starred {
+        let latex_level = match name {
+            "part" => -1,
+            "chapter" => 0,
+            "section" => 1,
+            "subsection" => 2,
+            "subsubsection" => 3,
+            "paragraph" => 4,
+            _ => 5,
+        };
+        let numbered = !starred && latex_level <= self.ex.counter("secnumdepth") as i32;
+        let number = if !numbered {
             String::new()
         } else {
             let counter = match name {
@@ -790,7 +802,7 @@ impl Parser {
             level,
             title,
             number,
-            starred,
+            starred: starred || !numbered,
             toc: !starred,
             line,
         }));
