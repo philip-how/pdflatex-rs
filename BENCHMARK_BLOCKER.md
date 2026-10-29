@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 897e8ac (plus the current layout/math work)
+Engine commit: 6d34b3d (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -187,6 +187,20 @@ All Type1 programs, AFMs and TFMs are checked in with the URW and CM
 license/notice files.  Remaining font-family gaps are small design variants
 (CMR9/CMR5 and Nimbus Sans at some sizes) rather than whole-document
 selection.
+
+## Recent fixes
+
+- Two-column pages that also carry a `table*`/`figure*` now keep wide
+  floats in the full-width top area and pack narrow floats per column;
+  previously the single-column packer silently dropped every `WideFloat`,
+  so BERT's appendix figures (14- and 24-image Form XObjects) and ResNet's
+  wide figures were absent.
+- A `\multicolumn` cell no longer determines a single column's natural
+  width, so five-column leaderboard tables fit their column.
+- `\textsc`/`\textbf`/`\textsf`/`\texttt` inside math emit real text
+  runs at script size (caps face for `\textsc`) instead of math italics.
+- Top floats fill column 0's `\topfraction` area before column 1, matching
+  TeX's output routine.
 
 ## Corpus metrics (v2 comparator, 100 DPI compare of the current PDFs)
 
