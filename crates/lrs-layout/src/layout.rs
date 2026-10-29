@@ -1700,21 +1700,52 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             .unwrap_or(entry_size * 1.2 - 0.0001);
                         cfg.bib_period_sf = true;
                         let l = self.par.layout(&body_inlines, &cfg);
-                        let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
-                        label_hb.shift(0.0, -first_baseline);
+                        // The label used to occupy its own line box; keep the
+                        // entry's vertical rhythm with a leading glue of the
+                        // first line's height (discarded at a page top).
+                        let first_height =
+                            l.lines.first().map(|line| line.height).unwrap_or(0.0);
+                        out.push(VNode::Glue {
+                            height: first_height,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
                         label_hb.items.push(Item::Anchor {
                             x: 0.0,
                             y: 0.0,
                             key: format!("__cite_{}", entry.key),
                         });
-                        let mut lab =
-                            VBox::plain(label_hb.width, first_baseline, 0.0, label_hb.items);
-                        lab.x = x;
-                        lab.content_hash =
-                            lrs_tex::hash(&(label_hb.width.to_bits(), first_baseline.to_bits()));
-                        out.push(VNode::Box(lab));
                         let mut body_out = Vec::new();
                         self.push_paragraph(&mut body_out, Rc::new(l), x + body_x);
+                        // The label and the first body line form one line box in
+                        // TeX: keep them together so a page break cannot leave
+                        // the label stranded at the top of the next page, and
+                        // use the line's own height (not label+line) for
+                        // \topskip.
+                        if let Some(VNode::Box(first)) = body_out.first_mut() {
+                            let mut merged_items = label_hb.items.clone();
+                            let mut line_items = match &first.items {
+                                BoxItems::Owned(items) => items.clone(),
+                                BoxItems::ParagraphLine(layout, line) => {
+                                    layout.lines[*line].hb.items.clone()
+                                }
+                            };
+                            crate::display::shift_items(&mut line_items, body_x, 0.0);
+                            merged_items.append(&mut line_items);
+                            // The old separate label box used the first line's
+                            // height, which is what the class spacing was
+                            // calibrated against.
+                            let height = first.height;
+                            let depth = first.depth;
+                            let mut merged =
+                                VBox::plain(body_x + first.width, height, depth, merged_items);
+                            merged.x = x;
+                            merged.content_hash = first.content_hash ^ lrs_tex::hash(&(
+                                label_hb.width.to_bits(),
+                                height.to_bits(),
+                            ));
+                            *first = merged;
+                        }
                         out.append(&mut body_out);
                         for b in &rest {
                             let inner = self.layout_blocks(
@@ -3777,6 +3808,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                     }
                     next_floats = rest;
+                }
+                // TeX discards glue, kerns and penalties at the top of a
+                // fresh page or column: list topsep, parskip and item
+                // separators must not push the first box down.
+                while pos < material.len() {
+                    match &material[pos] {
+                        VNode::Glue { .. } | VNode::Penalty { .. } => pos += 1,
+                        _ => break,
+                    }
+                }
+                if pos >= material.len() {
+                    break;
                 }
                 let mut i = pos;
                 let mut skipped: Vec<usize> = Vec::new();

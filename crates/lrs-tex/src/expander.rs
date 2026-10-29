@@ -1611,14 +1611,97 @@ impl Expander {
     }
 
     /// Expand the counter's `\the...` macro (or fall back to arabic).
+    ///
+    /// This expands the macro body directly instead of pushing it through the
+    /// document stream: `\arabic{...}` and friends are self-contained, and a
+    /// stream-based expansion can leak a following `\label` into the number
+    /// (LaTeX's theorem counter is stepped before its body is read).
     pub fn counter_text(&mut self, name: &str) -> String {
-        let key: Rc<str> = Rc::from(format!("the{name}"));
-        if let Some(body) = self.macros.get(&key).map(|m| m.body.clone()) {
-            let expanded = self.expand_all(body);
-            tokens_to_string(&expanded)
+        self.expand_the(name, 0)
+    }
+
+    fn expand_the(&self, name: &str, depth: usize) -> String {
+        if depth > 8 {
+            return self.counter(name).to_string();
+        }
+        let key = format!("the{name}");
+        if let Some(body) = self.macros.get(key.as_str()).map(|m| m.body.clone()) {
+            self.expand_counter_body(&body, depth + 1)
         } else {
             self.counter(name).to_string()
         }
+    }
+
+    fn expand_counter_body(&self, tokens: &[Token], depth: usize) -> String {
+        if depth > 8 {
+            return String::new();
+        }
+        let mut out = String::new();
+        let mut i = 0;
+        while i < tokens.len() {
+            let t = &tokens[i];
+            if let Some(cmd) = t.control_name() {
+                if matches!(cmd, "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol") {
+                    if let Some((group, next)) = token_group(tokens, i + 1) {
+                        let counter = tokens_to_string(&group).trim().to_string();
+                        let v = *self.counters.values.get(&counter).unwrap_or(&0);
+                        out.push_str(&format_counter(
+                            cmd,
+                            v,
+                            &self.counters.values,
+                            &counter,
+                        ));
+                        i = next;
+                        continue;
+                    }
+                }
+                if let Some(kind) = cmd.strip_prefix('@') {
+                    if matches!(kind, "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol") {
+                        if let Some(cname) = tokens.get(i + 1).and_then(|t| t.control_name()) {
+                            if let Some(counter) = cname.strip_prefix("c@") {
+                                let v = *self.counters.values.get(counter).unwrap_or(&0);
+                                out.push_str(&format_counter(
+                                    kind,
+                                    v,
+                                    &self.counters.values,
+                                    counter,
+                                ));
+                                i += 2;
+                                continue;
+                            }
+                        }
+                    }
+                }
+                if cmd == "the" {
+                    if let Some(next) = tokens.get(i + 1) {
+                        if let Some(cname) = next.control_name() {
+                            if let Some(counter) = cname.strip_prefix("c@") {
+                                out.push_str(&self.expand_the(counter, depth + 1));
+                                i += 2;
+                                continue;
+                            }
+                        }
+                        if let Some((group, next)) = token_group(tokens, i + 1) {
+                            let counter = tokens_to_string(&group).trim().to_string();
+                            out.push_str(&self.expand_the(&counter, depth + 1));
+                            i = next;
+                            continue;
+                        }
+                    }
+                }
+                if let Some(counter) = cmd.strip_prefix("the").filter(|s| !s.is_empty()) {
+                    out.push_str(&self.expand_the(counter, depth + 1));
+                    i += 1;
+                    continue;
+                }
+                out.push_str(tokens_to_string(&tokens[i..i + 1]).trim_start_matches('\\'));
+                i += 1;
+                continue;
+            }
+            out.push_str(&tokens_to_string(&tokens[i..i + 1]));
+            i += 1;
+        }
+        out
     }
 
     pub fn expand_all(&mut self, tokens: Vec<Token>) -> Vec<Token> {
@@ -2090,6 +2173,26 @@ fn split_options(s: &str) -> Vec<String> {
         .map(|x| x.trim().to_string())
         .filter(|x| !x.is_empty())
         .collect()
+}
+
+fn token_group(tokens: &[Token], start: usize) -> Option<(Vec<Token>, usize)> {
+    if !tokens.get(start)?.is_begin_group() {
+        return None;
+    }
+    let mut depth = 1usize;
+    let mut i = start + 1;
+    while i < tokens.len() {
+        if tokens[i].is_begin_group() {
+            depth += 1;
+        } else if tokens[i].is_end_group() {
+            depth -= 1;
+            if depth == 0 {
+                return Some((tokens[start + 1..i].to_vec(), i + 1));
+            }
+        }
+        i += 1;
+    }
+    None
 }
 
 fn format_counter(kind: &str, value: i64, values: &HashMap<String, i64>, name: &str) -> String {

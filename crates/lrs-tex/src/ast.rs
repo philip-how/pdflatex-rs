@@ -364,6 +364,9 @@ pub struct FigureBlock {
 pub struct BibEntry {
     pub key: String,
     pub label: Vec<Inline>,
+    /// The `.bbl`'s optional `[author(year)]` label, retained even when the
+    /// bibliography prints numeric labels so `\citet` can name the author.
+    pub author_label: Option<Vec<Inline>>,
     /// True when the .bbl supplied an optional `[author(year)]` label.
     pub had_optional: bool,
     pub body: Vec<Block>,

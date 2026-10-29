@@ -3496,10 +3496,9 @@ impl Parser {
         let title_tokens = self.ex.expand_theorem_title(&def.title);
         let kind_title = tokens_to_text(&title_tokens);
         let mut note = self.ex.read_optional_group();
-        let body = self.parse_blocks(Term::Env(env.to_string())).0;
-        if let Some(n) = note.take() {
-            let _ = n;
-        }
+        // LaTeX's theorem environment steps its counter at \begin, before
+        // the body is read, so a \label inside the body refers to this
+        // theorem (not to the preceding equation).
         let number = if def.numbered {
             if let Some(within) = &def.within {
                 let _ = within;
@@ -3511,6 +3510,10 @@ impl Parser {
         } else {
             String::new()
         };
+        let body = self.parse_blocks(Term::Env(env.to_string())).0;
+        if let Some(n) = note.take() {
+            let _ = n;
+        }
         if kind_title.is_empty() {
             Block::Aligned {
                 align: Align::Justify,
@@ -3560,6 +3563,7 @@ impl Parser {
         let mut current: Vec<Block> = Vec::new();
         let mut current_key = String::new();
         let mut current_label: Vec<Inline> = Vec::new();
+        let mut current_author_label: Option<Vec<Inline>> = None;
         let mut had_optional_current = false;
         let mut started = false;
         loop {
@@ -3587,11 +3591,13 @@ impl Parser {
                         entries.push(BibEntry {
                             key: std::mem::take(&mut current_key),
                             label: std::mem::take(&mut current_label),
+                            author_label: current_author_label.take(),
                             had_optional: had_optional_current,
                             body: merge_bib_blocks(std::mem::take(&mut current)),
                         });
                     }
                     had_optional_current = optional.is_some();
+                    current_author_label = optional.clone();
                     started = true;
                     current_key = key.clone();
                     if !key.is_empty() {
@@ -3618,6 +3624,7 @@ impl Parser {
                         entries.push(BibEntry {
                             key: current_key,
                             label: current_label,
+                            author_label: current_author_label.take(),
                             had_optional: had_optional_current,
                             body: merge_bib_blocks(current),
                         });

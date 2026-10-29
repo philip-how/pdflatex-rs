@@ -598,7 +598,12 @@ fn resolve_references(
     for block in &doc.blocks {
         if let lrs_tex::Block::Bibliography { entries: list, .. } = block {
             for entry in list {
-                let text = inline_plain_text(&entry.label);
+                let text = entry
+                    .author_label
+                    .as_ref()
+                    .map(|l| inline_plain_text(l))
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| inline_plain_text(&entry.label));
                 let (author, year) = split_bib_label(&text);
                 if !author.is_empty() {
                     entries.insert(entry.key.clone(), (author, year));
@@ -686,7 +691,10 @@ fn format_citation(
     numeric_sort: bool,
 ) -> String {
     let parts = cite_parts(key, kind, cites);
-    let author_year = parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+    // natbib's numeric mode still knows author/year from the .bbl labels, but
+    // prints numeric citations; only author-year mode renders them inline.
+    let author_year =
+        !numeric_cites && parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
     if matches!(kind, RefKind::Cite | RefKind::CiteParen) && !author_year {
         let mut nums: Vec<usize> = parts.iter().filter_map(|(_, _, n)| *n).collect();
         if !nums.is_empty() {
@@ -706,6 +714,31 @@ fn format_citation(
                 RefKind::CiteParen if !numeric_cites => format!("({body})"),
                 _ => format!("[{body}]"),
             };
+        }
+    }
+    if !author_year {
+        // natbib's numeric \citet prints the author before the number:
+        // "Breuleux et al. [8]".
+        if matches!(kind, RefKind::CiteAuthor) {
+            return parts
+                .iter()
+                .map(|(author, _, number)| {
+                    author
+                        .map(|a| a.to_string())
+                        .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+        }
+        if matches!(kind, RefKind::CiteYear) {
+            return parts
+                .iter()
+                .map(|(_, year, number)| {
+                    year.map(|y| y.to_string())
+                        .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
         }
     }
     if matches!(kind, RefKind::Cite) && author_year {
