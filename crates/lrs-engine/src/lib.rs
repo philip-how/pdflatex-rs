@@ -314,7 +314,10 @@ impl Engine {
         }
         let layout_time = t.elapsed();
         let t = Instant::now();
-        let has_hyperref = expanded_source.contains("hyperref");
+        // Comments must not enable hyperref: GAN ships a commented-out
+        // \usepackage{hyperref} and its reference PDF has no catalog extras.
+        let scan_source = strip_comments(&source);
+        let has_hyperref = scan_source.contains("hyperref");
         let meta = PdfMetadata {
             // pdfLaTeX leaves these empty unless \hypersetup sets pdfinfo;
             // \title/\author alone do not populate the Info dictionary.
@@ -332,8 +335,8 @@ impl Engine {
             &meta,
             &PdfOptions {
                 compress: self.compress,
-                outlines: (source.contains("hyperref") && !source.contains("bookmarks=false"))
-                    || source.contains("\\pdfbookmark"),
+                outlines: (has_hyperref && !scan_source.contains("bookmarks=false"))
+                    || scan_source.contains("\\pdfbookmark"),
                 bookmarks_numbered: source.contains("bookmarksnumbered=true")
                     || source.contains("bookmarksnumbered,"),
                 toc_depth: scan_toc_depth(&expanded_source),
