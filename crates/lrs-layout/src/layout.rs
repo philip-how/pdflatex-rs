@@ -78,6 +78,13 @@ pub struct LayoutConfig {
     pub caption_size: Option<Pt>,
     /// Horizontal inset applied to float captions (class-dependent).
     pub caption_inset: Pt,
+    /// Separator between the caption number and text ("Figure 1: " / ".").
+    pub caption_sep: String,
+    /// CVPR-style abstracts are italic.
+    pub abstract_italic: bool,
+    /// Horizontal inset for the abstract body (None = class default 17pt).
+    pub abstract_inset: Option<Pt>,
+    pub abstract_heading_size: Option<Pt>,
     pub par_indent: Pt,
     pub par_skip: Pt,
     pub baselineskip: Pt,
@@ -165,6 +172,10 @@ impl Default for LayoutConfig {
             heading_ragged: [false; 7],
             caption_size: None,
             caption_inset: 0.0,
+            caption_sep: ": ".into(),
+            abstract_italic: false,
+            abstract_inset: None,
+            abstract_heading_size: None,
             par_indent: 15.0,
             par_skip: 0.0,
             baselineskip: 12.0,
@@ -789,8 +800,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 1.0,
                             shrink: 1.0,
                         });
-                        let mut style = TextStyle::default()
-                            .with_size(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2));
+                        let mut style = TextStyle::default().with_size(
+                            self.cfg
+                                .abstract_heading_size
+                                .unwrap_or(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2)),
+                        );
                         style.bold = true;
                         let mut cfg = self.par_cfg(width);
                         cfg.align = Align::Center;
@@ -808,18 +822,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 1.0,
                             shrink: 1.0,
                         });
-                        let indent = 17.0;
-                        let right_margin = 17.0;
+                        let indent = self.cfg.abstract_inset.unwrap_or(17.0);
+                        let right_margin = indent;
                         let saved = self.cfg.par_indent;
                         let saved_lead = self.cfg.paragraph_leading;
-                        self.cfg.par_indent = 0.0;
+                        if self.cfg.abstract_inset.is_none() {
+                            self.cfg.par_indent = 0.0;
+                        }
                         if self.cfg.abstract_leading.is_some() {
                             self.cfg.paragraph_leading = self.cfg.abstract_leading;
                         }
-                        let body_blocks = match self.cfg.abstract_size {
+                        let mut body_blocks = match self.cfg.abstract_size {
                             Some(size) => restyle_size(inner, size),
                             None => inner.clone(),
                         };
+                        if self.cfg.abstract_italic {
+                            body_blocks = restyle_italic(&body_blocks);
+                        }
                         let body = self.layout_blocks(
                             &body_blocks,
                             (width - indent - right_margin).max(48.0),
@@ -1616,7 +1635,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let mut cap = Vec::new();
                         if !f.number.is_empty() {
                             cap.push(Inline::Text {
-                                text: format!("Figure {}: ", f.number),
+                                text: format!("Figure {}{}", f.number, self.cfg.caption_sep),
                                 style,
                             });
                         }
@@ -2244,7 +2263,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
-                    text: format!("Table {}: ", table.number),
+                    text: format!("Table {}{}", table.number, self.cfg.caption_sep),
                     style,
                 });
             }
@@ -2512,7 +2531,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
-                    text: format!("Table {}: ", table.number),
+                    text: format!("Table {}{}", table.number, self.cfg.caption_sep),
                     style,
                 });
             }
@@ -4571,6 +4590,70 @@ fn restyle_size_inlines(inlines: &[Inline], size: Pt) -> Vec<Inline> {
                 Inline::Superscript(restyle_size_inlines(children, size))
             }
             Inline::Subscript(children) => Inline::Subscript(restyle_size_inlines(children, size)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn restyle_italic(blocks: &[Block]) -> Vec<Block> {
+    blocks
+        .iter()
+        .map(|block| match block {
+            Block::Paragraph(p) => {
+                let inlines = p
+                    .inlines
+                    .iter()
+                    .map(|inline| match inline {
+                        Inline::Text { text, style } => {
+                            let mut st = *style;
+                            st.italic = true;
+                            Inline::Text {
+                                text: text.clone(),
+                                style: st,
+                            }
+                        }
+                        Inline::Link { url, children } => Inline::Link {
+                            url: url.clone(),
+                            children: restyle_italic_inline(children),
+                        },
+                        Inline::HBox(children) => {
+                            Inline::HBox(restyle_italic_inline(children))
+                        }
+                        other => other.clone(),
+                    })
+                    .collect();
+                Block::Paragraph(lrs_tex::Paragraph {
+                    inlines,
+                    ..p.clone()
+                })
+            }
+            Block::Quote(inner) => Block::Quote(restyle_italic(inner)),
+            Block::Aligned { align, blocks } => Block::Aligned {
+                align: *align,
+                blocks: restyle_italic(blocks),
+            },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn restyle_italic_inline(inlines: &[Inline]) -> Vec<Inline> {
+    inlines
+        .iter()
+        .map(|inline| match inline {
+            Inline::Text { text, style } => {
+                let mut st = *style;
+                st.italic = true;
+                Inline::Text {
+                    text: text.clone(),
+                    style: st,
+                }
+            }
+            Inline::Link { url, children } => Inline::Link {
+                url: url.clone(),
+                children: restyle_italic_inline(children),
+            },
+            Inline::HBox(children) => Inline::HBox(restyle_italic_inline(children)),
             other => other.clone(),
         })
         .collect()

@@ -930,6 +930,10 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             None
         },
         caption_inset: 0.0,
+        caption_sep: ": ".into(),
+        abstract_italic: false,
+        abstract_inset: None,
+        abstract_heading_size: None,
         footnote_leading: if size >= 11.9 {
             12.0
         } else if size >= 10.9 {
@@ -1519,6 +1523,11 @@ fn apply_caption_style(cfg: &mut LayoutConfig, source: &str) {
     }
     if found {
         cfg.caption_inset = 0.0;
+        if source.contains("#1.~") {
+            cfg.caption_sep = ". ".into();
+        } else if source.contains("#1:~") {
+            cfg.caption_sep = ": ".into();
+        }
     }
 }
 
@@ -1656,6 +1665,20 @@ fn latex_absolute_size(name: &str, base: f64) -> Option<f64> {
 }
 
 fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
+    if let Some(pos) = source.find("\\def\\abstract") {
+        if let Some(open) = source[pos..].find('{') {
+            let (body, _) = balanced_group(&source[pos..], open);
+            if body.contains("\\it") || body.contains("\\itshape") {
+                cfg.abstract_italic = true;
+            }
+            cfg.abstract_inset = Some(0.0);
+            if body.contains("\\large") {
+                cfg.abstract_heading_size = Some(12.0);
+            } else if body.contains("\\Large") {
+                cfg.abstract_heading_size = Some(14.4);
+            }
+        }
+    }
     let mut found = None;
     for marker in ["\\renewenvironment{abstract}", "\\newenvironment{abstract}"] {
         if let Some(p) = source.find(marker) {
