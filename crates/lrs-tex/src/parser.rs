@@ -1342,10 +1342,7 @@ impl Parser {
                 let url = self.read_group_string(line).unwrap_or_default();
                 let mut s = *style;
                 s.family = FontFamily::Mono;
-                let children = vec![Inline::Text {
-                    text: url.clone(),
-                    style: s,
-                }];
+                let children = url_break_inlines(&url, s);
                 out.push(Inline::Link { url, children });
                 true
             }
@@ -1353,7 +1350,7 @@ impl Parser {
                 let text = self.read_group_string(line).unwrap_or_default();
                 let mut s = *style;
                 s.family = FontFamily::Mono;
-                out.push(Inline::Text { text, style: s });
+                extend_inlines(out, url_break_inlines(&text, s));
                 true
             }
             "ref" | "eqref" | "pageref" | "autoref" | "cref" | "Cref" | "labelcref" => {
@@ -3812,6 +3809,22 @@ fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {
     }
     if let Some(p) = pending {
         out.push(Block::Paragraph(p));
+    }
+    out
+}
+
+/// `\url` and `\nolinkurl` may break between any two characters; emit
+/// zero-width breakpoints so a long URL does not force a whole line.
+fn url_break_inlines(url: &str, style: TextStyle) -> Vec<Inline> {
+    let mut out = Vec::new();
+    for (i, c) in url.chars().enumerate() {
+        if i > 0 {
+            out.push(Inline::BreakOpportunity);
+        }
+        out.push(Inline::Text {
+            text: c.to_string(),
+            style,
+        });
     }
     out
 }

@@ -433,6 +433,15 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                 }
+                Inline::BreakOpportunity => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Penalty {
+                        value: 0,
+                        flagged: false,
+                        hyphen: None,
+                        kern: 0.0,
+                    });
+                }
                 Inline::Link { url, children } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let arc: Arc<str> = Arc::from(url.as_str());
@@ -487,6 +496,14 @@ impl<'a> ParagraphLayouter<'a> {
                                         footnotes: Vec::new(),
                                     }));
                                 }
+                            }
+                            Inline::BreakOpportunity => {
+                                nodes.push(Node::Penalty {
+                                    value: 0,
+                                    flagged: false,
+                                    hyphen: None,
+                                    kern: 0.0,
+                                });
                             }
                             _ => {
                                 let mut hb =
@@ -1425,7 +1442,7 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::Nbsp => {
                     hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
                 }
-                Inline::ColumnBreak | Inline::RowBreak => {}
+                Inline::ColumnBreak | Inline::RowBreak | Inline::BreakOpportunity => {}
                 Inline::Footnote(idx) => {
                     let marks = [
                         "\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}",

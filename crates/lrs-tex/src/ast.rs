@@ -203,6 +203,8 @@ pub enum Inline {
         angle: i32,
         children: Vec<Inline>,
     },
+    /// A zero-width legal breakpoint, used inside URLs.
+    BreakOpportunity,
     /// \scalebox / \resizebox: scale the inner box uniformly to a target
     /// width/height (None means keep the aspect ratio, LaTeX's `!`).
     Scaled {
