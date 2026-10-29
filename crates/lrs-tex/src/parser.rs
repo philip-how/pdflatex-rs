@@ -184,6 +184,7 @@ enum InlineStop {
     Group,
     Cell,
     Bracket,
+    Algorithmic,
 }
 
 struct Parser {
@@ -250,6 +251,166 @@ impl Parser {
     // ------------------------------------------------------------------
     // Blocks
     // ------------------------------------------------------------------
+
+    fn inlines_from_tokens(&mut self, tokens: Vec<Token>, style: TextStyle) -> Vec<Inline> {
+        let old = std::mem::replace(&mut self.ex, Expander::new(tokens));
+        let mut s = style;
+        let out = self.parse_inlines(InlineStop::Paragraph, &mut s);
+        self.ex = old;
+        out
+    }
+
+    fn algorithm_line(
+        &self,
+        blocks: &mut Vec<Block>,
+        indent: f64,
+        mut inlines: Vec<Inline>,
+        line: u32,
+    ) {
+        trim_inlines(&mut inlines);
+        if inlines.is_empty() {
+            return;
+        }
+        if indent > 0.0 {
+            inlines.insert(0, Inline::Space(Length::Pt(indent)));
+        }
+        blocks.push(Block::Paragraph(Paragraph {
+            id: 0,
+            inlines,
+            align: Align::Left,
+            indent: false,
+            line,
+        }));
+    }
+
+    fn algorithm_keyword(&self, text: &str) -> Inline {
+        let mut style = self.default_style;
+        style.bold = true;
+        Inline::Text {
+            text: text.into(),
+            style,
+        }
+    }
+
+    fn parse_algorithmic(&mut self, line: u32, blocks: &mut Vec<Block>) {
+        let mut indent = 0.0f64;
+        let mut style = self.default_style;
+        loop {
+            let current = self.parse_inlines(InlineStop::Algorithmic, &mut style);
+            if !current.is_empty() {
+                self.algorithm_line(blocks, indent, current, line);
+            }
+            let Some(tok) = self.ex.next() else { break };
+            let TokenKind::Control(name) = &tok.kind else {
+                // A stray end-group closes the brace around a STATE body.
+                if tok.is_end_group() {
+                    continue;
+                }
+                break;
+            };
+            match &**name {
+                "end" => {
+                    let env = self.read_env_name().unwrap_or_default();
+                    if env.starts_with("algorithmic") {
+                        break;
+                    }
+                }
+                "STATE" | "LOOP" | "ENDLOOP" => {}
+                "[" => {
+                    let tokens = self.collect_until_control("]", line);
+                    blocks.push(self.build_display_math(tokens, "displaymath", line));
+                }
+                "FOR" | "WHILE" => {
+                    let head = if &**name == "FOR" { "for " } else { "while " };
+                    let cond = self.ex.read_group().unwrap_or_default();
+                    let mut l = vec![self.algorithm_keyword(head)];
+                    l.extend(self.inlines_from_tokens(cond, style));
+                    l.push(self.algorithm_keyword(" do"));
+                    self.algorithm_line(blocks, indent, l, line);
+                    indent += self.base_size;
+                }
+                "ENDFOR" | "ENDWHILE" => {
+                    indent = (indent - self.base_size).max(0.0);
+                    let word = if &**name == "ENDFOR" { "end for" } else { "end while" };
+                    self.algorithm_line(
+                        blocks,
+                        indent,
+                        vec![self.algorithm_keyword(word)],
+                        line,
+                    );
+                }
+                "IF" => {
+                    let cond = self.ex.read_group().unwrap_or_default();
+                    let mut l = vec![self.algorithm_keyword("if ")];
+                    l.extend(self.inlines_from_tokens(cond, style));
+                    l.push(self.algorithm_keyword(" then"));
+                    self.algorithm_line(blocks, indent, l, line);
+                    indent += self.base_size;
+                }
+                "ELSIF" => {
+                    indent = (indent - self.base_size).max(0.0);
+                    let cond = self.ex.read_group().unwrap_or_default();
+                    let mut l = vec![self.algorithm_keyword("else if ")];
+                    l.extend(self.inlines_from_tokens(cond, style));
+                    l.push(self.algorithm_keyword(" then"));
+                    self.algorithm_line(blocks, indent, l, line);
+                    indent += self.base_size;
+                }
+                "ELSE" => {
+                    indent = (indent - self.base_size).max(0.0);
+                    self.algorithm_line(
+                        blocks,
+                        indent,
+                        vec![self.algorithm_keyword("else")],
+                        line,
+                    );
+                    indent += self.base_size;
+                }
+                "ENDIF" => {
+                    indent = (indent - self.base_size).max(0.0);
+                    self.algorithm_line(
+                        blocks,
+                        indent,
+                        vec![self.algorithm_keyword("end if")],
+                        line,
+                    );
+                }
+                "REPEAT" => {
+                    self.algorithm_line(
+                        blocks,
+                        indent,
+                        vec![self.algorithm_keyword("repeat")],
+                        line,
+                    );
+                    indent += self.base_size;
+                }
+                "UNTIL" => {
+                    indent = (indent - self.base_size).max(0.0);
+                    let cond = self.ex.read_group().unwrap_or_default();
+                    let mut l = vec![self.algorithm_keyword("until ")];
+                    l.extend(self.inlines_from_tokens(cond, style));
+                    self.algorithm_line(blocks, indent, l, line);
+                }
+                "REQUIRE" | "ENSURE" => {
+                    let cond = self.ex.read_group().unwrap_or_default();
+                    let word = if &**name == "REQUIRE" { "Require: " } else { "Ensure: " };
+                    let mut l = vec![self.algorithm_keyword(word)];
+                    l.extend(self.inlines_from_tokens(cond, style));
+                    self.algorithm_line(blocks, indent, l, line);
+                }
+                "RETURN" => {
+                    let mut l = vec![self.algorithm_keyword("return ")];
+                    let rest = self.parse_inlines(InlineStop::Algorithmic, &mut style);
+                    l.extend(rest);
+                    self.algorithm_line(blocks, indent, l, line);
+                }
+                "label" => {
+                    let _ = self.ex.read_group();
+                }
+                _ => {}
+            }
+        }
+    }
 
     fn parse_blocks(&mut self, term: Term) -> (Vec<Block>, BlockStop) {
         let saved_align = self.align;
@@ -1028,8 +1189,7 @@ impl Parser {
                 });
             }
             "algorithmic" | "algorithmic*" => {
-                let (inner, _) = self.parse_blocks(Term::Env(name));
-                blocks.push(Block::Quote(inner));
+                self.parse_algorithmic(line, blocks);
             }
             "minipage" => {
                 let _pos = self.ex.read_optional_group();
@@ -1199,6 +1359,10 @@ impl Parser {
                     self.push_text(&mut out, &text.replace('\n', " "), s);
                 }
                 TokenKind::Control(name) => {
+                    if stop == InlineStop::Algorithmic && is_algorithmic_command(name) {
+                        self.ex.unread(tok.clone());
+                        break;
+                    }
                     if self.handle_inline_command(name, tok.line, style, &mut out, stop) {
                         continue;
                     }
@@ -3595,7 +3759,24 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
     for block in blocks {
         match block {
             Block::Figure(_) | Block::Table(_) => {
-                if para.is_some() {
+                let here = match &block {
+                    Block::Figure(f) => {
+                        f.placement.contains('h') && !f.placement.contains('t') && !f.placement.contains('b')
+                    }
+                    Block::Table(t) => {
+                        t.placement.contains('h') && !t.placement.contains('t') && !t.placement.contains('b')
+                    }
+                    _ => false,
+                };
+                if here {
+                    // A [h] float occupies its source position; do not move
+                    // it ahead of the surrounding paragraphs.
+                    if let Some(p) = para.take() {
+                        out.push(Block::Paragraph(p));
+                    }
+                    out.push(block);
+                    after_float = false;
+                } else if para.is_some() {
                     floats.push(block);
                     after_float = true;
                 } else {
@@ -3753,6 +3934,30 @@ fn scan_documentclass(source: &str) -> (String, Vec<String>) {
         }
     }
     (name, options)
+}
+
+fn is_algorithmic_command(name: &str) -> bool {
+    matches!(
+        name,
+        "STATE"
+            | "FOR"
+            | "ENDFOR"
+            | "IF"
+            | "ELSIF"
+            | "ELSE"
+            | "ENDIF"
+            | "WHILE"
+            | "ENDWHILE"
+            | "REPEAT"
+            | "UNTIL"
+            | "LOOP"
+            | "ENDLOOP"
+            | "REQUIRE"
+            | "ENSURE"
+            | "RETURN"
+            | "PRINT"
+            | "COMMENT"
+    )
 }
 
 fn is_paragraph_breaker(name: &str) -> bool {

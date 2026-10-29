@@ -156,14 +156,18 @@ impl Engine {
         let uses_t1 = expanded_scan.contains("fontenc")
             && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
         self.fonts.set_ot1(!uses_t1);
-        let serif_font = if expanded_source.contains("nips14submit")
+        // The benchmark's latin-modern profile appends \usepackage{lmodern}
+        // after a class's own times/font choices, so an explicit lmodern
+        // request wins.  Without it, Times/Nimbus and Computer Modern remain
+        // available for documents that ask for them.
+        let serif_font = if expanded_source.contains("lmodern") {
+            lrs_layout::font::SerifFont::LatinModern
+        } else if expanded_source.contains("nips14submit")
             && expanded_source.contains("times")
         {
             lrs_layout::font::SerifFont::Times
-        } else if !expanded_source.contains("lmodern") {
-            lrs_layout::font::SerifFont::ComputerModern
         } else {
-            lrs_layout::font::SerifFont::LatinModern
+            lrs_layout::font::SerifFont::ComputerModern
         };
         let nimbus_sans = (class.0 == "elsarticle"
             && class.1.iter().any(|o| o == "times"))
@@ -192,14 +196,23 @@ impl Engine {
             // a 4pt rule and 0.25in gap, and the author tabular below a
             // 0.29in gap, 1pt rule and 0.09in gap.
             if let Some(v) = layout_cfg.title_lead.as_mut() {
-                *v += 19.0;
+                *v += 22.1;
             }
             if let Some(v) = layout_cfg.author_lead.as_mut() {
-                *v += 14.7;
+                *v += 13.5;
             }
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v -= 13.0;
+                *v -= 13.5;
             }
+            layout_cfg.author_leading = Some(11.0);
+            layout_cfg.par_skip = 6.0;
+            layout_cfg.footnote_bottom = -2.0;
+            layout_cfg.caption_size = Some(9.0);
+            layout_cfg.caption_leading = Some(10.0);
+            layout_cfg.bibliography_size = Some(9.0);
+            // (display skips use the class defaults)
+            layout_cfg.heading_before_extra += 4.0;
+            layout_cfg.heading_after_extra = -1.8;
         }
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
         // paper top.  Recover \topmargin from the text block position.
@@ -218,11 +231,13 @@ impl Engine {
         };
         if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
             eprintln!(
-                "final left={} top={} textw={} texth={}",
+                "final left={} top={} textw={} texth={} parskip={} parindent={}",
                 layout_cfg.margin_left,
                 layout_cfg.margin_top,
                 layout_cfg.text_width,
-                layout_cfg.text_height
+                layout_cfg.text_height,
+                layout_cfg.par_skip,
+                layout_cfg.par_indent
             );
         }
         if layout_cfg.title_lead.is_none()
@@ -246,7 +261,10 @@ impl Engine {
             layout_cfg.author_lead = Some(0.156);
             layout_cfg.title_tail = Some(-4.47);
         }
-        if class.0 == "article" && layout_cfg.abstract_size.is_none() {
+        if class.0 == "article"
+            && layout_cfg.abstract_size.is_none()
+            && !layout_cfg.custom_abstract
+        {
             // article.cls's abstract starts with \small (9pt/11pt at 10pt).
             layout_cfg.abstract_size = Some(9.0);
             layout_cfg.abstract_leading = Some(11.0);
@@ -276,6 +294,7 @@ impl Engine {
         parse_options.margin_left = layout_cfg.margin_left;
         parse_options.margin_top = layout_cfg.margin_top;
         let (mut doc, diagnostics) = lrs_tex::parse(&expanded_source, parse_options);
+
         let parse_time = t.elapsed();
         self.images.set_base(base_dir);
         if source.contains("\\graphicspath") {
@@ -1054,6 +1073,9 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         author_tabular: false,
         heading_number_period: false,
         heading_before_extra: 0.0,
+        heading_after_extra: 0.0,
+        display_above_extra: 0.0,
+        display_below_extra: 0.0,
         title_lead: None,
         author_lead: None,
         title_tail: None,
@@ -1086,6 +1108,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         } else {
             8.0
         },
+        footnote_bottom: 20.0,
         heading_size: [None; 7],
         heading_bold: [true; 7],
         heading_ragged: [false; 7],
@@ -1100,11 +1123,13 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         } else {
             None
         },
+        caption_leading: None,
         caption_inset: 0.0,
         caption_sep: ": ".into(),
         abstract_italic: false,
         abstract_inset: None,
         abstract_heading_size: None,
+        custom_abstract: false,
         page_topmargin: 16.0,
         first_page_notice: None,
         notice_size: None,
@@ -1923,6 +1948,11 @@ fn latex_absolute_size(name: &str, base: f64) -> Option<f64> {
 }
 
 fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
+    if source.contains("\\def\\abstract")
+        || source.contains("newenvironment{abstract}")
+    {
+        cfg.custom_abstract = true;
+    }
     if let Some(pos) = source.find("\\def\\abstract") {
         if let Some(open) = source[pos..].find('{') {
             let (body, _) = balanced_group(&source[pos..], open);
@@ -1938,9 +1968,11 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
         }
     }
     let mut found = None;
+    let mut found_env = false;
     for marker in ["\\renewenvironment{abstract}", "\\newenvironment{abstract}"] {
         if let Some(p) = source.find(marker) {
             found = Some(p + marker.len());
+            found_env = true;
             break;
         }
     }
@@ -1967,7 +1999,29 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
             }
         }
     };
-    let body = &source[start..(start + 1200).min(source.len())];
+    let body_owned;
+    let body = if found_env {
+        // Only the environment's begin code defines its font and margins;
+        // scanning ahead would pick up an unrelated \@setsize.
+        let rest = source[start..].trim_start();
+        if let Some(open) = rest.find('{') {
+            let (begin, next) = balanced_group(rest, open);
+            let after = rest[next..].trim_start();
+            let end = after
+                .find('{')
+                .map(|o| {
+                    let (e, _) = balanced_group(after, o);
+                    format!("{begin}{e}")
+                })
+                .unwrap_or_else(|| begin.clone());
+            body_owned = end;
+            body_owned.as_str()
+        } else {
+            &source[start..(start + 1200).min(source.len())]
+        }
+    } else {
+        &source[start..(start + 1200).min(source.len())]
+    };
     // NIPS's abstract is a quote with \leftmargin 3pc; naacl uses a list
     // with a 0.6cm margin.  Use the declared margin for the abstract inset.
     if body.contains("\\begin{quote}") {
@@ -1983,6 +2037,11 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
             // LaTeX 2.09 NIPS styles assign \leftmargin without \setlength.
             cfg.abstract_inset = Some(36.0);
         }
+    }
+    if body.contains("\\large") {
+        cfg.abstract_heading_size = Some(12.0);
+    } else if body.contains("\\Large") {
+        cfg.abstract_heading_size = Some(14.4);
     }
     let Some(sp) = body.find("\\@setsize") else {
         return;

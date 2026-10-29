@@ -62,6 +62,10 @@ pub struct LayoutConfig {
     pub heading_number_period: bool,
     /// Extra space inserted before headings (style calibration).
     pub heading_before_extra: Pt,
+    pub heading_after_extra: Pt,
+    /// Extra space around display math for a class whose skips differ.
+    pub display_above_extra: Pt,
+    pub display_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
     /// True when the document calls \frenchspacing.
@@ -85,6 +89,8 @@ pub struct LayoutConfig {
     pub base_size: Pt,
     /// \footnotesize size and leading for the class size.
     pub footnote_size: Pt,
+    /// Distance from the text-block bottom to the footnote area.
+    pub footnote_bottom: Pt,
     pub footnote_leading: Pt,
     /// Per-level heading size overrides from class/style \@startsection.
     pub heading_size: [Option<Pt>; 7],
@@ -92,6 +98,7 @@ pub struct LayoutConfig {
     pub heading_ragged: [bool; 7],
     /// Caption font size, when the class/style overrides \@makecaption.
     pub caption_size: Option<Pt>,
+    pub caption_leading: Option<Pt>,
     /// Horizontal inset applied to float captions (class-dependent).
     pub caption_inset: Pt,
     /// Separator between the caption number and text ("Figure 1: " / ".").
@@ -101,6 +108,8 @@ pub struct LayoutConfig {
     /// Horizontal inset for the abstract body (None = class default 17pt).
     pub abstract_inset: Option<Pt>,
     pub abstract_heading_size: Option<Pt>,
+    /// A class or style provides its own abstract environment.
+    pub custom_abstract: bool,
     /// Conference notice printed at the bottom of page 1 (NIPS/ICLR styles).
     pub first_page_notice: Option<String>,
     pub notice_size: Option<Pt>,
@@ -175,6 +184,9 @@ impl Default for LayoutConfig {
             author_tabular: false,
             heading_number_period: false,
             heading_before_extra: 0.0,
+            heading_after_extra: 0.0,
+            display_above_extra: 0.0,
+            display_below_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
             emergency_stretch: 0.0,
@@ -192,16 +204,19 @@ impl Default for LayoutConfig {
             author_leading: None,
             base_size: 10.0,
             footnote_size: 8.0,
+            footnote_bottom: 20.0,
             footnote_leading: 9.5,
             heading_size: [None; 7],
             heading_bold: [true; 7],
             heading_ragged: [false; 7],
             caption_size: None,
+            caption_leading: None,
             caption_inset: 0.0,
             caption_sep: ": ".into(),
             abstract_italic: false,
             abstract_inset: None,
             abstract_heading_size: None,
+            custom_abstract: false,
             first_page_notice: None,
             notice_size: None,
             par_indent: 15.0,
@@ -670,7 +685,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let baseline_glue =
                             (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
                         out.push(VNode::Glue {
-                            height: self.cfg.par_skip + baseline_glue,
+                            height: baseline_glue,
                             stretch: 1.0,
                             shrink: 0.0,
                         });
@@ -793,7 +808,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         (7.0, 10.0)
                     };
                     out.push(VNode::Glue {
-                        height: above,
+                        height: above + self.cfg.display_above_extra,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -812,7 +827,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                     out.push(VNode::Penalty { value: 0 });
                     out.push(VNode::Glue {
-                        height: below,
+                        height: below + self.cfg.display_below_extra,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -932,7 +947,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             height: if self.cfg.abstract_inset.unwrap_or(0.0) >= 30.0 {
                                 // NIPS's quote environment adds a list topsep
                                 // below the centered heading.
-                                16.0
+                                19.2
                             } else {
                                 9.0
                             },
@@ -1701,6 +1716,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let wide = f.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
                     let mut content_nodes = Vec::new();
+                    let saved_display_above = self.cfg.display_above_extra;
+                    let saved_display_below = self.cfg.display_below_extra;
+                    let saved_leading = self.cfg.paragraph_leading;
+                    let saved_lineskip = self.cfg.lineskip;
+                    if f.caption_label == "Algorithm" {
+                        // algorithmic uses compact display skips and an
+                        // 11pt/1pt leading inside the float.
+                        self.cfg.display_above_extra = 0.0;
+                        self.cfg.display_below_extra = 0.0;
+                        self.cfg.paragraph_leading = Some(11.0);
+                        self.cfg.lineskip = 1.0;
+                    }
                     for b in &f.content {
                         let inner = self.layout_blocks(
                             std::slice::from_ref(b),
@@ -1710,6 +1737,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         content_nodes.extend(inner);
                     }
+                    self.cfg.display_above_extra = saved_display_above;
+                    self.cfg.display_below_extra = saved_display_below;
+                    self.cfg.paragraph_leading = saved_leading;
+                    self.cfg.lineskip = saved_lineskip;
                     let mut caption_nodes = Vec::new();
                     if !f.caption.is_empty() {
                         let label_base = if f.caption_label.is_empty() {
@@ -1726,6 +1757,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         let style = TextStyle::default()
                             .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+                        let mut label_style = style;
+                        if label_base == "Algorithm" {
+                            label_style.bold = true;
+                        }
                         let sep = if label_base == "Algorithm" {
                             " "
                         } else {
@@ -1735,7 +1770,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         if !f.number.is_empty() {
                             cap.push(Inline::Text {
                                 text: format!("{label_base} {}{}", f.number, sep),
-                                style,
+                                style: label_style,
                             });
                         }
                         cap.extend(f.caption.clone());
@@ -1756,7 +1791,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         if f.caption_above {
                             caption_nodes.push(VNode::Glue {
-                                height: 6.0,
+                                height: 1.4,
                                 stretch: 0.0,
                                 shrink: 0.0,
                             });
@@ -2147,7 +2182,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let inset = self.cfg.caption_inset;
         let mut cfg = self.par_cfg((width - 2.0 * inset).max(1.0));
         cfg.base_size = size;
-        cfg.baselineskip = crate::paragraph::latex_leading(size, self.cfg.base_size);
+        cfg.baselineskip = self
+            .cfg
+            .caption_leading
+            .unwrap_or_else(|| crate::paragraph::latex_leading(size, self.cfg.base_size));
         cfg.indent = 0.0;
         cfg.align = Align::Justify;
         (TextStyle::default().with_size(size), cfg)
@@ -2217,7 +2255,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (_, true) => 0.6 * em,
             (_, false) => 0.2 * em,
         };
-        base + if before { self.cfg.heading_before_extra } else { 0.0 }
+        base + if before {
+            self.cfg.heading_before_extra
+        } else {
+            self.cfg.heading_after_extra
+        }
     }
 
     fn display_math(&mut self, d: &DisplayMath, width: Pt) -> HB {
@@ -4380,7 +4422,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     * (floats.iter().filter(|f| f.placement == 'b').count() as f64 - 1.0).max(0.0);
             let bottom = self.cfg.media_height - self.cfg.margin_top - self.cfg.text_height
                 + bottom_float_height
-                + 20.0;
+                + self.cfg.footnote_bottom;
             let first_h = footnote_ids
                 .iter()
                 .filter_map(|id| self.footnotes.get(*id))

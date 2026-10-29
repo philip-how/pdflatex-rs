@@ -343,7 +343,7 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "ast" => s('∗', Bin),
         "star" => s('⋆', Bin),
         "circ" => s('∘', Bin),
-        "bullet" => s('∙', Bin),
+        "bullet" => s('•', Bin),
         "oplus" => s('⊕', Bin),
         "ominus" => s('⊖', Bin),
         "otimes" => s('⊗', Bin),

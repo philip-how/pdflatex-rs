@@ -915,7 +915,20 @@ impl<'a> MathParser<'a> {
                     body: Box::new(MathNode::Row(vec![dot(), dot(), dot()])),
                 })
             }
-            "dots" | "ldots" => Some(char_symbol('…')),
+            "dots" | "ldots" => {
+                let dot = || {
+                    MathNode::Symbol(MathSymbol {
+                        ch: '.',
+                        class: AtomClass::Punct,
+                        alphabet: MathAlphabet::Normal,
+                        fallback: None,
+                    })
+                };
+                Some(MathNode::Class {
+                    class: AtomClass::Inner,
+                    body: Box::new(MathNode::Row(vec![dot(), dot(), dot()])),
+                })
+            }
             "colon" => Some(MathNode::Symbol(MathSymbol {
                 ch: ':',
                 class: AtomClass::Punct,
