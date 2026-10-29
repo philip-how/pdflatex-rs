@@ -232,6 +232,7 @@ impl Engine {
             layout_cfg.footnote_bottom = -2.0;
             layout_cfg.caption_size = Some(9.0);
             layout_cfg.caption_leading = Some(10.0);
+            layout_cfg.caption_label_size = Some(layout_cfg.base_size);
             layout_cfg.bibliography_size = Some(9.0);
             layout_cfg.display_above_extra = 20.0;
             layout_cfg.display_below_extra = 12.7;
@@ -1150,6 +1151,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             None
         },
         caption_leading: None,
+        caption_label_size: None,
         caption_inset: 0.0,
         caption_sep: ": ".into(),
         abstract_italic: false,

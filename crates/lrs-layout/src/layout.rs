@@ -100,6 +100,9 @@ pub struct LayoutConfig {
     /// Caption font size, when the class/style overrides \@makecaption.
     pub caption_size: Option<Pt>,
     pub caption_leading: Option<Pt>,
+    /// Size for the "Figure N"/"Table N" label when it differs from the
+    /// caption body.
+    pub caption_label_size: Option<Pt>,
     /// Horizontal inset applied to float captions (class-dependent).
     pub caption_inset: Pt,
     /// Separator between the caption number and text ("Figure 1: " / ".").
@@ -213,6 +216,7 @@ impl Default for LayoutConfig {
             heading_ragged: [false; 7],
             caption_size: None,
             caption_leading: None,
+            caption_label_size: None,
             caption_inset: 0.0,
             caption_sep: ": ".into(),
             abstract_italic: false,
@@ -1812,10 +1816,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let style = TextStyle::default()
                             .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
                         let mut label_style = style;
-                        let keep_styles = label_base == "Algorithm";
-                        if keep_styles {
+                        let keep_styles = label_base == "Algorithm"
+                            || self.cfg.caption_label_size.is_some();
+                        if let Some(sz) = self.cfg.caption_label_size {
+                            label_style = label_style.with_size(sz);
+                        }
+                        if label_base == "Algorithm" {
                             label_style.bold = true;
-                            label_style = label_style.with_size(self.cfg.base_size);
+                            if self.cfg.caption_label_size.is_none() {
+                                label_style = label_style.with_size(self.cfg.base_size);
+                            }
                         }
                         let sep = if label_base == "Algorithm" {
                             " "
@@ -1829,7 +1839,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 style: label_style,
                             });
                         }
-                        cap.extend(f.caption.clone());
+                        cap.extend(restyle_size_inlines(&f.caption, style.size_pt()));
                         let anchor_key = if f.number.is_empty() {
                             None
                         } else if f.caption_label == "Algorithm" {
@@ -2646,14 +2656,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         if !table.caption.is_empty() && table.caption_above {
             let style = TextStyle::default()
                 .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+            let label_style = TextStyle::default().with_size(
+                self.cfg
+                    .caption_label_size
+                    .unwrap_or(style.size_pt()),
+            );
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
                     text: format!("Table {}{}", table.number, self.cfg.caption_sep),
-                    style,
+                    style: label_style,
                 });
             }
-            cap.extend(table.caption.clone());
+            cap.extend(restyle_size_inlines(&table.caption, style.size_pt()));
             let anchor_key = if table.number.is_empty() {
                 None
             } else {
@@ -2666,7 +2681,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 width,
                 x,
                 anchor_key.as_deref().map(|k| (k, label.as_str())),
-                false,
+                self.cfg.caption_label_size.is_some(),
             );
             out.push(VNode::Glue {
                 height: 6.0,
@@ -2948,14 +2963,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             });
             let style = TextStyle::default()
                 .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+            let label_style = TextStyle::default().with_size(
+                self.cfg
+                    .caption_label_size
+                    .unwrap_or(style.size_pt()),
+            );
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
                     text: format!("Table {}{}", table.number, self.cfg.caption_sep),
-                    style,
+                    style: label_style,
                 });
             }
-            cap.extend(table.caption.clone());
+            cap.extend(restyle_size_inlines(&table.caption, style.size_pt()));
             let anchor_key = if table.number.is_empty() {
                 None
             } else {
@@ -2968,7 +2988,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 width,
                 x,
                 anchor_key.as_deref().map(|k| (k, label.as_str())),
-                false,
+                self.cfg.caption_label_size.is_some(),
             );
         }
     }
