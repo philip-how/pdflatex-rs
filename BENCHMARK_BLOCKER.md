@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 6d34b3d (plus the current layout/math work)
+Engine commit: 5d5695b (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -208,8 +208,8 @@ selection.
 |---|---:|---:|---:|---|
 | gan | 96 | 842 | 26,264 | hyphenation/line breaks, figure images, display spacing |
 | attention | 354 | 22,082 | 6,748 | microtype per-line font expansion |
-| resnet | 792 | 4,742 | 46,843 | two-column float/table flow, line breaks |
-| bert | 1,416 | 10,185 | 33,833 | table text order, justified space extraction |
+| resnet | 893 | 2,644 | 34,627 | two-column float/table flow, line breaks |
+| bert | 1,446 | 10,073 | 34,419 | wide-float page placement, table text order |
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
