@@ -1249,7 +1249,11 @@ impl<'a> MathLayouter<'a> {
         if delta2 > delta1 {
             delta1 = delta2;
         }
-        let mut delta = (delta1 / 500.0).floor() * 901.0;
+        // TeX measures delta1 in scaled points: (delta1 div 500) * 901
+        // where 901 is \delimiterfactor and the 500sp quantum comes from
+        // the shortfall of 5pt.
+        let delta1_sp = (delta1 * 65536.0).round() as i64;
+        let mut delta = (delta1_sp / 500 * 901) as f64 / 65536.0;
         let delta2 = delta1 + delta1 - 5.0;
         if delta < delta2 {
             delta = delta2;
