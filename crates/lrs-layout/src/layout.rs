@@ -1097,14 +1097,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         t.body.clone()
                     } else {
                         let mut body = t.body.clone();
-                        if let Some(Block::Paragraph(p)) = body.first_mut() {
-                            let mut merged = head.clone();
-                            merged.push(Inline::Text {
-                                text: " ".into(),
-                                style: TextStyle::default().with_size(self.cfg.base_size),
-                            });
-                            merged.extend(std::mem::take(&mut p.inlines));
-                            p.inlines = merged;
+                        // A leading \label becomes an Anchor block; skip such
+                        // non-paragraph blocks so the theorem heading still
+                        // joins the first text paragraph (amsthm style).
+                        let paragraph = body
+                            .iter()
+                            .position(|b| matches!(b, Block::Paragraph(_)));
+                        if let Some(pos) = paragraph {
+                            if let Block::Paragraph(p) = &mut body[pos] {
+                                let mut merged = head.clone();
+                                merged.push(Inline::Text {
+                                    text: " ".into(),
+                                    style: TextStyle::default().with_size(self.cfg.base_size),
+                                });
+                                merged.extend(std::mem::take(&mut p.inlines));
+                                p.inlines = merged;
+                            }
                         } else {
                             let mut prefix = vec![Block::Paragraph(lrs_tex::Paragraph {
                                 id: 0,
@@ -3069,7 +3077,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 ColumnAlign::Right => cell_w - line.hb.width,
                             };
                             let mut copy = line.hb.clone();
-                            copy.shift(xs[col] + dx, row_h - baseline - (bl - line.height));
+                            copy.shift(xs[col] + dx, first_h - baseline - (bl - line.height));
                             items.extend(copy.items);
                         }
                     }

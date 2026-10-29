@@ -719,6 +719,17 @@ fn format_citation(
     if !author_year {
         // natbib's numeric \citet prints the author before the number:
         // "Breuleux et al. [8]".
+        if matches!(kind, RefKind::CiteText) {
+            return parts
+                .iter()
+                .map(|(author, _, number)| match (author, number) {
+                    (Some(a), Some(n)) => format!("{a} [{n}]"),
+                    (None, Some(n)) => format!("[{n}]"),
+                    _ => "??".into(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+        }
         if matches!(kind, RefKind::CiteAuthor) {
             return parts
                 .iter()
