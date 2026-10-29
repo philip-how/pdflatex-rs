@@ -2233,9 +2233,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             depth = depth.max(baseline + row_depth);
             if let Some(mut n) = row.number {
                 if let Some(number) = &row.number_text {
+                    // hyperref's equation anchor sits at the left edge of
+                    // the display body, at the top of the row's box.
                     hb.items.push(Item::Anchor {
-                        x: width - n.width,
-                        y: 0.0,
+                        x: start,
+                        y: row_height - baseline,
                         key: format!("__equation_{number}"),
                     });
                 }
@@ -2906,9 +2908,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 hb.items.extend(copy.items);
             }
             if note.number > 0 {
+                // hyperref anchors a footnote just after its marker, at the
+                // top of the note's first line.
                 hb.items.push(Item::Anchor {
-                    x: note_indent,
-                    y: 0.0,
+                    x: note_indent + marker.width,
+                    y: height,
                     key: format!("__footnote_{}", note.number),
                 });
             }
