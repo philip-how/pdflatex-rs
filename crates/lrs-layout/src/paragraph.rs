@@ -1798,7 +1798,7 @@ impl<'a> ParagraphLayouter<'a> {
                     if state.pos > bp {
                         continue;
                     }
-                    if !*allow_hyphen
+                    if (!*allow_hyphen || cfg.ragged_right)
                         && matches!(
                             nodes.get(bp),
                             Some(Node::Penalty { flagged: true, .. })

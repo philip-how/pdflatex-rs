@@ -82,6 +82,7 @@ pub struct LayoutConfig {
     pub bibliography_leading: Option<Pt>,
     pub bibliography_itemsep: Option<Pt>,
     pub bibliography_before_extra: Pt,
+    pub table_leading: Option<Pt>,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -209,6 +210,7 @@ impl Default for LayoutConfig {
             bibliography_leading: None,
             bibliography_itemsep: None,
             bibliography_before_extra: 0.0,
+            table_leading: None,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -1598,13 +1600,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             }
                         }
                     }
+                    let widest = entries
+                        .iter()
+                        .map(|e| self.par.inline_hbox(&e.label, entry_size).width)
+                        .fold(0.0f64, f64::max);
                     let hang = if entries.first().map(|e| e.had_optional).unwrap_or(false) {
                         entry_size
                     } else {
-                        let widest = entries
-                            .iter()
-                            .map(|e| self.par.inline_hbox(&e.label, entry_size).width)
-                            .fold(0.0f64, f64::max);
                         widest + entry_size * 0.5
                     };
                     let itemsep = self.cfg.bibliography_itemsep.unwrap_or_else(|| {
@@ -1616,7 +1618,26 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let entry_count = entries.len();
                     for (entry_index, entry) in entries.into_iter().enumerate() {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
-                        let body_x = hang;
+                        if self.cfg.author_tabular {
+                            // Plain's label separator is a real space;
+                            // keeping it in the label box also makes text
+                            // extraction match.
+                            let sep = self.par.inline_hbox(
+                                &[Inline::Text {
+                                    text: " ".into(),
+                                    style: TextStyle::default().with_size(entry_size),
+                                }],
+                                entry_size,
+                            );
+                            label_hb = label_hb.hcat(sep);
+                        }
+                        // NIPS aligns each item after its own label, so a
+                        // short [8] starts closer than a long [31].
+                        let body_x = if self.cfg.author_tabular {
+                            label_hb.width + entry_size * 0.18
+                        } else {
+                            hang
+                        };
                         let body_width = (width - body_x).max(24.0);
                         let mut body_inlines = Vec::new();
                         let mut rest: Vec<Block> = Vec::new();
@@ -2746,11 +2767,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut col = 0;
             for cell in &row.cells {
                 let mut layouts = Vec::new();
-                let width_hint = table
-                    .columns
-                    .get(col)
-                    .and_then(|c| c.width.as_ref())
-                    .map(|w| {
+                let width_hint = if self.cfg.author_tabular {
+                    table
+                        .columns
+                        .get(col)
+                        .and_then(|c| c.width.as_ref())
+                        .map(|w| {
                         crate::paragraph::resolve_length(
                             w,
                             self.cfg.base_size,
@@ -2758,20 +2780,28 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             self.cfg.text_width,
                             self.cfg.text_height,
                         )
-                    });
+                        })
+                } else {
+                    None
+                };
                 for b in &cell.blocks {
                     if let Block::Paragraph(p) = b {
                         let mut cfg = self.par_cfg(width_hint.unwrap_or(1_000_000.0));
                         cfg.indent = 0.0;
                         cfg.align = Align::Left;
+                        if width_hint.is_some() && self.cfg.author_tabular {
+                            cfg.ragged_right = true;
+                        }
                         if let Some(sz) = uniform_text_size(&p.inlines) {
                             cfg.base_size = sz;
-                            cfg.baselineskip = self.cfg.paragraph_leading.unwrap_or_else(|| {
-                                if (sz - self.cfg.base_size).abs() < 0.05 {
-                                    self.cfg.baselineskip
-                                } else {
-                                    sz * 1.2
-                                }
+                            cfg.baselineskip = self.cfg.table_leading.unwrap_or_else(|| {
+                                self.cfg.paragraph_leading.unwrap_or_else(|| {
+                                    if (sz - self.cfg.base_size).abs() < 0.05 {
+                                        self.cfg.baselineskip
+                                    } else {
+                                        sz * 1.2
+                                    }
+                                })
                             });
                         }
                         let l = self.par.layout(&p.inlines, &cfg);
