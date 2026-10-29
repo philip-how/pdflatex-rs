@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-29
-Engine commit: 000a818 + working tree
+Engine commit: 4e6a330 + working tree
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -76,6 +76,23 @@ Ricci is math-heavy: the remaining three pages come from paragraph line
 breaks around inline/display math (the section starts drift by one page per
 few sections), not from missing content.
 
+Additional parity work since the first 45-page result:
+
+- MathParser's nested-group reader dropped the first character after every
+  inner `{`; accent bases inside `\mbox` were lost (`K\"{a}hler` became
+  `Khler`).  Fixed; accented names now type correctly.
+- Single-column margins truncate `\oddsidemargin` like `\@settopoint`, and
+  paragraph indents use the TFM quad (12pt article: 17.625pt), matching
+  pdfLaTeX's text origin and indent exactly.
+- `\url`/`\nolinkurl` emit zero-width breakpoints between characters, so
+  long URLs in BERT's Table 1 caption wrap like url.sty instead of stretching
+  a short first line and making the table taller.
+- NIPS camera-ready `\@noticestring` is emitted at the reference baseline
+  on page 1; the attention title page now matches the conference footer.
+- Metadata: Info keys are populated only from `\hypersetup{pdf...}`, and
+  `bookmarks=false` suppresses the outline.  ResNet's metadata and outline
+  checks now pass; only document_semantics remains on that paper.
+
 The local pdfLaTeX references for attention and BERT are still rejected by
 the v2 inspector before comparison (`duplicate /Group key` warnings from the
 TikZ transparency groups emitted by this TeX Live build).  The attention
@@ -118,16 +135,20 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
 
 ## Next work
 
-1. Ricci pagination: reproduce TeX's inline-math spacing and line breaks in
+1. Hyperref named destinations: pdfLaTeX emits a `/Names /Dests` tree
+   (`Doc-Start`, `Hfootnote.N`, `cite.key`, `section.N`, `figure.N`,
+   `table.N`, `equation.N`, `page.N`, `appendix.A`).  Loom currently emits
+   none, which is the remaining `document_semantics` difference on ResNet.
+2. Ricci pagination: reproduce TeX's inline-math spacing and line breaks in
    the 12pt article, which currently costs about one page per four sections.
-2. Attention font expansion: the reference uses microtype (glyphs at
+3. Attention font expansion: the reference uses microtype (glyphs at
    10.2/9.8/10.1/9.9pt); Loom still typesets at 10.0pt.  This is the main
    remaining pixel-level difference on that paper.
-3. Papers glyph/raster parity: page counts and semantics now line up, but
+4. Papers glyph/raster parity: page counts and semantics now line up, but
    per-glyph positions still drift where line breaking or float placement
    differs by a line.  Measure each paper with the tolerant inspector and
    drive the largest per-page deltas down.
-4. Make the papers suite evaluable: normalize the reference TikZ `/Group`
+5. Make the papers suite evaluable: normalize the reference TikZ `/Group`
    duplicate-key issue (or pin the pdfTeX/pgf pair used to build it).
-5. Keep the smoke suite at 5/5 while extending coverage to the generated
+6. Keep the smoke suite at 5/5 while extending coverage to the generated
    benchmark corpus and adding regression fixtures.
