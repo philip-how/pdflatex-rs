@@ -2726,9 +2726,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut col = 0;
             for cell in &row.cells {
                 let mut layouts = Vec::new();
+                let width_hint = table
+                    .columns
+                    .get(col)
+                    .and_then(|c| c.width.as_ref())
+                    .map(|w| {
+                        crate::paragraph::resolve_length(
+                            w,
+                            self.cfg.base_size,
+                            width,
+                            self.cfg.text_width,
+                            self.cfg.text_height,
+                        )
+                    });
                 for b in &cell.blocks {
                     if let Block::Paragraph(p) = b {
-                        let mut cfg = self.par_cfg(1_000_000.0);
+                        let mut cfg = self.par_cfg(width_hint.unwrap_or(1_000_000.0));
                         cfg.indent = 0.0;
                         cfg.align = Align::Left;
                         if let Some(sz) = uniform_text_size(&p.inlines) {
