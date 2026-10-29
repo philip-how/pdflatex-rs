@@ -4846,7 +4846,8 @@ fn uniform_text_size(inlines: &[Inline]) -> Option<Pt> {
                 Inline::Superscript(v)
                 | Inline::Subscript(v)
                 | Inline::HBox(v)
-                | Inline::Framed(v) => scan(v, min, max, seen),
+                | Inline::Framed(v)
+                | Inline::Raised { children: v, .. } => scan(v, min, max, seen),
                 Inline::ColorBox { children, .. }
                 | Inline::Link { children, .. }
                 | Inline::Rotated { children, .. } => scan(children, min, max, seen),
@@ -5044,7 +5045,8 @@ fn collect_inline_footnotes(inlines: &[Inline], out: &mut Vec<usize>) {
             | Inline::Subscript(children)
             | Inline::Framed(children)
             | Inline::ColorBox { children, .. }
-            | Inline::Rotated { children, .. } => collect_inline_footnotes(children, out),
+            | Inline::Rotated { children, .. }
+            | Inline::Raised { children, .. } => collect_inline_footnotes(children, out),
             _ => {}
         }
     }
@@ -5486,6 +5488,10 @@ fn restyle_size_inlines(inlines: &[Inline], size: Pt) -> Vec<Inline> {
                 Inline::Superscript(restyle_size_inlines(children, size))
             }
             Inline::Subscript(children) => Inline::Subscript(restyle_size_inlines(children, size)),
+            Inline::Raised { dy, children } => Inline::Raised {
+                dy: dy.clone(),
+                children: restyle_size_inlines(children, size),
+            },
             other => other.clone(),
         })
         .collect()

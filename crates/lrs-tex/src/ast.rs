@@ -203,6 +203,12 @@ pub enum Inline {
         angle: i32,
         children: Vec<Inline>,
     },
+    /// Raise (positive) or lower (negative) a box without changing its size,
+    /// as in LaTeX's `\TeX`/`\LaTeX` logo composites.
+    Raised {
+        dy: Length,
+        children: Vec<Inline>,
+    },
     /// A zero-width legal breakpoint, used inside URLs.
     BreakOpportunity,
     /// \scalebox / \resizebox: scale the inner box uniformly to a target

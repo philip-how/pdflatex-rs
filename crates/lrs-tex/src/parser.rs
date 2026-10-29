@@ -1497,7 +1497,11 @@ impl Parser {
                 });
                 true
             }
-            "textbackslash" | "ldots" | "dots" | "LaTeX" | "TeX" | "today" | "ss" | "ae" | "AE"
+            "LaTeX" => {
+                out.push(Inline::HBox(latex_logo(*style)));
+                true
+            }
+            "textbackslash" | "ldots" | "dots" | "TeX" | "today" | "ss" | "ae" | "AE"
             | "oe" | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j" | "dh" | "DH"
             | "dj" | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P" | "copyright" | "pounds"
             | "euro" | "textendash" | "textemdash" | "textquoteleft" | "textquoteright"
@@ -4202,6 +4206,40 @@ fn merge_leadin_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
         i += 1;
     }
     out
+}
+
+/// LaTeX's `\LaTeX`: `L\kern-.36em` then a script-size A in a vbox to the
+/// T height, `\kern-.15em`, and `\TeX` (`T`, lowered E, X).
+fn latex_logo(style: TextStyle) -> Vec<Inline> {
+    let mut base = style;
+    base.family = FontFamily::Serif;
+    base.bold = false;
+    base.italic = false;
+    let em = base.size_pt();
+    let mut text = |t: &str, size: f64| Inline::Text {
+        text: t.into(),
+        style: TextStyle {
+            size: (size * 100.0).round() as u16,
+            ..base
+        },
+    };
+    vec![
+        text("L", em),
+        Inline::Kern(Length::Em(-0.36)),
+        Inline::Raised {
+            dy: Length::Em(0.2066),
+            children: vec![text("A", em * 0.7)],
+        },
+        Inline::Kern(Length::Em(-0.3096)),
+        text("T", em),
+        Inline::Kern(Length::Em(-0.1667)),
+        Inline::Raised {
+            dy: Length::Em(-0.21525),
+            children: vec![text("E", em)],
+        },
+        Inline::Kern(Length::Em(-0.125)),
+        text("X", em),
+    ]
 }
 
 fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {

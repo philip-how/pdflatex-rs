@@ -502,7 +502,8 @@ fn find_page_ref(inlines: &[Inline]) -> bool {
         Inline::Link { children, .. }
         | Inline::HBox(children)
         | Inline::Superscript(children)
-        | Inline::Subscript(children) => find_page_ref(children),
+        | Inline::Subscript(children)
+        | Inline::Raised { children, .. } => find_page_ref(children),
         _ => false,
     })
 }
@@ -526,7 +527,8 @@ fn inline_plain_text(inlines: &[Inline]) -> String {
             | Inline::Subscript(children)
             | Inline::Framed(children)
             | Inline::ColorBox { children, .. }
-            | Inline::Rotated { children, .. } => out.push_str(&inline_plain_text(children)),
+            | Inline::Rotated { children, .. }
+            | Inline::Raised { children, .. } => out.push_str(&inline_plain_text(children)),
             _ => {}
         }
     }
@@ -854,7 +856,8 @@ fn resolve_inline_vec(
             Inline::Link { children, .. }
             | Inline::HBox(children)
             | Inline::Superscript(children)
-            | Inline::Subscript(children) => {
+            | Inline::Subscript(children)
+            | Inline::Raised { children, .. } => {
                 resolve_inline_vec(children, labels, cites, pages, numeric_compress, numeric_cites, numeric_sort);
             }
             Inline::Image { .. } => {}

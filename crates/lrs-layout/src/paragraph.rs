@@ -566,6 +566,27 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                 }
+                Inline::Raised { dy, children } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut hb = self.inline_hbox(children, cfg.base_size);
+                    let dy = resolve_length(
+                        dy,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
+                    hb.shift(0.0, dy);
+                    if dy > 0.0 {
+                        hb.height += dy;
+                    } else {
+                        hb.depth -= dy;
+                    }
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
                 Inline::Scaled {
                     factor,
                     width,
@@ -1530,6 +1551,17 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::HBox(items) => {
                     hb = hb.hcat(self.inline_hbox(items, size));
+                }
+                Inline::Raised { dy, children } => {
+                    let mut sub = self.inline_hbox(children, size);
+                    let dy = resolve_length(dy, size, 345.0, 345.0, 550.0);
+                    sub.shift(0.0, dy);
+                    if dy > 0.0 {
+                        sub.height += dy;
+                    } else {
+                        sub.depth -= dy;
+                    }
+                    hb = hb.hcat(sub);
                 }
                 Inline::Scaled {
                     factor,
