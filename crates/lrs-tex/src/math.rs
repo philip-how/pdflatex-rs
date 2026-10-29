@@ -658,7 +658,39 @@ impl<'a> MathParser<'a> {
             }
             "textbf" => {
                 let group = self.read_group_tokens();
-                Some(MathNode::Text(tokens_to_text(&group)))
+                Some(MathNode::TextStyled {
+                    text: tokens_to_text(&group),
+                    family: 0,
+                    bold: true,
+                    smallcaps: false,
+                })
+            }
+            "textsc" | "sc" => {
+                let group = self.read_group_tokens();
+                Some(MathNode::TextStyled {
+                    text: tokens_to_text(&group),
+                    family: 0,
+                    bold: false,
+                    smallcaps: true,
+                })
+            }
+            "textsf" => {
+                let group = self.read_group_tokens();
+                Some(MathNode::TextStyled {
+                    text: tokens_to_text(&group),
+                    family: 1,
+                    bold: false,
+                    smallcaps: false,
+                })
+            }
+            "texttt" => {
+                let group = self.read_group_tokens();
+                Some(MathNode::TextStyled {
+                    text: tokens_to_text(&group),
+                    family: 2,
+                    bold: false,
+                    smallcaps: false,
+                })
             }
             "operatorname" => {
                 let group = self.read_group_tokens();

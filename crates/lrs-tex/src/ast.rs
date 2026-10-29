@@ -646,6 +646,13 @@ pub enum AccentKind {
 pub enum MathNode {
     Symbol(MathSymbol),
     Text(String),
+    /// Text inside math that carries a text style (\textsc, \textbf, ...).
+    TextStyled {
+        text: String,
+        family: u8,
+        bold: bool,
+        smallcaps: bool,
+    },
     Row(Vec<MathNode>),
     Class {
         class: AtomClass,

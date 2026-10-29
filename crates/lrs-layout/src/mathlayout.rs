@@ -366,6 +366,15 @@ impl<'a> MathLayouter<'a> {
                 let hb = self.text_hb(text, self.size);
                 Atom::new(hb, AtomClass::Ord)
             }
+            MathNode::TextStyled {
+                text,
+                family,
+                bold,
+                smallcaps,
+            } => {
+                let hb = self.text_styled_hb(text, *family, *bold, *smallcaps, self.size);
+                Atom::new(hb, AtomClass::Ord)
+            }
             MathNode::Row(nodes) => self.layout_row(nodes),
             MathNode::Class { class, body } => {
                 let mut atom = self.layout_atom(body);
@@ -1951,6 +1960,65 @@ impl<'a> MathLayouter<'a> {
         atom
     }
 
+    fn text_styled_hb(
+        &mut self,
+        text: &str,
+        family: u8,
+        bold: bool,
+        smallcaps: bool,
+        size: Pt,
+    ) -> HB {
+        // LaTeX's \small inside the subscript selects the 8pt text size
+        // before the script style scales it; the caps face lands at ~0.86 of
+        // the surrounding script size.
+        let size = if smallcaps { size * 0.858 } else { size };
+        let font = if smallcaps {
+            self.fonts.caps_font()
+        } else {
+            self.fonts.math_text_font_sized(
+                TextKey {
+                    family: match family {
+                        1 => Family::Sans,
+                        2 => Family::Mono,
+                        _ => Family::Serif,
+                    },
+                    bold,
+                    italic: false,
+                },
+                size,
+            )
+        };
+        let mut hb = HB::new();
+        for (run_font, run) in self.fonts.shape_runs(font, size, text) {
+            let mut glyphs = Vec::new();
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color: 0,
+                    link: None,
+                }],
+            ));
+        }
+        hb
+    }
+
     fn text_hb(&mut self, text: &str, size: Pt) -> HB {
         let font = self.fonts.math_text_font_sized(
             TextKey {
@@ -2031,7 +2099,7 @@ impl<'a> MathLayouter<'a> {
 fn class_of(node: &MathNode) -> AtomClass {
     match node {
         MathNode::Symbol(s) => s.class,
-        MathNode::Text(_) => AtomClass::Ord,
+        MathNode::Text(_) | MathNode::TextStyled { .. } => AtomClass::Ord,
         MathNode::Row(nodes) => {
             if nodes.len() == 1 {
                 class_of(&nodes[0])

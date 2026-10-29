@@ -2880,7 +2880,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             );
                         }
                         let w = l.lines.iter().map(|l| l.width).fold(0.0, f64::max);
-                        if col < ncols {
+                        // A \multicolumn cell does not determine a single
+                        // column's natural width; TeX sizes the spanned
+                        // columns from their ordinary cells and lets the
+                        // spanning text center over them.
+                        if cell.span.max(1) == 1 && col < ncols {
                             natural[col] = natural[col].max(w);
                         }
                         layouts.push(l);
@@ -3647,15 +3651,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 );
             }
             let keep_first = false;
-            let two_col_narrow = self.cfg.column_count() == 2
-                && !merged.is_empty()
-                && merged.iter().all(|c| matches!(c, FloatCand::Narrow(_)));
+            let two_col = self.cfg.column_count() == 2 && !merged.is_empty();
             let mut wide_top: Vec<VBox> = Vec::new();
             let mut page_floats: Vec<FloatBox> = Vec::new();
             let mut page_floats_col1: Vec<FloatBox> = Vec::new();
             let mut deferred_wide: Vec<WideBox> = Vec::new();
             let mut deferred_floats: Vec<FloatBox> = Vec::new();
-            if two_col_narrow {
+            if two_col {
                 // Two-column pages have an independent top-float area per
                 // column.  Distribute the queued floats across the columns
                 // in document order, respecting LaTeX's topfraction.
@@ -3665,8 +3667,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 if std::env::var("LRS_DEBUG_MERGE").is_ok() {
                     eprintln!("  per-column packing budget {col_budget:.1}");
                 }
+                // Wide floats occupy the full-width top area; narrow ones are
+                // distributed across the two column float areas in document
+                // order.
+                let mut wide_used = 0.0;
+                let wide_budget = self.cfg.text_height * 0.7;
+                let mut narrow: Vec<FloatBox> = Vec::new();
                 for cand in merged {
-                    let FloatCand::Narrow(f) = cand else { continue };
+                    match cand {
+                        FloatCand::Wide(w) => {
+                            let h = w.vbox.height + w.vbox.depth;
+                            if wide_used + h <= wide_budget {
+                                wide_used += h;
+                                wide_top.push(w.vbox);
+                            } else {
+                                deferred_wide.push(w);
+                            }
+                        }
+                        FloatCand::Narrow(f) => narrow.push(f),
+                    }
+                }
+                for f in narrow {
                     let k = if f.kind == 't' { 1 } else { 0 };
                     if blocked[k] {
                         deferred_floats.push(f);
