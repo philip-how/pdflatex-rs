@@ -532,18 +532,35 @@ impl<'a> MathLayouter<'a> {
                 Atom::new(hb, AtomClass::Ord)
             }
             MathNode::Not(body) => {
-                let mut atom = self.layout_atom(body);
-                let x = atom.hb.width * 0.5;
-                let h = atom.hb.height + atom.hb.depth;
-                atom.hb.items.push(Item::Rule {
-                    x,
-                    y: -atom.hb.depth,
-                    width: self.scaled(50.0),
-                    height: h,
-                    color: 0,
-                });
-                atom.hb.width += self.scaled(80.0);
-                atom
+                let atom = self.layout_atom(body);
+                let mut width = atom.hb.width;
+                let mut height = atom.hb.height;
+                let mut depth = atom.hb.depth;
+                let mut items = Vec::new();
+                // TeX's \not overlays the negationslash glyph, which keeps
+                // the combining solidus in the text layer.
+                if let Some(font) = self.fonts.math_symbol_face(self.size) {
+                    let slash = self.slot_atom(font, 54, AtomClass::Ord, Some('\u{338}'));
+                    if !slash.hb.items.is_empty() {
+                        // The combining solidus has zero advance; pdfTeX
+                        // draws it at the base character's origin.
+                        let mut s = slash.hb;
+                        s.shift(0.0, 0.0);
+                        height = height.max(s.height);
+                        depth = depth.max(s.depth);
+                        items.extend(s.items);
+                    }
+                }
+                items.extend(atom.hb.items);
+                let hb = HB::from_items(width, height, depth, items);
+                Atom {
+                    hb,
+                    class: atom.class,
+                    italic: 0.0,
+                    char_like: false,
+                    big: false,
+                    limits: Limits::No,
+                }
             }
             MathNode::Raise { dy, body } => {
                 let mut atom = self.layout_atom(body);

@@ -1771,6 +1771,8 @@ impl<'a> ParagraphLayouter<'a> {
         // TeX first tries \pretolerance=100 without automatic hyphenation;
         // only when that fails does it allow hyphenation at \tolerance.
         let pretol = 100.0;
+        // \emergencystretch is added only in TeX's final (emergency) pass;
+        // the second pass runs at \tolerance without it.
         let mut passes = [
             (pretol, 0.0, false),
             (cfg.tolerance, 0.0, true),

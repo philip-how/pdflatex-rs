@@ -401,7 +401,7 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "notin" => s('∉', Rel),
         "perp" => s('⊥', Rel),
         "parallel" => s('∥', Rel),
-        "mid" => s('∣', Rel),
+        "mid" => s('|', Rel),
         "nmid" => s('∤', Rel),
         "prec" => s('≺', Rel),
         "succ" => s('≻', Rel),

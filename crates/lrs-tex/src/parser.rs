@@ -4211,7 +4211,19 @@ fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {
         match block {
             Block::Paragraph(mut q) => {
                 if let Some(mut p) = pending.take() {
-                    p.inlines.push(Inline::Space(Length::Em(0.333)));
+                    // `{LeCun}, Y.` splits into a group paragraph and the
+                    // rest; TeX has no interword space before the comma.
+                    let punctuation = q
+                        .inlines
+                        .first()
+                        .and_then(|i| match i {
+                            Inline::Text { text, .. } => text.chars().next(),
+                            _ => None,
+                        })
+                        .is_some_and(|c| ",;:.!?)]}".contains(c));
+                    if !punctuation {
+                        p.inlines.push(Inline::Space(Length::Em(0.333)));
+                    }
                     p.inlines.append(&mut q.inlines);
                     pending = Some(p);
                 } else {
