@@ -2788,6 +2788,7 @@ impl Parser {
         let starred = env.ends_with('*');
         let rows_tokens = math::split_rows(&tokens);
         let mut rows = Vec::new();
+        let mut pending_labels: Vec<(String, Option<String>, usize)> = Vec::new();
         for row_tokens in rows_tokens {
             let (clean, ann) = math::extract_annotations(&row_tokens, &mut self.diags);
             if clean.iter().all(|t| t.is_space()) {
@@ -2822,21 +2823,35 @@ impl Parser {
             if let Some(n) = tag.as_ref().and_then(|_| None::<String>) {
                 let _ = n;
             }
+            let row_index = rows.len();
             for key in &ann.labels {
-                self.register_label(
-                    key,
+                pending_labels.push((
+                    key.clone(),
                     number
                         .clone()
                         .or_else(|| tag.as_ref().map(|_| String::new())),
-                    RefKind::Ref,
-                    line,
-                );
+                    row_index,
+                ));
             }
             rows.push(MathRow {
                 cells: parsed,
                 number,
                 tag,
             });
+        }
+        for (key, number, row) in pending_labels {
+            // A \label on a \nonumber row refers to the equation number that
+            // the next numbered row will print (amsmath's counter advances at
+            // the numbered row; the reference still resolves to it).
+            let resolved = number.or_else(|| {
+                rows.get(row + 1..)
+                    .and_then(|rest| rest.iter().find_map(|r| r.number.clone()))
+                    .or_else(|| {
+                        rows.get(..row)
+                            .and_then(|prev| prev.iter().rev().find_map(|r| r.number.clone()))
+                    })
+            });
+            self.register_label(&key, resolved, RefKind::Ref, line);
         }
         if rows.is_empty() {
             rows.push(MathRow {
