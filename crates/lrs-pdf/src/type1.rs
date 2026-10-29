@@ -269,6 +269,44 @@ pub fn t1_name(code: u8) -> Option<&'static str> {
     T1_NAMES.get(code as usize).copied()
 }
 
+/// Glyph names for the OT1 (TeX 'cm') encoding slots that differ from T1.
+/// pdfTeX writes these names in the font's /Encoding, and its ToUnicode
+/// entries derive from them, so they matter for text extraction parity.
+pub fn ot1_name(code: u8) -> Option<&'static str> {
+    Some(match code {
+        16 => "dotlessi",
+        17 => "dotlessj",
+        18 => "grave",
+        19 => "acute",
+        20 => "caron",
+        21 => "breve",
+        22 => "macron",
+        23 => "ring",
+        24 => "cedilla",
+        25 => "germandbls",
+        26 => "ae",
+        27 => "oe",
+        28 => "oslash",
+        29 => "AE",
+        30 => "OE",
+        31 => "Oslash",
+        34 => "quotedblright",
+        39 => "quoteright",
+        60 => "exclamdown",
+        62 => "questiondown",
+        92 => "quotedblleft",
+        94 => "circumflex",
+        95 => "dotaccent",
+        96 => "quoteleft",
+        123 => "endash",
+        124 => "emdash",
+        125 => "hungarumlaut",
+        126 => "tilde",
+        127 => "dieresis",
+        _ => return None,
+    })
+}
+
 #[derive(Clone, Debug)]
 pub struct Afm {
     pub font_name: String,

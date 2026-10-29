@@ -715,7 +715,9 @@ fn type1_encoding_name(fonts: &FontBook, data: &FontData, code: u8) -> Option<St
             13 => Some("fl".to_string()),
             14 => Some("ffi".to_string()),
             15 => Some("ffl".to_string()),
-            _ => t1_name(code).map(str::to_string),
+            _ => crate::type1::ot1_name(code)
+                .or_else(|| t1_name(code))
+                .map(str::to_string),
         };
     }
     t1_name(code).map(str::to_string)

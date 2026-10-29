@@ -2158,14 +2158,7 @@ impl FontBook {
 
     pub fn code_char(&self, code: u8) -> Option<char> {
         if self.ot1 {
-            match code {
-                11 => Some('\u{fb00}'),
-                12 => Some('\u{fb01}'),
-                13 => Some('\u{fb02}'),
-                14 => Some('\u{fb03}'),
-                15 => Some('\u{fb04}'),
-                _ => t1_char(code),
-            }
+            ot1_char(code)
         } else {
             t1_char(code)
         }
@@ -2173,6 +2166,9 @@ impl FontBook {
 
     pub fn char_code(&self, ch: char) -> Option<u8> {
         if self.ot1 {
+            if let Some(code) = ot1_code(ch) {
+                return Some(code);
+            }
             match ch {
                 '\u{fb00}' => Some(11),
                 '\u{fb01}' => Some(12),
@@ -2719,64 +2715,225 @@ impl FontBook {
             });
         }
         let data = self.font(font);
-        let mut codes: Vec<(u8, String)> = Vec::with_capacity(text.len());
+        let size_sp = (size * 65536.0).round() as i64;
+        let width_sp = |code: u8| -> i64 {
+            if code == 32 {
+                tfm.param_scaled(1, size_sp)
+            } else {
+                tfm.width_scaled(code, size_sp)
+            }
+        };
+
+        #[derive(Clone)]
+        enum Atom {
+            Normal {
+                code: u8,
+                source: String,
+            },
+            /// An OT1 `\accent` construction: two glyphs that occupy the
+            /// width of the base character.  `overlay` is LaTeX's `\ooalign`
+            /// form for accents below a tall base (base first, no rise).
+            Accented {
+                acc_code: u8,
+                base_code: u8,
+                skew_sp: i64,
+                raise_sp: i64,
+                overlay: bool,
+            },
+        }
+
+        let mut atoms: Vec<Atom> = Vec::with_capacity(text.len());
         for ch in text.chars() {
+            if self.ot1 {
+                if let Some((acc_code, base, below)) = ot1_decompose(ch) {
+                    if let Some(base_code) = t1_code(base) {
+                        if tfm.has(acc_code) && tfm.has(base_code) {
+                            let base_h = tfm.height_scaled(base_code, size_sp);
+                            let x_height = tfm.param_scaled(4, size_sp);
+                            let acc_w = tfm.width_scaled(acc_code, size_sp);
+                            let base_w = tfm.width_scaled(base_code, size_sp);
+                            let mut skew_sp =
+                                ((base_w - acc_w) as f64 / 2.0).round() as i64;
+                            let mut raise_sp = base_h - x_height;
+                            let mut overlay = false;
+                            if below && base_h != x_height {
+                                // LaTeX's OT1 \c uses \ooalign for bases that
+                                // are not exactly 1ex tall.
+                                overlay = true;
+                                raise_sp = 0;
+                            }
+                            if acc_code == 23 && base == 'A' {
+                                // \r{A} is a hand-built composite: the ring is
+                                // not centered, and it is raised by 67% of
+                                // the difference between "!" and the x-height.
+                                let exclam_h = tfm.height_scaled(b'!' as u8, size_sp);
+                                skew_sp = 0;
+                                raise_sp = ((exclam_h - x_height) as f64 * 0.67).round()
+                                    as i64;
+                            }
+                            atoms.push(Atom::Accented {
+                                acc_code,
+                                base_code,
+                                skew_sp,
+                                raise_sp,
+                                overlay,
+                            });
+                            continue;
+                        }
+                    }
+                }
+            }
             let code = self.char_code(ch)?;
             if code != 32 && !tfm.has(code) {
                 return None;
             }
-            codes.push((code, ch.to_string()));
+            atoms.push(Atom::Normal {
+                code,
+                source: ch.to_string(),
+            });
         }
+
         // TeX's ligature program: repeatedly replace pairs, restarting at the
-        // ligature so that f+f+i can become ffi.
+        // ligature so that f+f+i can become ffi.  Accent constructions are
+        // separated from their neighbours by their accent kerns, so they do
+        // not participate.
         let mut steps = 0usize;
         let mut i = 0usize;
-        while i + 1 < codes.len() && steps < 10_000 {
+        while i + 1 < atoms.len() && steps < 10_000 {
             steps += 1;
-            if let Some(lig) = tfm.ligature(codes[i].0, codes[i + 1].0) {
-                let source = format!("{}{}", codes[i].1, codes[i + 1].1);
-                codes[i] = (lig, source);
-                codes.remove(i + 1);
+            let ligature = match (&atoms[i], &atoms[i + 1]) {
+                (
+                    Atom::Normal { code: left, .. },
+                    Atom::Normal { code: right, .. },
+                ) => tfm.ligature(*left, *right),
+                _ => None,
+            };
+            if let Some(lig) = ligature {
+                let source = match (&atoms[i], &atoms[i + 1]) {
+                    (
+                        Atom::Normal { source: a, .. },
+                        Atom::Normal { source: b, .. },
+                    ) => format!("{a}{b}"),
+                    _ => unreachable!(),
+                };
+                atoms[i] = Atom::Normal {
+                    code: lig,
+                    source,
+                };
+                atoms.remove(i + 1);
             } else {
                 i += 1;
             }
         }
-        let mut glyphs = Vec::with_capacity(codes.len());
+
+        let mut glyphs = Vec::with_capacity(atoms.len());
         let mut width = 0.0f64;
         let mut height = 0.0f64;
         let mut depth = 0.0f64;
-        // TeX stores character widths and kerns as integer scaled points,
-        // produced by `store_scaled`'s truncating fix_word arithmetic.
-        let size_sp = (size * 65536.0).round() as i64;
-        for (index, (code, source)) in codes.iter().enumerate() {
-            let ch = self.code_char(*code)?;
-            let gid = data.glyph_index(ch)?;
-            let base_sp = if *code == 32 {
-                tfm.param_scaled(1, size_sp)
-            } else {
-                tfm.width_scaled(*code, size_sp)
-            };
-            data.tfm_widths
-                .borrow_mut()
-                .insert(gid, base_sp as f32 / 65536.0 / size as f32);
-            data.t1_codes.borrow_mut().insert(gid, *code);
-            let mut advance_sp = base_sp;
-            if let Some((next, _)) = codes.get(index + 1) {
-                advance_sp += tfm.kern_scaled(*code, *next, size_sp);
-            }
-            let advance = advance_sp as f64 / 65536.0;
-            // TeX takes line height/depth from the TFM, not from the ink.
-            height = height.max(tfm.height_scaled(*code, size_sp) as f64 / 65536.0);
-            depth = depth.max(tfm.depth_scaled(*code, size_sp) as f64 / 65536.0);
-            width += advance;
-            self.record_unicode(font, gid, source);
-            glyphs.push(ShapedGlyph {
-                gid,
-                advance,
-                x_offset: 0.0,
-                y_offset: 0.0,
-                cluster: index as u32,
+        for (index, atom) in atoms.iter().enumerate() {
+            let next_normal = atoms.get(index + 1).and_then(|a| match a {
+                Atom::Normal { code, .. } => Some(*code),
+                _ => None,
             });
+            match atom {
+                Atom::Normal { code, source } => {
+                    let ch = self.code_char(*code)?;
+                    let gid = data.glyph_index(ch)?;
+                    let base_sp = width_sp(*code);
+                    data.tfm_widths
+                        .borrow_mut()
+                        .insert(gid, base_sp as f32 / 65536.0 / size as f32);
+                    data.t1_codes.borrow_mut().insert(gid, *code);
+                    let mut advance_sp = base_sp;
+                    if let Some(next) = next_normal {
+                        advance_sp += tfm.kern_scaled(*code, next, size_sp);
+                    }
+                    self.record_unicode(font, gid, source);
+                    glyphs.push(ShapedGlyph {
+                        gid,
+                        advance: advance_sp as f64 / 65536.0,
+                        x_offset: 0.0,
+                        y_offset: 0.0,
+                        cluster: index as u32,
+                    });
+                    width += advance_sp as f64 / 65536.0;
+                    height = height.max(tfm.height_scaled(*code, size_sp) as f64 / 65536.0);
+                    depth = depth.max(tfm.depth_scaled(*code, size_sp) as f64 / 65536.0);
+                }
+                Atom::Accented {
+                    acc_code,
+                    base_code,
+                    skew_sp,
+                    raise_sp,
+                    overlay,
+                } => {
+                    let acc_ch = ot1_accent_char(*acc_code)?;
+                    let base_ch = self.code_char(*base_code)?;
+                    let acc_gid = data.glyph_index(acc_ch)?;
+                    let base_gid = data.glyph_index(base_ch)?;
+                    let base_sp = tfm.width_scaled(*base_code, size_sp);
+                    data.tfm_widths
+                        .borrow_mut()
+                        .insert(acc_gid, tfm.width_scaled(*acc_code, size_sp) as f32 / 65536.0 / size as f32);
+                    data.tfm_widths
+                        .borrow_mut()
+                        .insert(base_gid, base_sp as f32 / 65536.0 / size as f32);
+                    data.t1_codes.borrow_mut().insert(acc_gid, *acc_code);
+                    data.t1_codes.borrow_mut().insert(base_gid, *base_code);
+                    let mut advance_sp = base_sp;
+                    if let Some(next) = next_normal {
+                        advance_sp += tfm.kern_scaled(*base_code, next, size_sp);
+                    }
+                    if let Some(src) = ot1_char(*acc_code) {
+                        self.record_unicode(font, acc_gid, &src.to_string());
+                    }
+                    self.record_unicode(font, base_gid, &base_ch.to_string());
+                    let skew = *skew_sp as f64 / 65536.0;
+                    let raise = *raise_sp as f64 / 65536.0;
+                    let advance = advance_sp as f64 / 65536.0;
+                    if *overlay {
+                        // base, then the below-accent overlaid at the same
+                        // baseline; the accent has zero width.
+                        glyphs.push(ShapedGlyph {
+                            gid: base_gid,
+                            advance: 0.0,
+                            x_offset: 0.0,
+                            y_offset: 0.0,
+                            cluster: index as u32,
+                        });
+                        glyphs.push(ShapedGlyph {
+                            gid: acc_gid,
+                            advance,
+                            x_offset: skew,
+                            y_offset: 0.0,
+                            cluster: index as u32,
+                        });
+                        width += advance;
+                    } else {
+                        glyphs.push(ShapedGlyph {
+                            gid: acc_gid,
+                            advance: 0.0,
+                            x_offset: skew,
+                            y_offset: -raise,
+                            cluster: index as u32,
+                        });
+                        glyphs.push(ShapedGlyph {
+                            gid: base_gid,
+                            advance,
+                            x_offset: 0.0,
+                            y_offset: 0.0,
+                            cluster: index as u32,
+                        });
+                        width += advance;
+                    }
+                    let base_h = tfm.height_scaled(*base_code, size_sp) as f64 / 65536.0;
+                    let base_d = tfm.depth_scaled(*base_code, size_sp) as f64 / 65536.0;
+                    let acc_h = tfm.height_scaled(*acc_code, size_sp) as f64 / 65536.0;
+                    let acc_d = tfm.depth_scaled(*acc_code, size_sp) as f64 / 65536.0;
+                    height = height.max(if *overlay { base_h } else { base_h.max(acc_h + raise) });
+                    depth = depth.max(base_d.max(acc_d - raise));
+                }
+            }
         }
         Some(ShapedRun {
             width,
@@ -2951,6 +3108,310 @@ pub fn t1_code(ch: char) -> Option<u8> {
         c if (33..=255).contains(&(c as u32)) => c as u8,
         _ => return None,
     })
+}
+
+/// Decode an OT1 (TeX 'cm' encoding) slot to the character that pdfTeX's
+/// ToUnicode entry reports for it.  Accent slots live at 18..24 and 94..127,
+/// unlike T1's 0..15.
+pub fn ot1_char(code: u8) -> Option<char> {
+    Some(match code {
+        0 => '\u{0393}',
+        1 => '\u{0394}',
+        2 => '\u{0398}',
+        3 => '\u{039b}',
+        4 => '\u{039e}',
+        5 => '\u{03a0}',
+        6 => '\u{03a3}',
+        7 => '\u{03a5}',
+        8 => '\u{03a6}',
+        9 => '\u{03a8}',
+        10 => '\u{03a9}',
+        11 => '\u{fb00}',
+        12 => '\u{fb01}',
+        13 => '\u{fb02}',
+        14 => '\u{fb03}',
+        15 => '\u{fb04}',
+        16 => '\u{0131}',
+        17 => '\u{0237}',
+        18 => '\u{0060}',
+        19 => '\u{00b4}',
+        20 => '\u{02c7}',
+        21 => '\u{02d8}',
+        22 => '\u{00af}',
+        23 => '\u{02da}',
+        24 => '\u{00b8}',
+        25 => '\u{00df}',
+        26 => '\u{00e6}',
+        27 => '\u{0153}',
+        28 => '\u{00f8}',
+        29 => '\u{00c6}',
+        30 => '\u{0152}',
+        31 => '\u{00d8}',
+        34 => '\u{201d}',
+        39 => '\u{2019}',
+        60 => '\u{00a1}',
+        62 => '\u{00bf}',
+        92 => '\u{201c}',
+        94 => '\u{02c6}',
+        95 => '\u{02d9}',
+        96 => '\u{2018}',
+        123 => '\u{2013}',
+        124 => '\u{2014}',
+        125 => '\u{02dd}',
+        126 => '\u{02dc}',
+        127 => '\u{00a8}',
+        _ => return t1_char(code),
+    })
+}
+
+/// Reverse of [`ot1_char`] for accent glyphs and other slots whose OT1 and
+/// T1 codes differ.  Plain ASCII keeps the T1 mapping, which agrees with OT1.
+pub fn ot1_code(ch: char) -> Option<u8> {
+    Some(match ch {
+        '\u{0131}' => 16,
+        '\u{0237}' => 17,
+        '\u{00b4}' => 19,
+        '\u{02c7}' => 20,
+        '\u{02d8}' => 21,
+        '\u{00af}' => 22,
+        '\u{02da}' => 23,
+        '\u{00b8}' => 24,
+        '\u{00df}' => 25,
+        '\u{00e6}' => 26,
+        '\u{0153}' => 27,
+        '\u{00f8}' => 28,
+        '\u{00c6}' => 29,
+        '\u{0152}' => 30,
+        '\u{00d8}' => 31,
+        '\u{201d}' => 34,
+        '\u{201c}' => 92,
+        '\u{02c6}' => 94,
+        '\u{02d9}' => 95,
+        '\u{2018}' => 96,
+        '\u{2013}' => 123,
+        '\u{2014}' => 124,
+        '\u{02dd}' => 125,
+        '\u{02dc}' => 126,
+        '\u{00a8}' => 127,
+        '\u{fb00}' => 11,
+        '\u{fb01}' => 12,
+        '\u{fb02}' => 13,
+        '\u{fb03}' => 14,
+        '\u{fb04}' => 15,
+        _ => return None,
+    })
+}
+
+/// Decompose a precomposed Latin letter into the OT1 accent and base slots
+/// that pdfLaTeX's `\accent` construction uses.  The bool marks accents that
+/// sit below the base (cedilla), for which LaTeX overlays instead of shifting
+/// when the base is taller than the font's x-height.
+fn ot1_decompose(ch: char) -> Option<(u8, char, bool)> {
+    Some(match ch {
+        // grave 18
+        '\u{00e0}' => (18, 'a', false),
+        '\u{00e8}' => (18, 'e', false),
+        '\u{00ec}' => (18, '\u{0131}', false),
+        '\u{00f2}' => (18, 'o', false),
+        '\u{00f9}' => (18, 'u', false),
+        '\u{01f9}' => (18, 'n', false),
+        '\u{1ef3}' => (18, 'y', false),
+        '\u{00c0}' => (18, 'A', false),
+        '\u{00c8}' => (18, 'E', false),
+        '\u{00cc}' => (18, 'I', false),
+        '\u{00d2}' => (18, 'O', false),
+        '\u{00d9}' => (18, 'U', false),
+        '\u{01f8}' => (18, 'N', false),
+        '\u{1ef2}' => (18, 'Y', false),
+        // acute 19
+        '\u{00e1}' => (19, 'a', false),
+        '\u{0107}' => (19, 'c', false),
+        '\u{00e9}' => (19, 'e', false),
+        '\u{00ed}' => (19, '\u{0131}', false),
+        '\u{1e31}' => (19, 'k', false),
+        '\u{013a}' => (19, 'l', false),
+        '\u{1e3f}' => (19, 'm', false),
+        '\u{0144}' => (19, 'n', false),
+        '\u{00f3}' => (19, 'o', false),
+        '\u{1e55}' => (19, 'p', false),
+        '\u{0155}' => (19, 'r', false),
+        '\u{015b}' => (19, 's', false),
+        '\u{00fa}' => (19, 'u', false),
+        '\u{1e83}' => (19, 'w', false),
+        '\u{00fd}' => (19, 'y', false),
+        '\u{017a}' => (19, 'z', false),
+        '\u{00c1}' => (19, 'A', false),
+        '\u{0106}' => (19, 'C', false),
+        '\u{00c9}' => (19, 'E', false),
+        '\u{00cd}' => (19, 'I', false),
+        '\u{1e30}' => (19, 'K', false),
+        '\u{0139}' => (19, 'L', false),
+        '\u{1e3e}' => (19, 'M', false),
+        '\u{0143}' => (19, 'N', false),
+        '\u{00d3}' => (19, 'O', false),
+        '\u{1e54}' => (19, 'P', false),
+        '\u{0154}' => (19, 'R', false),
+        '\u{015a}' => (19, 'S', false),
+        '\u{00da}' => (19, 'U', false),
+        '\u{1e82}' => (19, 'W', false),
+        '\u{00dd}' => (19, 'Y', false),
+        '\u{0179}' => (19, 'Z', false),
+        // circumflex 94 (OT1 uses the ascii-circumflex glyph)
+        '\u{00e2}' => (94, 'a', false),
+        '\u{0109}' => (94, 'c', false),
+        '\u{00ea}' => (94, 'e', false),
+        '\u{011d}' => (94, 'g', false),
+        '\u{0125}' => (94, 'h', false),
+        '\u{00ee}' => (94, '\u{0131}', false),
+        '\u{0135}' => (94, '\u{0237}', false),
+        '\u{00f4}' => (94, 'o', false),
+        '\u{015d}' => (94, 's', false),
+        '\u{00fb}' => (94, 'u', false),
+        '\u{0175}' => (94, 'w', false),
+        '\u{0177}' => (94, 'y', false),
+        '\u{00c2}' => (94, 'A', false),
+        '\u{0108}' => (94, 'C', false),
+        '\u{00ca}' => (94, 'E', false),
+        '\u{011c}' => (94, 'G', false),
+        '\u{0124}' => (94, 'H', false),
+        '\u{00ce}' => (94, 'I', false),
+        '\u{0134}' => (94, 'J', false),
+        '\u{00d4}' => (94, 'O', false),
+        '\u{015c}' => (94, 'S', false),
+        '\u{00db}' => (94, 'U', false),
+        '\u{0174}' => (94, 'W', false),
+        '\u{0176}' => (94, 'Y', false),
+        // tilde 126
+        '\u{00e3}' => (126, 'a', false),
+        '\u{1ebd}' => (126, 'e', false),
+        '\u{0129}' => (126, '\u{0131}', false),
+        '\u{00f1}' => (126, 'n', false),
+        '\u{00f5}' => (126, 'o', false),
+        '\u{0169}' => (126, 'u', false),
+        '\u{1e7d}' => (126, 'v', false),
+        '\u{1ef9}' => (126, 'y', false),
+        '\u{00c3}' => (126, 'A', false),
+        '\u{1ebc}' => (126, 'E', false),
+        '\u{0128}' => (126, 'I', false),
+        '\u{00d1}' => (126, 'N', false),
+        '\u{00d5}' => (126, 'O', false),
+        '\u{0168}' => (126, 'U', false),
+        '\u{1e7c}' => (126, 'V', false),
+        '\u{1ef8}' => (126, 'Y', false),
+        // dieresis 127
+        '\u{00e4}' => (127, 'a', false),
+        '\u{00eb}' => (127, 'e', false),
+        '\u{00ef}' => (127, '\u{0131}', false),
+        '\u{00f6}' => (127, 'o', false),
+        '\u{00fc}' => (127, 'u', false),
+        '\u{1e85}' => (127, 'w', false),
+        '\u{00ff}' => (127, 'y', false),
+        '\u{1e97}' => (127, 't', false),
+        '\u{00c4}' => (127, 'A', false),
+        '\u{00cb}' => (127, 'E', false),
+        '\u{00cf}' => (127, 'I', false),
+        '\u{00d6}' => (127, 'O', false),
+        '\u{00dc}' => (127, 'U', false),
+        '\u{1e84}' => (127, 'W', false),
+        '\u{0178}' => (127, 'Y', false),
+        // macron 22
+        '\u{0101}' => (22, 'a', false),
+        '\u{0113}' => (22, 'e', false),
+        '\u{012b}' => (22, '\u{0131}', false),
+        '\u{014d}' => (22, 'o', false),
+        '\u{016b}' => (22, 'u', false),
+        '\u{0233}' => (22, 'y', false),
+        '\u{0100}' => (22, 'A', false),
+        '\u{0112}' => (22, 'E', false),
+        '\u{012a}' => (22, 'I', false),
+        '\u{014c}' => (22, 'O', false),
+        '\u{016a}' => (22, 'U', false),
+        '\u{0232}' => (22, 'Y', false),
+        // breve 21
+        '\u{0103}' => (21, 'a', false),
+        '\u{0115}' => (21, 'e', false),
+        '\u{011f}' => (21, 'g', false),
+        '\u{012d}' => (21, '\u{0131}', false),
+        '\u{014f}' => (21, 'o', false),
+        '\u{016d}' => (21, 'u', false),
+        '\u{0102}' => (21, 'A', false),
+        '\u{0114}' => (21, 'E', false),
+        '\u{011e}' => (21, 'G', false),
+        '\u{012c}' => (21, 'I', false),
+        '\u{014e}' => (21, 'O', false),
+        '\u{016c}' => (21, 'U', false),
+        // caron 20
+        '\u{010d}' => (20, 'c', false),
+        '\u{010f}' => (20, 'd', false),
+        '\u{011b}' => (20, 'e', false),
+        '\u{01e7}' => (20, 'g', false),
+        '\u{01e9}' => (20, 'k', false),
+        '\u{013e}' => (20, 'l', false),
+        '\u{0148}' => (20, 'n', false),
+        '\u{0159}' => (20, 'r', false),
+        '\u{0161}' => (20, 's', false),
+        '\u{0165}' => (20, 't', false),
+        '\u{017e}' => (20, 'z', false),
+        '\u{010c}' => (20, 'C', false),
+        '\u{010e}' => (20, 'D', false),
+        '\u{011a}' => (20, 'E', false),
+        '\u{01e6}' => (20, 'G', false),
+        '\u{01e8}' => (20, 'K', false),
+        '\u{013d}' => (20, 'L', false),
+        '\u{0147}' => (20, 'N', false),
+        '\u{0158}' => (20, 'R', false),
+        '\u{0160}' => (20, 'S', false),
+        '\u{0164}' => (20, 'T', false),
+        '\u{017d}' => (20, 'Z', false),
+        // ring 23
+        '\u{00e5}' => (23, 'a', false),
+        '\u{016f}' => (23, 'u', false),
+        '\u{1e98}' => (23, 'w', false),
+        '\u{1e99}' => (23, 'y', false),
+        '\u{00c5}' => (23, 'A', false),
+        '\u{016e}' => (23, 'U', false),
+        // cedilla 24 (below; LaTeX overlays when the base is not x-height)
+        '\u{00e7}' => (24, 'c', true),
+        '\u{0123}' => (24, 'g', true),
+        '\u{0137}' => (24, 'k', true),
+        '\u{013c}' => (24, 'l', true),
+        '\u{0146}' => (24, 'n', true),
+        '\u{0157}' => (24, 'r', true),
+        '\u{015f}' => (24, 's', true),
+        '\u{0163}' => (24, 't', true),
+        '\u{00c7}' => (24, 'C', true),
+        '\u{0122}' => (24, 'G', true),
+        '\u{0136}' => (24, 'K', true),
+        '\u{013b}' => (24, 'L', true),
+        '\u{0145}' => (24, 'N', true),
+        '\u{0156}' => (24, 'R', true),
+        '\u{015e}' => (24, 'S', true),
+        '\u{0162}' => (24, 'T', true),
+        // dot above 95
+        '\u{010b}' => (95, 'c', false),
+        '\u{0117}' => (95, 'e', false),
+        '\u{0121}' => (95, 'g', false),
+        '\u{1e0b}' => (95, 'd', false),
+        '\u{017c}' => (95, 'z', false),
+        '\u{010a}' => (95, 'C', false),
+        '\u{0116}' => (95, 'E', false),
+        '\u{0120}' => (95, 'G', false),
+        '\u{1e0a}' => (95, 'D', false),
+        '\u{017b}' => (95, 'Z', false),
+        // double acute 125
+        '\u{0151}' => (125, 'o', false),
+        '\u{0171}' => (125, 'u', false),
+        '\u{0150}' => (125, 'O', false),
+        '\u{0170}' => (125, 'U', false),
+        _ => return None,
+    })
+}
+
+fn ot1_accent_char(code: u8) -> Option<char> {
+    match code {
+        18..=24 | 94 | 95 | 125..=127 => ot1_char(code),
+        _ => None,
+    }
 }
 
 /// NFSS design-size selection for Latin Modern (see t1lmr.fd and friends).
