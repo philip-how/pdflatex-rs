@@ -80,6 +80,7 @@ pub struct LayoutConfig {
     pub show_date: Option<bool>,
     pub bibliography_size: Option<Pt>,
     pub bibliography_leading: Option<Pt>,
+    pub bibliography_itemsep: Option<Pt>,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -205,6 +206,7 @@ impl Default for LayoutConfig {
             show_date: None,
             bibliography_size: None,
             bibliography_leading: None,
+            bibliography_itemsep: None,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -291,6 +293,9 @@ pub(crate) enum VNode {
         clear: bool,
     },
     Float(FloatBox),
+    /// A [h] float: placed here when it fits, otherwise deferred to the top
+    /// of the next page while text continues on this page.
+    HereFloat(FloatBox),
     /// Full-width material (title, abstract, TOC) placed above the columns.
     Span(VBox),
     /// A page-width figure or table, deferred to the top of a later page.
@@ -310,6 +315,8 @@ struct ColumnSlice {
     end: usize,
     footnotes: Vec<usize>,
     floats: Vec<FloatBox>,
+    /// Material indices omitted from this column (deferred here-floats).
+    skip: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -1591,10 +1598,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             .fold(0.0f64, f64::max);
                         widest + entry_size * 0.5
                     };
-                    let itemsep = itemsep
-                        .as_ref()
-                        .map(|l| crate::paragraph::resolve_length(l, entry_size, width, self.cfg.text_width, self.cfg.text_height))
-                        .unwrap_or(4.279);
+                    let itemsep = self.cfg.bibliography_itemsep.unwrap_or_else(|| {
+                        itemsep
+                            .as_ref()
+                            .map(|l| crate::paragraph::resolve_length(l, entry_size, width, self.cfg.text_width, self.cfg.text_height))
+                            .unwrap_or(4.279)
+                    });
                     let entry_count = entries.len();
                     for (entry_index, entry) in entries.into_iter().enumerate() {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
@@ -1885,26 +1894,24 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }));
                     } else if let Some(pl) = float_placement(&f.placement) {
                         if pl == 'h' {
-                            // [h] floats are tried in place; if they do not
-                            // fit, the page breaker moves the whole box to
-                            // the next page top rather than forcing it to
-                            // the current column head.
-                            let mut group = float_box(nodes, 'h').vbox;
-                            let total = group.height + group.depth;
+                            let mut fb = float_box(nodes, 'h');
+                            let total = fb.vbox.height + fb.vbox.depth;
                             let limit = self.cfg.text_height * 0.98;
                             if total > limit {
                                 let factor = limit / total;
                                 if factor >= 0.55 {
-                                    scale_vbox(&mut group, factor);
-                                    center_vbox(&mut group, width);
+                                    scale_vbox(&mut fb.vbox, factor);
+                                    center_vbox(&mut fb.vbox, width);
                                 }
                             }
+                            fb.kind = 'f';
+                            fb.order = float_order;
                             out.push(VNode::Glue {
                                 height: 10.0,
                                 stretch: 0.0,
                                 shrink: 0.0,
                             });
-                            out.push(VNode::Box(group));
+                            out.push(VNode::HereFloat(fb));
                             out.push(VNode::Glue {
                                 height: 10.0,
                                 stretch: 0.0,
@@ -2632,6 +2639,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 kind: 't',
                 order: float_order,
             }));
+        } else if placement.contains('h') {
+            let mut fb = float_box(nodes, 'h');
+            fb.kind = 't';
+            fb.order = float_order;
+            out.push(VNode::Glue {
+                height: 10.0,
+                stretch: 0.0,
+                shrink: 0.0,
+            });
+            out.push(VNode::HereFloat(fb));
+            out.push(VNode::Glue {
+                height: 10.0,
+                stretch: 0.0,
+                shrink: 0.0,
+            });
         } else if let Some(pl) = float_placement(&placement) {
             let mut fb = float_box(nodes, pl);
             fb.kind = 't';
@@ -2811,15 +2833,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             RuleWeight::Normal => arrayrule * size_scale,
             RuleWeight::Thick => 1.0 * size_scale,
         };
+        // TeX measures every row from the real cell boxes (images and
+        // multi-line p{} cells included), not just a font strut.
+        let mut row_dims: Vec<(f64, f64)> = Vec::new();
+        for (ri, row_layouts) in cell_layouts.iter().enumerate() {
+            let mut rh = strut_h;
+            let mut rd = strut_d;
+            for layouts in row_layouts {
+                for l in layouts {
+                    rh = rh.max(l.height);
+                    rd = rd.max(l.depth);
+                }
+            }
+            let _ = ri;
+            row_dims.push((rh, rd));
+        }
         let mut row_geo: Vec<(f64, f64, f64)> = Vec::new();
         let mut y = 0.0f64;
-        for row in &table.rows {
+        for (ri, row) in table.rows.iter().enumerate() {
             y += rule_h(row.rule_above);
             let top = y;
-            y += strut_h + strut_d;
-            row_geo.push((top, top + strut_h, y));
+            let (rh, rd) = row_dims.get(ri).copied().unwrap_or((strut_h, strut_d));
+            y += rh + rd;
+            row_geo.push((top, top + rh, y));
         }
         let total_height = y;
+        let first_h = row_geo
+            .first()
+            .map(|(top, baseline, _)| baseline - top)
+            .unwrap_or(strut_h);
 
         let mut items: Vec<Item> = Vec::new();
         let mut boundary_x = vec![0.0f64; ncols + 1];
@@ -2838,7 +2880,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if t > 0.0 {
                 items.push(Item::Rule {
                     x: 0.0,
-                    y: strut_h - band_bottom - t,
+                    y: first_h - band_bottom - t,
                     width: total_width,
                     height: t,
                     color: 0,
@@ -2855,11 +2897,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         for (ri, row) in table.rows.iter().enumerate() {
             let (top, baseline, bottom) = row_geo[ri];
+            let row_h = baseline - top;
             let mut col = 0usize;
             if edge_left {
                 items.push(Item::Rule {
                     x: -arrayrule / 2.0,
-                    y: strut_h - bottom,
+                    y: row_h - bottom,
                     width: arrayrule,
                     height: bottom - top,
                     color: 0,
@@ -2898,7 +2941,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 ColumnAlign::Right => cell_w - line.hb.width,
                             };
                             let mut copy = line.hb.clone();
-                            copy.shift(xs[col] + dx, strut_h - baseline - (bl - line.height));
+                            copy.shift(xs[col] + dx, row_h - baseline - (bl - line.height));
                             items.extend(copy.items);
                         }
                     }
@@ -2906,7 +2949,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     if last < ncols && rule_after[last - 1] {
                         items.push(Item::Rule {
                             x: boundary_x[last] - arrayrule / 2.0,
-                            y: strut_h - bottom,
+                            y: row_h - bottom,
                             width: arrayrule,
                             height: bottom - top,
                             color: 0,
@@ -2918,7 +2961,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if edge_right {
                 items.push(Item::Rule {
                     x: boundary_x[ncols] - arrayrule / 2.0,
-                    y: strut_h - bottom,
+                    y: row_h - bottom,
                     width: arrayrule,
                     height: bottom - top,
                     color: 0,
@@ -2938,8 +2981,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         let mut hb = HB::new();
         hb.width = total_width;
-        hb.height = strut_h;
-        hb.depth = (total_height - strut_h).max(0.0);
+        hb.height = first_h;
+        hb.depth = (total_height - first_h).max(0.0);
         hb.items = items;
         let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items);
         if let Some(target) = &table.resize_width {
@@ -3377,6 +3420,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         VNode::Float(f) => {
                             format!("float {:?} h={:.1}", f.placement, f.vbox.height)
                         }
+                        VNode::HereFloat(f) => {
+                            format!("here h={:.1}", f.vbox.height)
+                        }
                         VNode::Span(b) => format!("span h={:.1}", b.height),
                         VNode::WideFloat(b) => {
                             format!("wide h={:.1}", b.vbox.height)
@@ -3633,6 +3679,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     next_floats = rest;
                 }
                 let mut i = pos;
+                let mut skipped: Vec<usize> = Vec::new();
+                let mut here_blocked = [false, false];
                 let mut height = initial_height;
                 let mut min_end = pos;
                 let mut last_break: Option<(usize, bool)> = None;
@@ -3697,6 +3745,26 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let _ = clear;
                             i += 1;
                             break;
+                        }
+                        VNode::HereFloat(f) => {
+                            let ki = if f.kind == 't' { 1 } else { 0 };
+                            let margin = if f.kind == 't' { 90.0 } else { 2.0 };
+                            let fh = f.vbox.height + f.vbox.depth + margin;
+                            // Once one float of a kind is deferred, later
+                            // floats of the same kind must not pass it.
+                            if !here_blocked[ki]
+                                && height + fh + footer_height(footnote_height)
+                                    <= self.cfg.text_height - span_height + 0.01
+                            {
+                                height += fh;
+                            } else {
+                                here_blocked[ki] = true;
+                                skipped.push(i);
+                                let mut nf = f.clone();
+                                nf.placement = 't';
+                                scanned_floats.push((i, nf));
+                            }
+                            i += 1;
                         }
                         VNode::Float(f) => {
                             let fh = f.vbox.height + f.vbox.depth + 8.7;
@@ -3821,6 +3889,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 VNode::Float(f) => {
                                     format!("float h={:.1}", f.vbox.height + f.vbox.depth)
                                 }
+                                VNode::HereFloat(f) => {
+                                    format!("here h={:.1}", f.vbox.height + f.vbox.depth)
+                                }
                                 VNode::Span(b) => format!("span h={:.1}", b.height + b.depth),
                                 VNode::WideFloat(b) => {
                                     format!("wide h={:.1}", b.vbox.height + b.vbox.depth)
@@ -3837,6 +3908,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     end,
                     footnotes: note_ids,
                     floats: column_floats,
+                    skip: skipped,
                 });
                 pos = next;
                 let clear_break =
@@ -3871,12 +3943,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 end: split,
                                 footnotes: Vec::new(),
                                 floats: Vec::new(),
+                                skip: Vec::new(),
                             },
                             ColumnSlice {
                                 start: split,
                                 end,
                                 footnotes: Vec::new(),
                                 floats: Vec::new(),
+                                skip: Vec::new(),
                             },
                         ];
                     }
@@ -3902,6 +3976,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     end: pos,
                     footnotes: Vec::new(),
                     floats: Vec::new(),
+                    skip: Vec::new(),
                 });
             }
 
@@ -3984,6 +4059,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     end: pos.min(material.len()),
                     footnotes: Vec::new(),
                     floats: Vec::new(),
+                    skip: Vec::new(),
                 });
             }
             if columns.is_empty() {
@@ -4165,6 +4241,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 left,
                 &col.footnotes,
                 span_offset,
+                &col
+                    .skip
+                    .iter()
+                    .filter_map(|g| g.checked_sub(col.start))
+                    .collect::<Vec<_>>(),
             );
             items.extend(column_items);
         }
@@ -4219,6 +4300,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         left: f64,
         footnote_ids: &[usize],
         top_offset: f64,
+        skip: &[usize],
     ) -> Vec<Item> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
@@ -4314,9 +4396,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             first_box = false;
             let _ = f.placement;
         }
-        for node in nodes {
+        for (local_idx, node) in nodes.iter().enumerate() {
+            if skip.contains(&local_idx) {
+                continue;
+            }
             match node {
-                VNode::Box(b) => {
+                VNode::Box(b) | VNode::HereFloat(FloatBox { vbox: b, .. }) => {
                     let anchor_only = match &b.items {
                         BoxItems::Owned(items) => {
                             !items.is_empty()
@@ -4665,6 +4750,14 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 b.height.to_bits().hash(&mut h);
                 b.depth.to_bits().hash(&mut h);
                 b.x.to_bits().hash(&mut h);
+            }
+            VNode::HereFloat(f) => {
+                8u8.hash(&mut h);
+                f.vbox.content_hash.hash(&mut h);
+                f.vbox.height.to_bits().hash(&mut h);
+                f.vbox.depth.to_bits().hash(&mut h);
+                f.vbox.x.to_bits().hash(&mut h);
+                f.order.hash(&mut h);
             }
             VNode::Glue {
                 height,

@@ -3764,12 +3764,8 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
         match block {
             Block::Figure(_) | Block::Table(_) => {
                 let here = match &block {
-                    Block::Figure(f) => {
-                        f.placement.contains('h') && !f.placement.contains('t') && !f.placement.contains('b')
-                    }
-                    Block::Table(t) => {
-                        t.placement.contains('h') && !t.placement.contains('t') && !t.placement.contains('b')
-                    }
+                    Block::Figure(f) => f.placement.contains('h'),
+                    Block::Table(t) => t.placement.contains('h'),
                     _ => false,
                 };
                 if here {
