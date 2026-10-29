@@ -905,7 +905,7 @@ pub struct FontBook {
     cm_math_italic: HashMap<u16, FontId>,
     cm_math_symbols: HashMap<u16, FontId>,
     cm_math_extension: Option<FontId>,
-    cm_bold_italic: Option<FontId>,
+    cm_bold_italic: HashMap<u16, FontId>,
     cm_caps: Option<FontId>,
     cm_symbols: Option<FontId>,
     times_mono: FontId,
@@ -1542,6 +1542,11 @@ impl FontBook {
             "cmsy9",
             "cmsy10",
             "cmex10",
+            "cmmib5",
+            "cmmib6",
+            "cmmib7",
+            "cmmib8",
+            "cmmib9",
             "cmmib10",
             "cmcsc10",
             "cmtt10",
@@ -1904,20 +1909,30 @@ impl FontBook {
         add_cm_math_face!(cm_math_italic, 9, "cmmi9.pfb", "cmmi9.afm", "cmmi9", &crate::math_enc::MATHIT);
         add_cm_math_face!(cm_math_italic, 10, "cmmi10.pfb", "cmmi10.afm", "cmmi10", &crate::math_enc::MATHIT);
         add_cm_math_face!(cm_math_italic, 12, "cmmi12.pfb", "cmmi12.afm", "cmmi12", &crate::math_enc::MATHIT);
-        let cm_bold_italic = {
-            let data = FontData::load("CM Bold Math Italic", MATH).expect("bundled math font must parse");
-            let id = FontId(fonts.len() as u16);
-            fonts.push(data);
-            fonts[id.0 as usize].type1 = Some(Type1Source {
-                pfb: include_bytes!("../../../assets/fonts/type1/cmmib10.pfb"),
-                afm: include_bytes!("../../../assets/fonts/afm/cmmib10.afm"),
-            });
-            fonts[id.0 as usize].tfm_name = Some("cmmib10");
-            let (names, reverse) = tex_encoding_maps(&crate::math_enc::MATHIT);
-            fonts[id.0 as usize].glyph_names = names;
-            fonts[id.0 as usize].name_to_code = reverse;
-            Some(id)
-        };
+        let mut cm_bold_italic: HashMap<u16, FontId> = HashMap::new();
+        macro_rules! add_cm_bold_italic {
+            ($design:literal, $pfb:literal, $afm:literal, $tfm:literal) => {{
+                let data = FontData::load("CM Bold Math Italic", MATH)
+                    .expect("bundled math font must parse");
+                let id = FontId(fonts.len() as u16);
+                fonts.push(data);
+                fonts[id.0 as usize].type1 = Some(Type1Source {
+                    pfb: include_bytes!(concat!("../../../assets/fonts/type1/", $pfb)),
+                    afm: include_bytes!(concat!("../../../assets/fonts/afm/", $afm)),
+                });
+                fonts[id.0 as usize].tfm_name = Some($tfm);
+                let (names, reverse) = tex_encoding_maps(&crate::math_enc::MATHIT);
+                fonts[id.0 as usize].glyph_names = names;
+                fonts[id.0 as usize].name_to_code = reverse;
+                cm_bold_italic.insert($design, id);
+            }};
+        }
+        add_cm_bold_italic!(5, "cmmib5.pfb", "cmmib5.afm", "cmmib5");
+        add_cm_bold_italic!(6, "cmmib6.pfb", "cmmib6.afm", "cmmib6");
+        add_cm_bold_italic!(7, "cmmib7.pfb", "cmmib7.afm", "cmmib7");
+        add_cm_bold_italic!(8, "cmmib8.pfb", "cmmib8.afm", "cmmib8");
+        add_cm_bold_italic!(9, "cmmib9.pfb", "cmmib9.afm", "cmmib9");
+        add_cm_bold_italic!(10, "cmmib10.pfb", "cmmib10.afm", "cmmib10");
         let mut cm_math_symbols: HashMap<u16, FontId> = HashMap::new();
         add_cm_math_face!(cm_math_symbols, 5, "cmsy5.pfb", "cmsy5.afm", "cmsy5", &crate::math_enc::MATHSY);
         add_cm_math_face!(cm_math_symbols, 6, "cmsy6.pfb", "cmsy6.afm", "cmsy6", &crate::math_enc::MATHSY);
@@ -2438,7 +2453,20 @@ impl FontBook {
         ch: char,
         size: f64,
     ) -> Option<(FontId, Rc<ShapedRun>)> {
-        let font = self.cm_bold_italic?;
+        let design = if size < 5.5 {
+            5
+        } else if size < 6.5 {
+            6
+        } else if size < 7.5 {
+            7
+        } else if size < 8.5 {
+            8
+        } else if size < 9.5 {
+            9
+        } else {
+            10
+        };
+        let font = *self.cm_bold_italic.get(&design)?;
         self.math_font_run(font, ch, size)
     }
 
