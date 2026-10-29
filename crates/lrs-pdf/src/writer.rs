@@ -2031,7 +2031,9 @@ fn write_destinations(
         ),
     ));
     let page_x = to_bp(first_x_hint(layout)) - 1.0;
-    let page_y = to_bp(layout.media_height - (72.27 + 16.0) + 1.00375);
+    let page_y = to_bp(
+        layout.media_height - (72.27 + layout.page_topmargin) + 1.00375,
+    );
     for (i, page_id) in page_ids.iter().enumerate() {
         entries.push((
             format!("page.{}", i + 1),
@@ -2043,12 +2045,24 @@ fn write_destinations(
             ),
         ));
     }
+    let mut starred_sections = 0usize;
     for h in &layout.headings {
-        if h.page == 0 || h.number.is_empty() {
+        if h.page == 0 {
             continue;
         }
-        let Some(name) = hyperref_name(h.level, &h.number) else {
-            continue;
+        let name = if h.number.is_empty() {
+            // hyperref gives unnumbered sectioning commands a
+            // `section*.N` destination (e.g. \section*{References}).
+            if h.level > 4 {
+                continue;
+            }
+            starred_sections += 1;
+            format!("section*.{starred_sections}")
+        } else {
+            let Some(name) = hyperref_name(h.level, &h.number) else {
+                continue;
+            };
+            name
         };
         let page_id = page_ids[h.page as usize - 1];
         entries.push((
@@ -2061,22 +2075,93 @@ fn write_destinations(
             ),
         ));
     }
+    for (i, page) in layout.pages.iter().enumerate() {
+        let Some(page_id) = page_ids.get(i) else { continue };
+        for item in page.items.iter() {
+            if let Item::Anchor { x, y, key } = item {
+                if std::env::var("LRS_DEBUG_ANCHORS").is_ok() {
+                    eprintln!("anchor page {}: {} at {},{}", i + 1, key, x, y);
+                }
+                let name = if let Some(k) = key.strip_prefix("__cite_") {
+                    format!("cite.{k}")
+                } else if let Some(k) = key.strip_prefix("__footnote_") {
+                    format!("Hfootnote.{k}")
+                } else if let Some(k) = key.strip_prefix("__figure_") {
+                    format!("figure.{k}")
+                } else if let Some(k) = key.strip_prefix("__table_") {
+                    format!("table.{k}")
+                } else if let Some(k) = key.strip_prefix("__equation_") {
+                    format!("equation.{k}")
+                } else if key == "__section_star" {
+                    starred_sections += 1;
+                    format!("section*.{starred_sections}")
+                } else {
+                    continue;
+                };
+                entries.push((
+                    name,
+                    format!(
+                        "<< /D [{} 0 R /XYZ {} {} null] >>",
+                        page_id,
+                        fmt_dim(*x),
+                        fmt_dim(*y)
+                    ),
+                ));
+            }
+        }
+    }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     entries.dedup_by(|a, b| a.0 == b.0);
-    let limits = format!(
-        "[ ({}) ({}) ]",
-        pdf_escape(&entries.first()?.0),
-        pdf_escape(&entries.last()?.0)
-    );
-    let mut names = String::new();
-    for (name, dest) in &entries {
-        names.push_str(&format!(" ({}) {}\n", pdf_escape(name), dest));
+    // pdfTeX writes name trees as a B-tree with at most six keys per node.
+    // Leaves hold six names; internal nodes hold six child nodes.  Matching
+    // the shape matters because the envelope compares the tree structurally.
+    fn leaf(store: &mut ObjectStore, entries: &[(String, String)]) -> u32 {
+        let limits = format!(
+            "[({}) ({})]",
+            pdf_escape(&entries[0].0),
+            pdf_escape(&entries[entries.len() - 1].0)
+        );
+        let mut names = String::new();
+        for (name, dest) in entries {
+            names.push_str(&format!(" ({}) {}\n", pdf_escape(name), dest));
+        }
+        store.add(format!("<< /Limits {limits} /Names [{names}] >>").into_bytes())
     }
-    let tree = format!(
-        "<< /Dests << /Limits {} /Names [{}] >> >>",
-        limits, names
-    );
-    Some(store.add(tree.into_bytes()))
+    fn parent(store: &mut ObjectStore, kids: &[(u32, String, String)]) -> u32 {
+        let first = &kids[0].1;
+        let last = &kids[kids.len() - 1].2;
+        let list = kids
+            .iter()
+            .map(|(id, _, _)| format!("{id} 0 R"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        store.add(
+            format!(
+                "<< /Kids [{list}] /Limits [({}) ({})] >>",
+                pdf_escape(first),
+                pdf_escape(last)
+            )
+            .into_bytes(),
+        )
+    }
+    let mut nodes: Vec<(u32, String, String)> = entries
+        .chunks(6)
+        .map(|chunk| {
+            let id = leaf(store, chunk);
+            (id, chunk[0].0.clone(), chunk[chunk.len() - 1].0.clone())
+        })
+        .collect();
+    while nodes.len() > 1 {
+        nodes = nodes
+            .chunks(6)
+            .map(|chunk| {
+                let id = parent(store, chunk);
+                (id, chunk[0].1.clone(), chunk[chunk.len() - 1].2.clone())
+            })
+            .collect();
+    }
+    let root = nodes[0].0;
+    Some(store.add(format!("<< /Dests {root} 0 R >>").into_bytes()))
 }
 
 fn first_x_hint(layout: &LayoutResult) -> f64 {

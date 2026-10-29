@@ -157,6 +157,21 @@ impl Engine {
             && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
         self.fonts.set_ot1(!uses_t1);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
+        // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
+        // paper top.  Recover \topmargin from the text block position.
+        layout_cfg.page_topmargin = if (layout_cfg.margin_top - 72.27).abs() < 0.01 {
+            0.0
+        } else {
+            ((layout_cfg.media_height
+                - 2.0 * 72.27
+                - layout_cfg.head_height
+                - layout_cfg.head_sep
+                - layout_cfg.text_height
+                - layout_cfg.footskip)
+                / 2.0)
+                .floor()
+                .max(0.0)
+        };
         if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
             eprintln!(
                 "final left={} top={} textw={} texth={}",
@@ -958,6 +973,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_italic: false,
         abstract_inset: None,
         abstract_heading_size: None,
+        page_topmargin: 16.0,
         first_page_notice: None,
         notice_size: None,
         footnote_leading: if size >= 11.9 {
@@ -2362,6 +2378,19 @@ fn apply_geometry(cfg: &mut LayoutConfig, source: &str) {
     cfg.margin_top = top.max(18.0);
     cfg.text_width = text_w.max(72.0);
     cfg.text_height = text_h.max(72.0);
+    cfg.page_topmargin = if (cfg.margin_top - 72.27).abs() < 0.01 {
+        0.0
+    } else {
+        ((cfg.media_height
+            - 2.0 * 72.27
+            - cfg.head_height
+            - cfg.head_sep
+            - cfg.text_height
+            - cfg.footskip)
+            / 2.0)
+            .floor()
+            .max(0.0)
+    };
 }
 
 fn balanced_group(s: &str, open: usize) -> (String, usize) {

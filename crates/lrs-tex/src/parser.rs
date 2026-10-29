@@ -101,6 +101,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         thanks_notes: Vec::new(),
         picture_unit: 1.0,
         float_caption: Vec::new(),
+        float_captions: Vec::new(),
         float_content_seen: false,
         float_caption_above: false,
         float_number: String::new(),
@@ -195,6 +196,9 @@ struct Parser {
     thanks_notes: Vec<(Vec<Block>, usize)>,
     picture_unit: f64,
     float_caption: Vec<Inline>,
+    /// Every `\caption` inside the current float, with the number of
+    /// content blocks seen when it was parsed.
+    float_captions: Vec<(usize, Vec<Inline>, String, bool, bool)>,
     float_content_seen: bool,
     float_caption_above: bool,
     float_number: String,
@@ -383,6 +387,25 @@ impl Parser {
                 self.ex.set_counter("subsection", 0);
                 self.ex.define_simple_macro("thesection", "\\Alph{section}");
                 self.last_number = None;
+                true
+            }
+            "resizebox" | "resizebox*" if self.in_float.is_some() => {
+                let raw_w = self.read_group_string(line).unwrap_or_default();
+                let _raw_h = self.read_group_string(line).unwrap_or_default();
+                let target = if raw_w.trim() == "!" {
+                    None
+                } else {
+                    Some(parse_length_string(&raw_w))
+                };
+                self.ex.next_non_space();
+                self.ex.begin_scope();
+                let (mut inner, _) = self.parse_blocks(Term::Group);
+                self.ex.end_scope();
+                if let Some(mut t) = extract_first_table(&mut inner) {
+                    t.resize_width = target;
+                    blocks.push(Block::Table(t));
+                }
+                blocks.extend(inner);
                 true
             }
             "noindent" => {
@@ -589,6 +612,15 @@ impl Parser {
             }
             "caption" => {
                 self.caption_command(line);
+                if self.in_float.is_some() {
+                    self.float_captions.push((
+                        blocks.len(),
+                        self.float_caption.clone(),
+                        self.float_number.clone(),
+                        self.float_caption_above,
+                        self.float_starred,
+                    ));
+                }
                 true
             }
             "bibliography" => {
@@ -825,7 +857,7 @@ impl Parser {
                     .read_optional_group()
                     .map(|t| tokens_to_string(&t))
                     .unwrap_or_default();
-                blocks.push(self.parse_float(&name, placement, line));
+                blocks.extend(self.parse_float(&name, placement, line));
             }
             "table" | "table*" => {
                 let placement = self
@@ -833,7 +865,7 @@ impl Parser {
                     .read_optional_group()
                     .map(|t| tokens_to_string(&t))
                     .unwrap_or_default();
-                blocks.push(self.parse_float(&name, placement, line));
+                blocks.extend(self.parse_float(&name, placement, line));
             }
             "tabular" | "tabular*" | "array" => {
                 blocks.push(self.parse_table(&name, line));
@@ -2846,7 +2878,7 @@ impl Parser {
         }
     }
 
-    fn parse_float(&mut self, env: &str, placement: String, line: u32) -> Block {
+    fn parse_float(&mut self, env: &str, placement: String, line: u32) -> Vec<Block> {
         let is_table = env.starts_with("table");
         let wide = env.ends_with('*');
         let saved = (
@@ -2854,6 +2886,7 @@ impl Parser {
             std::mem::take(&mut self.float_number),
             self.float_starred,
             self.in_float.take(),
+            std::mem::take(&mut self.float_captions),
         );
         self.in_float = Some(env.to_string());
         self.float_content_seen = false;
@@ -2867,8 +2900,30 @@ impl Parser {
         self.float_number = saved.1;
         self.float_starred = saved.2;
         self.in_float = saved.3;
+        let captions = std::mem::replace(&mut self.float_captions, saved.4);
         if is_table {
             let mut content = content;
+            // A single float may contain several tabulars and captions (a
+            // common way to keep related tables together).  Each caption
+            // numbers its own table, so split them back into separate floats
+            // instead of dropping everything after the first tabular.
+            if captions.len() > 1 {
+                let mut tables = Vec::new();
+                extract_tables(&mut content, &mut tables);
+                if tables.len() >= captions.len() {
+                    let mut out = Vec::new();
+                    for (i, (_, cap, num, above, star)) in captions.iter().enumerate() {
+                        let mut t = tables[i].clone();
+                        t.caption = cap.clone();
+                        t.caption_above = *above;
+                        t.number = if *star { String::new() } else { num.clone() };
+                        t.placement = placement.clone();
+                        t.wide = wide;
+                        out.push(t);
+                    }
+                    return vec![Block::TableGroup(out)];
+                }
+            }
             let mut other = Vec::new();
             let table = extract_first_table(&mut content);
             other.append(&mut content);
@@ -2878,25 +2933,25 @@ impl Parser {
                 t.number = if starred { String::new() } else { number };
                 t.placement = placement;
                 t.wide = wide;
-                Block::Table(t)
+                vec![Block::Table(t)]
             } else {
                 // A table without a tabular still contributes its content, so
                 // nothing silently disappears.
                 if !other.is_empty() {
-                    Block::Quote(other)
+                    vec![Block::Quote(other)]
                 } else {
-                    Block::VSpace(Length::ZERO)
+                    vec![Block::VSpace(Length::ZERO)]
                 }
             }
         } else {
-            Block::Figure(FigureBlock {
+            vec![Block::Figure(FigureBlock {
                 content,
                 caption,
                 number: if starred { String::new() } else { number },
                 placement,
                 wide,
                 line,
-            })
+            })]
         }
     }
 
@@ -2985,6 +3040,7 @@ impl Parser {
                             line,
                             header_rows,
                             caption_above: false,
+                            resize_width: None,
                         });
                     }
                     _ => {
@@ -3140,6 +3196,7 @@ impl Parser {
             line,
             header_rows,
             caption_above: false,
+            resize_width: None,
         })
     }
 
@@ -3371,6 +3428,30 @@ fn group_subfigures(blocks: Vec<Block>) -> Vec<Block> {
 /// LaTeX floats do not interrupt the surrounding paragraph, so paragraphs
 /// separated only by figure/table blocks are merged and the floats are moved
 /// ahead of the combined paragraph.
+fn extract_tables(blocks: &mut Vec<Block>, out: &mut Vec<TableBlock>) {
+    let mut i = 0;
+    while i < blocks.len() {
+        let found = match &mut blocks[i] {
+            Block::Table(_) => {
+                if let Block::Table(t) = blocks.remove(i) {
+                    out.push(t);
+                    true
+                } else {
+                    false
+                }
+            }
+            Block::Aligned { blocks, .. } | Block::Quote(blocks) => {
+                extract_tables(blocks, out);
+                false
+            }
+            _ => false,
+        };
+        if !found {
+            i += 1;
+        }
+    }
+}
+
 fn extract_first_table(blocks: &mut Vec<Block>) -> Option<TableBlock> {
     let mut i = 0;
     while i < blocks.len() {

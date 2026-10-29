@@ -336,6 +336,9 @@ pub struct TableBlock {
     pub header_rows: usize,
     /// True when `\\caption` appeared before the tabular material.
     pub caption_above: bool,
+    /// `\\resizebox{width}{!}{...}` target width, applied to the tabular
+    /// material (not the caption).
+    pub resize_width: Option<Length>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -370,6 +373,9 @@ pub enum Block {
         blocks: Vec<Block>,
     },
     Table(TableBlock),
+    /// Several tables typeset together inside one LaTeX float (multiple
+    /// `\caption`s in a single `table` environment).
+    TableGroup(Vec<TableBlock>),
     Verbatim {
         text: String,
         line: u32,

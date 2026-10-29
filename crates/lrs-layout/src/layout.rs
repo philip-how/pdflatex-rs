@@ -31,6 +31,8 @@ pub struct LayoutConfig {
     /// Running header (leftmark, rightmark) for myheadings/headings styles.
     pub page_header: Option<(String, String)>,
     pub margin_top: Pt,
+    /// LaTeX's \topmargin, used by hyperref's page anchor.
+    pub page_topmargin: Pt,
     pub text_width: Pt,
     pub text_height: Pt,
     pub columns: usize,
@@ -136,6 +138,7 @@ impl Default for LayoutConfig {
             even_margin_shift: 0.0,
             page_header: None,
             margin_top: 125.27,
+            page_topmargin: 16.0,
             text_width: 345.0,
             text_height: 550.0,
             columns: 1,
@@ -213,6 +216,7 @@ pub struct LayoutResult {
     pub page_height: Pt,
     pub media_width: Pt,
     pub media_height: Pt,
+    pub page_topmargin: Pt,
 }
 
 #[derive(Clone, Debug)]
@@ -512,6 +516,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             page_height: self.cfg.page_height,
             media_width: self.cfg.media_width,
             media_height: self.cfg.media_height,
+            page_topmargin: self.cfg.page_topmargin,
         }
     }
 
@@ -1429,13 +1434,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .bibliography_heading
                         .clone()
                         .unwrap_or_else(|| "References".into());
-                    let hb = self.par.layout(
+                    let mut hb = self.par.layout(
                         &[Inline::Text {
                             text: heading,
                             style,
                         }],
                         &cfg,
                     );
+                    if let Some(line) = hb.lines.first_mut() {
+                        line.hb.items.push(Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key: "__section_star".into(),
+                        });
+                    }
                     self.push_paragraph(&mut out, Rc::new(hb), x);
                     out.push(VNode::Glue {
                         height: 8.1253,
@@ -1534,6 +1546,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let l = self.par.layout(&body_inlines, &cfg);
                         let first_baseline = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         label_hb.shift(0.0, -first_baseline);
+                        label_hb.items.push(Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key: format!("__cite_{}", entry.key),
+                        });
                         let mut lab =
                             VBox::plain(label_hb.width, first_baseline, 0.0, label_hb.items);
                         lab.x = x;
@@ -1605,42 +1622,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                 }
                 Block::Table(t) => {
-                    let float_order = self.float_seq;
-                    self.float_seq += 1;
-                    let wide = t.wide && self.cfg.column_count() > 1;
-                    let content_width = if wide { self.cfg.text_width } else { width };
-                    let float_start = out.len();
-                    self.layout_table(&mut out, t, content_width, x);
-                    let mut nodes: Vec<VNode> = out.drain(float_start..).collect();
-                    nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
-                    if wide {
-                        out.push(VNode::WideFloat(WideBox {
-                            vbox: self.span_group(nodes, self.cfg.text_width),
-                            kind: 't',
-                            order: float_order,
-                        }));
-                    } else if let Some(pl) = float_placement(&t.placement) {
-                        let mut fb = float_box(nodes, pl);
-                        fb.kind = 't';
-                        fb.order = float_order;
-                        out.push(VNode::Float(fb));
-                    } else {
-                        let mut group = float_box(nodes.clone(), 'h').vbox;
-                        let total = group.height + group.depth;
-                        let limit = self.cfg.text_height * 0.98;
-                        if total > limit {
-                            let factor = limit / total;
-                            if factor >= 0.55 {
-                                scale_vbox(&mut group, factor);
-                                center_vbox(&mut group, width);
-                                out.push(VNode::Box(group));
-                            } else {
-                                out.extend(nodes);
-                            }
-                        } else {
-                            out.push(VNode::Box(group));
-                        }
-                    }
+                    self.push_table_float(&mut out, std::slice::from_ref(t), width, x);
+                }
+                Block::TableGroup(tables) => {
+                    self.push_table_float(&mut out, tables, width, x);
                 }
                 Block::Figure(f) => {
                     let float_order = self.float_seq;
@@ -1681,7 +1666,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         }
                         cap.extend(f.caption.clone());
-                        self.push_caption(&mut nodes, &cap, content_width, x);
+                        let anchor_key = if f.number.is_empty() {
+                            None
+                        } else {
+                            Some(format!("__figure_{}", f.number))
+                        };
+                        let label = format!("Figure {}{}", f.number, self.cfg.caption_sep);
+                        self.push_caption(
+                            &mut nodes,
+                            &cap,
+                            content_width,
+                            x,
+                            anchor_key.as_deref().map(|k| (k, label.as_str())),
+                        );
                     }
                     nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
                     if wide {
@@ -2029,10 +2026,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         cap: &[Inline],
         width: Pt,
         x: Pt,
+        anchor: Option<(&str, &str)>,
     ) {
         let (style, mut cfg) = self.caption_par(width);
         let cap = restyle_size_inlines(cap, style.size_pt());
-        let hb = self.par.layout(&cap, &cfg);
+        let mut hb = self.par.layout(&cap, &cfg);
+        if let Some((key, label)) = anchor {
+            let label_w = self.shape_text(label, style).width;
+            if let Some(line) = hb.lines.first_mut() {
+                line.hb.items.push(Item::Anchor {
+                    x: label_w,
+                    y: 0.0,
+                    key: key.to_string(),
+                });
+            }
+        }
         let inset = self.cfg.caption_inset;
         let xoff = if hb.lines.len() == 1 {
             let w = hb.lines[0].width;
@@ -2082,6 +2090,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         struct Row {
             cells: Vec<HB>,
             number: Option<HB>,
+            number_text: Option<String>,
         }
         let aligned = d.env.starts_with("align") || d.env.starts_with("eqnarray");
         let mut rows: Vec<Row> = Vec::new();
@@ -2114,7 +2123,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             } else {
                 None
             };
-            rows.push(Row { cells, number });
+            rows.push(Row {
+                cells,
+                number,
+                number_text: row.number.clone(),
+            });
         }
         if rows.is_empty() {
             return HB::new();
@@ -2183,7 +2196,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut height: f64 = 0.0;
         let mut depth: f64 = 0.0;
         let row_count = rows.len();
-        for row in rows {
+        for (row_index, row) in rows.into_iter().enumerate() {
             let row_height = row.cells.iter().map(|c| c.height).fold(0.0, f64::max);
             let row_depth = row.cells.iter().map(|c| c.depth).fold(0.0, f64::max);
             if first {
@@ -2219,9 +2232,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             depth = depth.max(baseline + row_depth);
             if let Some(mut n) = row.number {
+                if let Some(number) = &row.number_text {
+                    hb.items.push(Item::Anchor {
+                        x: width - n.width,
+                        y: 0.0,
+                        key: format!("__equation_{number}"),
+                    });
+                }
                 n.shift(width - n.width, -baseline);
                 hb.items.extend(n.items);
             }
+            let _ = row_index;
             prev_depth = row_depth;
         }
         hb.width = width;
@@ -2300,6 +2321,61 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let _ = ListKind::Itemize;
     }
 
+    /// Lay out one or more tables as a single LaTeX float.  A float may hold
+    /// several tabulars and captions (e.g. related result tables); they are
+    /// kept together so the float queue sees one box, as pdfLaTeX does.
+    fn push_table_float(&mut self, out: &mut Vec<VNode>, tables: &[TableBlock], width: Pt, x: Pt) {
+        let float_order = self.float_seq;
+        self.float_seq += 1;
+        let wide = tables.iter().any(|t| t.wide) && self.cfg.column_count() > 1;
+        let content_width = if wide { self.cfg.text_width } else { width };
+        let placement = tables
+            .first()
+            .map(|t| t.placement.clone())
+            .unwrap_or_default();
+        let float_start = out.len();
+        for (i, table) in tables.iter().enumerate() {
+            if i > 0 {
+                out.push(VNode::Glue {
+                    height: 8.0,
+                    stretch: 0.0,
+                    shrink: 0.0,
+                });
+            }
+            self.layout_table(out, table, content_width, x);
+        }
+        let mut nodes: Vec<VNode> = out.drain(float_start..).collect();
+        nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
+        if wide {
+            out.push(VNode::WideFloat(WideBox {
+                vbox: self.span_group(nodes, self.cfg.text_width),
+                kind: 't',
+                order: float_order,
+            }));
+        } else if let Some(pl) = float_placement(&placement) {
+            let mut fb = float_box(nodes, pl);
+            fb.kind = 't';
+            fb.order = float_order;
+            out.push(VNode::Float(fb));
+        } else {
+            let mut group = float_box(nodes.clone(), 'h').vbox;
+            let total = group.height + group.depth;
+            let limit = self.cfg.text_height * 0.98;
+            if total > limit {
+                let factor = limit / total;
+                if factor >= 0.55 {
+                    scale_vbox(&mut group, factor);
+                    center_vbox(&mut group, width);
+                    out.push(VNode::Box(group));
+                } else {
+                    out.extend(nodes);
+                }
+            } else {
+                out.push(VNode::Box(group));
+            }
+        }
+    }
+
     fn layout_table(&mut self, out: &mut Vec<VNode>, table: &TableBlock, width: Pt, x: Pt) {
         if !table.caption.is_empty() && table.caption_above {
             let style = TextStyle::default()
@@ -2312,7 +2388,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 });
             }
             cap.extend(table.caption.clone());
-            self.push_caption(out, &cap, width, x);
+            let anchor_key = if table.number.is_empty() {
+                None
+            } else {
+                Some(format!("__table_{}", table.number))
+            };
+            let label = format!("Table {}{}", table.number, self.cfg.caption_sep);
+            self.push_caption(
+                out,
+                &cap,
+                width,
+                x,
+                anchor_key.as_deref().map(|k| (k, label.as_str())),
+            );
             out.push(VNode::Glue {
                 height: 6.0,
                 stretch: 1.0,
@@ -2558,10 +2646,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         hb.height = strut_h;
         hb.depth = (total_height - strut_h).max(0.0);
         hb.items = items;
-        let offset = (width - total_width).max(0.0) / 2.0;
-        hb.shift(offset, 0.0);
         let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items);
-        vb.x = x;
+        if let Some(target) = &table.resize_width {
+            let target = crate::paragraph::resolve_length(
+                target,
+                self.cfg.base_size,
+                width,
+                self.cfg.text_width,
+                self.cfg.text_height,
+            );
+            if target > 0.0 && total_width > 0.0 {
+                let factor = target / total_width;
+                scale_vbox(&mut vb, factor);
+            }
+        }
+        let offset = (width - vb.width).max(0.0) / 2.0;
+        vb.x = x + offset;
         vb.content_hash = lrs_tex::hash(&(table.id, total_width.to_bits()));
         out.push(VNode::Box(vb));
         if !table.caption.is_empty() && !table.caption_above {
@@ -2580,7 +2680,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 });
             }
             cap.extend(table.caption.clone());
-            self.push_caption(out, &cap, width, x);
+            let anchor_key = if table.number.is_empty() {
+                None
+            } else {
+                Some(format!("__table_{}", table.number))
+            };
+            let label = format!("Table {}{}", table.number, self.cfg.caption_sep);
+            self.push_caption(
+                out,
+                &cap,
+                width,
+                x,
+                anchor_key.as_deref().map(|k| (k, label.as_str())),
+            );
         }
     }
 
@@ -2792,6 +2904,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut copy = line.hb.clone();
                 copy.shift(note_indent + body_x, -baseline);
                 hb.items.extend(copy.items);
+            }
+            if note.number > 0 {
+                hb.items.push(Item::Anchor {
+                    x: note_indent,
+                    y: 0.0,
+                    key: format!("__footnote_{}", note.number),
+                });
             }
             hb.width = note_width;
             hb.height = height;
@@ -4861,7 +4980,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::Quote(_) => "quote",
         Block::Abstract(_) => "abstract",
         Block::Aligned { .. } => "aligned",
-        Block::Table(_) => "table",
+        Block::Table(_) | Block::TableGroup(_) => "table",
         Block::Figure(_) => "figure",
         Block::Theorem(_) => "theorem",
         Block::Verbatim { .. } => "verbatim",
@@ -4904,6 +5023,7 @@ fn block_key(
         Block::Heading(h) => (1, lrs_tex::hash(&(h.level, &h.number, &h.title, h.starred))),
         Block::DisplayMath(d) => (2, d.id),
         Block::Table(t) => (3, t.id),
+        Block::TableGroup(ts) => (5, ts.first().map(|t| t.id).unwrap_or(0)),
         other => (4, lrs_tex::hash(other)),
     };
     lrs_tex::hash(&Key {
