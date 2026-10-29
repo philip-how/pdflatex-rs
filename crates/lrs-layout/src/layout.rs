@@ -392,6 +392,7 @@ pub struct DocumentLayouter<'a, 'c> {
     meta: Metadata,
     footnote_marks: std::sync::Arc<Vec<String>>,
     float_seq: usize,
+    inside_figure: bool,
     context_hash: u64,
     hits_start: u64,
     misses_start: u64,
@@ -448,6 +449,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             meta: Metadata::default(),
             footnote_marks: std::sync::Arc::new(Vec::new()),
             float_seq: 0,
+            inside_figure: false,
             context_hash,
             hits_start,
             misses_start,
@@ -1711,10 +1713,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                 }
                 Block::Table(t) => {
-                    self.push_table_float(&mut out, std::slice::from_ref(t), width, x);
+                    if self.inside_figure {
+                        self.layout_table(&mut out, t, width, x);
+                    } else {
+                        self.push_table_float(&mut out, std::slice::from_ref(t), width, x);
+                    }
                 }
                 Block::TableGroup(tables) => {
-                    self.push_table_float(&mut out, tables, width, x);
+                    if self.inside_figure {
+                        for (i, table) in tables.iter().enumerate() {
+                            if i > 0 {
+                                out.push(VNode::Glue {
+                                    height: 8.0,
+                                    stretch: 0.0,
+                                    shrink: 0.0,
+                                });
+                            }
+                            self.layout_table(&mut out, table, width, x);
+                        }
+                    } else {
+                        self.push_table_float(&mut out, tables, width, x);
+                    }
                 }
                 Block::Figure(f) => {
                     let float_order = self.float_seq;
@@ -1742,6 +1761,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cfg.paragraph_leading = Some(11.0);
                         self.cfg.lineskip = 1.0;
                     }
+                    let saved_inside_figure = self.inside_figure;
+                    self.inside_figure = true;
                     for b in &f.content {
                         let inner = self.layout_blocks(
                             std::slice::from_ref(b),
@@ -1751,6 +1772,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         content_nodes.extend(inner);
                     }
+                    self.inside_figure = saved_inside_figure;
                     self.cfg.display_above_extra = saved_display_above;
                     self.cfg.display_below_extra = saved_display_below;
                     self.cfg.paragraph_leading = saved_leading;
@@ -3630,7 +3652,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let float_room = if f.placement == 'b' {
                                 room - (height + fh)
                             } else {
-                                room * 0.7 - height
+                                // TeX pulls a top float to the head of the
+                                // current page even when it is declared
+                                // after some text; the float area itself is
+                                // what must fit.
+                                room * 0.7
                             };
                             // The output routine extracts floats from the
                             // column currently being built and puts top
