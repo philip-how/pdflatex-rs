@@ -27,6 +27,10 @@ pub struct ParseOptions {
     /// Size declarations overridden by document styles, e.g. naaclhlt2019
     /// redefines \small as 9pt instead of size11.clo's 10pt.
     pub size_overrides: Vec<(String, f64)>,
+    /// The document has a single text column.  Leading inline groups then
+    /// join the following paragraph; in two-column classes a leading group
+    /// can be a whole block wrapper.
+    pub single_column: bool,
 }
 
 impl Default for ParseOptions {
@@ -39,6 +43,7 @@ impl Default for ParseOptions {
             margin_top: 88.0,
             bibitem_labels: false,
             size_overrides: Vec::new(),
+            single_column: true,
         }
     }
 }
@@ -115,6 +120,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         ops: 0,
         bibitem_labels: options.bibitem_labels,
         size_overrides: options.size_overrides,
+        single_column: options.single_column,
         column_types: HashMap::new(),
         colors: HashMap::new(),
     };
@@ -215,6 +221,7 @@ struct Parser {
     ops: usize,
     bibitem_labels: bool,
     size_overrides: Vec<(String, f64)>,
+    single_column: bool,
     column_types: HashMap<char, (usize, String)>,
     colors: HashMap<String, u32>,
 }
@@ -275,6 +282,39 @@ impl Parser {
                 continue;
             }
             if tok.is_begin_group() {
+                // A group at the start of a paragraph is inline material
+                // ({\bf ...}, {\it ...}) and joins the following text, as in
+                // TeX.  Only groups that begin with a block command are laid
+                // out as their own block.
+                let (block_group, style_group) = match self.ex.peek_non_space() {
+                    Some(next) => match &next.kind {
+                        TokenKind::Control(name) => (
+                            is_paragraph_breaker(name)
+                                || matches!(
+                                    &**name,
+                                    "centering" | "raggedright" | "raggedleft"
+                                ),
+                            matches!(
+                                &**name,
+                                "sc" | "it" | "bf" | "em" | "rm" | "sf" | "tt" | "sl"
+                                    | "small" | "footnotesize" | "scriptsize" | "tiny"
+                                    | "large" | "Large" | "LARGE" | "huge" | "Huge"
+                                    | "normalsize" | "bfseries" | "itshape" | "scshape"
+                                    | "slshape" | "upshape" | "rmfamily" | "sffamily"
+                                    | "ttfamily" | "mdseries"
+                            )
+                        ),
+                        _ => (false, false),
+                    },
+                    None => (true, false),
+                };
+                if !block_group && self.single_column && style_group {
+                    self.ex.unread(tok.clone());
+                    if let Some(p) = self.parse_paragraph(tok.line) {
+                        blocks.push(Block::Paragraph(p));
+                    }
+                    continue;
+                }
                 self.ex.begin_scope();
                 let (inner, _) = self.parse_blocks(Term::Group);
                 self.ex.end_scope();
@@ -1049,6 +1089,12 @@ impl Parser {
         let mut style = self.default_style;
         let mut inlines = self.parse_inlines(InlineStop::Paragraph, &mut style);
         trim_inlines(&mut inlines);
+        if std::env::var("LRS_DEBUG_AST").is_ok() {
+            let dbg = format!("{:?}", inlines);
+            if dbg.contains('§') {
+                eprintln!("PARA {dbg}");
+            }
+        }
         if inlines.is_empty() {
             return None;
         }
@@ -1863,7 +1909,12 @@ impl Parser {
                 }
                 true
             }
-            "thispagestyle" | "pagestyle" | "markboth" | "biboptions"
+            "markboth" => {
+                let _ = self.ex.read_group();
+                let _ = self.ex.read_group();
+                true
+            }
+            "thispagestyle" | "pagestyle" | "biboptions"
             | "theoremstyle" | "swapnumbers" | "nipsfinalcopy*" => {
                 let _ = self.ex.read_group();
                 true

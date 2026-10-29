@@ -908,11 +908,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             shrink: 1.0,
                         });
                     } else {
+                        let heading_size = self
+                            .cfg
+                            .abstract_heading_size
+                            .or(self.cfg.abstract_size)
+                            .unwrap_or(self.cfg.base_size);
                         let mut heading = vec![Inline::Text {
                             text: "Abstract".into(),
-                            style: TextStyle::default().with_size(self.cfg.base_size),
+                            style: TextStyle::default().with_size(heading_size),
                         }];
-                        let mut style = TextStyle::default().with_size(self.cfg.base_size);
+                        let mut style = TextStyle::default().with_size(heading_size);
                         style.bold = true;
                         heading[0] = Inline::Text {
                             text: "Abstract".into(),
@@ -929,18 +934,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 // below the centered heading.
                                 16.0
                             } else {
-                                6.0
+                                9.0
                             },
                             stretch: 1.0,
                             shrink: 1.0,
                         });
-                        let indent = self.cfg.abstract_inset.unwrap_or(0.1 * width);
+                        // Standard article's abstract is a quotation list
+                        // with \leftmargini = 2.5em in one-column mode.
+                        let indent = self
+                            .cfg
+                            .abstract_inset
+                            .unwrap_or(self.cfg.base_size * 2.5);
+                        let mut body_blocks = match self.cfg.abstract_size {
+                            Some(size) => restyle_size(inner, size),
+                            None => inner.clone(),
+                        };
+                        if self.cfg.abstract_italic {
+                            body_blocks = restyle_italic(&body_blocks);
+                        }
+                        let saved_lead = self.cfg.paragraph_leading;
+                        if self.cfg.abstract_leading.is_some() {
+                            self.cfg.paragraph_leading = self.cfg.abstract_leading;
+                        }
                         let inner_nodes = self.layout_blocks(
-                            inner,
+                            &body_blocks,
                             width - 2.0 * indent,
                             x + indent,
                             Align::Justify,
                         );
+                        self.cfg.paragraph_leading = saved_lead;
                         out.extend(inner_nodes);
                         out.push(VNode::Glue {
                             height: 6.0,
@@ -2205,6 +2227,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             number_text: Option<String>,
         }
         let aligned = d.env.starts_with("align") || d.env.starts_with("eqnarray");
+        let eqnarray = d.env.starts_with("eqnarray");
         let mut rows: Vec<Row> = Vec::new();
         for row in &d.rows {
             let cells: Vec<HB> = row
@@ -2263,7 +2286,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         } else {
             (0.0, 0.0)
         };
-        let total = if aligned {
+        let eq_gap = 10.0;
+        let eq_cols = rows
+            .iter()
+            .map(|r| r.cells.len())
+            .max()
+            .unwrap_or(1);
+        let eq_widths: Vec<f64> = (0..eq_cols)
+            .map(|i| {
+                rows.iter()
+                    .filter_map(|r| r.cells.get(i).map(|c| c.width))
+                    .fold(0.0, f64::max)
+            })
+            .collect();
+        let total = if eqnarray {
+            eq_widths.iter().sum::<f64>() + eq_gap * (eq_cols.saturating_sub(1) as f64)
+        } else if aligned {
             left_w + gap + right_w
         } else {
             rows.iter()
@@ -2318,7 +2356,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     (prev_depth + row_height + self.cfg.lineskip).max(self.cfg.baselineskip) + 3.0;
             }
             first = false;
-            if aligned && row.cells.len() >= 2 {
+            if eqnarray {
+                let mut x = start;
+                for (i, cell) in row.cells.iter().enumerate() {
+                    let mut c = cell.clone();
+                    let cell_w = eq_widths.get(i).copied().unwrap_or(cell.width);
+                    let dx = if i == 0 { cell_w - cell.width } else { 0.0 };
+                    c.shift(x + dx, -baseline);
+                    hb.items.extend(c.items);
+                    x += cell_w + eq_gap;
+                }
+            } else if aligned && row.cells.len() >= 2 {
                 let mut left = row.cells[0].clone();
                 left.shift(start + left_w - left.width, -baseline);
                 hb.items.extend(left.items);
@@ -3495,6 +3543,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         VNode::Glue { height: h, .. } => {
                             if height + *h > self.cfg.text_height - span_height + 0.01 && i > pos {
+                                // TeX breaks at this glue even when the glue
+                                // itself would overflow: the breakpoint's
+                                // height excludes the glue, so all boxes
+                                // before it belong on the page.
+                                if height <= self.cfg.text_height - span_height + 0.01 {
+                                    last_break = Some((i, false));
+                                }
                                 break;
                             }
                             height += *h;
@@ -3865,6 +3920,49 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         } else {
             0.0
         };
+        // pdfTeX emits the running head at the start of the page stream.
+        let text = number.to_string();
+        if let Some((leftmark, rightmark)) = &self.cfg.page_header {
+            if number > 1 {
+                // LaTeX's myheadings: even pages have the page number at the
+                // left and the left mark at the right; odd pages the right
+                // mark at the left and the page number at the right.
+                let size = self.cfg.base_size;
+                let baseline = self.cfg.media_height - 93.25;
+                let left = self.cfg.margin_left + even_shift;
+                let right = left + self.cfg.text_width;
+                let mut num =
+                    self.shape_text(&text, TextStyle::default().with_size(size));
+                let num_x = if number % 2 == 0 {
+                    left
+                } else {
+                    right - num.width
+                };
+                num.shift(num_x, baseline);
+                let (mark, mark_x) = if number % 2 == 0 {
+                    (
+                        leftmark,
+                        right - self
+                            .shape_text(leftmark, TextStyle::default().with_size(size))
+                            .width,
+                    )
+                } else {
+                    (rightmark, left)
+                };
+                let mut hb =
+                    self.shape_text(mark, TextStyle::default().with_size(size));
+                hb.shift(mark_x, baseline);
+                // pdfTeX writes the mark first on odd pages and the folio
+                // first on even pages.
+                if number % 2 == 0 {
+                    items.extend(num.items);
+                    items.extend(hb.items);
+                } else {
+                    items.extend(hb.items);
+                    items.extend(num.items);
+                }
+            }
+        }
         let mut span_offset = 0.0;
         for span in spans.iter().chain(wide.iter()) {
             let baseline_from_top = span_offset + span.height;
@@ -3936,7 +4034,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             );
             items.extend(column_items);
         }
-        let text = number.to_string();
         let mut notice_page = false;
         if number == 1 {
             if let Some(notice) = &self.cfg.first_page_notice {
@@ -3949,40 +4046,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 hb.shift(x, y);
                 items.extend(hb.items);
                 notice_page = true;
-            }
-        }
-        if let Some((leftmark, rightmark)) = &self.cfg.page_header {
-            if number > 1 {
-                // LaTeX's myheadings: even pages have the page number at the
-                // left and the left mark at the right; odd pages the right
-                // mark at the left and the page number at the right.
-                let size = self.cfg.base_size;
-                let baseline = self.cfg.media_height - 93.25;
-                let left = self.cfg.margin_left + even_shift;
-                let right = left + self.cfg.text_width;
-                let mut num =
-                    self.shape_text(&text, TextStyle::default().with_size(size));
-                let num_x = if number % 2 == 0 {
-                    left
-                } else {
-                    right - num.width
-                };
-                num.shift(num_x, baseline);
-                items.extend(num.items);
-                let (mark, mark_x) = if number % 2 == 0 {
-                    (
-                        leftmark,
-                        right - self
-                            .shape_text(leftmark, TextStyle::default().with_size(size))
-                            .width,
-                    )
-                } else {
-                    (rightmark, left)
-                };
-                let mut hb =
-                    self.shape_text(mark, TextStyle::default().with_size(size));
-                hb.shift(mark_x, baseline);
-                items.extend(hb.items);
             }
         }
         let cover_page = spans

@@ -906,6 +906,7 @@ pub struct FontBook {
     cm_math_symbols: HashMap<u16, FontId>,
     cm_math_extension: Option<FontId>,
     cm_caps: Option<FontId>,
+    cm_symbols: Option<FontId>,
     times_mono: FontId,
     cm_mono: FontId,
     math_bb: Option<FontId>,
@@ -1543,6 +1544,7 @@ impl FontBook {
             "cmcsc10",
             "cmtt10",
             "pcrr8t",
+            "tcrm1000",
         );
         for ((family, bold, italic, design), id) in sized.iter() {
             let base = match (*family, *bold, *italic, *design) {
@@ -1930,6 +1932,23 @@ impl FontBook {
             fonts[id.0 as usize].tfm_name = Some("cmcsc10");
             Some(id)
         };
+        let cm_symbols = {
+            let id = push!("CM Symbols", SERIF_REGULAR);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/sfrm1000.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/sfrm1000.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("tcrm1000");
+            let mut names: Vec<Option<String>> = vec![None; 256];
+            names[167] = Some("section".into());
+            names[182] = Some("paragraph".into());
+            let mut reverse = HashMap::new();
+            reverse.insert("section".to_string(), 167u8);
+            reverse.insert("paragraph".to_string(), 182u8);
+            fonts[id.0 as usize].glyph_names = names;
+            fonts[id.0 as usize].name_to_code = reverse;
+            Some(id)
+        };
         let cm_mono = {
             let id = push!("CM Typewriter 10", MONO_REGULAR);
             fonts[id.0 as usize].type1 = Some(Type1Source {
@@ -1985,6 +2004,9 @@ impl FontBook {
         for id in cm_sized.values() {
             fallbacks.insert(*id, dv_serif);
         }
+        if let Some(id) = cm_symbols {
+            fallbacks.insert(id, dv_serif);
+        }
         if let Some(id) = cm_caps {
             fallbacks.insert(id, dv_serif);
         }
@@ -2013,6 +2035,7 @@ impl FontBook {
             cm_math_symbols,
             cm_math_extension,
             cm_caps,
+            cm_symbols,
             times_mono,
             cm_mono,
             math_bb,
@@ -2461,6 +2484,13 @@ impl FontBook {
         self.fallbacks.get(&font).copied().unwrap_or(font)
     }
 
+    fn text_symbol_font(&self, ch: char) -> Option<FontId> {
+        match ch {
+            '§' | '¶' => self.cm_symbols,
+            _ => None,
+        }
+    }
+
     pub fn glyph(&self, font: FontId, ch: char) -> Option<u16> {
         self.font(font).glyph_index(ch)
     }
@@ -2491,6 +2521,11 @@ impl FontBook {
         for (idx, ch) in text.char_indices() {
             let want = if primary_ok(ch) {
                 font
+            } else if let Some(sym) = self
+                .text_symbol_font(ch)
+                .filter(|f| self.font(*f).glyph_index(ch).is_some())
+            {
+                sym
             } else if self.font(fallback).glyph_index(ch).is_some() {
                 fallback
             } else {

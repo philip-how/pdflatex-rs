@@ -38,7 +38,16 @@ pub fn split_rows(tokens: &[Token]) -> Vec<Vec<Token>> {
         if split {
             rows.push(Vec::new());
             i += 1;
-            // Skip an optional vertical skip after \\.
+            // \\*[len] and \\[len] both carry an optional vertical skip.
+            while i < tokens.len() && tokens[i].is_space() {
+                i += 1;
+            }
+            if i < tokens.len() && tokens[i].is_char('*') {
+                i += 1;
+                while i < tokens.len() && tokens[i].is_space() {
+                    i += 1;
+                }
+            }
             if i < tokens.len() && tokens[i].is_char('[') {
                 let mut depth = 0;
                 while i < tokens.len() {
@@ -272,8 +281,12 @@ impl<'a> MathParser<'a> {
                 }
                 TokenKind::Control(name) if &**name == "\\" => {
                     self.pos += 1;
-                    // Optional vertical space after \\.
+                    // \\*[len] and \\[len] carry an optional vertical skip.
                     self.skip_spaces();
+                    if self.peek().is_some_and(|t| t.is_char('*')) {
+                        self.pos += 1;
+                        self.skip_spaces();
+                    }
                     if self.peek().is_some_and(|t| t.is_char('[')) {
                         self.skip_bracket();
                     }
@@ -748,6 +761,13 @@ impl<'a> MathParser<'a> {
                     over: None,
                 })
             }
+            "multicolumn" => {
+                let _span = self.read_group_tokens();
+                let _align = self.read_group_tokens();
+                let body = self.read_group_tokens();
+                let nodes = parse_expr(&body, self.display, self.diags);
+                Some(MathNode::Row(nodes))
+            }
             "phantom" | "hphantom" | "vphantom" => {
                 let kind = match name {
                     "hphantom" => PhantomKind::Horizontal,
@@ -890,7 +910,10 @@ impl<'a> MathParser<'a> {
                         fallback: None,
                     })
                 };
-                Some(MathNode::Row(vec![dot(), dot(), dot()]))
+                Some(MathNode::Class {
+                    class: AtomClass::Inner,
+                    body: Box::new(MathNode::Row(vec![dot(), dot(), dot()])),
+                })
             }
             "dots" | "ldots" => Some(char_symbol('…')),
             "colon" => Some(MathNode::Symbol(MathSymbol {

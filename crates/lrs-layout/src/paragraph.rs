@@ -768,11 +768,20 @@ impl<'a> ParagraphLayouter<'a> {
                 matches!(
                     c,
                     '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\'' | '"'
+                        | '\u{2019}' | '\u{201d}' | '\u{00bb}'
                 )
             })
             .len();
-        let core = &text[..hyph_end];
+        // Opening punctuation travels with the word but the hyphenation
+        // patterns only see the letters ("“physical,”" -> physical).
+        let hyph_start = text[..hyph_end]
+            .char_indices()
+            .find(|(_, c)| c.is_alphanumeric())
+            .map(|(i, _)| i)
+            .unwrap_or(hyph_end);
+        let core = &text[hyph_start..hyph_end];
         let tail = &text[hyph_end..];
+        let lead_chars = text[..hyph_start].chars().count();
         let char_count = core.chars().count();
         if char_count >= 5 && !core.contains('\u{a0}') {
             let breaks = self.hyph.hyphenate(core);
@@ -788,7 +797,7 @@ impl<'a> ParagraphLayouter<'a> {
                 for pos in breaks.iter() {
                     // `hyphenate` returns the number of characters before the
                     // break, so the fragment ends exactly at that index.
-                    let end = (*pos).min(char_count);
+                    let end = (lead_chars + *pos).min(lead_chars + char_count);
                     if end <= start {
                         continue;
                     }
@@ -1714,6 +1723,22 @@ impl<'a> ParagraphLayouter<'a> {
             bp: usize,
         }
         let n = nodes.len();
+        // Paragraphs that contain drawn material (pictures, rules) follow
+        // TeX's overfull-box rules rather than the plain-text final-line
+        // heuristic below.
+        let plain_boxes = nodes.iter().all(|nd| match nd {
+            Node::Box(b) => !b.hb.items.iter().any(|it| {
+                matches!(
+                    it,
+                    Item::Rule { .. }
+                        | Item::Line { .. }
+                        | Item::Image { .. }
+                        | Item::Circle { .. }
+                        | Item::Rotated { .. }
+                )
+            }),
+            _ => true,
+        });
         let mut pw = vec![0.0; n + 1];
         let mut ps = vec![0.0; n + 1];
         let mut ph = vec![0.0; n + 1];
@@ -1760,6 +1785,7 @@ impl<'a> ParagraphLayouter<'a> {
         let mut success = false;
         let mut used_greedy = false;
         let mut greedy_result: Option<Vec<(usize, usize)>> = None;
+        let pass_count = passes.len();
         for (pass_index, (tol, emergency, allow_hyphen)) in passes.iter_mut().enumerate() {
             best_at_end = None;
             for bp in 0..=n {
@@ -1815,12 +1841,27 @@ impl<'a> ParagraphLayouter<'a> {
                     let at_end = bp == n;
                     let (ratio, badness) = if at_end {
                         // The final line carries \parfillskip (infinite
-                        // stretch), so underfull badness is zero.  A line
-                        // overfull beyond the available shrink is infeasible.
-                        if natural > target + shrink + 0.01 {
-                            continue;
+                        // stretch), so underfull badness is zero.  An
+                        // overfull final line has badness 10000 and is only
+                        // accepted by the tolerance-10000 retry, as in TeX.
+                        if natural > target + 0.01 {
+                            // An overfull last line is only feasible when it
+                            // fits with the available shrink; even then TeX
+                            // gives it badness 10000 so a shorter final line
+                            // wins whenever one exists.  Grossly overfull
+                            // "one line for the whole paragraph" candidates
+                            // stay infeasible.
+                            if natural > target + shrink + 0.01 {
+                                continue;
+                            }
+                            if plain_boxes {
+                                (-1.0, 10000.0)
+                            } else {
+                                (0.0, 0.0)
+                            }
+                        } else {
+                            (0.0, 0.0)
                         }
-                        (0.0, 0.0)
                     } else if forced {
                         if natural > target + 0.01 {
                             (0.0, 10000.0 * (natural - target) / target.max(1.0))
@@ -2307,15 +2348,18 @@ impl<'a> ParagraphLayouter<'a> {
         let line_height = hb.height;
         let line_depth = hb.depth;
         let hash = hash_hb(&hb);
+        // TeX's interline glue follows the font current at the end of the
+        // line.  A run at a different size (an asterisk, a superscript) does
+        // not shrink the leading when the line's main font is the paragraph
+        // font, so use the largest run rather than the final one.
         let last_size = hb
             .items
             .iter()
-            .rev()
-            .find_map(|item| match item {
+            .filter_map(|item| match item {
                 Item::GlyphRun { size, .. } => Some(*size),
                 _ => None,
             })
-            .unwrap_or(cfg.base_size);
+            .fold(cfg.base_size, f64::max);
         let leading = if (last_size - cfg.base_size).abs() < 0.05 {
             cfg.baselineskip
         } else {

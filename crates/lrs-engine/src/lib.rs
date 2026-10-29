@@ -228,7 +228,6 @@ impl Engine {
         if layout_cfg.title_lead.is_none()
             && layout_cfg.column_count() == 1
             && class.0 != "elsarticle"
-            && !strip_comments(&expanded_source).contains("\\documentstyle")
         {
             // Plain article.cls: \null + \vskip 2em before the title.
             layout_cfg.title_lead = Some(4.0 * layout_cfg.base_size);
@@ -247,8 +246,23 @@ impl Engine {
             layout_cfg.author_lead = Some(0.156);
             layout_cfg.title_tail = Some(-4.47);
         }
+        if class.0 == "article" && layout_cfg.abstract_size.is_none() {
+            // article.cls's abstract starts with \small (9pt/11pt at 10pt).
+            layout_cfg.abstract_size = Some(9.0);
+            layout_cfg.abstract_leading = Some(11.0);
+        }
+        if strip_comments(&expanded_source).contains("\\documentstyle")
+            && layout_cfg.column_count() == 1
+        {
+            // LaTeX 2.09 article: \LARGE title with the 22pt baselineskip
+            // from size10.clo, and 1.5em/1em skips around the author.
+            layout_cfg.title_leading = Some(22.0);
+            layout_cfg.title_tail = Some(8.0);
+            layout_cfg.author_lead = Some(-1.9);
+        }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
+        parse_options.single_column = layout_cfg.column_count() == 1;
         let natbib = expanded_source.contains("natbib");
         let natbib_numbers = natbib
             && (expanded_source.contains("[numbers]")
@@ -981,6 +995,7 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
         margin_top: 125.27,
         bibitem_labels: false,
         size_overrides: Vec::new(),
+        single_column: true,
     }
 }
 

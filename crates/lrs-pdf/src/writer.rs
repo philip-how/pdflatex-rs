@@ -1609,7 +1609,7 @@ fn page_content(
             flush_hex(&mut tj, &mut hex);
             text.pen_sp = Some((start_sp + delta_sp, gy_sp));
         } else {
-            let mut pen = group.glyphs[0].0;
+            let mut pen = start_sp as f64 / 65536.0;
             let mut hex = String::new();
             for (target, gid) in &group.glyphs {
                 let delta = *target - pen;
