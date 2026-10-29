@@ -159,6 +159,14 @@ impl Engine {
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
+        layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
+        if layout_cfg.heading_number_period {
+            if let Some(v) = layout_cfg.title_tail.as_mut() {
+                *v += 6.0;
+            }
+            layout_cfg.heading_before_extra = 3.0;
+        }
+
         if expanded_source.contains("nips_2017")
             && let Some(v) = layout_cfg.title_tail.as_mut()
         {
@@ -1016,6 +1024,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         title_size: if elsarticle { Some(14.4) } else { None },
         author_size: if elsarticle { Some(size) } else { None },
         author_tabular: false,
+        heading_number_period: false,
+        heading_before_extra: 0.0,
         title_lead: None,
         author_lead: None,
         title_tail: None,

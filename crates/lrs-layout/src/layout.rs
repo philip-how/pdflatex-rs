@@ -57,6 +57,11 @@ pub struct LayoutConfig {
     /// NIPS14-style author tabular: rows are centered as one block that may
     /// overflow the text measure.
     pub author_tabular: bool,
+    /// CVPR style: heading numbers carry a trailing period and a normal
+    /// interword space (`1. Introduction`).
+    pub heading_number_period: bool,
+    /// Extra space inserted before headings (style calibration).
+    pub heading_before_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
     /// True when the document calls \frenchspacing.
@@ -168,6 +173,8 @@ impl Default for LayoutConfig {
             array_stretch: 1.0,
             size_overrides: Vec::new(),
             author_tabular: false,
+            heading_number_period: false,
+            heading_before_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
             emergency_stretch: 0.0,
@@ -704,13 +711,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         } else {
                             inlines.push(Inline::Text {
-                                text: h.number.clone(),
+                                text: if self.cfg.heading_number_period {
+                                    format!("{}.", h.number)
+                                } else {
+                                    h.number.clone()
+                                },
                                 style,
                             });
                         }
-                        inlines.push(Inline::Space(Length::Pt(
-                            size * if h.level <= 1 { 1.27 } else { 1.125 },
-                        )));
+                        let space = if self.cfg.heading_number_period {
+                            self.shape_text(" ", style).width
+                        } else {
+                            size * if h.level <= 1 { 1.27 } else { 1.125 }
+                        };
+                        inlines.push(Inline::Space(Length::Pt(space)));
                     }
                     inlines.extend(restyle_title(&h.title, style));
                     let mut cfg = self.par_cfg(width);
@@ -2111,7 +2125,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             .tfm_for(crate::font::MetricsFamily::Regular, em)
             .map(|t| t.param_scaled(4, (em * 65536.0).round() as i64) as f64 / 65536.0)
             .unwrap_or(0.43055 * em);
-        match (level, before) {
+        let base = match (level, before) {
             (0, true) => 1.5 * em,
             (0, false) => em,
             (1, true) => 3.5 * ex,
@@ -2122,7 +2136,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (3, false) => 1.5 * ex,
             (_, true) => 0.6 * em,
             (_, false) => 0.2 * em,
-        }
+        };
+        base + if before { self.cfg.heading_before_extra } else { 0.0 }
     }
 
     fn display_math(&mut self, d: &DisplayMath, width: Pt) -> HB {
