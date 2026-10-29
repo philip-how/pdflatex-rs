@@ -351,6 +351,10 @@ pub struct FigureBlock {
     pub number: String,
     pub placement: String,
     pub wide: bool,
+    /// Caption label: "Figure" or "Algorithm".
+    pub caption_label: String,
+    /// True when the caption is printed above the artwork.
+    pub caption_above: bool,
     pub line: u32,
 }
 

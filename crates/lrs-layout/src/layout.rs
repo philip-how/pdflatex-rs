@@ -1678,7 +1678,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     let wide = f.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
-                    let mut nodes = Vec::new();
+                    let mut content_nodes = Vec::new();
                     for b in &f.content {
                         let inner = self.layout_blocks(
                             std::slice::from_ref(b),
@@ -1686,37 +1686,67 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             x,
                             Align::Center,
                         );
-                        nodes.extend(inner);
+                        content_nodes.extend(inner);
                     }
+                    let mut caption_nodes = Vec::new();
                     if !f.caption.is_empty() {
-                        nodes.push(VNode::Glue {
-                            height: 11.111,
-                            stretch: 0.0,
-                            shrink: 0.0,
-                        });
+                        let label_base = if f.caption_label.is_empty() {
+                            "Figure"
+                        } else {
+                            f.caption_label.as_str()
+                        };
+                        if !f.caption_above {
+                            caption_nodes.push(VNode::Glue {
+                                height: 11.111,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                        }
                         let style = TextStyle::default()
                             .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+                        let sep = if label_base == "Algorithm" {
+                            " "
+                        } else {
+                            self.cfg.caption_sep.as_str()
+                        };
                         let mut cap = Vec::new();
                         if !f.number.is_empty() {
                             cap.push(Inline::Text {
-                                text: format!("Figure {}{}", f.number, self.cfg.caption_sep),
+                                text: format!("{label_base} {}{}", f.number, sep),
                                 style,
                             });
                         }
                         cap.extend(f.caption.clone());
                         let anchor_key = if f.number.is_empty() {
                             None
+                        } else if f.caption_label == "Algorithm" {
+                            Some(format!("__algorithm_{}", f.number))
                         } else {
                             Some(format!("__figure_{}", f.number))
                         };
-                        let label = format!("Figure {}{}", f.number, self.cfg.caption_sep);
+                        let label = format!("{label_base} {}{}", f.number, sep);
                         self.push_caption(
-                            &mut nodes,
+                            &mut caption_nodes,
                             &cap,
                             content_width,
                             x,
                             anchor_key.as_deref().map(|k| (k, label.as_str())),
                         );
+                        if f.caption_above {
+                            caption_nodes.push(VNode::Glue {
+                                height: 6.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                        }
+                    }
+                    let mut nodes;
+                    if f.caption_above {
+                        nodes = caption_nodes;
+                        nodes.extend(content_nodes);
+                    } else {
+                        nodes = content_nodes;
+                        nodes.extend(caption_nodes);
                     }
                     nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
                     if wide {
@@ -1726,10 +1756,38 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             order: float_order,
                         }));
                     } else if let Some(pl) = float_placement(&f.placement) {
-                        let mut fb = float_box(nodes, pl);
-                        fb.kind = 'f';
-                        fb.order = float_order;
-                        out.push(VNode::Float(fb));
+                        if pl == 'h' {
+                            // [h] floats are tried in place; if they do not
+                            // fit, the page breaker moves the whole box to
+                            // the next page top rather than forcing it to
+                            // the current column head.
+                            let mut group = float_box(nodes, 'h').vbox;
+                            let total = group.height + group.depth;
+                            let limit = self.cfg.text_height * 0.98;
+                            if total > limit {
+                                let factor = limit / total;
+                                if factor >= 0.55 {
+                                    scale_vbox(&mut group, factor);
+                                    center_vbox(&mut group, width);
+                                }
+                            }
+                            out.push(VNode::Glue {
+                                height: 10.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                            out.push(VNode::Box(group));
+                            out.push(VNode::Glue {
+                                height: 10.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                        } else {
+                            let mut fb = float_box(nodes, pl);
+                            fb.kind = 'f';
+                            fb.order = float_order;
+                            out.push(VNode::Float(fb));
+                        }
                     } else {
                         // Keep the artwork and its caption on one page.  If the
                         // combined block is taller than the text area, scale it

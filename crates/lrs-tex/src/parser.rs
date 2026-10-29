@@ -827,6 +827,7 @@ impl Parser {
         if !starred {
             let counter = match self.in_float.as_deref() {
                 Some("table") | Some("table*") => "table",
+                Some("algorithm") | Some("algorithm*") => "algorithm",
                 _ => "figure",
             };
             self.ex.step_counter(counter);
@@ -899,6 +900,14 @@ impl Parser {
                 blocks.extend(self.parse_float(&name, placement, line));
             }
             "table" | "table*" => {
+                let placement = self
+                    .ex
+                    .read_optional_group()
+                    .map(|t| tokens_to_string(&t))
+                    .unwrap_or_default();
+                blocks.extend(self.parse_float(&name, placement, line));
+            }
+            "algorithm" | "algorithm*" => {
                 let placement = self
                     .ex
                     .read_optional_group()
@@ -2983,6 +2992,7 @@ impl Parser {
                 }
             }
         } else {
+            let is_algorithm = env.starts_with("algorithm");
             vec![Block::Figure(FigureBlock {
                 content,
                 caption,
@@ -2990,6 +3000,12 @@ impl Parser {
                 placement,
                 wide,
                 line,
+                caption_label: if is_algorithm {
+                    "Algorithm".into()
+                } else {
+                    "Figure".into()
+                },
+                caption_above: is_algorithm,
             })]
         }
     }
