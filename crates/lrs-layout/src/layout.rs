@@ -54,6 +54,9 @@ pub struct LayoutConfig {
     pub array_stretch: f64,
     /// Font-size declarations overridden by document styles.
     pub size_overrides: Vec<(String, f64)>,
+    /// NIPS14-style author tabular: rows are centered as one block that may
+    /// overflow the text measure.
+    pub author_tabular: bool,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
     /// True when the document calls \frenchspacing.
@@ -164,6 +167,7 @@ impl Default for LayoutConfig {
             paragraph_tolerance: 200.0,
             array_stretch: 1.0,
             size_overrides: Vec::new(),
+            author_tabular: false,
             page_numbers: true,
             frenchspacing: false,
             emergency_stretch: 0.0,
@@ -906,7 +910,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let hl = self.par.layout(&heading, &cfg);
                         self.push_paragraph(&mut out, Rc::new(hl), x);
                         out.push(VNode::Glue {
-                            height: 6.0,
+                            height: if self.cfg.abstract_inset.unwrap_or(0.0) >= 30.0 {
+                                // NIPS's quote environment adds a list topsep
+                                // below the centered heading.
+                                16.0
+                            } else {
+                                6.0
+                            },
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -1070,9 +1080,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             author_scale,
                             self.cfg.author_bold,
                         ));
-                        if author
-                            .iter()
-                            .any(|i| matches!(i, Inline::ColumnBreak | Inline::RowBreak))
+                        if self.cfg.author_tabular
+                            || author
+                                .iter()
+                                .any(|i| matches!(i, Inline::ColumnBreak | Inline::RowBreak))
                         {
                             let vb = self.author_grid(&author, width, author_size);
                             out.push(VNode::Box(vb));
@@ -1951,8 +1962,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let total: f64 = row.iter().map(|c| c.hb.width).sum();
             let slack = (width - total).max(0.0);
             let n = row.len().max(1) as f64;
-            let left = slack / (2.0 * n);
-            let gap = slack / n;
+            // An overfull centered tabular is left at the margin plus
+            // \parindent, not shifted left, matching TeX's line breaking.
+            let overfull = total > width + 0.01;
+            let left = if overfull { size } else { slack / (2.0 * n) };
+            let gap = if overfull { 0.0 } else { slack / n };
             let mut x = left;
             for c in row {
                 let mut copy = c.hb.clone();
@@ -1962,7 +1976,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             top += rh + rd;
             if ri + 1 < rows.len() {
-                top += 14.7;
+                top += if self.cfg.author_tabular { leading } else { 14.7 };
             }
         }
         let mut notes = Vec::new();

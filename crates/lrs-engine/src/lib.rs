@@ -158,6 +158,28 @@ impl Engine {
         self.fonts.set_ot1(!uses_t1);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
+        layout_cfg.author_tabular = expanded_source.contains("nips14submit");
+        if expanded_source.contains("nips_2017")
+            && let Some(v) = layout_cfg.title_tail.as_mut()
+        {
+            // nips_2017's abstract heading sits 10pt higher than the generic
+            // article title tail.
+            *v -= 10.0;
+        }
+        if layout_cfg.author_tabular {
+            // NIPS14's title block has two ruled bars: the title sits below
+            // a 4pt rule and 0.25in gap, and the author tabular below a
+            // 0.29in gap, 1pt rule and 0.09in gap.
+            if let Some(v) = layout_cfg.title_lead.as_mut() {
+                *v += 19.0;
+            }
+            if let Some(v) = layout_cfg.author_lead.as_mut() {
+                *v += 14.7;
+            }
+            if let Some(v) = layout_cfg.title_tail.as_mut() {
+                *v -= 13.0;
+            }
+        }
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
         // paper top.  Recover \topmargin from the text block position.
         layout_cfg.page_topmargin = if (layout_cfg.margin_top - 72.27).abs() < 0.01 {
@@ -993,6 +1015,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         head_sep: 25.0,
         title_size: if elsarticle { Some(14.4) } else { None },
         author_size: if elsarticle { Some(size) } else { None },
+        author_tabular: false,
         title_lead: None,
         author_lead: None,
         title_tail: None,
@@ -1909,15 +1932,18 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
     let body = &source[start..(start + 1200).min(source.len())];
     // NIPS's abstract is a quote with \leftmargin 3pc; naacl uses a list
     // with a 0.6cm margin.  Use the declared margin for the abstract inset.
-    if (body.contains("\\begin{quote}") || body.contains("\\leftmargin"))
-        && let Some(p) = source.find("\\setlength{\\leftmargin")
-    {
-        let after = &source[p + "\\setlength{\\leftmargin".len()..];
-        if let Some(open) = after.find('{') {
-            let (v, _) = balanced_group(&after[open..], 0);
-            if let Some(v) = parse_dim(&v) {
-                cfg.abstract_inset = Some(v);
+    if body.contains("\\begin{quote}") {
+        if let Some(p) = source.find("\\setlength{\\leftmargin") {
+            let after = &source[p + "\\setlength{\\leftmargin".len()..];
+            if let Some(open) = after.find('{') {
+                let (v, _) = balanced_group(&after[open..], 0);
+                if let Some(v) = parse_dim(&v) {
+                    cfg.abstract_inset = Some(v);
+                }
             }
+        } else if source.contains("\\leftmargin3pc") {
+            // LaTeX 2.09 NIPS styles assign \leftmargin without \setlength.
+            cfg.abstract_inset = Some(36.0);
         }
     }
     let Some(sp) = body.find("\\@setsize") else {
