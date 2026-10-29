@@ -2152,7 +2152,48 @@ impl<'a> ParagraphLayouter<'a> {
             natural += sp(h.hb.width);
         }
         let first_line = start == 0 && first_chunk;
-        let target = cfg.width - if first_line { cfg.indent } else { 0.0 };
+        let target_with_indent = cfg.width - if first_line { cfg.indent } else { 0.0 };
+        // A centered line that starts with glue (e.g. \hspace before an
+        // oversized image) breaks at that glue in TeX: the leading glue and
+        // the paragraph indent are discarded and the remaining material is
+        // centered.  Without this, figures with `\centering\hspace...`
+        // would keep the offset and drift right.
+        let mut dropped_leading_glue = false;
+        if first_line && cfg.align == Align::Center {
+            let mut lead_w = 0.0;
+            let mut lead_s = 0.0;
+            let mut lead_h = 0.0;
+            let mut lead_n = 0usize;
+            for node in &effective {
+                match node {
+                    Node::Glue {
+                        width,
+                        stretch: s,
+                        shrink: h,
+                    } => {
+                        lead_w += sp(*width);
+                        lead_s += sp(*s);
+                        lead_h += sp(*h);
+                        lead_n += 1;
+                    }
+                    Node::Penalty { .. } | Node::Anchor(_) => {}
+                    Node::Box(_) | Node::ForcedBreak => break,
+                }
+            }
+            if lead_n > 0 && natural > target_with_indent + shrink + 0.01 {
+                effective.drain(..lead_n);
+                natural -= lead_w;
+                stretch -= lead_s;
+                shrink -= lead_h;
+                dropped_leading_glue = true;
+            }
+        }
+        let target = cfg.width
+            - if first_line && !dropped_leading_glue {
+                cfg.indent
+            } else {
+                0.0
+            };
         let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none()
             || cfg.align == Align::Justify && !is_last;
         // TeX computes justified glue from integer scaled points and rounds
