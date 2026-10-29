@@ -905,6 +905,7 @@ pub struct FontBook {
     cm_math_italic: HashMap<u16, FontId>,
     cm_math_symbols: HashMap<u16, FontId>,
     cm_math_extension: Option<FontId>,
+    cm_bold_italic: Option<FontId>,
     cm_caps: Option<FontId>,
     cm_symbols: Option<FontId>,
     times_mono: FontId,
@@ -1541,6 +1542,7 @@ impl FontBook {
             "cmsy9",
             "cmsy10",
             "cmex10",
+            "cmmib10",
             "cmcsc10",
             "cmtt10",
             "pcrr8t",
@@ -1902,6 +1904,20 @@ impl FontBook {
         add_cm_math_face!(cm_math_italic, 9, "cmmi9.pfb", "cmmi9.afm", "cmmi9", &crate::math_enc::MATHIT);
         add_cm_math_face!(cm_math_italic, 10, "cmmi10.pfb", "cmmi10.afm", "cmmi10", &crate::math_enc::MATHIT);
         add_cm_math_face!(cm_math_italic, 12, "cmmi12.pfb", "cmmi12.afm", "cmmi12", &crate::math_enc::MATHIT);
+        let cm_bold_italic = {
+            let data = FontData::load("CM Bold Math Italic", MATH).expect("bundled math font must parse");
+            let id = FontId(fonts.len() as u16);
+            fonts.push(data);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/cmmib10.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/cmmib10.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("cmmib10");
+            let (names, reverse) = tex_encoding_maps(&crate::math_enc::MATHIT);
+            fonts[id.0 as usize].glyph_names = names;
+            fonts[id.0 as usize].name_to_code = reverse;
+            Some(id)
+        };
         let mut cm_math_symbols: HashMap<u16, FontId> = HashMap::new();
         add_cm_math_face!(cm_math_symbols, 5, "cmsy5.pfb", "cmsy5.afm", "cmsy5", &crate::math_enc::MATHSY);
         add_cm_math_face!(cm_math_symbols, 6, "cmsy6.pfb", "cmsy6.afm", "cmsy6", &crate::math_enc::MATHSY);
@@ -2035,6 +2051,7 @@ impl FontBook {
             cm_math_italic,
             cm_math_symbols,
             cm_math_extension,
+            cm_bold_italic,
             cm_caps,
             cm_symbols,
             times_mono,
@@ -2402,6 +2419,33 @@ impl FontBook {
     /// Latin and Greek use the TeX math italic family; digits and punctuation
     /// use the roman text font; other symbols try the symbols, extension and
     /// blackboard fonts.
+    pub fn math_bold_text_run(
+        &self,
+        ch: char,
+        size: f64,
+    ) -> Option<(FontId, Rc<ShapedRun>)> {
+        let font = self.text_font_sized(
+            TextKey {
+                family: crate::text::Family::Serif,
+                bold: true,
+                italic: false,
+            },
+            size,
+        );
+        self.shape_runs(font, size, &ch.to_string())
+            .into_iter()
+            .next()
+    }
+
+    pub fn math_bold_italic_run(
+        &self,
+        ch: char,
+        size: f64,
+    ) -> Option<(FontId, Rc<ShapedRun>)> {
+        let font = self.cm_bold_italic?;
+        self.math_font_run(font, ch, size)
+    }
+
     pub fn math_char_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
         let blackboard = matches!(
             ch,

@@ -747,6 +747,18 @@ impl<'a> MathLayouter<'a> {
         if simple == '\u{2260}' {
             return self.not_equal_atom(class);
         }
+        let bold = matches!(self.alphabet, Some(MathAlphabet::Bold));
+        let bold_italic = matches!(self.alphabet, Some(MathAlphabet::BoldItalic));
+        if bold_italic && simple.is_alphabetic() {
+            if let Some((font, run)) = self.fonts.math_bold_italic_run(simple, self.size) {
+                return self.run_atom(font, run, class);
+            }
+        }
+        if bold && simple.is_alphanumeric() {
+            if let Some((font, run)) = self.fonts.math_bold_text_run(simple, self.size) {
+                return self.run_atom(font, run, class);
+            }
+        }
         if let Some((font, run)) = self.fonts.math_char_run(simple, self.size) {
             if let Some(g) = run.glyphs.first() {
                 let hb = HB::from_items(
@@ -790,6 +802,45 @@ impl<'a> MathLayouter<'a> {
             return Atom::new(HB::new(), class);
         };
         self.glyph_atom(gid, class, self.size, unicode.or(Some(ch)))
+    }
+
+    fn run_atom(
+        &mut self,
+        font: FontId,
+        run: std::rc::Rc<crate::font::ShapedRun>,
+        class: AtomClass,
+    ) -> Atom {
+        let Some(g) = run.glyphs.first() else {
+            return Atom::new(HB::new(), class);
+        };
+        let hb = HB::from_items(
+            run.width,
+            run.height,
+            run.depth,
+            vec![Item::GlyphRun {
+                font,
+                size: self.size,
+                x: 0.0,
+                y: 0.0,
+                glyphs: vec![PositionedGlyph {
+                    gid: g.gid,
+                    x: g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                }],
+                color: 0,
+                link: None,
+            }],
+        );
+        let italic = self.fonts.glyph_italic(font, g.gid, self.size);
+        Atom {
+            hb,
+            class,
+            italic,
+            char_like: true,
+            big: false,
+            limits: Limits::No,
+        }
     }
 
     fn glyph_atom(&mut self, gid: u16, class: AtomClass, size: Pt, unicode: Option<char>) -> Atom {
