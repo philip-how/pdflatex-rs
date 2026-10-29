@@ -26,6 +26,10 @@ pub struct LayoutConfig {
     pub media_width: Pt,
     pub media_height: Pt,
     pub margin_left: Pt,
+    /// Extra horizontal offset on even pages (twoside LaTeX 2.09).
+    pub even_margin_shift: Pt,
+    /// Running header (leftmark, rightmark) for myheadings/headings styles.
+    pub page_header: Option<(String, String)>,
     pub margin_top: Pt,
     pub text_width: Pt,
     pub text_height: Pt,
@@ -53,6 +57,14 @@ pub struct LayoutConfig {
     pub title_top_extra: Option<Pt>,
     pub show_date: Option<bool>,
     pub bibliography_size: Option<Pt>,
+    /// The class prints empty bibliography labels (\@biblabel#1{}).
+    pub bibliography_no_label: bool,
+    /// Hanging indent for bibliography continuation lines (first line at 0).
+    pub bibliography_hang: Option<Pt>,
+    /// Override for the bibliography heading text/size/alignment.
+    pub bibliography_heading: Option<String>,
+    pub bibliography_heading_centered: bool,
+    pub bibliography_heading_size: Option<Pt>,
     pub author_leading: Option<Pt>,
     pub base_size: Pt,
     /// \footnotesize size and leading for the class size.
@@ -111,6 +123,8 @@ impl Default for LayoutConfig {
             media_width: 597.50787,
             media_height: 845.04684,
             margin_left: 134.27,
+            even_margin_shift: 0.0,
+            page_header: None,
             margin_top: 125.27,
             text_width: 345.0,
             text_height: 550.0,
@@ -137,6 +151,11 @@ impl Default for LayoutConfig {
             title_top_extra: None,
             show_date: None,
             bibliography_size: None,
+            bibliography_no_label: false,
+            bibliography_hang: None,
+            bibliography_heading: None,
+            bibliography_heading_centered: false,
+            bibliography_heading_size: None,
             author_leading: None,
             base_size: 10.0,
             footnote_size: 8.0,
@@ -316,6 +335,7 @@ pub struct DocumentLayouter<'a, 'c> {
     page_map: HashMap<String, u32>,
     footnotes: Vec<FootnoteBox>,
     meta: Metadata,
+    footnote_marks: std::sync::Arc<Vec<String>>,
     float_seq: usize,
     context_hash: u64,
     hits_start: u64,
@@ -358,6 +378,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             page_map: HashMap::new(),
             footnotes: Vec::new(),
             meta: Metadata::default(),
+            footnote_marks: std::sync::Arc::new(Vec::new()),
             float_seq: 0,
             context_hash,
             hits_start,
@@ -375,6 +396,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     pub fn layout(&mut self, doc: &Document) -> LayoutResult {
         let t0 = std::time::Instant::now();
         self.meta = doc.meta.clone();
+        self.footnote_marks = std::sync::Arc::new(
+            doc.footnotes
+                .iter()
+                .map(|f| f.mark.clone().unwrap_or_else(|| f.number.to_string()))
+                .collect(),
+        );
         self.layout_footnotes(doc);
         let mut material = Vec::new();
         let markers: Vec<(usize, usize)> = doc
@@ -1035,6 +1062,200 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         shrink: 2.0,
                     });
                 }
+                Block::Cover { id, journal } => {
+                    let cover_left = 57.5;
+                    let cover_width = 487.3;
+                    let cover_right = cover_left + cover_width;
+                    let center = cover_left + cover_width / 2.0;
+                    let text_height = self.cfg.text_height;
+                    let margin_left = self.cfg.margin_left;
+                    let mut items: Vec<Item> = Vec::new();
+                    let margin_top = self.cfg.margin_top;
+                    let add_hb = |items: &mut Vec<Item>, mut hb: HB, x: Pt, baseline: Pt| {
+                        hb.shift(
+                            x - margin_left,
+                            text_height + margin_top - baseline,
+                        );
+                        items.extend(hb.items);
+                    };
+                    let sans = |size: Pt, bold: bool| {
+                        let mut st = TextStyle::default().with_size(size);
+                        st.family = lrs_tex::FontFamily::Sans;
+                        st.bold = bold;
+                        st
+                    };
+                    let header = self.shape_text(
+                        "EUROPEAN ORGANISATION FOR NUCLEAR RESEARCH (CERN)",
+                        sans(14.0, false),
+                    );
+                    add_hb(
+                        &mut items,
+                        header.clone(),
+                        center - header.width / 2.0,
+                        64.2,
+                    );
+                    if let Some(e) = self.images.get_spec("AC_atlaslogo.pdf", 1, [0; 4]) {
+                        let w = 66.9 * 1.00375;
+                        let h = 85.0 * 1.00375;
+                        items.push(Item::Image {
+                            image: e.id,
+                            x: cover_left - margin_left,
+                            y: text_height + self.cfg.margin_top - 91.2 - h,
+                            width: w,
+                            height: h,
+                        });
+                    }
+                    if let Some(e) = self.images.get_spec("compasslogo.pdf", 1, [0; 4]) {
+                        let x = 474.0 * 1.00375;
+                        let y_top = 105.2 * 1.00375;
+                        let w = (544.6 - 474.0) * 1.00375;
+                        let h = (184.8 - 105.2) * 1.00375;
+                        items.push(Item::Image {
+                            image: e.id,
+                            x: x - margin_left,
+                            y: text_height + self.cfg.margin_top - y_top - h,
+                            width: w,
+                            height: h,
+                        });
+                    }
+                    let id_hb = self.shape_text(id, sans(13.0, false));
+                    add_hb(
+                        &mut items,
+                        id_hb.clone(),
+                        cover_right - id_hb.width,
+                        197.4,
+                    );
+                    let accepted = format!("Accepted by: {journal}");
+                    let acc_hb = self.shape_text(&accepted, sans(11.0, false));
+                    add_hb(
+                        &mut items,
+                        acc_hb.clone(),
+                        cover_right - acc_hb.width,
+                        218.3,
+                    );
+                    items.push(Item::Rule {
+                        x: cover_left - margin_left,
+                        y: text_height + self.cfg.margin_top - 229.8,
+                        width: cover_width,
+                        height: 0.4,
+                        color: 0,
+                    });
+                    let title = cover_restyle(&self.meta.title, 16.0, true);
+                    let mut cfg = self.par_cfg(cover_width);
+                    cfg.align = Align::Center;
+                    cfg.indent = 0.0;
+                    cfg.base_size = 16.0;
+                    cfg.baselineskip = 19.2;
+                    let layout = self.par.layout(&title, &cfg);
+                    for (i, line) in layout.lines.iter().enumerate() {
+                        let hb = HB::from_items(
+                            line.width,
+                            line.height,
+                            line.depth,
+                            line.hb.items.clone(),
+                        );
+                        add_hb(
+                            &mut items,
+                            hb,
+                            center - line.width / 2.0,
+                            305.8 + i as f64 * 19.2,
+                        );
+                    }
+                    // Author block: the first line is the collaboration, the
+                    // remainder (after \\) is the dedication.
+                    let author = cover_restyle(&self.meta.author, 12.0, false);
+                    let split = author
+                        .iter()
+                        .position(|i| matches!(i, Inline::LineBreak { .. }));
+                    let (collab, dedication) = match split {
+                        Some(pos) => (
+                            &author[..pos],
+                            &author[pos + 1..],
+                        ),
+                        None => (&author[..], &[][..]),
+                    };
+                    let mut cfg = self.par_cfg(cover_width);
+                    cfg.align = Align::Center;
+                    cfg.indent = 0.0;
+                    cfg.base_size = 12.0;
+                    cfg.baselineskip = 14.4;
+                    if !collab.is_empty() {
+                        let l = self.par.layout(collab, &cfg);
+                        if let Some(line) = l.lines.first() {
+                            let hb = HB::from_items(
+                                line.width,
+                                line.height,
+                                line.depth,
+                                line.hb.items.clone(),
+                            );
+                            add_hb(
+                                &mut items,
+                                hb,
+                                center - line.width / 2.0,
+                                396.7,
+                            );
+                        }
+                    }
+                    let dedication = trim_cover_inlines(dedication);
+                    if !dedication.is_empty() {
+                        let l = self.par.layout(&dedication, &cfg);
+                        for (i, line) in l.lines.iter().enumerate() {
+                            let hb = HB::from_items(
+                                line.width,
+                                line.height,
+                                line.depth,
+                                line.hb.items.clone(),
+                            );
+                            add_hb(
+                                &mut items,
+                                hb,
+                                center - line.width / 2.0,
+                                433.8 + i as f64 * 14.4,
+                            );
+                        }
+                    }
+                    let abs_head = self.shape_text("Abstract", sans(11.0, true));
+                    add_hb(
+                        &mut items,
+                        abs_head.clone(),
+                        center - abs_head.width / 2.0,
+                        518.1,
+                    );
+                    let mut abs_inlines = Vec::new();
+                    for b in &self.meta.abstract_text {
+                        if let Block::Paragraph(p) = b {
+                            abs_inlines.extend(p.inlines.clone());
+                            break;
+                        }
+                    }
+                    let abs_inlines = cover_restyle(&abs_inlines, 11.0, false);
+                    if !abs_inlines.is_empty() {
+                        let mut cfg = self.par_cfg(cover_width);
+                        cfg.align = Align::Justify;
+                        cfg.indent = 15.0;
+                        cfg.base_size = 11.0;
+                        cfg.baselineskip = 13.2;
+                        let l = self.par.layout(&abs_inlines, &cfg);
+                        for (i, line) in l.lines.iter().enumerate() {
+                            let hb = HB::from_items(
+                                line.width,
+                                line.height,
+                                line.depth,
+                                line.hb.items.clone(),
+                            );
+                            add_hb(
+                                &mut items,
+                                hb,
+                                cover_left,
+                                546.8 + i as f64 * 13.2,
+                            );
+                        }
+                    }
+                    let mut vb = VBox::plain(width, text_height, 0.0, items);
+                    vb.x = 0.0;
+                    out.push(VNode::Span(vb));
+                    out.push(VNode::PageBreak { clear: false });
+                }
                 Block::TableOfContents => {
                     let mut style = TextStyle::default().with_size(self.cfg.base_size * 1.44);
                     style.bold = true;
@@ -1126,21 +1347,32 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 2.0,
                         shrink: 1.0,
                     });
-                    let head_size = if self.cfg.base_size >= 11.5 {
-                        17.28
-                    } else {
-                        14.4
-                    };
+                    let head_size = self.cfg.bibliography_heading_size.unwrap_or(
+                        if self.cfg.base_size >= 11.5 {
+                            17.28
+                        } else {
+                            14.4
+                        },
+                    );
                     let mut style = TextStyle::default().with_size(head_size);
-                    style.bold = true;
+                    style.bold = !self.cfg.bibliography_heading_centered;
                     let mut cfg = self.par_cfg(width);
-                    cfg.align = Align::Left;
+                    cfg.align = if self.cfg.bibliography_heading_centered {
+                        Align::Center
+                    } else {
+                        Align::Left
+                    };
                     cfg.indent = 0.0;
                     cfg.base_size = head_size;
                     cfg.baselineskip = head_size * 1.2;
+                    let heading = self
+                        .cfg
+                        .bibliography_heading
+                        .clone()
+                        .unwrap_or_else(|| "References".into());
                     let hb = self.par.layout(
                         &[Inline::Text {
-                            text: "References".into(),
+                            text: heading,
                             style,
                         }],
                         &cfg,
@@ -1199,6 +1431,37 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             }
                         }
                         let body_inlines = restyle_size_inlines(&body_inlines, entry_size);
+                        if self.cfg.bibliography_no_label {
+                            // Custom LaTeX 2.09 bibliography: labels are empty
+                            // and continuation lines hang by \itemindent.
+                            let hang = self.cfg.bibliography_hang.unwrap_or(16.0).max(0.0);
+                            let hang_width = (width - hang).max(24.0);
+                            let mut cfg = self.par_cfg(hang_width);
+                            cfg.indent = -hang;
+                            cfg.align = Align::Justify;
+                            cfg.base_size = entry_size;
+                            cfg.baselineskip = entry_size * 1.2 - 0.0001;
+                            cfg.bib_period_sf = true;
+                            let l = self.par.layout(&body_inlines, &cfg);
+                            self.push_paragraph(&mut out, Rc::new(l), x + hang);
+                            for b in &rest {
+                                let inner = self.layout_blocks(
+                                    std::slice::from_ref(b),
+                                    hang_width,
+                                    x + hang,
+                                    Align::Justify,
+                                );
+                                out.extend(inner);
+                            }
+                            if entry_index + 1 < entry_count {
+                                out.push(VNode::Glue {
+                                    height: itemsep,
+                                    stretch: 1.0,
+                                    shrink: 1.0,
+                                });
+                            }
+                            continue;
+                        }
                         let mut cfg = self.par_cfg(body_width);
                         cfg.indent = 0.0;
                         cfg.align = Align::Justify;
@@ -1645,6 +1908,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             frenchspacing: self.cfg.frenchspacing,
             emergency_stretch: self.cfg.emergency_stretch,
             bib_period_sf: false,
+            footnote_marks: self.footnote_marks.clone(),
         }
     }
 
@@ -2426,7 +2690,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let note_width = self.cfg.column_width();
             let note_indent = self.cfg.base_size * 1.1133 + 66.0 / 65536.0;
             let marker_size = note_size * 0.75;
-            let marker_text = note.number.to_string();
+            let marker_text = note
+                .mark
+                .clone()
+                .unwrap_or_else(|| note.number.to_string());
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
             let body_x = marker.width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
@@ -3213,11 +3480,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 );
             }
         }
+        let even_shift = if number % 2 == 0 {
+            self.cfg.even_margin_shift
+        } else {
+            0.0
+        };
         let mut span_offset = 0.0;
         for span in spans.iter().chain(wide.iter()) {
             let baseline_from_top = span_offset + span.height;
             let baseline_y = self.cfg.media_height - self.cfg.margin_top - baseline_from_top;
-            let x = self.cfg.margin_left + span.x;
+            let x = self.cfg.margin_left + even_shift + span.x;
             let mut shifted = match &span.items {
                 BoxItems::Owned(items) => items.clone(),
                 BoxItems::ParagraphLine(layout, line) => layout.lines[*line].hb.items.clone(),
@@ -3272,7 +3544,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         let step = self.cfg.column_step();
         for (idx, col) in columns.iter().enumerate() {
-            let left = self.cfg.margin_left + idx as f64 * step;
+            let left = self.cfg.margin_left + even_shift + idx as f64 * step;
             let col_floats: &[FloatBox] = if idx == 0 { floats } else { &col.floats };
             let column_items = self.place_column(
                 number,
@@ -3285,12 +3557,54 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             items.extend(column_items);
         }
         let text = number.to_string();
-        let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
-        let x = self.cfg.margin_left + (self.cfg.text_width - hb.width) / 2.0;
-        let y =
-            self.cfg.media_height - self.cfg.margin_top - self.cfg.text_height - self.cfg.footskip;
-        hb.shift(x, y);
-        items.extend(hb.items);
+        if let Some((leftmark, rightmark)) = &self.cfg.page_header {
+            if number > 1 {
+                // LaTeX's myheadings: even pages have the page number at the
+                // left and the left mark at the right; odd pages the right
+                // mark at the left and the page number at the right.
+                let size = self.cfg.base_size;
+                let baseline = self.cfg.media_height - 93.25;
+                let left = self.cfg.margin_left + even_shift;
+                let right = left + self.cfg.text_width;
+                let mut num =
+                    self.shape_text(&text, TextStyle::default().with_size(size));
+                let num_x = if number % 2 == 0 {
+                    left
+                } else {
+                    right - num.width
+                };
+                num.shift(num_x, baseline);
+                items.extend(num.items);
+                let (mark, mark_x) = if number % 2 == 0 {
+                    (
+                        leftmark,
+                        right - self
+                            .shape_text(leftmark, TextStyle::default().with_size(size))
+                            .width,
+                    )
+                } else {
+                    (rightmark, left)
+                };
+                let mut hb =
+                    self.shape_text(mark, TextStyle::default().with_size(size));
+                hb.shift(mark_x, baseline);
+                items.extend(hb.items);
+            }
+        }
+        let cover_page = spans
+            .iter()
+            .any(|s| s.height >= self.cfg.text_height - 1.0);
+        if (self.cfg.page_header.is_none() || number == 1) && !cover_page {
+            let mut hb =
+                self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
+            let x = self.cfg.margin_left + even_shift + (self.cfg.text_width - hb.width) / 2.0;
+            let y = self.cfg.media_height
+                - self.cfg.margin_top
+                - self.cfg.text_height
+                - self.cfg.footskip;
+            hb.shift(x, y);
+            items.extend(hb.items);
+        }
         Page {
             number,
             width: self.cfg.page_width,
@@ -4202,6 +4516,42 @@ fn restyle_author(author: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
     out2
 }
 
+fn cover_restyle(inlines: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
+    inlines
+        .iter()
+        .map(|inline| match inline {
+            Inline::Text { text, style } => {
+                let mut st = style.with_size(size);
+                st.family = lrs_tex::FontFamily::Sans;
+                st.bold = bold;
+                st.italic = false;
+                Inline::Text {
+                    text: text.clone(),
+                    style: st,
+                }
+            }
+            Inline::LineBreak { extra } => Inline::LineBreak { extra: extra.clone() },
+            Inline::Link { url, children } => Inline::Link {
+                url: url.clone(),
+                children: cover_restyle(children, size, bold),
+            },
+            Inline::HBox(children) => Inline::HBox(cover_restyle(children, size, bold)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn trim_cover_inlines(inlines: &[Inline]) -> Vec<Inline> {
+    let mut out = inlines.to_vec();
+    while matches!(
+        out.first(),
+        Some(Inline::Space(_)) | Some(Inline::LineBreak { .. })
+    ) {
+        out.remove(0);
+    }
+    out
+}
+
 fn restyle_size_inlines(inlines: &[Inline], size: Pt) -> Vec<Inline> {
     inlines
         .iter()
@@ -4282,6 +4632,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::Theorem(_) => "theorem",
         Block::Verbatim { .. } => "verbatim",
         Block::Title { .. } => "title",
+        Block::Cover { .. } => "cover",
         Block::TableOfContents => "toc",
         Block::Anchor(_) => "anchor",
         Block::Bibliography { .. } => "bibliography",

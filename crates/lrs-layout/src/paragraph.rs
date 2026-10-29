@@ -27,6 +27,8 @@ pub struct ParagraphConfig {
     pub frenchspacing: bool,
     /// thebibliography sets \sfcode`. to 1000.
     pub bib_period_sf: bool,
+    /// Footnote marker text by footnote index (title \thanks notes use symbols).
+    pub footnote_marks: Arc<Vec<String>>,
 }
 
 impl Default for ParagraphConfig {
@@ -45,6 +47,7 @@ impl Default for ParagraphConfig {
             emergency_stretch: 0.0,
             frenchspacing: false,
             bib_period_sf: false,
+            footnote_marks: Arc::new(Vec::new()),
         }
     }
 }
@@ -400,7 +403,11 @@ impl<'a> ParagraphLayouter<'a> {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let mut style = TextStyle::default().with_size(cfg.base_size * 0.7);
                     style.size = (cfg.base_size * 0.7 * 100.0).round() as u16;
-                    let text = format!("{}", footnote_number(*idx, inlines));
+                    let text = cfg
+                        .footnote_marks
+                        .get(*idx)
+                        .cloned()
+                        .unwrap_or_else(|| format!("{}", footnote_number(*idx, inlines)));
                     let mut hb = self.shape_piece(text.as_str(), style);
                     let raise = cfg.base_size * 0.3629;
                     hb.shift(0.0, raise);

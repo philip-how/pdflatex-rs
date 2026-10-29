@@ -377,6 +377,11 @@ pub enum Block {
     Title {
         line: u32,
     },
+    /// CERN preprint cover page (preprintcover.sty).
+    Cover {
+        id: String,
+        journal: String,
+    },
     TableOfContents,
     Anchor(String),
     Bibliography {
@@ -476,6 +481,9 @@ pub struct Metadata {
 pub struct Footnote {
     pub blocks: Vec<Block>,
     pub number: u32,
+    /// Explicit marker (title/author \thanks notes use symbols and do not
+    /// advance the footnote counter).
+    pub mark: Option<String>,
     pub line: u32,
 }
 

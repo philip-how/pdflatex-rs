@@ -64,5 +64,8 @@ A\footnote{One.} B\footnotemark[1]. C\thanks{Two.}
     assert!(!diags.has_errors(), "{diags}");
     assert_eq!(doc.footnotes.len(), 2);
     assert_eq!(doc.footnotes[0].number, 1);
-    assert_eq!(doc.footnotes[1].number, 2);
+    // \thanks uses an unnumbered symbol mark and must not disturb the
+    // footnote counter used by the body.
+    assert_eq!(doc.footnotes[1].number, 0);
+    assert_eq!(doc.footnotes[1].mark.as_deref(), Some("\u{2217}"));
 }

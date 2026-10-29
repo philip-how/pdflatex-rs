@@ -94,6 +94,11 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         list_depth: 0,
         meta: Metadata::default(),
         bib_itemsep: None,
+        cover_requested: false,
+        cover_id: String::new(),
+        cover_journal: String::new(),
+        thanks_index: 0,
+        picture_unit: 1.0,
         float_caption: Vec::new(),
         float_content_seen: false,
         float_caption_above: false,
@@ -118,7 +123,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         }
     }
     p.ex.finish_environment_check();
-    if !p.meta.has_date && p.meta.date.is_empty() {
+    if p.meta.class != "elsarticle" && !p.meta.has_date && p.meta.date.is_empty() {
         p.meta.date = vec![Inline::Text {
             text: current_date(),
             style: TextStyle::default().with_size(options.base_font_size),
@@ -181,6 +186,11 @@ struct Parser {
     list_depth: usize,
     meta: Metadata,
     bib_itemsep: Option<Length>,
+    cover_requested: bool,
+    cover_id: String,
+    cover_journal: String,
+    thanks_index: usize,
+    picture_unit: f64,
     float_caption: Vec<Inline>,
     float_content_seen: bool,
     float_caption_above: bool,
@@ -527,6 +537,24 @@ impl Parser {
                 blocks.push(Block::VSpace(len));
                 true
             }
+            "setlength" | "addtolength" => {
+                let name = self.read_group_string(line).unwrap_or_default();
+                let value = self.read_group_string(line).unwrap_or_default();
+                let len = parse_length_string(&value);
+                let key = value_key(&name);
+                if !key.is_empty() {
+                    let len = if name == "addtolength" {
+                        match (self.ex.lengths.get(&key).cloned(), len) {
+                            (Some(Length::Pt(a)), Length::Pt(b)) => Length::Pt(a + b),
+                            (_, other) => other,
+                        }
+                    } else {
+                        len
+                    };
+                    self.ex.lengths.insert(key, len);
+                }
+                true
+            }
             "smallskip" => {
                 blocks.push(Block::VSpace(Length::Pt(3.0)));
                 true
@@ -740,6 +768,12 @@ impl Parser {
         };
         match name.as_str() {
             "document" => {
+                if self.cover_requested {
+                    blocks.push(Block::Cover {
+                        id: std::mem::take(&mut self.cover_id),
+                        journal: std::mem::take(&mut self.cover_journal),
+                    });
+                }
                 let (inner, _) = self.parse_blocks(Term::Env("document".into()));
                 blocks.extend(inner);
             }
@@ -1333,7 +1367,15 @@ impl Parser {
                 out.push(Inline::Ref { key, kind });
                 true
             }
-            "cite" | "newcite" | "shortcite" | "citet" | "textcite" => {
+            "cite" | "newcite" | "shortcite" => {
+                let key = self.read_group_string(line).unwrap_or_default();
+                out.push(Inline::Ref {
+                    key,
+                    kind: RefKind::Cite,
+                });
+                true
+            }
+            "citet" | "textcite" => {
                 let key = self.read_group_string(line).unwrap_or_default();
                 out.push(Inline::Ref {
                     key,
@@ -1380,11 +1422,19 @@ impl Parser {
                         self.ex.begin_scope();
                         let (blocks, _) = self.parse_blocks(Term::Group);
                         self.ex.end_scope();
-                        self.ex.step_counter("footnote");
-                        let number = self.ex.counter("footnote") as u32;
+                        let (number, mark) = if name == "thanks" {
+                            let marks = ["\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}"];
+                            let m = marks[self.thanks_index % marks.len()].to_string();
+                            self.thanks_index += 1;
+                            (0, Some(m))
+                        } else {
+                            self.ex.step_counter("footnote");
+                            (self.ex.counter("footnote") as u32, None)
+                        };
                         self.footnotes.push(Footnote {
                             blocks,
                             number,
+                            mark,
                             line,
                         });
                         out.push(Inline::Footnote(self.footnotes.len() - 1));
@@ -1410,6 +1460,7 @@ impl Parser {
                         self.footnotes.push(Footnote {
                             blocks: Vec::new(),
                             number,
+                            mark: None,
                             line,
                         });
                         self.footnotes.len() - 1
@@ -1436,6 +1487,7 @@ impl Parser {
                             self.footnotes.push(Footnote {
                                 blocks,
                                 number,
+                                mark: None,
                                 line,
                             });
                         }
@@ -1572,6 +1624,24 @@ impl Parser {
                 let _ = self.parse_length_arg(line);
                 true
             }
+            "setlength" | "addtolength" => {
+                let name = self.read_group_string(line).unwrap_or_default();
+                let value = self.read_group_string(line).unwrap_or_default();
+                let len = parse_length_string(&value);
+                let key = value_key(&name);
+                if !key.is_empty() {
+                    let len = if name == "addtolength" {
+                        match (self.ex.lengths.get(&key).cloned(), len) {
+                            (Some(Length::Pt(a)), Length::Pt(b)) => Length::Pt(a + b),
+                            (_, other) => other,
+                        }
+                    } else {
+                        len
+                    };
+                    self.ex.lengths.insert(key, len);
+                }
+                true
+            }
             "kern" | "mkern" => {
                 let len = self.parse_length_arg(line);
                 out.push(Inline::Kern(len));
@@ -1595,18 +1665,19 @@ impl Parser {
             "vrule" => {
                 let mut width = Length::ZERO;
                 let mut height = Length::ZERO;
+                let mut depth = Length::ZERO;
                 loop {
-                    let Some(t) = self.ex.peek_non_space() else {
+                    // TeX primitives take bare keywords (`\vrule height 2pt`),
+                    // not control sequences, so read letters as a word.
+                    let Some(word) = self.read_keyword() else {
                         break;
                     };
-                    let Some(name) = t.control_name() else { break };
-                    if name == "width" || name == "height" || name == "depth" {
-                        self.ex.next();
+                    if word == "width" || word == "height" || word == "depth" {
                         let v = self.parse_length_arg(line);
-                        match name {
+                        match word.as_str() {
                             "width" => width = v,
                             "height" => height = v,
-                            _ => {}
+                            _ => depth = v,
                         }
                     } else {
                         break;
@@ -1615,7 +1686,7 @@ impl Parser {
                 out.push(Inline::Rule {
                     width,
                     height,
-                    depth: Length::ZERO,
+                    depth,
                 });
                 true
             }
@@ -1712,16 +1783,33 @@ impl Parser {
                 true
             }
             "journal" => {
-                let inner = self.parse_arg_inlines(*style);
-                extend_inlines(out, inner);
+                // elsarticle metadata; the journal name appears on the
+                // preprint cover, not in the body.
+                let text = self.read_group_string(line).unwrap_or_default();
+                if self.cover_journal.is_empty() {
+                    self.cover_journal = text;
+                }
                 true
             }
-            "papertitle"
-            | "PreprintJournalName"
-            | "PreprintIdNumber"
-            | "PreprintCoverPaperTitle"
-            | "PreprintCoverAbstract" => {
+            "papertitle" => {
                 let _ = self.ex.read_group();
+                true
+            }
+            "PreprintCoverPaperTitle" => {
+                let _ = self.ex.read_group();
+                self.cover_requested = true;
+                true
+            }
+            "PreprintCoverAbstract" => {
+                let _ = self.ex.read_group();
+                true
+            }
+            "PreprintIdNumber" => {
+                self.cover_id = self.read_group_string(line).unwrap_or_default();
+                true
+            }
+            "PreprintJournalName" => {
+                self.cover_journal = self.read_group_string(line).unwrap_or_default();
                 true
             }
             "multirow" | "multispan" => {
@@ -2156,6 +2244,31 @@ impl Parser {
         Some(tokens_to_string(&group).trim().to_string())
     }
 
+    fn read_keyword(&mut self) -> Option<String> {
+        let mut word = String::new();
+        loop {
+            let t = self.ex.next()?;
+            if t.is_space() {
+                if word.is_empty() {
+                    continue;
+                }
+                break;
+            }
+            match t.as_char() {
+                Some(c) if c.is_ascii_alphabetic() => word.push(c),
+                _ => {
+                    self.ex.unread(t);
+                    break;
+                }
+            }
+        }
+        if word.is_empty() {
+            None
+        } else {
+            Some(word)
+        }
+    }
+
     fn parse_length_arg(&mut self, line: u32) -> Length {
         let t = match self.ex.peek_non_space() {
             Some(t) => t,
@@ -2533,6 +2646,22 @@ impl Parser {
         let (width, height) = self.read_paren_pair().unwrap_or((0.0, 0.0));
         // Optional reference-point offset for the picture.
         let _ = self.read_paren_pair();
+        let unit = match self
+            .ex
+            .lengths
+            .get("unitlength")
+            .or_else(|| self.ex.lengths.get("\\unitlength"))
+        {
+            Some(Length::Pt(v)) => *v,
+            Some(Length::Em(v)) => *v * self.base_size,
+            Some(Length::Ex(v)) => *v * self.base_size * 0.43,
+            _ => 1.0,
+        };
+        if std::env::var("LRS_DEBUG_PICTURE").is_ok() {
+            eprintln!("picture unit={unit} lengths={:?}", self.ex.lengths.get("unitlength"));
+        }
+        let saved_unit = self.picture_unit;
+        self.picture_unit = unit;
         let mut items = Vec::new();
         loop {
             let Some(tok) = self.ex.next() else {
@@ -2555,9 +2684,10 @@ impl Parser {
                 self.picture_command(name, &mut items);
             }
         }
+        self.picture_unit = saved_unit;
         Block::Picture {
-            width: Length::Pt(width),
-            height: Length::Pt(height),
+            width: Length::Pt(width * unit),
+            height: Length::Pt(height * unit),
             items,
             line,
         }
@@ -2567,6 +2697,9 @@ impl Parser {
     /// coordinates are expressed in units of `\unitlength`, which defaults to
     /// one point in the article class.
     fn picture_tokens(&mut self, tokens: &[Token], x: f64, y: f64, items: &mut Vec<PictureItem>) {
+        let unit = self.picture_unit;
+        let x = x * unit;
+        let y = y * unit;
         let mut i = 0usize;
         while i < tokens.len() {
             let tok = &tokens[i];
@@ -2577,7 +2710,7 @@ impl Parser {
             match name {
                 "line" | "vector" => {
                     let dir = tokens_paren_pair(tokens, &mut i).unwrap_or((1.0, 0.0));
-                    let len = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    let len = tokens_group_number(tokens, &mut i).unwrap_or(0.0) * unit;
                     if len <= 0.0 {
                         continue;
                     }
@@ -2606,7 +2739,7 @@ impl Parser {
                         filled = true;
                         i += 1;
                     }
-                    let d = tokens_group_number(tokens, &mut i).unwrap_or(0.0);
+                    let d = tokens_group_number(tokens, &mut i).unwrap_or(0.0) * unit;
                     if d > 0.0 {
                         items.push(PictureItem::Circle {
                             x: (x * 10.0).round() as i32,
@@ -3076,7 +3209,7 @@ impl Parser {
                             key: std::mem::take(&mut current_key),
                             label: std::mem::take(&mut current_label),
                             had_optional: had_optional_current,
-                            body: std::mem::take(&mut current),
+                            body: merge_bib_blocks(std::mem::take(&mut current)),
                         });
                     }
                     had_optional_current = optional.is_some();
@@ -3107,7 +3240,7 @@ impl Parser {
                             key: current_key,
                             label: current_label,
                             had_optional: had_optional_current,
-                            body: current,
+                            body: merge_bib_blocks(current),
                         });
                     }
                     break;
@@ -3557,6 +3690,42 @@ fn normalize_tex_text(s: &str) -> String {
     }
     // TeX collapses source spaces; the lexer already did that.
     out.nfc().collect()
+}
+
+/// `\bibitem` bodies frequently begin with a braced author group such as
+/// `{\sc L.~M. Adleman}`.  The block parser turns that group into its own
+/// paragraph; in TeX it is just the start of the entry's paragraph.  Join
+/// consecutive paragraphs so author-year bibliographies flow normally.
+fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {
+    let mut out = Vec::new();
+    let mut pending: Option<Paragraph> = None;
+    for block in blocks {
+        match block {
+            Block::Paragraph(mut q) => {
+                if let Some(mut p) = pending.take() {
+                    p.inlines.push(Inline::Space(Length::Em(0.333)));
+                    p.inlines.append(&mut q.inlines);
+                    pending = Some(p);
+                } else {
+                    pending = Some(q);
+                }
+            }
+            other => {
+                if let Some(p) = pending.take() {
+                    out.push(Block::Paragraph(p));
+                }
+                out.push(other);
+            }
+        }
+    }
+    if let Some(p) = pending {
+        out.push(Block::Paragraph(p));
+    }
+    out
+}
+
+fn value_key(name: &str) -> String {
+    name.trim().trim_start_matches('\\').to_string()
 }
 
 fn parse_length_string(s: &str) -> Length {

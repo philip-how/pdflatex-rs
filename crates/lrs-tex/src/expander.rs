@@ -360,6 +360,24 @@ impl Expander {
                 self.format_counter_command(name, line);
                 return Some(());
             }
+            "@arabic" | "@roman" | "@Roman" | "@alph" | "@Alph" | "@fnsymbol" => {
+                // LaTeX 2.09 classes use \@arabic\c@table in \thetable.
+                if let Some(t) = self.next_raw_non_space() {
+                    if let Some(cname) = t.control_name() {
+                        if let Some(counter) = cname.strip_prefix("c@") {
+                            let v = *self.counters.values.get(counter).unwrap_or(&0);
+                            let text = format_counter(
+                                &name[1..],
+                                v,
+                                &self.counters.values,
+                                counter,
+                            );
+                            self.push_text(&text, line);
+                        }
+                    }
+                }
+                return Some(());
+            }
             "value" => {
                 if let Some(name) = self.read_name_group(line) {
                     let v = *self.counters.values.get(&name).unwrap_or(&0);
@@ -1440,6 +1458,9 @@ impl Expander {
         let Some(name) = self.read_name_group(line) else {
             return;
         };
+        if std::env::var("LRS_DEBUG_PICTURE").is_ok() {
+            eprintln!("expander setlength name={name:?}");
+        }
         let Some(value) = self.read_length(line) else {
             return;
         };

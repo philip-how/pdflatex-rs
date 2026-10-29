@@ -120,16 +120,20 @@ impl Engine {
         apply_setlength(&mut layout_cfg, &expanded_source);
         if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
             eprintln!(
-                "after setlength {}x{} text={} cols={} left={}",
+                "after setlength {}x{} text={} cols={} left={} top={}",
                 layout_cfg.page_width,
                 layout_cfg.page_height,
                 layout_cfg.text_width,
                 layout_cfg.column_count(),
-                layout_cfg.margin_left
+                layout_cfg.margin_left,
+                layout_cfg.margin_top
             );
         }
         apply_length_assignments(&mut layout_cfg, &expanded_source);
         apply_addtolength(&mut layout_cfg, &expanded_source);
+        apply_latex209_margins(&mut layout_cfg, &expanded_source);
+        apply_page_header(&mut layout_cfg, &expanded_source);
+        apply_bibliography_style(&mut layout_cfg, &expanded_source);
         // pdfTeX's default page size comes from texmf.cnf (A4 here), not from
         // the LaTeX class.  Loading a graphics/color driver (pdftex.def)
         // copies \paperwidth/\paperheight into the page box instead.
@@ -153,6 +157,15 @@ impl Engine {
             && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
         self.fonts.set_ot1(!uses_t1);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
+        if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
+            eprintln!(
+                "final left={} top={} textw={} texth={}",
+                layout_cfg.margin_left,
+                layout_cfg.margin_top,
+                layout_cfg.text_width,
+                layout_cfg.text_height
+            );
+        }
         if layout_cfg.title_lead.is_none()
             && layout_cfg.column_count() == 1
             && class.0 != "elsarticle"
@@ -181,7 +194,9 @@ impl Engine {
             && (expanded_source.contains("[numbers]")
                 || expanded_source.contains("numbers,")
                 || expanded_source.contains(",numbers"));
-        parse_options.bibitem_labels = natbib && !natbib_numbers;
+        // Standard LaTeX honours \bibitem[author(year)] labels even without
+        // natbib; only natbib's numbers mode forces numeric labels.
+        parse_options.bibitem_labels = !natbib_numbers;
         parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
         parse_options.margin_left = layout_cfg.margin_left;
@@ -398,7 +413,19 @@ fn split_bib_label(label: &str) -> (String, Option<String>) {
             return (author, Some(year));
         }
     }
-    (label.trim().replace('~', " "), None)
+    // Plain LaTeX author-year labels look like "Landauer 1995a" or
+    // "Chuang and Yamomoto 1995".
+    let label = label.trim();
+    if let Some(pos) = label.rfind(' ') {
+        let year = label[pos + 1..].trim();
+        if year.chars().any(|c| c.is_ascii_digit()) {
+            return (
+                label[..pos].trim().replace('~', " "),
+                Some(year.to_string()),
+            );
+        }
+    }
+    (label.replace('~', " "), None)
 }
 
 fn resolve_references(doc: &mut Document, pages: Option<&LayoutResult>) {
@@ -459,6 +486,18 @@ fn cite_parts<'a>(
 fn format_citation(key: &str, kind: &RefKind, cites: &HashMap<String, CiteInfo>) -> String {
     let parts = cite_parts(key, kind, cites);
     let author_year = parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+    if matches!(kind, RefKind::Cite) && author_year {
+        // Plain LaTeX prints the bibitem label verbatim in brackets:
+        // [Landauer 1995a, Landauer 1995b].
+        return format!(
+            "[{}]",
+            parts
+                .iter()
+                .map(|(author, year, _)| format!("{} {}", author.unwrap(), year.unwrap()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
     let body = parts
         .iter()
         .map(|(author, year, number)| match kind {
@@ -773,6 +812,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         media_width: 597.50787,
         media_height: 845.04684,
         margin_left: ml,
+        even_margin_shift: 0.0,
+        page_header: None,
         margin_top: top,
         text_width: tw,
         text_height: th,
@@ -782,12 +823,12 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         footskip: 30.0,
         head_height: 12.0,
         head_sep: 25.0,
-        title_size: None,
-        author_size: None,
+        title_size: if elsarticle { Some(14.4) } else { None },
+        author_size: if elsarticle { Some(size) } else { None },
         title_lead: None,
         author_lead: None,
         title_tail: None,
-        abstract_size: None,
+        abstract_size: if elsarticle { Some(size) } else { None },
         abstract_leading: None,
         paragraph_leading: None,
         paragraph_tolerance: 200.0,
@@ -798,8 +839,13 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         title_leading: None,
         author_leading: None,
         title_top_extra: None,
-        show_date: None,
+        show_date: if elsarticle { Some(false) } else { None },
         bibliography_size: None,
+        bibliography_no_label: false,
+        bibliography_hang: None,
+        bibliography_heading: None,
+        bibliography_heading_centered: false,
+        bibliography_heading_size: None,
         base_size: size,
         footnote_size: if size >= 11.9 {
             10.0
@@ -1233,6 +1279,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_font_sizes(cfg, &text);
         apply_section_styles(cfg, &text);
         apply_caption_style(cfg, &text);
+        apply_bibliography_style(cfg, &text);
         apply_maketitle_sizes(cfg, &text);
         apply_abstract_style(cfg, &text);
         if text.contains("\\twocolumn") {
@@ -1271,6 +1318,92 @@ fn latex_font_size(name: &str) -> Option<f64> {
         "\\@xxvpt" => 24.88,
         _ => return None,
     })
+}
+
+/// Read `\\def\\thebibliography` overrides (LaTeX 2.09 and custom styles):
+/// entry size, empty labels, hanging indent and the heading.
+fn apply_bibliography_style(cfg: &mut LayoutConfig, source: &str) {
+    if let Some(pos) = source.find("\\def\\@biblabel") {
+        if let Some(open) = source[pos..].find('{') {
+            let (body, _) = balanced_group(&source[pos..], open);
+            if body.trim().is_empty() {
+                cfg.bibliography_no_label = true;
+            }
+        }
+    }
+    let Some(pos) = source.find("\\def\\thebibliography") else {
+        return;
+    };
+    let Some(open) = source[pos..].find('{') else {
+        return;
+    };
+    let (body, _) = balanced_group(&source[pos..], open);
+    if body.contains("\\footnotesize") {
+        cfg.bibliography_size = lrs_tex::symbols::latex_size("footnotesize", cfg.base_size);
+    } else if body.contains("\\small") {
+        cfg.bibliography_size = lrs_tex::symbols::latex_size("small", cfg.base_size);
+    }
+    if let Some(h) = body.find("REFERENCES") {
+        let _ = h;
+        cfg.bibliography_heading = Some("REFERENCES".into());
+    } else if body.contains("Bibliography") {
+        cfg.bibliography_heading = Some("Bibliography".into());
+    }
+    if body.contains("\\begin{center}") {
+        cfg.bibliography_heading_centered = true;
+        cfg.bibliography_heading_size = cfg.bibliography_size;
+    }
+    if let Some(p) = body.find("\\itemindent") {
+        let rest = body[p + "\\itemindent".len()..].trim_start();
+        if let Some(v) = parse_dimension_prefix(rest, cfg.base_size) {
+            cfg.bibliography_hang = Some(v.abs());
+        }
+    }
+}
+
+fn parse_dimension_prefix(s: &str, base: f64) -> Option<f64> {
+    let mut chars = s.chars().peekable();
+    let mut sign = 1.0;
+    if chars.peek() == Some(&'-') {
+        sign = -1.0;
+        chars.next();
+    } else if chars.peek() == Some(&'+') {
+        chars.next();
+    }
+    let mut num = String::new();
+    while let Some(c) = chars.peek().copied() {
+        if c.is_ascii_digit() || c == '.' {
+            num.push(c);
+            chars.next();
+        } else {
+            break;
+        }
+    }
+    if num.is_empty() {
+        return None;
+    }
+    let value: f64 = num.parse().ok()?;
+    let mut unit = String::new();
+    while let Some(c) = chars.peek().copied() {
+        if c.is_ascii_alphabetic() {
+            unit.push(c);
+            chars.next();
+        } else {
+            break;
+        }
+    }
+    let scale = match unit.as_str() {
+        "pt" => 1.0,
+        "pc" => 12.0,
+        "in" => 72.27,
+        "bp" => 72.27 / 72.0,
+        "cm" => 72.27 / 2.54,
+        "mm" => 72.27 / 25.4,
+        "em" => base,
+        "ex" => base * 0.43,
+        _ => return None,
+    };
+    Some(sign * value * scale)
 }
 
 /// Read caption font/indent overrides from `\\@makecaption` and
@@ -1707,6 +1840,87 @@ fn apply_maketitle_sizes(cfg: &mut LayoutConfig, source: &str) {
 
 fn has_bold(text: &str) -> bool {
     text.contains("\\bf") || text.contains("\\bfseries")
+}
+
+/// LaTeX 2.09 compatibility mode (`\documentstyle`) uses fixed margin
+/// defaults (44pt/82pt for twoside, 63pt otherwise) rather than centering the
+/// text block.  Apply the document's own \setlength/\addtolength on top.
+fn apply_page_header(cfg: &mut LayoutConfig, source: &str) {
+    if !(source.contains("\\pagestyle{myheadings}")
+        || source.contains("\\pagestyle{headings}"))
+    {
+        return;
+    }
+    let source = strip_comments(source);
+    if let Some(pos) = source.find("\\markboth") {
+        let rest = &source[pos + "\\markboth".len()..];
+        let Some(open) = rest.find('{') else { return };
+        let (left, next) = balanced_group(rest, open);
+        let after = &rest[next..];
+        let Some(open2) = after.find('{') else { return };
+        let (right, _) = balanced_group(after, open2);
+        cfg.page_header = Some((
+            left.trim().replace('~', " "),
+            right.trim().replace('~', " "),
+        ));
+    } else if let Some(pos) = source.find("\\markright") {
+        let rest = &source[pos + "\\markright".len()..];
+        let Some(open) = rest.find('{') else { return };
+        let (mark, _) = balanced_group(rest, open);
+        let mark = mark.trim().replace('~', " ");
+        cfg.page_header = Some((mark.clone(), mark));
+    }
+}
+
+fn apply_latex209_margins(cfg: &mut LayoutConfig, source: &str) {
+    let source = strip_comments(source);
+    if !source.contains("\\documentstyle") {
+        return;
+    }
+    let twoside = source.contains("twoside");
+    let twocolumn = source.contains("twocolumn");
+    let (mut odd, mut even) = if twocolumn {
+        (30.0, 30.0)
+    } else if twoside {
+        (44.0, 82.0)
+    } else {
+        (63.0, 63.0)
+    };
+    // LaTeX 2.09 compatibility: 	extheight = 43aselineskip + 	opskip.
+    let mut textheight = 43.0 * cfg.baselineskip + 10.0;
+    let mut topmargin = 27.0;
+    for command in ["\\addtolength", "\\setlength"] {
+        let add = command == "\\addtolength";
+        let mut rest = source.as_str();
+        while let Some(pos) = rest.find(command) {
+            rest = &rest[pos + command.len()..];
+            let leading = rest.len() - rest.trim_start().len();
+            rest = &rest[leading..];
+            let Some(open) = rest.find('{') else { break };
+            let (name, next) = balanced_group(rest, open);
+            let after = &rest[next..];
+            let Some(open2) = after.find('{') else { break };
+            let (value, next2) = balanced_group(after, open2);
+            let Some(v) = parse_assignment_dim(&value) else {
+                rest = &after[next2..];
+                continue;
+            };
+            match name.trim().trim_start_matches('\\') {
+                "oddsidemargin" => odd = if add { odd + v } else { v },
+                "evensidemargin" => even = if add { even + v } else { v },
+                "textheight" => textheight = if add { textheight + v } else { v },
+                "topmargin" => topmargin = if add { topmargin + v } else { v },
+                "headsep" => cfg.head_sep = if add { cfg.head_sep + v } else { v },
+                "headheight" => cfg.head_height = if add { cfg.head_height + v } else { v },
+                _ => {}
+            }
+            rest = &after[next2..];
+        }
+    }
+    cfg.margin_left = 72.27 + odd;
+    cfg.even_margin_shift = even - odd;
+    cfg.text_height = textheight;
+    cfg.margin_top = 72.27 + topmargin + cfg.head_height + cfg.head_sep;
 }
 
 fn apply_addtolength(cfg: &mut LayoutConfig, source: &str) {

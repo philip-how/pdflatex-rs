@@ -61,12 +61,15 @@ fn main() {
                     t.caption,
                     t.number
                 ),
-                Block::Figure(f) => println!(
-                    "{pad}Figure(caption={:?}, num={:?}, {} blocks)",
-                    f.caption,
-                    f.number,
-                    f.content.len()
-                ),
+                Block::Figure(f) => {
+                    println!(
+                        "{pad}Figure(caption={:?}, num={:?}, {} blocks)",
+                        f.caption,
+                        f.number,
+                        f.content.len()
+                    );
+                    dump(&f.content, indent + 2);
+                }
                 Block::Theorem(t) => {
                     println!(
                         "{pad}Theorem({}, num={:?}, title={:?})",
@@ -76,8 +79,22 @@ fn main() {
                 }
                 Block::Verbatim { text, .. } => println!("{pad}Verbatim({} bytes)", text.len()),
                 Block::Title { .. } => println!("{pad}Title"),
+                Block::Cover { id, journal } => {
+                    println!("{pad}Cover(id={id:?}, journal={journal:?})")
+                }
                 Block::TableOfContents => println!("{pad}TOC"),
-                Block::Bibliography { entries, .. } => println!("{pad}Bibliography({} entries)", entries.len()),
+                Block::Bibliography { entries, itemsep } => {
+                    println!("{pad}Bibliography({} entries, itemsep={itemsep:?})", entries.len());
+                    for e in entries.iter().take(6) {
+                        println!(
+                            "{pad}  key={} label={:?} body={} blocks",
+                            e.key,
+                            e.label,
+                            e.body.len()
+                        );
+                        dump(&e.body, indent + 4);
+                    }
+                }
                 Block::Rule { .. } => println!("{pad}Rule"),
                 Block::VSpace(_) => println!("{pad}VSpace"),
                 Block::PageBreak { .. } => println!("{pad}PageBreak"),

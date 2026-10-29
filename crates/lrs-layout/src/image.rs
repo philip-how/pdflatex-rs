@@ -386,6 +386,18 @@ fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<ImageKey>) 
                     }
                 }
             }
+            lrs_tex::Block::Cover { .. } => {
+                for path in ["AC_atlaslogo.pdf", "compasslogo.pdf"] {
+                    let key = ImageKey {
+                        path: path.to_string(),
+                        page: 1,
+                        trim: [0; 4],
+                    };
+                    if !out.contains(&key) {
+                        out.push(key);
+                    }
+                }
+            }
             lrs_tex::Block::Bibliography { entries, .. } => {
                 for e in entries {
                     collect_images(&e.label, out);
