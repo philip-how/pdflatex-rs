@@ -2486,9 +2486,10 @@ impl FontBook {
         self.fallbacks.get(&font).copied().unwrap_or(font)
     }
 
-    fn text_symbol_font(&self, ch: char) -> Option<FontId> {
+    fn text_symbol_font(&self, ch: char, size: f64) -> Option<FontId> {
         match ch {
             '§' | '¶' => self.cm_symbols,
+            '∗' | '†' | '‡' => self.math_symbol_face(size),
             _ => None,
         }
     }
@@ -2524,7 +2525,7 @@ impl FontBook {
             let want = if primary_ok(ch) {
                 font
             } else if let Some(sym) = self
-                .text_symbol_font(ch)
+                .text_symbol_font(ch, size)
                 .filter(|f| self.font(*f).glyph_index(ch).is_some())
             {
                 sym
@@ -2544,9 +2545,16 @@ impl FontBook {
         runs.push((start, text.len(), current));
         runs.into_iter()
             .filter_map(|(a, b, f)| {
-                text.get(a..b)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| (f, self.shape(f, size, s)))
+                let s = text.get(a..b).filter(|s| !s.is_empty())?;
+                if s.chars().count() == 1 {
+                    let ch = s.chars().next()?;
+                    if self.text_symbol_font(ch, size) == Some(f) {
+                        if let Some(run) = self.math_font_run(f, ch, size) {
+                            return Some(run);
+                        }
+                    }
+                }
+                Some((f, self.shape(f, size, s)))
             })
             .collect()
     }

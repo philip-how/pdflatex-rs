@@ -4992,7 +4992,7 @@ fn footer_height(notes: Pt) -> Pt {
 }
 
 fn looks_like_affiliation(text: &str) -> bool {
-    const WORDS: [&str; 24] = [
+    const WORDS: &[&str] = &[
         "university",
         "institute",
         "research",
@@ -5017,8 +5017,18 @@ fn looks_like_affiliation(text: &str) -> bool {
         "academy",
         "foundation",
         "hospital",
+        "département",
+        "université",
+        "universite",
+        "école",
+        "ecole",
+        "montréal",
+        "montreal",
+        "informatique",
+        "recherche",
+        "avenue",
     ];
-    let lower = text.to_ascii_lowercase();
+    let lower = text.to_lowercase();
     if lower.contains('@') {
         return true;
     }
