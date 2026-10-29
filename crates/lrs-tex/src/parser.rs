@@ -291,7 +291,9 @@ impl Parser {
     }
 
     fn parse_algorithmic(&mut self, line: u32, blocks: &mut Vec<Block>) {
-        let mut indent = 0.0f64;
+        // algorithmic's top-level blocks are indented by \algorithmicindent
+        // (1em); nested FOR/WHILE/IF add another em.
+        let mut indent = self.base_size;
         let mut style = self.default_style;
         loop {
             let current = self.parse_inlines(InlineStop::Algorithmic, &mut style);

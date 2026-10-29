@@ -1948,6 +1948,9 @@ impl<'a> ParagraphLayouter<'a> {
                         3
                     };
                     let mut demerits = (10.0 + badness).powi(2);
+                    // TeX's \hyphenpenalty is attached to every flagged
+                    // discretionary; the node value itself is zero.
+                    demerits += hyp_penalty * hyp_penalty;
                     if penalty_value >= 0.0 {
                         demerits += penalty_value.powi(2);
                     } else {
@@ -1972,14 +1975,15 @@ impl<'a> ParagraphLayouter<'a> {
                         bp,
                     });
                 }
-                // Keep the best candidate for each state key.
+                // TeX's try_break keeps one active node per fitness class
+                // for a breakpoint; ties are won by the later candidate.
                 for c in candidates {
-                    let key = (c.pos, c.fitness, c.flagged);
+                    let key = (c.pos, c.fitness);
                     if let Some(existing) = states
                         .iter()
-                        .position(|s| (s.pos, s.fitness, s.flagged) == key)
+                        .position(|s| (s.pos, s.fitness) == key)
                     {
-                        if c.demerits < states[existing].demerits {
+                        if c.demerits <= states[existing].demerits {
                             states[existing] = c;
                         }
                     } else {
