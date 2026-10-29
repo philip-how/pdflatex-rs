@@ -236,8 +236,12 @@ impl Engine {
         let numeric_compress = natbib
             || expanded_source.contains("sort&compress")
             || expanded_source.contains("compress");
+        let numeric_cites = natbib_numbers;
+        let numeric_sort = expanded_source.contains("sort&compress")
+            || expanded_source.contains("sort,compress")
+            || expanded_source.contains("sort,");
         let t = Instant::now();
-        resolve_references(&mut doc, None, numeric_compress);
+        resolve_references(&mut doc, None, numeric_compress, numeric_cites, numeric_sort);
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
         let mut layout = {
@@ -276,7 +280,7 @@ impl Engine {
                 }
                 let mut pass_doc = doc.clone();
                 if page_refs {
-                    resolve_references(&mut pass_doc, Some(&layout), numeric_compress);
+                    resolve_references(&mut pass_doc, Some(&layout), numeric_compress, numeric_cites, numeric_sort);
                 }
                 layout_cfg.toc = toc.clone();
                 layout_passes += 1;
@@ -477,6 +481,8 @@ fn resolve_references(
     doc: &mut Document,
     pages: Option<&LayoutResult>,
     numeric_compress: bool,
+    numeric_cites: bool,
+    numeric_sort: bool,
 ) {
     let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
     for block in &doc.blocks {
@@ -509,7 +515,7 @@ fn resolve_references(
     let labels = doc.labels.clone();
     let page_map = pages.map(|p| p.anchors.clone()).unwrap_or_default();
     let mut f = |inlines: &mut Vec<Inline>| {
-        resolve_inline_vec(inlines, &labels, &cites, &page_map, numeric_compress);
+        resolve_inline_vec(inlines, &labels, &cites, &page_map, numeric_compress, numeric_cites, numeric_sort);
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
 }
@@ -566,15 +572,19 @@ fn format_citation(
     kind: &RefKind,
     cites: &HashMap<String, CiteInfo>,
     numeric_compress: bool,
+    numeric_cites: bool,
+    numeric_sort: bool,
 ) -> String {
     let parts = cite_parts(key, kind, cites);
     let author_year = parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
     if matches!(kind, RefKind::Cite | RefKind::CiteParen) && !author_year {
         let mut nums: Vec<usize> = parts.iter().filter_map(|(_, _, n)| *n).collect();
         if !nums.is_empty() {
-            nums.sort_unstable();
+            if numeric_sort {
+                nums.sort_unstable();
+            }
             nums.dedup();
-            let body = if numeric_compress {
+            let body = if numeric_compress && numeric_sort {
                 compact_numbers(&nums)
             } else {
                 nums.iter()
@@ -583,7 +593,7 @@ fn format_citation(
                     .join(", ")
             };
             return match kind {
-                RefKind::CiteParen => format!("({body})"),
+                RefKind::CiteParen if !numeric_cites => format!("({body})"),
                 _ => format!("[{body}]"),
             };
         }
@@ -633,6 +643,8 @@ fn resolve_inline_vec(
     cites: &HashMap<String, CiteInfo>,
     pages: &HashMap<String, u32>,
     numeric_compress: bool,
+    numeric_cites: bool,
+    numeric_sort: bool,
 ) {
     for inline in inlines.iter_mut() {
         match inline {
@@ -642,7 +654,7 @@ fn resolve_inline_vec(
                     | RefKind::CiteParen
                     | RefKind::CiteText
                     | RefKind::CiteAuthor
-                    | RefKind::CiteYear => format_citation(key, kind, cites, numeric_compress),
+                    | RefKind::CiteYear => format_citation(key, kind, cites, numeric_compress, numeric_cites, numeric_sort),
                     RefKind::PageRef => {
                         let page = pages
                             .get(key)
@@ -664,16 +676,32 @@ fn resolve_inline_vec(
                         .or_else(|| pages.get(key).map(|p| p.to_string()))
                         .unwrap_or_else(|| "??".to_string()),
                 };
-                *inline = Inline::Text {
+                let text_inline = Inline::Text {
                     text,
                     style: lrs_tex::TextStyle::default(),
+                };
+                // Numeric natbib citations are one unbreakable unit; the
+                // author-year classes already match with ordinary spacing.
+                *inline = if numeric_cites
+                    && matches!(
+                        kind,
+                        RefKind::Cite
+                            | RefKind::CiteParen
+                            | RefKind::CiteText
+                            | RefKind::CiteAuthor
+                            | RefKind::CiteYear
+                    )
+                {
+                    Inline::HBox(vec![text_inline])
+                } else {
+                    text_inline
                 };
             }
             Inline::Link { children, .. }
             | Inline::HBox(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children) => {
-                resolve_inline_vec(children, labels, cites, pages, numeric_compress);
+                resolve_inline_vec(children, labels, cites, pages, numeric_compress, numeric_cites, numeric_sort);
             }
             Inline::Image { .. } => {}
             _ => {}
