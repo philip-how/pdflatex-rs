@@ -203,6 +203,15 @@ pub enum Inline {
         angle: i32,
         children: Vec<Inline>,
     },
+    /// \scalebox / \resizebox: scale the inner box uniformly to a target
+    /// width/height (None means keep the aspect ratio, LaTeX's `!`).
+    Scaled {
+        /// Uniform scale in thousandths (\scalebox).
+        factor: Option<i32>,
+        width: Option<Length>,
+        height: Option<Length>,
+        children: Vec<Inline>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -370,7 +379,11 @@ pub enum Block {
     },
     TableOfContents,
     Anchor(String),
-    Bibliography(Vec<BibEntry>),
+    Bibliography {
+        entries: Vec<BibEntry>,
+        /// LaTeX's \itemsep for the thebibliography list.
+        itemsep: Option<Length>,
+    },
     Rule {
         width: Length,
         thickness: Length,
@@ -790,7 +803,7 @@ fn assign_ids_inner(blocks: &mut [Block], seen: &mut HashMap<u64, u32>) {
             }
             Block::Theorem(t) => assign_ids_inner(&mut t.body, seen),
             Block::Figure(f) => assign_ids_inner(&mut f.content, seen),
-            Block::Bibliography(entries) => {
+            Block::Bibliography { entries, .. } => {
                 for e in entries {
                     assign_ids_inner(&mut e.body, seen);
                 }
@@ -842,7 +855,7 @@ pub fn walk_inlines_mut(doc: &mut Document, f: &mut impl FnMut(&mut Vec<Inline>)
                     f(&mut fig.caption);
                     block_list(&mut fig.content, f);
                 }
-                Block::Bibliography(entries) => {
+                Block::Bibliography { entries, .. } => {
                     for e in entries {
                         f(&mut e.label);
                         block_list(&mut e.body, f);

@@ -9,3 +9,5 @@
 *.synctex.gz
 .DS_Store
 /comparisons
+
+/.cmp-tmp

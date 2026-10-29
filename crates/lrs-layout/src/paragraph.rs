@@ -521,6 +521,41 @@ impl<'a> ParagraphLayouter<'a> {
                         footnotes: Vec::new(),
                     }));
                 }
+                Inline::Scaled {
+                    factor,
+                    width,
+                    height,
+                    children,
+                } => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    let mut hb = self.inline_hbox(children, cfg.base_size);
+                    let target_w = width
+                        .as_ref()
+                        .map(|w| resolve_length(w, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
+                    let target_h = height
+                        .as_ref()
+                        .map(|h| resolve_length(h, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
+                    let scale = if let Some(f) = factor {
+                        *f as f64 / 1000.0
+                    } else if let Some(w) = target_w {
+                        if hb.width > 0.0 { w / hb.width } else { 1.0 }
+                    } else if let Some(h) = target_h {
+                        let ext = hb.height + hb.depth;
+                        if ext > 0.0 { h / ext } else { 1.0 }
+                    } else {
+                        1.0
+                    };
+                    if scale.is_finite() && scale > 0.0 && (scale - 1.0).abs() > 1e-9 {
+                        crate::display::scale_items(&mut hb.items, scale);
+                        hb.width *= scale;
+                        hb.height *= scale;
+                        hb.depth *= scale;
+                    }
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
                 Inline::Framed(items)
                 | Inline::ColorBox {
                     children: items, ..
@@ -1442,6 +1477,33 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::HBox(items) => {
                     hb = hb.hcat(self.inline_hbox(items, size));
                 }
+                Inline::Scaled {
+                    factor,
+                    width,
+                    height,
+                    children,
+                } => {
+                    let mut inner = self.inline_hbox(children, size);
+                    let scale = if let Some(f) = factor {
+                        *f as f64 / 1000.0
+                    } else if let Some(w) = width {
+                        let w = resolve_length(&w, size, 345.0, 345.0, 550.0);
+                        if inner.width > 0.0 { w / inner.width } else { 1.0 }
+                    } else if let Some(h) = height {
+                        let h = resolve_length(&h, size, 345.0, 345.0, 550.0);
+                        let ext = inner.height + inner.depth;
+                        if ext > 0.0 { h / ext } else { 1.0 }
+                    } else {
+                        1.0
+                    };
+                    if scale.is_finite() && scale > 0.0 && (scale - 1.0).abs() > 1e-9 {
+                        crate::display::scale_items(&mut inner.items, scale);
+                        inner.width *= scale;
+                        inner.height *= scale;
+                        inner.depth *= scale;
+                    }
+                    hb = hb.hcat(inner);
+                }
                 Inline::Framed(items)
                 | Inline::ColorBox {
                     children: items, ..
@@ -2362,7 +2424,7 @@ fn sfcode(c: char, frenchspacing: bool) -> Option<u32> {
 }
 
 /// LaTeX's size-declaration leading table for the standard classes.
-fn latex_leading(size: Pt, _base: Pt) -> Pt {
+pub(crate) fn latex_leading(size: Pt, _base: Pt) -> Pt {
     let table = [
         (5.0, 6.0),
         (6.0, 7.0),
@@ -2385,7 +2447,7 @@ fn latex_leading(size: Pt, _base: Pt) -> Pt {
     size * 1.2
 }
 
-fn resolve_length(
+pub(crate) fn resolve_length(
     len: &lrs_tex::Length,
     base: Pt,
     width: Pt,

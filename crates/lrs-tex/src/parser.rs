@@ -82,6 +82,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         ex,
         diags: Diagnostics::new(),
         base_size: options.base_font_size,
+        class_size: options.base_font_size,
         default_style: TextStyle::default().with_size(options.base_font_size),
         align: Align::Justify,
         next_indent: true,
@@ -92,6 +93,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         appendix: false,
         list_depth: 0,
         meta: Metadata::default(),
+        bib_itemsep: None,
         float_caption: Vec::new(),
         float_content_seen: false,
         float_caption_above: false,
@@ -167,6 +169,7 @@ struct Parser {
     ex: Expander,
     diags: Diagnostics,
     base_size: f64,
+    class_size: f64,
     default_style: TextStyle,
     align: Align,
     next_indent: bool,
@@ -177,6 +180,7 @@ struct Parser {
     appendix: bool,
     list_depth: usize,
     meta: Metadata,
+    bib_itemsep: Option<Length>,
     float_caption: Vec<Inline>,
     float_content_seen: bool,
     float_caption_above: bool,
@@ -637,8 +641,8 @@ impl Parser {
                     };
                     return true;
                 }
-                if let Some(factor) = symbols::font_size_factor(name) {
-                    self.default_style = self.default_style.with_size(self.base_size * factor);
+                if let Some(size) = symbols::latex_size(name, self.class_size) {
+                    self.default_style = self.default_style.with_size(size);
                     return true;
                 }
                 false
@@ -836,6 +840,13 @@ impl Parser {
             }
             "proof" => {
                 blocks.push(self.parse_proof(line));
+            }
+            "frontmatter" => {
+                // elsarticle/elsevier classes print the title block when the
+                // frontmatter environment runs, not via \maketitle.
+                blocks.push(Block::Title { line });
+                let (inner, _) = self.parse_blocks(Term::Env(name));
+                blocks.extend(inner);
             }
             "titlepage" | "titlepage*" => {
                 let (inner, _) = self.parse_blocks(Term::Env(name));
@@ -1654,7 +1665,23 @@ impl Parser {
                 }
                 true
             }
-            "thispagestyle" | "pagestyle" | "markboth" | "biboptions" | "itemsep"
+            "itemsep" => {
+                if let Some(t) = self.ex.peek_non_space() {
+                    if t.is_begin_group() {
+                        let group = self.ex.read_group().unwrap_or_default();
+                        self.bib_itemsep = Some(parse_length_tokens(&group));
+                    } else {
+                        if t.is_char('=') {
+                            self.ex.next();
+                        }
+                        if let Some(len) = self.ex.read_length(line) {
+                            self.bib_itemsep = Some(len);
+                        }
+                    }
+                }
+                true
+            }
+            "thispagestyle" | "pagestyle" | "markboth" | "biboptions"
             | "theoremstyle" | "swapnumbers" | "nipsfinalcopy*" => {
                 let _ = self.ex.read_group();
                 true
@@ -1718,11 +1745,46 @@ impl Parser {
                 });
                 true
             }
-            "scalebox" | "resizebox" | "resizebox*" | "raisebox*" => {
+            "scalebox" => {
+                let raw = self.read_group_string(line).unwrap_or_default();
+                let factor = raw
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .map(|f| (f * 1000.0).round() as i32);
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Scaled {
+                    factor,
+                    width: None,
+                    height: None,
+                    children: inner,
+                });
+                true
+            }
+            "resizebox" | "resizebox*" => {
+                let raw_w = self.read_group_string(line).unwrap_or_default();
+                let raw_h = self.read_group_string(line).unwrap_or_default();
+                let width = if raw_w.trim() == "!" {
+                    None
+                } else {
+                    Some(parse_length_string(&raw_w))
+                };
+                let height = if raw_h.trim() == "!" {
+                    None
+                } else {
+                    Some(parse_length_string(&raw_h))
+                };
+                let inner = self.parse_arg_inlines(*style);
+                out.push(Inline::Scaled {
+                    factor: None,
+                    width,
+                    height,
+                    children: inner,
+                });
+                true
+            }
+            "raisebox*" => {
                 let _ = self.read_group_string(line);
-                if name.starts_with("resizebox") {
-                    let _ = self.read_group_string(line);
-                }
                 let inner = self.parse_arg_inlines(*style);
                 extend_inlines(out, inner);
                 true
@@ -1987,8 +2049,8 @@ impl Parser {
                     style.underline = underline;
                     return true;
                 }
-                if let Some(factor) = symbols::font_size_factor(name) {
-                    style.size = (self.base_size * factor * 100.0).round() as u16;
+                if let Some(size) = symbols::latex_size(name, self.class_size) {
+                    style.size = (size * 100.0).round() as u16;
                     return true;
                 }
                 false
@@ -2981,6 +3043,7 @@ impl Parser {
 
     fn parse_bibliography(&mut self, line: u32) -> Block {
         let _widest = self.ex.read_group();
+        self.bib_itemsep = None;
         let mut entries: Vec<BibEntry> = Vec::new();
         let mut current: Vec<Block> = Vec::new();
         let mut current_key = String::new();
@@ -3056,7 +3119,10 @@ impl Parser {
                 BlockStop::EndGroup => break,
             }
         }
-        Block::Bibliography(entries)
+        Block::Bibliography {
+            entries,
+            itemsep: self.bib_itemsep.take(),
+        }
     }
 }
 

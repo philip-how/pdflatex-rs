@@ -77,7 +77,7 @@ fn main() {
                 Block::Verbatim { text, .. } => println!("{pad}Verbatim({} bytes)", text.len()),
                 Block::Title { .. } => println!("{pad}Title"),
                 Block::TableOfContents => println!("{pad}TOC"),
-                Block::Bibliography(e) => println!("{pad}Bibliography({} entries)", e.len()),
+                Block::Bibliography { entries, .. } => println!("{pad}Bibliography({} entries)", entries.len()),
                 Block::Rule { .. } => println!("{pad}Rule"),
                 Block::VSpace(_) => println!("{pad}VSpace"),
                 Block::PageBreak { .. } => println!("{pad}PageBreak"),

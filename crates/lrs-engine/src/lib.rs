@@ -404,7 +404,7 @@ fn split_bib_label(label: &str) -> (String, Option<String>) {
 fn resolve_references(doc: &mut Document, pages: Option<&LayoutResult>) {
     let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
     for block in &doc.blocks {
-        if let lrs_tex::Block::Bibliography(list) = block {
+        if let lrs_tex::Block::Bibliography { entries: list, .. } = block {
             for entry in list {
                 let text = inline_plain_text(&entry.label);
                 let (author, year) = split_bib_label(&text);
@@ -801,6 +801,35 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         show_date: None,
         bibliography_size: None,
         base_size: size,
+        footnote_size: if size >= 11.9 {
+            10.0
+        } else if size >= 10.9 {
+            9.0
+        } else {
+            8.0
+        },
+        heading_size: [None; 7],
+        heading_bold: [true; 7],
+        heading_ragged: [false; 7],
+        caption_size: if elsarticle {
+            Some(if size >= 11.9 {
+                10.0
+            } else if size >= 10.9 {
+                9.0
+            } else {
+                8.0
+            })
+        } else {
+            None
+        },
+        caption_inset: 0.0,
+        footnote_leading: if size >= 11.9 {
+            12.0
+        } else if size >= 10.9 {
+            11.0
+        } else {
+            9.5
+        },
         par_indent: if twocolumn || elsarticle {
             size
         } else if size >= 10.9 {
@@ -1202,6 +1231,8 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_length_assignments(cfg, &text);
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
+        apply_section_styles(cfg, &text);
+        apply_caption_style(cfg, &text);
         apply_maketitle_sizes(cfg, &text);
         apply_abstract_style(cfg, &text);
         if text.contains("\\twocolumn") {
@@ -1240,6 +1271,109 @@ fn latex_font_size(name: &str) -> Option<f64> {
         "\\@xxvpt" => 24.88,
         _ => return None,
     })
+}
+
+/// Read caption font/indent overrides from `\\@makecaption` and
+/// `\\captionsetup` in class and style files.
+fn apply_caption_style(cfg: &mut LayoutConfig, source: &str) {
+    let mut found = false;
+    if let Some(pos) = source.find("\\@makecaption") {
+        if let Some(open) = source[pos..].find('{') {
+            let (body, _) = balanced_group(&source[pos..], open);
+            found = true;
+            if body.contains("\\footnotesize") {
+                cfg.caption_size = lrs_tex::symbols::latex_size("footnotesize", cfg.base_size);
+            } else if body.contains("\\small") {
+                cfg.caption_size = lrs_tex::symbols::latex_size("small", cfg.base_size);
+            }
+        }
+    }
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\captionsetup") {
+        rest = &rest[pos + "\\captionsetup".len()..];
+        let leading = rest.len() - rest.trim_start().len();
+        rest = &rest[leading..];
+        let mut r = rest;
+        if r.starts_with('[') {
+            if let Some(end) = r.find(']') {
+                r = &r[end + 1..];
+            }
+        }
+        let leading = r.len() - r.trim_start().len();
+        r = &r[leading..];
+        if !r.starts_with('{') {
+            continue;
+        }
+        let (opts, next) = balanced_group(r, 0);
+        rest = &r[next..];
+        found = true;
+        if let Some(p) = opts.find("font=") {
+            let value: String = opts[p + 5..]
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '.')
+                .collect();
+            if let Ok(pt) = value.trim_end_matches("pt").parse::<f64>() {
+                if value.ends_with("pt") {
+                    cfg.caption_size = Some(pt);
+                }
+            } else if let Some(size) =
+                lrs_tex::symbols::latex_size(&value, cfg.base_size)
+            {
+                cfg.caption_size = Some(size);
+            }
+        }
+    }
+    if found {
+        cfg.caption_inset = 0.0;
+    }
+}
+
+/// Read `\\@startsection{name}{level}...{format}` overrides from class and
+/// style files so heading sizes and weights match the paper's own layout.
+fn apply_section_styles(cfg: &mut LayoutConfig, source: &str) {
+    let mut rest = source;
+    while let Some(pos) = rest.find("\\@startsection") {
+        rest = &rest[pos + "\\@startsection".len()..];
+        let Some(open) = rest.find('{') else { continue };
+        let (name, next) = balanced_group(rest, open);
+        let mut after = &rest[next..];
+        // skip level and indent groups
+        for _ in 0..2 {
+            let Some(open) = after.find('{') else { break };
+            let (_, next) = balanced_group(after, open);
+            after = &after[next..];
+        }
+        // beforeskip, afterskip: capture raw text; then format
+        let mut skips = Vec::new();
+        for _ in 0..2 {
+            let Some(open) = after.find('{') else { break };
+            let (body, next) = balanced_group(after, open);
+            skips.push(body);
+            after = &after[next..];
+        }
+        let Some(open) = after.find('{') else { continue };
+        let (format, _) = balanced_group(after, open);
+        let level = match name.trim() {
+            "part" => 0,
+            "chapter" => 1,
+            "section" => 2,
+            "subsection" => 3,
+            "subsubsection" => 4,
+            "paragraph" => 5,
+            "subparagraph" => 6,
+            _ => continue,
+        };
+        let size_cmd = ["normalsize", "small", "footnotesize", "large", "Large", "LARGE", "huge", "Huge"]
+            .into_iter()
+            .find(|n| format.contains(&format!("\\{n}")))
+            .and_then(|n| lrs_tex::symbols::latex_size(n, cfg.base_size));
+        if let Some(size) = size_cmd {
+            cfg.heading_size[level] = Some(size);
+        }
+        cfg.heading_bold[level] = format.contains("\\bf") || format.contains("\\bfseries");
+        cfg.heading_ragged[level] = format.contains("\\raggedright");
+        let _ = skips;
+    }
 }
 
 /// Honour `\\@setfontsize\\normalsize\\@xpt\\@xipt` style overrides in

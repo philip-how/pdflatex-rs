@@ -635,6 +635,47 @@ pub fn declaration_style(name: &str) -> Option<(u8, bool, bool, bool, bool)> {
     })
 }
 
+/// Absolute point sizes from LaTeX's size10/size11/size12 class options.
+pub fn latex_size(name: &str, class_pt: f64) -> Option<f64> {
+    let class = if class_pt >= 11.5 {
+        12
+    } else if class_pt >= 10.5 {
+        11
+    } else {
+        10
+    };
+    Some(match (class, name) {
+        (_, "normalsize") => match class {
+            12 => 12.0,
+            11 => 10.95,
+            _ => 10.0,
+        },
+        (10, "tiny") => 5.0,
+        (10, "scriptsize") => 7.0,
+        (10, "footnotesize") => 8.0,
+        (10, "small") => 9.0,
+        (11, "tiny") => 6.0,
+        (11, "scriptsize") => 8.0,
+        (11, "footnotesize") => 9.0,
+        (11, "small") => 10.0,
+        (12, "tiny") => 6.0,
+        (12, "scriptsize") => 8.0,
+        (12, "footnotesize") => 10.0,
+        (12, "small") => 10.95,
+        (10, "large") | (11, "large") => 12.0,
+        (12, "large") => 14.4,
+        (10, "Large") | (11, "Large") => 14.4,
+        (12, "Large") => 17.28,
+        (10, "LARGE") | (11, "LARGE") => 17.28,
+        (12, "LARGE") => 20.74,
+        (10, "huge") | (11, "huge") => 20.74,
+        (12, "huge") => 24.88,
+        (10, "Huge") | (11, "Huge") => 24.88,
+        (12, "Huge") => 29.86,
+        _ => return None,
+    })
+}
+
 pub fn font_size_factor(name: &str) -> Option<f64> {
     Some(match name {
         "tiny" => 0.5,

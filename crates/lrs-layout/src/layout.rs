@@ -55,6 +55,17 @@ pub struct LayoutConfig {
     pub bibliography_size: Option<Pt>,
     pub author_leading: Option<Pt>,
     pub base_size: Pt,
+    /// \footnotesize size and leading for the class size.
+    pub footnote_size: Pt,
+    pub footnote_leading: Pt,
+    /// Per-level heading size overrides from class/style \@startsection.
+    pub heading_size: [Option<Pt>; 7],
+    pub heading_bold: [bool; 7],
+    pub heading_ragged: [bool; 7],
+    /// Caption font size, when the class/style overrides \@makecaption.
+    pub caption_size: Option<Pt>,
+    /// Horizontal inset applied to float captions (class-dependent).
+    pub caption_inset: Pt,
     pub par_indent: Pt,
     pub par_skip: Pt,
     pub baselineskip: Pt,
@@ -128,6 +139,13 @@ impl Default for LayoutConfig {
             bibliography_size: None,
             author_leading: None,
             base_size: 10.0,
+            footnote_size: 8.0,
+            footnote_leading: 9.5,
+            heading_size: [None; 7],
+            heading_bold: [true; 7],
+            heading_ragged: [false; 7],
+            caption_size: None,
+            caption_inset: 0.0,
             par_indent: 15.0,
             par_skip: 0.0,
             baselineskip: 12.0,
@@ -192,7 +210,7 @@ pub(crate) enum VNode {
     /// Full-width material (title, abstract, TOC) placed above the columns.
     Span(VBox),
     /// A page-width figure or table, deferred to the top of a later page.
-    WideFloat(VBox),
+    WideFloat(WideBox),
     /// A complete external PDF page, emitted as its own output page.
     FullPage {
         image: crate::image::ImageId,
@@ -214,7 +232,46 @@ struct ColumnSlice {
 pub(crate) struct FloatBox {
     vbox: VBox,
     placement: char,
+    /// 'f' for figures, 't' for tables; LaTeX keeps a separate queue per
+    /// float type, so a table may pass a figure that is still waiting.
+    kind: char,
+    /// Document order, shared by wide and narrow floats of a type.
+    order: usize,
     hash: u64,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct WideBox {
+    vbox: VBox,
+    kind: char,
+    order: usize,
+}
+
+#[derive(Clone, Debug)]
+enum FloatCand {
+    Wide(WideBox),
+    Narrow(FloatBox),
+}
+
+impl FloatCand {
+    fn kind(&self) -> char {
+        match self {
+            FloatCand::Wide(w) => w.kind,
+            FloatCand::Narrow(f) => f.kind,
+        }
+    }
+    fn order(&self) -> usize {
+        match self {
+            FloatCand::Wide(w) => w.order,
+            FloatCand::Narrow(f) => f.order,
+        }
+    }
+    fn height(&self) -> Pt {
+        match self {
+            FloatCand::Wide(w) => w.vbox.height + w.vbox.depth,
+            FloatCand::Narrow(f) => f.vbox.height + f.vbox.depth + 8.7,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -259,6 +316,7 @@ pub struct DocumentLayouter<'a, 'c> {
     page_map: HashMap<String, u32>,
     footnotes: Vec<FootnoteBox>,
     meta: Metadata,
+    float_seq: usize,
     context_hash: u64,
     hits_start: u64,
     misses_start: u64,
@@ -300,6 +358,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             page_map: HashMap::new(),
             footnotes: Vec::new(),
             meta: Metadata::default(),
+            float_seq: 0,
             context_hash,
             hits_start,
             misses_start,
@@ -555,7 +614,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     let (size, centered) = self.heading_style(h.level);
                     let mut style = TextStyle::default().with_size(size);
-                    style.bold = true;
+                    style.bold = self.cfg.heading_bold.get(h.level as usize).copied().unwrap_or(true);
                     let mut inlines = Vec::new();
                     if !h.number.is_empty() {
                         if h.level == 1 {
@@ -580,7 +639,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     inlines.extend(restyle_title(&h.title, style));
                     let mut cfg = self.par_cfg(width);
-                    cfg.align = if centered { Align::Center } else { Align::Left };
+                    cfg.align = if centered {
+                        Align::Center
+                    } else if self
+                        .cfg
+                        .heading_ragged
+                        .get(h.level as usize)
+                        .copied()
+                        .unwrap_or(false)
+                    {
+                        Align::Left
+                    } else {
+                        Align::Justify
+                    };
                     cfg.indent = 0.0;
                     let layout = Rc::new(self.par.layout(&inlines, &cfg));
                     let anchor = format!("__heading_{}", self.heading_index);
@@ -1049,7 +1120,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     b.content_hash = lrs_tex::hash(key);
                     out.push(VNode::Box(b));
                 }
-                Block::Bibliography(entries) => {
+                Block::Bibliography { entries, itemsep } => {
                     out.push(VNode::Glue {
                         height: 16.4356,
                         stretch: 2.0,
@@ -1106,7 +1177,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             .fold(0.0f64, f64::max);
                         widest + entry_size * 0.5
                     };
-                    for entry in entries {
+                    let itemsep = itemsep
+                        .as_ref()
+                        .map(|l| crate::paragraph::resolve_length(l, entry_size, width, self.cfg.text_width, self.cfg.text_height))
+                        .unwrap_or(4.279);
+                    let entry_count = entries.len();
+                    for (entry_index, entry) in entries.into_iter().enumerate() {
                         let mut label_hb = self.inline_hb(&entry.label, entry_size);
                         let body_x = hang;
                         let body_width = (width - body_x).max(24.0);
@@ -1152,11 +1228,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             );
                             out.extend(inner);
                         }
-                        out.push(VNode::Glue {
-                            height: 4.279,
-                            stretch: 1.0,
-                            shrink: 1.0,
-                        });
+                        if entry_index + 1 < entry_count {
+                            out.push(VNode::Glue {
+                                height: itemsep,
+                                stretch: 1.0,
+                                shrink: 1.0,
+                            });
+                        }
                     }
                 }
                 Block::Subfigure { blocks: inner, .. } => {
@@ -1203,6 +1281,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                 }
                 Block::Table(t) => {
+                    let float_order = self.float_seq;
+                    self.float_seq += 1;
                     let wide = t.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
                     let float_start = out.len();
@@ -1210,11 +1290,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let mut nodes: Vec<VNode> = out.drain(float_start..).collect();
                     nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
                     if wide {
-                        out.push(VNode::WideFloat(
-                            self.span_group(nodes, self.cfg.text_width),
-                        ));
+                        out.push(VNode::WideFloat(WideBox {
+                            vbox: self.span_group(nodes, self.cfg.text_width),
+                            kind: 't',
+                            order: float_order,
+                        }));
                     } else if let Some(pl) = float_placement(&t.placement) {
-                        out.push(VNode::Float(float_box(nodes, pl)));
+                        let mut fb = float_box(nodes, pl);
+                        fb.kind = 't';
+                        fb.order = float_order;
+                        out.push(VNode::Float(fb));
                     } else {
                         let mut group = float_box(nodes.clone(), 'h').vbox;
                         let total = group.height + group.depth;
@@ -1234,10 +1319,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                 }
                 Block::Figure(f) => {
+                    let float_order = self.float_seq;
+                    self.float_seq += 1;
                     if std::env::var("LRS_DEBUG_FIG").is_ok() {
                         eprintln!(
-                            "figure x={x} width={width} columns={}",
-                            self.cfg.column_count()
+                            "figure x={x} width={width} columns={} wide={} textw={}",
+                            self.cfg.column_count(),
+                            f.wide,
+                            self.cfg.text_width
                         );
                     }
                     let wide = f.wide && self.cfg.column_count() > 1;
@@ -1258,7 +1347,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 0.0,
                             shrink: 0.0,
                         });
-                        let style = TextStyle::default().with_size(self.cfg.base_size);
+                        let style = TextStyle::default()
+                            .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
                         let mut cap = Vec::new();
                         if !f.number.is_empty() {
                             cap.push(Inline::Text {
@@ -1267,19 +1357,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         }
                         cap.extend(f.caption.clone());
-                        let mut cfg = self.par_cfg(content_width - 30.0);
-                        cfg.align = Align::Center;
-                        cfg.indent = 0.0;
-                        let hb = self.par.layout(&cap, &cfg);
-                        self.push_paragraph(&mut nodes, Rc::new(hb), x + 15.0);
+                        self.push_caption(&mut nodes, &cap, content_width, x);
                     }
                     nodes.retain(|n| !matches!(n, VNode::Glue { height, .. } if *height < 0.0));
                     if wide {
-                        out.push(VNode::WideFloat(
-                            self.span_group(nodes, self.cfg.text_width),
-                        ));
+                        out.push(VNode::WideFloat(WideBox {
+                            vbox: self.span_group(nodes, self.cfg.text_width),
+                            kind: 'f',
+                            order: float_order,
+                        }));
                     } else if let Some(pl) = float_placement(&f.placement) {
-                        out.push(VNode::Float(float_box(nodes, pl)));
+                        let mut fb = float_box(nodes, pl);
+                        fb.kind = 'f';
+                        fb.order = float_order;
+                        out.push(VNode::Float(fb));
                     } else {
                         // Keep the artwork and its caption on one page.  If the
                         // combined block is taller than the text area, scale it
@@ -1593,7 +1684,42 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
     }
 
+    fn caption_par(&self, width: Pt) -> (TextStyle, ParagraphConfig) {
+        let size = self.cfg.caption_size.unwrap_or(self.cfg.base_size);
+        let inset = self.cfg.caption_inset;
+        let mut cfg = self.par_cfg((width - 2.0 * inset).max(1.0));
+        cfg.base_size = size;
+        cfg.baselineskip = crate::paragraph::latex_leading(size, self.cfg.base_size);
+        cfg.indent = 0.0;
+        cfg.align = Align::Justify;
+        (TextStyle::default().with_size(size), cfg)
+    }
+
+    fn push_caption(
+        &self,
+        out: &mut Vec<VNode>,
+        cap: &[Inline],
+        width: Pt,
+        x: Pt,
+    ) {
+        let (style, mut cfg) = self.caption_par(width);
+        let cap = restyle_size_inlines(cap, style.size_pt());
+        let hb = self.par.layout(&cap, &cfg);
+        let inset = self.cfg.caption_inset;
+        let xoff = if hb.lines.len() == 1 {
+            let w = hb.lines[0].width;
+            x + inset + ((cfg.width - w) / 2.0).max(0.0)
+        } else {
+            x + inset
+        };
+        let _ = &mut cfg;
+        self.push_paragraph(out, Rc::new(hb), xoff);
+    }
+
     fn heading_style(&self, level: u8) -> (Pt, bool) {
+        if let Some(size) = self.cfg.heading_size.get(level as usize).copied().flatten() {
+            return (size, level == 0 || level == 1);
+        }
         match level {
             0 => (self.cfg.base_size * 2.074, true),
             1 => (self.cfg.base_size * 1.728, true),
@@ -1847,7 +1973,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_table(&mut self, out: &mut Vec<VNode>, table: &TableBlock, width: Pt, x: Pt) {
         if !table.caption.is_empty() && table.caption_above {
-            let style = TextStyle::default().with_size(self.cfg.base_size);
+            let style = TextStyle::default()
+                .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
@@ -1856,11 +1983,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 });
             }
             cap.extend(table.caption.clone());
-            let mut cfg = self.par_cfg(width - 30.0);
-            cfg.align = Align::Center;
-            cfg.indent = 0.0;
-            let hb = self.par.layout(&cap, &cfg);
-            self.push_paragraph(out, Rc::new(hb), x + 15.0);
+            self.push_caption(out, &cap, width, x);
             out.push(VNode::Glue {
                 height: 6.0,
                 stretch: 1.0,
@@ -2118,7 +2241,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 stretch: 0.0,
                 shrink: 0.0,
             });
-            let style = TextStyle::default().with_size(self.cfg.base_size);
+            let style = TextStyle::default()
+                .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
@@ -2127,11 +2251,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 });
             }
             cap.extend(table.caption.clone());
-            let mut cfg = self.par_cfg(width - 30.0);
-            cfg.align = Align::Center;
-            cfg.indent = 0.0;
-            let hb = self.par.layout(&cap, &cfg);
-            self.push_paragraph(out, Rc::new(hb), x + 15.0);
+            self.push_caption(out, &cap, width, x);
         }
     }
 
@@ -2296,7 +2416,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_footnotes(&mut self, doc: &Document) {
         for (idx, note) in doc.footnotes.iter().enumerate() {
-            let note_size = self.cfg.base_size * 0.80;
+            let note_size = self.cfg.footnote_size;
             let mut body_inlines = Vec::new();
             for b in &note.blocks {
                 if let Block::Paragraph(p) = b {
@@ -2314,7 +2434,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             cfg.indent = 0.0;
             cfg.align = Align::Justify;
             cfg.base_size = note_size;
-            cfg.baselineskip = self.cfg.base_size * 0.80;
+            cfg.baselineskip = self.cfg.footnote_leading;
             let layout = self.par.layout(&body_inlines, &cfg);
             let height = layout
                 .lines
@@ -2404,31 +2524,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         &self,
         items: Vec<T>,
         budget: f64,
+        keep_first: bool,
+        kind: impl Fn(&T) -> char,
+        blocked: &mut [bool; 2],
         height: impl Fn(&T) -> f64,
-        mut scale: impl FnMut(&mut T, f64),
     ) -> (Vec<T>, Vec<T>) {
         let mut kept = Vec::new();
         let mut deferred = Vec::new();
         let mut used = 0.0;
-        let mut stopped = false;
-        for mut item in items {
-            if stopped {
+        for item in items {
+            let ki = if kind(&item) == 't' { 1 } else { 0 };
+            if blocked[ki] {
                 deferred.push(item);
                 continue;
             }
             let h = height(&item);
-            if used + h <= budget || kept.is_empty() {
-                let mut h = h;
-                if used + h > budget {
-                    let limit = (budget - used).max(24.0);
-                    let factor = (limit / h).clamp(0.05, 1.0);
-                    scale(&mut item, factor);
-                    h = height(&item);
-                }
+            // LaTeX never shrinks a float to make it fit: it defers it to the
+            // next column/page instead.  On a float page the first float is
+            // kept even when it slightly exceeds the budget, matching an
+            // overfull float page and keeping the output routine moving.
+            if used + h <= budget || (keep_first && kept.is_empty()) {
                 used += h;
                 kept.push(item);
             } else {
-                stopped = true;
+                blocked[ki] = true;
                 deferred.push(item);
             }
         }
@@ -2440,7 +2559,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut pos = 0usize;
         let mut page_no = 1u32;
         let mut pending: Vec<FloatBox> = Vec::new();
-        let mut pending_wide: Vec<VBox> = Vec::new();
+        let mut pending_wide: Vec<WideBox> = Vec::new();
         while pos < material.len() || !pending.is_empty() || !pending_wide.is_empty() {
             if let Some(VNode::SetColumns(columns)) = material.get(pos) {
                 self.cfg.columns = *columns;
@@ -2505,7 +2624,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             format!("float {:?} h={:.1}", f.placement, f.vbox.height)
                         }
                         VNode::Span(b) => format!("span h={:.1}", b.height),
-                        VNode::WideFloat(b) => format!("wide h={:.1}", b.height),
+                        VNode::WideFloat(b) => {
+                            format!("wide h={:.1}", b.vbox.height)
+                        }
                         VNode::PageBreak { .. } => "pagebreak".into(),
                         VNode::FullPage { .. } => "fullpage".into(),
                         VNode::SetColumns(_) => "cols".into(),
@@ -2527,8 +2648,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             let mut wide_candidates = std::mem::take(&mut pending_wide);
             while pos < material.len() {
-                if let VNode::WideFloat(vb) = &material[pos] {
-                    wide_candidates.push(vb.clone());
+                if let VNode::WideFloat(w) = &material[pos] {
+                    wide_candidates.push(w.clone());
+                    pos += 1;
+                } else {
+                    break;
+                }
+            }
+            let mut float_candidates = std::mem::take(&mut pending);
+            while pos < material.len() {
+                if let VNode::Float(f) = &material[pos] {
+                    float_candidates.push(f.clone());
                     pos += 1;
                 } else {
                     break;
@@ -2551,50 +2681,82 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 v
             };
             let span_only: f64 = spans.iter().map(|b| b.height + b.depth).sum();
-            let wide_budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
             if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
                 eprintln!(
-                    "page {page_no} wide candidates {} budget {wide_budget:.1} heights {:?}",
+                    "page {page_no} floats wide={} narrow={} span={span_only:.1} reserve={reserve:.1}",
                     wide_candidates.len(),
-                    wide_candidates
-                        .iter()
-                        .map(|b| (b.height + b.depth).round())
-                        .collect::<Vec<_>>()
+                    float_candidates.len()
                 );
             }
-            let (mut wide_top, mut deferred_wide) = self.pack_items(
-                wide_candidates,
-                wide_budget,
-                |b| b.height + b.depth,
-                |b, factor| scale_vbox(b, factor),
-            );
-            let span_height: f64 =
-                span_only + wide_top.iter().map(|b| b.height + b.depth).sum::<f64>();
-            let mut float_candidates = std::mem::take(&mut pending);
-            while pos < material.len() {
-                if let VNode::Float(f) = &material[pos] {
-                    float_candidates.push(f.clone());
-                    pos += 1;
+            // LaTeX keeps one queue per float type, ordered by document
+            // position.  Wide and narrow floats of the same type share the
+            // page area: a wide float can be followed by a narrow one below
+            // it, but once a narrow float occupies the columns no later wide
+            // float can be added to that page.
+            let mut merged: Vec<FloatCand> = Vec::new();
+            merged.extend(wide_candidates.into_iter().map(FloatCand::Wide));
+            merged.extend(float_candidates.into_iter().map(FloatCand::Narrow));
+            merged.sort_by_key(|c| c.order());
+            let budget = (self.cfg.text_height - span_only).max(48.0) - reserve;
+            let keep_first = false;
+            let mut blocked = [false, false];
+            let mut has_normal = [false, false];
+            let mut used = 0.0;
+            let mut kept: Vec<FloatCand> = Vec::new();
+            let mut deferred: Vec<FloatCand> = Vec::new();
+            for cand in merged {
+                let k = if cand.kind() == 't' { 1 } else { 0 };
+                if blocked[k]
+                    || (matches!(cand, FloatCand::Wide(_)) && has_normal[k])
+                {
+                    blocked[k] = true;
+                    deferred.push(cand);
+                    continue;
+                }
+                let h = cand.height();
+                // Never shrink a float: defer it to the next page instead.
+                if used + h <= budget || (keep_first && kept.is_empty()) {
+                    used += h;
+                    if matches!(cand, FloatCand::Narrow(_)) {
+                        has_normal[k] = true;
+                    }
+                    kept.push(cand);
                 } else {
-                    break;
+                    blocked[k] = true;
+                    deferred.push(cand);
                 }
             }
-            let float_budget = (self.cfg.text_height - span_height).max(48.0) - reserve;
-            let (mut page_floats, mut deferred_floats) = self.pack_items(
-                float_candidates,
-                float_budget,
-                |f| f.vbox.height + f.vbox.depth + 8.7,
-                |f, factor| {
-                    scale_vbox(&mut f.vbox, factor);
-                    f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
-                },
-            );
+            let mut wide_top: Vec<VBox> = Vec::new();
+            let mut page_floats: Vec<FloatBox> = Vec::new();
+            for cand in kept {
+                match cand {
+                    FloatCand::Wide(w) => wide_top.push(w.vbox),
+                    FloatCand::Narrow(f) => page_floats.push(f),
+                }
+            }
+            let mut deferred_wide: Vec<WideBox> = Vec::new();
+            let mut deferred_floats: Vec<FloatBox> = Vec::new();
+            for cand in deferred {
+                match cand {
+                    FloatCand::Wide(w) => deferred_wide.push(w),
+                    FloatCand::Narrow(f) => deferred_floats.push(f),
+                }
+            }
+            let span_height: f64 =
+                span_only + wide_top.iter().map(|b| b.height + b.depth).sum::<f64>();
             let float_height: f64 = page_floats
                 .iter()
                 .map(|f| f.vbox.height + f.vbox.depth + 8.7)
                 .sum();
+            let mut float_blocked = [false, false];
+            for f in &deferred_floats {
+                float_blocked[if f.kind == 't' { 1 } else { 0 }] = true;
+            }
+            for w in &deferred_wide {
+                float_blocked[if w.kind == 't' { 1 } else { 0 }] = true;
+            }
             let mut next_floats: Vec<FloatBox> = Vec::new();
-            let mut next_wide: Vec<VBox> = Vec::new();
+            let mut next_wide: Vec<WideBox> = Vec::new();
             let mut columns: Vec<ColumnSlice> = Vec::new();
             let mut page_break = false;
 
@@ -2632,7 +2794,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     for f in next_floats.drain(..) {
                         let fh = f.vbox.height + f.vbox.depth + 8.7;
                         let room = self.cfg.text_height - span_height;
-                        if f.placement != 'H' && initial_height + fh <= room * 0.7 {
+                        let ki = if f.kind == 't' { 1 } else { 0 };
+                        if f.placement != 'H'
+                            && !float_blocked[ki]
+                            && initial_height + fh <= room * 0.7
+                        {
                             column_floats.push(f);
                             initial_height += fh;
                         } else {
@@ -2655,6 +2821,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     .filter_map(|id| self.footnotes.get(*id))
                     .map(|f| f.height + f.depth + 2.0)
                     .sum();
+                let mut scanned_floats: Vec<(usize, FloatBox)> = Vec::new();
+                let mut scanned_wide: Vec<(usize, WideBox)> = Vec::new();
                 while i < material.len() {
                     match &material[i] {
                         VNode::Box(b) => {
@@ -2710,7 +2878,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             // column currently being built and puts top
                             // floats at its head (or bottom floats at its
                             // foot), even when declared mid-column.
+                            let ki = if f.kind == 't' { 1 } else { 0 };
                             if f.placement != 'H'
+                                && !float_blocked[ki]
                                 && height + fh + footer_height(footnote_height) <= room
                                 && float_room >= 0.0
                             {
@@ -2722,16 +2892,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 height += fh;
                                 min_end = i + 1;
                             } else {
-                                next_floats.push(f.clone());
+                                float_blocked[ki] = true;
+                                scanned_floats.push((i, f.clone()));
                             }
                             i += 1;
                         }
-                        VNode::WideFloat(vb) => {
-                            if col_idx == 0 && i == pos && height == initial_height {
-                                wide_top.push(vb.clone());
-                                height += vb.height + vb.depth;
+                        VNode::WideFloat(w) => {
+                            let ki = if w.kind == 't' { 1 } else { 0 };
+                            if col_idx == 0
+                                && i == pos
+                                && height == initial_height
+                                && !float_blocked[ki]
+                            {
+                                height += w.vbox.height + w.vbox.depth;
+                                wide_top.push(w.vbox.clone());
                             } else {
-                                next_wide.push(vb.clone());
+                                float_blocked[ki] = true;
+                                scanned_wide.push((i, w.clone()));
                             }
                             i += 1;
                         }
@@ -2768,6 +2945,20 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 } else {
                     end
                 };
+                // A float encountered beyond the chosen break stays in the
+                // material for the next page; only record the clones whose
+                // node will actually be consumed now, otherwise the same
+                // float would be emitted twice.
+                for (j, f) in scanned_floats {
+                    if j < next {
+                        next_floats.push(f);
+                    }
+                }
+                for (j, w) in scanned_wide {
+                    if j < next {
+                        next_wide.push(w);
+                    }
+                }
                 let mut note_ids: Vec<usize> = footnotes.into_iter().collect();
                 note_ids.sort_unstable();
                 if std::env::var("LRS_DEBUG_PAGES").is_ok() {
@@ -2796,7 +2987,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 }
                                 VNode::Span(b) => format!("span h={:.1}", b.height + b.depth),
                                 VNode::WideFloat(b) => {
-                                    format!("wide h={:.1}", b.height + b.depth)
+                                    format!("wide h={:.1}", b.vbox.height + b.vbox.depth)
                                 }
                                 VNode::FullPage { .. } => "full page".into(),
                                 VNode::SetColumns(n) => format!("columns {n}"),
@@ -2858,6 +3049,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
             if columns.is_empty() {
                 if page_floats.is_empty() && spans.is_empty() && wide_top.is_empty() {
+                    // Keep the deferred floats alive; the trailing float-page
+                    // loop must still be able to place them.
+                    deferred_floats.append(&mut next_floats);
+                    deferred_wide.append(&mut next_wide);
+                    pending = deferred_floats;
+                    pending_wide = deferred_wide;
                     if pos < material.len() {
                         pos += 1;
                         continue;
@@ -2896,23 +3093,52 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             pending_wide = deferred_wide;
         }
         while !pending.is_empty() || !pending_wide.is_empty() {
-            let wide_candidates = std::mem::take(&mut pending_wide);
-            let (wide, deferred_wide) = self.pack_items(
-                wide_candidates,
-                self.cfg.text_height,
-                |b| b.height + b.depth,
-                |b, factor| scale_vbox(b, factor),
-            );
-            let wide_height: f64 = wide.iter().map(|b| b.height + b.depth).sum();
-            let (floats, deferred_floats) = self.pack_items(
-                std::mem::take(&mut pending),
-                (self.cfg.text_height - wide_height).max(48.0),
-                |f| f.vbox.height + f.vbox.depth + 8.7,
-                |f, factor| {
-                    scale_vbox(&mut f.vbox, factor);
-                    f.hash = f.hash.rotate_left(7) ^ factor.to_bits();
-                },
-            );
+            let mut merged: Vec<FloatCand> = Vec::new();
+            merged.extend(std::mem::take(&mut pending_wide).into_iter().map(FloatCand::Wide));
+            merged.extend(std::mem::take(&mut pending).into_iter().map(FloatCand::Narrow));
+            merged.sort_by_key(|c| c.order());
+            let mut blocked = [false, false];
+            let mut has_normal = [false, false];
+            let mut used = 0.0;
+            let mut kept: Vec<FloatCand> = Vec::new();
+            let mut deferred: Vec<FloatCand> = Vec::new();
+            for cand in merged {
+                let k = if cand.kind() == 't' { 1 } else { 0 };
+                if blocked[k] || (matches!(cand, FloatCand::Wide(_)) && has_normal[k]) {
+                    blocked[k] = true;
+                    deferred.push(cand);
+                    continue;
+                }
+                let h = cand.height();
+                // A float page may be slightly overfull when its first float
+                // is taller than the text block; never scale the float down.
+                if used + h <= self.cfg.text_height || kept.is_empty() {
+                    used += h;
+                    if matches!(cand, FloatCand::Narrow(_)) {
+                        has_normal[k] = true;
+                    }
+                    kept.push(cand);
+                } else {
+                    blocked[k] = true;
+                    deferred.push(cand);
+                }
+            }
+            let mut wide: Vec<VBox> = Vec::new();
+            let mut floats: Vec<FloatBox> = Vec::new();
+            for cand in kept {
+                match cand {
+                    FloatCand::Wide(w) => wide.push(w.vbox),
+                    FloatCand::Narrow(f) => floats.push(f),
+                }
+            }
+            let mut deferred_wide: Vec<WideBox> = Vec::new();
+            let mut deferred_floats: Vec<FloatBox> = Vec::new();
+            for cand in deferred {
+                match cand {
+                    FloatCand::Wide(w) => deferred_wide.push(w),
+                    FloatCand::Narrow(f) => deferred_floats.push(f),
+                }
+            }
             pending = deferred_floats;
             pending_wide = deferred_wide;
             let mut columns: Vec<ColumnSlice> = Vec::new();
@@ -3526,12 +3752,20 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
             }
-            VNode::Span(b) | VNode::WideFloat(b) => {
+            VNode::Span(b) => {
                 5u8.hash(&mut h);
                 b.content_hash.hash(&mut h);
                 b.width.to_bits().hash(&mut h);
                 b.height.to_bits().hash(&mut h);
                 b.depth.to_bits().hash(&mut h);
+            }
+            VNode::WideFloat(w) => {
+                8u8.hash(&mut h);
+                w.vbox.content_hash.hash(&mut h);
+                w.vbox.width.to_bits().hash(&mut h);
+                w.vbox.height.to_bits().hash(&mut h);
+                w.vbox.depth.to_bits().hash(&mut h);
+                w.kind.hash(&mut h);
             }
             VNode::Float(f) => {
                 4u8.hash(&mut h);
@@ -3818,6 +4052,8 @@ fn float_box(nodes: Vec<VNode>, placement: char) -> FloatBox {
             content_hash: hash,
         },
         placement,
+        kind: 'f',
+        order: 0,
         hash,
     }
 }
@@ -4048,7 +4284,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::Title { .. } => "title",
         Block::TableOfContents => "toc",
         Block::Anchor(_) => "anchor",
-        Block::Bibliography(_) => "bibliography",
+        Block::Bibliography { .. } => "bibliography",
         Block::Rule { .. } => "rule",
         Block::VSpace(_) => "vspace",
         Block::PageBreak { .. } => "page break",
