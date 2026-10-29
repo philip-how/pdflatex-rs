@@ -61,6 +61,28 @@ impl<'a> Lexer<'a> {
                             break;
                         }
                     }
+                    // The removed newline still counts when the next line is
+                    // blank: `text\n% comment\n\n next` is a paragraph break.
+                    let mut blank_line = false;
+                    while let Some(ch) = self.peek() {
+                        match ch {
+                            ' ' | '\t' | '\r' => {
+                                self.bump();
+                            }
+                            '\n' => {
+                                self.bump();
+                                blank_line = true;
+                                break;
+                            }
+                            _ => break,
+                        }
+                    }
+                    if blank_line {
+                        self.pending_space = false;
+                        self.push_par();
+                    } else {
+                        self.pending_space = true;
+                    }
                 }
                 '\n' | ' ' | '\t' | '\r' => {
                     let mut newlines = 0;
