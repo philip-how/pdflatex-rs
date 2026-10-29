@@ -98,6 +98,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         cover_id: String::new(),
         cover_journal: String::new(),
         thanks_index: 0,
+        thanks_notes: Vec::new(),
         picture_unit: 1.0,
         float_caption: Vec::new(),
         float_content_seen: false,
@@ -132,6 +133,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
     p.meta.class = p.ex.class_name.clone();
     p.meta.class_options = p.ex.class_options.clone();
     blocks = merge_float_paragraphs(blocks);
+    blocks = merge_leadin_paragraphs(blocks);
     blocks = group_subfigures(blocks);
     assign_ids(&mut blocks);
     let doc = Document {
@@ -190,6 +192,7 @@ struct Parser {
     cover_id: String,
     cover_journal: String,
     thanks_index: usize,
+    thanks_notes: Vec<(Vec<Block>, usize)>,
     picture_unit: f64,
     float_caption: Vec<Inline>,
     float_content_seen: bool,
@@ -1422,19 +1425,36 @@ impl Parser {
                         self.ex.begin_scope();
                         let (blocks, _) = self.parse_blocks(Term::Group);
                         self.ex.end_scope();
-                        let (number, mark) = if name == "thanks" {
+                        if name == "thanks" {
+                            // Identical thanks texts share one symbol note
+                            // (the NIPS author block repeats the equal-
+                            // contribution note on every author).
+                            if let Some((_, idx)) =
+                                self.thanks_notes.iter().find(|(b, _)| *b == blocks)
+                            {
+                                out.push(Inline::Footnote(*idx));
+                                return true;
+                            }
                             let marks = ["\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}"];
                             let m = marks[self.thanks_index % marks.len()].to_string();
                             self.thanks_index += 1;
-                            (0, Some(m))
-                        } else {
-                            self.ex.step_counter("footnote");
-                            (self.ex.counter("footnote") as u32, None)
-                        };
+                            self.footnotes.push(Footnote {
+                                blocks: blocks.clone(),
+                                number: 0,
+                                mark: Some(m),
+                                line,
+                            });
+                            let idx = self.footnotes.len() - 1;
+                            self.thanks_notes.push((blocks, idx));
+                            out.push(Inline::Footnote(idx));
+                            return true;
+                        }
+                        self.ex.step_counter("footnote");
+                        let number = self.ex.counter("footnote") as u32;
                         self.footnotes.push(Footnote {
                             blocks,
                             number,
-                            mark,
+                            mark: None,
                             line,
                         });
                         out.push(Inline::Footnote(self.footnotes.len() - 1));
@@ -1456,6 +1476,20 @@ impl Parser {
                     .footnotes
                     .iter()
                     .position(|f| f.number == number)
+                    .or_else(|| {
+                        // In an author block, \footnotemark[1] refers to the
+                        // first title/author thanks note (which is unnumbered).
+                        if number >= 1 {
+                            self.footnotes
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, f)| f.number == 0 && f.mark.is_some())
+                                .nth(number as usize - 1)
+                                .map(|(i, _)| i)
+                        } else {
+                            None
+                        }
+                    })
                     .unwrap_or_else(|| {
                         self.footnotes.push(Footnote {
                             blocks: Vec::new(),
@@ -3697,6 +3731,63 @@ fn normalize_tex_text(s: &str) -> String {
 /// `{\sc L.~M. Adleman}`.  The block parser turns that group into its own
 /// paragraph; in TeX it is just the start of the entry's paragraph.  Join
 /// consecutive paragraphs so author-year bibliographies flow normally.
+fn is_number_lead(p: &Paragraph) -> bool {
+    if p.inlines.len() != 1 {
+        return false;
+    }
+    if let Inline::Text { text, .. } = &p.inlines[0] {
+        let t = text.trim();
+        !t.is_empty()
+            && t.chars()
+                .all(|c| c.is_ascii_digit() || c == '.' || c == '*')
+            && t.chars().any(|c| c.is_ascii_digit())
+    } else {
+        false
+    }
+}
+
+fn is_em_lead(p: &Paragraph) -> bool {
+    let Some(Inline::Text { text, style }) = p.inlines.first() else {
+        return false;
+    };
+    if !style.italic {
+        return false;
+    }
+    let t = text.trim().trim_end_matches('.');
+    !t.is_empty() && t.split_whitespace().count() <= 3
+}
+
+/// `\par {\bf 1.3} {\it Remark.} The functional ...` is one TeX paragraph.
+/// The block parser sees the style groups as separate paragraphs; join the
+/// numeric lead-in, the italic label and the following body again.
+fn merge_leadin_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
+    let mut out: Vec<Block> = Vec::new();
+    let mut i = 0usize;
+    while i < blocks.len() {
+        let is_lead = matches!(&blocks[i], Block::Paragraph(p) if is_number_lead(p));
+        if is_lead
+            && i + 2 < blocks.len()
+            && matches!(&blocks[i + 1], Block::Paragraph(p) if is_em_lead(p))
+        {
+            if let (Block::Paragraph(head0), Block::Paragraph(label), Block::Paragraph(body)) =
+                (&blocks[i], &blocks[i + 1], &blocks[i + 2])
+            {
+                let mut head = head0.clone();
+                head.inlines.push(Inline::Space(Length::Em(0.333)));
+                head.inlines.extend(label.inlines.iter().cloned());
+                head.inlines.push(Inline::Space(Length::Em(0.333)));
+                head.inlines.extend(body.inlines.iter().cloned());
+                out.push(Block::Paragraph(head));
+                i += 3;
+                continue;
+            }
+        }
+        out.push(blocks[i].clone());
+        i += 1;
+    }
+    out
+}
+
 fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {
     let mut out = Vec::new();
     let mut pending: Option<Paragraph> = None;

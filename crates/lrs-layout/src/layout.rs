@@ -1912,13 +1912,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 top += 14.7;
             }
         }
+        let mut notes = Vec::new();
+        collect_inline_footnotes(author, &mut notes);
         VBox {
             width,
             height,
             depth: (top - height).max(0.0),
             x: 0.0,
             items: BoxItems::Owned(items),
-            footnotes: Vec::new(),
+            footnotes: notes,
             content_hash: 0,
         }
     }
@@ -4244,6 +4246,26 @@ fn front_matter_len(blocks: &[Block]) -> usize {
         }
     }
     n
+}
+
+fn collect_inline_footnotes(inlines: &[Inline], out: &mut Vec<usize>) {
+    for inline in inlines {
+        match inline {
+            Inline::Footnote(idx) => {
+                if !out.contains(idx) {
+                    out.push(*idx);
+                }
+            }
+            Inline::Link { children, .. }
+            | Inline::HBox(children)
+            | Inline::Superscript(children)
+            | Inline::Subscript(children)
+            | Inline::Framed(children)
+            | Inline::ColorBox { children, .. }
+            | Inline::Rotated { children, .. } => collect_inline_footnotes(children, out),
+            _ => {}
+        }
+    }
 }
 
 fn float_placement(spec: &str) -> Option<char> {
