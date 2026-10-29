@@ -2391,8 +2391,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let cells: Vec<HB> = row
                 .cells
                 .iter()
-                .map(|expr| {
-                    layout_expr(
+                .enumerate()
+                .map(|(cell_index, expr)| {
+                    let mut hb = layout_expr(
                         self.fonts,
                         expr,
                         MathEnv {
@@ -2400,7 +2401,23 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             style: MathStyle::Display,
                             display: true,
                         },
-                    )
+                    );
+                    if aligned && cell_index > 0 {
+                        // amsmath's template starts the right-hand column
+                        // with an empty Ord, so an operator/relation/bin
+                        // there receives its ordinary leading math space.
+                        let mu = crate::mathlayout::leading_mu(expr);
+                        if mu != 0 {
+                            let quad = self.fonts.mathsy_param(self.cfg.base_size, 6);
+                            let quad_sp = (quad * 65536.0).round() as i64;
+                            let mu_sp = quad_sp / 18;
+                            let shift =
+                                (mu_sp * mu) as f64 / 65536.0;
+                            hb.shift(shift, 0.0);
+                            hb.width += shift;
+                        }
+                    }
+                    hb
                 })
                 .collect();
             let number = if let Some(tag) = &row.tag {
@@ -2426,8 +2443,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             return HB::new();
         }
         let gap = if aligned {
-            let quad_sp = (self.cfg.base_size * 65536.0).round() as i64;
-            (quad_sp / 18 * 5) as f64 / 65536.0
+            // amsmath's align puts the relation and the right-hand side in
+            // adjacent columns with \tabskip=\z@; the alignment point is the
+            // only separation.  eqnarray keeps its 10pt inter-column gap.
+            if eqnarray { 10.0 } else { 0.0 }
         } else {
             self.cfg.base_size
         };

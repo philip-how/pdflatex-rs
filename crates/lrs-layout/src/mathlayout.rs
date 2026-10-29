@@ -1193,7 +1193,6 @@ impl<'a> MathLayouter<'a> {
         out.height = hb.height;
         out.depth = hb.depth;
         out.width = width;
-        out.items.append(&mut hb.items);
         if let Some(sup) = sup {
             let style = self.sup_style();
             let mut s = self.layout_in(sup, style);
@@ -1211,6 +1210,10 @@ impl<'a> MathLayouter<'a> {
             out.height += big5;
             out.items.extend(cb.items);
         }
+        // pdfTeX emits a display operator's vlist top-down: upper limit,
+        // operator, lower limit.  Keeping that order also makes text
+        // extraction read the limits before the operator glyph.
+        out.items.append(&mut hb.items);
         if let Some(sub) = sub {
             let style = self.sub_style();
             let mut s = self.layout_in(sub, style);
@@ -2037,6 +2040,25 @@ fn class_of(node: &MathNode) -> AtomClass {
         MathNode::Boxed(_) => AtomClass::Ord,
         MathNode::ScaledDelim { .. } => AtomClass::Ord,
     }
+}
+
+/// The implicit `{}` that amsmath's align template puts at the start of each
+/// aligned column is an Ord atom; return the leading mu it contributes before
+/// the cell's first atom.
+pub fn leading_mu(expr: &[MathNode]) -> i64 {
+    for node in expr {
+        if matches!(node, MathNode::Space(_)) {
+            continue;
+        }
+        let class = class_of(node);
+        return match spacing(AtomClass::Ord, class) {
+            2 => 3,
+            3 => 4,
+            4 => 5,
+            _ => 0,
+        };
+    }
+    0
 }
 
 fn spacing(left: AtomClass, right: AtomClass) -> u8 {

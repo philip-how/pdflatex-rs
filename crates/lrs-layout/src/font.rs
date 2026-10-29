@@ -2585,6 +2585,11 @@ impl FontBook {
             return Vec::new();
         }
         let primary_ok = |ch: char| {
+            if ch == '\u{2026}' {
+                // LaTeX's \textellipsis is three period glyphs; the shape
+                // step expands it with the font's interword stretch.
+                return true;
+            }
             let Some(code) = self.char_code(ch) else {
                 return false;
             };
@@ -2758,6 +2763,8 @@ impl FontBook {
                 code: u8,
                 source: String,
             },
+            /// A kern with no glyph (LaTeX's `\textellipsis` spacing).
+            Kern { advance_sp: i64 },
             /// An OT1 `\accent` construction: two glyphs that occupy the
             /// width of the base character.  `overlay` is LaTeX's `\ooalign`
             /// form for accents below a tall base (base first, no rise).
@@ -2772,6 +2779,22 @@ impl FontBook {
 
         let mut atoms: Vec<Atom> = Vec::with_capacity(text.len());
         for ch in text.chars() {
+            if ch == '\u{2026}' {
+                // LaTeX's \textellipsis is three periods separated by
+                // \fontdimen3 (the interword stretch), with a trailing kern.
+                let kern = tfm.param_scaled(2, size_sp);
+                for i in 0..3 {
+                    atoms.push(Atom::Normal {
+                        code: b'.',
+                        source: ".".into(),
+                    });
+                    if i < 2 {
+                        atoms.push(Atom::Kern { advance_sp: kern });
+                    }
+                }
+                atoms.push(Atom::Kern { advance_sp: kern });
+                continue;
+            }
             if self.ot1 {
                 if let Some((acc_code, base, below)) = ot1_decompose(ch) {
                     if let Some(base_code) = t1_code(base) {
@@ -2854,7 +2877,7 @@ impl FontBook {
             }
         }
 
-        let mut glyphs = Vec::with_capacity(atoms.len());
+        let mut glyphs: Vec<ShapedGlyph> = Vec::with_capacity(atoms.len());
         let mut width = 0.0f64;
         let mut height = 0.0f64;
         let mut depth = 0.0f64;
@@ -2864,6 +2887,13 @@ impl FontBook {
                 _ => None,
             });
             match atom {
+                Atom::Kern { advance_sp } => {
+                    let advance = *advance_sp as f64 / 65536.0;
+                    if let Some(last) = glyphs.last_mut() {
+                        last.advance += advance;
+                    }
+                    width += advance;
+                }
                 Atom::Normal { code, source } => {
                     let ch = self.code_char(*code)?;
                     let gid = data.glyph_index(ch)?;
