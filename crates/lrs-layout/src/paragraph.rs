@@ -29,6 +29,9 @@ pub struct ParagraphConfig {
     pub bib_period_sf: bool,
     /// Footnote marker text by footnote index (title \thanks notes use symbols).
     pub footnote_marks: Arc<Vec<String>>,
+    /// Ragged-right paragraph (\raggedright/\flushleft): no hyphenation
+    /// unless a word cannot otherwise fit, matching TeX's \rightskip 1fil.
+    pub ragged_right: bool,
 }
 
 impl Default for ParagraphConfig {
@@ -48,6 +51,7 @@ impl Default for ParagraphConfig {
             frenchspacing: false,
             bib_period_sf: false,
             footnote_marks: Arc::new(Vec::new()),
+            ragged_right: false,
         }
     }
 }
@@ -1765,6 +1769,12 @@ impl<'a> ParagraphLayouter<'a> {
                     } else if forced {
                         if natural > target + 0.01 {
                             (0.0, 10000.0 * (natural - target) / target.max(1.0))
+                        } else {
+                            (0.0, 0.0)
+                        }
+                    } else if cfg.ragged_right {
+                        if natural > target + 0.01 {
+                            (-10.0, 10000.0)
                         } else {
                             (0.0, 0.0)
                         }

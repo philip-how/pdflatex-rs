@@ -548,6 +548,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     } else {
                         p.align
                     };
+                    cfg.ragged_right = cfg.align == Align::Left;
                     cfg.indent = if p.indent { self.cfg.par_indent } else { 0.0 };
                     if cfg.align == Align::Center {
                         cfg.indent = 0.0;
@@ -1909,6 +1910,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             emergency_stretch: self.cfg.emergency_stretch,
             bib_period_sf: false,
             footnote_marks: self.footnote_marks.clone(),
+            ragged_right: false,
         }
     }
 

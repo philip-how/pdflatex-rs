@@ -216,8 +216,11 @@ impl Engine {
             .iter()
             .any(|b| matches!(b, lrs_tex::Block::TableOfContents));
         let page_refs = has_page_refs(&doc);
+        let numeric_compress = natbib
+            || expanded_source.contains("sort&compress")
+            || expanded_source.contains("compress");
         let t = Instant::now();
-        resolve_references(&mut doc, None);
+        resolve_references(&mut doc, None, numeric_compress);
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
         let mut layout = {
@@ -256,7 +259,7 @@ impl Engine {
                 }
                 let mut pass_doc = doc.clone();
                 if page_refs {
-                    resolve_references(&mut pass_doc, Some(&layout));
+                    resolve_references(&mut pass_doc, Some(&layout), numeric_compress);
                 }
                 layout_cfg.toc = toc.clone();
                 layout_passes += 1;
@@ -428,7 +431,11 @@ fn split_bib_label(label: &str) -> (String, Option<String>) {
     (label.replace('~', " "), None)
 }
 
-fn resolve_references(doc: &mut Document, pages: Option<&LayoutResult>) {
+fn resolve_references(
+    doc: &mut Document,
+    pages: Option<&LayoutResult>,
+    numeric_compress: bool,
+) {
     let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
     for block in &doc.blocks {
         if let lrs_tex::Block::Bibliography { entries: list, .. } = block {
@@ -460,7 +467,7 @@ fn resolve_references(doc: &mut Document, pages: Option<&LayoutResult>) {
     let labels = doc.labels.clone();
     let page_map = pages.map(|p| p.anchors.clone()).unwrap_or_default();
     let mut f = |inlines: &mut Vec<Inline>| {
-        resolve_inline_vec(inlines, &labels, &cites, &page_map);
+        resolve_inline_vec(inlines, &labels, &cites, &page_map, numeric_compress);
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
 }
@@ -483,9 +490,62 @@ fn cite_parts<'a>(
         .collect()
 }
 
-fn format_citation(key: &str, kind: &RefKind, cites: &HashMap<String, CiteInfo>) -> String {
+/// natbib's sort&compress: a run of three or more consecutive numbers
+/// becomes an en-dash range.
+fn compact_numbers(nums: &[usize]) -> String {
+    let mut out = String::new();
+    let mut i = 0;
+    while i < nums.len() {
+        let start = nums[i];
+        let mut j = i;
+        while j + 1 < nums.len() && nums[j + 1] == nums[j] + 1 {
+            j += 1;
+        }
+        if !out.is_empty() {
+            out.push_str(", ");
+        }
+        if j - i >= 2 {
+            out.push_str(&format!("{start}\u{2013}{}", nums[j]));
+        } else {
+            for (k, n) in nums[i..=j].iter().enumerate() {
+                if k > 0 {
+                    out.push_str(", ");
+                }
+                out.push_str(&n.to_string());
+            }
+        }
+        i = j + 1;
+    }
+    out
+}
+
+fn format_citation(
+    key: &str,
+    kind: &RefKind,
+    cites: &HashMap<String, CiteInfo>,
+    numeric_compress: bool,
+) -> String {
     let parts = cite_parts(key, kind, cites);
     let author_year = parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+    if matches!(kind, RefKind::Cite | RefKind::CiteParen) && !author_year {
+        let mut nums: Vec<usize> = parts.iter().filter_map(|(_, _, n)| *n).collect();
+        if !nums.is_empty() {
+            nums.sort_unstable();
+            nums.dedup();
+            let body = if numeric_compress {
+                compact_numbers(&nums)
+            } else {
+                nums.iter()
+                    .map(|n| n.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            return match kind {
+                RefKind::CiteParen => format!("({body})"),
+                _ => format!("[{body}]"),
+            };
+        }
+    }
     if matches!(kind, RefKind::Cite) && author_year {
         // Plain LaTeX prints the bibitem label verbatim in brackets:
         // [Landauer 1995a, Landauer 1995b].
@@ -530,6 +590,7 @@ fn resolve_inline_vec(
     labels: &HashMap<String, lrs_tex::LabelInfo>,
     cites: &HashMap<String, CiteInfo>,
     pages: &HashMap<String, u32>,
+    numeric_compress: bool,
 ) {
     for inline in inlines.iter_mut() {
         match inline {
@@ -539,7 +600,7 @@ fn resolve_inline_vec(
                     | RefKind::CiteParen
                     | RefKind::CiteText
                     | RefKind::CiteAuthor
-                    | RefKind::CiteYear => format_citation(key, kind, cites),
+                    | RefKind::CiteYear => format_citation(key, kind, cites, numeric_compress),
                     RefKind::PageRef => {
                         let page = pages
                             .get(key)
@@ -570,7 +631,7 @@ fn resolve_inline_vec(
             | Inline::HBox(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children) => {
-                resolve_inline_vec(children, labels, cites, pages);
+                resolve_inline_vec(children, labels, cites, pages, numeric_compress);
             }
             Inline::Image { .. } => {}
             _ => {}
