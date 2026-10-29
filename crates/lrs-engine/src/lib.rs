@@ -120,8 +120,12 @@ impl Engine {
         apply_setlength(&mut layout_cfg, &expanded_source);
         if std::env::var("LRS_DEBUG_MEDIA").is_ok() {
             eprintln!(
-                "after setlength {}x{}",
-                layout_cfg.page_width, layout_cfg.page_height
+                "after setlength {}x{} text={} cols={} left={}",
+                layout_cfg.page_width,
+                layout_cfg.page_height,
+                layout_cfg.text_width,
+                layout_cfg.column_count(),
+                layout_cfg.margin_left
             );
         }
         apply_length_assignments(&mut layout_cfg, &expanded_source);

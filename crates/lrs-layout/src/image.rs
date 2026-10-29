@@ -220,8 +220,25 @@ impl ImageStore {
         let p = Path::new(path);
         let mut dirs = vec![self.base.clone()];
         dirs.extend(self.search.iter().cloned());
+        let is_eps = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("eps") || e.eq_ignore_ascii_case("ps"))
+            .unwrap_or(false);
         let candidates = if p.is_absolute() {
             vec![p.to_path_buf()]
+        } else if is_eps {
+            // The harness pre-converts EPS with epstopdf; pdfLaTeX's
+            // epstopdf package picks up the generated PDF.  Prefer those
+            // over the unreadable PostScript original.
+            let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let mut c = Vec::new();
+            for d in &dirs {
+                c.push(d.join(format!("{stem}-eps-converted-to.pdf")));
+                c.push(d.join(p.with_extension("pdf")));
+                c.push(d.join(p));
+            }
+            c
         } else if p.extension().is_some() {
             dirs.iter().map(|d| d.join(p)).collect()
         } else {

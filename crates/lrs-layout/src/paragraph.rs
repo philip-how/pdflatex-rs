@@ -10,6 +10,10 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct ParagraphConfig {
     pub width: Pt,
+    /// Full text block width (\textwidth), independent of the current column.
+    pub text_width: Pt,
+    /// Full text block height (\textheight).
+    pub text_height: Pt,
     pub indent: Pt,
     pub align: Align,
     pub base_size: Pt,
@@ -29,6 +33,8 @@ impl Default for ParagraphConfig {
     fn default() -> Self {
         Self {
             width: 345.0,
+            text_width: 345.0,
+            text_height: 550.0,
             indent: 15.0,
             align: Align::Justify,
             base_size: 10.0,
@@ -211,7 +217,7 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Space(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let width = resolve_length(len, cfg.base_size, cfg.width);
+                    let width = resolve_length(len, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
                     nodes.push(Node::Glue {
                         width,
                         stretch: 0.0,
@@ -225,14 +231,14 @@ impl<'a> ParagraphLayouter<'a> {
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::Glue {
-                        width: resolve_length(width, cfg.base_size, cfg.width),
-                        stretch: resolve_length(stretch, cfg.base_size, cfg.width),
-                        shrink: resolve_length(shrink, cfg.base_size, cfg.width),
+                        width: resolve_length(width, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
+                        stretch: resolve_length(stretch, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
+                        shrink: resolve_length(shrink, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
                     });
                 }
                 Inline::Kern(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let width = resolve_length(len, cfg.base_size, cfg.width);
+                    let width = resolve_length(len, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
                     nodes.push(Node::Box(HBox {
                         hb: HB::from_items(width, 0.0, 0.0, Vec::new()),
                         footnotes: Vec::new(),
@@ -272,7 +278,7 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::LineBreak { extra } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::ForcedBreak);
-                    let width = resolve_length(extra, cfg.base_size, cfg.width);
+                    let width = resolve_length(extra, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
                     if width > 0.0 {
                         nodes.push(Node::Glue {
                             width,
@@ -291,9 +297,9 @@ impl<'a> ParagraphLayouter<'a> {
                     depth,
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let w = resolve_length(width, cfg.base_size, cfg.width);
-                    let h = resolve_length(height, cfg.base_size, cfg.width);
-                    let d = resolve_length(depth, cfg.base_size, cfg.width);
+                    let w = resolve_length(width, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let h = resolve_length(height, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let d = resolve_length(depth, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
                     let hb = HB::from_items(
                         w,
                         h,
@@ -324,10 +330,10 @@ impl<'a> ParagraphLayouter<'a> {
                         let (nw, nh) = entry.data.natural_size_pt();
                         let mut w = width
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width));
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
                         let mut h = height
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width));
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
                         let sc = *scale as f64 / 1000.0;
                         match (w, h) {
                             (Some(w0), Some(h0)) => {
@@ -375,12 +381,12 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         let w = width
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height))
                             .unwrap_or(cfg.base_size * 12.0)
                             .max(1.0);
                         let h = height
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width))
+                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height))
                             .unwrap_or(w / 1.5)
                             .max(1.0);
                         let hb = self.image_placeholder(w, h, path, cfg.base_size);
@@ -995,8 +1001,8 @@ impl<'a> ParagraphLayouter<'a> {
         items: &[lrs_tex::PictureItem],
         size: Pt,
     ) -> HB {
-        let w = resolve_length(width, size, 345.0);
-        let h = resolve_length(height, size, 345.0);
+        let w = resolve_length(width, size, 345.0, 345.0, 550.0);
+        let h = resolve_length(height, size, 345.0, 345.0, 550.0);
         let mut hb = HB::new();
         hb.width = w;
         hb.height = h;
@@ -1399,14 +1405,14 @@ impl<'a> ParagraphLayouter<'a> {
                     hb = hb.hcat(m);
                 }
                 Inline::Space(len) => {
-                    let w = resolve_length(len, size, 345.0);
+                    let w = resolve_length(len, size, 345.0, 345.0, 550.0);
                     hb.width += w;
                 }
                 Inline::StretchSpace { width, .. } => {
-                    hb.width += resolve_length(width, size, 345.0);
+                    hb.width += resolve_length(width, size, 345.0, 345.0, 550.0);
                 }
                 Inline::Kern(len) => {
-                    hb.width += resolve_length(len, size, 345.0);
+                    hb.width += resolve_length(len, size, 345.0, 345.0, 550.0);
                 }
                 Inline::ItalicCorrection => {
                     if let Some((ch, style)) = last {
@@ -1479,11 +1485,11 @@ impl<'a> ParagraphLayouter<'a> {
                         let sc = *scale as f64 / 1000.0;
                         let w = width
                             .as_ref()
-                            .map(|l| resolve_length(l, size, 345.0))
+                            .map(|l| resolve_length(l, size, 345.0, 345.0, 550.0))
                             .unwrap_or(nw * sc);
                         let h = height
                             .as_ref()
-                            .map(|l| resolve_length(l, size, 345.0))
+                            .map(|l| resolve_length(l, size, 345.0, 345.0, 550.0))
                             .unwrap_or(if nw > 0.0 { w * nh / nw } else { nh });
                         let img = if matches!(
                             entry.data.as_ref(),
@@ -1508,12 +1514,12 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         let w = width
                             .as_ref()
-                            .map(|l| resolve_length(l, size, 345.0))
+                            .map(|l| resolve_length(l, size, 345.0, 345.0, 550.0))
                             .unwrap_or(size * 12.0)
                             .max(1.0);
                         let h = height
                             .as_ref()
-                            .map(|l| resolve_length(l, size, 345.0))
+                            .map(|l| resolve_length(l, size, 345.0, 345.0, 550.0))
                             .unwrap_or(w / 1.5)
                             .max(1.0);
                         let placeholder = self.image_placeholder(w, h, path, size);
@@ -1793,7 +1799,15 @@ impl<'a> ParagraphLayouter<'a> {
                 // \tolerance=10000 (long paragraphs whose first line is
                 // merely loose, not broken).
                 let greedy = greedy_breaks(nodes, cfg);
-                if greedy.len() > 1 {
+                // A greedy result is only useful when its overfull tail is a
+                // real line (as in LaTeX's picture/hyperlink lines).  If it
+                // dumps thousands of words into one "last line", the
+                // \tolerance=10000 pass finds TeX's actual breaks.
+                let tail_ok = greedy
+                    .last()
+                    .map(|(s, e)| pw[*e] - pw[*s] <= cfg.width * 2.0)
+                    .unwrap_or(false);
+                if greedy.len() > 1 && tail_ok {
                     greedy_result = Some(greedy);
                     used_greedy = true;
                     success = true;
@@ -2371,21 +2385,32 @@ fn latex_leading(size: Pt, _base: Pt) -> Pt {
     size * 1.2
 }
 
-fn resolve_length(len: &lrs_tex::Length, base: Pt, width: Pt) -> Pt {
+fn resolve_length(
+    len: &lrs_tex::Length,
+    base: Pt,
+    width: Pt,
+    text_width: Pt,
+    text_height: Pt,
+) -> Pt {
     match len {
         lrs_tex::Length::Pt(v) => *v,
         lrs_tex::Length::Em(v) => *v * base,
         lrs_tex::Length::Ex(v) => *v * base * 0.43,
         lrs_tex::Length::Named(name) => match &**name {
-            "textwidth" | "linewidth" | "columnwidth" | "hsize" => width,
+            // 	extwidth is the page text block even inside a column;
+            // \linewidth/\columnwidth/\hsize track the current measure.
+            "textwidth" => text_width,
+            "linewidth" | "columnwidth" | "hsize" => width,
+            "textheight" => text_height,
             "parindent" => 15.0,
             "baselineskip" => base * 1.2,
             _ => 0.0,
         },
         lrs_tex::Length::Factor(v, name) => {
             v * match &**name {
-                "textwidth" | "linewidth" | "columnwidth" => width,
-                "textheight" => width * 1.6,
+                "textwidth" => text_width,
+                "linewidth" | "columnwidth" => width,
+                "textheight" => text_height,
                 "parindent" => 15.0,
                 _ => 0.0,
             }

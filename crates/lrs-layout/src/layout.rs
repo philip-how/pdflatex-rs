@@ -484,7 +484,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cache.insert_paragraph(key, layout.clone());
                         layout
                     };
-                    if std::env::var("LRS_DEBUG_LINEBREAK").is_ok() && (width - 345.0).abs() < 0.01
+                    if (std::env::var("LRS_DEBUG_LINEBREAK").is_ok()
+                        && (width - 345.0).abs() < 0.01)
+                        || std::env::var("LRS_DEBUG_LINEBREAK_ALL").is_ok()
                     {
                         for (li, line) in layout.lines.iter().enumerate() {
                             eprintln!(
@@ -1540,6 +1542,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     fn par_cfg(&self, width: Pt) -> ParagraphConfig {
         ParagraphConfig {
             width,
+            text_width: self.cfg.text_width,
+            text_height: self.cfg.text_height,
             indent: self.cfg.par_indent,
             align: Align::Justify,
             base_size: self.cfg.base_size,
@@ -3084,7 +3088,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
-        let top_floats: Vec<&FloatBox> = floats.iter().filter(|f| f.placement == 't').collect();
+        // LaTeX's [h] floats fall back to the top of the current column when
+        // they cannot be placed exactly here; never drop them.
+        let top_floats: Vec<&FloatBox> = floats
+            .iter()
+            .filter(|f| matches!(f.placement, 't' | 'h'))
+            .collect();
         if !top_floats.is_empty() {
             // pdfTeX's top float reference point sits this far below the
             // column top once the title block has been measured in sp.
