@@ -3063,6 +3063,7 @@ impl Parser {
                             header_rows,
                             caption_above: false,
                             resize_width: None,
+                            font_size: (self.default_style.size_pt() * 100.0).round() as u16,
                         });
                     }
                     _ => {
@@ -3219,6 +3220,7 @@ impl Parser {
             header_rows,
             caption_above: false,
             resize_width: None,
+            font_size: (self.default_style.size_pt() * 100.0).round() as u16,
         })
     }
 

@@ -339,6 +339,9 @@ pub struct TableBlock {
     /// `\\resizebox{width}{!}{...}` target width, applied to the tabular
     /// material (not the caption).
     pub resize_width: Option<Length>,
+    /// Font size of the tabular material at `\begin{tabular}` (e.g. 9pt
+    /// after `\small`), used for the row strut.
+    pub font_size: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

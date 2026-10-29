@@ -157,6 +157,7 @@ impl Engine {
             && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
         self.fonts.set_ot1(!uses_t1);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
+        layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
         // paper top.  Recover \topmargin from the text block position.
         layout_cfg.page_topmargin = if (layout_cfg.margin_top - 72.27).abs() < 0.01 {
@@ -856,6 +857,21 @@ fn base_size(options: &[String]) -> f64 {
     }
 }
 
+fn scan_arraystretch(source: &str) -> f64 {
+    let mut value = 1.0;
+    let mut rest = source;
+    while let Some(pos) = rest.find("arraystretch") {
+        rest = &rest[pos + "arraystretch".len()..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        if let Ok(v) = body.trim().parse::<f64>() {
+            value = v;
+        }
+        rest = &rest[next..];
+    }
+    value
+}
+
 fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
     let size = base_size(options);
     // size12.clo: 548.5pt text height; size11.clo: 541.4pt; size10: 550pt.
@@ -936,6 +952,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_leading: None,
         paragraph_leading: None,
         paragraph_tolerance: 200.0,
+        array_stretch: 1.0,
+        size_overrides: Vec::new(),
         frenchspacing: false,
         emergency_stretch: 0.0,
         title_bold: false,
@@ -995,7 +1013,6 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             15.0
         },
         par_skip: 0.0,
-        size_overrides: Vec::new(),
         baselineskip: if size >= 11.9 {
             14.5
         } else if size >= 10.9 {

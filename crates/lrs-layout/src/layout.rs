@@ -50,6 +50,8 @@ pub struct LayoutConfig {
     pub abstract_leading: Option<Pt>,
     pub paragraph_leading: Option<Pt>,
     pub paragraph_tolerance: f64,
+    /// LaTeX's \arraystretch (tabular row height multiplier).
+    pub array_stretch: f64,
     /// Font-size declarations overridden by document styles.
     pub size_overrides: Vec<(String, f64)>,
     /// True when the document calls \frenchspacing.
@@ -158,6 +160,7 @@ impl Default for LayoutConfig {
             abstract_leading: None,
             paragraph_leading: None,
             paragraph_tolerance: 200.0,
+            array_stretch: 1.0,
             size_overrides: Vec::new(),
             frenchspacing: false,
             emergency_stretch: 0.0,
@@ -2514,9 +2517,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 natural, total_width, xs
             );
         }
-        let size_scale = self.cfg.base_size / 10.0;
-        let strut_h = 8.4 * size_scale;
-        let strut_d = 3.6 * size_scale;
+        // Row struts use the tabular's own font size when the class style
+        // stretches rows (BERT's 9pt/1.2 tables); otherwise keep the classic
+        // base-size strut.
+        let stretch = self.cfg.array_stretch.max(0.1);
+        let table_pt = (table.font_size as f64 / 100.0).max(1.0);
+        let size_scale = if stretch > 1.0 && table_pt < self.cfg.base_size - 0.01 {
+            table_pt / 10.0
+        } else {
+            self.cfg.base_size / 10.0
+        };
+        let strut_h = 8.4 * size_scale * stretch;
+        let strut_d = 3.6 * size_scale * stretch;
         // Lay out rows geometrically first: a horizontal rule above a row
         // occupies a band of the table height.
         let arrayrule = 26214.0 / 65536.0;
