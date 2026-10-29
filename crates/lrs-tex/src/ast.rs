@@ -230,6 +230,8 @@ pub struct Paragraph {
     pub inlines: Vec<Inline>,
     pub align: Align,
     pub indent: bool,
+    /// Left inset for every line (algorithmic indentation).
+    pub left: Length,
     pub line: u32,
 }
 

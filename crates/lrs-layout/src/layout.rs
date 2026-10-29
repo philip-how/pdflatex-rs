@@ -590,6 +590,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let heading_index_start = self.heading_index;
             match block {
                 Block::Paragraph(p) => {
+                    let left = crate::paragraph::resolve_length(
+                        &p.left,
+                        self.cfg.base_size,
+                        width,
+                        self.cfg.text_width,
+                        self.cfg.text_height,
+                    );
+                    let width = width - left;
+                    let x = x + left;
                     if std::env::var("LRS_DEBUG_PARA2").is_ok() {
                         let first_text = p
                             .inlines
@@ -1083,6 +1092,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 inlines: head.clone(),
                                 align: Align::Left,
                                 indent: false,
+                                left: Length::ZERO,
                                 line: t.line,
                             })];
                             prefix.extend(t.body.clone());

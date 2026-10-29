@@ -271,14 +271,12 @@ impl Parser {
         if inlines.is_empty() {
             return;
         }
-        if indent > 0.0 {
-            inlines.insert(0, Inline::Space(Length::Pt(indent)));
-        }
         blocks.push(Block::Paragraph(Paragraph {
             id: 0,
             inlines,
             align: Align::Left,
             indent: false,
+            left: Length::Pt(indent),
             line,
         }));
     }
@@ -737,6 +735,7 @@ impl Parser {
                     inlines,
                     align: Align::Center,
                     indent: false,
+                    left: Length::ZERO,
                     line,
                 }));
                 true
@@ -1134,6 +1133,7 @@ impl Parser {
                     inlines: vec![Inline::Math(expr)],
                     align: self.align,
                     indent: false,
+                    left: Length::ZERO,
                     line,
                 }));
             }
@@ -1153,6 +1153,7 @@ impl Parser {
                     }],
                     align: Align::Center,
                     indent: false,
+                    left: Length::ZERO,
                     line,
                 }));
             }
@@ -1263,6 +1264,7 @@ impl Parser {
             inlines,
             align,
             indent,
+            left: Length::ZERO,
             line,
         })
     }
@@ -3384,6 +3386,7 @@ impl Parser {
                             inlines: content,
                             align: Align::Justify,
                             indent: false,
+                            left: Length::ZERO,
                             line,
                         })],
                         span: span.max(1),
@@ -3405,6 +3408,7 @@ impl Parser {
                             inlines,
                             align: Align::Justify,
                             indent: false,
+                            left: Length::ZERO,
                             line,
                         })]
                     },
