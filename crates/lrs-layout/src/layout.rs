@@ -1812,8 +1812,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let style = TextStyle::default()
                             .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
                         let mut label_style = style;
-                        if label_base == "Algorithm" {
+                        let keep_styles = label_base == "Algorithm";
+                        if keep_styles {
                             label_style.bold = true;
+                            label_style = label_style.with_size(self.cfg.base_size);
                         }
                         let sep = if label_base == "Algorithm" {
                             " "
@@ -1842,6 +1844,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             content_width,
                             x,
                             anchor_key.as_deref().map(|k| (k, label.as_str())),
+                            keep_styles,
                         );
                         if f.caption_above {
                             caption_nodes.push(VNode::Glue {
@@ -2252,9 +2255,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         width: Pt,
         x: Pt,
         anchor: Option<(&str, &str)>,
+        keep_styles: bool,
     ) {
         let (style, mut cfg) = self.caption_par(width);
-        let cap = restyle_size_inlines(cap, style.size_pt());
+        let cap = if keep_styles {
+            cap.to_vec()
+        } else {
+            restyle_size_inlines(cap, style.size_pt())
+        };
         let mut hb = self.par.layout(&cap, &cfg);
         if let Some((key, label)) = anchor {
             let label_w = self.shape_text(label, style).width;
@@ -2658,6 +2666,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 width,
                 x,
                 anchor_key.as_deref().map(|k| (k, label.as_str())),
+                false,
             );
             out.push(VNode::Glue {
                 height: 6.0,
@@ -2959,6 +2968,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 width,
                 x,
                 anchor_key.as_deref().map(|k| (k, label.as_str())),
+                false,
             );
         }
     }
