@@ -3661,12 +3661,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 // Two-column pages have an independent top-float area per
                 // column.  Distribute the queued floats across the columns
                 // in document order, respecting LaTeX's topfraction.
-                let col_budget = (self.cfg.text_height * 0.7).max(48.0) + 2.0;
                 let mut used = [0.0f64, 0.0f64];
                 let mut blocked = [false, false];
-                if std::env::var("LRS_DEBUG_MERGE").is_ok() {
-                    eprintln!("  per-column packing budget {col_budget:.1}");
-                }
                 // Wide floats occupy the full-width top area; narrow ones are
                 // distributed across the two column float areas in document
                 // order.
@@ -3687,6 +3683,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         FloatCand::Narrow(f) => narrow.push(f),
                     }
                 }
+                let col_budget =
+                    ((self.cfg.text_height - wide_used) * 0.7).max(48.0) + 2.0;
                 for f in narrow {
                     let k = if f.kind == 't' { 1 } else { 0 };
                     if blocked[k] {
@@ -3694,12 +3692,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         continue;
                     }
                     let h = f.vbox.height + f.vbox.depth + 8.7;
-                    let first = if used[0] <= used[1] { 0 } else { 1 };
-                    let second = 1 - first;
-                    let pick = if used[first] + h <= col_budget {
-                        Some(first)
-                    } else if used[second] + h <= col_budget {
-                        Some(second)
+                    // TeX fills the current column's top area first and only
+                    // moves to the next column when the float no longer fits.
+                    let pick = if used[0] + h <= col_budget {
+                        Some(0)
+                    } else if used[1] + h <= col_budget {
+                        Some(1)
                     } else {
                         None
                     };
