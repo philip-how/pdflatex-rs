@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-29
-Engine commit: 9d19dc6
+Engine commit: 2c32b1d
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -132,6 +132,21 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
 - pdfTeX text-stream structure: per-page font resources, TJ string grouping,
   relative `Td` moves on the milli-bp raster, color-stack push/pop spans,
   rule/leader `q`/`cm` geometry, hyperref destinations and link dictionaries.
+
+## Font-family blocker
+
+The remaining visual differences on several papers are dominated by text
+font selection, not layout logic:
+
+- GAN: reference uses Nimbus Roman (Times), Loom always embeds Latin Modern.
+- Shor: reference uses Computer Modern (`CMR10` etc.), Loom uses Latin Modern.
+- Higgs: reference sans text uses Nimbus Sans, Loom uses Latin Modern Sans.
+
+Latin Modern is metric-compatible with CM but its outlines differ, and
+Times/Nimbus Sans have different widths, so line breaking and raster output
+cannot match without bundling those Type1 programs, AFMs and TFMs and
+selecting them from the loaded packages.  The smoke suite and most LaTeX2e
+papers use Latin Modern and are unaffected.
 
 ## Next work
 
