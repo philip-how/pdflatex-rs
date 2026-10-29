@@ -857,10 +857,11 @@ fn base_size(options: &[String]) -> f64 {
 
 fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
     let size = base_size(options);
+    // size12.clo: 548.5pt text height; size11.clo: 541.4pt; size10: 550pt.
     let (tw, th) = if size >= 12.0 {
-        (390.0, 550.0)
+        (390.0, 548.5)
     } else if size >= 10.9 {
-        (360.0, 550.0)
+        (360.0, 541.40024)
     } else {
         (345.0, 550.0)
     };
@@ -877,9 +878,9 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
 fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     let size = base_size(options);
     let (tw, th) = if size >= 12.0 {
-        (390.0, 550.0)
+        (390.0, 548.5)
     } else if size >= 10.9 {
-        (360.0, 550.0)
+        (360.0, 541.40024)
     } else {
         (345.0, 550.0)
     };
@@ -919,7 +920,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         text_height: th,
         columns: if twocolumn || elsarticle { 2 } else { 1 },
         column_gap: gap,
-        top_skip: 10.0,
+        // size10/11/12.clo set \topskip to 10/11/12pt respectively.
+        top_skip: size.max(10.0),
         footskip: 30.0,
         head_height: 12.0,
         head_sep: 25.0,

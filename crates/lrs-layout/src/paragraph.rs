@@ -132,8 +132,25 @@ impl<'a> ParagraphLayouter<'a> {
     }
 
     pub fn layout(&self, inlines: &[Inline], cfg: &ParagraphConfig) -> ParagraphLayout {
+        // TeX's \pretolerance pass is only reproduced for plain text/math
+        // paragraphs.  Box-heavy lines (colour boxes, links, rotated text)
+        // are laid out by the tolerance pass, where the box metrics have
+        // already been proven against the reference documents.
+        let plain = inlines.iter().all(|i| {
+            matches!(
+                i,
+                Inline::Text { .. }
+                    | Inline::Math(_)
+                    | Inline::Anchor(_)
+                    | Inline::Footnote(_)
+                    | Inline::Ref { .. }
+                    | Inline::Space(_)
+                    | Inline::Nbsp
+                    | Inline::ItalicCorrection
+            )
+        });
         let nodes = self.build_nodes(inlines, cfg);
-        let mut lines = self.break_lines(&nodes, cfg);
+        let mut lines = self.break_lines(&nodes, cfg, plain);
         self.stack_lines(&mut lines, cfg);
         self.append_link_boxes(&mut lines, cfg);
         let height = lines.first().map(|l| l.height).unwrap_or(0.0);
@@ -1631,7 +1648,7 @@ impl<'a> ParagraphLayouter<'a> {
     // Knuth-Plass line breaking
     // ------------------------------------------------------------------
 
-    fn break_lines(&self, nodes: &[Node], cfg: &ParagraphConfig) -> Vec<Line> {
+    fn break_lines(&self, nodes: &[Node], cfg: &ParagraphConfig, plain: bool) -> Vec<Line> {
         let mut result = Vec::new();
         let mut start = 0usize;
         // Forced breaks split the node list into independent chunks.
@@ -1642,7 +1659,7 @@ impl<'a> ParagraphLayouter<'a> {
             }
             if end > start {
                 let chunk = &nodes[start..end];
-                let mut lines = self.break_chunk(chunk, cfg, start == 0);
+                let mut lines = self.break_chunk(chunk, cfg, start == 0, plain);
                 result.append(&mut lines);
             }
             if end < nodes.len() {
@@ -1662,7 +1679,13 @@ impl<'a> ParagraphLayouter<'a> {
         result
     }
 
-    fn break_chunk(&self, nodes: &[Node], cfg: &ParagraphConfig, first_chunk: bool) -> Vec<Line> {
+    fn break_chunk(
+        &self,
+        nodes: &[Node],
+        cfg: &ParagraphConfig,
+        first_chunk: bool,
+        plain: bool,
+    ) -> Vec<Line> {
         if std::env::var("LRS_DEBUG_NODES").is_ok() && (cfg.width - 345.0).abs() < 1.0 {
             eprintln!("chunk first={first_chunk} n={}", nodes.len());
             for (i, nd) in nodes.iter().enumerate() {
@@ -1720,17 +1743,24 @@ impl<'a> ParagraphLayouter<'a> {
         // TeX retries with \tolerance=10000 when no feasible break sequence
         // exists at the requested tolerance, so overfull paragraphs still
         // produce sensible line breaks instead of one giant line.
+        // TeX first tries \pretolerance=100 without automatic hyphenation;
+        // only when that fails does it allow hyphenation at \tolerance.
+        let pretol = 100.0;
         let mut passes = [
-            (cfg.tolerance, 0.0),
-            (cfg.tolerance.max(10_000.0), cfg.emergency_stretch),
+            (pretol, 0.0, false),
+            (cfg.tolerance, 0.0, true),
+            (cfg.tolerance.max(10_000.0), cfg.emergency_stretch, true),
         ];
         if cfg.emergency_stretch <= 0.0 {
-            passes[1].1 = 0.0;
+            passes[2].1 = 0.0;
+        }
+        if pretol >= cfg.tolerance || !plain {
+            passes[0].0 = -1.0;
         }
         let mut success = false;
         let mut used_greedy = false;
         let mut greedy_result: Option<Vec<(usize, usize)>> = None;
-        for (tol, emergency) in passes.iter_mut() {
+        for (pass_index, (tol, emergency, allow_hyphen)) in passes.iter_mut().enumerate() {
             best_at_end = None;
             for bp in 0..=n {
                 if !is_legal_break(nodes, bp) {
@@ -1740,6 +1770,14 @@ impl<'a> ParagraphLayouter<'a> {
                 let mut candidates: Vec<Active> = Vec::new();
                 for (si, state) in states.iter().enumerate() {
                     if state.pos > bp {
+                        continue;
+                    }
+                    if !*allow_hyphen
+                        && matches!(
+                            nodes.get(bp),
+                            Some(Node::Penalty { flagged: true, .. })
+                        )
+                    {
                         continue;
                     }
                     if state.pos == bp && bp < n {
@@ -1812,9 +1850,7 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         (-10.0, 10000.0)
                     };
-                    if std::env::var("LRS_DEBUG_BREAKS").is_ok()
-                        && ((cfg.width - 345.0).abs() < 1.0 && natural > 280.0)
-                    {
+                    if std::env::var("LRS_DEBUG_BREAKS").is_ok() && natural > 280.0 {
                         eprintln!(
                             "W {cw:.2} bp {bp} star {} natural {:.2} stretch {:.2} shrink {:.2} target {target:.2} ratio {ratio:.2} bad {badness:.1} tol {tol}",
                             state.pos,
@@ -1888,7 +1924,7 @@ impl<'a> ParagraphLayouter<'a> {
                 success = true;
                 break;
             }
-            if *tol <= cfg.tolerance {
+            if pass_index > 0 {
                 // TeX's first fallback is the greedy break pass: it keeps a
                 // feasible line and ships the remainder overfull.  Only when
                 // even that cannot form a line do we retry the DP with
