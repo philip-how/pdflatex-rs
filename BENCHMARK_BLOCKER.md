@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-29
-Engine commit: 4e6a330 + working tree
+Engine commit: e0980e9
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -73,8 +73,8 @@ paragraphs without needless hyphenation; shared `\thanks` marks and
 `\footnotemark[n]`; CVPR's italic full-width abstract.
 
 Ricci is math-heavy: the remaining three pages come from paragraph line
-breaks around inline/display math (the section starts drift by one page per
-few sections), not from missing content.
+breaks and display-math spacing around inline/display math (the section
+starts drift by one page per few sections), not from missing content.
 
 Additional parity work since the first 45-page result:
 
@@ -135,12 +135,14 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
 
 ## Next work
 
-1. Hyperref named destinations: pdfLaTeX emits a `/Names /Dests` tree
-   (`Doc-Start`, `Hfootnote.N`, `cite.key`, `section.N`, `figure.N`,
-   `table.N`, `equation.N`, `page.N`, `appendix.A`).  Loom currently emits
-   none, which is the remaining `document_semantics` difference on ResNet.
-2. Ricci pagination: reproduce TeX's inline-math spacing and line breaks in
-   the 12pt article, which currently costs about one page per four sections.
+1. ResNet destination coordinates: the name tree and names match, but
+   headings/figures/tables/citations still land at slightly different
+   positions (and some tables on different pages) because the underlying
+   line/float layout is not yet identical.  Drive body-line and table-float
+   positions to pdfLaTeX's values.
+2. Ricci pagination: reproduce TeX's display-math spacing and line breaks in
+   the 12pt article; page 2 prose now matches the pretolerance-pass breaks,
+   but display blocks and the page 3/4 boundary still cost three pages.
 3. Attention font expansion: the reference uses microtype (glyphs at
    10.2/9.8/10.1/9.9pt); Loom still typesets at 10.0pt.  This is the main
    remaining pixel-level difference on that paper.
