@@ -1852,7 +1852,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 style: label_style,
                             });
                         }
-                        cap.extend(restyle_size_inlines(&f.caption, style.size_pt()));
+                        cap.extend(restyle_size_inlines(
+                            &trim_inline_edges(&f.caption),
+                            style.size_pt(),
+                        ));
                         let anchor_key = if f.number.is_empty() {
                             None
                         } else if f.caption_label == "Algorithm" {
@@ -2694,7 +2697,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     style: label_style,
                 });
             }
-            cap.extend(restyle_size_inlines(&table.caption, style.size_pt()));
+            cap.extend(restyle_size_inlines(
+                &trim_inline_edges(&table.caption),
+                style.size_pt(),
+            ));
             let anchor_key = if table.number.is_empty() {
                 None
             } else {
@@ -2755,6 +2761,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             });
                         }
                         let l = self.par.layout(&p.inlines, &cfg);
+                        if std::env::var("LRS_DEBUG_TABLE_TEXT").is_ok() {
+                            let text = p.inlines.iter().find_map(|i| match i {
+                                Inline::Text { text, .. } => Some(text.clone()),
+                                _ => None,
+                            }).unwrap_or_default();
+                            eprintln!("cell col={col} lines={} text={:?}", l.lines.len(), text.chars().take(50).collect::<String>());
+                        }
                         if std::env::var("LRS_DEBUG_TABLE").is_ok() {
                             eprintln!(
                                 "  cell widths {:?}",
@@ -2854,8 +2867,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut rd = strut_d;
             for layouts in row_layouts {
                 for l in layouts {
-                    rh = rh.max(l.height);
-                    rd = rd.max(l.depth);
+                    let h = l.lines.first().map(|line| line.height).unwrap_or(0.0);
+                    let d = l
+                        .lines
+                        .iter()
+                        .skip(1)
+                        .map(|line| line.baseline_advance)
+                        .sum::<f64>()
+                        + l.lines.last().map(|line| line.depth).unwrap_or(0.0);
+                    rh = rh.max(h);
+                    rd = rd.max(d);
                 }
             }
             let _ = ri;
@@ -3035,7 +3056,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     style: label_style,
                 });
             }
-            cap.extend(restyle_size_inlines(&table.caption, style.size_pt()));
+            cap.extend(restyle_size_inlines(
+                &trim_inline_edges(&table.caption),
+                style.size_pt(),
+            ));
             let anchor_key = if table.number.is_empty() {
                 None
             } else {
@@ -3711,6 +3735,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut scanned_wide: Vec<(usize, WideBox)> = Vec::new();
                 while i < material.len() {
                     match &material[i] {
+                        VNode::Glue { .. } if skipped.contains(&i) => {
+                            i += 1;
+                        }
                         VNode::Box(b) => {
                             let mut new_notes = footnotes.clone();
                             for id in &b.footnotes {
@@ -3773,6 +3800,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             } else {
                                 here_blocked[ki] = true;
                                 skipped.push(i);
+                                // Drop the in-text separation glue too; a
+                                // deferred float leaves no gap in the text.
+                                if i > pos
+                                    && let VNode::Glue { height: h, .. } = &material[i - 1]
+                                {
+                                    skipped.push(i - 1);
+                                    height = (height - *h).max(0.0);
+                                }
+                                if let Some(VNode::Glue { .. }) = material.get(i + 1) {
+                                    skipped.push(i + 1);
+                                }
                                 let mut nf = f.clone();
                                 nf.placement = 't';
                                 scanned_floats.push((i, nf));

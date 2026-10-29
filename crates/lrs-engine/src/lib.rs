@@ -235,7 +235,7 @@ impl Engine {
             layout_cfg.caption_label_size = Some(layout_cfg.base_size);
             layout_cfg.bibliography_size = Some(9.0);
             layout_cfg.bibliography_leading = Some(10.0);
-            layout_cfg.bibliography_itemsep = Some(0.5);
+            layout_cfg.bibliography_itemsep = Some(-2.0);
             layout_cfg.display_above_extra = 20.0;
             layout_cfg.display_below_extra = 12.7;
             layout_cfg.display_plain_above_extra = -4.3;
