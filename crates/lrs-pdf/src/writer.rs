@@ -230,9 +230,17 @@ pub fn write_pdf_cached(
         }
         fd.push_str(">>");
         let _ = font_dict;
+        // Only list the images actually painted on this page.  Listing the
+        // document's whole image inventory on every page multiplies the PDF
+        // object graph (and makes semantic PDF visitors traverse every
+        // imported figure from every page).
+        let mut page_images: BTreeSet<ImageId> = BTreeSet::new();
+        collect_page_images(&page.items, &mut page_images);
         let mut xobjects = String::from("<< ");
-        for (_, placement) in &image_resources {
-            xobjects.push_str(&format!("/{} {} 0 R ", placement.name, placement.obj));
+        for (id, placement) in &image_resources {
+            if page_images.contains(id) {
+                xobjects.push_str(&format!("/{} {} 0 R ", placement.name, placement.obj));
+            }
         }
         xobjects.push_str(">>");
         let annots = if annot_ids.is_empty() {
@@ -454,6 +462,24 @@ fn page_hash(page: &Page) -> u64 {
         }
     }
     h.finish()
+}
+
+fn collect_page_images(items: &[Item], out: &mut BTreeSet<ImageId>) {
+    for item in items {
+        match item {
+            Item::Image { image, .. } => {
+                out.insert(*image);
+            }
+            Item::Rotated { items, .. } => collect_page_images(items, out),
+            Item::GlyphRun { .. }
+            | Item::Rule { .. }
+            | Item::Line { .. }
+            | Item::Circle { .. }
+            | Item::LinkBox { .. }
+            | Item::Anchor { .. }
+            | Item::TextBreak { .. } => {}
+        }
+    }
 }
 
 fn collect_used(
