@@ -798,6 +798,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     prev_para_depth = None;
                     let after_display =
                         block_index > 0 && matches!(blocks[block_index - 1], Block::DisplayMath(_));
+                    let limit_display = d
+                        .rows
+                        .iter()
+                        .any(|r| r.cells.iter().any(|cell| cell.iter().any(math_has_limits)));
                     let (above, below) = if after_display {
                         (1.0, 6.0)
                     } else if self.cfg.base_size >= 11.5 {
@@ -808,7 +812,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         (7.0, 10.0)
                     };
                     out.push(VNode::Glue {
-                        height: above + self.cfg.display_above_extra,
+                        height: above
+                            + if limit_display {
+                                self.cfg.display_above_extra
+                            } else {
+                                0.0
+                            },
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -827,7 +836,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                     out.push(VNode::Penalty { value: 0 });
                     out.push(VNode::Glue {
-                        height: below + self.cfg.display_below_extra,
+                        height: below
+                            + if limit_display {
+                                self.cfg.display_below_extra
+                            } else {
+                                0.0
+                            },
                         stretch: 2.0,
                         shrink: 5.0,
                     });
@@ -4451,6 +4465,40 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             items.splice(bottom_float_start..bottom_float_start, fn_items);
         }
         items
+    }
+}
+
+fn math_has_limits(node: &lrs_tex::MathNode) -> bool {
+    use lrs_tex::MathNode::*;
+    match node {
+        Op { limits, .. } => !matches!(limits, lrs_tex::Limits::No),
+        Row(v) => v.iter().any(math_has_limits),
+        Class { body, .. }
+        | Boxed(body)
+        | Style { body, .. }
+        | Styled { body, .. }
+        | Phantom { body, .. }
+        | Not(body)
+        | Raise { body, .. }
+        | Delim { body, .. }
+        | Accent { body, .. } => math_has_limits(body),
+        Frac { num, den, .. } => math_has_limits(num) || math_has_limits(den),
+        Sqrt { index, body } => {
+            math_has_limits(body)
+                || index.as_deref().map(math_has_limits).unwrap_or(false)
+        }
+        Script { base, sup, sub, .. } => {
+            math_has_limits(base)
+                || sup.as_deref().map(math_has_limits).unwrap_or(false)
+                || sub.as_deref().map(math_has_limits).unwrap_or(false)
+        }
+        UnderOver { body, under, over, .. } => {
+            math_has_limits(body)
+                || under.as_deref().map(math_has_limits).unwrap_or(false)
+                || over.as_deref().map(math_has_limits).unwrap_or(false)
+        }
+        Matrix { rows, .. } => rows.iter().flatten().any(math_has_limits),
+        _ => false,
     }
 }
 

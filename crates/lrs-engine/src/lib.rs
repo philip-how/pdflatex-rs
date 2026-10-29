@@ -90,6 +90,28 @@ impl Engine {
             );
         }
         let mut layout_cfg = layout_config_for(&class.0, &class.1);
+        if class.0 == "elsarticle" {
+            // elsarticle's 3p/5p/1p options set geometry explicitly.
+            let jtype = if class.1.iter().any(|o| o == "5p") {
+                5
+            } else if class.1.iter().any(|o| o == "3p") {
+                3
+            } else if class.1.iter().any(|o| o == "1p") {
+                1
+            } else {
+                0
+            };
+            let (tw, th) = match jtype {
+                5 => (522.0, 682.0),
+                3 => (468.0, 634.0),
+                1 => (384.0, 562.0),
+                _ => (layout_cfg.text_width, layout_cfg.text_height),
+            };
+            layout_cfg.text_width = tw;
+            layout_cfg.text_height = th;
+            layout_cfg.margin_left = (layout_cfg.page_width - tw) / 2.0;
+            layout_cfg.margin_top = (layout_cfg.page_height - th) / 2.0 + 5.5;
+        }
         // LaTeX 2.09 (\documentstyle) defaults to A4; LaTeX2e defaults to
         // US Letter.  The corpus contains both.
         let has_paper_option = class
@@ -210,7 +232,8 @@ impl Engine {
             layout_cfg.caption_size = Some(9.0);
             layout_cfg.caption_leading = Some(10.0);
             layout_cfg.bibliography_size = Some(9.0);
-            // (display skips use the class defaults)
+            layout_cfg.display_above_extra = 20.0;
+            layout_cfg.display_below_extra = 12.7;
             layout_cfg.heading_before_extra += 4.0;
             layout_cfg.heading_after_extra = -1.8;
         }
