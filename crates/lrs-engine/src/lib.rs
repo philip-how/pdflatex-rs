@@ -861,9 +861,9 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         let odds = ((pw - 469.0) / 2.0 - 72.27).round();
         (469.0, (72.27 + odds).max(10.0), 10.0, th, 125.27)
     } else {
-        // size10/11/12.clo round \oddsidemargin to a whole point via
-        // \@settopoint, so the text block sits at x = 1in + round(...).
-        let odds = ((pw - tw) / 2.0 - 72.27).round();
+        // size10/11/12.clo put \oddsidemargin through \@settopoint, whose
+        // integer division truncates to a whole point.
+        let odds = ((pw - tw) / 2.0 - 72.27).floor();
         let ml = (72.27 + odds).max(10.0);
         (tw, ml, 18.0, th, 125.27)
     };

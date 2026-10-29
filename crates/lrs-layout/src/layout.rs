@@ -372,6 +372,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     ) -> Self {
         let par = ParagraphLayouter::new(fonts, hyph, images);
         let mut cfg = cfg;
+        // TeX's em is the current font's TFM quad, which is not always the
+        // nominal point size (e.g. LMRoman12's quad is 11.75pt).
+        if let Some(tfm) = fonts.tfm_for(crate::font::MetricsFamily::Regular, cfg.base_size) {
+            let size_sp = (cfg.base_size * 65536.0).round() as i64;
+            // TFM parameter 6 (quad) is at index 5: the parser's vector
+            // starts at TeX's \fontdimen1.
+            let quad = tfm.param_scaled(5, size_sp) as f64 / 65536.0;
+            if cfg.columns == 1 && (cfg.par_indent - 1.5 * cfg.base_size).abs() < 0.01 {
+                cfg.par_indent = 1.5 * quad;
+            } else if cfg.columns > 1 && (cfg.par_indent - cfg.base_size).abs() < 0.01 {
+                cfg.par_indent = quad;
+            }
+        }
         // TeX dimensions are truncated to scaled points when lengths are
         // scanned; do the same for page margins so glyph targets land on the
         // same sp grid as pdfTeX.

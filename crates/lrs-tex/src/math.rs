@@ -168,8 +168,9 @@ pub fn take_group(tokens: &[Token], start: usize) -> (Vec<Token>, usize) {
         let t = &tokens[i];
         if t.is_begin_group() {
             depth += 1;
-            i += 1;
             if depth == 1 {
+                // Skip the outer opening brace.
+                i += 1;
                 continue;
             }
         } else if t.is_end_group() {
