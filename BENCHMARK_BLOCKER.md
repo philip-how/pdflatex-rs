@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 1671e8d (plus the GAN float/bibliography work)
+Engine commit: 897e8ac (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -62,7 +62,7 @@ pdfLaTeX's page count exactly:
 | resnet | 15 | 15 |
 | adam | 15 | 15 |
 | gan | 9 | 9 |
-| ricci | 39 | 42 |
+| ricci | 39 | 40 |
 
 Structural fixes in this round: the elsarticle preprint cover, title and
 author sizes; per-column top-float lists for two-column papers; LaTeX 2.09
@@ -71,6 +71,21 @@ author-year/compressed numeric citations; bibliography `\itemsep`; float
 captions taking the class size and separator; `\flushleft` ragged-right
 paragraphs without needless hyphenation; shared `\thanks` marks and
 `\footnotemark[n]`; CVPR's italic full-width abstract.
+
+Text now uses pdfTeX's OT1 accent constructions (separate accent glyph plus
+base, LaTeX's cedilla overlay and the `\r{A}` composite), `\left`/`\right`
+delimiter targets are computed in scaled points (so cmex extension recipes
+are chosen like TeX), `\mid`/`\not`/`\setminus`/`\cdot` use the cmsy
+glyphs, text `\ldots` is three periods separated by fontdimen3, the
+`\LaTeX` logo uses the script-size raised A and lowered E, and displayed
+equation labels on `\nonumber` rows resolve to the next numbered row.
+
+Paragraph breaking now charges `\hyphenpenalty` and merges active nodes
+per fitness class with TeX's later-candidate tie-break, which removed most
+spurious hyphenation.  A blank line after comment-only lines again ends a
+paragraph, table cells are shifted from the table's first-row baseline,
+bibliography labels stay with their first line, and theorem headings join
+the first paragraph even when a leading `\label` creates an anchor block.
 
 The same round added real here-floats: `[h]`/`[ht]` floats are placed in
 the column when they fit, otherwise queued behind earlier floats of the same
@@ -87,12 +102,11 @@ reference page:
 | 7 | Figures 2, 3 | Figures 2, 3 |
 | 8 | Table 2 | Table 2 |
 
-GAN word-sequence parity by page is now 0.964, 0.995, 0.993, 0.957, 0.966,
-0.989, 0.975, 0.994, 0.993.  The v2 comparator reports 206 text
-differences, 938 glyph-style differences and no structural issues; the
-remaining differences are accents rendered as precomposed Unicode,
-extension-delimiter/operator emission order, a few hyphenation choices, and
-figure-image scaling/position.
+GAN word-sequence parity by page is now 0.987, 0.998, 0.996, 0.976, 0.982,
+0.996, 0.985, 1.000, 0.997.  The v2 comparator reports 96 text
+differences, 842 glyph-style differences and no structural issues; the
+remaining differences are a handful of hyphenation/line-break choices,
+display-math spacing, and figure-image scaling/position.
 
 Ricci is math-heavy: the remaining page comes from display-math spacing and
 paragraph line breaks (candidate body starts two pages later, bibliography
@@ -176,42 +190,28 @@ selection.
 
 ## Next work
 
-1. Accents: pdfLaTeX emits the TeX accent glyph and base character separately
-   (`D´epartement`), while Loom precomposes to Unicode (`Département`).
-   Implement `\accent`-style overlay runs with the OT1/T1 accent glyph codes;
-   this removes most of the remaining GAN text/style differences.
-2. Math extension/delimiter emission order: cmex brackets, sums and radicals
-   are emitted in a different content-stream order, so text extraction sees
-   `[log` instead of `[ log` and a sum before its row.  Reproduce pdfTeX's
-   glyph/rule order for extensible delimiters and operators.
-3. Remaining line-break differences under `\sloppy`: a few words are
-   hyphenated by Loom where TeX keeps them whole (`linear`, `training`,
-   `algorithm`, `approximate`).  Compare the demerits/emergency-stretch pass
-   against pdfTeX for these paragraphs.
-4. Ricci pagination: display-math spacing and paragraph line breaks still
-   cost one page (40 vs 39).
-5. ResNet destination coordinates and BERT's outline/semantics: the name
-   trees match, but headings/figures/tables/citations land at slightly
-   different positions because the underlying line/float layout is not yet
-   identical.
-6. Figure-image scaling: embedded matplotlib PDFs are placed/scaled slightly
-   differently inside their tabular cells (labels `a)`/`b)` at different y),
-   contributing many glyph-position and raster differences.
-3. Microtype expansion: attention's reference glyphs are horizontally
-   expanded per line (10.06/9.86pt).  The line-break demand is essentially
-   `target/natural` per line, but matching pdfTeX requires expanded font
-   variants with horizontal-only scaling.
-4. BERT/A attention text: missing spaces in some justified abstract lines
-   (words are emitted in separate text objects) and per-paragraph spacing
-   still account for the remaining ~1.5k text differences.
-3. Attention font expansion: the reference uses microtype (glyphs at
-   10.2/9.8/10.1/9.9pt); Loom still typesets at 10.0pt.  This is the main
-   remaining pixel-level difference on that paper.
-4. Papers glyph/raster parity: page counts and semantics now line up, but
-   per-glyph positions still drift where line breaking or float placement
-   differs by a line.  Measure each paper with the tolerant inspector and
-   drive the largest per-page deltas down.
-5. Make the papers suite evaluable: normalize the reference TikZ `/Group`
-   duplicate-key issue (or pin the pdfTeX/pgf pair used to build it).
-6. Keep the smoke suite at 5/5 while extending coverage to the generated
-   benchmark corpus and adding regression fixtures.
+1. Microtype: attention's reference PDF uses per-line horizontal font
+   expansion (text matrices around 0.98..1.02).  This is the dominant style
+   difference on that paper; implement expanded font instances or the
+   equivalent horizontal text scaling.
+2. Display spacing: amsmath align displays need an extra above-skip and row
+   strut compared with plain equations.  A minimal `align` is ~15pt too high
+   and its rows ~4pt too tight, which is what still shifts GAN page 5 and
+   later pages by one line.
+3. Page boundaries: several papers miss or gain exactly one line at a page
+   bottom (GAN page 4/5, page 6; BERT/ResNet sections).  Fixing display and
+   float separation heights by fractions of a point should recover these.
+4. Figure-image geometry: embedded matplotlib/TikZ PDFs are still scaled or
+   positioned by a fraction of a point inside tabular cells, and some figure
+   labels land one image row too low.
+5. Remaining hyphenation: a dozen words still break at different points in
+   GAN, mostly near sentence-ending spaces.  Audit space-factor and
+   `\emergencystretch` handling against TeX's second/emergency passes.
+6. Ricci pagination (40 vs 39): display-math spacing and paragraph line
+   breaks still cost one page; the body starts two pages late and the
+   bibliography two pages early.
+7. ResNet/BERT destination coordinates and outlines: the name trees match but
+   headings, floats and citations still land at slightly different positions
+   because the underlying line/float layout differs.
+8. Keep the smoke suite at 5/5 and extend it with regression fixtures for the
+   parser/spacing bugs fixed here.
