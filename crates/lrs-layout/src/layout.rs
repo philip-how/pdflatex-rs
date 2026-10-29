@@ -81,6 +81,7 @@ pub struct LayoutConfig {
     pub bibliography_size: Option<Pt>,
     pub bibliography_leading: Option<Pt>,
     pub bibliography_itemsep: Option<Pt>,
+    pub bibliography_before_extra: Pt,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -207,6 +208,7 @@ impl Default for LayoutConfig {
             bibliography_size: None,
             bibliography_leading: None,
             bibliography_itemsep: None,
+            bibliography_before_extra: 0.0,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -1524,6 +1526,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     itemsep,
                     ragged,
                 } => {
+                    if self.cfg.bibliography_before_extra != 0.0 {
+                        out.push(VNode::Glue {
+                            height: self.cfg.bibliography_before_extra,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
+                    }
                     out.push(VNode::Glue {
                         height: 16.4356,
                         stretch: 2.0,
@@ -2561,7 +2570,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let leftmargin = leftmargin_sp as f64 / 65536.0;
         let labelsep = self.cfg.base_size * 0.5;
         let mut first = true;
-        for item in &list.items {
+        let item_count = list.items.len();
+        for (item_index, item) in list.items.iter().enumerate() {
             if first {
                 out.push(VNode::Glue {
                     height: 2.2225,
@@ -2603,7 +2613,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             out.push(VNode::Box(lab));
             out.extend(inner);
             out.push(VNode::Glue {
-                height: 2.2225,
+                height: if self.cfg.author_tabular && item_index + 1 < item_count {
+                    -8.2
+                } else {
+                    2.2225
+                },
                 stretch: 1.0,
                 shrink: 1.0,
             });
