@@ -1904,6 +1904,19 @@ fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
         }
     };
     let body = &source[start..(start + 1200).min(source.len())];
+    // NIPS's abstract is a quote with \leftmargin 3pc; naacl uses a list
+    // with a 0.6cm margin.  Use the declared margin for the abstract inset.
+    if (body.contains("\\begin{quote}") || body.contains("\\leftmargin"))
+        && let Some(p) = source.find("\\setlength{\\leftmargin")
+    {
+        let after = &source[p + "\\setlength{\\leftmargin".len()..];
+        if let Some(open) = after.find('{') {
+            let (v, _) = balanced_group(&after[open..], 0);
+            if let Some(v) = parse_dim(&v) {
+                cfg.abstract_inset = Some(v);
+            }
+        }
+    }
     let Some(sp) = body.find("\\@setsize") else {
         return;
     };

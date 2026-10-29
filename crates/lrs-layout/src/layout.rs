@@ -910,12 +910,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             stretch: 1.0,
                             shrink: 1.0,
                         });
-                        let indent = width * 0.1;
+                        let indent = self.cfg.abstract_inset.unwrap_or(0.1 * width);
                         let inner_nodes = self.layout_blocks(
                             inner,
                             width - 2.0 * indent,
                             x + indent,
-                            Align::Left,
+                            Align::Justify,
                         );
                         out.extend(inner_nodes);
                         out.push(VNode::Glue {
