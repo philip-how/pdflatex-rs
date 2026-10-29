@@ -83,6 +83,10 @@ pub struct LayoutConfig {
     pub bibliography_itemsep: Option<Pt>,
     pub bibliography_before_extra: Pt,
     pub table_leading: Option<Pt>,
+    /// \tabcolsep from the document, either absolute or in em of the table
+    /// font size.
+    pub tabcolsep: Option<Pt>,
+    pub tabcolsep_em: Option<f64>,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -211,6 +215,8 @@ impl Default for LayoutConfig {
             bibliography_itemsep: None,
             bibliography_before_extra: 0.0,
             table_leading: None,
+            tabcolsep: None,
+            tabcolsep_em: None,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -2815,7 +2821,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             });
         }
         let ncols = table.columns.len().max(1);
-        let tabcolsep = 6.0;
+        let table_size = (table.font_size as f64 / 100.0).max(1.0);
+        let tabcolsep = if let Some(em) = self.cfg.tabcolsep_em {
+            em * table_size
+        } else {
+            self.cfg.tabcolsep.unwrap_or(6.0)
+        };
         let arrayrule = 26214.0 / 65536.0;
         // Natural width of every column: the widest single-line cell.
         let mut natural = vec![0.0f64; ncols];

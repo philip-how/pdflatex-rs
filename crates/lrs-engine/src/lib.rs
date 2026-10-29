@@ -1179,6 +1179,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         bibliography_itemsep: None,
         bibliography_before_extra: 0.0,
         table_leading: None,
+        tabcolsep: None,
+        tabcolsep_em: None,
         bibliography_no_label: false,
         bibliography_hang: None,
         bibliography_heading: None,
