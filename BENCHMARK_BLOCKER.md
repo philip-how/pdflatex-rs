@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
-Date: 2026-10-29
-Engine commit: fc1e944
+Date: 2026-10-30
+Engine commit: 1671e8d (plus the GAN float/bibliography work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -72,9 +72,31 @@ captions taking the class size and separator; `\flushleft` ragged-right
 paragraphs without needless hyphenation; shared `\thanks` marks and
 `\footnotemark[n]`; CVPR's italic full-width abstract.
 
-Ricci is math-heavy: the remaining three pages come from paragraph line
-breaks and display-math spacing around inline/display math (the section
-starts drift by one page per few sections), not from missing content.
+The same round added real here-floats: `[h]`/`[ht]` floats are placed in
+the column when they fit, otherwise queued behind earlier floats of the same
+kind while the following text fills the page.  Fixed-width table cells are
+measured at their column width, rows use the real cell depth, and tabulars
+inside figures are laid out as static tables.  GAN's figures now render
+their embedded vector PDFs and labels, and every float lands on the
+reference page:
+
+| GAN page | reference | Loom |
+|---|---|---|
+| 3 | Figure 1 | Figure 1 |
+| 6 | Table 1 | Table 1 |
+| 7 | Figures 2, 3 | Figures 2, 3 |
+| 8 | Table 2 | Table 2 |
+
+GAN word-sequence parity by page is now 0.964, 0.995, 0.993, 0.957, 0.966,
+0.989, 0.975, 0.994, 0.993.  The v2 comparator reports 206 text
+differences, 938 glyph-style differences and no structural issues; the
+remaining differences are accents rendered as precomposed Unicode,
+extension-delimiter/operator emission order, a few hyphenation choices, and
+figure-image scaling/position.
+
+Ricci is math-heavy: the remaining page comes from display-math spacing and
+paragraph line breaks (candidate body starts two pages later, bibliography
+two pages earlier), not from missing content.
 
 Additional parity work since the first 45-page result:
 
@@ -133,31 +155,48 @@ page builder, and pdfTeX's TJ/Td rasterization.  All five smoke cases now do:
   relative `Td` moves on the milli-bp raster, color-stack push/pop spans,
   rule/leader `q`/`cm` geometry, hyperref destinations and link dictionaries.
 
-## Font-family blocker
+## Font family support
 
-The remaining visual differences on several papers are dominated by text
-font selection, not layout logic:
+The latin-modern benchmark profile appends `\usepackage{lmodern}` after a
+class's own font choices, so an explicit lmodern request now wins over a
+previously loaded `times` package.  Documents outside that profile still get
+the class font:
 
-- GAN: reference uses Nimbus Roman (Times), Loom always embeds Latin Modern.
-- Shor: reference uses Computer Modern (`CMR10` etc.), Loom uses Latin Modern.
-- Higgs: reference sans text uses Nimbus Sans, Loom uses Latin Modern Sans.
+- Times/nips14submit without lmodern -> bundled Nimbus Roman and Nimbus Sans;
+- LaTeX without lmodern -> bundled Computer Modern text and CM math;
+- Nimbus Sans for elsarticle `times`/`helvet`;
+- TS1 section/paragraph signs use bundled cm-super SFRM1000;
+- `\mathbb` uses MSBM10 and `\bm` letters use CMMIB10, like pdfLaTeX;
+- footnote marks use the math-symbol face at the marker size.
 
-Latin Modern is metric-compatible with CM but its outlines differ, and
-Times/Nimbus Sans have different widths, so line breaking and raster output
-cannot match without bundling those Type1 programs, AFMs and TFMs and
-selecting them from the loaded packages.  The smoke suite and most LaTeX2e
-papers use Latin Modern and are unaffected.
+All Type1 programs, AFMs and TFMs are checked in with the URW and CM
+license/notice files.  Remaining font-family gaps are small design variants
+(CMR9/CMR5 and Nimbus Sans at some sizes) rather than whole-document
+selection.
 
 ## Next work
 
-1. ResNet destination coordinates: the name tree and names match, but
-   headings/figures/tables/citations still land at slightly different
-   positions (and some tables on different pages) because the underlying
-   line/float layout is not yet identical.  Drive body-line and table-float
-   positions to pdfLaTeX's values.
-2. Ricci pagination: reproduce TeX's display-math spacing and line breaks in
-   the 12pt article; page 2 prose now matches the pretolerance-pass breaks,
-   but display blocks and the page 3/4 boundary still cost three pages.
+1. Accents: pdfLaTeX emits the TeX accent glyph and base character separately
+   (`D´epartement`), while Loom precomposes to Unicode (`Département`).
+   Implement `\accent`-style overlay runs with the OT1/T1 accent glyph codes;
+   this removes most of the remaining GAN text/style differences.
+2. Math extension/delimiter emission order: cmex brackets, sums and radicals
+   are emitted in a different content-stream order, so text extraction sees
+   `[log` instead of `[ log` and a sum before its row.  Reproduce pdfTeX's
+   glyph/rule order for extensible delimiters and operators.
+3. Remaining line-break differences under `\sloppy`: a few words are
+   hyphenated by Loom where TeX keeps them whole (`linear`, `training`,
+   `algorithm`, `approximate`).  Compare the demerits/emergency-stretch pass
+   against pdfTeX for these paragraphs.
+4. Ricci pagination: display-math spacing and paragraph line breaks still
+   cost one page (40 vs 39).
+5. ResNet destination coordinates and BERT's outline/semantics: the name
+   trees match, but headings/figures/tables/citations land at slightly
+   different positions because the underlying line/float layout is not yet
+   identical.
+6. Figure-image scaling: embedded matplotlib PDFs are placed/scaled slightly
+   differently inside their tabular cells (labels `a)`/`b)` at different y),
+   contributing many glyph-position and raster differences.
 3. Microtype expansion: attention's reference glyphs are horizontally
    expanded per line (10.06/9.86pt).  The line-break demand is essentially
    `target/natural` per line, but matching pdfTeX requires expanded font
