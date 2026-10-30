@@ -846,6 +846,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 1.0,
                         shrink: 1.0,
                     });
+                    // \@afterheading forbids a page break between the
+                    // heading and the first paragraph line.
+                    out.push(VNode::Penalty { value: 10000 });
                 }
                 Block::DisplayMath(d) => {
                     prev_para_depth = None;
@@ -3979,7 +3982,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 break;
                             }
                             height += *h;
-                            last_break = Some((i, false));
+                            let nobreak_after =
+                                matches!(material.get(i + 1), Some(VNode::Penalty { value: 10000 }));
+                            if !nobreak_after {
+                                last_break = Some((i, false));
+                            }
                             i += 1;
                         }
                         VNode::Penalty { value } => {
