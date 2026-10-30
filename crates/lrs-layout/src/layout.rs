@@ -428,6 +428,9 @@ pub struct DocumentLayouter<'a, 'c> {
     meta: Metadata,
     footnote_marks: std::sync::Arc<Vec<String>>,
     float_seq: usize,
+    /// A heading was emitted and its first following text line must stay on
+    /// the same page, even across an intervening float.
+    heading_keep: bool,
     inside_figure: bool,
     context_hash: u64,
     hits_start: u64,
@@ -485,6 +488,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             meta: Metadata::default(),
             footnote_marks: std::sync::Arc::new(Vec::new()),
             float_seq: 0,
+            heading_keep: false,
             inside_figure: false,
             context_hash,
             hits_start,
@@ -726,6 +730,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             shrink: 0.0,
                         });
                     }
+                    if self.heading_keep && !self.inside_figure {
+                        // The paragraph may start after a float; TeX's
+                        // \@afterheading penalty sits immediately before
+                        // the first line, not before the float.
+                        out.push(VNode::Penalty { value: 10000 });
+                        self.heading_keep = false;
+                    }
                     self.push_paragraph(&mut out, layout.clone(), x);
                     prev_para_depth = layout.lines.last().map(|line| line.depth);
                     prev_line_width = layout.lines.last().map(|line| line.natural_width);
@@ -858,6 +869,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     // \@afterheading forbids a page break between the
                     // heading and the first paragraph line.
                     out.push(VNode::Penalty { value: 10000 });
+                    self.heading_keep = true;
                 }
                 Block::DisplayMath(d) => {
                     prev_para_depth = None;
@@ -4003,8 +4015,18 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 // TeX breaks at this glue even when the glue
                                 // itself would overflow: the breakpoint's
                                 // height excludes the glue, so all boxes
-                                // before it belong on the page.
-                                if height <= self.cfg.text_height - span_height + 0.01 {
+                                // before it belong on the page.  A trailing
+                                // penalty 10000 (\@afterheading) forbids the
+                                // break, though: the heading must move to the
+                                // next page with its text instead of being
+                                // stranded at the bottom.
+                                let nobreak_after = matches!(
+                                    material.get(i + 1),
+                                    Some(VNode::Penalty { value: 10000 })
+                                );
+                                if !nobreak_after
+                                    && height <= self.cfg.text_height - span_height + 0.01
+                                {
                                     last_break = Some((i, false));
                                 }
                                 break;
