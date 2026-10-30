@@ -344,8 +344,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
    Line-break parity (microtype expansion) is the gating item.
 11. `\vspace` after a paragraph: TeX adds the normal interline
    baselineskip glue in addition to the requested space.  Loom emits only
-   the vspace, so Shor's AMS-classification line sits ~5.1pt high.  Preserve
-   and consume `prev_para_depth` across the VSpace block instead of dropping
-   it.
+   the vspace, so Shor's AMS-classification line sits ~5.1pt high.
+   Preserving `prev_para_depth` across a cached VSpace fixed that line but
+   shifted ResNet/BERT page flow because the material cache key does not
+   carry the preceding line's depth.  The interline glue must be baked into
+   the VSpace node itself (or the cache key extended with the prior depth),
+   not inferred at the next paragraph.
 12. Keep the smoke suite at 5/5 and extend it with regression fixtures for
    the parser/spacing bugs fixed here.
