@@ -201,6 +201,8 @@ impl Engine {
             // naacl's two-column pages put the footnote area at the very
             // bottom of the text block, just above the folio.
             layout_cfg.footnote_bottom = -4.2;
+            // The abstract is a list with 0.6cm left/right margins.
+            layout_cfg.abstract_inset = Some(0.6 * 72.27 / 2.54);
         }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");

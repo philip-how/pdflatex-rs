@@ -1021,9 +1021,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let right_margin = indent;
                         let saved = self.cfg.par_indent;
                         let saved_lead = self.cfg.paragraph_leading;
-                        if self.cfg.abstract_inset.is_none() {
-                            self.cfg.par_indent = 0.0;
-                        }
+                        // The abstract list's \item[] starts with no
+                        // first-line indentation, whether or not the class
+                        // declares explicit margins.
+                        self.cfg.par_indent = 0.0;
                         if self.cfg.abstract_leading.is_some() {
                             self.cfg.paragraph_leading = self.cfg.abstract_leading;
                         }
