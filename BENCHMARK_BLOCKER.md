@@ -310,5 +310,15 @@ line breaks match the reference, and cut BERT text differences by ~150.
    because the underlying line/float layout differs.
 7. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
    the display box height/depth rather than the fixed 12pt skips.
-8. Keep the smoke suite at 5/5 and extend it with regression fixtures for the
-   parser/spacing bugs fixed here.
+8. GAN Figures 2/3: a `[h]` float that follows a mid-column table float is
+   positioned at the end of the page (its images fall below the page box and
+   its caption disappears) because `place_column`'s cursor and the page
+   builder's `height` disagree once a `Float` node is pulled to the column
+   top.  Unify the float/height accounting so the here-float is either
+   placed in-flow or deferred cleanly.
+9. Attention page flow: page 2 is now flushbottom-correct, but candidate
+   line breaks need one fewer line than the reference around section 3, so
+   the 17th page appears when floats force the section heading to page 3.
+   Line-break parity (microtype expansion) is the gating item.
+10. Keep the smoke suite at 5/5 and extend it with regression fixtures for
+   the parser/spacing bugs fixed here.
