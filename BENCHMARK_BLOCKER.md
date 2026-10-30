@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 2b36d3b (plus the current layout/math work)
+Engine commit: a0a8eef (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -50,8 +50,8 @@ spans, paint order, paths, links, outline, and document semantics.
 Without the narrow provenance normalization the only remaining difference is
 pdfTeX's own `/PTEX.Fullbanner` Info entry, which Loom does not claim.
 
-Papers: all eight corpus PDFs now build, and seven of the eight match
-pdfLaTeX's page count exactly:
+Papers: all eight corpus PDFs now build, and every one matches pdfLaTeX's
+page count exactly:
 
 | Paper | pdfLaTeX pages | Loom pages |
 |---|---:|---:|
@@ -62,7 +62,7 @@ pdfLaTeX's page count exactly:
 | resnet | 15 | 15 |
 | adam | 15 | 15 |
 | gan | 9 | 9 |
-| ricci | 39 | 40 |
+| ricci | 39 | 39 |
 
 Structural fixes in this round: the elsarticle preprint cover, title and
 author sizes; per-column top-float lists for two-column papers; LaTeX 2.09
@@ -108,9 +108,9 @@ differences, 842 glyph-style differences and no structural issues; the
 remaining differences are a handful of hyphenation/line-break choices,
 display-math spacing, and figure-image scaling/position.
 
-Ricci is math-heavy: the remaining page comes from display-math spacing and
-paragraph line breaks (candidate body starts two pages later, bibliography
-two pages earlier), not from missing content.
+Ricci now matches the reference's 39 pages.  Its remaining differences are
+display-math baseline offsets (a few points on page 5 and later pages), not
+missing or extra content.
 
 Additional parity work since the first 45-page result:
 
@@ -206,14 +206,56 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 85 | 841 | 26,270 | hyphenation/line breaks, figure images, display spacing |
-| attention | 354 | 22,082 | 6,748 | microtype per-line font expansion |
-| resnet | 893 | 2,644 | 34,627 | two-column float/table flow, line breaks |
-| bert | 1,299 | 10,065 | 33,943 | wide-float page placement, table text order |
+| gan | 84 | 843 | 25,342 | hyphenation/line breaks, figure images, display spacing |
+| attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
+| resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
+| bert | 898 | 4,417 | 55,149 | page-boundary line breaks, bibliography flow |
+| ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
-line at a page boundary, not by individual glyph metrics.
+line at a page boundary, not by individual glyph metrics.  BERT's and
+Ricci's position counts rose when their page flows became correct: the
+previous compressed/incorrect pagination happened to align glyph origins on
+some pages.
+
+## Pagination and bibliography fixes
+
+- Two-column float queues: a float deferred from column 0 can be placed at
+  the top of column 1 when it fits, and floats keep document order.  BERT's
+  Tables 4-7 now land on pages 8/9/9/10 like the reference.
+- A float followed by a blank line stays between the two paragraphs instead
+  of being pulled ahead of the preceding text, which also restores TeX's
+  page-height check for float placement.
+- natbib author-year bibliographies print no entry label; the optional
+  `\bibitem[author(year)]` argument is citation data only.  Continuation
+  lines hang by one normal-size em.
+- LaTeX 2.09 classes that reset the bibliography through `\@normalsize`
+  (naaclhlt2019) use that size (10pt on 11pt leading) instead of the body
+  size; the list's entry separation is applied.
+- Bibliography headings take the class's `\section` size (12pt for
+  naacl/cvpr) rather than a generic 14.4pt.
+
+BERT's bibliography is now 10pt/11pt like the reference and its text
+differences fell from 1,299 to 898.
+
+## Display and paragraph fixes
+
+- Text after display math continues the interrupted paragraph without a
+  first-line indent; a blank line after the display starts an indented
+  paragraph.  A blank line after a heading still does not indent.
+- One-line displays whose first line starts to the right of the preceding
+  text line use `\abovedisplayshortskip`/`\belowdisplayshortskip`
+  (0pt/6.5pt at 12pt) instead of the normal display skips.
+- At 12pt the paragraph baselineskip glue is no longer added on top of the
+  display skip, matching size12.clo.  Smaller sizes keep the smoke-pinned
+  calibration.
+- Explicit hyphens are breakpoints even when the word changes style before
+  trailing punctuation (`{\em fine-tuning}.`), so such words are no longer
+  unbreakable.
+
+These changes fixed Ricci's extra page (40 -> 39) and cut its text
+differences from 2,716 to 854, and fixed several BERT/GAN lines.
 
 ## Dimension-parsing fixes
 
@@ -248,11 +290,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
 5. Remaining hyphenation: a dozen words still break at different points in
    GAN, mostly near sentence-ending spaces.  Audit space-factor and
    `\emergencystretch` handling against TeX's second/emergency passes.
-6. Ricci pagination (40 vs 39): display-math spacing and paragraph line
-   breaks still cost one page; the body starts two pages late and the
-   bibliography two pages early.
-7. ResNet/BERT destination coordinates and outlines: the name trees match but
+6. ResNet/BERT destination coordinates and outlines: the name trees match but
    headings, floats and citations still land at slightly different positions
    because the underlying line/float layout differs.
+7. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
+   the display box height/depth rather than the fixed 12pt skips.
 8. Keep the smoke suite at 5/5 and extend it with regression fixtures for the
    parser/spacing bugs fixed here.
