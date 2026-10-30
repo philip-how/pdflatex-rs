@@ -311,10 +311,10 @@ some pages.
   are size11.clo's topsep 9pt plus 3, partopsep 1pt plus .5, and
   itemsep/parsep 4.5pt plus 2 each, while Loom uses 2.2225pt for both
   gaps.  The 7.78pt natural difference explains the 8.1pt observed gap.
-  Using the size defaults moves BERT's text diffs 780 -> 699 but shifts
-  page flow and raises the exact-origin count; the aggregate regresses
-  35,943 -> 37,287, so it is reverted.  Revisit together with the
-  column-fill model rather than alone.
+  The earlier implementation measurement (text 780 -> 699, aggregate
+  35,943 -> 37,287) used the corrupted BERT fixture and is invalid;
+  re-test the size defaults against the canonical figure before
+  changing list spacing.
 - GAN's title-page cascade: `author_tabular`'s title lead/author lead/
   title-tail adjustments run before the generic plain-article defaults,
   and the fields are still `None`, so `if let Some` silently skips them.
@@ -486,10 +486,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
 
 ## Next work
 
-1. Microtype: attention's reference PDF uses per-line horizontal font
-   expansion (text matrices around 0.98..1.02).  This is the dominant style
-   difference on that paper; implement expanded font instances or the
-   equivalent horizontal text scaling.
+1. Microtype: per-line horizontal font expansion is implemented on the
+   pushed branch `microtype-expansion-render` but only pays off once the
+   page/column flow and the per-line expansion factors match pdfTeX
+   exactly; the reference uses text matrices in 0.98..1.02.
 2. Display spacing: amsmath align displays need an extra above-skip and row
    strut compared with plain equations.  A minimal `align` is ~15pt too high
    and its rows ~4pt too tight, which is what still shifts GAN page 5 and
@@ -515,7 +515,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
    because the underlying line/float layout differs.
 8. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
    the display box height/depth rather than the fixed 12pt skips.
-9. GAN float pages in the benchmark (lmodern) build: the figures are all
+9. Shor page 7 starts with a four-row eqnarray and sits 11.96pt high.
+   TeX's display box is vbox-like with depth 0 and the page top retains
+   part of the above-display skip; model both rather than adding a local
+   height constant.
+10. GAN float pages in the benchmark (lmodern) build: the figures are all
    rendered, but Table 1 lands alone on page 6 while Figures 2/3 share page
    7 and Table 2 moves to page 8; the reference has Table 1 + Figure 2 on
    page 6 and Figure 3 + Table 2 on page 7.  Page 6's body text is long
