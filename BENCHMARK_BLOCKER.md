@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: d2f8cdc (plus the current layout/math work)
+Engine commit: 4d3e938 (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -206,7 +206,7 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 82 | 803 | 25,463 | hyphenation/line breaks, figure images, display spacing |
+| gan | 84 | 834 | 26,684 | hyphenation/line breaks, Figure 3 page split, display spacing |
 | attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
 | resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
 | bert | 886 | 4,407 | 55,048 | page-boundary line breaks, bibliography flow |
@@ -310,12 +310,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
    because the underlying line/float layout differs.
 7. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
    the display box height/depth rather than the fixed 12pt skips.
-8. GAN Figures 2/3: a `[h]` float that follows a mid-column table float is
-   positioned at the end of the page (its images fall below the page box and
-   its caption disappears) because `place_column`'s cursor and the page
-   builder's `height` disagree once a `Float` node is pulled to the column
-   top.  Unify the float/height accounting so the here-float is either
-   placed in-flow or deferred cleanly.
+8. GAN Figure 3: Figures 2 and 3 are now rendered inside the page (the
+   flushbottom height accounting includes placed here-floats), but Figure 3
+   still shares page 6 with Figure 2 where the reference defers it to page
+   7.  The here-float fit check needs to account for the page's remaining
+   fill stretch and the float's real intervening `\\intextsep`.
 9. Attention page flow: page 2 is now flushbottom-correct, but candidate
    line breaks need one fewer line than the reference around section 3, so
    the 17th page appears when floats force the section heading to page 3.
