@@ -263,6 +263,13 @@ some pages.
 
 ### Tried and reverted this round
 
+- Per-line text-matrix glyph scaling (pdfTeX's 0.98..1.02 expansion)
+  is implemented on the pushed branch `microtype-expansion-render`
+  (commit 348584e), together with parsed style-file skips.  It halves
+  attention's glyph-style diffs, but without exact page flow it turns
+  those style diffs into exact-origin position diffs; the branch total
+  is 34.4k against attention's 28.1k before the skip changes.  Revisit
+  once the page/column flow is exact.
 - Restoring the paragraph tail on a material-cache hit fixes an isolated
   2.09 `\vspace` test but changes page flow and has no demonstrated corpus
   gain at the current baselines; it remains disabled until the cache key
