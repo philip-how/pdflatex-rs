@@ -304,7 +304,7 @@ impl Engine {
             // from size10.clo, and 1.5em/1em skips around the author.
             layout_cfg.title_leading = Some(22.0);
             layout_cfg.title_tail = Some(8.0);
-            layout_cfg.author_lead = Some(-1.9);
+            layout_cfg.author_lead = Some(-1.3);
             // LaTeX 2.09 footnotes sit at the text-block bottom, above the
             // footer, with only the footnote rule's offset.
             layout_cfg.footnote_bottom = -4.3;
