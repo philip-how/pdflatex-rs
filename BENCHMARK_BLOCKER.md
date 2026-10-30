@@ -287,6 +287,13 @@ some pages.
   page flow and raises the exact-origin count; the aggregate regresses
   35,943 -> 37,287, so it is reverted.  Revisit together with the
   column-fill model rather than alone.
+- GAN's title-page cascade: `author_tabular`'s title lead/author lead/
+  title-tail adjustments run before the generic plain-article defaults,
+  and the fields are still `None`, so `if let Some` silently skips them.
+  The abstract heading therefore sits 2.69pt low, its body 2.87pt, and
+  the Introduction 1.28pt.  Fixing this needs the author-tabular deltas
+  moved after the generic title defaults (and the glue formula
+  rechecked), not another local constant.
 - Per-line text-matrix glyph scaling (pdfTeX's 0.98..1.02 expansion)
   is implemented on the pushed branch `microtype-expansion-render`
   (commit 348584e), together with parsed style-file skips.  It halves
