@@ -202,14 +202,15 @@ impl<'a> ParagraphLayouter<'a> {
                         } else {
                             word.push_char(c, *style);
                             if let Some(next) = sfcode(c, cfg.frenchspacing) {
-                                // TeX keeps a sentence-ending period after an
-                                // uppercase initial ("P. Kingma") at sf 1000.
+                                // TeX's adjust_space_factor: a punctuation
+                                // character may not raise a factor below
+                                // 1000 (e.g. the 999 left by an uppercase
+                                // letter), so "BERT:" keeps the ordinary
+                                // interword space.
                                 space_factor = if c == '.' && cfg.bib_period_sf {
                                     1000
-                                } else if matches!(c, '.' | '!' | '?') && space_factor == 999 {
-                                    1000
                                 } else {
-                                    next
+                                    adjust_space_factor(space_factor, next)
                                 };
                             }
                         }
@@ -513,12 +514,8 @@ impl<'a> ParagraphLayouter<'a> {
                                                 && cfg.bib_period_sf
                                             {
                                                 1000
-                                            } else if matches!(c, '.' | '!' | '?')
-                                                && space_factor == 999
-                                            {
-                                                1000
                                             } else {
-                                                next
+                                                adjust_space_factor(space_factor, next)
                                             };
                                         }
                                     }
@@ -2635,6 +2632,20 @@ fn script_size_for(size: Pt) -> Pt {
         6.0
     } else {
         5.0
+    }
+}
+
+/// TeX's adjust_space_factor (tex.web): values below 1000 may not jump
+/// above 1000.
+fn adjust_space_factor(current: u32, next: u32) -> u32 {
+    if next == 1000 {
+        1000
+    } else if next < 1000 {
+        if next > 0 { next } else { current }
+    } else if current < 1000 {
+        1000
+    } else {
+        next
     }
 }
 
