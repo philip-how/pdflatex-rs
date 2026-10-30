@@ -258,13 +258,19 @@ pub fn write_pdf_cached(
                     .join(" ")
             )
         };
+        let group = if page.group {
+            " /Group << /CS /DeviceRGB /S /Transparency /Type /Group >>"
+        } else {
+            ""
+        };
         let page_obj = format!(
-            "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} /XObject {} >> /Contents {content_id} 0 R {}>>",
+            "<< /Type /Page /Parent 0 0 R /MediaBox [0 0 {} {}] /Resources << /Font {} /XObject {} >> /Contents {content_id} 0 R {}{}>>",
             fmt_media(to_bp(page.media_width)),
             fmt_media(to_bp(page.media_height)),
             fd,
             xobjects,
-            annots
+            annots,
+            group
         );
         page_ids.push(store.add(page_obj.into_bytes()));
     }
@@ -314,14 +320,18 @@ pub fn write_pdf_cached(
             " /Outlines {outline_id} 0 R /PageMode /UseOutlines"
         ));
     } else if meta.hyperref {
-        catalog.push_str(" /PageMode /UseNone");
+        // hyperref sets /UseOutlines even when the document has no
+        // bookmarks (e.g. a pure \includepdf wrapper).
+        catalog.push_str(" /PageMode /UseOutlines");
     }
     if meta.hyperref && !page_ids.is_empty() {
         catalog.push_str(&format!(
             " /OpenAction << /S /GoTo /D [{} 0 R /Fit] >>",
             page_ids[0]
         ));
-        if let Some(names_id) = write_destinations(&mut store, layout, &page_ids, first_heading) {
+        if let Some(names_id) =
+            write_destinations(&mut store, layout, &page_ids, first_heading, true)
+        {
             catalog.push_str(&format!(" /Names {names_id} 0 R"));
         }
     }
@@ -447,6 +457,7 @@ fn page_hash(page: &Page) -> u64 {
                         media_width: 0.0,
                         media_height: 0.0,
                         items: vec![item.clone()].into(),
+                        group: false,
                         hash: 0,
                     };
                     page_hash(&sub).hash(&mut h);
@@ -968,6 +979,68 @@ fn to_unicode_cmap(fonts: &FontBook, font: FontId, gids: &BTreeSet<u16>) -> Stri
     out
 }
 
+/// pdfTeX rewrites the metrics of the fonts on an included page itself
+/// (Ascent/CapHeight from the FontBBox top, Descent from its bottom, no
+/// XHeight), but leaves the fonts inside nested figure forms untouched.
+fn rewrite_top_level_font_metrics(doc: &mut lopdf::Document, page_id: lopdf::ObjectId) {
+    use lopdf::Object;
+    let mut font_ids = Vec::new();
+    if let Ok((direct, ids)) = doc.get_page_resources(page_id) {
+        let mut scan = |fonts: &lopdf::Dictionary| {
+            for (_, value) in fonts.iter() {
+                if let Object::Reference(id) = value {
+                    font_ids.push(*id);
+                }
+            }
+        };
+        if let Some(d) = direct {
+            if let Ok(Object::Dictionary(fonts)) = d.get(b"Font") {
+                scan(fonts);
+            } else if let Ok(Object::Reference(id)) = d.get(b"Font") {
+                if let Ok(fonts) = doc.get_dictionary(*id) {
+                    scan(fonts);
+                }
+            }
+        }
+        for id in ids {
+            if let Ok(d) = doc.get_dictionary(id) {
+                if let Ok(Object::Dictionary(fonts)) = d.get(b"Font") {
+                    scan(fonts);
+                } else if let Ok(Object::Reference(fid)) = d.get(b"Font") {
+                    if let Ok(fonts) = doc.get_dictionary(*fid) {
+                        scan(fonts);
+                    }
+                }
+            }
+        }
+    }
+    for fid in font_ids {
+        let (subtype, descriptor) = match doc.get_dictionary(fid) {
+            Ok(d) => (d.get(b"Subtype").ok().cloned(), d.get(b"FontDescriptor").ok().cloned()),
+            Err(_) => continue,
+        };
+        if !matches!(subtype, Some(Object::Name(n)) if n == b"Type1") {
+            continue;
+        }
+        let Some(Object::Reference(did)) = descriptor else {
+            continue;
+        };
+        let Some(desc) = doc.objects.get_mut(&did) else {
+            continue;
+        };
+        let Object::Dictionary(desc) = desc else { continue };
+        let bbox = match desc.get(b"FontBBox") {
+            Ok(Object::Array(a)) if a.len() == 4 => Some((a[1].clone(), a[3].clone())),
+            _ => None,
+        };
+        let Some((descent, ascent)) = bbox else { continue };
+        desc.set("Ascent", ascent.clone());
+        desc.set("CapHeight", ascent);
+        desc.set("Descent", descent);
+        desc.remove(b"XHeight");
+    }
+}
+
 /// Built-in Type1 encoding of an imported font, as a `/Differences` body.
 /// pdfTeX writes an explicit Encoding when it imports such a page; doing the
 /// same lets consumers resolve glyph names (and therefore glyph bounds)
@@ -1023,9 +1096,16 @@ fn builtin_encoding(doc: &lopdf::Document, font: &lopdf::Dictionary) -> Option<S
     Some(out)
 }
 
-fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) -> Option<u32> {
+fn import_pdf_page(
+    store: &mut ObjectStore,
+    doc: &lopdf::Document,
+    page: usize,
+    source_path: &str,
+) -> Option<u32> {
     use lopdf::{Dictionary, Object, ObjectId};
+    let mut doc = doc.clone();
     let page_id = *doc.get_pages().get(&(page.max(1) as u32))?;
+    rewrite_top_level_font_metrics(&mut doc, page_id);
     let (w, h) = lrs_layout::image::pdf_page_size(&doc, page_id)?;
     let bbox = lrs_layout::image::inherited_box(&doc, page_id, b"CropBox")
         .or_else(|| lrs_layout::image::inherited_box(&doc, page_id, b"MediaBox"))?;
@@ -1067,18 +1147,30 @@ fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) 
         form.extend_from_slice(&content);
     }
     let mut dict = format!(
-        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {} {}] /Resources {} /Length {}",
+        "<< /Type /XObject /Subtype /Form /FormType 1 /PTEX.FileName ({}) /PTEX.PageNumber {} /BBox [0 0 {} {}] /Resources {} /Length {}",
+        pdf_escape(&format!("./{source_path}")),
+        page,
         fmt(w),
         fmt(h),
         resources,
         form.len()
     );
+    if let Ok(info) = doc.trailer.get(b"Info") {
+        if let Some(info) = serialize_pdf_object(info, &doc, store, &mut map, &mut cache) {
+            dict.push_str(&format!(" /PTEX.InfoDict {info}"));
+        }
+    }
     if let Ok(page_dict) = doc.get_dictionary(page_id) {
         if let Ok(group) = page_dict.get(b"Group") {
             if let Some(group) = serialize_pdf_object(group, &doc, store, &mut map, &mut cache) {
                 dict.push_str(&format!(" /Group {group}"));
             }
         }
+    }
+    if !dict.contains("/Group") {
+        // pdfTeX wraps an imported page in a non-knockout transparency
+        // group; matching it keeps compositing (and raster output) equal.
+        dict.push_str(" /Group << /S /Transparency /K false /I false >>");
     }
     dict.push_str(" >>");
     let mut object = dict.into_bytes();
@@ -1122,7 +1214,7 @@ fn serialize_pdf_object(
             }
         }
         Object::Integer(v) => v.to_string(),
-        Object::Real(v) => fmt(*v as f64),
+        Object::Real(v) => v.to_string(),
         Object::Name(name) => format!("/{}", pdf_name(name)),
         Object::String(bytes, _) => {
             let mut out = String::with_capacity(bytes.len() * 2 + 2);
@@ -1143,15 +1235,6 @@ fn serialize_pdf_object(
             out
         }
         Object::Dictionary(dict) => {
-            // pdfTeX rewrites the metrics of Type1 fonts it embeds: the
-            // ascent/cap-height come from the FontBBox top and the descent
-            // from its bottom, and XHeight is omitted.  Importing a PDF page
-            // must do the same, otherwise glyph bboxes differ even though
-            // the text matrix is identical.
-            let bbox_metrics = match dict.get(b"FontBBox") {
-                Ok(Object::Array(a)) if a.len() == 4 => Some((a[1].clone(), a[3].clone())),
-                _ => None,
-            };
             let builtin_encoding = match (dict.get(b"Type"), dict.get(b"Subtype")) {
                 (Ok(Object::Name(t)), Ok(Object::Name(st)))
                     if t == b"Font" && st == b"Type1" && dict.get(b"Encoding").is_err() =>
@@ -1165,11 +1248,6 @@ fn serialize_pdf_object(
                 if key == b"Length" {
                     continue;
                 }
-                if bbox_metrics.is_some()
-                    && matches!(key.as_slice(), b"Ascent" | b"Descent" | b"CapHeight" | b"XHeight")
-                {
-                    continue;
-                }
                 out.push_str(&format!(
                     " /{} {}",
                     pdf_name(key),
@@ -1179,14 +1257,6 @@ fn serialize_pdf_object(
             if let Some(differences) = builtin_encoding {
                 out.push_str(&format!(
                     " /Encoding << /Type /Encoding /Differences [{differences}] >>"
-                ));
-            }
-            if let Some((descent, ascent)) = bbox_metrics {
-                out.push_str(&format!(
-                    " /Ascent {} /CapHeight {} /Descent {}",
-                    serialize_pdf_object(&ascent, doc, store, map, cache)?,
-                    serialize_pdf_object(&ascent, doc, store, map, cache)?,
-                    serialize_pdf_object(&descent, doc, store, map, cache)?,
                 ));
             }
             out.push_str(" >>");
@@ -1411,9 +1481,10 @@ fn write_images(
                 full_width,
                 full_height,
                 trim,
+                source_path,
                 ..
             } => {
-                let Some(obj) = import_pdf_page(store, doc, *page) else {
+                let Some(obj) = import_pdf_page(store, doc, *page, source_path) else {
                     continue;
                 };
                 placement.full_width = *full_width;
@@ -1868,19 +1939,33 @@ fn page_content(
                             let draw_y = y - p.trim[1] * sy;
                             // pdfpages writes its scale through a five-digit
                             // decimal, so the form is drawn with exactly the
-                            // same matrix (e.g. 0.97313).
-                            content.push_str(&format!(
-                                "q {} {} {} {} re W n q {:.5} 0 0 {:.5} {} {} cm /{} Do Q Q\n",
-                                fmt(x),
-                                fmt(y),
-                                fmt(w),
-                                fmt(h),
-                                sx,
-                                sy,
-                                fmt(draw_x),
-                                fmt(draw_y),
-                                p.name
-                            ));
+                            // same matrix (e.g. 0.97313).  An unscaled full
+                            // page needs no clip path; pdfpages emits none,
+                            // and an extra `re W n` shows up as a vector
+                            // path difference.
+                            if p.trim == [0.0; 4] {
+                                content.push_str(&format!(
+                                    "q {:.5} 0 0 {:.5} {} {} cm /{} Do Q\n",
+                                    sx,
+                                    sy,
+                                    fmt(draw_x),
+                                    fmt(draw_y),
+                                    p.name
+                                ));
+                            } else {
+                                content.push_str(&format!(
+                                    "q {} {} {} {} re W n q {:.5} 0 0 {:.5} {} {} cm /{} Do Q Q\n",
+                                    fmt(x),
+                                    fmt(y),
+                                    fmt(w),
+                                    fmt(h),
+                                    sx,
+                                    sy,
+                                    fmt(draw_x),
+                                    fmt(draw_y),
+                                    p.name
+                                ));
+                            }
                         } else {
                             content.push_str(&format!(
                                 "q {} 0 0 {} {} {} cm /{} Do Q\n",
@@ -2110,10 +2195,21 @@ fn write_destinations(
     layout: &LayoutResult,
     page_ids: &[u32],
     first_heading: Option<(u32, f64, f64)>,
+    force_pages: bool,
 ) -> Option<u32> {
-    if page_ids.is_empty() || layout.headings.iter().all(|h| h.page == 0 || h.number.is_empty()) {
+    if page_ids.is_empty()
+        || (!force_pages
+            && layout
+                .headings
+                .iter()
+                .all(|h| h.page == 0 || h.number.is_empty()))
+    {
         return None;
     }
+    let pure_pages = !layout
+        .headings
+        .iter()
+        .any(|h| h.page > 0 && !h.number.is_empty());
     let mut entries: Vec<(String, String)> = Vec::new();
     let first_page = page_ids[0];
     let first = first_heading.unwrap_or((
@@ -2123,6 +2219,23 @@ fn write_destinations(
     ));
     let (doc_page, doc_x, doc_y) =
         layout_anchor(layout, page_ids, "__doc_start").unwrap_or(first);
+    // A hyperref \includepdf-only wrapper places its page anchors at the
+    // paper's text margins, one point above-left of the included page.
+    // Article's default \topmargin is 17pt on A4 and 16pt on letter.
+    let bare_topmargin = if layout.page_height > 800.0 { 17.0 } else { 16.0 };
+    // pdfTeX places these anchors one big point inside the text margins.
+    let bp = lrs_layout::geom::TEX_PT_PER_BP;
+    let bare_page_y = layout.page_height - (72.27 + bare_topmargin) + bp;
+    let (doc_x, doc_y) = if pure_pages {
+        // \headheight + \headsep (12 + 25) above the text block, plus one
+        // big point for the page anchor itself.
+        (
+            to_bp(layout.margin_left),
+            to_bp(bare_page_y - 37.0 - bp),
+        )
+    } else {
+        (doc_x, doc_y)
+    };
     entries.push((
         "Doc-Start".to_string(),
         format!(
@@ -2132,10 +2245,33 @@ fn write_destinations(
             fmt_trunc3(doc_y)
         ),
     ));
-    let page_x = to_bp(first_x_hint(layout)) - 1.0;
-    let page_y = to_bp(
-        layout.media_height - (72.27 + layout.page_topmargin) + 1.00375,
-    );
+    let page_x = if pure_pages {
+        to_bp(layout.margin_left) - 1.0
+    } else {
+        to_bp(first_x_hint(layout)) - 1.0
+    };
+    let page_y = if pure_pages {
+        to_bp(bare_page_y)
+    } else {
+        to_bp(
+            layout.media_height - (72.27 + layout.page_topmargin) + 1.00375,
+        )
+    };
+    let page_x_even = if pure_pages {
+        // article's a4paper option uses \evensidemargin = \oddsidemargin + 1pt;
+        // the engine does not parse the class option, so infer it from the
+        // paper height when the shift is unset.
+        let shift = if layout.even_margin_shift.abs() < 1e-6
+            && layout.page_height > 800.0
+        {
+            1.0
+        } else {
+            layout.even_margin_shift
+        };
+        to_bp(layout.margin_left + shift) - 1.0
+    } else {
+        page_x
+    };
     // Hyperref names page destinations after the displayed page number;
     // after a \pagenumbering reset the duplicate names are not created.
     let mut displayed: Vec<i64> = Vec::with_capacity(layout.pages.len());
@@ -2162,12 +2298,17 @@ fn write_destinations(
         if !seen_pages.insert(number) {
             continue;
         }
+        let x = if pure_pages && (i % 2) == 1 {
+            page_x_even
+        } else {
+            page_x
+        };
         entries.push((
             format!("page.{number}"),
             format!(
                 "<< /D [{} 0 R /XYZ {} {} null] >>",
                 page_id,
-                fmt_trunc3(page_x),
+                fmt_trunc3(x),
                 fmt_trunc3(page_y)
             ),
         ));
@@ -2472,15 +2613,29 @@ fn plain_text(inlines: &[lrs_tex::Inline]) -> String {
     out.trim().to_string()
 }
 
+/// hyperref writes non-empty info strings as UTF-16BE with a BOM
+/// (hex strings), not as PDFDocEncoding literal strings.
+fn pdf_info_string(value: &str) -> String {
+    if value.is_empty() {
+        return pdf_string(value);
+    }
+    let mut hex = String::from("<FEFF");
+    for unit in value.encode_utf16() {
+        hex.push_str(&format!("{unit:04X}"));
+    }
+    hex.push('>');
+    hex
+}
+
 fn write_info(meta: &PdfMetadata) -> String {
     let mut out = String::from("<<");
     // pdfTeX writes these keys even when empty, but only when a package (in
     // practice hyperref) has called \pdfinfo.
     if meta.hyperref {
-        out.push_str(&format!(" /Title {}", pdf_string(&meta.title)));
-        out.push_str(&format!(" /Author {}", pdf_string(&meta.author)));
-        out.push_str(&format!(" /Subject {}", pdf_string(&meta.subject)));
-        out.push_str(&format!(" /Keywords {}", pdf_string(&meta.keywords)));
+        out.push_str(&format!(" /Title {}", pdf_info_string(&meta.title)));
+        out.push_str(&format!(" /Author {}", pdf_info_string(&meta.author)));
+        out.push_str(&format!(" /Subject {}", pdf_info_string(&meta.subject)));
+        out.push_str(&format!(" /Keywords {}", pdf_info_string(&meta.keywords)));
     }
     out.push_str(" /Creator (latex-rs) /Producer (latex-rs 0.1) /Trapped /False");
     let date = pdf_date();
@@ -2655,8 +2810,9 @@ fn fmt_trunc3(v: f64) -> String {
     if !v.is_finite() {
         return "0".to_string();
     }
-    // pdfTeX prints rule coordinates with printf("%.3f"): rounded, not
-    // truncated.  Trimming keeps the stream compact.
+    // pdfTeX first rounds to a 1e-5 big-point raster and then trims to
+    // three decimals.  Without the raster an exact x.xxx5 can round down.
+    let v = (v * 100000.0).round() / 100000.0 + 1.0e-7;
     let s = format!("{v:.3}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s.is_empty() || s == "-0" {

@@ -267,6 +267,8 @@ pub struct Page {
     pub media_width: Pt,
     pub media_height: Pt,
     pub items: Arc<[Item]>,
+    /// Copy the imported page's transparency group to the output page.
+    pub group: bool,
     pub hash: u64,
 }
 
@@ -280,6 +282,10 @@ pub struct LayoutResult {
     pub media_width: Pt,
     pub media_height: Pt,
     pub page_topmargin: Pt,
+    /// Text-block left edge (1in + \oddsidemargin), used by hyperref's
+    /// page anchors on an \includepdf-only wrapper.
+    pub margin_left: Pt,
+    pub even_margin_shift: Pt,
 }
 
 #[derive(Clone, Debug)]
@@ -323,6 +329,7 @@ pub(crate) enum VNode {
         y: Pt,
         width: Pt,
         height: Pt,
+        group: bool,
     },
     SetColumns(usize),
 }
@@ -596,6 +603,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             media_width: self.cfg.media_width,
             media_height: self.cfg.media_height,
             page_topmargin: self.cfg.page_topmargin,
+            margin_left: self.cfg.margin_left,
+            even_margin_shift: self.cfg.even_margin_shift,
         }
     }
 
@@ -2152,12 +2161,22 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 * 1000.0)
                                 .round()
                                 / 1000.0;
+                            let group = match &*entry.data {
+                                crate::image::ImageData::Pdf { doc, page, .. } => doc
+                                    .get_pages()
+                                    .get(&(*page as u32))
+                                    .and_then(|id| doc.get_dictionary(*id).ok())
+                                    .map(|d| d.get(b"Group").is_ok())
+                                    .unwrap_or(false),
+                                _ => false,
+                            };
                             out.push(VNode::FullPage {
                                 image: entry.id,
                                 x: x_bp * bp,
                                 y: y_bp * bp,
                                 width: width_bp * bp,
                                 height: height_bp * bp,
+                                group,
                             });
                         }
                     }
@@ -3647,6 +3666,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 y,
                 width,
                 height,
+                group,
             }) = material.get(pos)
             {
                 let items = Arc::from(vec![Item::Image {
@@ -3671,6 +3691,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     media_width: self.cfg.media_width,
                     media_height: self.cfg.media_height,
                     items,
+                    group: *group,
                     hash,
                 };
                 pages.push(page);
@@ -4669,6 +4690,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             media_width: self.cfg.media_width,
             media_height: self.cfg.media_height,
             items: Arc::from(items),
+            group: false,
             hash: 0,
         }
     }
@@ -5234,6 +5256,7 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 y,
                 width,
                 height,
+                group,
             } => {
                 6u8.hash(&mut h);
                 image.hash(&mut h);
@@ -5241,6 +5264,7 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
                 y.to_bits().hash(&mut h);
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
+                group.hash(&mut h);
             }
             VNode::Span(b) => {
                 5u8.hash(&mut h);

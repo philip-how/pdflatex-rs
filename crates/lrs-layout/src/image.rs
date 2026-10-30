@@ -37,6 +37,7 @@ pub enum ImageData {
     /// A vector PDF page, embedded as a Form XObject by the PDF writer.
     Pdf {
         doc: Rc<lopdf::Document>,
+        source_path: String,
         page: usize,
         width: f64,
         height: f64,
@@ -274,7 +275,7 @@ impl ImageStore {
         }
         let bytes = std::fs::read(&resolved).ok()?;
         let id = lrs_tex::hash(&(key.path.as_str(), &bytes, key.page, key.trim));
-        let data = decode(&bytes, key.page, key.trim)?;
+        let data = decode(&bytes, key.page, key.trim, &key.path)?;
         let entry = ImageEntry {
             id,
             data: Rc::new(data),
@@ -409,7 +410,7 @@ fn collect_images_in_blocks(blocks: &[lrs_tex::Block], out: &mut Vec<ImageKey>) 
     }
 }
 
-fn decode(bytes: &[u8], page: u16, trim: [i32; 4]) -> Option<ImageData> {
+fn decode(bytes: &[u8], page: u16, trim: [i32; 4], path: &str) -> Option<ImageData> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return decode_png(bytes, trim);
     }
@@ -417,12 +418,12 @@ fn decode(bytes: &[u8], page: u16, trim: [i32; 4]) -> Option<ImageData> {
         return decode_jpeg(bytes, trim);
     }
     if bytes.starts_with(b"%PDF") {
-        return decode_pdf(bytes, page as usize, trim);
+        return decode_pdf(bytes, page as usize, trim, path);
     }
     None
 }
 
-fn decode_pdf(bytes: &[u8], page: usize, trim: [i32; 4]) -> Option<ImageData> {
+fn decode_pdf(bytes: &[u8], page: usize, trim: [i32; 4], path: &str) -> Option<ImageData> {
     use lopdf::Document;
     let doc = Rc::new(Document::load_mem(bytes).ok()?);
     let pages = doc.get_pages();
@@ -442,6 +443,7 @@ fn decode_pdf(bytes: &[u8], page: usize, trim: [i32; 4]) -> Option<ImageData> {
     const PDF_BP_SP: f64 = 65781.598 / 65536.0;
     Some(ImageData::Pdf {
         doc,
+        source_path: path.to_string(),
         page: page.max(1),
         width: w * PDF_BP_SP,
         height: h * PDF_BP_SP,

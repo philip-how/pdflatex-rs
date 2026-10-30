@@ -585,27 +585,47 @@ fn split_bib_label(label: &str) -> (String, Option<String>) {
 }
 
 fn hypersetup_value(source: &str, key: &str) -> Option<String> {
+    fn entry(body: &str, key: &str) -> Option<String> {
+        let k = body.find(key)?;
+        let value = body[k + key.len()..].trim_start();
+        let value = if value.starts_with('{') {
+            let (inner, _) = balanced_group(value, 0);
+            inner
+        } else {
+            value
+                .split(|c: char| c == ',' || c == '}')
+                .next()
+                .unwrap_or("")
+                .to_string()
+        };
+        let value = value.trim().trim_matches('"').to_string();
+        (!value.is_empty()).then_some(value)
+    }
     let mut rest = source;
     while let Some(pos) = rest.find("\\hypersetup") {
         rest = &rest[pos + "\\hypersetup".len()..];
         let Some(open) = rest.find('{') else { break };
         let (body, next) = balanced_group(rest, open);
-        let needle = format!("{key}=");
-        if let Some(k) = body.find(&needle) {
-            let value = body[k + needle.len()..].trim_start();
-            let value = if let Some(stripped) = value.strip_prefix('{') {
-                let (inner, _) = balanced_group(stripped, 0);
-                inner
-            } else {
-                value
-                    .split(|c: char| c == ',' || c == '}')
-                    .next()
-                    .unwrap_or("")
-                    .to_string()
+        if let Some(value) = entry(&body, &format!("{key}=")) {
+            return Some(value);
+        }
+        // hyperref also accepts a nested pdfinfo dictionary:
+        //   \hypersetup{pdfinfo={Title={...},Author={...}}}
+        if let Some(info) = entry(&body, "pdfinfo=") {
+            let info_key = match key {
+                "pdftitle" => "Title",
+                "pdfauthor" => "Author",
+                "pdfsubject" => "Subject",
+                "pdfkeywords" => "Keywords",
+                _ => "",
             };
-            let value = value.trim().trim_matches('"').to_string();
-            if !value.is_empty() {
-                return Some(value);
+            for candidate in [info_key, info_key.to_ascii_lowercase().as_str()] {
+                if candidate.is_empty() {
+                    continue;
+                }
+                if let Some(value) = entry(&info, &format!("{candidate}=")) {
+                    return Some(value);
+                }
             }
         }
         rest = &rest[next..];
