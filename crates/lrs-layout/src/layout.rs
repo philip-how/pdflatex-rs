@@ -1568,13 +1568,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         stretch: 2.0,
                         shrink: 1.0,
                     });
-                    let head_size = self.cfg.bibliography_heading_size.unwrap_or(
-                        if self.cfg.base_size >= 11.5 {
+                    let head_size = self
+                        .cfg
+                        .bibliography_heading_size
+                        .or(self.cfg.heading_size[2])
+                        .or(self.cfg.heading_size[1])
+                        .unwrap_or(if self.cfg.base_size >= 11.5 {
                             17.28
                         } else {
                             14.4
-                        },
-                    );
+                        });
                     let mut style = TextStyle::default().with_size(head_size);
                     style.bold = !self.cfg.bibliography_heading_centered;
                     let mut cfg = self.par_cfg(width);
