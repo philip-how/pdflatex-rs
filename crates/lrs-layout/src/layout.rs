@@ -1213,6 +1213,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.align = Align::Center;
                         cfg.indent = 0.0;
                         cfg.base_size = title_size;
+                        cfg.zero_width_notes = true;
                         cfg.baselineskip = self.cfg.title_leading.unwrap_or(title_size * 1.11);
                         let l = self.par.layout(&title, &cfg);
                         self.push_paragraph(&mut out, Rc::new(l), x);
@@ -1251,6 +1252,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             cfg.align = Align::Center;
                             cfg.indent = 0.0;
                             cfg.base_size = author_size;
+                            cfg.zero_width_notes = true;
                             cfg.baselineskip =
                                 self.cfg.author_leading.unwrap_or(author_size * 1.11);
                             let l = self.par.layout(&author, &cfg);
@@ -2347,6 +2349,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             bib_period_sf: false,
             footnote_marks: self.footnote_marks.clone(),
             ragged_right: false,
+            zero_width_notes: false,
         }
     }
 
@@ -3432,8 +3435,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
             let body_x = marker.width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
-            let mut cfg = self.par_cfg((note_width - note_indent - body_x).max(24.0));
-            cfg.indent = 0.0;
+            // LaTeX's \@makefntext places the marker in a box on the first
+            // line and lets continuation lines run flush to the column edge.
+            let mut cfg = self.par_cfg(note_width.max(24.0));
+            cfg.indent = note_indent + body_x;
             cfg.align = Align::Justify;
             cfg.base_size = note_size;
             cfg.baselineskip = self.cfg.footnote_leading;
@@ -3460,7 +3465,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     baseline += line.baseline_advance;
                 }
                 let mut copy = line.hb.clone();
-                copy.shift(note_indent + body_x, -baseline);
+                copy.shift(0.0, -baseline);
                 hb.items.extend(copy.items);
             }
             if note.number > 0 {

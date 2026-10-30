@@ -133,7 +133,13 @@ impl<'a> MathLayouter<'a> {
         match style {
             MathStyle::Display | MathStyle::Text => self.root_size,
             MathStyle::Script => {
-                if self.root_size >= 10.4 {
+                if self.root_size >= 20.0 {
+                    14.4
+                } else if self.root_size >= 16.0 {
+                    12.0
+                } else if self.root_size >= 13.0 {
+                    10.0
+                } else if self.root_size >= 10.4 {
                     8.0
                 } else if self.root_size >= 8.5 {
                     7.0
@@ -142,10 +148,14 @@ impl<'a> MathLayouter<'a> {
                 }
             }
             MathStyle::ScriptScript => {
-                if self.root_size >= 10.4 {
+                if self.root_size >= 20.0 {
+                    10.0
+                } else if self.root_size >= 16.0 {
+                    8.0
+                } else if self.root_size >= 13.0 {
+                    7.0
+                } else if self.root_size >= 10.4 {
                     6.0
-                } else if self.root_size >= 8.5 {
-                    5.0
                 } else {
                     5.0
                 }

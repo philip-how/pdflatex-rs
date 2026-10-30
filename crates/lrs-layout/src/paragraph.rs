@@ -32,6 +32,9 @@ pub struct ParagraphConfig {
     /// Ragged-right paragraph (\raggedright/\flushleft): no hyphenation
     /// unless a word cannot otherwise fit, matching TeX's \rightskip 1fil.
     pub ragged_right: bool,
+    /// Title/author lines: footnote marks overhang the centered text and do
+    /// not contribute to its width.
+    pub zero_width_notes: bool,
 }
 
 impl Default for ParagraphConfig {
@@ -52,6 +55,7 @@ impl Default for ParagraphConfig {
             bib_period_sf: false,
             footnote_marks: Arc::new(Vec::new()),
             ragged_right: false,
+            zero_width_notes: false,
         }
     }
 }
@@ -422,8 +426,9 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Footnote(idx) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let mut style = TextStyle::default().with_size(cfg.base_size * 0.7);
-                    style.size = (cfg.base_size * 0.7 * 100.0).round() as u16;
+                    let script = script_size_for(cfg.base_size);
+                    let mut style = TextStyle::default().with_size(script);
+                    style.size = (script * 100.0).round() as u16;
                     let text = cfg
                         .footnote_marks
                         .get(*idx)
@@ -436,6 +441,11 @@ impl<'a> ParagraphLayouter<'a> {
                     // LaTeX's \\textsuperscript adds \\scriptspace after
                     // the mark; the following glue starts after it.
                     hb.width += 0.5;
+                    if cfg.zero_width_notes {
+                        // Title/author marks overhang the centered line and
+                        // do not participate in its width.
+                        hb.width = 0.0;
+                    }
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: vec![*idx],
@@ -540,7 +550,8 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Superscript(items) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
+                    let script = script_size_for(cfg.base_size);
+                    let mut hb = self.inline_hbox(items, script);
                     hb.shift(0.0, cfg.base_size * 0.35);
                     hb.height += cfg.base_size * 0.35;
                     nodes.push(Node::Box(HBox {
@@ -550,7 +561,8 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Subscript(items) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let mut hb = self.inline_hbox(items, cfg.base_size * 0.7);
+                    let script = script_size_for(cfg.base_size);
+                    let mut hb = self.inline_hbox(items, script);
                     hb.shift(0.0, -cfg.base_size * 0.2);
                     hb.depth += cfg.base_size * 0.2;
                     nodes.push(Node::Box(HBox {
@@ -1505,12 +1517,18 @@ impl<'a> ParagraphLayouter<'a> {
                         "\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}",
                     ];
                     let mark = marks.get(*idx % marks.len()).copied().unwrap_or("*");
-                    let mut s = TextStyle::default().with_size(size * 0.7);
+                    let mut s = TextStyle::default().with_size(script_size_for(size));
                     s.bold = false;
                     let mut sup = self.shape_piece(mark, s);
-                    sup.shift(0.0, size * 0.35);
+                    // \thanks marks in a title/author line are set after the
+                    // centered text but do not participate in the centering
+                    // width (LaTeX's \@makefnmark box is not counted).
+                    let mark_x = hb.width;
+                    sup.shift(mark_x, size * 0.35);
                     sup.height += size * 0.35;
-                    hb = hb.hcat(sup);
+                    hb.height = hb.height.max(sup.height);
+                    hb.depth = hb.depth.max(sup.depth);
+                    hb.items.extend(sup.items);
                 }
                 Inline::Math(expr) => {
                     let m = crate::mathlayout::layout_expr(
@@ -1548,13 +1566,15 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                 }
                 Inline::Superscript(items) => {
-                    let mut sub = self.inline_hbox(items, size * 0.7);
+                    let script = script_size_for(size);
+                    let mut sub = self.inline_hbox(items, script);
                     sub.shift(0.0, size * 0.35);
                     sub.height += size * 0.35;
                     hb = hb.hcat(sub);
                 }
                 Inline::Subscript(items) => {
-                    let mut sub = self.inline_hbox(items, size * 0.7);
+                    let script = script_size_for(size);
+                    let mut sub = self.inline_hbox(items, script);
                     sub.shift(0.0, -size * 0.2);
                     sub.depth += size * 0.2;
                     hb = hb.hcat(sub);
@@ -2589,6 +2609,23 @@ impl WordBuilder {
 }
 
 /// TeX's default character space factors (LaTeX's \nonfrenchspacing).
+/// TeX's script size for a text superscript/subscript at `size`.
+fn script_size_for(size: Pt) -> Pt {
+    if size >= 16.0 {
+        12.0
+    } else if size >= 13.0 {
+        10.0
+    } else if size >= 10.4 {
+        8.0
+    } else if size >= 8.5 {
+        7.0
+    } else if size >= 7.0 {
+        6.0
+    } else {
+        5.0
+    }
+}
+
 fn sfcode(c: char, frenchspacing: bool) -> Option<u32> {
     Some(match c {
         'A'..='Z' => 999,

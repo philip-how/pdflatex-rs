@@ -229,7 +229,7 @@ impl Engine {
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
-            layout_cfg.footnote_bottom = -2.0;
+            layout_cfg.footnote_bottom = -4.3;
             layout_cfg.caption_size = Some(9.0);
             layout_cfg.caption_leading = Some(10.0);
             layout_cfg.caption_label_size = Some(layout_cfg.base_size);
@@ -305,6 +305,9 @@ impl Engine {
             layout_cfg.title_leading = Some(22.0);
             layout_cfg.title_tail = Some(8.0);
             layout_cfg.author_lead = Some(-1.9);
+            // LaTeX 2.09 footnotes sit at the text-block bottom, above the
+            // footer, with only the footnote rule's offset.
+            layout_cfg.footnote_bottom = -4.3;
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
