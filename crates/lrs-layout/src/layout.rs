@@ -4227,6 +4227,41 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     end = min_end;
                     advance = true;
                 }
+                // A heading immediately before an overflowing first line
+                // must move with that line.  The page-fill cursor can
+                // undercount here-floats, so when a page contains one and
+                // ends just after a heading, break before the heading.
+                let has_here = material[pos..end.min(material.len())]
+                    .iter()
+                    .any(|n| matches!(n, VNode::HereFloat(_)));
+                if has_here && end > pos {
+                    let mut heading_start = None;
+                    for k in (pos..end).rev() {
+                        let VNode::Box(b) = &material[k] else {
+                            continue;
+                        };
+                        let BoxItems::Owned(items) = &b.items else {
+                            continue;
+                        };
+                        if items.iter().any(|it| {
+                            matches!(it, Item::Anchor { key, .. } if key.starts_with("__heading_"))
+                        }) {
+                            heading_start = Some(k);
+                            break;
+                        }
+                        if end - k > 12 {
+                            break;
+                        }
+                    }
+                    if let Some(h) = heading_start
+                        && h > pos
+                        && end - h <= 12
+                        && height > self.cfg.text_height - span_height - 40.0
+                    {
+                        end = h;
+                        advance = true;
+                    }
+                }
                 if end <= pos {
                     if col_idx == 0 && !page_floats.is_empty() {
                         // Only the pending floats fit on this page.
