@@ -196,7 +196,7 @@ impl Engine {
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
         layout_cfg.font_expansion = if expanded_source.contains("microtype") {
-            0.032
+            0.02
         } else {
             0.0
         };

@@ -20,6 +20,9 @@ pub enum Item {
         glyphs: Vec<PositionedGlyph>,
         color: u32,
         link: Option<Arc<str>>,
+        /// Horizontal text-matrix scale for microtype font expansion.
+        /// `1.0` for ordinary text.
+        hscale: f64,
     },
     Rule {
         x: Pt,
@@ -133,8 +136,7 @@ pub(crate) fn scale_items(items: &mut [Item], factor: Pt) {
     for item in items {
         match item {
             Item::GlyphRun {
-                size, x, y, glyphs, ..
-            } => {
+                size, x, y, glyphs, .. } => {
                 *size *= factor;
                 *x *= factor;
                 *y *= factor;

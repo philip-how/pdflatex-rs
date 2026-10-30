@@ -3631,7 +3631,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     glyphs,
                     color: style.color,
                     link: None,
-                }],
+                    hscale: 1.0,
+}],
             ));
         }
         hb
