@@ -206,13 +206,13 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 84 | 834 | 26,684 | hyphenation/line breaks, Figure 3 page split, display spacing |
-| attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
-| resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
+| gan | 166 | 1,312 | 25,577 | hyphenation/line breaks, Figure 3 page split, display spacing |
+| attention | 329 | 21,183 | 7,167 | microtype per-line font expansion |
+| resnet | 965 | 2,575 | 25,838 | reference/table float flow, line breaks |
 | adam | 0 | 0 | 109 | eight math glyph bboxes on page 8 |
 | bert | 856 | 3,884 | 55,595 | page-boundary line breaks, bibliography flow |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
-| shor | 407 | 1,220 | 63,367 | 9pt two-column line breaks |
+| shor | 398 | 1,220 | 62,986 | 9pt two-column line breaks |
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
