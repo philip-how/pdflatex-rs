@@ -206,7 +206,7 @@ impl Engine {
             layout_cfg.abstract_inset = Some(0.6 * 72.27 / 2.54);
             layout_cfg.abstract_top_extra = 1.5;
             layout_cfg.abstract_par_skip = Some(5.6);
-            layout_cfg.abstract_tail_extra = -13.1;
+            layout_cfg.abstract_tail_extra = -10.122;
             layout_cfg.heading_before_extra = 0.0;
             layout_cfg.heading_after_extra = 0.0;
             if let Some(v) = layout_cfg.title_tail.as_mut() {

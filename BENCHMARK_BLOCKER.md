@@ -210,7 +210,7 @@ selection.
 | attention | 328 | 21,032 | 7,163 | microtype per-line font expansion |
 | resnet | 960 | 2,572 | 25,946 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 870 | 3,827 | 55,686 | page-boundary line breaks; abstract lines now match |
+| bert | 872 | 3,837 | 54,806 | page-boundary line breaks; abstract lines now match |
 | ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
 | shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
 
@@ -245,7 +245,8 @@ some pages.
 - The 12pt article page top is one point lower (size12.clo's
   \topmargin rounding), aligning Ricci's body text and folios; the 12pt
   theorem leading is 1.867pt tight, which restores Ricci's one-line page
-  breaks, and the 12pt \\maketitle skips are calibrated (25pt title
+  breaks, the two-column abstract tail is no longer clamped at zero
+  (BERT's naacl list spacing is negative), and the 12pt \\maketitle skips are calibrated (25pt title
   leading, author/date gaps, heading afterskip), and 12pt footnotes are
   bottom-anchored with the first-line gap calibrated, and the first
   aligned paragraph after a heading restores its interline glue.  Ricci

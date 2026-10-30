@@ -1116,7 +1116,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         self.cfg.par_skip = saved_skip;
                         out.extend(body);
                         out.push(VNode::Glue {
-                            height: (6.0 + self.cfg.abstract_tail_extra).max(0.0),
+                            height: 6.0 + self.cfg.abstract_tail_extra,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
