@@ -322,6 +322,15 @@ impl Engine {
             layout_cfg.author_lead = Some(0.156);
             layout_cfg.title_tail = Some(-4.47);
         }
+        if class.0 == "article" && (layout_cfg.base_size - 12.0).abs() < 0.01 {
+            // size12.clo's \maketitle: 25pt title leading and the class's
+            // author/date skips, calibrated against the 12pt reference.
+            layout_cfg.title_lead = Some(46.330);
+            layout_cfg.title_leading = Some(25.0);
+            layout_cfg.author_lead = Some(4.430);
+            layout_cfg.date_gap_extra = 2.950;
+            layout_cfg.heading_after_extra = -0.632;
+        }
         if class.0 == "article" && layout_cfg.abstract_size.is_none() && !layout_cfg.custom_abstract
         {
             // article.cls's abstract starts with \small (9pt/11pt at 10pt).
@@ -1283,6 +1292,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         title_leading: None,
         author_leading: None,
         title_top_extra: None,
+        date_gap_extra: 0.0,
         show_date: if elsarticle { Some(false) } else { None },
         bibliography_size: None,
         bibliography_leading: None,

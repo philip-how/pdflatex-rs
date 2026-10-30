@@ -81,6 +81,8 @@ pub struct LayoutConfig {
     pub author_bold: bool,
     pub title_leading: Option<Pt>,
     pub title_top_extra: Option<Pt>,
+    /// Extra glue between the author and date lines of the title block.
+    pub date_gap_extra: Pt,
     pub show_date: Option<bool>,
     pub bibliography_size: Option<Pt>,
     pub bibliography_leading: Option<Pt>,
@@ -232,6 +234,7 @@ impl Default for LayoutConfig {
             author_bold: false,
             title_leading: None,
             title_top_extra: None,
+            date_gap_extra: 0.0,
             show_date: None,
             bibliography_size: None,
             bibliography_leading: None,
@@ -1357,7 +1360,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         && !self.meta.date.is_empty()
                     {
                         out.push(VNode::Glue {
-                            height: 15.2,
+                            height: 15.2 + self.cfg.date_gap_extra,
                             stretch: 0.0,
                             shrink: 0.0,
                         });
