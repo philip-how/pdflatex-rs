@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 068078d (plus the current layout/math work)
+Engine commit: 9c21626 (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -211,6 +211,7 @@ selection.
 | resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
 | bert | 886 | 4,407 | 55,048 | page-boundary line breaks, bibliography flow |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
+| shor | 407 | 1,220 | 63,367 | 9pt two-column line breaks |
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
@@ -256,6 +257,20 @@ differences fell from 1,299 to 898.
 
 These changes fixed Ricci's extra page (40 -> 39) and cut its text
 differences from 2,716 to 854, and fixed several BERT/GAN lines.
+
+## LaTeX 2.09 footnotes and title marks
+
+- 2.09 article footnotes use a -4.3pt bottom offset, matching Shor's
+  footnote block vertically (within 0.7pt).
+- Footnote continuation lines run flush to the column edge, with only the
+  first line inset past the marker (`\@makefntext`).  Shor's block now
+  matches horizontally.
+- Title/author `\thanks` marks overhang the centered line and are excluded
+  from its width; Shor's second title line and author origin now match
+  exactly.
+- Text superscripts use TeX's script-size table (17.28pt -> 12pt) rather
+  than a flat 0.7 factor, and math script sizes have the matching large-size
+  steps.
 
 ## Vertical justification (\flushbottom)
 
