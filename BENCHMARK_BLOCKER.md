@@ -103,8 +103,8 @@ reference page:
 | 8 | Table 2 | Table 2 |
 
 GAN word-sequence parity by page is now 0.987, 0.998, 0.996, 0.976, 0.982,
-0.996, 0.985, 1.000, 0.997.  The v2 comparator reports 96 text
-differences, 842 glyph-style differences and no structural issues; the
+0.996, 0.985, 1.000, 0.997.  The v2 comparator reports 122 text
+differences, 728 glyph-style differences and no structural issues; the
 remaining differences are a handful of hyphenation/line-break choices,
 display-math spacing, and figure-image scaling/position.
 
@@ -206,13 +206,23 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 164 | 1,311 | 26,263 | page-5 display spacing flows three lines late |
-| attention | 329 | 21,183 | 7,167 | microtype per-line font expansion |
-| resnet | 965 | 2,575 | 25,794 | figure/table float flow, heading gap |
+| gan | 122 | 728 | 24,854 | page-5 display spacing, table/caption offsets |
+| attention | 321 | 19,937 | 6,750 | microtype per-line font expansion |
+| resnet | 960 | 2,572 | 25,793 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 856 | 3,884 | 55,595 | page-boundary line breaks; abstract lines now match |
-| ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
-| shor | 398 | 1,220 | 62,986 | 9pt two-column line breaks |
+| bert | 909 | 3,723 | 50,377 | page-boundary line breaks; abstract lines now match |
+| ricci | 875 | 3,143 | 62,101 | 12pt display-math baselines, line breaks |
+| shor | 389 | 1,222 | 61,928 | 9pt two-column line breaks |
+
+Round of fixes behind this table: table `p`/`m`/`b` column
+specifications no longer reparse their width groups into phantom columns,
+and `m` cells center vertically in their row; math digits, operators and
+fences use the CM/LM math text face even when `times` is loaded; an
+overfull final line that fits within the paragraph's shrink now receives
+ordinary shrink badness instead of 10000; a heading after a here-float
+merges its skip with the float's `\intextsep` instead of stacking; and
+caption inline math may break after a relation when it carries a fraction,
+keeping `D(x) =` with the preceding line.
 
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one

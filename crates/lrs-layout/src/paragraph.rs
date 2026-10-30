@@ -4,12 +4,15 @@ use crate::geom::Pt;
 use crate::hyphen::Hyphenator;
 use crate::image::ImageStore;
 use crate::text::Family;
-use lrs_tex::{Align, Inline, TextStyle};
+use lrs_tex::{Align, AtomClass, Inline, MathNode, TextStyle};
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub struct ParagraphConfig {
     pub width: Pt,
+    /// Allow TeX relation breaks inside inline math.  Enabled for captions,
+    /// where a long fraction-bearing formula must stay with its relation.
+    pub math_breaks: bool,
     /// Full text block width (\textwidth), independent of the current column.
     pub text_width: Pt,
     /// Full text block height (\textheight).
@@ -41,6 +44,7 @@ impl Default for ParagraphConfig {
     fn default() -> Self {
         Self {
             width: 345.0,
+            math_breaks: false,
             text_width: 345.0,
             text_height: 550.0,
             indent: 15.0,
@@ -124,6 +128,37 @@ pub struct ParagraphLayouter<'a> {
     fonts: &'a FontBook,
     hyph: &'a Hyphenator,
     images: &'a ImageStore,
+}
+
+fn math_relation_segments(expr: &[MathNode]) -> Vec<&[MathNode]> {
+    fn relation(node: &MathNode) -> bool {
+        match node {
+            MathNode::Symbol(s) => s.class == AtomClass::Rel,
+            MathNode::Class { class, .. } => *class == AtomClass::Rel,
+            MathNode::Op { class, .. } => *class == AtomClass::Rel,
+            _ => false,
+        }
+    }
+    // TeX would allow a relation break in any math list, but our
+    // segment-local layout drops the final atom's italic correction when a
+    // short formula is split.  Restrict the break to fraction-bearing
+    // formulas, where the break actually changes caption line breaking.
+    if !expr.iter().any(|n| matches!(n, MathNode::Frac { .. })) {
+        return vec![expr];
+    }
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (i, node) in expr.iter().enumerate() {
+        if relation(node)
+            && i + 1 < expr.len()
+            && !matches!(expr[i + 1], MathNode::Space(_))
+        {
+            out.push(&expr[start..=i]);
+            start = i + 1;
+        }
+    }
+    out.push(&expr[start..]);
+    out
 }
 
 impl<'a> ParagraphLayouter<'a> {
@@ -231,19 +266,36 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Math(expr) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let hb = crate::mathlayout::layout_expr(
-                        self.fonts,
-                        expr,
-                        crate::mathlayout::MathEnv {
-                            size: cfg.base_size,
-                            style: lrs_tex::MathStyle::Text,
-                            display: false,
-                        },
-                    );
-                    nodes.push(Node::Box(HBox {
-                        hb,
-                        footnotes: Vec::new(),
-                    }));
+                    // TeX breaks inline math after relations (\relpenalty),
+                    // so a caption may keep "D(x) =" on one line and move
+                    // the following fraction.  Lay out each segment and
+                    // join them with a penalty carrying \thickmuskip for
+                    // the unbroken case.
+                    let segments = if cfg.math_breaks {
+                        math_relation_segments(expr)
+                    } else {
+                        vec![expr.as_slice()]
+                    };
+                    let env = crate::mathlayout::MathEnv {
+                        size: cfg.base_size,
+                        style: lrs_tex::MathStyle::Text,
+                        display: false,
+                    };
+                    for (i, segment) in segments.iter().enumerate() {
+                        let hb = crate::mathlayout::layout_expr(self.fonts, segment, env);
+                        nodes.push(Node::Box(HBox {
+                            hb,
+                            footnotes: Vec::new(),
+                        }));
+                        if i + 1 < segments.len() {
+                            nodes.push(Node::Penalty {
+                                value: 0,
+                                flagged: false,
+                                hyphen: None,
+                                kern: cfg.base_size * 5.0 / 18.0,
+                            });
+                        }
+                    }
                 }
                 Inline::Space(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -1794,22 +1846,6 @@ impl<'a> ParagraphLayouter<'a> {
             bp: usize,
         }
         let n = nodes.len();
-        // Paragraphs that contain drawn material (pictures, rules) follow
-        // TeX's overfull-box rules rather than the plain-text final-line
-        // heuristic below.
-        let plain_boxes = nodes.iter().all(|nd| match nd {
-            Node::Box(b) => !b.hb.items.iter().any(|it| {
-                matches!(
-                    it,
-                    Item::Rule { .. }
-                        | Item::Line { .. }
-                        | Item::Image { .. }
-                        | Item::Circle { .. }
-                        | Item::Rotated { .. }
-                )
-            }),
-            _ => true,
-        });
         let mut pw = vec![0.0; n + 1];
         let mut ps = vec![0.0; n + 1];
         let mut ph = vec![0.0; n + 1];
@@ -1927,11 +1963,13 @@ impl<'a> ParagraphLayouter<'a> {
                             if natural > target + shrink + 0.01 {
                                 continue;
                             }
-                            if plain_boxes {
-                                (-1.0, 10000.0)
-                            } else {
-                                (0.0, 0.0)
-                            }
+                            // A final line that is overfull but still fits
+                            // within the paragraph's shrink is shipped with
+                            // the ordinary shrink badness, not automatically
+                            // badness 10000: TeX's \parfillskip adds infinite
+                            // stretch at the end, not extra shrink.
+                            let r = (target - natural) / shrink;
+                            (r, 100.0 * r.abs().powi(3))
                         } else {
                             (0.0, 0.0)
                         }

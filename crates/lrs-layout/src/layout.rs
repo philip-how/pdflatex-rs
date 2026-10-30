@@ -778,19 +778,37 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 Block::Heading(h) => {
                     prev_para_depth = None;
                     prev_line_width = None;
-                    if h.level <= 2 {
-                        out.push(VNode::Penalty { value: 60 });
-                        out.push(VNode::Glue {
-                            height: self.heading_space(h.level, true),
-                            stretch: 2.0,
-                            shrink: 2.0,
-                        });
+                    // LaTeX's sectioning commands use \addvspace: the
+                    // heading skip merges with the here-float's preceding
+                    // \intextsep instead of stacking on top of it.  Keep the
+                    // larger of the two.
+                    let before = self.heading_space(h.level, true);
+                    let (stretch, shrink) = if h.level <= 2 { (2.0, 2.0) } else { (1.0, 1.0) };
+                    let prev_glue = matches!(out.last(), Some(VNode::Glue { .. }))
+                        && out.len() >= 2
+                        && matches!(out[out.len() - 2], VNode::HereFloat(_));
+                    out.push(VNode::Penalty {
+                        value: if h.level <= 2 { 60 } else { 50 },
+                    });
+                    if prev_glue {
+                        let idx = out.len().saturating_sub(2);
+                        if let Some(VNode::Glue {
+                            height,
+                            stretch: s,
+                            shrink: sh,
+                        }) = out.get_mut(idx)
+                        {
+                            if *height < before {
+                                *height = before;
+                                *s = stretch;
+                                *sh = shrink;
+                            }
+                        }
                     } else {
-                        out.push(VNode::Penalty { value: 50 });
                         out.push(VNode::Glue {
-                            height: self.heading_space(h.level, true),
-                            stretch: 1.0,
-                            shrink: 1.0,
+                            height: before,
+                            stretch,
+                            shrink,
                         });
                     }
                     let (size, centered) = self.heading_style(h.level);
@@ -2427,6 +2445,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     fn par_cfg(&self, width: Pt) -> ParagraphConfig {
         ParagraphConfig {
             width,
+            math_breaks: false,
             text_width: self.cfg.text_width,
             text_height: self.cfg.text_height,
             indent: self.cfg.par_indent,
@@ -2492,6 +2511,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             .unwrap_or_else(|| crate::paragraph::latex_leading(size, self.cfg.base_size));
         cfg.indent = 0.0;
         cfg.align = Align::Justify;
+        cfg.math_breaks = true;
         (TextStyle::default().with_size(size), cfg)
     }
 

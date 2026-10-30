@@ -2504,7 +2504,9 @@ impl FontBook {
             return self.math_font_run(font, ch, size);
         }
         if ch.is_ascii_digit() || "+()[]!?:;=".contains(ch) {
-            let font = self.text_font_sized(
+            // Math digits, operators and fences use the math text face
+            // (CM/LM), even when \usepackage{times} changes body text.
+            let font = self.math_text_font_sized(
                 TextKey {
                     family: crate::text::Family::Serif,
                     bold: false,
