@@ -4139,7 +4139,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let fh = f.vbox.height + f.vbox.depth + margin;
                             // \intextsep below the float must also fit; the
                             // glues in the node stream provide the space above.
-                            let float_tail = if f.kind == 't' { 0.0 } else { 12.0 };
+                            let float_tail = if f.kind == 't' { 0.0 } else { 40.0 };
                             // Once one float of a kind is deferred, later
                             // floats of the same kind must not pass it.
                             if !here_blocked[ki]
