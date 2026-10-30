@@ -69,6 +69,8 @@ pub struct LayoutConfig {
     pub display_above_extra: Pt,
     pub display_below_extra: Pt,
     pub display_plain_above_extra: Pt,
+    /// Extra leading glue before a theorem-like block.
+    pub theorem_before_extra: Pt,
     pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
@@ -221,6 +223,7 @@ impl Default for LayoutConfig {
             display_above_extra: 0.0,
             display_below_extra: 0.0,
             display_plain_above_extra: 0.0,
+            theorem_before_extra: 0.0,
             display_plain_below_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
@@ -1183,7 +1186,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::Theorem(t) => {
                     out.push(VNode::Glue {
-                        height: 8.0,
+                        height: 8.0 + self.cfg.theorem_before_extra,
                         stretch: 1.0,
                         shrink: 2.0,
                     });
@@ -4174,6 +4177,17 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 > self.cfg.text_height - span_height + 0.01
                                 && i > pos
                             {
+                                if std::env::var("LRS_DEBUG_BREAK").is_ok() {
+                                    eprintln!(
+                                        "BREAK page {} height {:.3} bh {:.3} bd {:.3} footer {:.3} limit {:.3}",
+                                        page_no,
+                                        height,
+                                        b.height,
+                                        b.depth,
+                                        footer_height(footnote_height),
+                                        self.cfg.text_height - span_height
+                                    );
+                                }
                                 break;
                             }
                             height += b.height + b.depth;

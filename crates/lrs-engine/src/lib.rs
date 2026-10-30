@@ -1259,6 +1259,11 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         display_above_extra: 0.0,
         display_below_extra: 0.0,
         display_plain_above_extra: 0.0,
+        theorem_before_extra: if _class == "article" && (size - 12.0).abs() < 0.01 {
+            -1.867
+        } else {
+            0.0
+        },
         display_plain_below_extra: 0.0,
         title_lead: None,
         author_lead: None,
