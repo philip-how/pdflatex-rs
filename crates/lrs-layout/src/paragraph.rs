@@ -1034,7 +1034,8 @@ impl<'a> ParagraphLayouter<'a> {
                     glyphs,
                     color: style.color,
                     link: None,
-                }],
+                    hscale: 1.0,
+}],
             ));
         }
         hb
@@ -1055,8 +1056,7 @@ impl<'a> ParagraphLayouter<'a> {
                 glyphs,
                 color,
                 link,
-                ..
-            } = item
+                .. } = item
             else {
                 return None;
             };
@@ -1117,7 +1117,8 @@ impl<'a> ParagraphLayouter<'a> {
                     glyphs,
                     color,
                     link: link.clone(),
-                }],
+                    hscale: 1.0,
+}],
             ));
         }
         hb
@@ -1320,7 +1321,8 @@ impl<'a> ParagraphLayouter<'a> {
             }],
             color: 0,
             link: None,
-        });
+            hscale: 1.0,
+});
     }
 
     /// LaTeX's \@getlinechar: LINE10's bank of slope glyphs.
@@ -2180,8 +2182,7 @@ impl<'a> ParagraphLayouter<'a> {
                     x,
                     glyphs,
                     link: Some(url),
-                    ..
-                } = item
+                    .. } = item
                 {
                     for g in glyphs {
                         let gx = *x + g.x;
@@ -2235,6 +2236,33 @@ impl<'a> ParagraphLayouter<'a> {
                 });
             }
         }
+    }
+
+    /// Whether a box's width may participate in pdfTeX-style font
+    /// expansion.  Only runs from non-math, non-monospace text faces are
+    /// expandable; math lists, rules and images keep their natural width.
+    fn box_expandable(&self, hb: &HB) -> bool {
+        if hb.width <= 0.0 {
+            return false;
+        }
+        let mut any = false;
+        for item in &hb.items {
+            match item {
+                Item::GlyphRun { font, glyphs, .. } => {
+                    if glyphs.is_empty() {
+                        continue;
+                    }
+                    let face = self.fonts.font(*font);
+                    if face.math.is_some() || face.monospace {
+                        return false;
+                    }
+                    any = true;
+                }
+                Item::Anchor { .. } => {}
+                _ => return false,
+            }
+        }
+        any
     }
 
     fn build_line(
@@ -2360,10 +2388,36 @@ impl<'a> ParagraphLayouter<'a> {
             };
         let justify = cfg.align == Align::Justify && !is_last && hyphen.is_none()
             || cfg.align == Align::Justify && !is_last;
+        // pdfTeX/microtype shipout: choose an integer per-mille font
+        // expansion that closes most of the gap to the target, then set the
+        // glue for whatever remains.  The factor is applied as a horizontal
+        // text-matrix scale to expandable text runs in the PDF writer.
+        let mut g_text = 0.0;
+        for node in &effective {
+            if let Node::Box(b) = node {
+                if self.box_expandable(&b.hb) {
+                    g_text += sp(b.hb.width);
+                }
+            }
+        }
+        if let Some(h) = &hyphen {
+            if self.box_expandable(&h.hb) {
+                g_text += sp(h.hb.width);
+            }
+        }
+        let font_scale = if cfg.font_expansion > 0.0 && justify && !is_last && g_text > 0.0 {
+            let needed = (target - natural) / g_text;
+            let limit = 0.01f64;
+            let e = (needed.clamp(-limit, limit) * 1000.0).round() / 1000.0;
+            if e.abs() > 1e-9 { e } else { 0.0 }
+        } else {
+            0.0
+        };
+        let expanded_natural = natural + font_scale * g_text;
         // TeX computes justified glue from integer scaled points and rounds
         // every glue item separately.  Doing the same avoids sub-sp drift in
         // the PDF's TJ corrections.
-        let natural_sp = (natural * 65536.0).round() as i64;
+        let natural_sp = (expanded_natural * 65536.0).round() as i64;
         let stretch_sp = (stretch * 65536.0).round() as i64;
         let shrink_sp = (shrink * 65536.0).round() as i64;
         let target_sp = (target * 65536.0).round() as i64;
@@ -2407,14 +2461,29 @@ impl<'a> ParagraphLayouter<'a> {
         for node in &effective {
             match node {
                 Node::Box(b) => {
+                    let expand = font_scale != 0.0
+                        && self.box_expandable(&b.hb)
+                        && b.hb.width > 0.0;
+                    let advance = if expand {
+                        b.hb.width * (1.0 + font_scale)
+                    } else {
+                        b.hb.width
+                    };
                     let mut copy = b.hb.clone();
                     copy.shift(x, 0.0);
+                    if expand {
+                        for item in &mut copy.items {
+                            if let Item::GlyphRun { hscale, .. } = item {
+                                *hscale = 1.0 + font_scale;
+                            }
+                        }
+                    }
                     hb.items.extend(copy.items);
-                    hb.width = hb.width.max(x + b.hb.width);
+                    hb.width = hb.width.max(x + advance);
                     hb.height = hb.height.max(b.hb.height);
                     hb.depth = hb.depth.max(b.hb.depth);
                     footnotes.extend(b.footnotes.iter().copied());
-                    x_sp += (b.hb.width * 65536.0).round() as i64;
+                    x_sp += (advance * 65536.0).round() as i64;
                     x = x_sp as f64 / 65536.0;
                 }
                 Node::Glue {
@@ -2460,10 +2529,28 @@ impl<'a> ParagraphLayouter<'a> {
                     break;
                 }
             }
+            if font_scale != 0.0 {
+                // The preceding word's advance was scaled; its glyph list
+                // still carries the unexpanded positions.
+                hyphen_x = x;
+            }
             let mut copy = h.hb;
+            let hyphen_scale = if font_scale != 0.0 && self.box_expandable(&copy) {
+                1.0 + font_scale
+            } else {
+                1.0
+            };
+            if hyphen_scale != 1.0 {
+                for item in &mut copy.items {
+                    if let Item::GlyphRun { hscale, .. } = item {
+                        *hscale = hyphen_scale;
+                    }
+                }
+            }
+            let hyphen_w = copy.width * hyphen_scale;
             copy.shift(hyphen_x, 0.0);
             hb.items.extend(copy.items);
-            hb.width = hb.width.max(hyphen_x + copy.width);
+            hb.width = hb.width.max(hyphen_x + hyphen_w);
             hb.height = hb.height.max(copy.height);
             hb.depth = hb.depth.max(copy.depth);
         }
@@ -2810,9 +2897,11 @@ fn hash_hb(hb: &HB) -> u64 {
                 color,
                 link,
                 glyphs,
+                hscale,
             } => {
                 0u8.hash(&mut h);
                 font.0.hash(&mut h);
+                hscale.to_bits().hash(&mut h);
                 size.to_bits().hash(&mut h);
                 x.to_bits().hash(&mut h);
                 y.to_bits().hash(&mut h);

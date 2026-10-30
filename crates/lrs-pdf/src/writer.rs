@@ -369,8 +369,10 @@ fn page_hash(page: &Page) -> u64 {
                 glyphs,
                 color,
                 link,
+                hscale,
             } => {
                 0u8.hash(&mut h);
+                hscale.to_bits().hash(&mut h);
                 font.0.hash(&mut h);
                 size.to_bits().hash(&mut h);
                 x.to_bits().hash(&mut h);
@@ -508,8 +510,7 @@ fn collect_used(
 ) {
     for item in page.items.iter() {
         if let Item::GlyphRun {
-            font, size, glyphs, ..
-        } = item
+            font, size, glyphs, .. } = item
         {
             let set = out.entry(*font).or_default();
             for g in glyphs {
@@ -1590,7 +1591,12 @@ fn page_content(
         size: f64,
         color: u32,
         link: Option<String>,
+        /// Page-space origin of a horizontally scaled run (`hscale != 1`).
+        x: f64,
         y: f64,
+        hscale: f64,
+        /// Page-space glyph targets for unscaled runs; text-space targets
+        /// relative to `x` for scaled runs.
         glyphs: Vec<(f64, u16)>,
     }
     struct TextStream {
@@ -1600,6 +1606,8 @@ fn page_content(
         color: Option<u32>,
         origin_sp: Option<(i64, i64)>,
         pen_sp: Option<(i64, i64)>,
+        /// Current horizontal text scale; `None` is an unscaled matrix.
+        hscale: Option<f64>,
     }
     fn fmt_milli(q: i64) -> String {
         let sign = if q < 0 { "-" } else { "" };
@@ -1708,15 +1716,45 @@ fn page_content(
                 .push_str(&format!("{} {} {} rg\n", fmt(r), fmt(g), fmt(b)));
             text.color = Some(group.color);
         }
-        let gx_sp = (group.glyphs[0].0 * 65536.0).round() as i64;
+        let scaled = (group.hscale - 1.0).abs() > 1e-9;
         let gy_sp = (group.y * 65536.0).round() as i64;
-        let line_change = text.pen_sp.map_or(true, |(_, py)| py != gy_sp);
-        let start_sp = if line_change {
-            let (sx, _) = move_text(text, group.glyphs[0].0, group.y);
-            text.pen_sp = Some((sx, gy_sp));
-            sx
+        let start_sp = if scaled {
+            // Enter the scaled text space with an absolute matrix, matching
+            // pdfTeX's `1.02 0 0 1 x y Tm` for an expanded line.
+            let x_sp = (group.x * 65536.0).round() as i64;
+            let (qx, ox) = divide_scaled(x_sp, 6_578_176, 5);
+            let (qy, oy) = divide_scaled(gy_sp, 6_578_176, 5);
+            text.buf.push_str(&format!(
+                "{} 0 0 1 {} {} Tm\n",
+                fmt(group.hscale),
+                fmt_milli(qx),
+                fmt_milli(qy)
+            ));
+            text.origin_sp = Some((ox, oy));
+            text.hscale = Some(group.hscale);
+            text.pen_sp = Some((ox, oy));
+            0
+        } else if text.hscale.is_some_and(|h| (h - 1.0).abs() > 1e-9) {
+            // Return to an unscaled matrix at this run's page position.
+            let x_sp = (group.glyphs[0].0 * 65536.0).round() as i64;
+            let (qx, ox) = divide_scaled(x_sp, 6_578_176, 5);
+            let (qy, oy) = divide_scaled(gy_sp, 6_578_176, 5);
+            text.buf
+                .push_str(&format!("1 0 0 1 {} {} Tm\n", fmt_milli(qx), fmt_milli(qy)));
+            text.origin_sp = Some((ox, oy));
+            text.hscale = Some(1.0);
+            text.pen_sp = Some((ox, oy));
+            ox
         } else {
-            text.pen_sp.map(|(px, _)| px).unwrap_or(gx_sp)
+            let gx_sp = (group.glyphs[0].0 * 65536.0).round() as i64;
+            let line_change = text.pen_sp.map_or(true, |(_, py)| py != gy_sp);
+            if line_change {
+                let (sx, _) = move_text(text, group.glyphs[0].0, group.y);
+                text.pen_sp = Some((sx, gy_sp));
+                sx
+            } else {
+                text.pen_sp.map(|(px, _)| px).unwrap_or(gx_sp)
+            }
         };
         let mut tj = String::from("[");
         // pdfTeX groups every run of characters that needs no TJ correction
@@ -1773,9 +1811,20 @@ fn page_content(
                 delta_sp += ((data.pdf_advance(*gid, group.size) * 65536.0).round()) as i64;
             }
             flush_hex(&mut tj, &mut hex);
-            text.pen_sp = Some((start_sp + delta_sp, gy_sp));
+            if scaled {
+                let origin = text.origin_sp.map(|(x, _)| x).unwrap_or(0);
+                let page = origin
+                    + (group.hscale * delta_sp as f64).round() as i64;
+                text.pen_sp = Some((page, gy_sp));
+            } else {
+                text.pen_sp = Some((start_sp + delta_sp, gy_sp));
+            }
         } else {
-            let mut pen = start_sp as f64 / 65536.0;
+            let mut pen = if scaled {
+                0.0
+            } else {
+                start_sp as f64 / 65536.0
+            };
             let mut hex = String::new();
             for (target, gid) in &group.glyphs {
                 let delta = *target - pen;
@@ -1789,7 +1838,13 @@ fn page_content(
                 pen += data.pdf_advance(*gid, group.size);
             }
             flush_hex(&mut tj, &mut hex);
-            text.pen_sp = Some(((pen * 65536.0).round() as i64, gy_sp));
+            let page_pen = if scaled {
+                let origin = text.origin_sp.map(|(x, _)| x).unwrap_or(0);
+                origin + (group.hscale * pen * 65536.0).round() as i64
+            } else {
+                (pen * 65536.0).round() as i64
+            };
+            text.pen_sp = Some((page_pen, gy_sp));
         }
         tj.push_str("] TJ\n");
         text.buf.push_str(&tj);
@@ -1815,6 +1870,7 @@ fn page_content(
             text.color = None;
             text.origin_sp = None;
             text.pen_sp = None;
+            text.hscale = None;
         }
     }
 
@@ -1839,7 +1895,32 @@ fn page_content(
                     glyphs,
                     color,
                     link,
+                    hscale,
                 } => {
+                    let scaled = (*hscale - 1.0).abs() > 1e-9;
+                    if scaled {
+                        // A scaled run is emitted as its own text-matrix
+                        // block: glyph targets stay in unexpanded text space
+                        // and the matrix carries the horizontal expansion.
+                        flush(group.take(), text, links, fonts, resources, type1_fonts);
+                        group = Some(Group {
+                            font: *font,
+                            size: *size,
+                            color: *color,
+                            link: link.as_ref().map(|s| s.to_string()),
+                            x: *x,
+                            y: *y,
+                            hscale: *hscale,
+                            glyphs: Vec::new(),
+                        });
+                        if let Some(g) = &mut group {
+                            for glyph in glyphs {
+                                g.glyphs.push((glyph.x, glyph.gid));
+                            }
+                        }
+                        flush(group.take(), text, links, fonts, resources, type1_fonts);
+                        continue;
+                    }
                     for glyph in glyphs {
                         let target_x = *x + glyph.x;
                         let target_y = *y + glyph.y;
@@ -1849,6 +1930,7 @@ fn page_content(
                                 && g.color == *color
                                 && g.link.as_deref() == link.as_deref()
                                 && (g.y - target_y).abs() < 0.001
+                                && (g.hscale - 1.0).abs() < 1e-9
                         });
                         if !same {
                             flush(group.take(), text, links, fonts, resources, type1_fonts);
@@ -1857,7 +1939,9 @@ fn page_content(
                                 size: *size,
                                 color: *color,
                                 link: link.as_ref().map(|s| s.to_string()),
+                                x: *x,
                                 y: target_y,
+                                hscale: 1.0,
                                 glyphs: Vec::new(),
                             });
                         }
@@ -2139,6 +2223,7 @@ fn page_content(
         color: None,
         origin_sp: None,
         pen_sp: None,
+        hscale: None,
     };
     emit(
         &page.items,
