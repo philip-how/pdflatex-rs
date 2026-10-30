@@ -12,7 +12,7 @@ use std::rc::Rc;
 #[derive(Default)]
 pub struct LayoutCache {
     paragraphs: HashMap<u64, Rc<ParagraphLayout>>,
-    math: HashMap<u64, Rc<HB>>,
+    math: HashMap<u64, (Rc<HB>, f64)>,
     pages: HashMap<u64, Rc<Page>>,
     materials: HashMap<u64, Rc<CachedMaterial>>,
     pub hits: u64,
@@ -48,7 +48,7 @@ impl LayoutCache {
         self.paragraphs.insert(key, layout);
     }
 
-    pub fn math(&mut self, key: u64) -> Option<Rc<HB>> {
+    pub fn math(&mut self, key: u64) -> Option<(Rc<HB>, f64)> {
         if let Some(v) = self.math.get(&key) {
             self.hits += 1;
             Some(v.clone())
@@ -93,11 +93,11 @@ impl LayoutCache {
         self.pages.insert(key, page);
     }
 
-    pub fn insert_math(&mut self, key: u64, hb: Rc<HB>) {
+    pub fn insert_math(&mut self, key: u64, hb: Rc<HB>, start: f64) {
         if self.math.len() > 16_384 {
             self.math.clear();
         }
-        self.math.insert(key, hb);
+        self.math.insert(key, (hb, start));
     }
 
     pub fn entries(&self) -> usize {

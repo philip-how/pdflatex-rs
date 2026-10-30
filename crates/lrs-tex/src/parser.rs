@@ -446,6 +446,9 @@ impl Parser {
             }
             if tok.is_control("par") {
                 self.saw_par = true;
+                // A blank line after a display or environment starts an
+                // indented paragraph.
+                self.next_indent = true;
                 continue;
             }
             if tok.is_end_group() {
@@ -2840,6 +2843,9 @@ impl Parser {
     }
 
     fn build_display_math(&mut self, tokens: Vec<Token>, env: &str, line: u32) -> Block {
+        // Text after a display continues the interrupted paragraph without
+        // a first-line indent.
+        self.next_indent = false;
         let starred = env.ends_with('*');
         let rows_tokens = math::split_rows(&tokens);
         let mut rows = Vec::new();

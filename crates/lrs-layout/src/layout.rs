@@ -594,6 +594,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         // the distance to the next baseline using that depth and the next
         // line's height.
         let mut prev_para_depth: Option<f64> = None;
+        // Natural width of the last line of the preceding paragraph, used
+        // for TeX's short-display skips.
+        let mut prev_line_width: Option<f64> = None;
         for (block_index, block) in blocks.iter().enumerate() {
             let key = block_key(
                 block,
@@ -719,9 +722,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     self.push_paragraph(&mut out, layout.clone(), x);
                     prev_para_depth = layout.lines.last().map(|line| line.depth);
+                    prev_line_width = layout.lines.last().map(|line| line.natural_width);
                     if !matches!(
                         blocks.get(block_index + 1),
-                        Some(Block::Paragraph(_)) | Some(Block::VSpace(_))
+                        Some(Block::Paragraph(_))
+                            | Some(Block::VSpace(_))
+                            | Some(Block::DisplayMath(_))
                     ) {
                         let baseline_glue =
                             (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
@@ -735,6 +741,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::Heading(h) => {
                     prev_para_depth = None;
+                    prev_line_width = None;
                     if h.level <= 2 {
                         out.push(VNode::Penalty { value: 60 });
                         out.push(VNode::Glue {
@@ -848,8 +855,25 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .rows
                         .iter()
                         .any(|r| r.cells.iter().any(|cell| cell.iter().any(math_has_limits)));
+                    let key = math_key(d.id, width, self.context_hash);
+                    let (hb, display_start) = if let Some(cached) = self.cache.math(key) {
+                        cached
+                    } else {
+                        let (hb, start, _total) = self.display_math(d, width);
+                        let hb = Rc::new(hb);
+                        self.cache.insert_math(key, hb.clone(), start);
+                        (hb, start)
+                    };
+                    // TeX uses \abovedisplayshortskip when a one-line
+                    // display starts to the right of the preceding line.
+                    let short_display = !after_display
+                        && d.rows.len() == 1
+                        && prev_line_width.is_some_and(|w| w <= display_start + 0.01);
+                    prev_line_width = None;
                     let (above, below) = if after_display {
                         (1.0, 6.0)
+                    } else if short_display {
+                        (0.0, 6.5)
                     } else if self.cfg.base_size >= 11.5 {
                         (12.0, 12.0)
                     } else if self.cfg.base_size >= 10.5 {
@@ -857,6 +881,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     } else {
                         (7.0, 10.0)
                     };
+                    if !after_display
+                        && !short_display
+                        && self.cfg.base_size < 11.5
+                        && block_index > 0
+                        && matches!(blocks[block_index - 1], Block::Paragraph(_))
+                    {
+                        // TeX keeps the paragraph's baselineskip glue before
+                        // a normal display; the short-display skip replaces
+                        // it instead.
+                        out.push(VNode::Glue {
+                            height: (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0),
+                            stretch: 1.0,
+                            shrink: 0.0,
+                        });
+                    }
                     out.push(VNode::Glue {
                         height: above
                             + if limit_display {
@@ -868,14 +907,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         shrink: 5.0,
                     });
                     out.push(VNode::Penalty { value: 0 });
-                    let key = math_key(d.id, width, self.context_hash);
-                    let hb = if let Some(cached) = self.cache.math(key) {
-                        cached
-                    } else {
-                        let hb = Rc::new(self.display_math(d, width));
-                        self.cache.insert_math(key, hb.clone());
-                        hb
-                    };
                     let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items.clone());
                     vb.x = x;
                     vb.content_hash = key;
@@ -2430,7 +2461,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
     }
 
-    fn display_math(&mut self, d: &DisplayMath, width: Pt) -> HB {
+    fn display_math(&mut self, d: &DisplayMath, width: Pt) -> (HB, f64, f64) {
         struct Row {
             cells: Vec<HB>,
             number: Option<HB>,
@@ -2491,7 +2522,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             });
         }
         if rows.is_empty() {
-            return HB::new();
+            return (HB::new(), 0.0, 0.0);
         }
         let gap = if aligned {
             // amsmath's align puts the relation and the right-hand side in
@@ -2638,7 +2669,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         hb.width = width;
         hb.height = height;
         hb.depth = depth;
-        hb
+        (hb, start, total)
     }
 
     fn layout_list(
