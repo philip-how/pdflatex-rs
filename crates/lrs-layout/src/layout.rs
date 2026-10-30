@@ -65,19 +65,7 @@ pub struct LayoutConfig {
     /// Extra space inserted before headings (style calibration).
     pub heading_before_extra: Pt,
     pub heading_after_extra: Pt,
-    /// Per-level `\@startsection` skips parsed from a document style file.
-    /// `None` keeps article.cls's built-in values.
-    pub heading_before: [Option<Pt>; 7],
-    pub heading_after: [Option<Pt>; 7],
-    /// Plus/minus components of those skips; `None` keeps the calibrated
-    /// article.cls defaults.
-    pub heading_before_stretch: [Option<Pt>; 7],
-    pub heading_after_stretch: [Option<Pt>; 7],
-    pub heading_before_shrink: [Option<Pt>; 7],
-    pub heading_after_shrink: [Option<Pt>; 7],
-    /// Stretch component of `\parskip` (article.cls's 1pt default).
-    pub par_skip_stretch: Pt,
-    /// LaTeX 2.09 document (\documentstyle).
+    /// LaTeX 2.09 document (\\documentstyle).
     pub legacy209: bool,
     /// Extra space around display math for a class whose skips differ.
     pub display_above_extra: Pt,
@@ -243,13 +231,6 @@ impl Default for LayoutConfig {
             heading_number_period: false,
             heading_before_extra: 0.0,
             heading_after_extra: 0.0,
-            heading_before: [None; 7],
-            heading_after: [None; 7],
-            heading_before_stretch: [None; 7],
-            heading_after_stretch: [None; 7],
-            heading_before_shrink: [None; 7],
-            heading_after_shrink: [None; 7],
-            par_skip_stretch: 1.0,
             legacy209: false,
             display_above_extra: 0.0,
             display_below_extra: 0.0,
@@ -805,7 +786,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         out.push(VNode::Glue {
                             height: self.cfg.par_skip + glue,
-                            stretch: self.cfg.par_skip_stretch,
+                            stretch: 1.0,
                             shrink: 0.0,
                         });
                     }
@@ -829,8 +810,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
                         out.push(VNode::Glue {
                             height: baseline_glue,
-                            // TeX's interline glue carries no stretch.
-                            stretch: 0.0,
+                            stretch: 1.0,
                             shrink: 0.0,
                         });
                         prev_para_depth = None;
@@ -850,7 +830,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     {
                         before += 2.05;
                     }
-                    let (stretch, shrink) = self.heading_flex(h.level, true);
+                    let (stretch, shrink) = if h.level <= 2 { (2.0, 2.0) } else { (1.0, 1.0) };
                     let prev_glue = matches!(out.last(), Some(VNode::Glue { .. }))
                         && out.len() >= 2
                         && matches!(out[out.len() - 2], VNode::HereFloat(_));
@@ -962,11 +942,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     prev_para_depth = Some(heading_depth);
                     // Keep a heading with the material that follows it.
                     out.push(VNode::Penalty { value: 10000 });
-                    let (after_stretch, after_shrink) = self.heading_flex(h.level, false);
                     out.push(VNode::Glue {
                         height: self.heading_space(h.level, false),
-                        stretch: after_stretch,
-                        shrink: after_shrink,
+                        // TeX's \@startsection afterskip carries more
+                        // finite stretch than \parskip, so \flushbottom
+                        // opens the heading gap about three times as much.
+                        stretch: 3.0,
+                        shrink: 1.0,
                     });
                     // \@afterheading forbids a page break between the
                     // heading and the first paragraph line.
@@ -2675,12 +2657,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             .tfm_for(crate::font::MetricsFamily::Regular, em)
             .map(|t| t.param_scaled(4, (em * 65536.0).round() as i64) as f64 / 65536.0)
             .unwrap_or(0.43055 * em);
-        let base = if before {
-            self.cfg.heading_before[level as usize]
-        } else {
-            self.cfg.heading_after[level as usize]
-        }
-        .unwrap_or_else(|| match (level, before) {
+        let base = match (level, before) {
             (0, true) => 1.5 * em,
             (0, false) => em,
             (1, true) => 3.5 * ex,
@@ -2691,28 +2668,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (3, false) => 1.5 * ex,
             (_, true) => 0.6 * em,
             (_, false) => 0.2 * em,
-        });
+        };
         base + if before {
             self.cfg.heading_before_extra
         } else {
             self.cfg.heading_after_extra
         }
-    }
-
-    fn heading_flex(&self, level: u8, before: bool) -> (Pt, Pt) {
-        let idx = level as usize;
-        let stored_s = if before {
-            self.cfg.heading_before_stretch[idx]
-        } else {
-            self.cfg.heading_after_stretch[idx]
-        };
-        let stored_h = if before {
-            self.cfg.heading_before_shrink[idx]
-        } else {
-            self.cfg.heading_after_shrink[idx]
-        };
-        let (ds, dh) = if level <= 2 { (2.0, 2.0) } else { (1.0, 1.0) };
-        (stored_s.unwrap_or(ds), stored_h.unwrap_or(dh))
     }
 
     fn display_math(&mut self, d: &DisplayMath, width: Pt) -> (HB, f64, f64) {
@@ -4391,23 +4352,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             } else {
                                 float_blocked[ki] = true;
                                 scanned_floats.push((i, f.clone()));
-                                // An oversized top float cannot be placed
-                                // here.  TeX's page builder then breaks at
-                                // the last legal breakpoint before the
-                                // insertion instead of continuing text and
-                                // letting the next page start with a float
-                                // above a split paragraph.
-                                let after_heading = matches!(
-                                    material.get(i.wrapping_sub(1)),
-                                    Some(VNode::Penalty { value: 10000 })
-                                );
-                                if f.placement == 't'
-                                    && after_heading
-                                    && let Some((bp, _)) = last_break
-                                    && bp > pos
-                                {
-                                    break;
-                                }
                             }
                             i += 1;
                         }
@@ -5670,7 +5614,8 @@ fn scale_vbox(vb: &mut VBox, factor: f64) {
         for item in items {
             match item {
                 Item::GlyphRun {
-                    size, x, y, glyphs, .. } => {
+                    size, x, y, glyphs, ..
+                } => {
                     *size *= factor;
                     *x *= factor;
                     *y *= factor;

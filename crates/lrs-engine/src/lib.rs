@@ -195,7 +195,7 @@ impl Engine {
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
         layout_cfg.font_expansion = if expanded_source.contains("microtype") {
-            0.02
+            0.032
         } else {
             0.0
         };
@@ -1279,13 +1279,6 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         heading_number_period: false,
         heading_before_extra: 0.0,
         heading_after_extra: 0.0,
-        heading_before: [None; 7],
-        heading_after: [None; 7],
-        heading_before_stretch: [None; 7],
-        heading_after_stretch: [None; 7],
-        heading_before_shrink: [None; 7],
-        heading_after_shrink: [None; 7],
-        par_skip_stretch: 1.0,
         legacy209: false,
         display_above_extra: 0.0,
         display_below_extra: 0.0,
@@ -1402,15 +1395,6 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
     }
 }
 
-fn parse_dim_tex(s: &str) -> Option<f64> {
-    let t = s
-        .trim()
-        .replace("\\p@", "pt")
-        .replace("\\z@", "0pt")
-        .replace("\\@ne", "1");
-    parse_dim(&t)
-}
-
 fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
     let mut rest = source;
     while let Some(pos) = rest.find("\\setlength") {
@@ -1442,21 +1426,6 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
         };
         let (value, after_value) = balanced_group(rest_name, value_open);
         match name.trim() {
-            "\\parskip" => {
-                if let Some(v) = parse_dim_tex(&value) {
-                    cfg.par_skip = v;
-                }
-                let plus = value.split("\\@plus").nth(1).and_then(|rest| {
-                    let end = rest.find("\\@minus").unwrap_or(rest.len());
-                    parse_dimension_prefix(rest[..end].trim(), cfg.base_size).map(f64::abs)
-                });
-                cfg.par_skip_stretch = plus.unwrap_or(0.0);
-            }
-            "\\parindent" => {
-                if let Some(v) = parse_dim_tex(&value) {
-                    cfg.par_indent = v;
-                }
-            }
             "\\textwidth" => {
                 if let Some(v) = parse_dim(&value) {
                     cfg.text_width = v;
@@ -2185,34 +2154,7 @@ fn apply_section_styles(cfg: &mut LayoutConfig, source: &str) {
         }
         cfg.heading_bold[level] = format.contains("\\bf") || format.contains("\\bfseries");
         cfg.heading_ragged[level] = format.contains("\\raggedright");
-        for (which, raw) in skips.iter().enumerate() {
-            let before = which == 0;
-            let signed = |s: &str| {
-                parse_dimension_prefix(s.trim(), cfg.base_size).map(f64::abs)
-            };
-            if let Some(v) = signed(raw) {
-                if before {
-                    cfg.heading_before[level] = Some(v);
-                } else {
-                    cfg.heading_after[level] = Some(v);
-                }
-            }
-            let plus = raw.split("\\@plus").nth(1).and_then(|rest| {
-                let end = rest.find("\\@minus").unwrap_or(rest.len());
-                signed(&rest[..end])
-            });
-            let minus = raw.split("\\@minus").nth(1).and_then(|rest| {
-                let end = rest.find("\\@plus").unwrap_or(rest.len());
-                signed(&rest[..end])
-            });
-            if before {
-                cfg.heading_before_stretch[level] = plus;
-                cfg.heading_before_shrink[level] = minus;
-            } else {
-                cfg.heading_after_stretch[level] = plus;
-                cfg.heading_after_shrink[level] = minus;
-            }
-        }
+        let _ = skips;
     }
 }
 
@@ -2800,30 +2742,6 @@ fn loads_graphics_driver(source: &str) -> bool {
     false
 }
 
-/// Brace nesting depth at a byte offset, ignoring escaped braces.  A
-/// length assignment inside a macro body or environment argument is local
-/// to that group, so it must not change the document-wide layout.
-fn brace_depth_at(text: &str, pos: usize) -> usize {
-    let mut depth = 0usize;
-    let bytes = text.as_bytes();
-    let mut i = 0usize;
-    while i < pos && i < bytes.len() {
-        match bytes[i] {
-            b'\\' => i += 2,
-            b'{' => {
-                depth += 1;
-                i += 1;
-            }
-            b'}' => {
-                depth = depth.saturating_sub(1);
-                i += 1;
-            }
-            _ => i += 1,
-        }
-    }
-    depth
-}
-
 fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
     let keys = [
         "\\textwidth",
@@ -2842,12 +2760,7 @@ fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
     for key in keys {
         let mut rest = source;
         while let Some(pos) = rest.find(key) {
-            let abs = source.len() - rest.len() + pos;
             let after = &rest[pos + key.len()..];
-            if brace_depth_at(source, abs) != 0 {
-                rest = after;
-                continue;
-            }
             if after.starts_with("true") {
                 rest = after;
                 continue;
@@ -2887,7 +2800,7 @@ fn apply_length_assignments(cfg: &mut LayoutConfig, source: &str) {
                     "\\baselineskip" => cfg.baselineskip = v,
                     _ => {}
                 }
-                rest = &after[(after.len() - r.len()) + end..];
+                rest = &after[end..];
             } else {
                 rest = after;
             }
