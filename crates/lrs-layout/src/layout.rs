@@ -4014,10 +4014,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let ki = if f.kind == 't' { 1 } else { 0 };
                             let margin = if f.kind == 't' { 90.0 } else { 2.0 };
                             let fh = f.vbox.height + f.vbox.depth + margin;
+                            // \intextsep below the float must also fit; the
+                            // glues in the node stream provide the space above.
+                            let float_tail = if f.kind == 't' { 0.0 } else { 12.0 };
                             // Once one float of a kind is deferred, later
                             // floats of the same kind must not pass it.
                             if !here_blocked[ki]
-                                && height + fh + footer_height(footnote_height)
+                                && height + fh + float_tail + footer_height(footnote_height)
                                     <= self.cfg.text_height - span_height + 0.01
                             {
                                 height += fh;
@@ -4763,6 +4766,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             match node {
                 VNode::Box(b) | VNode::HereFloat(FloatBox { vbox: b, .. }) => {
+                    let here_float = matches!(node, VNode::HereFloat(_));
                     let anchor_only = match &b.items {
                         BoxItems::Owned(items) => {
                             !items.is_empty()
@@ -4848,7 +4852,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                     }
                     items.extend(shifted);
-                    cursor += b.height + b.depth;
+                    cursor += b.height + b.depth + if here_float { 12.0 } else { 0.0 };
                 }
                 VNode::Glue {
                     height,
