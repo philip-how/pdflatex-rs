@@ -194,6 +194,11 @@ impl Engine {
         self.fonts.set_font_mode(serif_font, nimbus_sans);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
+        layout_cfg.font_expansion = if expanded_source.contains("microtype") {
+            0.01
+        } else {
+            0.0
+        };
         layout_cfg.flush_bottom = layout_cfg.flush_bottom
             || expanded_source.contains("\\flushbottom")
             || (layout_cfg.column_count() > 1 && !expanded_source.contains("\\raggedbottom"));
@@ -1278,6 +1283,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             0.0
         },
         aligned_para_context: _class == "article" && (size - 12.0).abs() < 0.01,
+        font_expansion: 0.0,
         display_plain_below_extra: 0.0,
         title_lead: None,
         author_lead: None,

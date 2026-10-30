@@ -18,6 +18,9 @@ pub struct ParagraphConfig {
     /// Full text block height (\textheight).
     pub text_height: Pt,
     pub indent: Pt,
+    /// Extra per-line glyph-width flexibility (microtype expansion), as a
+    /// fraction of the line's natural width.
+    pub font_expansion: f64,
     pub align: Align,
     pub base_size: Pt,
     pub baselineskip: Pt,
@@ -48,6 +51,7 @@ impl Default for ParagraphConfig {
             text_width: 345.0,
             text_height: 550.0,
             indent: 15.0,
+            font_expansion: 0.0,
             align: Align::Justify,
             base_size: 10.0,
             baselineskip: 12.0,
@@ -1920,8 +1924,13 @@ impl<'a> ParagraphLayouter<'a> {
                     }
                     let star = state.pos;
                     let width = pw[bp] - pw[star];
-                    let stretch = ps[bp] - ps[star];
-                    let shrink = ph[bp] - ph[star];
+                    let mut stretch = ps[bp] - ps[star];
+                    let mut shrink = ph[bp] - ph[star];
+                    if cfg.font_expansion > 0.0 {
+                        let extra = cfg.font_expansion * width.abs();
+                        stretch += extra;
+                        shrink += extra;
+                    }
                     let line_first = star == 0 && first_chunk;
                     let target = cfg.width - if line_first { cfg.indent } else { 0.0 };
                     let mut extra_hyphen = 0.0;

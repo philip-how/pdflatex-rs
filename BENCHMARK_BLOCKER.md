@@ -207,12 +207,16 @@ selection.
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
 | gan | 122 | 728 | 24,854 | page-5 display spacing, table/caption offsets |
-| attention | 328 | 21,032 | 7,163 | microtype per-line font expansion |
+| attention | 307 | 20,946 | 7,161 | microtype per-line font expansion |
 | resnet | 960 | 2,572 | 25,946 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 872 | 3,837 | 54,806 | page-boundary line breaks; abstract lines now match |
 | ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
 | shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
+
+Microtype documents now give the line breaker 1% glyph-width
+flexibility per line (without yet scaling the rendered glyphs), which
+reproduces some of pdfTeX's expansion-driven break choices.
 
 Round of fixes behind this table: table `p`/`m`/`b` column
 specifications no longer reparse their width groups into phantom columns,

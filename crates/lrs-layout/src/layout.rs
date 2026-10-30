@@ -74,6 +74,8 @@ pub struct LayoutConfig {
     /// Restore paragraph context for an Aligned group that follows a
     /// heading (12pt article theorem paragraphs).
     pub aligned_para_context: bool,
+    /// Microtype-style per-line font-expansion flexibility.
+    pub font_expansion: f64,
     pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
@@ -232,6 +234,7 @@ impl Default for LayoutConfig {
             display_plain_above_extra: 0.0,
             theorem_before_extra: 0.0,
             aligned_para_context: false,
+            font_expansion: 0.0,
             display_plain_below_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
@@ -2519,6 +2522,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             text_width: self.cfg.text_width,
             text_height: self.cfg.text_height,
             indent: self.cfg.par_indent,
+            font_expansion: self.cfg.font_expansion,
             align: Align::Justify,
             base_size: self.cfg.base_size,
             baselineskip: self.cfg.baselineskip,
