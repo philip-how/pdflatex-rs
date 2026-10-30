@@ -330,6 +330,10 @@ impl Engine {
             layout_cfg.author_lead = Some(4.430);
             layout_cfg.date_gap_extra = 2.950;
             layout_cfg.heading_after_extra = -0.632;
+            // 12pt article's footnotes sit on the text-block bottom; the
+            // default 20pt inset was a 10pt calibration.
+            layout_cfg.footnote_bottom = -0.9231;
+            layout_cfg.footnote_first_gap_extra = 0.1004;
         }
         if class.0 == "article" && layout_cfg.abstract_size.is_none() && !layout_cfg.custom_abstract
         {
@@ -1318,6 +1322,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         footnote_bottom: 20.0,
         footnote_sep: 2.0,
         footnote_label_width: None,
+        footnote_first_gap_extra: 0.0,
         vspace_cache_extra: 0.0,
         heading_size: [None; 7],
         heading_bold: [true; 7],

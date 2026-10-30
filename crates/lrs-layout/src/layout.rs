@@ -113,6 +113,8 @@ pub struct LayoutConfig {
     pub footnote_sep: Pt,
     /// Fixed width of the right-aligned footnote marker box.
     pub footnote_label_width: Option<Pt>,
+    /// Extra space between the first and later lines of a footnote.
+    pub footnote_first_gap_extra: Pt,
     /// Extra glue after a cached \vspace block (LaTeX 2.09 compatibility).
     pub vspace_cache_extra: Pt,
     pub footnote_leading: Pt,
@@ -255,6 +257,7 @@ impl Default for LayoutConfig {
             footnote_bottom: 20.0,
             footnote_sep: 2.0,
             footnote_label_width: None,
+            footnote_first_gap_extra: 0.0,
             vspace_cache_extra: 0.0,
             footnote_leading: 9.5,
             heading_size: [None; 7],
@@ -3643,7 +3646,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 .skip(1)
                 .map(|l| l.baseline_advance)
                 .sum::<f64>()
-                + layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
+                + layout.lines.last().map(|l| l.depth).unwrap_or(0.0)
+                + self.cfg.footnote_first_gap_extra;
             let mut hb = HB::new();
             let mut baseline = 0.0;
             marker.shift(
@@ -3654,6 +3658,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             for (i, line) in layout.lines.iter().enumerate() {
                 if i > 0 {
                     baseline += line.baseline_advance;
+                    if i == 1 {
+                        baseline += self.cfg.footnote_first_gap_extra;
+                    }
                 }
                 let mut copy = line.hb.clone();
                 copy.shift(0.0, -baseline);
