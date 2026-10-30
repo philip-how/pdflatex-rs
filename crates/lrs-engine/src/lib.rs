@@ -194,6 +194,9 @@ impl Engine {
         self.fonts.set_font_mode(serif_font, nimbus_sans);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
         layout_cfg.array_stretch = scan_arraystretch(&expanded_source);
+        layout_cfg.flush_bottom = layout_cfg.flush_bottom
+            || expanded_source.contains("\\flushbottom")
+            || (layout_cfg.column_count() > 1 && !expanded_source.contains("\\raggedbottom"));
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
         if layout_cfg.heading_number_period {
@@ -1195,6 +1198,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_leading: None,
         paragraph_leading: None,
         paragraph_tolerance: 200.0,
+        flush_bottom: false,
         array_stretch: 1.0,
         size_overrides: Vec::new(),
         page_numbers: true,
@@ -1663,6 +1667,12 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
         apply_size_overrides(cfg, &text);
+        if text.contains("\\flushbottom") {
+            cfg.flush_bottom = true;
+        }
+        if text.contains("\\raggedbottom") {
+            cfg.flush_bottom = false;
+        }
         if strip_comments(&text).contains("\\pagestyle{empty}") {
             cfg.page_numbers = false;
         }

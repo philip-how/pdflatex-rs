@@ -50,6 +50,8 @@ pub struct LayoutConfig {
     pub abstract_leading: Option<Pt>,
     pub paragraph_leading: Option<Pt>,
     pub paragraph_tolerance: f64,
+    /// \flushbottom: distribute a page's leftover height across its glue.
+    pub flush_bottom: bool,
     /// LaTeX's \arraystretch (tabular row height multiplier).
     pub array_stretch: f64,
     /// Font-size declarations overridden by document styles.
@@ -194,6 +196,7 @@ impl Default for LayoutConfig {
             abstract_leading: None,
             paragraph_leading: None,
             paragraph_tolerance: 200.0,
+            flush_bottom: false,
             array_stretch: 1.0,
             size_overrides: Vec::new(),
             author_tabular: false,
@@ -330,6 +333,9 @@ struct ColumnSlice {
     floats: Vec<FloatBox>,
     /// Material indices omitted from this column (deferred here-floats).
     skip: Vec<usize>,
+    /// This natural column break may receive \flushbottom stretch; explicit
+    /// \newpage/\clearpage columns are filled with \vfil in TeX instead.
+    fill: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -843,7 +849,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Penalty { value: 10000 });
                     out.push(VNode::Glue {
                         height: self.heading_space(h.level, false),
-                        stretch: 1.0,
+                        // TeX's \@startsection afterskip carries more
+                        // finite stretch than \parskip, so \flushbottom
+                        // opens the heading gap about three times as much.
+                        stretch: 3.0,
                         shrink: 1.0,
                     });
                     // \@afterheading forbids a page break between the
@@ -4171,6 +4180,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     footnotes: note_ids,
                     floats: column_floats,
                     skip: skipped,
+                    fill: !forced,
                 });
                 pos = next;
                 let clear_break =
@@ -4206,6 +4216,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 footnotes: Vec::new(),
                                 floats: Vec::new(),
                                 skip: Vec::new(),
+                                fill: false,
                             },
                             ColumnSlice {
                                 start: split,
@@ -4213,6 +4224,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 footnotes: Vec::new(),
                                 floats: Vec::new(),
                                 skip: Vec::new(),
+                                fill: false,
                             },
                         ];
                     }
@@ -4239,6 +4251,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     footnotes: Vec::new(),
                     floats: Vec::new(),
                     skip: Vec::new(),
+                    fill: false,
                 });
             }
 
@@ -4251,8 +4264,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 (*cached).clone()
             } else {
-                let mut page =
-                    self.place_page(page_no, material, &columns, &page_floats, &spans, &wide_top);
+                let mut page = self.place_page(
+                    page_no,
+                    material,
+                    &columns,
+                    &page_floats,
+                    &spans,
+                    &wide_top,
+                    !final_page,
+                );
                 page.hash = hash;
                 let page = Rc::new(page);
                 self.cache.insert_page(hash, page.clone());
@@ -4330,20 +4350,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     footnotes: Vec::new(),
                     floats: Vec::new(),
                     skip: Vec::new(),
+                    fill: false,
                 });
             }
             if columns.is_empty() {
                 break;
             }
             let hash = hash_page(page_no, material, &columns, &floats, &[], &wide);
-            let mut page = self.place_page(page_no, material, &columns, &floats, &[], &wide);
+            let mut page = self.place_page(page_no, material, &columns, &floats, &[], &wide, false);
             page.hash = hash;
             pages.push(page);
             page_no += 1;
         }
         if pages.is_empty() {
             let columns: Vec<ColumnSlice> = Vec::new();
-            let mut page = self.place_page(1, material, &columns, &[], &[], &[]);
+            let mut page = self.place_page(1, material, &columns, &[], &[], &[], false);
             page.hash = hash_page(1, material, &columns, &[], &[], &[]);
             pages.push(page);
         }
@@ -4379,6 +4400,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         floats: &[FloatBox],
         spans: &[VBox],
         wide: &[VBox],
+        fill: bool,
     ) -> Page {
         let mut items = Vec::new();
         if std::env::var("LRS_DEBUG_FLOATS").is_ok() {
@@ -4500,6 +4522,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             span_offset += span.height + span.depth;
         }
         let step = self.cfg.column_step();
+        let float_page = columns.len() == 1
+            && columns[0].start == columns[0].end
+            && spans.is_empty()
+            && wide.is_empty()
+            && !floats.is_empty();
         for (idx, col) in columns.iter().enumerate() {
             let left = self.cfg.margin_left + even_shift + idx as f64 * step;
             let col_floats: &[FloatBox] = if idx == 0 { floats } else { &col.floats };
@@ -4514,6 +4541,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     .iter()
                     .filter_map(|g| g.checked_sub(col.start))
                     .collect::<Vec<_>>(),
+                fill && col.fill,
+                float_page,
             );
             items.extend(column_items);
         }
@@ -4567,22 +4596,82 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         footnote_ids: &[usize],
         top_offset: f64,
         skip: &[usize],
+        fill: bool,
+        float_page: bool,
     ) -> Vec<Item> {
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
+        // \flushbottom: the page's box to	extheight distributes the
+        // leftover height over all finite-stretch glue.  The glue weights
+        // here are already TeX-relative (2.0 for displays, 1.0 elsewhere).
+        let mut fill_ratio = 0.0;
+        if fill && self.cfg.flush_bottom {
+            let note_h: f64 = footnote_ids
+                .iter()
+                .filter_map(|id| self.footnotes.get(*id))
+                .map(|f| f.height + f.depth + 2.0)
+                .sum();
+            let avail = (self.cfg.text_height - top_offset - footer_height(note_h)).max(0.0);
+            let float_h: f64 = floats
+                .iter()
+                .map(|f| f.vbox.height + f.vbox.depth)
+                .sum::<f64>()
+                + 8.7 * (floats.len() as f64 - 1.0).max(0.0);
+            let mut content = 0.0;
+            let mut stretch = 0.0;
+            for node in nodes {
+                match node {
+                    VNode::Box(b) => content += b.height + b.depth,
+                    VNode::Glue {
+                        height,
+                        stretch: s,
+                        ..
+                    } => {
+                        content += *height;
+                        stretch += *s;
+                    }
+                    _ => {}
+                }
+            }
+            if avail > content + float_h && stretch > 0.0 {
+                fill_ratio = (avail - content - float_h) / stretch;
+            }
+        }
         // LaTeX's [h] floats fall back to the top of the current column when
         // they cannot be placed exactly here; never drop them.
         let top_floats: Vec<&FloatBox> = floats
             .iter()
             .filter(|f| matches!(f.placement, 't' | 'h'))
             .collect();
+        // TeX float pages distribute \@fptop/\@fpsep/\@fpbot fil glue over
+        // the full text height.  Article's \@fpsep is 10pt plus 2fil and
+        // both ends carry 1fil, so a page with n floats divides the surplus
+        // into 2n equal fil units.
+        let mut float_lead = 0.0;
+        let mut float_sep = 0.0;
+        if float_page && !top_floats.is_empty() {
+            let n = top_floats.len() as f64;
+            let total: f64 = top_floats
+                .iter()
+                .map(|f| f.vbox.height + f.vbox.depth)
+                .sum();
+            let base_sep = 10.0 * (n - 1.0).max(0.0);
+            let surplus = (self.cfg.text_height - top_offset - total - base_sep).max(0.0);
+            float_lead = surplus / (2.0 * n);
+            float_sep = base_sep / (n - 1.0).max(1.0) + surplus / n;
+        }
         if !top_floats.is_empty() {
             // pdfTeX's top float reference point sits this far below the
             // column top once the title block has been measured in sp.
             cursor += 21.0 / 65536.0;
         }
         for (fi, f) in top_floats.iter().enumerate() {
+            if float_page && fi == 0 {
+                cursor += float_lead;
+            } else if float_page && fi > 0 {
+                cursor += float_sep;
+            }
             let b = &f.vbox;
             let baseline_from_top = cursor + b.height;
             let baseline_y =
@@ -4765,7 +4854,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             "glue cursor={cursor:.4} h={height:.4} st={stretch:.3} sh={shrink:.3} left={left:.2}"
                         );
                     }
-                    cursor += height;
+                    cursor += height + fill_ratio * stretch;
                 }
                 VNode::Penalty { .. }
                 | VNode::PageBreak { .. }
