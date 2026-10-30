@@ -1277,6 +1277,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         } else {
             0.0
         },
+        aligned_para_context: _class == "article" && (size - 12.0).abs() < 0.01,
         display_plain_below_extra: 0.0,
         title_lead: None,
         author_lead: None,

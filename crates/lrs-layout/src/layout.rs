@@ -71,6 +71,9 @@ pub struct LayoutConfig {
     pub display_plain_above_extra: Pt,
     /// Extra leading glue before a theorem-like block.
     pub theorem_before_extra: Pt,
+    /// Restore paragraph context for an Aligned group that follows a
+    /// heading (12pt article theorem paragraphs).
+    pub aligned_para_context: bool,
     pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
@@ -228,6 +231,7 @@ impl Default for LayoutConfig {
             display_below_extra: 0.0,
             display_plain_above_extra: 0.0,
             theorem_before_extra: 0.0,
+            aligned_para_context: false,
             display_plain_below_extra: 0.0,
             page_numbers: true,
             frenchspacing: false,
@@ -1186,9 +1190,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         });
                     }
                 }
-                Block::Aligned { align: a, blocks } => {
-                    let mut inner = self.layout_blocks(blocks, width, x, *a);
+                Block::Aligned {
+                    align: a,
+                    blocks: aligned_blocks,
+                } => {
+                    let mut inner = self.layout_blocks(aligned_blocks, width, x, *a);
+                    if self.cfg.aligned_para_context {
+                        if let Some(depth) = prev_para_depth {
+                            if let Some(idx) = inner.iter().position(|n| matches!(n, VNode::Box(_))) {
+                                if let VNode::Box(b) = &inner[idx] {
+                                    let glue =
+                                        (self.cfg.baselineskip - depth - b.height).max(0.0);
+                                    let after_heading = block_index > 0
+                                        && matches!(blocks[block_index - 1], Block::Heading(_));
+                                    inner.insert(
+                                        idx,
+                                        VNode::Glue {
+                                            height: self.cfg.par_skip
+                                                + glue
+                                                + if after_heading { 0.632 } else { 0.0 },
+                                            stretch: 1.0,
+                                            shrink: 0.0,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
                     out.append(&mut inner);
+                    prev_para_depth = None;
                 }
                 Block::Theorem(t) => {
                     out.push(VNode::Glue {

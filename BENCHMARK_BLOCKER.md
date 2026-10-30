@@ -211,7 +211,7 @@ selection.
 | resnet | 960 | 2,572 | 25,793 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 909 | 3,723 | 50,377 | page-boundary line breaks; abstract lines now match |
-| ricci | 906 | 3,315 | 56,670 | 12pt display-math baselines, line breaks |
+| ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
 | shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
 
 Round of fixes behind this table: table `p`/`m`/`b` column
@@ -243,8 +243,9 @@ some pages.
   theorem leading is 1.867pt tight, which restores Ricci's one-line page
   breaks, and the 12pt \\maketitle skips are calibrated (25pt title
   leading, author/date gaps, heading afterskip), and 12pt footnotes are
-  bottom-anchored with the first-line gap calibrated.  Ricci positions
-  62,101 -> 56,670 with the page count still 39.
+  bottom-anchored with the first-line gap calibrated, and the first
+  aligned paragraph after a heading restores its interline glue.  Ricci
+  positions 62,101 -> 56,579 with the page count still 39.
 - Shor's 2.09 title page is now calibrated in scaled points: the author,
   abstract heading, abstract first-line indent, keywords skip and footnote
   block all land on the reference baselines; page 1 drops from 1,269 to
