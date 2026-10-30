@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: a0a8eef (plus the current layout/math work)
+Engine commit: d2f8cdc (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -206,10 +206,10 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 84 | 843 | 25,342 | hyphenation/line breaks, figure images, display spacing |
+| gan | 82 | 803 | 25,463 | hyphenation/line breaks, figure images, display spacing |
 | attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
 | resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
-| bert | 898 | 4,417 | 55,149 | page-boundary line breaks, bibliography flow |
+| bert | 886 | 4,407 | 55,048 | page-boundary line breaks, bibliography flow |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
 
 The style counts include the reference's per-line microtype expansion on
@@ -256,6 +256,21 @@ differences fell from 1,299 to 898.
 
 These changes fixed Ricci's extra page (40 -> 39) and cut its text
 differences from 2,716 to 854, and fixed several BERT/GAN lines.
+
+## Vertical justification (\flushbottom)
+
+- Classes that request `\flushbottom` (nips_2017, nips14submit,
+  naaclhlt2019, and two-column article layouts) now stretch each natural
+  page's finite glue to fill `\textheight`, reproducing LaTeX's
+  `\vbox to\@colht`.  Explicit `\newpage`/`\clearpage` columns keep
+  their `\vfil` raggedness, which also keeps the smoke layout fixture
+  exact.
+- The heading afterskip carries three stretch units (TeX's
+  `\@startsection` afterskip has more finite stretch than `\parskip`),
+  which reproduces the opened heading gap on flushed pages.  Attention's
+  page 2 body now starts within 3pt of the reference.
+- Float pages spread `\@fptop`/`\@fpsep`/`\@fpbot` fil units over the
+  text height instead of stacking floats at the top.
 
 ## Dimension-parsing fixes
 
