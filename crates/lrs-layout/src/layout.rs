@@ -1726,7 +1726,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 .bibliography_leading
                                 .unwrap_or(entry_size * 1.2 - 0.0001);
                             cfg.bib_period_sf = true;
-                            let l = self.par.layout(&body_inlines, &cfg);
+                            let mut l = self.par.layout(&body_inlines, &cfg);
+                            if !entry.key.is_empty()
+                                && let Some(line) = l.lines.first_mut()
+                            {
+                                line.hb.items.push(Item::Anchor {
+                                    x: 0.0,
+                                    y: 0.0,
+                                    key: format!("__cite_{}", entry.key),
+                                });
+                            }
                             self.push_paragraph(&mut out, Rc::new(l), x + hang);
                             for b in &rest {
                                 let inner = self.layout_blocks(
@@ -2777,6 +2786,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
     /// kept together so the float queue sees one box, as pdfLaTeX does.
     fn push_table_float(&mut self, out: &mut Vec<VNode>, tables: &[TableBlock], width: Pt, x: Pt) {
         let float_order = self.float_seq;
+        if std::env::var("LRS_DEBUG_CAPNUM").is_ok() {
+            for t in tables {
+                eprintln!("table num={} seq={}", t.number, float_order + 1);
+            }
+        }
         self.float_seq += 1;
         let wide = tables.iter().any(|t| t.wide) && self.cfg.column_count() > 1;
         let content_width = if wide { self.cfg.text_width } else { width };

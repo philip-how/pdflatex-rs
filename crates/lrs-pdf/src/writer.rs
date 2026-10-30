@@ -2042,9 +2042,34 @@ fn write_destinations(
     let page_y = to_bp(
         layout.media_height - (72.27 + layout.page_topmargin) + 1.00375,
     );
+    // Hyperref names page destinations after the displayed page number;
+    // after a \pagenumbering reset the duplicate names are not created.
+    let mut displayed: Vec<i64> = Vec::with_capacity(layout.pages.len());
+    let mut current: i64 = 1;
+    for page in &layout.pages {
+        let mut mark = false;
+        for item in page.items.iter() {
+            if let Item::Anchor { key, .. } = item
+                && key.starts_with("__page_numbering_")
+            {
+                mark = true;
+                break;
+            }
+        }
+        if mark {
+            current = 1;
+        }
+        displayed.push(current);
+        current += 1;
+    }
+    let mut seen_pages: BTreeSet<i64> = BTreeSet::new();
     for (i, page_id) in page_ids.iter().enumerate() {
+        let number = displayed.get(i).copied().unwrap_or((i + 1) as i64);
+        if !seen_pages.insert(number) {
+            continue;
+        }
         entries.push((
-            format!("page.{}", i + 1),
+            format!("page.{number}"),
             format!(
                 "<< /D [{} 0 R /XYZ {} {} null] >>",
                 page_id,
@@ -2092,9 +2117,9 @@ fn write_destinations(
                 } else if let Some(k) = key.strip_prefix("__footnote_") {
                     format!("Hfootnote.{k}")
                 } else if let Some(k) = key.strip_prefix("__figure_") {
-                    format!("figure.{k}")
+                    format!("figure.caption.{k}")
                 } else if let Some(k) = key.strip_prefix("__table_") {
-                    format!("table.{k}")
+                    format!("table.caption.{k}")
                 } else if let Some(k) = key.strip_prefix("__equation_") {
                     format!("equation.{k}")
                 } else if key == "__section_star" {
@@ -2192,12 +2217,13 @@ fn write_page_labels(store: &mut ObjectStore, layout: &LayoutResult) -> Option<u
     }
     marks.sort_by_key(|(page, _)| *page);
     marks.dedup_by_key(|(page, _)| *page);
-    let mut nums = String::from("[0 << /S /D /St 1 >>");
+    let mut nums = String::from("[0 << /S /D >>");
     for (page, style) in marks {
         if page == 0 {
             continue;
         }
-        nums.push_str(&format!(" {page} << /S /{style} /St 1 >>"));
+        // pdfTeX omits /St when a numbering range restarts at 1.
+        nums.push_str(&format!(" {page} << /S /{style} >>"));
     }
     nums.push(']');
     Some(store.add(format!("<< /Nums {nums} >>").into_bytes()))

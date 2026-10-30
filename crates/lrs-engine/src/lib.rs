@@ -197,6 +197,11 @@ impl Engine {
         layout_cfg.flush_bottom = layout_cfg.flush_bottom
             || expanded_source.contains("\\flushbottom")
             || (layout_cfg.column_count() > 1 && !expanded_source.contains("\\raggedbottom"));
+        if expanded_source.contains("naaclhlt2019") {
+            // naacl's two-column pages put the footnote area at the very
+            // bottom of the text block, just above the folio.
+            layout_cfg.footnote_bottom = -4.2;
+        }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
         if layout_cfg.heading_number_period {

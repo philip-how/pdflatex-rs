@@ -176,6 +176,9 @@ pub enum Inline {
         trim: [i32; 4],
     },
     Footnote(usize),
+    /// A `\footnotetext`: registers the note on this page without drawing a
+    /// mark in the text.
+    FootnoteMarkless(usize),
     Ref {
         key: String,
         kind: RefKind,

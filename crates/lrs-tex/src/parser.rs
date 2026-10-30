@@ -1819,8 +1819,9 @@ impl Parser {
                 let number = if let Some(group) = optional {
                     tokens_to_string(&group).trim().parse::<u32>().unwrap_or(0)
                 } else {
-                    self.ex.step_counter("footnote");
-                    self.ex.counter("footnote") as u32
+                    // \footnotetext uses the current footnote counter
+                    // without stepping it.
+                    self.ex.counter("footnote").max(0) as u32
                 };
                 let idx = self
                     .footnotes
@@ -1854,19 +1855,27 @@ impl Parser {
             }
             "footnotetext" => {
                 let optional = self.ex.read_optional_group();
-                let number = optional
+                let number = if let Some(n) = optional
                     .as_ref()
                     .and_then(|g| tokens_to_string(g).trim().parse::<u32>().ok())
-                    .or_else(|| self.footnotes.last().map(|f| f.number))
-                    .unwrap_or(0);
+                {
+                    n
+                } else {
+                    // \footnotetext uses the current footnote counter
+                    // without stepping it.
+                    self.ex.counter("footnote").max(0) as u32
+                };
                 let t = self.ex.next_non_space();
                 if let Some(t) = t {
                     if t.is_begin_group() {
                         self.ex.begin_scope();
                         let (blocks, _) = self.parse_blocks(Term::Group);
                         self.ex.end_scope();
-                        if let Some(f) = self.footnotes.iter_mut().find(|f| f.number == number) {
-                            f.blocks = blocks;
+                        let idx = if let Some(pos) =
+                            self.footnotes.iter().position(|f| f.number == number)
+                        {
+                            self.footnotes[pos].blocks = blocks;
+                            pos
                         } else {
                             self.footnotes.push(Footnote {
                                 blocks,
@@ -1874,7 +1883,9 @@ impl Parser {
                                 mark: None,
                                 line,
                             });
-                        }
+                            self.footnotes.len() - 1
+                        };
+                        out.push(Inline::FootnoteMarkless(idx));
                     }
                 }
                 true

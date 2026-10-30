@@ -147,6 +147,7 @@ impl<'a> ParagraphLayouter<'a> {
                     | Inline::Math(_)
                     | Inline::Anchor(_)
                     | Inline::Footnote(_)
+                    | Inline::FootnoteMarkless(_)
                     | Inline::Ref { .. }
                     | Inline::Space(_)
                     | Inline::Nbsp
@@ -423,6 +424,13 @@ impl<'a> ParagraphLayouter<'a> {
                             footnotes: Vec::new(),
                         }));
                     }
+                }
+                Inline::FootnoteMarkless(idx) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Box(HBox {
+                        hb: HB::new(),
+                        footnotes: vec![*idx],
+                    }));
                 }
                 Inline::Footnote(idx) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
@@ -1512,6 +1520,7 @@ impl<'a> ParagraphLayouter<'a> {
                     hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
                 }
                 Inline::ColumnBreak | Inline::RowBreak | Inline::BreakOpportunity => {}
+                Inline::FootnoteMarkless(_) => {}
                 Inline::Footnote(idx) => {
                     let marks = [
                         "\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}",
