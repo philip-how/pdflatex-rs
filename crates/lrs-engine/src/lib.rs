@@ -201,8 +201,17 @@ impl Engine {
             // naacl's two-column pages put the footnote area at the very
             // bottom of the text block, just above the folio.
             layout_cfg.footnote_bottom = -4.2;
-            // The abstract is a list with 0.6cm left/right margins.
+            // The abstract is a list with 0.6cm left/right margins and
+            // article list spacing between its paragraphs.
             layout_cfg.abstract_inset = Some(0.6 * 72.27 / 2.54);
+            layout_cfg.abstract_top_extra = 1.5;
+            layout_cfg.abstract_par_skip = Some(5.6);
+            layout_cfg.abstract_tail_extra = -13.1;
+            layout_cfg.heading_before_extra = 0.0;
+            layout_cfg.heading_after_extra = 0.0;
+            if let Some(v) = layout_cfg.title_tail.as_mut() {
+                *v += 0.6;
+            }
         }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
@@ -1287,6 +1296,9 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_italic: false,
         abstract_inset: None,
         abstract_heading_size: None,
+        abstract_top_extra: 0.0,
+        abstract_tail_extra: 0.0,
+        abstract_par_skip: None,
         custom_abstract: false,
         page_topmargin: 16.0,
         first_page_notice: None,

@@ -125,6 +125,11 @@ pub struct LayoutConfig {
     /// Horizontal inset for the abstract body (None = class default 17pt).
     pub abstract_inset: Option<Pt>,
     pub abstract_heading_size: Option<Pt>,
+    /// Extra top/tail glue and paragraph separation inside a two-column
+    /// abstract (class list spacing).
+    pub abstract_top_extra: Pt,
+    pub abstract_tail_extra: Pt,
+    pub abstract_par_skip: Option<Pt>,
     /// A class or style provides its own abstract environment.
     pub custom_abstract: bool,
     /// Conference notice printed at the bottom of page 1 (NIPS/ICLR styles).
@@ -244,6 +249,9 @@ impl Default for LayoutConfig {
             abstract_italic: false,
             abstract_inset: None,
             abstract_heading_size: None,
+            abstract_top_extra: 0.0,
+            abstract_tail_extra: 0.0,
+            abstract_par_skip: None,
             custom_abstract: false,
             first_page_notice: None,
             notice_size: None,
@@ -991,7 +999,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     prev_para_depth = None;
                     if self.cfg.column_count() > 1 {
                         out.push(VNode::Glue {
-                            height: 16.0,
+                            height: 16.0 + self.cfg.abstract_top_extra,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -1013,7 +1021,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         self.push_paragraph(&mut out, Rc::new(hl), x);
                         out.push(VNode::Glue {
-                            height: 17.0,
+                            height: 17.0 + self.cfg.abstract_top_extra,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -1021,6 +1029,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let right_margin = indent;
                         let saved = self.cfg.par_indent;
                         let saved_lead = self.cfg.paragraph_leading;
+                        let saved_skip = self.cfg.par_skip;
+                        if let Some(extra) = self.cfg.abstract_par_skip {
+                            self.cfg.par_skip += extra;
+                        }
                         // The abstract list's \item[] starts with no
                         // first-line indentation, whether or not the class
                         // declares explicit margins.
@@ -1043,9 +1055,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         self.cfg.par_indent = saved;
                         self.cfg.paragraph_leading = saved_lead;
+                        self.cfg.par_skip = saved_skip;
                         out.extend(body);
                         out.push(VNode::Glue {
-                            height: 6.0,
+                            height: (6.0 + self.cfg.abstract_tail_extra).max(0.0),
                             stretch: 1.0,
                             shrink: 1.0,
                         });
