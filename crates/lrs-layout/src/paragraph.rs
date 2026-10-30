@@ -1928,7 +1928,6 @@ impl<'a> ParagraphLayouter<'a> {
                     let mut shrink = ph[bp] - ph[star];
                     if cfg.font_expansion > 0.0 {
                         let extra = cfg.font_expansion * width.abs();
-                        stretch += extra;
                         shrink += extra;
                     }
                     let line_first = star == 0 && first_chunk;
