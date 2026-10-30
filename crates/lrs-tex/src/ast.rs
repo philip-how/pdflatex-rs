@@ -236,6 +236,9 @@ pub struct Paragraph {
     pub inlines: Vec<Inline>,
     pub align: Align,
     pub indent: bool,
+    /// The paragraph is preceded by a blank line (a TeX `\par`).  A float
+    /// between two paragraphs must not join them.
+    pub break_before: bool,
     /// Left inset for every line (algorithmic indentation).
     pub left: Length,
     pub line: u32,

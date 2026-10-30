@@ -87,6 +87,8 @@ pub struct LayoutConfig {
     /// font size.
     pub tabcolsep: Option<Pt>,
     pub tabcolsep_em: Option<f64>,
+    /// Class \topfraction override for float packing.
+    pub float_top_fraction: Option<f64>,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -217,6 +219,7 @@ impl Default for LayoutConfig {
             table_leading: None,
             tabcolsep: None,
             tabcolsep_em: None,
+            float_top_fraction: None,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -749,7 +752,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     let (size, centered) = self.heading_style(h.level);
                     let mut style = TextStyle::default().with_size(size);
-                    style.bold = self.cfg.heading_bold.get(h.level as usize).copied().unwrap_or(true);
+                    style.bold = self
+                        .cfg
+                        .heading_bold
+                        .get(h.level as usize)
+                        .copied()
+                        .unwrap_or(true);
                     let mut inlines = Vec::new();
                     if !h.number.is_empty() {
                         if h.level == 1 {
@@ -922,9 +930,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             shrink: 1.0,
                         });
                         let mut style = TextStyle::default().with_size(
-                            self.cfg
-                                .abstract_heading_size
-                                .unwrap_or(self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2)),
+                            self.cfg.abstract_heading_size.unwrap_or(
+                                self.cfg.author_size.unwrap_or(self.cfg.base_size * 1.2),
+                            ),
                         );
                         style.bold = true;
                         let mut cfg = self.par_cfg(width);
@@ -1008,10 +1016,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         });
                         // Standard article's abstract is a quotation list
                         // with \leftmargini = 2.5em in one-column mode.
-                        let indent = self
-                            .cfg
-                            .abstract_inset
-                            .unwrap_or(self.cfg.base_size * 2.5);
+                        let indent = self.cfg.abstract_inset.unwrap_or(self.cfg.base_size * 2.5);
                         let mut body_blocks = match self.cfg.abstract_size {
                             Some(size) => restyle_size(inner, size),
                             None => inner.clone(),
@@ -1106,9 +1111,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         // A leading \label becomes an Anchor block; skip such
                         // non-paragraph blocks so the theorem heading still
                         // joins the first text paragraph (amsthm style).
-                        let paragraph = body
-                            .iter()
-                            .position(|b| matches!(b, Block::Paragraph(_)));
+                        let paragraph = body.iter().position(|b| matches!(b, Block::Paragraph(_)));
                         if let Some(pos) = paragraph {
                             if let Block::Paragraph(p) = &mut body[pos] {
                                 let mut merged = head.clone();
@@ -1125,6 +1128,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 inlines: head.clone(),
                                 align: Align::Left,
                                 indent: false,
+                                break_before: false,
                                 left: Length::ZERO,
                                 line: t.line,
                             })];
@@ -1268,10 +1272,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let mut items: Vec<Item> = Vec::new();
                     let margin_top = self.cfg.margin_top;
                     let add_hb = |items: &mut Vec<Item>, mut hb: HB, x: Pt, baseline: Pt| {
-                        hb.shift(
-                            x - margin_left,
-                            text_height + margin_top - baseline,
-                        );
+                        hb.shift(x - margin_left, text_height + margin_top - baseline);
                         items.extend(hb.items);
                     };
                     let sans = |size: Pt, bold: bool| {
@@ -1315,12 +1316,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         });
                     }
                     let id_hb = self.shape_text(id, sans(13.0, false));
-                    add_hb(
-                        &mut items,
-                        id_hb.clone(),
-                        cover_right - id_hb.width,
-                        197.4,
-                    );
+                    add_hb(&mut items, id_hb.clone(), cover_right - id_hb.width, 197.4);
                     let accepted = format!("Accepted by: {journal}");
                     let acc_hb = self.shape_text(&accepted, sans(11.0, false));
                     add_hb(
@@ -1364,10 +1360,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .iter()
                         .position(|i| matches!(i, Inline::LineBreak { .. }));
                     let (collab, dedication) = match split {
-                        Some(pos) => (
-                            &author[..pos],
-                            &author[pos + 1..],
-                        ),
+                        Some(pos) => (&author[..pos], &author[pos + 1..]),
                         None => (&author[..], &[][..]),
                     };
                     let mut cfg = self.par_cfg(cover_width);
@@ -1384,12 +1377,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 line.depth,
                                 line.hb.items.clone(),
                             );
-                            add_hb(
-                                &mut items,
-                                hb,
-                                center - line.width / 2.0,
-                                396.7,
-                            );
+                            add_hb(&mut items, hb, center - line.width / 2.0, 396.7);
                         }
                     }
                     let dedication = trim_cover_inlines(dedication);
@@ -1439,12 +1427,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 line.depth,
                                 line.hb.items.clone(),
                             );
-                            add_hb(
-                                &mut items,
-                                hb,
-                                cover_left,
-                                546.8 + i as f64 * 13.2,
-                            );
+                            add_hb(&mut items, hb, cover_left, 546.8 + i as f64 * 13.2);
                         }
                     }
                     let mut vb = VBox::plain(width, text_height, 0.0, items);
@@ -1626,7 +1609,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let itemsep = self.cfg.bibliography_itemsep.unwrap_or_else(|| {
                         itemsep
                             .as_ref()
-                            .map(|l| crate::paragraph::resolve_length(l, entry_size, width, self.cfg.text_width, self.cfg.text_height))
+                            .map(|l| {
+                                crate::paragraph::resolve_length(
+                                    l,
+                                    entry_size,
+                                    width,
+                                    self.cfg.text_width,
+                                    self.cfg.text_height,
+                                )
+                            })
                             .unwrap_or(4.279)
                     });
                     let entry_count = entries.len();
@@ -1666,10 +1657,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             }
                         }
                         let body_inlines = restyle_size_inlines(&body_inlines, entry_size);
-                        if self.cfg.bibliography_no_label {
-                            // Custom LaTeX 2.09 bibliography: labels are empty
-                            // and continuation lines hang by \itemindent.
-                            let hang = self.cfg.bibliography_hang.unwrap_or(16.0).max(0.0);
+                        if self.cfg.bibliography_no_label || entry.label.is_empty() {
+                            // Custom LaTeX 2.09 bibliography and natbib's
+                            // author-year entries have no printed label;
+                            // continuation lines hang by \bibhang (1em of the
+                            // surrounding normal size, not the entry size).
+                            let hang = if entry.label.is_empty() {
+                                self.cfg.base_size
+                            } else {
+                                self.cfg.bibliography_hang.unwrap_or(16.0).max(0.0)
+                            };
                             let hang_width = (width - hang).max(24.0);
                             let mut cfg = self.par_cfg(hang_width);
                             cfg.indent = -hang;
@@ -1693,8 +1690,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 out.extend(inner);
                             }
                             if entry_index + 1 < entry_count {
+                                // natbib's author-year list separates entries
+                                // by \itemsep plus \parsep (7.5pt in the
+                                // naacl class) rather than the numeric-list
+                                // default.
+                                let sep = if entry.label.is_empty() { 9.7 } else { itemsep };
                                 out.push(VNode::Glue {
-                                    height: itemsep,
+                                    height: sep,
                                     stretch: 1.0,
                                     shrink: 1.0,
                                 });
@@ -1717,8 +1719,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         // The label used to occupy its own line box; keep the
                         // entry's vertical rhythm with a leading glue of the
                         // first line's height (discarded at a page top).
-                        let first_height =
-                            l.lines.first().map(|line| line.height).unwrap_or(0.0);
+                        let first_height = l.lines.first().map(|line| line.height).unwrap_or(0.0);
                         out.push(VNode::Glue {
                             height: first_height,
                             stretch: 0.0,
@@ -1754,10 +1755,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let mut merged =
                                 VBox::plain(body_x + first.width, height, depth, merged_items);
                             merged.x = x;
-                            merged.content_hash = first.content_hash ^ lrs_tex::hash(&(
-                                label_hb.width.to_bits(),
-                                height.to_bits(),
-                            ));
+                            merged.content_hash = first.content_hash
+                                ^ lrs_tex::hash(&(label_hb.width.to_bits(), height.to_bits()));
                             *first = merged;
                         }
                         out.append(&mut body_out);
@@ -1904,8 +1903,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         let style = TextStyle::default()
                             .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
                         let mut label_style = style;
-                        let keep_styles = label_base == "Algorithm"
-                            || self.cfg.caption_label_size.is_some();
+                        let keep_styles =
+                            label_base == "Algorithm" || self.cfg.caption_label_size.is_some();
                         if let Some(sz) = self.cfg.caption_label_size {
                             label_style = label_style.with_size(sz);
                         }
@@ -2030,7 +2029,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         0.0,
                         0.0,
                         0.0,
-                        vec![Item::Anchor { x: 0.0, y: 0.0, key }],
+                        vec![Item::Anchor {
+                            x: 0.0,
+                            y: 0.0,
+                            key,
+                        }],
                     );
                     vb.x = x;
                     vb.content_hash = lrs_tex::hash(&style);
@@ -2261,7 +2264,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             top += rh + rd;
             if ri + 1 < rows.len() {
-                top += if self.cfg.author_tabular { leading } else { 14.7 };
+                top += if self.cfg.author_tabular {
+                    leading
+                } else {
+                    14.7
+                };
             }
         }
         let mut notes = Vec::new();
@@ -2456,8 +2463,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let quad = self.fonts.mathsy_param(self.cfg.base_size, 6);
                             let quad_sp = (quad * 65536.0).round() as i64;
                             let mu_sp = quad_sp / 18;
-                            let shift =
-                                (mu_sp * mu) as f64 / 65536.0;
+                            let shift = (mu_sp * mu) as f64 / 65536.0;
                             hb.shift(shift, 0.0);
                             hb.width += shift;
                         }
@@ -2509,11 +2515,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             (0.0, 0.0)
         };
         let eq_gap = 10.0;
-        let eq_cols = rows
-            .iter()
-            .map(|r| r.cells.len())
-            .max()
-            .unwrap_or(1);
+        let eq_cols = rows.iter().map(|r| r.cells.len()).max().unwrap_or(1);
         let eq_widths: Vec<f64> = (0..eq_cols)
             .map(|i| {
                 rows.iter()
@@ -2536,7 +2538,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let start = ((width - total) / 2.0).max(0.0);
         // TeX's \hfil pair rounds the alignment offset on the scaled-point
         // grid; the second glue absorbs the odd unit.
-        let start = if aligned { start - 1.0 / 65536.0 } else { start };
+        let start = if aligned {
+            start - 1.0 / 65536.0
+        } else {
+            start
+        };
         if std::env::var("LRS_DEBUG_DISPLAY").is_ok() {
             eprintln!(
                 "display env={} width={} aligned={} left_w={} right_w={} gap={} total={} start={} rows={}",
@@ -2689,12 +2695,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let inner_width = width - leftmargin;
             let saved_indent = self.cfg.par_indent;
             self.cfg.par_indent = 0.0;
-            let inner = self.layout_blocks(
-                &item.blocks,
-                inner_width,
-                inner_x,
-                align,
-            );
+            let inner = self.layout_blocks(&item.blocks, inner_width, inner_x, align);
             self.cfg.par_indent = saved_indent;
             let first_baseline = inner
                 .iter()
@@ -2794,13 +2795,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
 
     fn layout_table(&mut self, out: &mut Vec<VNode>, table: &TableBlock, width: Pt, x: Pt) {
         if !table.caption.is_empty() && table.caption_above {
-            let style = TextStyle::default()
-                .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
-            let label_style = TextStyle::default().with_size(
-                self.cfg
-                    .caption_label_size
-                    .unwrap_or(style.size_pt()),
-            );
+            let style =
+                TextStyle::default().with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+            let label_style = TextStyle::default()
+                .with_size(self.cfg.caption_label_size.unwrap_or(style.size_pt()));
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
@@ -2854,13 +2852,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .get(col)
                         .and_then(|c| c.width.as_ref())
                         .map(|w| {
-                        crate::paragraph::resolve_length(
-                            w,
-                            self.cfg.base_size,
-                            width,
-                            self.cfg.text_width,
-                            self.cfg.text_height,
-                        )
+                            crate::paragraph::resolve_length(
+                                w,
+                                self.cfg.base_size,
+                                width,
+                                self.cfg.text_width,
+                                self.cfg.text_height,
+                            )
                         })
                 } else {
                     None
@@ -2887,11 +2885,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         let l = self.par.layout(&p.inlines, &cfg);
                         if std::env::var("LRS_DEBUG_TABLE_TEXT").is_ok() {
-                            let text = p.inlines.iter().find_map(|i| match i {
-                                Inline::Text { text, .. } => Some(text.clone()),
-                                _ => None,
-                            }).unwrap_or_default();
-                            eprintln!("cell col={col} lines={} text={:?}", l.lines.len(), text.chars().take(50).collect::<String>());
+                            let text = p
+                                .inlines
+                                .iter()
+                                .find_map(|i| match i {
+                                    Inline::Text { text, .. } => Some(text.clone()),
+                                    _ => None,
+                                })
+                                .unwrap_or_default();
+                            eprintln!(
+                                "cell col={col} lines={} text={:?}",
+                                l.lines.len(),
+                                text.chars().take(50).collect::<String>()
+                            );
                         }
                         if std::env::var("LRS_DEBUG_TABLE").is_ok() {
                             eprintln!(
@@ -2955,16 +2961,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             .unwrap_or(false);
         let mut xs = vec![0.0f64; ncols];
         let mut cursor = 0.0;
-        let left_guard = table
-            .columns
-            .first()
-            .map(|c| c.left_guard)
-            .unwrap_or(false);
-        let right_guard = table
-            .columns
-            .last()
-            .map(|c| c.right_guard)
-            .unwrap_or(false);
+        let left_guard = table.columns.first().map(|c| c.left_guard).unwrap_or(false);
+        let right_guard = table.columns.last().map(|c| c.right_guard).unwrap_or(false);
         for i in 0..ncols {
             cursor += if i == 0 && left_guard { 0.0 } else { tabcolsep };
             xs[i] = cursor;
@@ -3181,13 +3179,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 stretch: 0.0,
                 shrink: 0.0,
             });
-            let style = TextStyle::default()
-                .with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
-            let label_style = TextStyle::default().with_size(
-                self.cfg
-                    .caption_label_size
-                    .unwrap_or(style.size_pt()),
-            );
+            let style =
+                TextStyle::default().with_size(self.cfg.caption_size.unwrap_or(self.cfg.base_size));
+            let label_style = TextStyle::default()
+                .with_size(self.cfg.caption_label_size.unwrap_or(style.size_pt()));
             let mut cap = Vec::new();
             if !table.number.is_empty() {
                 cap.push(Inline::Text {
@@ -3387,10 +3382,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let note_width = self.cfg.column_width();
             let note_indent = self.cfg.base_size * 1.1133 + 66.0 / 65536.0;
             let marker_size = note_size * 0.75;
-            let marker_text = note
-                .mark
-                .clone()
-                .unwrap_or_else(|| note.number.to_string());
+            let marker_text = note.mark.clone().unwrap_or_else(|| note.number.to_string());
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
             let body_x = marker.width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
@@ -3700,7 +3692,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 // distributed across the two column float areas in document
                 // order.
                 let mut wide_used = 0.0;
-                let wide_budget = self.cfg.text_height * 0.7;
+                let topf = self.cfg.float_top_fraction.unwrap_or(0.7);
+                let wide_budget = self.cfg.text_height * topf;
                 let mut narrow: Vec<FloatBox> = Vec::new();
                 for cand in merged {
                     match cand {
@@ -3716,8 +3709,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         FloatCand::Narrow(f) => narrow.push(f),
                     }
                 }
-                let col_budget =
-                    ((self.cfg.text_height - wide_used) * 0.7).max(48.0) + 2.0;
+                let col_budget = ((self.cfg.text_height - wide_used) * topf).max(48.0) + 2.0;
                 for f in narrow {
                     let k = if f.kind == 't' { 1 } else { 0 };
                     if blocked[k] {
@@ -3757,9 +3749,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut deferred: Vec<FloatCand> = Vec::new();
                 for cand in merged {
                     let k = if cand.kind() == 't' { 1 } else { 0 };
-                    if blocked[k]
-                        || (matches!(cand, FloatCand::Wide(_)) && has_normal[k])
-                    {
+                    if blocked[k] || (matches!(cand, FloatCand::Wide(_)) && has_normal[k]) {
                         blocked[k] = true;
                         deferred.push(cand);
                         continue;
@@ -3852,22 +3842,40 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 if col_idx > 0 && !next_floats.is_empty() {
                     // Top floats deferred from an earlier column may move to
                     // the top of this column, matching TeX's column floats.
+                    // Once one float of a type fails to fit, no later float
+                    // of that type may pass it.
                     let mut rest = Vec::new();
+                    let mut drain_blocked = [false, false];
                     for f in next_floats.drain(..) {
                         let fh = f.vbox.height + f.vbox.depth + 8.7;
                         let room = self.cfg.text_height - span_height;
                         let ki = if f.kind == 't' { 1 } else { 0 };
-                        if f.placement != 'H'
-                            && !float_blocked[ki]
+                        if !drain_blocked[ki]
+                            && f.kind == 't'
+                            && f.placement != 'H'
                             && initial_height + fh <= room * 0.7
                         {
                             column_floats.push(f);
                             initial_height += fh;
                         } else {
+                            drain_blocked[ki] = true;
                             rest.push(f);
                         }
                     }
                     next_floats = rest;
+                }
+                if col_idx > 0 {
+                    // A float deferred from the previous column may be
+                    // placed at this column's head; only floats that remain
+                    // queued (or were deferred before this page started)
+                    // keep later floats of their kind from passing them.
+                    for k in 0..2 {
+                        let kind = if k == 1 { 't' } else { 'b' };
+                        float_blocked[k] = deferred_floats.iter().any(|f| f.kind == kind)
+                            || deferred_wide.iter().any(|w| w.kind == kind)
+                            || next_floats.iter().any(|f| f.kind == kind)
+                            || next_wide.iter().any(|w| w.kind == kind);
+                    }
                 }
                 // TeX discards glue, kerns and penalties at the top of a
                 // fresh page or column: list topsep, parskip and item
@@ -3995,10 +4003,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 // what must fit.
                                 room * 0.7
                             };
-                            // The output routine extracts floats from the
-                            // column currently being built and puts top
-                            // floats at its head (or bottom floats at its
-                            // foot), even when declared mid-column.
                             let ki = if f.kind == 't' { 1 } else { 0 };
                             if f.placement != 'H'
                                 && !float_blocked[ki]
@@ -4222,8 +4226,16 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         }
         while !pending.is_empty() || !pending_wide.is_empty() {
             let mut merged: Vec<FloatCand> = Vec::new();
-            merged.extend(std::mem::take(&mut pending_wide).into_iter().map(FloatCand::Wide));
-            merged.extend(std::mem::take(&mut pending).into_iter().map(FloatCand::Narrow));
+            merged.extend(
+                std::mem::take(&mut pending_wide)
+                    .into_iter()
+                    .map(FloatCand::Wide),
+            );
+            merged.extend(
+                std::mem::take(&mut pending)
+                    .into_iter()
+                    .map(FloatCand::Narrow),
+            );
             merged.sort_by_key(|c| c.order());
             let mut blocked = [false, false];
             let mut has_normal = [false, false];
@@ -4358,8 +4370,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let baseline = self.cfg.media_height - 93.25;
                 let left = self.cfg.margin_left + even_shift;
                 let right = left + self.cfg.text_width;
-                let mut num =
-                    self.shape_text(&text, TextStyle::default().with_size(size));
+                let mut num = self.shape_text(&text, TextStyle::default().with_size(size));
                 let num_x = if number % 2 == 0 {
                     left
                 } else {
@@ -4369,15 +4380,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let (mark, mark_x) = if number % 2 == 0 {
                     (
                         leftmark,
-                        right - self
-                            .shape_text(leftmark, TextStyle::default().with_size(size))
-                            .width,
+                        right
+                            - self
+                                .shape_text(leftmark, TextStyle::default().with_size(size))
+                                .width,
                     )
                 } else {
                     (rightmark, left)
                 };
-                let mut hb =
-                    self.shape_text(mark, TextStyle::default().with_size(size));
+                let mut hb = self.shape_text(mark, TextStyle::default().with_size(size));
                 hb.shift(mark_x, baseline);
                 // pdfTeX writes the mark first on odd pages and the folio
                 // first on even pages.
@@ -4458,8 +4469,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 left,
                 &col.footnotes,
                 span_offset,
-                &col
-                    .skip
+                &col.skip
                     .iter()
                     .filter_map(|g| g.checked_sub(col.start))
                     .collect::<Vec<_>>(),
@@ -4471,7 +4481,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if let Some(notice) = &self.cfg.first_page_notice {
                 let size = self.cfg.notice_size.unwrap_or(self.cfg.footnote_size);
                 let mut hb = self.shape_text(notice, TextStyle::default().with_size(size));
-                let x = self.cfg.margin_left + even_shift
+                let x = self.cfg.margin_left
+                    + even_shift
                     + (self.cfg.text_width - hb.width).max(0.0) / 2.0;
                 let baseline_from_top = 742.3;
                 let y = self.cfg.media_height - baseline_from_top;
@@ -4480,16 +4491,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 notice_page = true;
             }
         }
-        let cover_page = spans
-            .iter()
-            .any(|s| s.height >= self.cfg.text_height - 1.0);
+        let cover_page = spans.iter().any(|s| s.height >= self.cfg.text_height - 1.0);
         if self.cfg.page_numbers
             && (self.cfg.page_header.is_none() || number == 1)
             && !cover_page
             && !notice_page
         {
-            let mut hb =
-                self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
+            let mut hb = self.shape_text(&text, TextStyle::default().with_size(self.cfg.base_size));
             let x = self.cfg.margin_left + even_shift + (self.cfg.text_width - hb.width) / 2.0;
             let y = self.cfg.media_height
                 - self.cfg.margin_top
@@ -4864,15 +4872,16 @@ fn math_has_limits(node: &lrs_tex::MathNode) -> bool {
         | Accent { body, .. } => math_has_limits(body),
         Frac { num, den, .. } => math_has_limits(num) || math_has_limits(den),
         Sqrt { index, body } => {
-            math_has_limits(body)
-                || index.as_deref().map(math_has_limits).unwrap_or(false)
+            math_has_limits(body) || index.as_deref().map(math_has_limits).unwrap_or(false)
         }
         Script { base, sup, sub, .. } => {
             math_has_limits(base)
                 || sup.as_deref().map(math_has_limits).unwrap_or(false)
                 || sub.as_deref().map(math_has_limits).unwrap_or(false)
         }
-        UnderOver { body, under, over, .. } => {
+        UnderOver {
+            body, under, over, ..
+        } => {
             math_has_limits(body)
                 || under.as_deref().map(math_has_limits).unwrap_or(false)
                 || over.as_deref().map(math_has_limits).unwrap_or(false)
@@ -5501,7 +5510,9 @@ fn cover_restyle(inlines: &[Inline], size: Pt, bold: bool) -> Vec<Inline> {
                     style: st,
                 }
             }
-            Inline::LineBreak { extra } => Inline::LineBreak { extra: extra.clone() },
+            Inline::LineBreak { extra } => Inline::LineBreak {
+                extra: extra.clone(),
+            },
             Inline::Link { url, children } => Inline::Link {
                 url: url.clone(),
                 children: cover_restyle(children, size, bold),
@@ -5570,9 +5581,7 @@ fn restyle_italic(blocks: &[Block]) -> Vec<Block> {
                             url: url.clone(),
                             children: restyle_italic_inline(children),
                         },
-                        Inline::HBox(children) => {
-                            Inline::HBox(restyle_italic_inline(children))
-                        }
+                        Inline::HBox(children) => Inline::HBox(restyle_italic_inline(children)),
                         other => other.clone(),
                     })
                     .collect();

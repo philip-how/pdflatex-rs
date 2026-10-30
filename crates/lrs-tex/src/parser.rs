@@ -24,6 +24,10 @@ pub struct ParseOptions {
     /// Honour optional `\bibitem[author(year)]{...}` labels (natbib's
     /// author-year mode) instead of ignoring them and numbering entries.
     pub bibitem_labels: bool,
+    /// natbib's author-year mode prints no label at the start of an entry;
+    /// the optional label is only a citation key.  Standard LaTeX and
+    /// numeric bibliographies print `[n]` or the optional label itself.
+    pub bibitem_print_labels: bool,
     /// Size declarations overridden by document styles, e.g. naaclhlt2019
     /// redefines \small as 9pt instead of size11.clo's 10pt.
     pub size_overrides: Vec<(String, f64)>,
@@ -42,6 +46,7 @@ impl Default for ParseOptions {
             margin_left: 134.0,
             margin_top: 88.0,
             bibitem_labels: false,
+            bibitem_print_labels: true,
             size_overrides: Vec::new(),
             single_column: true,
         }
@@ -95,6 +100,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         default_style: TextStyle::default().with_size(options.base_font_size),
         align: Align::Justify,
         next_indent: true,
+        saw_par: false,
         footnotes: Vec::new(),
         labels: HashMap::new(),
         citations: Vec::new(),
@@ -119,6 +125,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         line_count: source.lines().count() as u32,
         ops: 0,
         bibitem_labels: options.bibitem_labels,
+        bibitem_print_labels: options.bibitem_print_labels,
         size_overrides: options.size_overrides,
         single_column: options.single_column,
         column_types: HashMap::new(),
@@ -195,6 +202,8 @@ struct Parser {
     default_style: TextStyle,
     align: Align,
     next_indent: bool,
+    /// A blank line (`\par`) was consumed since the last block.
+    saw_par: bool,
     footnotes: Vec<Footnote>,
     labels: HashMap<String, LabelInfo>,
     citations: Vec<String>,
@@ -221,6 +230,7 @@ struct Parser {
     line_count: u32,
     ops: usize,
     bibitem_labels: bool,
+    bibitem_print_labels: bool,
     size_overrides: Vec<(String, f64)>,
     single_column: bool,
     column_types: HashMap<char, (usize, String)>,
@@ -276,6 +286,7 @@ impl Parser {
             inlines,
             align: Align::Left,
             indent: false,
+            break_before: false,
             left: Length::Pt(indent),
             line,
         }));
@@ -331,13 +342,12 @@ impl Parser {
                 }
                 "ENDFOR" | "ENDWHILE" => {
                     indent = (indent - self.base_size).max(0.0);
-                    let word = if &**name == "ENDFOR" { "end for" } else { "end while" };
-                    self.algorithm_line(
-                        blocks,
-                        indent,
-                        vec![self.algorithm_keyword(word)],
-                        line,
-                    );
+                    let word = if &**name == "ENDFOR" {
+                        "end for"
+                    } else {
+                        "end while"
+                    };
+                    self.algorithm_line(blocks, indent, vec![self.algorithm_keyword(word)], line);
                 }
                 "IF" => {
                     let cond = self.ex.read_group().unwrap_or_default();
@@ -358,12 +368,7 @@ impl Parser {
                 }
                 "ELSE" => {
                     indent = (indent - self.base_size).max(0.0);
-                    self.algorithm_line(
-                        blocks,
-                        indent,
-                        vec![self.algorithm_keyword("else")],
-                        line,
-                    );
+                    self.algorithm_line(blocks, indent, vec![self.algorithm_keyword("else")], line);
                     indent += self.base_size;
                 }
                 "ENDIF" => {
@@ -393,7 +398,11 @@ impl Parser {
                 }
                 "REQUIRE" | "ENSURE" => {
                     let cond = self.ex.read_group().unwrap_or_default();
-                    let word = if &**name == "REQUIRE" { "Require: " } else { "Ensure: " };
+                    let word = if &**name == "REQUIRE" {
+                        "Require: "
+                    } else {
+                        "Ensure: "
+                    };
                     let mut l = vec![self.algorithm_keyword(word)];
                     l.extend(self.inlines_from_tokens(cond, style));
                     self.algorithm_line(blocks, indent, l, line);
@@ -432,7 +441,11 @@ impl Parser {
                 return (blocks, BlockStop::Eof);
             };
             self.tick(tok.line);
-            if tok.is_space() || tok.is_control("par") {
+            if tok.is_space() {
+                continue;
+            }
+            if tok.is_control("par") {
+                self.saw_par = true;
                 continue;
             }
             if tok.is_end_group() {
@@ -451,19 +464,36 @@ impl Parser {
                     Some(next) => match &next.kind {
                         TokenKind::Control(name) => (
                             is_paragraph_breaker(name)
-                                || matches!(
-                                    &**name,
-                                    "centering" | "raggedright" | "raggedleft"
-                                ),
+                                || matches!(&**name, "centering" | "raggedright" | "raggedleft"),
                             matches!(
                                 &**name,
-                                "sc" | "it" | "bf" | "em" | "rm" | "sf" | "tt" | "sl"
-                                    | "small" | "footnotesize" | "scriptsize" | "tiny"
-                                    | "large" | "Large" | "LARGE" | "huge" | "Huge"
-                                    | "normalsize" | "bfseries" | "itshape" | "scshape"
-                                    | "slshape" | "upshape" | "rmfamily" | "sffamily"
-                                    | "ttfamily" | "mdseries"
-                            )
+                                "sc" | "it"
+                                    | "bf"
+                                    | "em"
+                                    | "rm"
+                                    | "sf"
+                                    | "tt"
+                                    | "sl"
+                                    | "small"
+                                    | "footnotesize"
+                                    | "scriptsize"
+                                    | "tiny"
+                                    | "large"
+                                    | "Large"
+                                    | "LARGE"
+                                    | "huge"
+                                    | "Huge"
+                                    | "normalsize"
+                                    | "bfseries"
+                                    | "itshape"
+                                    | "scshape"
+                                    | "slshape"
+                                    | "upshape"
+                                    | "rmfamily"
+                                    | "sffamily"
+                                    | "ttfamily"
+                                    | "mdseries"
+                            ),
                         ),
                         _ => (false, false),
                     },
@@ -583,8 +613,7 @@ impl Parser {
                 // size so inline declarations such as \normalsize or
                 // \footnotesize inside the author group remain relative.
                 let style = self.default_style.with_size(
-                    symbols::latex_size("large", self.class_size)
-                        .unwrap_or(self.base_size * 1.2),
+                    symbols::latex_size("large", self.class_size).unwrap_or(self.base_size * 1.2),
                 );
                 self.meta.author = self.parse_arg_inlines(style);
                 true
@@ -737,6 +766,7 @@ impl Parser {
                     inlines,
                     align: Align::Center,
                     indent: false,
+                    break_before: false,
                     left: Length::ZERO,
                     line,
                 }));
@@ -866,10 +896,9 @@ impl Parser {
                 blocks.push(Block::PageNumbering { style, line });
                 true
             }
-            "pagestyle" | "thispagestyle" | "geometry" | "hypersetup"
-            | "graphicspath" | "lstset" | "captionsetup" | "sisetup" | "setlist"
-            | "addbibresource" | "usetikzlibrary" | "pgfplotsset" | "crefname" | "Crefname"
-            | "newcommand*" => {
+            "pagestyle" | "thispagestyle" | "geometry" | "hypersetup" | "graphicspath"
+            | "lstset" | "captionsetup" | "sisetup" | "setlist" | "addbibresource"
+            | "usetikzlibrary" | "pgfplotsset" | "crefname" | "Crefname" | "newcommand*" => {
                 let _ = self.ex.read_group();
                 true
             }
@@ -1141,6 +1170,7 @@ impl Parser {
                     inlines: vec![Inline::Math(expr)],
                     align: self.align,
                     indent: false,
+                    break_before: false,
                     left: Length::ZERO,
                     line,
                 }));
@@ -1161,6 +1191,7 @@ impl Parser {
                     }],
                     align: Align::Center,
                     indent: false,
+                    break_before: false,
                     left: Length::ZERO,
                     line,
                 }));
@@ -1255,6 +1286,7 @@ impl Parser {
         let align = self.align;
         let indent = self.next_indent;
         self.next_indent = true;
+        let break_before = std::mem::take(&mut self.saw_par);
         let mut style = self.default_style;
         let mut inlines = self.parse_inlines(InlineStop::Paragraph, &mut style);
         trim_inlines(&mut inlines);
@@ -1272,6 +1304,7 @@ impl Parser {
             inlines,
             align,
             indent,
+            break_before,
             left: Length::ZERO,
             line,
         })
@@ -1509,10 +1542,10 @@ impl Parser {
                 out.push(Inline::HBox(latex_logo(*style)));
                 true
             }
-            "textbackslash" | "ldots" | "dots" | "TeX" | "today" | "ss" | "ae" | "AE"
-            | "oe" | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j" | "dh" | "DH"
-            | "dj" | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P" | "copyright" | "pounds"
-            | "euro" | "textendash" | "textemdash" | "textquoteleft" | "textquoteright"
+            "textbackslash" | "ldots" | "dots" | "TeX" | "today" | "ss" | "ae" | "AE" | "oe"
+            | "OE" | "o" | "O" | "l" | "L" | "aa" | "AA" | "i" | "j" | "dh" | "DH" | "dj"
+            | "DJ" | "th" | "TH" | "ng" | "NG" | "S" | "P" | "copyright" | "pounds" | "euro"
+            | "textendash" | "textemdash" | "textquoteleft" | "textquoteright"
             | "textquotedblleft" | "textquotedblright" | "textbullet" | "textdegree"
             | "checkmark" => {
                 if let Some(sym) = symbols::text_symbol(name) {
@@ -1736,7 +1769,10 @@ impl Parser {
                                 out.push(Inline::Footnote(*idx));
                                 return true;
                             }
-                            let marks = ["\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}", "\u{2016}"];
+                            let marks = [
+                                "\u{2217}", "\u{2020}", "\u{2021}", "\u{00a7}", "\u{00b6}",
+                                "\u{2016}",
+                            ];
                             let m = marks[self.thanks_index % marks.len()].to_string();
                             self.thanks_index += 1;
                             self.footnotes.push(Footnote {
@@ -2092,8 +2128,8 @@ impl Parser {
                 let _ = self.ex.read_group();
                 true
             }
-            "thispagestyle" | "pagestyle" | "biboptions"
-            | "theoremstyle" | "swapnumbers" | "nipsfinalcopy*" => {
+            "thispagestyle" | "pagestyle" | "biboptions" | "theoremstyle" | "swapnumbers"
+            | "nipsfinalcopy*" => {
                 let _ = self.ex.read_group();
                 true
             }
@@ -2602,11 +2638,7 @@ impl Parser {
                 }
             }
         }
-        if word.is_empty() {
-            None
-        } else {
-            Some(word)
-        }
+        if word.is_empty() { None } else { Some(word) }
     }
 
     fn parse_length_arg(&mut self, line: u32) -> Length {
@@ -3024,7 +3056,10 @@ impl Parser {
             _ => 1.0,
         };
         if std::env::var("LRS_DEBUG_PICTURE").is_ok() {
-            eprintln!("picture unit={unit} lengths={:?}", self.ex.lengths.get("unitlength"));
+            eprintln!(
+                "picture unit={unit} lengths={:?}",
+                self.ex.lengths.get("unitlength")
+            );
         }
         let saved_unit = self.picture_unit;
         self.picture_unit = unit;
@@ -3424,6 +3459,7 @@ impl Parser {
                             inlines: content,
                             align: Align::Justify,
                             indent: false,
+                            break_before: false,
                             left: Length::ZERO,
                             line,
                         })],
@@ -3446,6 +3482,7 @@ impl Parser {
                             inlines,
                             align: Align::Justify,
                             indent: false,
+                            break_before: false,
                             left: Length::ZERO,
                             line,
                         })]
@@ -3626,7 +3663,9 @@ impl Parser {
                     if !key.is_empty() {
                         self.citations.push(key);
                     }
-                    current_label = if self.bibitem_labels {
+                    current_label = if !self.bibitem_print_labels {
+                        Vec::new()
+                    } else if self.bibitem_labels {
                         optional.unwrap_or_else(|| {
                             let n = entries.len() + 1;
                             vec![Inline::Text {
@@ -3832,6 +3871,18 @@ fn merge_float_paragraphs(blocks: Vec<Block>) -> Vec<Block> {
                 }
             }
             Block::Paragraph(p) => {
+                if after_float && p.break_before {
+                    // A blank line after the float ends the interrupted
+                    // paragraph: the float stays between the two paragraphs
+                    // instead of being pulled ahead of the first one.
+                    if let Some(done) = para.take() {
+                        out.push(Block::Paragraph(done));
+                    }
+                    out.append(&mut floats);
+                    para = Some(p);
+                    after_float = false;
+                    continue;
+                }
                 if let Some(acc) = &mut para {
                     if after_float {
                         // A newline after a float is still interword space;

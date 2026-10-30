@@ -184,15 +184,12 @@ impl Engine {
         // available for documents that ask for them.
         let serif_font = if expanded_source.contains("lmodern") {
             lrs_layout::font::SerifFont::LatinModern
-        } else if expanded_source.contains("nips14submit")
-            && expanded_source.contains("times")
-        {
+        } else if expanded_source.contains("nips14submit") && expanded_source.contains("times") {
             lrs_layout::font::SerifFont::Times
         } else {
             lrs_layout::font::SerifFont::ComputerModern
         };
-        let nimbus_sans = (class.0 == "elsarticle"
-            && class.1.iter().any(|o| o == "times"))
+        let nimbus_sans = (class.0 == "elsarticle" && class.1.iter().any(|o| o == "times"))
             || expanded_source.contains("helvet");
         self.fonts.set_font_mode(serif_font, nimbus_sans);
         apply_local_styles(&mut layout_cfg, &expanded_source, base_dir, 0);
@@ -291,9 +288,7 @@ impl Engine {
             layout_cfg.author_lead = Some(0.156);
             layout_cfg.title_tail = Some(-4.47);
         }
-        if class.0 == "article"
-            && layout_cfg.abstract_size.is_none()
-            && !layout_cfg.custom_abstract
+        if class.0 == "article" && layout_cfg.abstract_size.is_none() && !layout_cfg.custom_abstract
         {
             // article.cls's abstract starts with \small (9pt/11pt at 10pt).
             layout_cfg.abstract_size = Some(9.0);
@@ -319,12 +314,14 @@ impl Engine {
         // Standard LaTeX honours \bibitem[author(year)] labels even without
         // natbib; only natbib's numbers mode forces numeric labels.
         parse_options.bibitem_labels = !natbib_numbers;
+        // natbib's author-year entries have no printed label; their
+        // optional argument only supplies \citet author/year data.
+        parse_options.bibitem_print_labels = !(natbib && !natbib_numbers);
         parse_options.text_width = layout_cfg.column_width();
         parse_options.text_height = layout_cfg.text_height;
         parse_options.margin_left = layout_cfg.margin_left;
         parse_options.margin_top = layout_cfg.margin_top;
         let (mut doc, diagnostics) = lrs_tex::parse(&expanded_source, parse_options);
-
 
         let parse_time = t.elapsed();
         self.images.set_base(base_dir);
@@ -348,7 +345,13 @@ impl Engine {
             || expanded_source.contains("sort,compress")
             || expanded_source.contains("sort,");
         let t = Instant::now();
-        resolve_references(&mut doc, None, numeric_compress, numeric_cites, numeric_sort);
+        resolve_references(
+            &mut doc,
+            None,
+            numeric_compress,
+            numeric_cites,
+            numeric_sort,
+        );
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
         let mut layout = {
@@ -387,7 +390,13 @@ impl Engine {
                 }
                 let mut pass_doc = doc.clone();
                 if page_refs {
-                    resolve_references(&mut pass_doc, Some(&layout), numeric_compress, numeric_cites, numeric_sort);
+                    resolve_references(
+                        &mut pass_doc,
+                        Some(&layout),
+                        numeric_compress,
+                        numeric_cites,
+                        numeric_sort,
+                    );
                 }
                 layout_cfg.toc = toc.clone();
                 layout_passes += 1;
@@ -632,7 +641,15 @@ fn resolve_references(
     let labels = doc.labels.clone();
     let page_map = pages.map(|p| p.anchors.clone()).unwrap_or_default();
     let mut f = |inlines: &mut Vec<Inline>| {
-        resolve_inline_vec(inlines, &labels, &cites, &page_map, numeric_compress, numeric_cites, numeric_sort);
+        resolve_inline_vec(
+            inlines,
+            &labels,
+            &cites,
+            &page_map,
+            numeric_compress,
+            numeric_cites,
+            numeric_sort,
+        );
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
 }
@@ -695,8 +712,7 @@ fn format_citation(
     let parts = cite_parts(key, kind, cites);
     // natbib's numeric mode still knows author/year from the .bbl labels, but
     // prints numeric citations; only author-year mode renders them inline.
-    let author_year =
-        !numeric_cites && parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+    let author_year = !numeric_cites && parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
     if matches!(kind, RefKind::Cite | RefKind::CiteParen) && !author_year {
         let mut nums: Vec<usize> = parts.iter().filter_map(|(_, _, n)| *n).collect();
         if !nums.is_empty() {
@@ -736,9 +752,9 @@ fn format_citation(
             return parts
                 .iter()
                 .map(|(author, _, number)| {
-                    author
-                        .map(|a| a.to_string())
-                        .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))
+                    author.map(|a| a.to_string()).unwrap_or_else(|| {
+                        number.map(|n| n.to_string()).unwrap_or_else(|| "?".into())
+                    })
                 })
                 .collect::<Vec<_>>()
                 .join("; ");
@@ -747,8 +763,9 @@ fn format_citation(
             return parts
                 .iter()
                 .map(|(_, year, number)| {
-                    year.map(|y| y.to_string())
-                        .unwrap_or_else(|| number.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))
+                    year.map(|y| y.to_string()).unwrap_or_else(|| {
+                        number.map(|n| n.to_string()).unwrap_or_else(|| "?".into())
+                    })
                 })
                 .collect::<Vec<_>>()
                 .join("; ");
@@ -810,7 +827,14 @@ fn resolve_inline_vec(
                     | RefKind::CiteParen
                     | RefKind::CiteText
                     | RefKind::CiteAuthor
-                    | RefKind::CiteYear => format_citation(key, kind, cites, numeric_compress, numeric_cites, numeric_sort),
+                    | RefKind::CiteYear => format_citation(
+                        key,
+                        kind,
+                        cites,
+                        numeric_compress,
+                        numeric_cites,
+                        numeric_sort,
+                    ),
                     RefKind::PageRef => {
                         let page = pages
                             .get(key)
@@ -846,8 +870,7 @@ fn resolve_inline_vec(
                             | RefKind::CiteText
                             | RefKind::CiteAuthor
                             | RefKind::CiteYear
-                    )
-                {
+                    ) {
                     Inline::HBox(vec![text_inline])
                 } else {
                     text_inline
@@ -858,7 +881,15 @@ fn resolve_inline_vec(
             | Inline::Superscript(children)
             | Inline::Subscript(children)
             | Inline::Raised { children, .. } => {
-                resolve_inline_vec(children, labels, cites, pages, numeric_compress, numeric_cites, numeric_sort);
+                resolve_inline_vec(
+                    children,
+                    labels,
+                    cites,
+                    pages,
+                    numeric_compress,
+                    numeric_cites,
+                    numeric_sort,
+                );
             }
             Inline::Image { .. } => {}
             _ => {}
@@ -1091,6 +1122,7 @@ fn parse_options_for(_class: &str, options: &[String]) -> ParseOptions {
         margin_left: 134.27,
         margin_top: 125.27,
         bibitem_labels: false,
+        bibitem_print_labels: true,
         size_overrides: Vec::new(),
         single_column: true,
     }
@@ -1181,6 +1213,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         table_leading: None,
         tabcolsep: None,
         tabcolsep_em: None,
+        float_top_fraction: None,
         bibliography_no_label: false,
         bibliography_hang: None,
         bibliography_heading: None,
@@ -1625,6 +1658,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         }
         apply_geometry(cfg, &text);
         apply_setlength(cfg, &text);
+        apply_float_fractions(cfg, &text);
         apply_length_assignments(cfg, &text);
         apply_addtolength(cfg, &text);
         apply_font_sizes(cfg, &text);
@@ -1737,7 +1771,9 @@ fn apply_notice_style(cfg: &mut LayoutConfig, source: &str, options: &str) {
         return;
     }
     let marker = "\\newcommand{\\@noticestring}";
-    let Some(pos) = source.find(marker) else { return };
+    let Some(pos) = source.find(marker) else {
+        return;
+    };
     let rest = &source[pos + marker.len()..];
     let Some(open) = rest.find('{') else { return };
     let (body, _) = balanced_group(rest, open);
@@ -1777,6 +1813,50 @@ fn apply_bibliography_style(cfg: &mut LayoutConfig, source: &str) {
         cfg.bibliography_size = lrs_tex::symbols::latex_size("footnotesize", cfg.base_size);
     } else if body.contains("\\small") {
         cfg.bibliography_size = lrs_tex::symbols::latex_size("small", cfg.base_size);
+    } else if body.contains("\\@normalsize") || body.contains("\\@currsize") {
+        // LaTeX 2.09 classes reset the entry size through \@normalsize,
+        // e.g. naacl's \@setsize\normalsize{11pt}\xpt\@xpt uses 10pt
+        // type on 11pt leading.
+        if let Some(p) = source.find("\\def\\@normalsize") {
+            let after = &source[p + "\\def\\@normalsize".len()..];
+            if let Some(setsize) = after.find("\\@setsize\\normalsize") {
+                let rest = &after[setsize + "\\@setsize\\normalsize".len()..];
+                if let Some(open) = rest.find('{') {
+                    let (skip, consumed) = balanced_group(rest, open);
+                    if let Some(v) = parse_dim(skip.trim()) {
+                        cfg.bibliography_leading = Some(v);
+                    }
+                    // The fourth argument is the font size control
+                    // sequence (\@xpt = 10pt, \@ixpt = 9pt, ...).
+                    let tail_str = rest[open + consumed..].trim_start();
+                    if let Some(fourth) = tail_str.find("\\@") {
+                        let name = &tail_str[fourth + 2..];
+                        let name: String = name
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphabetic())
+                            .collect();
+                        let size = match name.as_str() {
+                            "vpt" => Some(5.0),
+                            "vipt" => Some(6.0),
+                            "viipt" => Some(7.0),
+                            "viiipt" => Some(8.0),
+                            "ixpt" => Some(9.0),
+                            "xpt" => Some(10.0),
+                            "xipt" => Some(10.95),
+                            "xiipt" => Some(12.0),
+                            "xivpt" => Some(14.4),
+                            "xviipt" => Some(17.28),
+                            "xxpt" => Some(20.74),
+                            "xxvpt" => Some(24.88),
+                            _ => None,
+                        };
+                        if let Some(size) = size {
+                            cfg.bibliography_size = Some(size);
+                        }
+                    }
+                }
+            }
+        }
     }
     if let Some(h) = body.find("REFERENCES") {
         let _ = h;
@@ -1884,9 +1964,7 @@ fn apply_caption_style(cfg: &mut LayoutConfig, source: &str) {
                 if value.ends_with("pt") {
                     cfg.caption_size = Some(pt);
                 }
-            } else if let Some(size) =
-                lrs_tex::symbols::latex_size(&value, cfg.base_size)
-            {
+            } else if let Some(size) = lrs_tex::symbols::latex_size(&value, cfg.base_size) {
                 cfg.caption_size = Some(size);
             }
         }
@@ -1924,7 +2002,9 @@ fn apply_section_styles(cfg: &mut LayoutConfig, source: &str) {
             skips.push(body);
             after = &after[next..];
         }
-        let Some(open) = after.find('{') else { continue };
+        let Some(open) = after.find('{') else {
+            continue;
+        };
         let (format, _) = balanced_group(after, open);
         let level = match name.trim() {
             "part" => 0,
@@ -1936,10 +2016,19 @@ fn apply_section_styles(cfg: &mut LayoutConfig, source: &str) {
             "subparagraph" => 6,
             _ => continue,
         };
-        let size_cmd = ["normalsize", "small", "footnotesize", "large", "Large", "LARGE", "huge", "Huge"]
-            .into_iter()
-            .find(|n| format.contains(&format!("\\{n}")))
-            .and_then(|n| lrs_tex::symbols::latex_size(n, cfg.base_size));
+        let size_cmd = [
+            "normalsize",
+            "small",
+            "footnotesize",
+            "large",
+            "Large",
+            "LARGE",
+            "huge",
+            "Huge",
+        ]
+        .into_iter()
+        .find(|n| format.contains(&format!("\\{n}")))
+        .and_then(|n| lrs_tex::symbols::latex_size(n, cfg.base_size));
         if let Some(size) = size_cmd {
             cfg.heading_size[level] = Some(size);
         }
@@ -2034,10 +2123,26 @@ fn latex_absolute_size(name: &str, base: f64) -> Option<f64> {
     })
 }
 
+fn apply_float_fractions(cfg: &mut LayoutConfig, source: &str) {
+    for marker in [
+        "\\renewcommand{\\topfraction}",
+        "\\renewcommand\\topfraction",
+        "\\def\\topfraction",
+    ] {
+        let mut rest = source;
+        while let Some(p) = rest.find(marker) {
+            rest = &rest[p + marker.len()..];
+            let Some(open) = rest.find('{') else { continue };
+            let (value, _) = balanced_group(rest, open);
+            if let Ok(v) = value.trim().parse::<f64>() {
+                cfg.float_top_fraction = Some(v);
+            }
+        }
+    }
+}
+
 fn apply_abstract_style(cfg: &mut LayoutConfig, source: &str) {
-    if source.contains("\\def\\abstract")
-        || source.contains("newenvironment{abstract}")
-    {
+    if source.contains("\\def\\abstract") || source.contains("newenvironment{abstract}") {
         cfg.custom_abstract = true;
     }
     if let Some(pos) = source.find("\\def\\abstract") {
@@ -2350,9 +2455,7 @@ fn has_bold(text: &str) -> bool {
 /// defaults (44pt/82pt for twoside, 63pt otherwise) rather than centering the
 /// text block.  Apply the document's own \setlength/\addtolength on top.
 fn apply_page_header(cfg: &mut LayoutConfig, source: &str) {
-    if !(source.contains("\\pagestyle{myheadings}")
-        || source.contains("\\pagestyle{headings}"))
-    {
+    if !(source.contains("\\pagestyle{myheadings}") || source.contains("\\pagestyle{headings}")) {
         return;
     }
     let source = strip_comments(source);
