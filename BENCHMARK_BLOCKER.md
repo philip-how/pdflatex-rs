@@ -231,6 +231,21 @@ Ricci's position counts rose when their page flows became correct: the
 previous compressed/incorrect pagination happened to align glyph origins on
 some pages.
 
+### Tried and reverted this round
+
+- Restoring the paragraph tail on a material-cache hit (needed so a cached
+  `\vspace` does not cancel the previous paragraph's interline glue) fixes
+  an isolated 2.09 test but regresses BERT (50,377 -> 55,686 positions) and
+  attention (6,750 -> 7,163).  The cache key must include the surrounding
+  vertical context before this can be enabled.
+- GAN's page-4/5 cascade comes into focus with `proof_end_skip=13` and
+  plain-display above/below extras 0/-1: page 5 then matches the reference's
+  theorem/proof/display-5/4.2 baselines within a few points.  It also pulls
+  Figure 2 onto page 7; setting the here-float tail to 0 keeps Figure 2 on
+  page 6 but costs more positions on pages 6/8 than it saves (26,225 vs
+  24,854).  The float queue and the display skips need a single coupled
+  page-fill model rather than independent knobs.
+
 ## Pagination and bibliography fixes
 
 - Two-column float queues: a float deferred from column 0 can be placed at
