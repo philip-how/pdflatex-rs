@@ -4620,7 +4620,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 + 8.7 * (floats.len() as f64 - 1.0).max(0.0);
             let mut content = 0.0;
             let mut stretch = 0.0;
-            for node in nodes {
+            for (idx, node) in nodes.iter().enumerate() {
+                if skip.contains(&idx) {
+                    continue;
+                }
                 match node {
                     VNode::Box(b) => content += b.height + b.depth,
                     VNode::Glue {
@@ -4631,6 +4634,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         content += *height;
                         stretch += *s;
                     }
+                    // A placed here-float occupies its box height and depth
+                    // in the column; deferred ones are in `skip`.
+                    VNode::HereFloat(f) => content += f.vbox.height + f.vbox.depth,
                     _ => {}
                 }
             }
