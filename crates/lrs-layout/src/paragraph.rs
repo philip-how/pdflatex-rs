@@ -861,8 +861,11 @@ impl<'a> ParagraphLayouter<'a> {
                     if start < char_count {
                         let style = styles[start - 1];
                         let hyphen = self.shape_piece("-", style);
+                        // \hyphenpenalty (50) is added by the line breaker's
+                        // flagged-hyphen term; the node itself carries no
+                        // additional penalty, as in TeX's discretionary.
                         nodes.push(Node::Penalty {
-                            value: 50,
+                            value: 0,
                             flagged: true,
                             hyphen: Some(HBox {
                                 hb: hyphen,
