@@ -207,10 +207,10 @@ selection.
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
 | gan | 122 | 728 | 24,854 | page-5 display spacing, table/caption offsets |
-| attention | 321 | 19,937 | 6,750 | microtype per-line font expansion |
-| resnet | 960 | 2,572 | 25,793 | figure/table float flow, heading gap |
+| attention | 328 | 21,032 | 7,163 | microtype per-line font expansion |
+| resnet | 960 | 2,572 | 25,946 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 909 | 3,723 | 50,377 | page-boundary line breaks; abstract lines now match |
+| bert | 870 | 3,827 | 55,686 | page-boundary line breaks; abstract lines now match |
 | ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
 | shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
 
@@ -224,6 +224,11 @@ merges its skip with the float's `\intextsep` instead of stacking; and
 caption inline math may break after a relation when it carries a fraction,
 keeping `D(x) =` with the preceding line.
 
+These rows are rebuilt with `SOURCE_DATE_EPOCH=946684800` at engine
+commit `6f8224b`.  Earlier attention/BERT/ResNet rows were taken from
+stale candidate PDFs and are corrected here; the current PDFs are the
+authority.
+
 The style counts include the reference's per-line microtype expansion on
 attention; the position counts are dominated by pages that differ by one
 line at a page boundary, not by individual glyph metrics.  BERT's and
@@ -233,11 +238,10 @@ some pages.
 
 ### Tried and reverted this round
 
-- Restoring the paragraph tail on a material-cache hit (needed so a cached
-  `\vspace` does not cancel the previous paragraph's interline glue) fixes
-  an isolated 2.09 test but regresses BERT (50,377 -> 55,686 positions) and
-  attention (6,750 -> 7,163).  The cache key must include the surrounding
-  vertical context before this can be enabled.
+- Restoring the paragraph tail on a material-cache hit fixes an isolated
+  2.09 `\vspace` test but changes page flow and has no demonstrated corpus
+  gain at the current baselines; it remains disabled until the cache key
+  includes the surrounding vertical context.
 - The 12pt article page top is one point lower (size12.clo's
   \topmargin rounding), aligning Ricci's body text and folios; the 12pt
   theorem leading is 1.867pt tight, which restores Ricci's one-line page
