@@ -77,6 +77,8 @@ pub struct LayoutConfig {
     pub heading_after_shrink: [Option<Pt>; 7],
     /// Stretch component of `\parskip` (article.cls's 1pt default).
     pub par_skip_stretch: Pt,
+    /// LaTeX 2.09 document (\documentstyle).
+    pub legacy209: bool,
     /// Extra space around display math for a class whose skips differ.
     pub display_above_extra: Pt,
     pub display_below_extra: Pt,
@@ -248,6 +250,7 @@ impl Default for LayoutConfig {
             heading_before_shrink: [None; 7],
             heading_after_shrink: [None; 7],
             par_skip_stretch: 1.0,
+            legacy209: false,
             display_above_extra: 0.0,
             display_below_extra: 0.0,
             display_plain_above_extra: 0.0,
@@ -840,7 +843,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     // heading skip merges with the here-float's preceding
                     // \intextsep instead of stacking on top of it.  Keep the
                     // larger of the two.
-                    let before = self.heading_space(h.level, true);
+                    let mut before = self.heading_space(h.level, true);
+                    if self.cfg.legacy209
+                        && block_index > 0
+                        && matches!(blocks[block_index - 1], Block::Paragraph(_))
+                    {
+                        before += 2.05;
+                    }
                     let (stretch, shrink) = self.heading_flex(h.level, true);
                     let prev_glue = matches!(out.last(), Some(VNode::Glue { .. }))
                         && out.len() >= 2

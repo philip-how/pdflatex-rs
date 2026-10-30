@@ -365,6 +365,10 @@ impl Engine {
             layout_cfg.footnote_sep = 1.31946;
             layout_cfg.footnote_label_width = Some(3.6671);
             layout_cfg.vspace_cache_extra = 5.0559;
+            layout_cfg.legacy209 = true;
+            // 2.09's plain displays resume 1.06pt lower than the generic
+            // below-display skip.
+            layout_cfg.display_plain_below_extra = 1.06;
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
@@ -1281,6 +1285,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         heading_before_shrink: [None; 7],
         heading_after_shrink: [None; 7],
         par_skip_stretch: 1.0,
+        legacy209: false,
         display_above_extra: 0.0,
         display_below_extra: 0.0,
         display_plain_above_extra: 0.0,

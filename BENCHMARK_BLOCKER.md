@@ -212,7 +212,7 @@ selection.
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 780 | 3,432 | 31,731 | page-boundary line breaks; abstract lines now match |
 | ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
-| shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
+| shor | 392 | 1,206 | 61,203 | 9pt two-column line breaks |
 
 Microtype documents now give the line breaker shrink-side glyph-width
 flexibility per line (without yet scaling the rendered glyphs), which
@@ -270,9 +270,10 @@ some pages.
   cannot move content on these pages; the full natural vertical list (and
   the resulting page/column break) has to match first.
 - LaTeX 2.09 section headings after a paragraph sit exactly 2.05pt above
-  the reference (Shor page 4).  Adding that correction aligns page 4 and
-  the 2.09 heading itself, but downstream glyph matching shifts and the
-  Shor total rises 62,994 -> 63,370, so it stays out.
+  the reference (Shor page 4), and plain displays resume 1.06pt too
+  high.  Together the corrections make Shor pages 1-6 exact and lower
+  the total 62,994 -> 62,801 (61,370 -> 61,203 positions), so they are
+  committed.  The heading correction alone was net negative.
 - ResNet Figure 2 exposes two parser faults: `\vspace` inside an open
   paragraph is swallowed by the inline handler, and float assembly drops
   every negative glue (`\vspace{-.5em}`, `-1em` after the caption).
