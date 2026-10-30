@@ -107,6 +107,10 @@ pub struct LayoutConfig {
     pub footnote_bottom: Pt,
     /// Gap between consecutive footnote blocks.
     pub footnote_sep: Pt,
+    /// Fixed width of the right-aligned footnote marker box.
+    pub footnote_label_width: Option<Pt>,
+    /// Extra glue after a cached \vspace block (LaTeX 2.09 compatibility).
+    pub vspace_cache_extra: Pt,
     pub footnote_leading: Pt,
     /// Per-level heading size overrides from class/style \@startsection.
     pub heading_size: [Option<Pt>; 7],
@@ -244,6 +248,8 @@ impl Default for LayoutConfig {
             footnote_size: 8.0,
             footnote_bottom: 20.0,
             footnote_sep: 2.0,
+            footnote_label_width: None,
+            vspace_cache_extra: 0.0,
             footnote_leading: 9.5,
             heading_size: [None; 7],
             heading_bold: [true; 7],
@@ -646,6 +652,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             );
             if let Some(cached) = self.cache.material(key) {
                 out.extend(cached.nodes.iter().cloned());
+                if matches!(block, Block::VSpace(_)) && self.cfg.vspace_cache_extra > 0.0 {
+                    out.push(VNode::Glue {
+                        height: self.cfg.vspace_cache_extra,
+                        stretch: 0.0,
+                        shrink: 0.0,
+                    });
+                }
                 self.headings.extend(cached.headings.iter().cloned());
                 self.heading_index += cached.heading_count;
                 prev_para_depth = None;
@@ -3602,7 +3615,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let marker_text = note.mark.clone().unwrap_or_else(|| note.number.to_string());
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
-            let body_x = marker.width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
+            let label_width = self.cfg.footnote_label_width.unwrap_or(marker.width);
+            let body_x = label_width + note_size * 0.0625 + 0.0005 - 66.0 / 65536.0;
             // LaTeX's \@makefntext places the marker in a box on the first
             // line and lets continuation lines run flush to the column edge.
             let mut cfg = self.par_cfg(note_width.max(24.0));
@@ -3626,7 +3640,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 + layout.lines.last().map(|l| l.depth).unwrap_or(0.0);
             let mut hb = HB::new();
             let mut baseline = 0.0;
-            marker.shift(note_indent, note_size * 0.352 + 0.007);
+            marker.shift(
+                note_indent + label_width - marker.width,
+                note_size * 0.352 + 0.007,
+            );
             hb.items.extend(marker.items);
             for (i, line) in layout.lines.iter().enumerate() {
                 if i > 0 {

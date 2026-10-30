@@ -212,7 +212,7 @@ selection.
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 909 | 3,723 | 50,377 | page-boundary line breaks; abstract lines now match |
 | ricci | 875 | 3,143 | 62,101 | 12pt display-math baselines, line breaks |
-| shor | 389 | 1,222 | 61,421 | 9pt two-column line breaks |
+| shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
 
 Round of fixes behind this table: table `p`/`m`/`b` column
 specifications no longer reparse their width groups into phantom columns,
@@ -241,9 +241,10 @@ some pages.
 - Shor's 2.09 title page is now calibrated in scaled points: the author,
   abstract heading, abstract first-line indent, keywords skip and footnote
   block all land on the reference baselines; page 1 drops from 1,269 to
-  534 glyph-position diffs.  The remaining page-1 differences are the
-  footnote marker labels (left- vs right-aligned) and two one-scaled-point
-  baseline roundings.
+  379 glyph-position diffs.  A fixed right-aligned footnote label box and
+  a 2.09-only glue correction on cached \\vspace blocks finish the AMS
+  and footnote alignment.  The remaining page-1 differences are space
+  glyph bounding boxes and two one-scaled-point baseline roundings.
 - GAN's page-4/5 cascade comes into focus with `proof_end_skip=13` and
   plain-display above/below extras 0/-1: page 5 then matches the reference's
   theorem/proof/display-5/4.2 baselines within a few points.  It also pulls

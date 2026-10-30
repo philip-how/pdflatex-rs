@@ -345,6 +345,8 @@ impl Engine {
             // footer, with only the footnote rule's offset.
             layout_cfg.footnote_bottom = -2.91088;
             layout_cfg.footnote_sep = 1.31946;
+            layout_cfg.footnote_label_width = Some(3.6671);
+            layout_cfg.vspace_cache_extra = 5.0559;
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
@@ -1293,6 +1295,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         },
         footnote_bottom: 20.0,
         footnote_sep: 2.0,
+        footnote_label_width: None,
+        vspace_cache_extra: 0.0,
         heading_size: [None; 7],
         heading_bold: [true; 7],
         heading_ragged: [false; 7],
