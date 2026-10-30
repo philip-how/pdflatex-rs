@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 4d3e938 (plus the current layout/math work)
+Engine commit: 068078d (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -310,11 +310,12 @@ line breaks match the reference, and cut BERT text differences by ~150.
    because the underlying line/float layout differs.
 7. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
    the display box height/depth rather than the fixed 12pt skips.
-8. GAN Figure 3: Figures 2 and 3 are now rendered inside the page (the
-   flushbottom height accounting includes placed here-floats), but Figure 3
-   still shares page 6 with Figure 2 where the reference defers it to page
-   7.  The here-float fit check needs to account for the page's remaining
-   fill stretch and the float's real intervening `\\intextsep`.
+8. GAN float pages in the benchmark (lmodern) build: the figures are all
+   rendered, but Table 1 lands alone on page 6 while Figures 2/3 share page
+   7 and Table 2 moves to page 8; the reference has Table 1 + Figure 2 on
+   page 6 and Figure 3 + Table 2 on page 7.  Page 6's body text is long
+   enough in Loom to defer Figure 2, so this depends on paragraph/line-break
+   parity before the float, not on the float fit check alone.
 9. Attention page flow: page 2 is now flushbottom-correct, but candidate
    line breaks need one fewer line than the reference around section 3, so
    the 17th page appears when floats force the section heading to page 3.
