@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: da773be (plus the current layout/math work)
+Engine commit: c932d15 (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -209,7 +209,8 @@ selection.
 | gan | 84 | 834 | 26,684 | hyphenation/line breaks, Figure 3 page split, display spacing |
 | attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
 | resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
-| bert | 874 | 4,438 | 55,315 | page-boundary line breaks, bibliography flow |
+| adam | 0 | 0 | 109 | eight math glyph bboxes on page 8 |
+| bert | 856 | 3,884 | 55,595 | page-boundary line breaks, bibliography flow |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
 | shor | 407 | 1,220 | 63,367 | 9pt two-column line breaks |
 
@@ -257,6 +258,23 @@ differences fell from 1,299 to 898.
 
 These changes fixed Ricci's extra page (40 -> 39) and cut its text
 differences from 2,716 to 854, and fixed several BERT/GAN lines.
+
+## Included PDF pages (Adam)
+
+Adam's `arxiv.tex` is a thin wrapper around `\includepdf{0_adam_main.pdf}`.
+The importer now mirrors pdfpages/pdfTeX:
+
+- autoscale to the current paper (integer-point image dimensions,
+  five-decimal scale, scaled-point offset rounding);
+- keep the page's own BBox and coordinate system, so the placement matrix
+  is identical to pdfpages';
+- rewrite imported Type1 descriptors from the FontBBox (Ascent/CapHeight =
+  top, Descent = bottom, no XHeight) and restore the font program's
+  built-in Encoding.
+
+Adam now has zero text and zero glyph-style differences; the remaining 109
+entries are the glyph bounding boxes of CMMI/CMSY glyphs on page 8 (the
+rendered pixels are identical).  All eight paper page counts still match.
 
 ## Hyperref destinations and footnote text
 
