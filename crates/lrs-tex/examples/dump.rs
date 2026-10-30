@@ -54,6 +54,12 @@ fn main() {
                     println!("{pad}Aligned({align:?})");
                     dump(blocks, indent + 2);
                 }
+                Block::TableGroup(ts) => {
+                    println!("{pad}TableGroup({} tables)", ts.len());
+                    for t in ts {
+                        println!("{pad} table cols={} rows={}", t.columns.len(), t.rows.len());
+                    }
+                }
                 Block::Table(t) => println!(
                     "{pad}Table(cols={}, rows={}, caption={:?}, num={:?})",
                     t.columns.len(),
@@ -99,6 +105,7 @@ fn main() {
                 Block::VSpace(_) => println!("{pad}VSpace"),
                 Block::PageBreak { .. } => println!("{pad}PageBreak"),
                 Block::SetColumns { columns, .. } => println!("{pad}SetColumns({columns})"),
+                Block::PageNumbering { .. } => println!("{pad}PageNumbering"),
                 Block::IncludePdf { path, .. } => println!("{pad}IncludePdf({path})"),
                 Block::Anchor(k) => println!("{pad}Anchor({k})"),
                 Block::Picture {
