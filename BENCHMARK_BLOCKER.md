@@ -206,9 +206,9 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 166 | 1,312 | 25,577 | hyphenation/line breaks, Figure 3 page split, display spacing |
+| gan | 164 | 1,311 | 26,263 | page-5 display spacing flows three lines late |
 | attention | 329 | 21,183 | 7,167 | microtype per-line font expansion |
-| resnet | 965 | 2,575 | 25,838 | reference/table float flow, line breaks |
+| resnet | 965 | 2,575 | 25,794 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 856 | 3,884 | 55,595 | page-boundary line breaks; abstract lines now match |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
