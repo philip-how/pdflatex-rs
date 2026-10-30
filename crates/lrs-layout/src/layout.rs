@@ -105,6 +105,8 @@ pub struct LayoutConfig {
     pub footnote_size: Pt,
     /// Distance from the text-block bottom to the footnote area.
     pub footnote_bottom: Pt,
+    /// Gap between consecutive footnote blocks.
+    pub footnote_sep: Pt,
     pub footnote_leading: Pt,
     /// Per-level heading size overrides from class/style \@startsection.
     pub heading_size: [Option<Pt>; 7],
@@ -129,6 +131,10 @@ pub struct LayoutConfig {
     /// abstract (class list spacing).
     pub abstract_top_extra: Pt,
     pub abstract_tail_extra: Pt,
+    /// Extra glue between a single-column abstract heading and its body.
+    pub abstract_body_gap_extra: Pt,
+    /// Absolute paragraph indent inside a single-column abstract.
+    pub abstract_par_indent: Option<Pt>,
     pub abstract_par_skip: Option<Pt>,
     /// A class or style provides its own abstract environment.
     pub custom_abstract: bool,
@@ -237,6 +243,7 @@ impl Default for LayoutConfig {
             base_size: 10.0,
             footnote_size: 8.0,
             footnote_bottom: 20.0,
+            footnote_sep: 2.0,
             footnote_leading: 9.5,
             heading_size: [None; 7],
             heading_bold: [true; 7],
@@ -251,6 +258,8 @@ impl Default for LayoutConfig {
             abstract_heading_size: None,
             abstract_top_extra: 0.0,
             abstract_tail_extra: 0.0,
+            abstract_body_gap_extra: 0.0,
+            abstract_par_indent: None,
             abstract_par_skip: None,
             custom_abstract: false,
             first_page_notice: None,
@@ -1112,7 +1121,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 // below the centered heading.
                                 19.2
                             } else {
-                                9.0
+                                9.0 + self.cfg.abstract_body_gap_extra
                             },
                             stretch: 1.0,
                             shrink: 1.0,
@@ -1127,6 +1136,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         if self.cfg.abstract_italic {
                             body_blocks = restyle_italic(&body_blocks);
                         }
+                        let saved_indent = self.cfg.par_indent;
+                        if let Some(v) = self.cfg.abstract_par_indent {
+                            self.cfg.par_indent = v;
+                        }
                         let saved_lead = self.cfg.paragraph_leading;
                         if self.cfg.abstract_leading.is_some() {
                             self.cfg.paragraph_leading = self.cfg.abstract_leading;
@@ -1138,9 +1151,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             Align::Justify,
                         );
                         self.cfg.paragraph_leading = saved_lead;
+                        self.cfg.par_indent = saved_indent;
                         out.extend(inner_nodes);
                         out.push(VNode::Glue {
-                            height: if self.cfg.custom_abstract { 10.0 } else { 6.0 },
+                            height: if self.cfg.custom_abstract {
+                                10.0
+                            } else {
+                                6.0 + self.cfg.abstract_tail_extra
+                            },
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -4115,7 +4133,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut footnote_height: f64 = footnotes
                     .iter()
                     .filter_map(|id| self.footnotes.get(*id))
-                    .map(|f| f.height + f.depth + 2.0)
+                    .map(|f| f.height + f.depth + self.cfg.footnote_sep)
                     .sum();
                 let mut scanned_floats: Vec<(usize, FloatBox)> = Vec::new();
                 let mut scanned_wide: Vec<(usize, WideBox)> = Vec::new();
@@ -4131,7 +4149,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                     footnote_height += self
                                         .footnotes
                                         .get(*id)
-                                        .map(|f| f.height + f.depth + 2.0)
+                                        .map(|f| f.height + f.depth + self.cfg.footnote_sep)
                                         .unwrap_or(0.0);
                                 }
                             }
@@ -4825,7 +4843,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let note_h: f64 = footnote_ids
                 .iter()
                 .filter_map(|id| self.footnotes.get(*id))
-                .map(|f| f.height + f.depth + 2.0)
+                .map(|f| f.height + f.depth + self.cfg.footnote_sep)
                 .sum();
             let avail = (self.cfg.text_height - top_offset - footer_height(note_h)).max(0.0);
             let float_h: f64 = floats
@@ -5165,7 +5183,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             let area: f64 = footnote_ids
                 .iter()
                 .filter_map(|id| self.footnotes.get(*id))
-                .map(|f| f.height + f.depth + 2.0)
+                .map(|f| f.height + f.depth + self.cfg.footnote_sep)
                 .sum();
             let bottom_float_height: f64 = floats
                 .iter()
@@ -5199,7 +5217,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let mut hb = f.hb.clone();
                     hb.shift(left, fy);
                     fn_items.extend(hb.items);
-                    fy -= f.depth + 2.0;
+                    fy -= f.depth + self.cfg.footnote_sep;
                 }
             }
             items.splice(bottom_float_start..bottom_float_start, fn_items);

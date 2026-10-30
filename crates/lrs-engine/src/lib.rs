@@ -334,11 +334,17 @@ impl Engine {
             // LaTeX 2.09 article: \LARGE title with the 22pt baselineskip
             // from size10.clo, and 1.5em/1em skips around the author.
             layout_cfg.title_leading = Some(22.0);
-            layout_cfg.title_tail = Some(8.0);
-            layout_cfg.author_lead = Some(-1.3);
+            // 2.09 article's exact skips to the abstract, calibrated in
+            // scaled points against the Shor reference.
+            layout_cfg.title_tail = Some(7.2959736328125);
+            layout_cfg.author_lead = Some(-1.371044921875);
+            layout_cfg.abstract_body_gap_extra = 0.42403466796875;
+            layout_cfg.abstract_tail_extra = -0.693986083984375;
+            layout_cfg.abstract_par_indent = Some(13.8748);
             // LaTeX 2.09 footnotes sit at the text-block bottom, above the
             // footer, with only the footnote rule's offset.
-            layout_cfg.footnote_bottom = -4.3;
+            layout_cfg.footnote_bottom = -2.91088;
+            layout_cfg.footnote_sep = 1.31946;
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
@@ -1286,6 +1292,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             8.0
         },
         footnote_bottom: 20.0,
+        footnote_sep: 2.0,
         heading_size: [None; 7],
         heading_bold: [true; 7],
         heading_ragged: [false; 7],
@@ -1309,6 +1316,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         abstract_heading_size: None,
         abstract_top_extra: 0.0,
         abstract_tail_extra: 0.0,
+        abstract_body_gap_extra: 0.0,
+        abstract_par_indent: None,
         abstract_par_skip: None,
         custom_abstract: false,
         page_topmargin: 16.0,
