@@ -269,8 +269,8 @@ impl Engine {
             layout_cfg.bibliography_itemsep = Some(-0.7);
             layout_cfg.bibliography_before_extra = 0.5;
             layout_cfg.table_leading = Some(10.0);
-            layout_cfg.display_above_extra = 20.0;
-            layout_cfg.display_below_extra = 12.7;
+            layout_cfg.display_above_extra = 8.8;
+            layout_cfg.display_below_extra = 2.9;
             layout_cfg.display_plain_above_extra = -4.3;
             layout_cfg.display_plain_below_extra = -3.0;
             layout_cfg.heading_after_extra = -1.8;
