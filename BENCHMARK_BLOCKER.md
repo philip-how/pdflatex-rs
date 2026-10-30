@@ -221,6 +221,11 @@ is tuned to 3.2%: the aggregate diff bottoms out at 276 text / 20,665
 styles / 7,122 positions, versus 328 / 21,032 / 7,163 before the
 microtype model.
 
+**Fixture check before any comparison:** every non-generated file in
+`<paper>/candidate` must match `<paper>/prepared` (and
+`.cache/sources/<paper>`) byte-for-byte.  A stale figure PDF can change
+both page flow and extracted text enough to fake a large metric win.
+
 **Fixture correction.** The candidate `bert/BERT_Overall.pdf` had been
 replaced by a four-page paper excerpt (the canonical one-page
 architecture figure lives in `.cache/sources/bert` and `prepared/`).
