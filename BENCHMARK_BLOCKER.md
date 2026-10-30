@@ -263,6 +263,25 @@ some pages.
 
 ### Tried and reverted this round
 
+- LaTeX 2.09 section headings after a paragraph sit exactly 2.05pt above
+  the reference (Shor page 4).  Adding that correction aligns page 4 and
+  the 2.09 heading itself, but downstream glyph matching shifts and the
+  Shor total rises 62,994 -> 63,370, so it stays out.
+- ResNet Figure 2 exposes two parser faults: `\vspace` inside an open
+  paragraph is swallowed by the inline handler, and float assembly drops
+  every negative glue (`\vspace{-.5em}`, `-1em` after the caption).
+  Fixing both aligns the figure caption within ~4pt, but the larger
+  negative spacers are compensating for flow calibration elsewhere:
+  the page count drops to 14 unless they stay clamped, and the ResNet
+  total rises slightly (30,545 -> 30,859).  The parser fix alone is
+  metric-neutral because the float clamp still removes its spacers.
+- Ricci page 1 is off by exactly 68sp on every body glyph.  Adjusting
+  the 12pt title tail by that amount changes only ~10 glyph matches
+  because the residue is below the PDF's 0.001bp text-matrix raster.
+- BERT's remaining flushbottom error: the reference stretches a list
+  gap by ~11pt, ours by ~3-5pt.  Parsed list skips (topsep 4 + partopsep
+  1) and the interline before the list do not reproduce the reference's
+  glue-set ratio; a TeX tracing-pages derivation is needed.
 - Per-line text-matrix glyph scaling (pdfTeX's 0.98..1.02 expansion)
   is implemented on the pushed branch `microtype-expansion-render`
   (commit 348584e), together with parsed style-file skips.  It halves
