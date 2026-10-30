@@ -263,6 +263,12 @@ some pages.
 
 ### Tried and reverted this round
 
+- On `\flushbottom` pages a change to a stretchable glue's natural height
+  is largely absorbed by the page fill: reducing GAN's title-tail glue by
+  3.48pt moved the abstract heading by only 0.04pt, and adding 1.61pt to
+  BERT's list topsep changed nothing at all.  Local spacing calibrations
+  cannot move content on these pages; the full natural vertical list (and
+  the resulting page/column break) has to match first.
 - LaTeX 2.09 section headings after a paragraph sit exactly 2.05pt above
   the reference (Shor page 4).  Adding that correction aligns page 4 and
   the 2.09 heading itself, but downstream glyph matching shifts and the
