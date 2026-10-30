@@ -2138,9 +2138,6 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             let raw_h = h / (65781.598 / 65536.0);
                             let width_bp = raw_w * scale;
                             let height_bp = raw_h * scale;
-                            if std::env::var("LRS_DEBUG_INCLUDEPDF").is_ok() {
-                                eprintln!("includepdf w={w} h={h} scale={scale} wbp={width_bp} hbp={height_bp}");
-                            }
                             // Offsets use the scale as a TeX dimen, i.e.
                             // rounded to scaled points; the PDF matrix uses
                             // the five-decimal printed value.
