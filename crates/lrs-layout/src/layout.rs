@@ -1276,7 +1276,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         head.push(Inline::Text {
                             text: ".".into(),
-                            style: TextStyle::default().with_size(self.cfg.base_size),
+                            style,
                         });
                     } else {
                         let title = t.kind.clone();
@@ -1302,7 +1302,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         head.push(Inline::Text {
                             text: ".".into(),
-                            style: TextStyle::default().with_size(self.cfg.base_size),
+                            style,
                         });
                     }
                     // amsthm's default style sets the heading inline with the
@@ -1318,9 +1318,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         if let Some(pos) = paragraph {
                             if let Block::Paragraph(p) = &mut body[pos] {
                                 let mut merged = head.clone();
-                                merged.push(Inline::Text {
-                                    text: " ".into(),
-                                    style: TextStyle::default().with_size(self.cfg.base_size),
+                                // amsthm's \thm@headsep: 5pt plus 1 minus 1.
+                                merged.push(Inline::StretchSpace {
+                                    width: Length::Pt(5.0),
+                                    stretch: Length::Pt(1.0),
+                                    shrink: Length::Pt(1.0),
                                 });
                                 merged.extend(std::mem::take(&mut p.inlines));
                                 p.inlines = merged;

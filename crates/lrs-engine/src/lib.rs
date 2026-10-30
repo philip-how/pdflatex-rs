@@ -332,6 +332,7 @@ impl Engine {
             // author/date skips, calibrated against the 12pt reference.
             layout_cfg.title_lead = Some(46.330);
             layout_cfg.title_leading = Some(25.0);
+            layout_cfg.title_tail = Some(6.7 + 0.065);
             layout_cfg.author_lead = Some(4.430);
             layout_cfg.date_gap_extra = 2.950;
             layout_cfg.heading_after_extra = -0.632;

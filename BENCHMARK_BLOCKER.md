@@ -211,7 +211,7 @@ selection.
 | resnet | 940 | 2,524 | 27,081 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 780 | 3,432 | 31,731 | page-boundary line breaks; abstract lines now match |
-| ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
+| ricci | 896 | 3,305 | 56,511 | 12pt display-math baselines, line breaks |
 | shor | 392 | 1,206 | 61,203 | 9pt two-column line breaks |
 
 Microtype documents now give the line breaker shrink-side glyph-width
@@ -238,6 +238,12 @@ structurally correct, but because its microtype-expanded glyph origins
 are not reproduced yet, its near-miss lines cost more exact glyph
 matches (276/20,665/7,122 -> 274/25,678/8,490); the corpus total still
 drops by about 15,600.
+
+amsthm theorem heads now follow `\thm@headsep` (5pt plus/minus 1)
+with the punctuation in the head font, instead of a stretchable
+interword space.  The theorem label, bold period, and 5pt headspace
+match the reference span-for-span, and Ricci improves 60,800 -> 60,712
+(the 12pt title tail also gains its 68scaled-point rounding).
 
 Round of fixes behind this table: table `p`/`m`/`b` column
 specifications no longer reparse their width groups into phantom columns,
