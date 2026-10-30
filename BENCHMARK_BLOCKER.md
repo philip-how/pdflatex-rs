@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 741ed38
+Engine commit: 0b75e3c
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
