@@ -259,6 +259,18 @@ differences fell from 1,299 to 898.
 These changes fixed Ricci's extra page (40 -> 39) and cut its text
 differences from 2,716 to 854, and fixed several BERT/GAN lines.
 
+## GAN page 6 and here-float accounting
+
+The page-fill scan charges a here-float `height + depth + 2pt`, while
+`place_column` advances its cursor by `height + depth + 12pt` (the trailing
+`\intextsep`) plus the 10pt glues carried in the node stream.  The 10pt
+undercount lets the last body line of GAN page 6 sit at y=757.9, below the
+650.43pt text block.  Charging 12pt in the scan removes the overflow and
+improves GAN positions (25,577 -> 23,584), but also moves Table 2 onto page
+6, unlike the reference, and raises text differences 166 -> 230.  The scan
+needs to be aligned together with the float queue/placement rules, not just
+the margin.
+
 ## Included PDF pages (Adam)
 
 Adam now passes the full semantic contract (visual + structure).
