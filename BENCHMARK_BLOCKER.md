@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: ea307ba
+Engine commit: 81e9ee4
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -210,7 +210,7 @@ selection.
 | attention | 329 | 21,183 | 7,167 | microtype per-line font expansion |
 | resnet | 965 | 2,575 | 25,838 | reference/table float flow, line breaks |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 856 | 3,884 | 55,595 | page-boundary line breaks, bibliography flow |
+| bert | 856 | 3,884 | 55,595 | page-boundary line breaks; abstract lines now match |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
 | shor | 398 | 1,220 | 62,986 | 9pt two-column line breaks |
 
