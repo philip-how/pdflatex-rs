@@ -263,6 +263,12 @@ some pages.
 
 ### Tried and reverted this round
 
+- Shor page 7 starts with a 4-row eqnarray and sits 11.96pt high.
+  Vcentering the rows on the math axis (TeX's \vcenter) moves the first
+  row by only the 2.5pt axis offset, and TeX's display box total
+  height+depth is ~24pt larger than Loom's (60.8 vs ~85).  The missing
+  amount is in the eqnarray box's row model (struts/\jot), not in the
+  page-top glue.
 - On `\flushbottom` pages a change to a stretchable glue's natural height
   is largely absorbed by the page fill: reducing GAN's title-tail glue by
   3.48pt moved the abstract heading by only 0.04pt, and adding 1.61pt to
