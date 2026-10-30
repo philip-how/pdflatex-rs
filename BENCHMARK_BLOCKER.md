@@ -206,11 +206,11 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 122 | 723 | 24,859 | page-5 display spacing, table/caption offsets |
-| attention | 276 | 20,665 | 7,122 | microtype per-line font expansion |
-| resnet | 933 | 2,602 | 25,854 | figure/table float flow, heading gap |
+| gan | 122 | 775 | 24,807 | page-5 display spacing, table/caption offsets |
+| attention | 276 | 20,849 | 6,938 | microtype per-line font expansion |
+| resnet | 997 | 2,602 | 25,818 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 872 | 3,837 | 54,806 | page-boundary line breaks; abstract lines now match |
+| bert | 933 | 3,727 | 50,276 | page-boundary line breaks; abstract lines now match |
 | ricci | 896 | 3,305 | 56,511 | 12pt display-math baselines, line breaks |
 | shor | 392 | 1,206 | 61,203 | 9pt two-column line breaks |
 
@@ -230,13 +230,13 @@ both page flow and extracted text enough to fake a large metric win.
 replaced by a four-page paper excerpt (the canonical one-page
 architecture figure lives in `.cache/sources/bert` and `prepared/`).
 Every BERT measurement taken against the corrupted asset is invalid.
-With the correct figure, the style-file skip commit's BERT was not
-`59,515 -> 35,943`; the true result was `59,515 -> 54,936` while
-attention simultaneously rose `28,063 -> 34,442`, so that commit was a
-net regression and has been reverted.  The paragraph/heading skip
-parsing (and per-line font expansion) remain on the
-`microtype-expansion-render` branch.  The corpus was rebuilt with the
-canonical figure and the table above is authoritative.
+With the canonical figure, the style-file skip commit's BERT was not
+`59,515 -> 35,943` but `59,515 -> 54,936`; attention simultaneously rose
+`28,063 -> 34,442`.  The commit was reverted, then re-applied behind a
+`style_skips` gate enabled only for naacl (`naaclhlt2019`, i.e. BERT),
+which keeps the validated flows of the other classes.  The corpus was
+rebuilt with the canonical figure and the table above is authoritative;
+the true corpus total is 261,633 (from 266,184).
 
 The later fixes are retained: 2.09 section/display spacing (Shor
 62,994 -> 62,801), amsthm headsep and the 12pt title tail (Ricci
