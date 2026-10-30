@@ -278,11 +278,15 @@ some pages.
 - Ricci page 1 is off by exactly 68sp on every body glyph.  Adjusting
   the 12pt title tail by that amount changes only ~10 glyph matches
   because the residue is below the PDF's 0.001bp text-matrix raster.
-- BERT's apparent 11pt list-gap anomaly was a measurement error: the
-  reference line above the first bullet is a separate span that the
-  text dump skipped.  The real gap is ~25.9pt and the candidate's
-  25.5pt already matches; parsed list spacing and flushbottom tweaks are
-  therefore the wrong lever for BERT.
+- BERT's list-gap mismatch is real and comes from `\@listi`, not
+  flushbottom: inside the list, `\typeout` shows the effective skips
+  are size11.clo's topsep 9pt plus 3, partopsep 1pt plus .5, and
+  itemsep/parsep 4.5pt plus 2 each, while Loom uses 2.2225pt for both
+  gaps.  The 7.78pt natural difference explains the 8.1pt observed gap.
+  Using the size defaults moves BERT's text diffs 780 -> 699 but shifts
+  page flow and raises the exact-origin count; the aggregate regresses
+  35,943 -> 37,287, so it is reverted.  Revisit together with the
+  column-fill model rather than alone.
 - Per-line text-matrix glyph scaling (pdfTeX's 0.98..1.02 expansion)
   is implemented on the pushed branch `microtype-expansion-render`
   (commit 348584e), together with parsed style-file skips.  It halves
