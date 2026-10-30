@@ -299,26 +299,33 @@ line breaks match the reference, and cut BERT text differences by ~150.
 3. Page boundaries: several papers miss or gain exactly one line at a page
    bottom (GAN page 4/5, page 6; BERT/ResNet sections).  Fixing display and
    float separation heights by fractions of a point should recover these.
-4. Figure-image geometry: embedded matplotlib/TikZ PDFs are still scaled or
+4. Booktabs table spacing: BERT's `\renewcommand{\arraystretch}{1.2}` is
+   scoped to the GLUE float in TeX, but Loom's global style scan applies 1.2
+   to every tabular.  Table 7's row pitch is 13.1pt vs the reference's
+   10.0pt, and booktabs' `\aboverulesep`/`\belowrulesep` are not modelled
+   (midrule gaps 15.4pt vs 11.1pt).  This costs ~20pt on page 10 and shifts
+   the bibliography by one line.  Needs per-table `\arraystretch` scoping
+   plus rule separation.
+5. Figure-image geometry: embedded matplotlib/TikZ PDFs are still scaled or
    positioned by a fraction of a point inside tabular cells, and some figure
    labels land one image row too low.
-5. Remaining hyphenation: a dozen words still break at different points in
+6. Remaining hyphenation: a dozen words still break at different points in
    GAN, mostly near sentence-ending spaces.  Audit space-factor and
    `\emergencystretch` handling against TeX's second/emergency passes.
-6. ResNet/BERT destination coordinates and outlines: the name trees match but
+7. ResNet/BERT destination coordinates and outlines: the name trees match but
    headings, floats and citations still land at slightly different positions
    because the underlying line/float layout differs.
-7. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
+8. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
    the display box height/depth rather than the fixed 12pt skips.
-8. GAN float pages in the benchmark (lmodern) build: the figures are all
+9. GAN float pages in the benchmark (lmodern) build: the figures are all
    rendered, but Table 1 lands alone on page 6 while Figures 2/3 share page
    7 and Table 2 moves to page 8; the reference has Table 1 + Figure 2 on
    page 6 and Figure 3 + Table 2 on page 7.  Page 6's body text is long
    enough in Loom to defer Figure 2, so this depends on paragraph/line-break
    parity before the float, not on the float fit check alone.
-9. Attention page flow: page 2 is now flushbottom-correct, but candidate
+10. Attention page flow: page 2 is now flushbottom-correct, but candidate
    line breaks need one fewer line than the reference around section 3, so
    the 17th page appears when floats force the section heading to page 3.
    Line-break parity (microtype expansion) is the gating item.
-10. Keep the smoke suite at 5/5 and extend it with regression fixtures for
+11. Keep the smoke suite at 5/5 and extend it with regression fixtures for
    the parser/spacing bugs fixed here.
