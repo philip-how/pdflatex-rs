@@ -1,7 +1,7 @@
 # texbench blocker — exact visual/structure across the corpus
 
 Date: 2026-10-30
-Engine commit: 9c21626 (plus the current layout/math work)
+Engine commit: da773be (plus the current layout/math work)
 Suite: /tmp/texbench/test-latex
 
 ## What was requested
@@ -209,7 +209,7 @@ selection.
 | gan | 84 | 834 | 26,684 | hyphenation/line breaks, Figure 3 page split, display spacing |
 | attention | 327 | 21,390 | 6,965 | microtype per-line font expansion |
 | resnet | 968 | 2,576 | 25,834 | reference/table float flow, line breaks |
-| bert | 886 | 4,407 | 55,048 | page-boundary line breaks, bibliography flow |
+| bert | 874 | 4,438 | 55,315 | page-boundary line breaks, bibliography flow |
 | ricci | 854 | 3,110 | 60,521 | 12pt display-math baselines, line breaks |
 | shor | 407 | 1,220 | 63,367 | 9pt two-column line breaks |
 
@@ -257,6 +257,20 @@ differences fell from 1,299 to 898.
 
 These changes fixed Ricci's extra page (40 -> 39) and cut its text
 differences from 2,716 to 854, and fixed several BERT/GAN lines.
+
+## Hyperref destinations and footnote text
+
+- Figure/table destinations now use hyperref's `figure.caption.N` /
+  `table.caption.N` names.
+- Page destinations follow the displayed page number; a
+  `\pagenumbering` reset no longer creates `page.13..18` where hyperref
+  keeps `page.1..12`.
+- Author-year bibliographies register a `cite.<key>` destination per entry
+  (the no-label branch previously skipped it).
+- `\footnotetext` is attached to the page at its source without an in-text
+  mark and uses the current footnote counter.  BERT's previously missing
+  footnote 8 now renders, and naacl footnotes sit at the text-block bottom
+  (-4.2pt) within a point of the reference.
 
 ## LaTeX 2.09 footnotes and title marks
 
