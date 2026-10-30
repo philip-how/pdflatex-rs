@@ -1527,8 +1527,20 @@ impl Parser {
                 let _ = self.ex.read_optional_group();
                 true
             }
-            "relax" | "protect" | "ignorespaces" | "unskip" | "noindent" | "indent"
-            | "centering" | "raggedright" | "raggedleft" | "sloppy" | "fussy" => true,
+            "relax" | "protect" | "ignorespaces" | "unskip" | "noindent" | "indent" | "sloppy"
+            | "fussy" => true,
+            "centering" => {
+                self.align = Align::Center;
+                true
+            }
+            "raggedright" => {
+                self.align = Align::Left;
+                true
+            }
+            "raggedleft" => {
+                self.align = Align::Right;
+                true
+            }
             "and" => {
                 self.push_text(out, "    ", *style);
                 true
@@ -3497,8 +3509,23 @@ impl Parser {
                     continue;
                 }
                 self.ex.unread(first);
+                let saved_align = self.align;
                 let mut style = self.default_style;
                 let inlines = self.parse_inlines(InlineStop::Cell, &mut style);
+                // A cell-level \centering/\raggedright changes the
+                // paragraph alignment inside the column; the cell is its
+                // own group, so restore the outer alignment afterwards.
+                let cell_align = if self.align == saved_align {
+                    None
+                } else {
+                    match self.align {
+                        Align::Center => Some(ColumnAlign::Center),
+                        Align::Right => Some(ColumnAlign::Right),
+                        Align::Left => Some(ColumnAlign::Left),
+                        Align::Justify => None,
+                    }
+                };
+                self.align = saved_align;
                 let mut inlines = inlines;
                 trim_inlines(&mut inlines);
                 cells.push(TableCell {
@@ -3516,7 +3543,7 @@ impl Parser {
                         })]
                     },
                     span: 1,
-                    align: None,
+                    align: cell_align,
                 });
                 // Consume the separator if present.
                 match self.next_table_token() {
@@ -4569,6 +4596,7 @@ fn parse_column_spec_with(
             Some('l') => {
                 cols.push(ColumnSpec {
                     align: ColumnAlign::Left,
+                    valign: ColumnValign::Top,
                     width: None,
                     left_border: border_left,
                     right_border: false,
@@ -4580,6 +4608,7 @@ fn parse_column_spec_with(
             Some('c') | Some('S') => {
                 cols.push(ColumnSpec {
                     align: ColumnAlign::Center,
+                    valign: ColumnValign::Top,
                     width: None,
                     left_border: border_left,
                     right_border: false,
@@ -4591,6 +4620,7 @@ fn parse_column_spec_with(
             Some('r') => {
                 cols.push(ColumnSpec {
                     align: ColumnAlign::Right,
+                    valign: ColumnValign::Top,
                     width: None,
                     left_border: border_left,
                     right_border: false,
@@ -4608,13 +4638,21 @@ fn parse_column_spec_with(
             Some('p') | Some('m') | Some('b') => {
                 let width = if tokens.get(i + 1).is_some_and(|t| t.is_begin_group()) {
                     let (group, next) = math::take_group(tokens, i + 1);
-                    i = next;
+                    // `next` is the token after the closing brace; the
+                    // loop's own increment advances past it, so step back
+                    // one to avoid skipping the following column letter.
+                    i = next.saturating_sub(1);
                     Some(parse_length_tokens(&group))
                 } else {
                     None
                 };
                 cols.push(ColumnSpec {
                     align: ColumnAlign::Left,
+                    valign: match t.as_char() {
+                        Some('m') => ColumnValign::Center,
+                        Some('b') => ColumnValign::Bottom,
+                        _ => ColumnValign::Top,
+                    },
                     width,
                     left_border: border_left,
                     right_border: false,
@@ -4677,8 +4715,16 @@ fn parse_column_spec_with(
                 } else {
                     ColumnAlign::Center
                 };
+                let valign = if body.contains("m{#1}") {
+                    ColumnValign::Center
+                } else if body.contains("b{#1}") {
+                    ColumnValign::Bottom
+                } else {
+                    ColumnValign::Top
+                };
                 cols.push(ColumnSpec {
                     align,
+                    valign,
                     width,
                     left_border: border_left,
                     right_border: false,
@@ -4694,6 +4740,7 @@ fn parse_column_spec_with(
     if cols.is_empty() {
         cols.push(ColumnSpec {
             align: ColumnAlign::Left,
+            valign: ColumnValign::Top,
             width: None,
             left_border: false,
             right_border: false,
@@ -4802,4 +4849,30 @@ fn roman_number(mut n: i64) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod column_spec_tests {
+    use super::*;
+
+    #[test]
+    fn m_columns_keep_their_width_and_valign() {
+        let (tokens, _) = crate::lexer::lex("m{3cm}m{3cm}m{3cm}m{0.1cm}m{3cm}");
+        let cols = parse_column_spec(&tokens);
+        assert_eq!(cols.len(), 5);
+        assert_eq!(cols[0].width, Some(Length::Pt(85.35826771653544)));
+        assert_eq!(cols[3].width, Some(Length::Pt(2.8452755905511813)));
+        assert_eq!(cols[0].valign, ColumnValign::Center);
+        assert_eq!(cols[3].valign, ColumnValign::Center);
+    }
+
+    #[test]
+    fn p_and_b_columns_use_top_and_bottom_valign() {
+        let (tokens, _) = crate::lexer::lex("p{1in}l b{2em}");
+        let cols = parse_column_spec(&tokens);
+        assert_eq!(cols.len(), 3);
+        assert_eq!(cols[0].valign, ColumnValign::Top);
+        assert_eq!(cols[1].valign, ColumnValign::Top);
+        assert_eq!(cols[2].valign, ColumnValign::Bottom);
+    }
 }

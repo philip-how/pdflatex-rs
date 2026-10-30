@@ -317,9 +317,18 @@ pub enum RuleWeight {
     Thick,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ColumnValign {
+    #[default]
+    Top,
+    Center,
+    Bottom,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ColumnSpec {
     pub align: ColumnAlign,
+    pub valign: ColumnValign,
     pub width: Option<Length>,
     pub left_border: bool,
     pub right_border: bool,

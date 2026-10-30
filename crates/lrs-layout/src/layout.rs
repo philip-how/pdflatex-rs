@@ -10,8 +10,8 @@ use crate::mathlayout::{MathEnv, layout_expr};
 use crate::paragraph::{ParagraphConfig, ParagraphLayout, ParagraphLayouter};
 use crate::text::Family;
 use lrs_tex::{
-    Align, Block, ColumnAlign, DisplayMath, Document, FontFamily, Inline, Length, ListKind,
-    MathStyle, Metadata, RuleWeight, TableBlock, TextStyle,
+    Align, Block, ColumnAlign, ColumnValign, DisplayMath, Document, FontFamily, Inline, Length,
+    ListKind, MathStyle, Metadata, RuleWeight, TableBlock, TextStyle,
 };
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -3244,6 +3244,36 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             .map(|c| c.align)
                             .unwrap_or(ColumnAlign::Left),
                     );
+                    // p/m/b columns differ in vertical alignment: m centers
+                    // the cell in the row, b sits on the row bottom.  The
+                    // default (and p) aligns the first baseline with the row.
+                    let valign = table
+                        .columns
+                        .get(col)
+                        .map(|c| c.valign)
+                        .unwrap_or(ColumnValign::Top);
+                    let cell_h: f64 = layouts
+                        .iter()
+                        .map(|l| {
+                            let mut h = 0.0;
+                            for (li, line) in l.lines.iter().enumerate() {
+                                if li == 0 {
+                                    h = line.height;
+                                } else {
+                                    h += line.baseline_advance;
+                                }
+                            }
+                            h + l.lines.last().map(|line| line.depth).unwrap_or(0.0)
+                        })
+                        .sum();
+                    // Every cell carries the row strut, so a short m/b
+                    // cell is measured against at least the strut height.
+                    let cell_h = cell_h.max(strut_h + strut_d);
+                    let vshift = match valign {
+                        ColumnValign::Top => 0.0,
+                        ColumnValign::Center => ((bottom - top) - cell_h) / 2.0,
+                        ColumnValign::Bottom => (bottom - top) - cell_h,
+                    };
                     for l in layouts {
                         let mut bl = 0.0;
                         for (li, line) in l.lines.iter().enumerate() {
@@ -3258,7 +3288,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 ColumnAlign::Right => cell_w - line.hb.width,
                             };
                             let mut copy = line.hb.clone();
-                            copy.shift(xs[col] + dx, first_h - baseline - (bl - line.height));
+                            copy.shift(
+                                xs[col] + dx,
+                                first_h - baseline - (bl - line.height) + vshift,
+                            );
                             items.extend(copy.items);
                         }
                     }
