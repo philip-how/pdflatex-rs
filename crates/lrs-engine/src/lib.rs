@@ -1223,7 +1223,14 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         // integer division truncates to a whole point.
         let odds = ((pw - tw) / 2.0 - 72.27).floor();
         let ml = (72.27 + odds).max(10.0);
-        (tw, ml, 18.0, th, 125.27)
+        // 12pt size12.clo rounds \topmargin one point lower than the
+        // 10pt class, putting the first baseline 1pt further down.
+        let top = if (size - 12.0).abs() < 0.01 {
+            126.27
+        } else {
+            125.27
+        };
+        (tw, ml, 18.0, th, top)
     };
     LayoutConfig {
         page_width: pw,
