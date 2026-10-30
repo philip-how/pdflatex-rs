@@ -278,14 +278,11 @@ some pages.
 - Ricci page 1 is off by exactly 68sp on every body glyph.  Adjusting
   the 12pt title tail by that amount changes only ~10 glyph matches
   because the residue is below the PDF's 0.001bp text-matrix raster.
-- BERT's remaining flushbottom error: the reference's first bullet gap
-  is ~11pt larger than the same gap under `\raggedbottom`.  TeX's
-  `\tracingpages` for that column shows goal 702.783, chosen break
-  t=692.759, `plus 23.07175`: the page stretches at ratio 0.433, which
-  adds only ~0.65pt to a topsep glue with 1.5pt of stretch.  So the
-  difference is not page glue setting; the list's effective topsep or
-  an intervening empty paragraph must differ.  Resolve that before
-  touching the flushbottom ratio.
+- BERT's apparent 11pt list-gap anomaly was a measurement error: the
+  reference line above the first bullet is a separate span that the
+  text dump skipped.  The real gap is ~25.9pt and the candidate's
+  25.5pt already matches; parsed list spacing and flushbottom tweaks are
+  therefore the wrong lever for BERT.
 - Per-line text-matrix glyph scaling (pdfTeX's 0.98..1.02 expansion)
   is implemented on the pushed branch `microtype-expansion-render`
   (commit 348584e), together with parsed style-file skips.  It halves
