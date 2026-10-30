@@ -450,19 +450,22 @@ impl<'a> MathParser<'a> {
             return base;
         }
         if primes > 0 {
-            let prime_ch = if primes == 1 {
-                '′'
-            } else if primes == 2 {
-                '″'
+            // TeX sets each apostrophe as its own \prime glyph; it does
+            // not use the Unicode double/triple-prime ligature characters.
+            let mut prime = Vec::new();
+            for _ in 0..primes.min(3) {
+                prime.push(MathNode::Symbol(MathSymbol {
+                    ch: '′',
+                    class: AtomClass::Ord,
+                    alphabet: MathAlphabet::Normal,
+                    fallback: None,
+                }));
+            }
+            let prime = if prime.len() == 1 {
+                prime.pop().unwrap()
             } else {
-                '‴'
+                MathNode::Row(prime)
             };
-            let prime = MathNode::Symbol(MathSymbol {
-                ch: prime_ch,
-                class: AtomClass::Ord,
-                alphabet: MathAlphabet::Normal,
-                fallback: None,
-            });
             sup = Some(match sup {
                 Some(s) => MathNode::Row(vec![prime, s]),
                 None => prime,

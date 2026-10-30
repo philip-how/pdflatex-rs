@@ -230,7 +230,7 @@ pub fn math_symbol(name: &str) -> Option<MathNode> {
         "kappa" => 'κ',
         "varkappa" => 'ϰ',
         "lambda" => 'λ',
-        "mu" => 'μ',
+        "mu" => 'µ',
         "nu" => 'ν',
         "xi" => 'ξ',
         "omicron" => 'ο',

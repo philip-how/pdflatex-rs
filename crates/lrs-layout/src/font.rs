@@ -596,6 +596,20 @@ fn math_alias(ch: char) -> Option<&'static str> {
         '\u{2124}' => "Z",
         '\u{210d}' => "H",
         '\u{2119}' => "P",
+        '\u{0393}' => "Gamma",
+        '\u{0394}' => "Delta",
+        '\u{0398}' => "Theta",
+        '\u{039b}' => "Lambda",
+        '\u{039e}' => "Xi",
+        '\u{03a0}' => "Pi",
+        '\u{03a3}' => "Sigma",
+        '\u{03a5}' => "Upsilon",
+        '\u{03a6}' => "Phi",
+        '\u{03a8}' => "Psi",
+        '\u{03a9}' => "Omega",
+        '\u{2207}' => "nabla",
+        '\u{25b3}' => "triangle",
+        '\u{2032}' => "prime",
         _ => return None,
     })
 }
@@ -2223,16 +2237,51 @@ impl FontBook {
 
     fn math_font_run(&self, font: FontId, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
         let data = self.font(font);
-        let gid = data.glyph_index(ch)?;
-        let name = math_alias(ch)
+        let known_name = math_alias(ch)
             .or_else(|| crate::mathnames::math_glyph_name(ch))
-            .map(str::to_string)
+            .map(str::to_string);
+        // Type1 math faces have no Unicode cmap; resolve the glyph by its
+        // TeX name (nabla, triangle, prime, mu, ...) when the character
+        // index is unavailable.
+        let code_from_name = known_name.as_deref().and_then(|name| {
+            data.name_to_code.get(name).copied().or_else(|| {
+                let type1 = data.type1.as_ref()?;
+                let (_, reverse) = parse_afm_encoding(type1.afm);
+                reverse.get(name).copied().or_else(|| {
+                    // Text faces keep no name map; recover the encoding
+                    // slot from the OT1/T1 mapping used by the engine.
+                    (0u8..=255).find(|code| {
+                        let mapped = if self.ot1 {
+                            ot1_char(*code)
+                        } else {
+                            t1_char(*code)
+                        };
+                        mapped == Some(ch)
+                    })
+                })
+            })
+        });
+        let gid = match (data.glyph_index(ch), code_from_name) {
+            (Some(gid), _) => gid,
+            (None, Some(code)) if data.type1.is_some() => 0xf000 + code as u16,
+            (None, _) => {
+                let name = known_name.as_deref()?;
+                data.glyph_names
+                    .iter()
+                    .position(|n| n.as_deref() == Some(name))? as u16
+            }
+        };
+        let name = known_name
             .or_else(|| {
                 data.face()
                     .glyph_name(ttf_parser::GlyphId(gid))
                     .map(str::to_string)
             })?;
-        let code = *data.name_to_code.get(&name)?;
+        let code = code_from_name.or_else(|| {
+            let type1 = data.type1.as_ref()?;
+            let (_, reverse) = parse_afm_encoding(type1.afm);
+            reverse.get(&name).copied()
+        })?;
         let tfm = self.tfm_for_font(font, size)?;
         let size_sp = (size * 65536.0).round() as i64;
         let advance = tfm.width_scaled(code, size_sp) as f64 / 65536.0;
@@ -2496,6 +2545,22 @@ impl FontBook {
                     }
                 }
                 return self.math_font_run(font, ch, size);
+            }
+        }
+        // LaTeX's uppercase Greek comes from the upright roman text face
+        // (\Omega is a mathchar from the operators font), unlike the
+        // italic lowercase letters.
+        if ('\u{0391}'..='\u{03a9}').contains(&ch) {
+            let font = self.text_font_sized(
+                TextKey {
+                    family: crate::text::Family::Serif,
+                    bold: false,
+                    italic: false,
+                },
+                size,
+            );
+            if let Some((_, run)) = self.math_font_run(font, ch, size) {
+                return Some((font, run));
             }
         }
         let letter = ch.is_ascii_alphabetic() || ('\u{0370}'..='\u{03ff}').contains(&ch);
