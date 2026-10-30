@@ -319,6 +319,8 @@ pub(crate) enum VNode {
     /// A complete external PDF page, emitted as its own output page.
     FullPage {
         image: crate::image::ImageId,
+        x: Pt,
+        y: Pt,
         width: Pt,
         height: Pt,
     },
@@ -2121,10 +2123,44 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         if let Some(entry) = self.images.get_spec(path, page as u16, [0; 4]) {
                             let (w, h) = entry.data.natural_size_pt();
+                            // pdfpages' default autoscale fits the included
+                            // page on the current paper.  Its calc-based
+                            // arithmetic effectively truncates the image
+                            // dimension to whole points and the scale to five
+                            // decimals (see pdfpages.sty \AM@xscale).
+                            let dw = w.floor().max(1.0);
+                            let dh = h.floor().max(1.0);
+                            let mut scale = (self.cfg.page_width / dw)
+                                .min(self.cfg.page_height / dh);
+                            scale = (scale * 100000.0).floor() / 100000.0;
+                            let bp = crate::geom::TEX_PT_PER_BP;
+                            let raw_w = w / (65781.598 / 65536.0);
+                            let raw_h = h / (65781.598 / 65536.0);
+                            let width_bp = raw_w * scale;
+                            let height_bp = raw_h * scale;
+                            if std::env::var("LRS_DEBUG_INCLUDEPDF").is_ok() {
+                                eprintln!("includepdf w={w} h={h} scale={scale} wbp={width_bp} hbp={height_bp}");
+                            }
+                            // Offsets use the scale as a TeX dimen, i.e.
+                            // rounded to scaled points; the PDF matrix uses
+                            // the five-decimal printed value.
+                            let scale_sp = (scale * 65536.0).round() / 65536.0;
+                            let x_bp = (((self.cfg.page_width - w * scale_sp) * 0.5)
+                                / bp
+                                * 1000.0)
+                                .round()
+                                / 1000.0;
+                            let y_bp = (((self.cfg.page_height - h * scale_sp) * 0.5)
+                                / bp
+                                * 1000.0)
+                                .round()
+                                / 1000.0;
                             out.push(VNode::FullPage {
                                 image: entry.id,
-                                width: w,
-                                height: h,
+                                x: x_bp * bp,
+                                y: y_bp * bp,
+                                width: width_bp * bp,
+                                height: height_bp * bp,
                             });
                         }
                     }
@@ -3610,18 +3646,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             }
             if let Some(VNode::FullPage {
                 image,
+                x,
+                y,
                 width,
                 height,
             }) = material.get(pos)
             {
                 let items = Arc::from(vec![Item::Image {
                     image: *image,
-                    x: 0.0,
-                    y: 0.0,
+                    x: *x,
+                    y: *y,
                     width: *width,
                     height: *height,
                 }]);
-                let hash = lrs_tex::hash(&(page_no, image, width.to_bits(), height.to_bits()));
+                let hash = lrs_tex::hash(&(
+                    page_no,
+                    image,
+                    x.to_bits(),
+                    y.to_bits(),
+                    width.to_bits(),
+                    height.to_bits(),
+                ));
                 let page = Page {
                     number: page_no,
                     width: self.cfg.page_width,
@@ -5188,11 +5233,15 @@ fn hash_nodes(nodes: &[VNode], page_no: u32) -> u64 {
             }
             VNode::FullPage {
                 image,
+                x,
+                y,
                 width,
                 height,
             } => {
                 6u8.hash(&mut h);
                 image.hash(&mut h);
+                x.to_bits().hash(&mut h);
+                y.to_bits().hash(&mut h);
                 width.to_bits().hash(&mut h);
                 height.to_bits().hash(&mut h);
             }

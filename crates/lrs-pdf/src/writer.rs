@@ -968,6 +968,61 @@ fn to_unicode_cmap(fonts: &FontBook, font: FontId, gids: &BTreeSet<u16>) -> Stri
     out
 }
 
+/// Built-in Type1 encoding of an imported font, as a `/Differences` body.
+/// pdfTeX writes an explicit Encoding when it imports such a page; doing the
+/// same lets consumers resolve glyph names (and therefore glyph bounds)
+/// identically.
+fn builtin_encoding(doc: &lopdf::Document, font: &lopdf::Dictionary) -> Option<String> {
+    use lopdf::Object;
+    let desc = match font.get(b"FontDescriptor") {
+        Ok(Object::Reference(id)) => doc.get_dictionary(*id).ok()?.clone(),
+        Ok(Object::Dictionary(d)) => d.clone(),
+        _ => return None,
+    };
+    let stream = match desc.get(b"FontFile") {
+        Ok(Object::Reference(id)) => match doc.get_object(*id) {
+            Ok(Object::Stream(s)) => s,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let data = stream.decompressed_content().ok()?;
+    let text = String::from_utf8_lossy(&data);
+    // Only the Type1 cleartext, before the encrypted eexec section.
+    let cleartext = text.split("eexec").next().unwrap_or(text.as_ref());
+    let mut entries: Vec<(i64, String)> = Vec::new();
+    let mut rest = cleartext;
+    while let Some(pos) = rest.find("dup ") {
+        rest = &rest[pos + 4..];
+        let mut it = rest.splitn(3, ' ');
+        let Some(num) = it.next() else { break };
+        let Ok(code) = num.parse::<i64>() else { continue };
+        if !(0..=255).contains(&code) {
+            continue;
+        }
+        let Some(glyph) = it.next() else { break };
+        let Some(glyph) = glyph.strip_prefix('/') else { continue };
+        let glyph: String = glyph
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '_')
+            .collect();
+        if glyph.is_empty() {
+            continue;
+        }
+        entries.push((code, glyph));
+    }
+    if entries.is_empty() {
+        return None;
+    }
+    entries.sort_by_key(|(code, _)| *code);
+    entries.dedup_by_key(|(code, _)| *code);
+    let mut out = String::new();
+    for (code, glyph) in entries {
+        out.push_str(&format!(" {code} /{glyph}"));
+    }
+    Some(out)
+}
+
 fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) -> Option<u32> {
     use lopdf::{Dictionary, Object, ObjectId};
     let page_id = *doc.get_pages().get(&(page.max(1) as u32))?;
@@ -997,21 +1052,24 @@ fn import_pdf_page(store: &mut ObjectStore, doc: &lopdf::Document, page: usize) 
     let resources = intern_resources(resources, store, &mut cache);
     let content = doc.get_page_content(page_id).ok()?;
     let content = strip_optional_content(&content);
-    // Normalise the source page to a unit square so the shared image
-    // placement code (`w 0 0 h x y cm`) works for form and raster XObjects
-    // alike.
-    let sx = 1.0 / w;
-    let sy = 1.0 / h;
-    let tx = -bbox[0] / w;
-    let ty = -bbox[1] / h;
-    let mut form = Vec::with_capacity(content.len() + 96);
-    form.extend_from_slice(
-        format!("q {} 0 0 {} {} {} cm\n", fmt(sx), fmt(sy), fmt(tx), fmt(ty)).as_bytes(),
-    );
-    form.extend_from_slice(&content);
-    form.extend_from_slice(b"\nQ\n");
+    // Keep the page in its own coordinate system, exactly like pdfpages:
+    // the form BBox is the page size and the placement matrix carries the
+    // scale.  Renormalising to a unit square would round 1/612 and change
+    // every glyph size.
+    let mut form = Vec::with_capacity(content.len() + 32);
+    if bbox[0] != 0.0 || bbox[1] != 0.0 {
+        form.extend_from_slice(
+            format!("q 1 0 0 1 {} {} cm\n", fmt(-bbox[0]), fmt(-bbox[1])).as_bytes(),
+        );
+        form.extend_from_slice(&content);
+        form.extend_from_slice(b"\nQ\n");
+    } else {
+        form.extend_from_slice(&content);
+    }
     let mut dict = format!(
-        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 1 1] /Resources {} /Length {}",
+        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {} {}] /Resources {} /Length {}",
+        fmt(w),
+        fmt(h),
         resources,
         form.len()
     );
@@ -1085,15 +1143,50 @@ fn serialize_pdf_object(
             out
         }
         Object::Dictionary(dict) => {
+            // pdfTeX rewrites the metrics of Type1 fonts it embeds: the
+            // ascent/cap-height come from the FontBBox top and the descent
+            // from its bottom, and XHeight is omitted.  Importing a PDF page
+            // must do the same, otherwise glyph bboxes differ even though
+            // the text matrix is identical.
+            let bbox_metrics = match dict.get(b"FontBBox") {
+                Ok(Object::Array(a)) if a.len() == 4 => Some((a[1].clone(), a[3].clone())),
+                _ => None,
+            };
+            let builtin_encoding = match (dict.get(b"Type"), dict.get(b"Subtype")) {
+                (Ok(Object::Name(t)), Ok(Object::Name(st)))
+                    if t == b"Font" && st == b"Type1" && dict.get(b"Encoding").is_err() =>
+                {
+                    builtin_encoding(doc, dict)
+                }
+                _ => None,
+            };
             let mut out = String::from("<<");
             for (key, value) in dict.iter() {
                 if key == b"Length" {
+                    continue;
+                }
+                if bbox_metrics.is_some()
+                    && matches!(key.as_slice(), b"Ascent" | b"Descent" | b"CapHeight" | b"XHeight")
+                {
                     continue;
                 }
                 out.push_str(&format!(
                     " /{} {}",
                     pdf_name(key),
                     serialize_pdf_object(value, doc, store, map, cache)?
+                ));
+            }
+            if let Some(differences) = builtin_encoding {
+                out.push_str(&format!(
+                    " /Encoding << /Type /Encoding /Differences [{differences}] >>"
+                ));
+            }
+            if let Some((descent, ascent)) = bbox_metrics {
+                out.push_str(&format!(
+                    " /Ascent {} /CapHeight {} /Descent {}",
+                    serialize_pdf_object(&ascent, doc, store, map, cache)?,
+                    serialize_pdf_object(&ascent, doc, store, map, cache)?,
+                    serialize_pdf_object(&descent, doc, store, map, cache)?,
                 ));
             }
             out.push_str(" >>");
@@ -1771,18 +1864,19 @@ fn page_content(
                             let avail_h = (p.full_height - p.trim[1] - p.trim[3]).max(1.0);
                             let sx = w / avail_w;
                             let sy = h / avail_h;
-                            let draw_w = p.full_width * sx;
-                            let draw_h = p.full_height * sy;
                             let draw_x = x - p.trim[0] * sx;
                             let draw_y = y - p.trim[1] * sy;
+                            // pdfpages writes its scale through a five-digit
+                            // decimal, so the form is drawn with exactly the
+                            // same matrix (e.g. 0.97313).
                             content.push_str(&format!(
-                                "q {} {} {} {} re W n q {} 0 0 {} {} {} cm /{} Do Q Q\n",
+                                "q {} {} {} {} re W n q {:.5} 0 0 {:.5} {} {} cm /{} Do Q Q\n",
                                 fmt(x),
                                 fmt(y),
                                 fmt(w),
                                 fmt(h),
-                                fmt(draw_w),
-                                fmt(draw_h),
+                                sx,
+                                sy,
                                 fmt(draw_x),
                                 fmt(draw_y),
                                 p.name

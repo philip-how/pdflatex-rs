@@ -436,11 +436,15 @@ fn decode_pdf(bytes: &[u8], page: usize, trim: [i32; 4]) -> Option<ImageData> {
     ];
     let w = (full_width - trim[0] - trim[2]).max(1.0);
     let h = (full_height - trim[1] - trim[3]).max(1.0);
+    // pdfTeX's \pdfrefximage reports natural sizes on a 65781.598sp/bp
+    // grid (slightly below the nominal 65781.76); using the nominal factor
+    // shifts every included glyph by ~0.001pt.
+    const PDF_BP_SP: f64 = 65781.598 / 65536.0;
     Some(ImageData::Pdf {
         doc,
         page: page.max(1),
-        width: w * 72.27 / 72.0,
-        height: h * 72.27 / 72.0,
+        width: w * PDF_BP_SP,
+        height: h * PDF_BP_SP,
         full_width,
         full_height,
         trim,
