@@ -1033,10 +1033,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         if let Some(extra) = self.cfg.abstract_par_skip {
                             self.cfg.par_skip += extra;
                         }
-                        // The abstract list's \item[] starts with no
-                        // first-line indentation, whether or not the class
-                        // declares explicit margins.
-                        self.cfg.par_indent = 0.0;
+                        // List/quotation abstracts (naacl, NIPS) start with
+                        // \item[] and no first-line indent.  A custom plain
+                        // italic abstract (CVPR) keeps \parindent, so its
+                        // first line is indented like the reference.
+                        if !(self.cfg.abstract_italic
+                            && self.cfg.abstract_inset == Some(0.0))
+                        {
+                            self.cfg.par_indent = 0.0;
+                        }
                         if self.cfg.abstract_leading.is_some() {
                             self.cfg.paragraph_leading = self.cfg.abstract_leading;
                         }

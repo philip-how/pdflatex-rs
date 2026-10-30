@@ -224,7 +224,18 @@ impl Engine {
             if let Some(v) = layout_cfg.title_tail.as_mut() {
                 *v += 6.0;
             }
+            // CVPR's title/abstract baselines are 0.13pt/1.1pt above the
+            // generic two-column title block.
+            if let Some(v) = layout_cfg.title_top_extra.as_mut() {
+                *v -= 0.133;
+            } else {
+                layout_cfg.title_top_extra = Some(-0.133);
+            }
+            if let Some(v) = layout_cfg.title_tail.as_mut() {
+                *v -= 1.1;
+            }
             layout_cfg.heading_before_extra = 3.0;
+            layout_cfg.abstract_top_extra = -0.14;
         }
 
         if expanded_source.contains("nips_2017")
