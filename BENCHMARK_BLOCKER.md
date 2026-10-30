@@ -206,11 +206,11 @@ selection.
 
 | Paper | text diffs | glyph-style | glyph-position | main cause |
 |---|---:|---:|---:|---|
-| gan | 122 | 728 | 24,854 | page-5 display spacing, table/caption offsets |
-| attention | 276 | 20,665 | 7,122 | microtype per-line font expansion |
-| resnet | 960 | 2,572 | 25,946 | figure/table float flow, heading gap |
+| gan | 124 | 734 | 25,372 | page-5 display spacing, table/caption offsets |
+| attention | 274 | 25,678 | 8,490 | microtype per-line font expansion |
+| resnet | 940 | 2,524 | 27,081 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 872 | 3,837 | 54,806 | page-boundary line breaks; abstract lines now match |
+| bert | 780 | 3,432 | 31,731 | page-boundary line breaks; abstract lines now match |
 | ricci | 906 | 3,315 | 56,579 | 12pt display-math baselines, line breaks |
 | shor | 390 | 1,234 | 61,370 | 9pt two-column line breaks |
 
@@ -220,6 +220,24 @@ reproduces some of pdfTeX's expansion-driven break choices.  The width
 is tuned to 3.2%: the aggregate diff bottoms out at 276 text / 20,665
 styles / 7,122 positions, versus 328 / 21,032 / 7,163 before the
 microtype model.
+
+Style files now supply the real paragraph and heading skips: their
+`\parskip`/`\parindent`, each `\@startsection` before/after skip, and
+the plus/minus components of both are parsed (including `\p@`/`\z@`).
+Length assignments inside macro bodies are ignored, and the interline
+glue no longer carries stretch, so `\flushbottom` spreads a page's
+spare height over the same glues as TeX.  Multi-line headings stay on
+one page/column, and a top float that cannot fit immediately after a
+heading ends the page at the last legal breakpoint.
+
+BERT is the main beneficiary: its list topsep and itemsep are now
+stretched by `\flushbottom` as in the reference, so column 1 breaks at
+the same place and the rest of the page follows.  BERT goes
+872/3,837/54,806 -> 780/3,432/31,731.  Attention's flow also becomes
+structurally correct, but because its microtype-expanded glyph origins
+are not reproduced yet, its near-miss lines cost more exact glyph
+matches (276/20,665/7,122 -> 274/25,678/8,490); the corpus total still
+drops by about 15,600.
 
 Round of fixes behind this table: table `p`/`m`/`b` column
 specifications no longer reparse their width groups into phantom columns,
