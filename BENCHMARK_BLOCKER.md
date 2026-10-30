@@ -208,7 +208,7 @@ selection.
 |---|---:|---:|---:|---|
 | gan | 124 | 734 | 25,372 | page-5 display spacing, table/caption offsets |
 | attention | 274 | 25,678 | 8,490 | microtype per-line font expansion |
-| resnet | 940 | 2,524 | 27,081 | figure/table float flow, heading gap |
+| resnet | 911 | 2,554 | 27,032 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 780 | 3,432 | 31,731 | page-boundary line breaks; abstract lines now match |
 | ricci | 896 | 3,305 | 56,511 | 12pt display-math baselines, line breaks |
@@ -244,6 +244,11 @@ with the punctuation in the head font, instead of a stretchable
 interword space.  The theorem label, bold period, and 5pt headspace
 match the reference span-for-span, and Ricci improves 60,800 -> 60,712
 (the 12pt title tail also gains its 68scaled-point rounding).
+
+`walk_inlines_mut` now descends into `TableGroup` floats, so `\cite`
+and `\ref` inside multi-caption table floats resolve instead of
+printing `??key`.  ResNet's table citations become [41]/[44]/[46] as in
+the reference.
 
 Round of fixes behind this table: table `p`/`m`/`b` column
 specifications no longer reparse their width groups into phantom columns,

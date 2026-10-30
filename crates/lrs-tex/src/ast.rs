@@ -913,6 +913,16 @@ pub fn walk_inlines_mut(doc: &mut Document, f: &mut impl FnMut(&mut Vec<Inline>)
                         }
                     }
                 }
+                Block::TableGroup(tables) => {
+                    for t in tables {
+                        f(&mut t.caption);
+                        for row in &mut t.rows {
+                            for cell in &mut row.cells {
+                                block_list(&mut cell.blocks, f);
+                            }
+                        }
+                    }
+                }
                 Block::Theorem(t) => {
                     if let Some(title) = &mut t.title {
                         f(title);
