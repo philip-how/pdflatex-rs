@@ -753,14 +753,23 @@ impl<'a> ParagraphLayouter<'a> {
         let text = word.text.clone();
         let fragments = std::mem::take(&mut word.fragments);
         word.text.clear();
-        if fragments.len() == 1 && text.contains('-') && !text.starts_with('-') {
-            let style = fragments[0].1;
+        if text.contains('-') && !text.starts_with('-') {
+            // Explicit hyphens are TeX's \exhyphenpenalty breakpoints even
+            // when the word changes style before its trailing punctuation
+            // ({\em fine-tuning}. has italic and upright fragments).
             let chars: Vec<char> = text.chars().collect();
+            let mut styles: Vec<TextStyle> = Vec::with_capacity(chars.len());
+            for (frag, style) in &fragments {
+                for _ in frag.chars() {
+                    styles.push(*style);
+                }
+            }
             let mut start = 0;
+            let mut split = false;
             for (i, c) in chars.iter().enumerate() {
                 if *c == '-' && i + 1 < chars.len() && i + 1 > start {
-                    let piece: String = chars[start..=i].iter().collect();
-                    let hb = self.shape_piece(&piece, style);
+                    split = true;
+                    let hb = self.shape_styled_range(&chars, &styles, start, i + 1);
                     nodes.push(Node::Box(HBox {
                         hb,
                         footnotes: Vec::new(),
@@ -774,15 +783,16 @@ impl<'a> ParagraphLayouter<'a> {
                     start = i + 1;
                 }
             }
-            if start < chars.len() {
-                let piece: String = chars[start..].iter().collect();
-                let hb = self.shape_piece(&piece, style);
-                nodes.push(Node::Box(HBox {
-                    hb,
-                    footnotes: Vec::new(),
-                }));
+            if split {
+                if start < chars.len() {
+                    let hb = self.shape_styled_range(&chars, &styles, start, chars.len());
+                    nodes.push(Node::Box(HBox {
+                        hb,
+                        footnotes: Vec::new(),
+                    }));
+                }
+                return;
             }
-            return;
         }
         let hyph_end = text
             .trim_end_matches(|c: char| {

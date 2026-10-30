@@ -101,6 +101,7 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         align: Align::Justify,
         next_indent: true,
         saw_par: false,
+        after_display: false,
         footnotes: Vec::new(),
         labels: HashMap::new(),
         citations: Vec::new(),
@@ -204,6 +205,9 @@ struct Parser {
     next_indent: bool,
     /// A blank line (`\par`) was consumed since the last block.
     saw_par: bool,
+    /// The last block was display math; a blank line after it starts an
+    /// indented paragraph, but text immediately after it does not.
+    after_display: bool,
     footnotes: Vec<Footnote>,
     labels: HashMap<String, LabelInfo>,
     citations: Vec<String>,
@@ -446,9 +450,13 @@ impl Parser {
             }
             if tok.is_control("par") {
                 self.saw_par = true;
-                // A blank line after a display or environment starts an
-                // indented paragraph.
-                self.next_indent = true;
+                // A blank line after display math starts an indented
+                // paragraph; elsewhere the pending indent state is kept
+                // (a heading suppresses it, the document start keeps it).
+                if self.after_display {
+                    self.next_indent = true;
+                    self.after_display = false;
+                }
                 continue;
             }
             if tok.is_end_group() {
@@ -1043,6 +1051,7 @@ impl Parser {
         // LaTeX suppresses the first-line indent of the paragraph following a
         // heading.
         self.next_indent = false;
+        self.after_display = false;
     }
 
     fn caption_command(&mut self, line: u32) {
@@ -1290,6 +1299,7 @@ impl Parser {
         let indent = self.next_indent;
         self.next_indent = true;
         let break_before = std::mem::take(&mut self.saw_par);
+        self.after_display = false;
         let mut style = self.default_style;
         let mut inlines = self.parse_inlines(InlineStop::Paragraph, &mut style);
         trim_inlines(&mut inlines);
@@ -2846,6 +2856,7 @@ impl Parser {
         // Text after a display continues the interrupted paragraph without
         // a first-line indent.
         self.next_indent = false;
+        self.after_display = true;
         let starred = env.ends_with('*');
         let rows_tokens = math::split_rows(&tokens);
         let mut rows = Vec::new();
