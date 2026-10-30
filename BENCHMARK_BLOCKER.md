@@ -342,5 +342,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
    line breaks need one fewer line than the reference around section 3, so
    the 17th page appears when floats force the section heading to page 3.
    Line-break parity (microtype expansion) is the gating item.
-11. Keep the smoke suite at 5/5 and extend it with regression fixtures for
+11. `\vspace` after a paragraph: TeX adds the normal interline
+   baselineskip glue in addition to the requested space.  Loom emits only
+   the vspace, so Shor's AMS-classification line sits ~5.1pt high.  Preserve
+   and consume `prev_para_depth` across the VSpace block instead of dropping
+   it.
+12. Keep the smoke suite at 5/5 and extend it with regression fixtures for
    the parser/spacing bugs fixed here.
