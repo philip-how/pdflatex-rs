@@ -205,6 +205,10 @@ impl Engine {
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
         if layout_cfg.heading_number_period {
+            // CVPR's 10pt class sets \footnotesize (8pt/9.5pt) and places
+            // the footnote rule at \skip\footins, close to the text block
+            // bottom rather than the generic 20pt inset.
+            layout_cfg.footnote_bottom = -4.7;
             layout_cfg.bibliography_leading = Some(9.45);
             if let Some(v) = layout_cfg.title_tail.as_mut() {
                 *v += 6.0;
