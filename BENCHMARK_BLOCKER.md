@@ -211,8 +211,8 @@ selection.
 | resnet | 997 | 2,602 | 25,818 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 933 | 3,727 | 50,276 | page-boundary line breaks; abstract lines now match |
-| ricci | 896 | 3,305 | 56,511 | 12pt display-math baselines, line breaks |
-| shor | 392 | 1,206 | 61,203 | 9pt two-column line breaks |
+| ricci | 712 | 2,283 | 42,106 | 12pt display row model, line breaks |
+| shor | 370 | 1,167 | 55,427 | 9pt two-column line breaks (displays now match) |
 
 Microtype documents now give the line breaker shrink-side glyph-width
 flexibility per line (without yet scaling the rendered glyphs), which
@@ -236,12 +236,25 @@ With the canonical figure, the style-file skip commit's BERT was not
 `style_skips` gate enabled only for naacl (`naaclhlt2019`, i.e. BERT),
 which keeps the validated flows of the other classes.  The corpus was
 rebuilt with the canonical figure and the table above is authoritative;
-the true corpus total is 261,633 (from 266,184).
+the true corpus total is 240,185 (from 266,184; 261,633 before the
+TeX display model).
 
 The later fixes are retained: 2.09 section/display spacing (Shor
 62,994 -> 62,801), amsthm headsep and the 12pt title tail (Ricci
 60,800 -> 60,712), and TableGroup reference resolution (ResNet
 29,478 -> 29,389).
+
+**TeX display model.** Displays now ship one box per row with \jot,
+computed interline glue and an unbreakable row group.  A display-only
+minipage is laid out as LaTeX's \vcenter'd paragraph box, so its rows
+keep the above/baselineskip glue and a page-top display lands on TeX's
+baseline.  The short-display test adds TeX's 2em to the preceding line's
+natural width before comparing against the centered start; large displays
+after short lines were wrongly taking \abovedisplayshortskip.  eqnarray
+cells no longer get an invented leading relation space, Inner-Open has no
+thin space, and array \\[len] row skips are honored.  Measured:
+Ricci 60,712 -> 45,101 and Shor 62,801 -> 56,964; every page count is
+unchanged and smoke stays 5/5 exact.
 
 amsthm theorem heads now follow `\thm@headsep` (5pt plus/minus 1)
 with the punctuation in the head font, instead of a stretchable
@@ -265,7 +278,7 @@ caption inline math may break after a relation when it carries a fraction,
 keeping `D(x) =` with the preceding line.
 
 These rows are rebuilt with `SOURCE_DATE_EPOCH=946684800` at engine
-commit `6f8224b`.  Earlier attention/BERT/ResNet rows were taken from
+commit `c344f5b`.  Earlier attention/BERT/ResNet rows were taken from
 stale candidate PDFs and are corrected here; the current PDFs are the
 authority.
 
@@ -279,11 +292,11 @@ some pages.
 ### Tried and reverted this round
 
 - Shor page 7 starts with a 4-row eqnarray and sits 11.96pt high.
-  Vcentering the rows on the math axis (TeX's \vcenter) moves the first
-  row by only the 2.5pt axis offset, and TeX's display box total
-  height+depth is ~24pt larger than Loom's (60.8 vs ~85).  The missing
-  amount is in the eqnarray box's row model (struts/\jot), not in the
-  page-top glue.
+  This was resolved not by a local height constant but by the full
+  display model: the minipage \vcenter box (the +12pt), TeX's 2em
+  `\predisplaysize` rule, and eqnarray cell widths without leading
+  relation space.  Earlier experiments that only retained leading glue
+  were no-ops because the break had already consumed it.
 - On `\flushbottom` pages a change to a stretchable glue's natural height
   is largely absorbed by the page fill: reducing GAN's title-tail glue by
   3.48pt moved the abstract heading by only 0.04pt, and adding 1.61pt to
@@ -513,12 +526,13 @@ line breaks match the reference, and cut BERT text differences by ~150.
 7. ResNet/BERT destination coordinates and outlines: the name trees match but
    headings, floats and citations still land at slightly different positions
    because the underlying line/float layout differs.
-8. Ricci 12pt display baselines: page 5's equations sit ~5-11pt high; model
-   the display box height/depth rather than the fixed 12pt skips.
-9. Shor page 7 starts with a four-row eqnarray and sits 11.96pt high.
-   TeX's display box is vbox-like with depth 0 and the page top retains
-   part of the above-display skip; model both rather than adding a local
-   height constant.
+8. Display below-skip: after a display, the next paragraph can still sit
+   1-2pt off (Shor page 7's matrix resumes at 387.35 vs 385.47).  The
+   above-skip/row geometry now matches; model the below skip and the
+   following lineskip the same way.
+9. Ricci's remaining position mass is page-flow: pages 9-12 and 19-23
+   still start one line off.  The display baselines within each page now
+   match, so this is paragraph/line-break parity, not display geometry.
 10. GAN float pages in the benchmark (lmodern) build: the figures are all
    rendered, but Table 1 lands alone on page 6 while Figures 2/3 share page
    7 and Table 2 moves to page 8; the reference has Table 1 + Figure 2 on
