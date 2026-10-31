@@ -210,7 +210,7 @@ selection.
 | attention | 276 | 20,849 | 6,938 | microtype per-line font expansion |
 | resnet | 997 | 2,602 | 25,818 | figure/table float flow, heading gap |
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
-| bert | 933 | 3,727 | 50,276 | page-boundary line breaks; abstract lines now match |
+| bert | 939 | 3,738 | 50,187 | page-boundary line breaks; abstract lines now match |
 | ricci | 712 | 2,283 | 42,106 | 12pt display row model, line breaks |
 | shor | 356 | 1,164 | 53,680 | 9pt two-column line breaks (displays now match) |
 
@@ -236,7 +236,7 @@ With the canonical figure, the style-file skip commit's BERT was not
 `style_skips` gate enabled only for naacl (`naaclhlt2019`, i.e. BERT),
 which keeps the validated flows of the other classes.  The corpus was
 rebuilt with the canonical figure and the table above is authoritative;
-the true corpus total is 238,421 (from 266,184; 261,633 before the
+the true corpus total is 238,349 (from 266,184; 261,633 before the
 TeX display model).
 
 The later fixes are retained: 2.09 section/display spacing (Shor
@@ -254,7 +254,9 @@ after short lines were wrongly taking \abovedisplayshortskip.  eqnarray
 cells no longer get an invented leading relation space, Inner-Open has no
 thin space, and array \\[len] row skips are honored.  Array `\\[len]` row skips now raise the row depth (TeX stores them
 in the array strut) instead of adding a second gap; Shor's matrix rows
-and the following text land on TeX's baselines.  Measured:
+and the following text land on TeX's baselines.  Class style files are
+scanned for `\abovedisplayskip`/`\belowdisplayskip`; naacl's 7pt values
+keep BERT's displays on the reference grid (54,936 -> 54,864).  Measured:
 Ricci 60,712 -> 45,101 and Shor 62,801 -> 55,200; every page count is
 unchanged and smoke stays 5/5 exact.
 
