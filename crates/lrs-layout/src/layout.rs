@@ -1439,7 +1439,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         cfg.base_size = title_size;
                         cfg.zero_width_notes = true;
                         cfg.baselineskip = self.cfg.title_leading.unwrap_or(title_size * 1.11);
-                        let l = self.par.layout(&title, &cfg);
+                        let mut l = self.par.layout(&title, &cfg);
+                        if self.cfg.author_tabular && !l.lines.is_empty() {
+                            // NIPS's \toptitlebar/\bottomtitlebar: a 4pt
+                            // filled rule 29.862pt above the title baseline
+                            // and a 1pt rule 15.718pt below it.
+                            let last = l.lines.len() - 1;
+                            let rule_w = width;
+                            l.lines[0].hb.items.push(Item::Rule {
+                                x: 0.0,
+                                y: 30.006,
+                                width: rule_w,
+                                height: 4.0,
+                                color: 0,
+                            });
+                            l.lines[last].hb.items.push(Item::Rule {
+                                x: 0.0,
+                                y: -16.245,
+                                width: rule_w,
+                                height: 1.0,
+                                color: 0,
+                            });
+                            for line in &mut l.lines {
+                                line.hash = lrs_tex::hash(&(
+                                    "title-rules",
+                                    line.hash,
+                                    line.hb.width.to_bits(),
+                                ));
+                            }
+                        }
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
                     if !self.meta.author.is_empty() {
