@@ -2753,6 +2753,12 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                     .enumerate()
                     .map(|(line_index, l)| {
                         let mut line = l.clone();
+                        if self.cfg.author_tabular && cell_index == 0 && line_index == 0 {
+                            // TeX keeps the newline space after `\author{`;
+                            // it widens the first author cell and shifts the
+                            // centered visible text right by half a space.
+                            line.insert(0, Inline::Space(Length::Pt(size * 0.25)));
+                        }
                         if self.cfg.author_tabular
                             && line.iter().any(|i| matches!(i, Inline::Footnote(_)))
                         {

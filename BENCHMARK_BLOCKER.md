@@ -684,3 +684,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     corpus 230,462 -> 230,375.  Page flow and column breaks on pages 1-3
     still diverge because the body has one line fewer/more than the
     reference, so the remaining BERT mass is structural.
+25. NIPS14's `\author{` argument starts after a newline; TeX keeps that
+    interword space, so the first author cell is one space wider and its
+    centered visible line sits half a space (1.25pt) to the right.  The
+    parser was trimming the leading space.  Adding the leading space to
+    the first author cell makes the first author row's x exact; GAN
+    21,619 -> 21,539 and corpus 230,375 -> 230,295.
