@@ -221,6 +221,15 @@ impl<'a> ParagraphLayouter<'a> {
         let mut space_factor: u32 = 1000;
         for inline in inlines {
             match inline {
+                Inline::Penalty(value) => {
+                    self.flush_word(&mut word, &mut nodes, cfg);
+                    nodes.push(Node::Penalty {
+                        value: *value,
+                        flagged: false,
+                        hyphen: None,
+                        kern: 0.0,
+                    });
+                }
                 Inline::Text { text, style } => {
                     for c in text.chars() {
                         if c == ' ' {
@@ -1575,7 +1584,10 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::Nbsp => {
                     hb = hb.hcat(self.shape_piece("\u{a0}", TextStyle::default().with_size(size)));
                 }
-                Inline::ColumnBreak | Inline::RowBreak | Inline::BreakOpportunity => {}
+                Inline::ColumnBreak
+                | Inline::RowBreak
+                | Inline::BreakOpportunity
+                | Inline::Penalty(_) => {}
                 Inline::FootnoteMarkless(_) => {}
                 Inline::Footnote(idx) => {
                     let marks = [
@@ -2246,9 +2258,23 @@ impl<'a> ParagraphLayouter<'a> {
         is_last: bool,
         first_chunk: bool,
     ) -> Line {
+        // Discardable items at the start of a continuation line (the glue
+        // that follows a penalty break, or a leading penalty) are not part
+        // of the line TeX ships.
+        let mut content_start = start;
+        if start > 0 {
+            while content_start < end
+                && matches!(
+                    nodes[content_start],
+                    Node::Glue { .. } | Node::Penalty { .. }
+                )
+            {
+                content_start += 1;
+            }
+        }
         // Join non-breaking discretionaries before measuring the line, the
         // way TeX re-forms ligatures across the two halves of a word.
-        let mut effective: Vec<Node> = nodes[start..end].to_vec();
+        let mut effective: Vec<Node> = nodes[content_start..end].to_vec();
         let mut merge_at = 0usize;
         while merge_at + 2 < effective.len() {
             let can_merge = matches!(&effective[merge_at], Node::Box(_))

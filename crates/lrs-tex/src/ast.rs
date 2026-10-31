@@ -149,6 +149,9 @@ pub enum Inline {
     Kern(Length),
     /// TeX's `\/`: insert the preceding character's italic correction.
     ItalicCorrection,
+    /// An explicit penalty (e.g. the `\penalty1000` between citation
+    /// entries).  The value follows TeX: >= 10000 forbids a break.
+    Penalty(i32),
     Nbsp,
     HFill,
     PageNumber,

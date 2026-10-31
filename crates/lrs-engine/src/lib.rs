@@ -371,9 +371,9 @@ impl Engine {
             layout_cfg.footnote_label_width = Some(3.6671);
             layout_cfg.vspace_cache_extra = 5.0559;
             layout_cfg.legacy209 = true;
-            // 2.09's plain displays resume 1.06pt lower than the generic
-            // below-display skip.
-            layout_cfg.display_plain_below_extra = 1.06;
+            // 2.09's plain displays resume after \belowdisplayskip plus
+            // TeX's \lineskip (1pt), not just the generic skip.
+            layout_cfg.display_plain_below_extra = 1.0;
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
@@ -416,6 +416,9 @@ impl Engine {
         let numeric_sort = expanded_source.contains("sort&compress")
             || expanded_source.contains("sort,compress")
             || expanded_source.contains("sort,");
+        // LaTeX 2.09's \@citex boxes each bibitem label; natbib's author-year
+        // citations are ordinary text.
+        let citation_hboxes = !natbib && expanded_source.contains("\\documentstyle");
         let t = Instant::now();
         resolve_references(
             &mut doc,
@@ -423,6 +426,7 @@ impl Engine {
             numeric_compress,
             numeric_cites,
             numeric_sort,
+            citation_hboxes,
         );
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
@@ -468,6 +472,7 @@ impl Engine {
                         numeric_compress,
                         numeric_cites,
                         numeric_sort,
+                        citation_hboxes,
                     );
                 }
                 layout_cfg.toc = toc.clone();
@@ -696,6 +701,7 @@ fn resolve_references(
     numeric_compress: bool,
     numeric_cites: bool,
     numeric_sort: bool,
+    citation_hboxes: bool,
 ) {
     let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
     for block in &doc.blocks {
@@ -741,6 +747,7 @@ fn resolve_references(
             numeric_compress,
             numeric_cites,
             numeric_sort,
+            citation_hboxes,
         );
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
@@ -910,10 +917,59 @@ fn resolve_inline_vec(
     numeric_compress: bool,
     numeric_cites: bool,
     numeric_sort: bool,
+    citation_hboxes: bool,
 ) {
-    for inline in inlines.iter_mut() {
-        match inline {
+    let mut out: Vec<Inline> = Vec::with_capacity(inlines.len());
+    for mut inline in inlines.drain(..) {
+        match &mut inline {
             Inline::Ref { key, kind } => {
+                // LaTeX's \@citex puts each bibitem label in an \hbox and
+                // separates entries with a comma, a penalty and a space:
+                // breaks inside an author name are impossible, while breaks
+                // between entries are legal.  Keeping the entries as boxes
+                // is what makes the author-year citation line breaking match.
+                let parts = cite_parts(key, kind, cites);
+                let author_year =
+                    !numeric_cites && parts.iter().all(|(a, y, _)| a.is_some() && y.is_some());
+                if citation_hboxes
+                    && author_year
+                    && matches!(kind, RefKind::Cite | RefKind::CiteParen)
+                {
+                    let style = lrs_tex::TextStyle::default();
+                    let (open, close) = if matches!(kind, RefKind::CiteParen) {
+                        ("(", ")")
+                    } else {
+                        ("[", "]")
+                    };
+                    out.push(Inline::Text {
+                        text: open.to_string(),
+                        style,
+                    });
+                    for (i, (author, year, _)) in parts.iter().enumerate() {
+                        if i > 0 {
+                            out.push(Inline::Text {
+                                text: ",".to_string(),
+                                style,
+                            });
+                            // LaTeX's citation separator is a comma, a
+                            // penalty 1000 and a space.
+                            out.push(Inline::Penalty(1000));
+                            out.push(Inline::Text {
+                                text: " ".to_string(),
+                                style,
+                            });
+                        }
+                        out.push(Inline::HBox(vec![Inline::Text {
+                            text: format!("{} {}", author.unwrap(), year.unwrap()),
+                            style,
+                        }]));
+                    }
+                    out.push(Inline::Text {
+                        text: close.to_string(),
+                        style,
+                    });
+                    continue;
+                }
                 let text = match kind {
                     RefKind::Cite
                     | RefKind::CiteParen
@@ -954,7 +1010,7 @@ fn resolve_inline_vec(
                 };
                 // Numeric natbib citations are one unbreakable unit; the
                 // author-year classes already match with ordinary spacing.
-                *inline = if numeric_cites
+                out.push(if numeric_cites
                     && matches!(
                         kind,
                         RefKind::Cite
@@ -966,7 +1022,8 @@ fn resolve_inline_vec(
                     Inline::HBox(vec![text_inline])
                 } else {
                     text_inline
-                };
+                });
+                continue;
             }
             Inline::Link { children, .. }
             | Inline::HBox(children)
@@ -981,12 +1038,15 @@ fn resolve_inline_vec(
                     numeric_compress,
                     numeric_cites,
                     numeric_sort,
+                    citation_hboxes,
                 );
             }
             Inline::Image { .. } => {}
             _ => {}
         }
+        out.push(inline);
     }
+    *inlines = out;
 }
 
 fn build_toc(headings: &[HeadingPlacement]) -> Vec<TocEntry> {
@@ -1875,6 +1935,13 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
             cfg.emergency_stretch = 3.0 * cfg.base_size;
         }
         apply_local_styles(cfg, &text, base, depth + 1);
+    }
+    // The document body itself may switch to \sloppy (the Shor paper does);
+    // style files are only one place the switch appears.
+    let active = strip_comments(source);
+    if active.contains("\\sloppy") {
+        cfg.paragraph_tolerance = 9999.0;
+        cfg.emergency_stretch = 3.0 * cfg.base_size;
     }
 }
 
