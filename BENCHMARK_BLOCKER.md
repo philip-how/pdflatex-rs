@@ -808,3 +808,25 @@ line breaks match the reference, and cut BERT text differences by ~150.
     goes through math_extension_face(), which is mode-aware.  Shor style
     differences 290 -> 229 and the corpus total 362,425 -> 362,423, with
     every page count exact.
+36. The ATLAS paper's `\GeV` macro is
+    `\textrm{Ge\kern -0.1em V}` in math mode.  `tokens_to_text` stringified
+    the group, so the kern dimension leaked as the text "-0.1em": every
+    "Ge-0.1em V" in the candidate (54 occurrences).  Handling the spacing
+    commands in `tokens_to_text` and skipping the dimension removes the
+    garbage and makes the Higgs abstract/body line breaks match the
+    reference, but the narrower text then shortens the document to 44
+    pages: the master build's 45th page is an artefact of the leaked
+    text width.  The correct chain is 52-line columns (text_height
+    -11.96) plus non-starved float placement; at 52 lines the floats
+    still slip a page (Figure 7 lands on page 21 vs 20) and the score
+    regresses, so this is blocked on the float/page builder.
+37. A full elsarticle front-matter calibration (title lead 10.1/17.93,
+    author lead 5.96/leading 11.96, dedication \vspace support, 27.61
+    tail, flush-left full-width abstract, heading after-space -7) puts
+    the page-2 title/author/abstract on the reference positions, but the
+    body then starts 2-3 lines earlier because the columns hold 53 lines
+    instead of 52.  With text_height -0.6pt the page count is 45 and the
+    score is 130,332, but Figures 7-12 are out of order (11 on page 20,
+    7 on 21), so it is not shippable.  `\fontsize{9.79}{11.72}` in the
+    ATLAS affiliation list is also parsed but not applied yet; applying
+    it shortens the author list by a page for the same reason.
