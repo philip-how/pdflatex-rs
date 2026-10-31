@@ -262,7 +262,7 @@ impl Engine {
                 *v += 14.4 + 0.036;
             }
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v -= 14.4 + 1.498;
+                *v -= 14.4 + 1.611;
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
