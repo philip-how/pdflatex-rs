@@ -270,9 +270,6 @@ impl Engine {
             // Its section skips are not modelled yet, so keep the calibrated
             // article heading interline rather than the size-derived one.
             layout_cfg.heading_interline = false;
-            // nips_2017 section headings use 1.5ex after plus the class's
-            // 5.5pt paragraph skip and a full interline.
-            layout_cfg.heading_after[2] = Some(25.2);
             // \subsection and \subsubsection use \normalsize.
             layout_cfg.heading_size[3] = Some(10.0);
             layout_cfg.heading_size[4] = Some(10.0);

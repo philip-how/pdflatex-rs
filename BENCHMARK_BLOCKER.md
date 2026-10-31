@@ -733,3 +733,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
     number at the reference value (e.g. "30" on physical page 31),
     improving Higgs 137,620 -> 137,598 without changing the 45-page
     count.
+31. The nips_2017 heading-after experiment (25.2pt) was accidentally
+    included in the higgs commits.  It moved the attention Introduction
+    body to 144.08 instead of 118.83 and raised attention 28,044 ->
+    31,386.  Removing the override restores attention exactly; the
+    correct 36.8pt section gap includes the class's parskip and a full
+    interline, but any local heading glue change is redistributed by
+    flushbottom and cannot be applied without the full vertical list.
