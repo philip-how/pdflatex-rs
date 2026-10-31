@@ -18,6 +18,8 @@ pub struct ParagraphConfig {
     /// Full text block height (\textheight).
     pub text_height: Pt,
     pub indent: Pt,
+    /// Continuation-line indent (TeX's \hangindent) for run-in headings.
+    pub hang: Pt,
     /// Extra per-line glyph-width flexibility (microtype expansion), as a
     /// fraction of the line's natural width.
     pub font_expansion: f64,
@@ -51,6 +53,7 @@ impl Default for ParagraphConfig {
             text_width: 345.0,
             text_height: 550.0,
             indent: 15.0,
+            hang: 0.0,
             font_expansion: 0.0,
             align: Align::Justify,
             base_size: 10.0,
@@ -1948,7 +1951,12 @@ impl<'a> ParagraphLayouter<'a> {
                         shrink += extra;
                     }
                     let line_first = star == 0 && first_chunk;
-                    let target = cfg.width - if line_first { cfg.indent } else { 0.0 };
+                    let target = cfg.width
+                        - if line_first {
+                            cfg.indent
+                        } else {
+                            cfg.hang
+                        };
                     let mut extra_hyphen = 0.0;
                     let mut hyp_penalty = 0.0;
                     let mut flagged = false;
@@ -2434,7 +2442,12 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
             natural += sp(h.hb.width);
         }
         let first_line = start == 0 && first_chunk;
-        let target_with_indent = cfg.width - if first_line { cfg.indent } else { 0.0 };
+        let target_with_indent = cfg.width
+            - if first_line {
+                cfg.indent
+            } else {
+                cfg.hang
+            };
         // A centered line that starts with glue (e.g. \hspace before an
         // oversized image) breaks at that glue in TeX: the leading glue and
         // the paragraph indent are discarded and the remaining material is
@@ -2473,6 +2486,8 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
         let target = cfg.width
             - if first_line && !dropped_leading_glue {
                 cfg.indent
+            } else if !first_line {
+                cfg.hang
             } else {
                 0.0
             };
@@ -2561,7 +2576,7 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
         let mut x_sp = if first_line {
             (cfg.indent * 65536.0).round() as i64
         } else {
-            0
+            (cfg.hang * 65536.0).round() as i64
         } + offset_sp;
         let mut x = x_sp as f64 / 65536.0;
         let mut hb = HB::new();

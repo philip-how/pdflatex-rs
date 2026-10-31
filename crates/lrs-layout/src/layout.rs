@@ -994,26 +994,24 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .copied()
                         .unwrap_or(true);
                     let mut inlines = Vec::new();
+                    let mut hang = 0.0;
                     if !h.number.is_empty() {
                         if h.level == 1 {
-                            inlines.push(Inline::Text {
-                                text: format!("Chapter {}", h.number),
-                                style,
-                            });
+                            let text = format!("Chapter {}", h.number);
+                            hang = self.shape_text(&text, style).width;
+                            inlines.push(Inline::Text { text, style });
                         } else if h.level == 0 {
-                            inlines.push(Inline::Text {
-                                text: format!("Part {}", h.number),
-                                style,
-                            });
+                            let text = format!("Part {}", h.number);
+                            hang = self.shape_text(&text, style).width;
+                            inlines.push(Inline::Text { text, style });
                         } else {
-                            inlines.push(Inline::Text {
-                                text: if self.cfg.heading_number_period {
-                                    format!("{}.", h.number)
-                                } else {
-                                    h.number.clone()
-                                },
-                                style,
-                            });
+                            let text = if self.cfg.heading_number_period {
+                                format!("{}.", h.number)
+                            } else {
+                                h.number.clone()
+                            };
+                            hang = self.shape_text(&text, style).width;
+                            inlines.push(Inline::Text { text, style });
                         }
                         let space = if self.cfg.heading_number_period {
                             self.shape_text(" ", style).width
@@ -1023,6 +1021,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         } else {
                             size * if h.level <= 1 { 1.27 } else { 1.125 }
                         };
+                        hang += space;
                         inlines.push(Inline::Space(Length::Pt(space)));
                     }
                     inlines.extend(restyle_title(&h.title, style));
@@ -1041,6 +1040,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         Align::Justify
                     };
                     cfg.indent = 0.0;
+                    cfg.ragged_right = cfg.align == Align::Left;
+                    // \@hangfrom: continuation lines align under the title.
+                    if !centered && hang > 0.0 {
+                        cfg.hang = hang;
+                    }
                     let layout = Rc::new(self.par.layout(&inlines, &cfg));
                     // TeX computes the interline glue before a heading with
                     // the heading's own \baselineskip (the size declaration
@@ -3086,6 +3090,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
 
     fn par_cfg(&self, width: Pt) -> ParagraphConfig {
         ParagraphConfig {
+            hang: 0.0,
             width,
             math_breaks: false,
             text_width: self.cfg.text_width,

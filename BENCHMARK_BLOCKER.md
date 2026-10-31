@@ -795,3 +795,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
     The expansion grid is 0.1% (the reference's size bins are
     0.005pt apart: 9.8625/9.8675/9.8725...), and pymupdf's reported
     size is sqrt of the text-matrix scale.
+34. Numbered headings now carry TeX's \hangindent: continuation lines
+    start under the title (after the number and its space), and ragged
+    headings use the ragged cost model so they break at the space rather
+    than hyphenating.  On BERT this fixes the 2.1 heading ("Unsupervised
+    Feature-based / Approaches") splitting and its continuation indent;
+    the corpus total moves 362,386 -> 362,425 (+39, all BERT) with every
+    page count still exact, i.e. a metric-neutral geometry fix.
