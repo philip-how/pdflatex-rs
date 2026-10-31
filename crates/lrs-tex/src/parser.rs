@@ -1747,13 +1747,13 @@ impl Parser {
                 true
             }
             "href" => {
-                let url = self.read_group_string(line).unwrap_or_default();
+                let url = unescape_url(&self.read_group_string(line).unwrap_or_default());
                 let children = self.parse_arg_inlines(*style);
                 out.push(Inline::Link { url, children });
                 true
             }
             "url" => {
-                let url = self.read_group_string(line).unwrap_or_default();
+                let url = unescape_url(&self.read_group_string(line).unwrap_or_default());
                 let mut s = *style;
                 s.family = FontFamily::Mono;
                 let children = url_break_inlines(&url, s);
@@ -1761,7 +1761,7 @@ impl Parser {
                 true
             }
             "nolinkurl" => {
-                let text = self.read_group_string(line).unwrap_or_default();
+                let text = unescape_url(&self.read_group_string(line).unwrap_or_default());
                 let mut s = *style;
                 s.family = FontFamily::Mono;
                 extend_inlines(out, url_break_inlines(&text, s));
@@ -4471,6 +4471,25 @@ fn merge_bib_blocks(blocks: Vec<Block>) -> Vec<Block> {
     }
     if let Some(p) = pending {
         out.push(Block::Paragraph(p));
+    }
+    out
+}
+
+/// `\url{...}` uses `\#`/`\%`/`\&` escapes; the printed URL drops the
+/// backslash (and the link target is the unescaped form).
+fn unescape_url(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\'
+            && let Some(&next) = chars.peek()
+            && matches!(next, '#' | '%' | '&' | '_' | '{' | '}' | '$')
+        {
+            out.push(next);
+            chars.next();
+        } else {
+            out.push(c);
+        }
     }
     out
 }

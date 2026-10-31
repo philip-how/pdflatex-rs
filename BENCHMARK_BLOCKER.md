@@ -748,3 +748,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     count.  Larger itemsep values (6.0+) match the pitch but add a 29th
     page, so 5.7 is the largest shippable value.  Shor 53,287 -> 53,043;
     corpus 367,620 -> 367,376, all eight page counts unchanged.
+34. `\url{...\#...}` printed the backslash literally: the url/nolinkurl
+    argument was taken as a raw string, so ResNet's COCO URL read
+    `/dataset/\#detections...` instead of `/dataset/#detections...`.
+    The parser now unescapes \#/\%/\&/\_/\{/\}/\$ for both the printed
+    text and the link target.  ResNet text 995 -> 994; all page counts
+    unchanged.
