@@ -612,3 +612,23 @@ line breaks match the reference, and cut BERT text differences by ~150.
     its origin matched.  Matching the descriptor recovers ~2.7k GAN glyph
     differences (GAN 25,587 -> 22,826).  HBox-only citations also belong in
     TeX's pretolerance pass; excluding them changed line breaks on GAN.
+17. attention's nips_2017 abstract uses the quote environment's 3pc
+    inset with no first-line indent; the engine was inheriting the page
+    `\parindent`.  Clearing it moves the abstract's first line onto the
+    reference x grid.  The remaining attention style mass is microtype:
+    reference glyph sizes are 9.8625/10.0617 (about -1%/+1%) because
+    pdfTeX's `hpack` chooses `font_expand_ratio = (target-natural) /
+    font_stretch`, clamped to the font's expansion limits, and then glues
+    only the remainder.  A prototype using this formula matched the first
+    abstract lines' sizes but exposed a base glyph/space-width residual on
+    intermediate lines, so it was reverted rather than shipped.
+18. Shor Table 3.1 has one caption and two side-by-side tabulars.  The
+    parser's one-caption path keeps only the first tabular, so the Fredkin
+    truth table is absent (page 9 has 87 text lines vs the reference's
+    139).  A `TableGroup` horizontal prototype with `@{\hspace{1em}}`
+    intercolumn material was implemented and reverted: the table row
+    baselines are still 11.955pt instead of the reference's 9.465pt because
+    row struts ignore the table font's 9.5pt baselineskip, and exact
+    column x positions need `1em` resolved with CMR8's quad (8.5pt), not
+    the nominal 8pt.  Fix the table row-leading/quad model before
+    re-enabling the horizontal group.

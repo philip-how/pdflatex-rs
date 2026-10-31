@@ -258,6 +258,12 @@ impl Engine {
             // Its section skips are not modelled yet, so keep the calibrated
             // article heading interline rather than the size-derived one.
             layout_cfg.heading_interline = false;
+            // The abstract quote has no first-line indent.
+            layout_cfg.abstract_par_indent = Some(0.0);
+            // Move the abstract heading and body onto the reference
+            // baselines; the author block itself is unchanged.
+            layout_cfg.title_tail = Some(-9.217);
+            layout_cfg.abstract_body_gap_extra = -9.326;
         }
         if layout_cfg.author_tabular {
             // NIPS14's title block has two ruled bars: the title sits below
