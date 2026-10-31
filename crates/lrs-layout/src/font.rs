@@ -908,6 +908,7 @@ pub struct FontBook {
     cm_bold_italic: HashMap<u16, FontId>,
     cm_caps: Option<FontId>,
     cm_symbols: Option<FontId>,
+    cm_slanted: Option<FontId>,
     times_mono: FontId,
     cm_mono: FontId,
     math_bb: Option<FontId>,
@@ -1345,6 +1346,18 @@ impl FontBook {
         cm_face!(false, true, 9, "CM Italic 9", "cmti9", "cmti9.pfb", "cmti9.afm", MetricsFamily::Italic);
         cm_face!(false, true, 10, "CM Italic 10", "cmti10", "cmti10.pfb", "cmti10.afm", MetricsFamily::Italic);
         cm_face!(false, true, 12, "CM Italic 12", "cmti12", "cmti12.pfb", "cmti12.afm", MetricsFamily::Italic);
+        // CM Slanted (\sl) is a distinct face from CM Italic (\it); it is
+        // not part of the sized map but is used for running heads.
+        let cm_slanted = {
+            let id = push!("CM Slanted 10", SERIF_REGULAR);
+            fonts[id.0 as usize].type1 = Some(Type1Source {
+                pfb: include_bytes!("../../../assets/fonts/type1/cmsl10.pfb"),
+                afm: include_bytes!("../../../assets/fonts/afm/cmsl10.afm"),
+            });
+            fonts[id.0 as usize].tfm_name = Some("cmsl10");
+            fonts[id.0 as usize].metrics = MetricsFamily::Italic;
+            id
+        };
         let dv_serif = push!("DejaVu Serif", DEJAVU_SERIF);
         let dv_serif_bold = push!("DejaVu Serif Bold", DEJAVU_SERIF_BOLD);
         let dv_sans = push!("DejaVu Sans", DEJAVU_SANS);
@@ -1549,6 +1562,7 @@ impl FontBook {
             "cmmib9",
             "cmmib10",
             "cmcsc10",
+            "cmsl10",
             "cmtt10",
             "pcrr8t",
             "tcrm1000",
@@ -2069,6 +2083,7 @@ impl FontBook {
             cm_bold_italic,
             cm_caps,
             cm_symbols,
+            cm_slanted: Some(cm_slanted),
             times_mono,
             cm_mono,
             math_bb,
@@ -2562,6 +2577,14 @@ impl FontBook {
 
     pub fn math_font(&self) -> FontId {
         self.math
+    }
+
+    pub fn cm_slanted(&self) -> Option<FontId> {
+        if self.serif_font == SerifFont::ComputerModern {
+            self.cm_slanted
+        } else {
+            None
+        }
     }
 
     pub fn fallback(&self, font: FontId) -> FontId {

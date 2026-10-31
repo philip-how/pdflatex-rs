@@ -3852,6 +3852,37 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
         out
     }
 
+    /// Shape text with an explicit face (used for the running-head
+    /// slanted face, which is not part of the sized text map).
+    fn shape_text_face(&self, font: crate::font::FontId, size: f64, text: &str) -> HB {
+        let run = self.fonts.shape(font, size, text);
+        let mut glyphs = Vec::new();
+        let mut x = 0.0;
+        for g in &run.glyphs {
+            glyphs.push(crate::display::PositionedGlyph {
+                gid: g.gid,
+                x: x + g.x_offset,
+                y: g.y_offset,
+                advance: g.advance,
+            });
+            x += g.advance;
+        }
+        HB::from_items(
+            run.width,
+            run.height,
+            run.depth,
+            vec![Item::GlyphRun {
+                font,
+                size,
+                x: 0.0,
+                y: 0.0,
+                glyphs,
+                color: 0,
+                link: None,
+            }],
+        )
+    }
+
     fn shape_text(&self, text: &str, style: TextStyle) -> HB {
         let size = style.size_pt();
         let family = match style.family {
@@ -5092,7 +5123,10 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                 } else {
                     (rightmark, left)
                 };
-                let mut hb = self.shape_text(mark, TextStyle::default().with_size(size));
+                let mut hb = match self.fonts.cm_slanted() {
+                    Some(font) => self.shape_text_face(font, size, mark),
+                    None => self.shape_text(mark, TextStyle::default().with_size(size)),
+                };
                 hb.shift(mark_x, baseline);
                 // pdfTeX writes the mark first on odd pages and the folio
                 // first on even pages.
@@ -5241,6 +5275,9 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
         fill: bool,
         float_page: bool,
     ) -> Vec<Item> {
+        if std::env::var("LRS_DEBUG_TOP").is_ok() {
+            eprintln!("TOP page {} top_offset {:.4} nodes {}", number, top_offset, nodes.len());
+        }
         let mut items = Vec::new();
         let mut cursor = 0.0;
         let mut first_box = true;
