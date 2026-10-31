@@ -802,3 +802,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     Feature-based / Approaches") splitting and its continuation indent;
     the corpus total moves 362,386 -> 362,425 (+39, all BERT) with every
     page count still exact, i.e. a metric-neutral geometry fix.
+35. The math-symbol fallback used the Latin Modern extension face even in
+    Computer Modern documents, so Shor's display \sum and \prod came from
+    LMMathExtension10 while the reference uses CMEX10.  The fallback now
+    goes through math_extension_face(), which is mode-aware.  Shor style
+    differences 290 -> 229 and the corpus total 362,425 -> 362,423, with
+    every page count exact.

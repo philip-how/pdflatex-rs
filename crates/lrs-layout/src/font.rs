@@ -2560,7 +2560,7 @@ impl FontBook {
                 return Some(run);
             }
         }
-        if let Some(font) = self.math_extension {
+        if let Some(font) = self.math_extension_face() {
             if let Some(run) = self.math_font_run(font, ch, size) {
                 return Some(run);
             }
