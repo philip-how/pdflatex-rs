@@ -258,6 +258,9 @@ impl Engine {
             // Its section skips are not modelled yet, so keep the calibrated
             // article heading interline rather than the size-derived one.
             layout_cfg.heading_interline = false;
+            // \subsection and \subsubsection use \normalsize.
+            layout_cfg.heading_size[3] = Some(10.0);
+            layout_cfg.heading_size[4] = Some(10.0);
             // The abstract quote has no first-line indent.
             layout_cfg.abstract_par_indent = Some(0.0);
             // nips_2017's author grid uses 10.9pt rows; the title sits
