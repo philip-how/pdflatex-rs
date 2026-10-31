@@ -1,5 +1,4 @@
-use crate::display::HB;
-use crate::layout::{HeadingPlacement, Page, VNode};
+use crate::layout::{DisplayLayout, HeadingPlacement, Page, VNode};
 use crate::paragraph::ParagraphLayout;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -12,7 +11,7 @@ use std::rc::Rc;
 #[derive(Default)]
 pub struct LayoutCache {
     paragraphs: HashMap<u64, Rc<ParagraphLayout>>,
-    math: HashMap<u64, (Rc<HB>, f64)>,
+    math: HashMap<u64, Rc<DisplayLayout>>,
     pages: HashMap<u64, Rc<Page>>,
     materials: HashMap<u64, Rc<CachedMaterial>>,
     pub hits: u64,
@@ -48,7 +47,7 @@ impl LayoutCache {
         self.paragraphs.insert(key, layout);
     }
 
-    pub fn math(&mut self, key: u64) -> Option<(Rc<HB>, f64)> {
+    pub fn math(&mut self, key: u64) -> Option<Rc<DisplayLayout>> {
         if let Some(v) = self.math.get(&key) {
             self.hits += 1;
             Some(v.clone())
@@ -93,11 +92,11 @@ impl LayoutCache {
         self.pages.insert(key, page);
     }
 
-    pub fn insert_math(&mut self, key: u64, hb: Rc<HB>, start: f64) {
+    pub fn insert_math(&mut self, key: u64, layout: Rc<DisplayLayout>) {
         if self.math.len() > 16_384 {
             self.math.clear();
         }
-        self.math.insert(key, (hb, start));
+        self.math.insert(key, layout);
     }
 
     pub fn entries(&self) -> usize {

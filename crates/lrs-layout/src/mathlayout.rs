@@ -487,7 +487,12 @@ impl<'a> MathLayouter<'a> {
                 result.depth = depth;
                 Atom::new(result, AtomClass::Inner)
             }
-            MathNode::Matrix { kind, rows, cols } => self.matrix(*kind, rows, cols),
+            MathNode::Matrix {
+                kind,
+                rows,
+                cols,
+                row_skips,
+            } => self.matrix(*kind, rows, cols, row_skips),
             MathNode::Style { style, body } => {
                 let old_style = self.style;
                 let old_size = self.size;
@@ -1804,7 +1809,13 @@ impl<'a> MathLayouter<'a> {
         }
     }
 
-    fn matrix(&mut self, kind: MatrixKind, rows: &[Vec<MathNode>], cols: &[ColumnAlign]) -> Atom {
+    fn matrix(
+        &mut self,
+        kind: MatrixKind,
+        rows: &[Vec<MathNode>],
+        cols: &[ColumnAlign],
+        row_skips: &[Length],
+    ) -> Atom {
         if rows.is_empty() {
             return Atom::new(HB::new(), AtomClass::Inner);
         }
@@ -1873,7 +1884,9 @@ impl<'a> MathLayouter<'a> {
         for r in 0..rows.len() {
             baselines.push(-baseline);
             if r + 1 < rows.len() {
-                let gap = (baselineskip - heights[r + 1] - depths[r]).max(0.0);
+                // `\\[len]` adds its length to the interline glue.
+                let extra = row_skips.get(r).map(|l| self.resolve(l)).unwrap_or(0.0);
+                let gap = (baselineskip - heights[r + 1] - depths[r]).max(0.0) + extra;
                 baseline += depths[r] + heights[r + 1] + gap;
             }
         }
@@ -2169,7 +2182,7 @@ fn spacing(left: AtomClass, right: AtomClass) -> u8 {
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 2, 3, 4, 0, 0, 0, 1],
         [1, 1, 0, 1, 1, 1, 1, 1],
-        [1, 2, 3, 4, 1, 0, 1, 1],
+        [1, 2, 3, 4, 0, 0, 1, 1],
     ];
     let idx = |c: AtomClass| match c {
         Ord => 0,

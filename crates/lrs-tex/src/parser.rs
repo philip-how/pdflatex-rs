@@ -1247,7 +1247,14 @@ impl Parser {
                 let _pos = self.ex.read_optional_group();
                 let _width = self.ex.read_group();
                 let (inner, _) = self.parse_blocks(Term::Env(name));
-                blocks.extend(inner);
+                if matches!(inner.as_slice(), [Block::DisplayMath(_)]) {
+                    blocks.push(Block::MiniPage {
+                        blocks: inner,
+                        line,
+                    });
+                } else {
+                    blocks.extend(inner);
+                }
             }
             "multicols" | "multicols*" => {
                 let _n = self.ex.read_group();

@@ -365,6 +365,14 @@ pub struct HeadingPlacement {
     pub y: Pt,
 }
 
+/// One laid-out display row.  TeX ships each display row as its own box
+/// separated by \jot and an interline glue, so the page builder sees the
+/// row's real height/depth.
+pub(crate) struct DisplayLayout {
+    pub rows: Vec<HB>,
+    pub start: f64,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) enum VNode {
     Box(VBox),
@@ -985,19 +993,25 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         .iter()
                         .any(|r| r.cells.iter().any(|cell| cell.iter().any(math_has_limits)));
                     let key = math_key(d.id, width, self.context_hash);
-                    let (hb, display_start) = if let Some(cached) = self.cache.math(key) {
+                    let display = if let Some(cached) = self.cache.math(key) {
                         cached
                     } else {
-                        let (hb, start, _total) = self.display_math(d, width);
-                        let hb = Rc::new(hb);
-                        self.cache.insert_math(key, hb.clone(), start);
-                        (hb, start)
+                        let display = Rc::new(self.display_math(d, width));
+                        self.cache.insert_math(key, display.clone());
+                        display
                     };
+                    let display_start = display.start;
                     // TeX uses \abovedisplayshortskip when a one-line
                     // display starts to the right of the preceding line.
+                    // TeX's \predisplaysize is the natural width of the
+                    // preceding line plus 2em, and the short display is
+                    // used only when that line still ends before the
+                    // centered display starts.
                     let short_display = !after_display
                         && d.rows.len() == 1
-                        && prev_line_width.is_some_and(|w| w <= display_start + 0.01);
+                        && prev_line_width.is_some_and(|w| {
+                            w + 2.0 * self.cfg.base_size <= display_start + 0.01
+                        });
                     prev_line_width = None;
                     let (above, below) = if after_display {
                         (1.0, 6.0)
@@ -1025,21 +1039,46 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             shrink: 0.0,
                         });
                     }
+                    let above_glue = above
+                        + if limit_display {
+                            self.cfg.display_above_extra
+                        } else {
+                            self.cfg.display_plain_above_extra
+                        };
                     out.push(VNode::Glue {
-                        height: above
-                            + if limit_display {
-                                self.cfg.display_above_extra
-                            } else {
-                                self.cfg.display_plain_above_extra
-                            },
+                        height: above_glue,
                         stretch: 2.0,
                         shrink: 5.0,
                     });
                     out.push(VNode::Penalty { value: 0 });
-                    let mut vb = VBox::plain(hb.width, hb.height, hb.depth, hb.items.clone());
-                    vb.x = x;
-                    vb.content_hash = key;
-                    out.push(VNode::Box(vb));
+                    let mut prev_row_depth = 0.0;
+                    for (row_index, row) in display.rows.iter().enumerate() {
+                        if row_index > 0 {
+                            // eqnarray/align row separation: \jot plus the
+                            // interline glue.  TeX emits \penalty100 before
+                            // them, but its best-break page builder keeps a
+                            // display together; our greedy builder would
+                            // strand the first row, so the rows are one
+                            // unbreakable group.
+                            let base = (self.cfg.baselineskip
+                                - prev_row_depth
+                                - row.height)
+                                .max(self.cfg.lineskip)
+                                .max(0.0);
+                            out.push(VNode::Glue {
+                                height: 3.0 + base,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                            out.push(VNode::Penalty { value: 10000 });
+                        }
+                        let mut vb =
+                            VBox::plain(row.width, row.height, row.depth, row.items.clone());
+                        vb.x = x;
+                        vb.content_hash = lrs_tex::hash(&(key, row_index as u64));
+                        out.push(VNode::Box(vb));
+                        prev_row_depth = row.depth;
+                    }
                     out.push(VNode::Penalty { value: 0 });
                     out.push(VNode::Glue {
                         height: below
@@ -2004,6 +2043,82 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     let mut child = self.layout_blocks(inner, width, x, Align::Center);
                     out.append(&mut child);
                 }
+                Block::MiniPage { blocks: inner, .. } => {
+                    prev_para_depth = None;
+                    prev_line_width = None;
+                    let [Block::DisplayMath(d)] = inner.as_slice() else {
+                        continue;
+                    };
+                    let key = math_key(d.id, width, self.context_hash);
+                    let display = if let Some(cached) = self.cache.math(key) {
+                        cached
+                    } else {
+                        let display = Rc::new(self.display_math(d, width));
+                        self.cache.insert_math(key, display.clone());
+                        display
+                    };
+                    let limit_display = d
+                        .rows
+                        .iter()
+                        .any(|r| r.cells.iter().any(|cell| cell.iter().any(math_has_limits)));
+                    // LaTeX's minipage is a \vcenter'd box: the display's
+                    // rows keep their above skip and interline glue, and the
+                    // whole group is one unbreakable paragraph line.
+                    let eqnarray = d.env.starts_with("eqnarray")
+                        || d.env.starts_with("align")
+                        || d.env.starts_with("gather")
+                        || d.env.starts_with("multline");
+                    let short = !eqnarray && display.rows.len() == 1;
+                    let above = if short {
+                        0.0
+                    } else if self.cfg.base_size >= 11.5 {
+                        12.0
+                    } else if self.cfg.base_size >= 10.5 {
+                        11.0
+                    } else {
+                        10.0
+                    } + if limit_display {
+                        self.cfg.display_above_extra
+                    } else {
+                        self.cfg.display_plain_above_extra
+                    };
+                    let mut baselines: Vec<f64> = Vec::with_capacity(display.rows.len());
+                    let mut cursor = above;
+                    for (i, row) in display.rows.iter().enumerate() {
+                        let (prev_depth, prev_extra) = if i == 0 {
+                            (0.0, 0.0)
+                        } else {
+                            (display.rows[i - 1].depth, 3.0)
+                        };
+                        cursor += prev_depth
+                            + prev_extra
+                            + (self.cfg.baselineskip - prev_depth - row.height)
+                                .max(self.cfg.lineskip)
+                                .max(0.0)
+                            + row.height;
+                        baselines.push(cursor);
+                    }
+                    let total = baselines.last().copied().unwrap_or(0.0)
+                        + display.rows.last().map(|r| r.depth).unwrap_or(0.0);
+                    let axis = self.fonts.mathsy_param(self.cfg.base_size, 22);
+                    let height = total / 2.0 + axis;
+                    // TeX places a \vspace{\baselineskip} after this
+                    // minipage; the resulting gap exceeds \baselineskip, so
+                    // the following line gets \lineskip.  Carry that glue in
+                    // the box depth (the row baselines themselves depend only
+                    // on the height).
+                    let depth = total / 2.0 - axis + self.cfg.lineskip;
+                    let mut items = Vec::new();
+                    for (row, baseline) in display.rows.iter().zip(&baselines) {
+                        let mut shifted = row.clone();
+                        shifted.shift(0.0, height - baseline);
+                        items.extend(shifted.items);
+                    }
+                    let mut vb = VBox::plain(width, height, depth, items);
+                    vb.x = x;
+                    vb.content_hash = key;
+                    out.push(VNode::Box(vb));
+                }
                 Block::Row {
                     blocks: children, ..
                 } => {
@@ -2718,7 +2833,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         (stored_s.unwrap_or(ds), stored_h.unwrap_or(dh))
     }
 
-    fn display_math(&mut self, d: &DisplayMath, width: Pt) -> (HB, f64, f64) {
+    fn display_math(&mut self, d: &DisplayMath, width: Pt) -> DisplayLayout {
         struct Row {
             cells: Vec<HB>,
             number: Option<HB>,
@@ -2742,10 +2857,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             display: true,
                         },
                     );
-                    if aligned && cell_index > 0 {
+                    if d.env.starts_with("align") && cell_index > 0 {
                         // amsmath's template starts the right-hand column
                         // with an empty Ord, so an operator/relation/bin
                         // there receives its ordinary leading math space.
+                        // (TeX's eqnarray starts the cell with a fresh math
+                        // list, where leading spacing is suppressed.)
                         let mu = crate::mathlayout::leading_mu(expr);
                         if mu != 0 {
                             let quad = self.fonts.mathsy_param(self.cfg.base_size, 6);
@@ -2779,7 +2896,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             });
         }
         if rows.is_empty() {
-            return (HB::new(), 0.0, 0.0);
+            return DisplayLayout {
+                rows: Vec::new(),
+                start: 0.0,
+            };
         }
         let gap = if aligned {
             // amsmath's align puts the relation and the right-hand side in
@@ -2855,78 +2975,63 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 );
             }
         }
-        let mut hb = HB::new();
-        let mut baseline = 0.0;
-        let mut first = true;
-        let mut prev_depth: f64 = 0.0;
-        let mut height: f64 = 0.0;
-        let mut depth: f64 = 0.0;
         let row_count = rows.len();
-        for (row_index, row) in rows.into_iter().enumerate() {
+        let mut row_hbs: Vec<HB> = Vec::with_capacity(row_count);
+        for row in rows.into_iter() {
             let row_height = row.cells.iter().map(|c| c.height).fold(0.0, f64::max);
             let row_depth = row.cells.iter().map(|c| c.depth).fold(0.0, f64::max);
-            if first {
-                height = row_height;
-            } else {
-                baseline +=
-                    (prev_depth + row_height + self.cfg.lineskip).max(self.cfg.baselineskip) + 3.0;
-            }
-            first = false;
+            let mut hb = HB::new();
             if eqnarray {
                 let mut x = start;
                 for (i, cell) in row.cells.iter().enumerate() {
                     let mut c = cell.clone();
                     let cell_w = eq_widths.get(i).copied().unwrap_or(cell.width);
                     let dx = if i == 0 { cell_w - cell.width } else { 0.0 };
-                    c.shift(x + dx, -baseline);
+                    c.shift(x + dx, 0.0);
                     hb.items.extend(c.items);
                     x += cell_w + eq_gap;
                 }
             } else if aligned && row.cells.len() >= 2 {
                 let mut left = row.cells[0].clone();
-                left.shift(start + left_w - left.width, -baseline);
+                left.shift(start + left_w - left.width, 0.0);
                 hb.items.extend(left.items);
                 let mut right = row.cells[1].clone();
-                right.shift(start + left_w + gap, -baseline);
+                right.shift(start + left_w + gap, 0.0);
                 hb.items.extend(right.items);
                 for (i, cell) in row.cells.iter().skip(2).enumerate() {
                     let mut c = cell.clone();
-                    c.shift(
-                        start + left_w + gap + right_w + gap * (i + 1) as f64,
-                        -baseline,
-                    );
+                    c.shift(start + left_w + gap + right_w + gap * (i + 1) as f64, 0.0);
                     hb.items.extend(c.items);
                 }
             } else {
                 let mut x = start;
                 for cell in &row.cells {
                     let mut c = cell.clone();
-                    c.shift(x, -baseline);
+                    c.shift(x, 0.0);
                     hb.items.extend(c.items);
                     x += cell.width + gap;
                 }
             }
-            depth = depth.max(baseline + row_depth);
             if let Some(mut n) = row.number {
                 if let Some(number) = &row.number_text {
-                    // hyperref's equation anchor sits at the left edge of
-                    // the display body, at the top of the row's box.
                     hb.items.push(Item::Anchor {
                         x: start,
-                        y: row_height - baseline,
+                        y: row_height,
                         key: format!("__equation_{number}"),
                     });
                 }
-                n.shift(width - n.width, -baseline);
+                n.shift(width - n.width, 0.0);
                 hb.items.extend(n.items);
             }
-            let _ = row_index;
-            prev_depth = row_depth;
+            hb.width = width;
+            hb.height = row_height;
+            hb.depth = row_depth;
+            row_hbs.push(hb);
         }
-        hb.width = width;
-        hb.height = height;
-        hb.depth = depth;
-        (hb, start, total)
+        DisplayLayout {
+            rows: row_hbs,
+            start,
+        }
     }
 
     fn layout_list(
@@ -6213,6 +6318,7 @@ fn block_name(b: &Block) -> &'static str {
         Block::PageNumbering { .. } => "page numbering",
         Block::Picture { .. } => "picture",
         Block::Subfigure { .. } => "subfigure",
+        Block::MiniPage { .. } => "minipage",
         Block::Row { .. } => "row",
     }
 }

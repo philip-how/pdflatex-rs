@@ -474,6 +474,13 @@ pub enum Block {
         blocks: Vec<Block>,
         line: u32,
     },
+    /// A `minipage` whose only content is a display.  LaTeX typesets the
+    /// minipage as a vertically centered box, so the display is one
+    /// unbreakable paragraph line rather than a top-level display.
+    MiniPage {
+        blocks: Vec<Block>,
+        line: u32,
+    },
     Row {
         blocks: Vec<Block>,
         line: u32,
@@ -727,6 +734,8 @@ pub enum MathNode {
         kind: MatrixKind,
         rows: Vec<Vec<MathNode>>,
         cols: Vec<ColumnAlign>,
+        /// Extra vertical skip after each row (`\\[len]`), one per row.
+        row_skips: Vec<Length>,
     },
     Style {
         style: MathStyle,
@@ -861,6 +870,7 @@ fn assign_ids_inner(blocks: &mut [Block], seen: &mut HashMap<u64, u32>) {
             }
             Block::Quote(b) | Block::Abstract(b) => assign_ids_inner(b, seen),
             Block::Aligned { blocks, .. } => assign_ids_inner(blocks, seen),
+            Block::MiniPage { blocks, .. } => assign_ids_inner(blocks, seen),
             Block::Table(t) => {
                 t.id = id_for(&(&t.columns, &t.rows), seen);
                 for row in &mut t.rows {
@@ -905,6 +915,7 @@ pub fn walk_inlines_mut(doc: &mut Document, f: &mut impl FnMut(&mut Vec<Inline>)
                 }
                 Block::Quote(v) | Block::Abstract(v) => block_list(v, f),
                 Block::Aligned { blocks, .. } => block_list(blocks, f),
+                Block::MiniPage { blocks, .. } => block_list(blocks, f),
                 Block::Table(t) => {
                     f(&mut t.caption);
                     for row in &mut t.rows {

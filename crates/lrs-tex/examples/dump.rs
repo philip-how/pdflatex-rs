@@ -118,6 +118,10 @@ fn main() {
                     println!("{pad}Subfigure");
                     dump(blocks, indent + 2);
                 }
+                Block::MiniPage { blocks, .. } => {
+                    println!("{pad}MiniPage");
+                    dump(blocks, indent + 2);
+                }
                 Block::Row { blocks, .. } => {
                     println!("{pad}Row");
                     dump(blocks, indent + 2);

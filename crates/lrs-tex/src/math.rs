@@ -230,6 +230,8 @@ struct MathParser<'a> {
     pos: usize,
     #[allow(dead_code)]
     display: bool,
+    /// Extra skip captured from the most recent `\\[len]`.
+    pending_row_skip: Option<Length>,
     diags: &'a mut Diagnostics,
 }
 
@@ -239,6 +241,7 @@ impl<'a> MathParser<'a> {
             tokens,
             pos: 0,
             display,
+            pending_row_skip: None,
             diags,
         }
     }
@@ -288,7 +291,10 @@ impl<'a> MathParser<'a> {
                         self.skip_spaces();
                     }
                     if self.peek().is_some_and(|t| t.is_char('[')) {
-                        self.skip_bracket();
+                        if let Some(group) = self.take_bracket() {
+                            self.pending_row_skip =
+                                Some(parse_length_tokens(&group, false));
+                        }
                     }
                     return (nodes, StopReason::Row);
                 }
@@ -397,6 +403,24 @@ impl<'a> MathParser<'a> {
             atom = self.parse_scripts(atom);
             nodes.push(atom);
         }
+    }
+
+    fn take_bracket(&mut self) -> Option<Vec<Token>> {
+        let mut depth = 0i32;
+        let start = self.pos;
+        let mut end = None;
+        while let Some(t) = self.next() {
+            if t.is_char('[') {
+                depth += 1;
+            } else if t.is_char(']') {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(self.pos - 1);
+                    break;
+                }
+            }
+        }
+        end.map(|e| self.tokens[start + 1..e].to_vec())
     }
 
     fn skip_bracket(&mut self) {
@@ -829,6 +853,7 @@ impl<'a> MathParser<'a> {
                     kind: MatrixKind::Substack,
                     rows,
                     cols: vec![ColumnAlign::Center],
+                    row_skips: Vec::new(),
                 })
             }
             "pmod" => {
@@ -1089,6 +1114,7 @@ impl<'a> MathParser<'a> {
             let _ = self.read_group_tokens();
         }
         let mut rows: Vec<Vec<MathNode>> = Vec::new();
+        let mut row_skips: Vec<Length> = Vec::new();
         let mut row: Vec<MathNode> = Vec::new();
         loop {
             let (nodes, reason) = self.parse_list(Stop::Top);
@@ -1099,6 +1125,7 @@ impl<'a> MathParser<'a> {
                 StopReason::Row => {
                     row.push(MathNode::Row(nodes));
                     rows.push(std::mem::take(&mut row));
+                    row_skips.push(self.pending_row_skip.take().unwrap_or(Length::ZERO));
                 }
                 StopReason::EndEnv(end) => {
                     if end != name {
@@ -1111,6 +1138,7 @@ impl<'a> MathParser<'a> {
                     if !nodes.is_empty() || !row.is_empty() {
                         row.push(MathNode::Row(nodes));
                         rows.push(row);
+                        row_skips.push(Length::ZERO);
                     }
                     break;
                 }
@@ -1146,7 +1174,12 @@ impl<'a> MathParser<'a> {
                 })
                 .collect();
         }
-        Some(MathNode::Matrix { kind, rows, cols })
+        Some(MathNode::Matrix {
+            kind,
+            rows,
+            cols,
+            row_skips,
+        })
     }
 }
 
