@@ -399,7 +399,7 @@ impl<'a> MathLayouter<'a> {
                 self.symbol_atom(ch, sym.class, unicode)
             }
             MathNode::Text(text) => {
-                let hb = self.text_hb(text, self.size);
+                let hb = self.text_plain_hb(text, self.size);
                 Atom::new(hb, AtomClass::Ord)
             }
             MathNode::TextStyled {
@@ -2060,6 +2060,49 @@ impl<'a> MathLayouter<'a> {
         let mut hb = HB::new();
         for (run_font, run) in self.fonts.shape_runs(font, size, text) {
             let mut glyphs = Vec::new();
+            let mut x = 0.0;
+            for g in &run.glyphs {
+                glyphs.push(PositionedGlyph {
+                    gid: g.gid,
+                    x: x + g.x_offset,
+                    y: g.y_offset,
+                    advance: g.advance,
+                });
+                x += g.advance;
+            }
+            hb = hb.hcat(HB::from_items(
+                run.width,
+                run.height,
+                run.depth,
+                vec![Item::GlyphRun {
+                    font: run_font,
+                    size: run.size,
+                    x: 0.0,
+                    y: 0.0,
+                    glyphs,
+                    color: 0,
+                    link: None,
+                }],
+            ));
+        }
+        hb
+    }
+
+    /// amsmath's \text uses the surrounding text family (Times under the
+    /// psnfss times package), unlike math operator names which stay in the
+    /// math roman face.
+    fn text_plain_hb(&mut self, text: &str, size: Pt) -> HB {
+        let font = self.fonts.text_font_sized(
+            TextKey {
+                family: Family::Serif,
+                bold: false,
+                italic: false,
+            },
+            size,
+        );
+        let mut hb = HB::new();
+        for (run_font, run) in self.fonts.shape_runs(font, size, text) {
+            let mut glyphs = Vec::with_capacity(run.glyphs.len());
             let mut x = 0.0;
             for g in &run.glyphs {
                 glyphs.push(PositionedGlyph {

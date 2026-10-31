@@ -644,3 +644,12 @@ line breaks match the reference, and cut BERT text differences by ~150.
     these classes makes GAN's `1 Introduction` exact and recovers 123
     corpus points.  Other classes retain their calibrated values until
     their heading-number metrics are validated.
+20. amsmath's `\text{...}` uses the surrounding text family, while math
+    operator names (`\min`, `\max`) stay in the math roman face.  Loom used
+    the math roman face for both, which made GAN's `p_{\text{data}}`
+    subscripts CMR5 instead of Nimbus/Times and widened the minimax display
+    by 4.9pt (shifting the whole centered equation).  Splitting the text
+    and operator paths makes the display's x geometry exact.  NIPS14's
+    limit-display above/below extras are then calibrated to 3.53264 /
+    -1.22825pt; together these recover 1,103 GAN points (GAN 22,722 ->
+    21,619) while keeping all eight page counts.

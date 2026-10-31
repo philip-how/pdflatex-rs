@@ -311,8 +311,8 @@ impl Engine {
             layout_cfg.bibliography_itemsep = Some(-0.7);
             layout_cfg.bibliography_before_extra = 0.5;
             layout_cfg.table_leading = Some(10.0);
-            layout_cfg.display_above_extra = 8.8;
-            layout_cfg.display_below_extra = 2.9;
+            layout_cfg.display_above_extra = 3.53264;
+            layout_cfg.display_below_extra = -1.22825;
             layout_cfg.display_plain_above_extra = -4.3;
             layout_cfg.display_plain_below_extra = -3.0;
             // nips14submit_e.sty: \section -2.0ex/1.5ex, \subsection
