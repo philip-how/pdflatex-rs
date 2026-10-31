@@ -831,6 +831,12 @@ impl<'a> MathLayouter<'a> {
                 return self.run_atom(font, run, class);
             }
         }
+        if matches!(self.alphabet, Some(MathAlphabet::Normal)) && simple.is_alphabetic() {
+            let hb = self.text_hb(&simple.to_string(), self.size);
+            let mut atom = Atom::new(hb, class);
+            atom.char_like = true;
+            return atom;
+        }
         if let Some((font, run)) = self.fonts.math_char_run(simple, self.size) {
             if let Some(g) = run.glyphs.first() {
                 let hb = HB::from_items(

@@ -661,3 +661,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     127 font-style differences.  The tab stops themselves (`\=`/`\>`) are
     still not modelled, so the pseudocode lines remain at the left margin
     instead of the reference's 54.9pt/96.8pt tab stops.
+22. Math `\mathrm` (and legacy `{\rm ...}` groups) selected the math
+    italic face because `symbol_atom` tried `math_char_run` before honouring
+    the Normal alphabet.  Rendering Normal letters through the math text
+    face fixes Shor's `\mod`/`\bmod` operator names (CMR10 instead of
+    CMMI10) and other \mathrm text.  The TeX style declarations are also
+    kept unexpanded by the expander and applied at the start of math
+    groups.  This is metric-small but semantically exact; Shor 53,292 ->
+    53,287 and the remaining font-style mismatches drop by ~184.

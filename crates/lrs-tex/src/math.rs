@@ -194,6 +194,17 @@ pub fn take_group(tokens: &[Token], start: usize) -> (Vec<Token>, usize) {
     (out, i)
 }
 
+fn declaration_alphabet(name: &str) -> Option<MathAlphabet> {
+    Some(match name {
+        "rm" | "rmfamily" | "normalfont" | "mdseries" | "upshape" => MathAlphabet::Normal,
+        "bf" | "bfseries" => MathAlphabet::Bold,
+        "it" | "itshape" | "em" | "sl" | "slshape" => MathAlphabet::Italic,
+        "sf" | "sffamily" => MathAlphabet::Sans,
+        "tt" | "ttfamily" => MathAlphabet::Mono,
+        _ => return None,
+    })
+}
+
 pub fn parse_expr(tokens: &[Token], display: bool, diags: &mut Diagnostics) -> MathExpr {
     let mut p = MathParser::new(tokens, display, diags);
     p.parse_list(Stop::Top).0
@@ -520,8 +531,28 @@ impl<'a> MathParser<'a> {
         self.skip_spaces();
         if self.peek().is_some_and(|t| t.is_begin_group()) {
             self.pos += 1;
+            let mut alphabet = None;
+            loop {
+                self.skip_spaces();
+                let Some(Token { kind: TokenKind::Control(name), .. }) = self.peek() else {
+                    break;
+                };
+                let Some(a) = declaration_alphabet(name) else {
+                    break;
+                };
+                alphabet = Some(a);
+                self.pos += 1;
+            }
             let (nodes, _) = self.parse_list(Stop::Group);
-            MathNode::Row(nodes)
+            let row = MathNode::Row(nodes);
+            if let Some(alphabet) = alphabet {
+                MathNode::Styled {
+                    alphabet,
+                    body: Box::new(row),
+                }
+            } else {
+                row
+            }
         } else {
             self.parse_atom().unwrap_or_else(|| MathNode::Row(vec![]))
         }
@@ -533,8 +564,28 @@ impl<'a> MathParser<'a> {
             TokenKind::Verbatim(v) => Some(MathNode::Text(v.to_string())),
             TokenKind::Char(c, cat) => {
                 if cat == Cat::BeginGroup {
+                    let mut alphabet = None;
+                    loop {
+                        self.skip_spaces();
+                        let Some(Token { kind: TokenKind::Control(name), .. }) = self.peek() else {
+                            break;
+                        };
+                        let Some(a) = declaration_alphabet(name) else {
+                            break;
+                        };
+                        alphabet = Some(a);
+                        self.pos += 1;
+                    }
                     let (nodes, _) = self.parse_list(Stop::Group);
-                    return Some(MathNode::Row(nodes));
+                    let row = MathNode::Row(nodes);
+                    return Some(if let Some(alphabet) = alphabet {
+                        MathNode::Styled {
+                            alphabet,
+                            body: Box::new(row),
+                        }
+                    } else {
+                        row
+                    });
                 }
                 if cat == Cat::Superscript || cat == Cat::Subscript {
                     // Script without a base: attach to an empty ord.

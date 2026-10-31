@@ -238,6 +238,13 @@ impl Expander {
                     let name = name.clone();
                     // User macros take precedence over primitives, as in TeX.
                     if self.macros.contains_key(&name) {
+                        // Style declarations are switches, not ordinary
+                        // macros: keep the token so the paragraph/math
+                        // parser can apply it (\rm inside a math group,
+                        // for example).
+                        if crate::symbols::declaration_style(&name).is_some() {
+                            return Some(tok);
+                        }
                         self.expand_macro(&name);
                         continue;
                     }
