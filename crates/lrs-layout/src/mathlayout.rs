@@ -81,6 +81,10 @@ pub struct MathLayouter<'a> {
     display: bool,
     alphabet: Option<MathAlphabet>,
     width: Pt,
+    /// Nesting depth of packed subformulas; glues inside them are frozen.
+    depth: u32,
+    /// Spacing glues in the outermost math list, as `(x, stretch, shrink)`.
+    root_slots: Vec<(Pt, Pt, Pt)>,
 }
 
 pub fn layout_expr(fonts: &FontBook, expr: &[MathNode], env: MathEnv) -> HB {
@@ -94,8 +98,12 @@ pub fn layout_expr(fonts: &FontBook, expr: &[MathNode], env: MathEnv) -> HB {
         display: env.display,
         alphabet: None,
         width: 345.0,
+        depth: 0,
+        root_slots: Vec::new(),
     };
-    l.layout_row(expr).hb
+    let mut hb = l.layout_row(expr).hb;
+    hb.glue_slots = l.root_slots;
+    hb
 }
 
 pub fn layout_inline(fonts: &FontBook, expr: &[MathNode], size: Pt) -> HB {
@@ -213,7 +221,9 @@ impl<'a> MathLayouter<'a> {
         self.style = style;
         self.size = self.style_size(style);
         self.cramped = cramped;
+        self.depth += 1;
         let atom = self.layout_atom(node);
+        self.depth -= 1;
         self.style = old_style;
         self.size = old_size;
         self.cramped = old_cramped;
@@ -314,6 +324,22 @@ impl<'a> MathLayouter<'a> {
                     let quad = self.fonts.mathsy_param(self.size, 6);
                     let quad_sp = (quad * 65536.0).round() as i64;
                     let mu_sp = quad_sp / 18;
+                    if self.depth == 0 {
+                        // \medmuskip = 4mu plus 2mu minus 4mu;
+                        // \thickmuskip = 5mu plus 5mu.
+                        let (stretch_mu, shrink_mu) = match digit {
+                            3 => (2, 4),
+                            4 => (5, 0),
+                            _ => (0, 0),
+                        };
+                        if stretch_mu != 0 || shrink_mu != 0 {
+                            self.root_slots.push((
+                                result.width,
+                                (mu_sp * stretch_mu) as f64 / 65536.0,
+                                (mu_sp * shrink_mu) as f64 / 65536.0,
+                            ));
+                        }
+                    }
                     result.width += (mu_sp * mu as i64) as f64 / 65536.0;
                 }
             }
@@ -385,7 +411,12 @@ impl<'a> MathLayouter<'a> {
                 let hb = self.text_styled_hb(text, *family, *bold, *smallcaps, self.size);
                 Atom::new(hb, AtomClass::Ord)
             }
-            MathNode::Row(nodes) => self.layout_row(nodes),
+            MathNode::Row(nodes) => {
+                self.depth += 1;
+                let atom = self.layout_row(nodes);
+                self.depth -= 1;
+                atom
+            }
             MathNode::Class { class, body } => {
                 let mut atom = self.layout_atom(body);
                 atom.class = *class;
@@ -1230,14 +1261,26 @@ impl<'a> MathLayouter<'a> {
         let cur_size = self.size;
         let mut hb = base.hb;
         let width = hb.width;
+        // TeX's operator vbox is as wide as the widest of the operator and
+        // its limits; the narrower parts are centred with \hfil glue.
+        let sup_box = sup.map(|n| {
+            let style = self.sup_style();
+            let a = self.layout_in(n, style);
+            self.clean_box(a)
+        });
+        let sub_box = sub.map(|n| {
+            let style = self.sub_style();
+            let a = self.layout_in(n, style);
+            self.clean_box(a)
+        });
+        let out_width = width
+            .max(sup_box.as_ref().map(|b| b.width).unwrap_or(0.0))
+            .max(sub_box.as_ref().map(|b| b.width).unwrap_or(0.0));
         let mut out = HB::new();
         out.height = hb.height;
         out.depth = hb.depth;
-        out.width = width;
-        if let Some(sup) = sup {
-            let style = self.sup_style();
-            let mut s = self.layout_in(sup, style);
-            let mut cb = self.clean_box(s);
+        out.width = out_width;
+        if let Some(mut cb) = sup_box {
             let big5 = self.mathex_at(cur_size, 13);
             let big3 = self.mathex_at(cur_size, 11);
             let big1 = self.mathex_at(cur_size, 9);
@@ -1248,7 +1291,7 @@ impl<'a> MathLayouter<'a> {
                 shift_up = big1;
             }
             let y = out.height + shift_up + cb.depth;
-            cb.shift((width - cb.width) / 2.0, y);
+            cb.shift((out_width - cb.width) / 2.0, y);
             out.height = out.height.max(y + cb.height);
             out.height += big5;
             out.items.extend(cb.items);
@@ -1256,11 +1299,9 @@ impl<'a> MathLayouter<'a> {
         // pdfTeX emits a display operator's vlist top-down: upper limit,
         // operator, lower limit.  Keeping that order also makes text
         // extraction read the limits before the operator glyph.
+        hb.shift((out_width - width) / 2.0, 0.0);
         out.items.append(&mut hb.items);
-        if let Some(sub) = sub {
-            let style = self.sub_style();
-            let mut s = self.layout_in(sub, style);
-            let mut cb = self.clean_box(s);
+        if let Some(mut cb) = sub_box {
             let big5 = self.mathex_at(cur_size, 13);
             let big4 = self.mathex_at(cur_size, 12);
             let big2 = self.mathex_at(cur_size, 10);
@@ -1269,7 +1310,7 @@ impl<'a> MathLayouter<'a> {
                 shift_down = big2;
             }
             let y = -(out.depth + shift_down + cb.height);
-            cb.shift((width - cb.width) / 2.0, y);
+            cb.shift((out_width - cb.width) / 2.0, y);
             out.depth = out.depth.max(-y + cb.depth);
             out.depth += big5;
             out.items.extend(cb.items);

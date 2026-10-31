@@ -210,6 +210,11 @@ pub struct HB {
     pub height: Pt,
     pub depth: Pt,
     pub items: Vec<Item>,
+    /// Top-level math spacing glues inside this box, as
+    /// `(x, stretch, shrink)`.  TeX leaves these glues at their natural
+    /// width inside nested hboxes, but glues in the outermost math list
+    /// participate in the paragraph line's justification.
+    pub glue_slots: Vec<(Pt, Pt, Pt)>,
 }
 
 impl HB {
@@ -223,6 +228,7 @@ impl HB {
             height,
             depth,
             items,
+            glue_slots: Vec::new(),
         }
     }
 
@@ -235,6 +241,9 @@ impl HB {
     }
 
     pub fn shift(&mut self, dx: Pt, dy: Pt) {
+        for slot in &mut self.glue_slots {
+            slot.0 += dx;
+        }
         for item in &mut self.items {
             match item {
                 Item::GlyphRun { x, y, .. } => {
@@ -283,6 +292,7 @@ impl HB {
         self.height = self.height.max(other.height);
         self.depth = self.depth.max(other.depth);
         self.items.extend(other.items);
+        self.glue_slots.extend(other.glue_slots);
         self
     }
 
@@ -292,6 +302,7 @@ impl HB {
         self.height = self.height.max(other.height);
         self.depth = self.depth.max(other.depth);
         self.items.extend(other.items);
+        self.glue_slots.extend(other.glue_slots);
     }
 
     pub fn set_link(&mut self, link: &Arc<str>) {

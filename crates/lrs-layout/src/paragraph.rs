@@ -2249,6 +2249,60 @@ impl<'a> ParagraphLayouter<'a> {
         }
     }
 
+/// Apply a justified line's glue set to the top-level math spacing inside
+/// a box.  TeX's spacing glues are ordinary glue nodes in the paragraph
+/// line, so they stretch and shrink along with the interword spaces.
+fn glue_set_math(hb: &mut HB, ratio: f64) {
+    if hb.glue_slots.is_empty() {
+        return;
+    }
+    let mut cum = 0.0;
+    let mut deltas: Vec<(f64, f64)> = Vec::with_capacity(hb.glue_slots.len());
+    for (x0, st, sh) in &hb.glue_slots {
+        let amount = if ratio >= 0.0 { *st } else { *sh };
+        cum += (ratio * (amount * 65536.0).round()).round() / 65536.0;
+        deltas.push((*x0, cum));
+    }
+    let total = cum;
+    for item in &mut hb.items {
+        let x = match item {
+            Item::GlyphRun { x, .. }
+            | Item::Rule { x, .. }
+            | Item::Image { x, .. }
+            | Item::Circle { x, .. }
+            | Item::Rotated { x, .. }
+            | Item::Anchor { x, .. } => *x,
+            Item::Line { x1, .. } | Item::LinkBox { x1, .. } => *x1,
+            Item::TextBreak { .. } => continue,
+        };
+        let mut shift = 0.0;
+        for (x0, d) in &deltas {
+            if x >= *x0 - 1e-9 {
+                shift = *d;
+            } else {
+                break;
+            }
+        }
+        if shift == 0.0 {
+            continue;
+        }
+        match item {
+            Item::GlyphRun { x, .. }
+            | Item::Rule { x, .. }
+            | Item::Image { x, .. }
+            | Item::Circle { x, .. }
+            | Item::Rotated { x, .. }
+            | Item::Anchor { x, .. } => *x += shift,
+            Item::Line { x1, x2, .. } | Item::LinkBox { x1, x2, .. } => {
+                *x1 += shift;
+                *x2 += shift;
+            }
+            Item::TextBreak { .. } => {}
+        }
+    }
+    hb.width += total;
+}
+
     fn build_line(
         &self,
         nodes: &[Node],
@@ -2314,7 +2368,13 @@ impl<'a> ParagraphLayouter<'a> {
         let mut hyphenated = false;
         for node in &effective {
             match node {
-                Node::Box(b) => natural += sp(b.hb.width),
+                Node::Box(b) => {
+                    natural += sp(b.hb.width);
+                    for (_, st, sh) in &b.hb.glue_slots {
+                        stretch += sp(*st);
+                        shrink += sp(*sh);
+                    }
+                }
                 Node::Glue {
                     width,
                     stretch: s,
@@ -2434,13 +2494,16 @@ impl<'a> ParagraphLayouter<'a> {
             match node {
                 Node::Box(b) => {
                     let mut copy = b.hb.clone();
+                    if apply_glue && !copy.glue_slots.is_empty() {
+                        Self::glue_set_math(&mut copy, ratio);
+                    }
                     copy.shift(x, 0.0);
                     hb.items.extend(copy.items);
-                    hb.width = hb.width.max(x + b.hb.width);
-                    hb.height = hb.height.max(b.hb.height);
-                    hb.depth = hb.depth.max(b.hb.depth);
+                    hb.width = hb.width.max(x + copy.width);
+                    hb.height = hb.height.max(copy.height);
+                    hb.depth = hb.depth.max(copy.depth);
                     footnotes.extend(b.footnotes.iter().copied());
-                    x_sp += (b.hb.width * 65536.0).round() as i64;
+                    x_sp += (copy.width * 65536.0).round() as i64;
                     x = x_sp as f64 / 65536.0;
                 }
                 Node::Glue {
