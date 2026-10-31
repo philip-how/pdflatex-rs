@@ -754,3 +754,13 @@ line breaks match the reference, and cut BERT text differences by ~150.
     The parser now unescapes \#/\%/\&/\_/\{/\}/\$ for both the printed
     text and the link target.  ResNet text 995 -> 994; all page counts
     unchanged.
+35. elsarticle.cls does `\RequirePackage[T1]{fontenc}`, but the font mode
+    detector only looked at the document source, so Higgs was laid out
+    with OT1 LM metrics and decomposed accents (`¨u`, `´a`) while the
+    reference uses the T1 composites (`ü`, `á`).  Treating the
+    elsarticle class as T1 composes the accents and uses the ec-lmr
+    metrics.  Combined with a 0.022pt correction to the preprintcover
+    body top (which puts the author-list first baseline exactly at
+    116.315002), Higgs drops 137,598 -> 135,180: text 2,503 -> 2,327,
+    style 7,897 -> 7,545, position 127,198 -> 125,308.  Only Higgs uses
+    elsarticle; all eight page counts and smoke remain exact.

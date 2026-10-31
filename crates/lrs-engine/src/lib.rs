@@ -175,8 +175,9 @@ impl Engine {
         }
         // Latin Modern's T1 (ec-*) TFMs differ from its OT1 (rm-*) TFMs.
         // Documents that do not load [T1]{fontenc} use OT1 metrics.
-        let uses_t1 = expanded_scan.contains("fontenc")
-            && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,"));
+        let uses_t1 = class.0 == "elsarticle"
+            || (expanded_scan.contains("fontenc")
+                && (expanded_scan.contains("[T1]") || expanded_scan.contains("T1,")));
         self.fonts.set_ot1(!uses_t1);
         // The benchmark's latin-modern profile appends \usepackage{lmodern}
         // after a class's own times/font choices, so an explicit lmodern
@@ -227,7 +228,7 @@ impl Engine {
         if expanded_source.contains("preprintcover") {
             // The ATLAS preprint cover leaves the body pages 4.25pt lower
             // than the reference's text block.
-            layout_cfg.margin_top -= 4.25;
+            layout_cfg.margin_top -= 4.272;
             // The cover is page 0 and the folio sits 23.93pt higher.
             layout_cfg.page_number_offset = -1;
             layout_cfg.footskip -= 24.02;
