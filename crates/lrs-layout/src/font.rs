@@ -1299,13 +1299,13 @@ impl FontBook {
         }
         // Times / Nimbus Roman.
         add_alt!(times_serif, (false, false), Family::Serif, false, false, 10,
-            "Times Roman", SERIF_REGULAR, "ptmr8t", "utmr8a.pfb", "utmr8a.afm", MetricsFamily::Regular);
+            "Times Roman", SERIF_REGULAR, "ptmr7t", "utmr8a.pfb", "utmr8a.afm", MetricsFamily::Regular);
         add_alt!(times_serif, (true, false), Family::Serif, true, false, 10,
-            "Times Bold", SERIF_BOLD, "ptmb8t", "utmb8a.pfb", "utmb8a.afm", MetricsFamily::Bold);
+            "Times Bold", SERIF_BOLD, "ptmb7t", "utmb8a.pfb", "utmb8a.afm", MetricsFamily::Bold);
         add_alt!(times_serif, (false, true), Family::Serif, false, true, 10,
-            "Times Italic", SERIF_REGULAR, "ptmri8t", "utmri8a.pfb", "utmri8a.afm", MetricsFamily::Italic);
+            "Times Italic", SERIF_REGULAR, "ptmri7t", "utmri8a.pfb", "utmri8a.afm", MetricsFamily::Italic);
         add_alt!(times_serif, (true, true), Family::Serif, true, true, 10,
-            "Times Bold Italic", SERIF_BOLD, "ptmbi8t", "utmbi8a.pfb", "utmbi8a.afm", MetricsFamily::BoldItalic);
+            "Times Bold Italic", SERIF_BOLD, "ptmbi7t", "utmbi8a.pfb", "utmbi8a.afm", MetricsFamily::BoldItalic);
         // Nimbus Sans.
         add_alt!(times_sans, (false, false), Family::Sans, false, false, 10,
             "Nimbus Sans", SANS_REGULAR, "phvr8t", "uhvr8a.pfb", "uhvr8a.afm", MetricsFamily::Sans);
@@ -1519,6 +1519,13 @@ impl FontBook {
             "ptmb8t",
             "ptmri8t",
             "ptmbi8t",
+            "ptmr7t",
+            "ptmb7t",
+            "ptmri7t",
+            "ptmbi7t",
+            "ptmro7t",
+            "ptmrc7t",
+            "pcrr7t",
             "phvr8t",
             "phvb8t",
             "phvro8t",

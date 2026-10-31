@@ -204,6 +204,7 @@ impl Engine {
             || expanded_source.contains("\\flushbottom")
             || (layout_cfg.column_count() > 1 && !expanded_source.contains("\\raggedbottom"));
         if expanded_source.contains("naaclhlt2019") {
+            layout_cfg.heading_interline = true;
             // naacl's two-column pages put the footnote area at the very
             // bottom of the text block, just above the folio.
             layout_cfg.footnote_bottom = -4.2;
@@ -246,12 +247,15 @@ impl Engine {
             layout_cfg.abstract_body_gap_extra = -0.06145;
         }
 
-        if expanded_source.contains("nips_2017")
-            && let Some(v) = layout_cfg.title_tail.as_mut()
-        {
-            // nips_2017's abstract heading sits 10pt higher than the generic
-            // article title tail.
-            *v -= 10.0;
+        if expanded_source.contains("nips_2017") {
+            if let Some(v) = layout_cfg.title_tail.as_mut() {
+                // nips_2017's abstract heading sits 10pt higher than the
+                // generic article title tail.
+                *v -= 10.0;
+            }
+            // Its section skips are not modelled yet, so keep the calibrated
+            // article heading interline rather than the size-derived one.
+            layout_cfg.heading_interline = false;
         }
         if layout_cfg.author_tabular {
             // NIPS14's title block has two ruled bars: the title sits below
@@ -268,6 +272,7 @@ impl Engine {
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
+            layout_cfg.par_skip_stretch = 0.0;
             layout_cfg.abstract_top_extra = 0.117;
             layout_cfg.footnote_bottom = -4.08;
             // NIPS14's \footnotesize is 9pt/11pt with a 6pt raised mark.
@@ -288,8 +293,22 @@ impl Engine {
             layout_cfg.display_below_extra = 2.9;
             layout_cfg.display_plain_above_extra = -4.3;
             layout_cfg.display_plain_below_extra = -3.0;
-            layout_cfg.heading_after_extra = -2.925;
-            layout_cfg.heading_before_extra = -1.63;
+            // nips14submit_e.sty: \section -2.0ex/1.5ex, \subsection
+            // -1.8ex/0.8ex, \subsubsection -1.5ex/0.5ex (ex = 4.5pt).
+            layout_cfg.heading_before[2] = Some(9.0);
+            layout_cfg.heading_after[2] = Some(6.75);
+            layout_cfg.heading_before_stretch[2] = Some(2.25);
+            layout_cfg.heading_after_stretch[2] = Some(1.35);
+            layout_cfg.heading_before_shrink[2] = Some(0.9);
+            layout_cfg.heading_after_shrink[2] = Some(0.9);
+            layout_cfg.heading_before[3] = Some(8.1);
+            layout_cfg.heading_after[3] = Some(3.6);
+            layout_cfg.heading_before[4] = Some(6.75);
+            layout_cfg.heading_after[4] = Some(2.25);
+            layout_cfg.heading_before_extra = 0.0;
+            layout_cfg.heading_after_extra = 0.0;
+            layout_cfg.heading_leading = Some(14.0);
+            layout_cfg.heading_interline = true;
         }
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
         // paper top.  Recover \topmargin from the text block position.
@@ -378,6 +397,7 @@ impl Engine {
             layout_cfg.footnote_label_width = Some(3.6671);
             layout_cfg.vspace_cache_extra = 5.0559;
             layout_cfg.legacy209 = true;
+            layout_cfg.heading_interline = true;
             // 2.09's plain displays resume after \belowdisplayskip plus
             // TeX's \lineskip (1pt), not just the generic skip.
             layout_cfg.display_plain_below_extra = 1.0;
@@ -1505,6 +1525,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         footnote_first_gap_extra: 0.0,
         vspace_cache_extra: 0.0,
         heading_size: [None; 7],
+        heading_leading: None,
+        heading_interline: false,
         heading_bold: [true; 7],
         heading_ragged: [false; 7],
         caption_size: if elsarticle {

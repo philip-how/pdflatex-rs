@@ -156,6 +156,13 @@ pub struct LayoutConfig {
     pub footnote_leading: Pt,
     /// Per-level heading size overrides from class/style \@startsection.
     pub heading_size: [Option<Pt>; 7],
+    /// Baselineskip of the heading's font size declaration (e.g. NIPS's
+    /// \large is 12pt/14pt rather than size10.clo's 14.5pt).
+    pub heading_leading: Option<Pt>,
+    /// Model TeX's pre-heading interline glue from the heading's size.
+    /// Classes whose section skips are not yet parsed keep the calibrated
+    /// article formula instead.
+    pub heading_interline: bool,
     pub heading_bold: [bool; 7],
     pub heading_ragged: [bool; 7],
     /// Caption font size, when the class/style overrides \@makecaption.
@@ -317,6 +324,8 @@ impl Default for LayoutConfig {
             vspace_cache_extra: 0.0,
             footnote_leading: 9.5,
             heading_size: [None; 7],
+            heading_leading: None,
+            heading_interline: false,
             heading_bold: [true; 7],
             heading_ragged: [false; 7],
             caption_size: None,
@@ -860,17 +869,37 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             | Some(Block::VSpace(_))
                             | Some(Block::DisplayMath(_))
                     ) {
-                        let baseline_glue =
+                        let mut baseline_glue =
                             (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0);
+                        let before_heading =
+                            matches!(blocks.get(block_index + 1), Some(Block::Heading(_)));
+                        if before_heading {
+                            baseline_glue += self.cfg.par_skip;
+                        }
                         out.push(VNode::Glue {
                             height: baseline_glue,
-                            stretch: if self.cfg.style_skips { 0.0 } else { 1.0 },
+                            stretch: if before_heading || self.cfg.style_skips {
+                                0.0
+                            } else {
+                                1.0
+                            },
                             shrink: 0.0,
                         });
-                        prev_para_depth = None;
+                        if !before_heading {
+                            prev_para_depth = None;
+                        }
                     }
                 }
                 Block::Heading(h) => {
+                    let heading_prev_depth = prev_para_depth;
+                    let heading_tail_glue = if block_index > 0
+                        && matches!(blocks[block_index - 1], Block::Paragraph(_))
+                        && matches!(out.last(), Some(VNode::Glue { .. }))
+                    {
+                        Some(out.len() - 1)
+                    } else {
+                        None
+                    };
                     prev_para_depth = None;
                     prev_line_width = None;
                     // LaTeX's sectioning commands use \addvspace: the
@@ -966,6 +995,24 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     };
                     cfg.indent = 0.0;
                     let layout = Rc::new(self.par.layout(&inlines, &cfg));
+                    // TeX computes the interline glue before a heading with
+                    // the heading's own \baselineskip (the size declaration
+                    // changes \baselineskip before the heading box is added).
+                    if self.cfg.heading_interline
+                        && let (Some(idx), Some(depth), Some(first)) = (
+                            heading_tail_glue,
+                            heading_prev_depth,
+                            layout.lines.first(),
+                        )
+                    {
+                        let leading = self.cfg.heading_leading.unwrap_or_else(|| {
+                            crate::paragraph::latex_leading(size, self.cfg.base_size)
+                        });
+                        let residual = (leading - depth - first.height).max(0.0);
+                        if let Some(VNode::Glue { height, .. }) = out.get_mut(idx) {
+                            *height = self.cfg.par_skip + residual;
+                        }
+                    }
                     let anchor = format!("__heading_{}", self.heading_index);
                     let mut anchor_box = VBox::plain(
                         0.0,
@@ -4578,17 +4625,6 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                                 > self.cfg.text_height - span_height + 0.01
                                 && i > pos
                             {
-                                if std::env::var("LRS_DEBUG_BREAK").is_ok() {
-                                    eprintln!(
-                                        "BREAK page {} height {:.3} bh {:.3} bd {:.3} footer {:.3} limit {:.3}",
-                                        page_no,
-                                        height,
-                                        b.height,
-                                        b.depth,
-                                        footer_height(footnote_height),
-                                        self.cfg.text_height - span_height
-                                    );
-                                }
                                 break;
                             }
                             height += b.height + b.depth;
@@ -5311,12 +5347,31 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                 + 8.7 * (floats.len() as f64 - 1.0).max(0.0);
             let mut content = 0.0;
             let mut stretch = 0.0;
+            let mut first_box = true;
+            let mut top_adjust = 0.0;
+            let mut last_depth = 0.0;
             for (idx, node) in nodes.iter().enumerate() {
                 if skip.contains(&idx) {
                     continue;
                 }
                 match node {
-                    VNode::Box(b) => content += b.height + b.depth,
+                    VNode::Box(b) | VNode::HereFloat(FloatBox { vbox: b, .. }) => {
+                        let anchor_only = match &b.items {
+                            BoxItems::Owned(items) => {
+                                !items.is_empty()
+                                    && items.iter().all(|i| matches!(i, Item::Anchor { .. }))
+                            }
+                            BoxItems::ParagraphLine(_, _) => false,
+                        };
+                        if first_box && !anchor_only && b.height < self.cfg.top_skip {
+                            top_adjust = self.cfg.top_skip - b.height;
+                        }
+                        if !anchor_only {
+                            first_box = false;
+                        }
+                        content += b.height + b.depth;
+                        last_depth = b.depth;
+                    }
                     VNode::Glue {
                         height,
                         stretch: s,
@@ -5325,12 +5380,12 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                         content += *height;
                         stretch += *s;
                     }
-                    // A placed here-float occupies its box height and depth
-                    // in the column; deferred ones are in `skip`.
-                    VNode::HereFloat(f) => content += f.vbox.height + f.vbox.depth,
                     _ => {}
                 }
             }
+            // TeX's \topskip and the output routine's \vskip-\prevdepth
+            // both participate in the page-fill equation.
+            content = (content + top_adjust - last_depth).max(0.0);
             if avail > content + float_h && stretch > 0.0 {
                 fill_ratio = (avail - content - float_h) / stretch;
             }

@@ -179,20 +179,25 @@ impl<'a> ParagraphLayouter<'a> {
         // paragraphs.  Box-heavy lines (colour boxes, links, rotated text)
         // are laid out by the tolerance pass, where the box metrics have
         // already been proven against the reference documents.
-        let plain = inlines.iter().all(|i| {
-            matches!(
-                i,
+        let plain = inlines.iter().all(inline_uses_plain_break);
+        fn inline_uses_plain_break(i: &Inline) -> bool {
+            match i {
                 Inline::Text { .. }
-                    | Inline::Math(_)
-                    | Inline::Anchor(_)
-                    | Inline::Footnote(_)
-                    | Inline::FootnoteMarkless(_)
-                    | Inline::Ref { .. }
-                    | Inline::Space(_)
-                    | Inline::Nbsp
-                    | Inline::ItalicCorrection
-            )
-        });
+                | Inline::Math(_)
+                | Inline::Anchor(_)
+                | Inline::Footnote(_)
+                | Inline::FootnoteMarkless(_)
+                | Inline::Ref { .. }
+                | Inline::Space(_)
+                | Inline::Nbsp
+                | Inline::ItalicCorrection => true,
+                // A citation/reference box is still ordinary text to TeX's
+                // paragraph breaker; keeping it out of the pretolerance pass
+                // changes the chosen line breaks.
+                Inline::HBox(children) => children.iter().all(inline_uses_plain_break),
+                _ => false,
+            }
+        }
         let nodes = self.build_nodes(inlines, cfg);
         let mut lines = self.break_lines(&nodes, cfg, plain);
         self.stack_lines(&mut lines, cfg);

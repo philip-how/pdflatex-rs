@@ -715,6 +715,28 @@ fn type1_tfm_vertical(
     Some((height(b'h').round(), descent.round(), height(b'H').round()))
 }
 
+/// The URW Nimbus fonts are shared between pdfTeX's 8t/7t design sizes and
+/// their descriptor is keyed only by font file.  pdfTeX therefore writes the
+/// metrics of the first face it opens; these are the values observed in its
+/// PDFs (and differ from the raw AFM/TFM fields).
+fn pdftex_known_type1_vertical(name: &str) -> Option<(f64, f64, f64, f64, f64)> {
+    Some(match name {
+        "NimbusRomNo9L-Regu" => (678.0, -216.0, 651.0, 85.0, 450.0),
+        "NimbusRomNo9L-ReguItal" => (669.0, -193.0, 669.0, 78.0, 441.0),
+        "NimbusRomNo9L-Medi" => (690.0, -209.0, 690.0, 140.0, 461.0),
+        "NimbusRomNo9L-MediItal" => (688.0, -209.0, 688.0, 120.0, 462.0),
+        "NimbusSanL-Regu" => (712.0, -213.0, 712.0, 85.0, 523.0),
+        "NimbusSanL-ReguItal" => (712.0, -213.0, 712.0, 88.0, 523.0),
+        "NimbusSanL-Bold" => (722.0, -217.0, 722.0, 141.0, 532.0),
+        "NimbusSanL-BoldItal" => (722.0, -217.0, 722.0, 145.0, 532.0),
+        "NimbusMonL-Regu" => (625.0, -147.0, 557.0, 41.0, 426.0),
+        "NimbusMonL-ReguObli" => (625.0, -147.0, 557.0, 43.0, 426.0),
+        "NimbusMonL-Bold" => (624.0, -126.0, 552.0, 101.0, 439.0),
+        "NimbusMonL-BoldObli" => (624.0, -126.0, 552.0, 103.0, 439.0),
+        _ => return None,
+    })
+}
+
 fn type1_encoding_name(fonts: &FontBook, data: &FontData, code: u8) -> Option<String> {
     if !data.glyph_names.is_empty() {
         return data.glyph_names.get(code as usize).cloned().flatten();
@@ -850,18 +872,24 @@ fn write_type1_font(
             80.0,
         ),
     };
-    let (ascent, descent, cap_height) = type1_tfm_vertical(fonts, font_id, data, size).unwrap_or((
-        face_ascent,
-        face_descent,
-        face_cap,
-    ));
+    let known = pdftex_known_type1_vertical(&info.afm.font_name);
+    let (ascent, descent, cap_height, stem_v, x_height) = if let Some(v) = known {
+        (v.0, v.1, v.2, v.3, Some(v.4))
+    } else {
+        let (a, d, c) = type1_tfm_vertical(fonts, font_id, data, size)
+            .unwrap_or((face_ascent, face_descent, face_cap));
+        (a, d, c, stem_v, None)
+    };
     let tagged_name = format!(
         "{}+{}",
         subset_tag_name(&info.afm.font_name),
         info.afm.font_name
     );
+    let x_height_entry = x_height
+        .map(|v| format!(" /XHeight {}", fmt(v)))
+        .unwrap_or_default();
     let descriptor = format!(
-        "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {} /FontFile {} 0 R >>",
+        "<< /Type /FontDescriptor /FontName /{} /Flags 4 /FontBBox [{} {} {} {}] /ItalicAngle {} /Ascent {} /Descent {} /CapHeight {} /StemV {}{} /FontFile {} 0 R >>",
         tagged_name,
         fmt(info.afm.bbox[0]),
         fmt(info.afm.bbox[1]),
@@ -872,6 +900,7 @@ fn write_type1_font(
         fmt(descent),
         fmt(cap_height),
         fmt(stem_v),
+        x_height_entry,
         font_file_id
     );
     let descriptor_id = store.add(descriptor.into_bytes());

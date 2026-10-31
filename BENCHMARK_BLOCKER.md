@@ -589,22 +589,26 @@ line breaks match the reference, and cut BERT text differences by ~150.
    the parser/spacing bugs fixed here.
 13. Times font metrics: psnfss `ot1ptm.fd` maps the family to `<-> ptmr7t`
     (the 7t design), not `ptmr8t`.  The reference's Times line boxes are
-    6.81989+2.16492 where the 8t TFMs give 6.77991+2.16492.  Wiring the 7t
-    TFMs (ptmr7t/ptmb7t/ptmri7t/ptmbi7t) makes GAN's line and heading boxes
-    match exactly, but the aggregate metric stays flat (and is +76 at the
-    moment) because the page-fill equation still differs.  The correct
-    companion changes are NIPS14's `\section` 9/6.75, `\subsection` 8.1/3.6,
-    `\subsubsection` 6.75/2.25, `\parskip` 6pt with no stretch, and the
-    pre-heading parskip+interline glue.  Re-test all together once the page
-    fill is matched.
-14. `apply_section_styles` only parses a style file's `\@startsection`
-    values when `style_skips` is set (naacl only), so nips14 currently falls
-    back to article's 3.5ex/2.3ex and the class-specific calibrations.  The
-    style's real skips are section 9/6.75, subsection 8.1/3.6,
-    subsubsection 6.75/2.25 (ex = 4.5pt for Times).
-15. Page-fill accounting: reference NIPS page ratios from the box trace are
-    1.37703 (p1), 1.51808 (p2), 0.749 (p3), 0.51779 (p4), 0.1071 (p5).
-    Loom's ratios after the 7t metrics and heading fixes are still offset by
-    a few points of "content" (box h+d + glue); the remaining delta on p2 is
-    ~3.4pt of content and ~0.6pt of stretch.  Find the missing glue/box
-    height before retrying expansion or per-page offsets.
+    6.81989+2.16492 where the 8t TFMs give 6.77991+2.16492.  The 7t TFMs
+    (ptmr7t/ptmb7t/ptmri7t/ptmbi7t) are now wired in: GAN's line boxes and
+    section heading boxes match the reference exactly.
+14. NIPS14's real heading model is now applied: `\section` 9/6.75,
+    `\subsection` 8.1/3.6, `\subsubsection` 6.75/2.25, `\parskip` 6pt
+    with no stretch, and a pre-heading parskip+interline glue using the
+    heading's own 14pt baselineskip.
+15. Page-fill accounting now includes `\topskip`, removes the final box
+    depth (the output routine's `\vskip-\prevdepth`), and includes the
+    corrected pre-heading glue.  GAN page 2's natural content is
+    639.50000 with ratio 1.51806, matching the reference's 1.51808.  The
+    generic pre-heading interline is only used for classes whose section
+    skips are modelled (NIPS14, naacl, LaTeX 2.09); Ricci's 12pt article
+    still breaks one page late if it is enabled, so it keeps the calibrated
+    article interline until that page-flow residual is resolved.
+16. Embedded Type1 font descriptors are part of the glyph bounding box.
+    pdfTeX writes shared Descriptor values for the URW Nimbus faces
+    (regular 678/-216/651/85/450, italic 669/-193/669/78/441, bold
+    690/-209/690/140/461, mono 625/-147/557/41/426); our AFM/TFM-derived
+    values differed by a few units and every glyph's bbox was off even when
+    its origin matched.  Matching the descriptor recovers ~2.7k GAN glyph
+    differences (GAN 25,587 -> 22,826).  HBox-only citations also belong in
+    TeX's pretolerance pass; excluding them changed line breaks on GAN.
