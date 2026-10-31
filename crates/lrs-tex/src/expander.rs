@@ -26,6 +26,7 @@ pub struct TheoremDef {
     pub counter: String,
     pub within: Option<String>,
     pub numbered: bool,
+    pub style: crate::ast::TheoremStyle,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -86,6 +87,7 @@ pub struct Expander {
     pub macros: HashMap<Rc<str>, MacroDef>,
     pub environments: HashMap<Rc<str>, EnvDef>,
     pub theorems: HashMap<String, TheoremDef>,
+    pub theorem_style: crate::ast::TheoremStyle,
     pub counters: Counters,
     pub lengths: HashMap<String, Length>,
     pub flags: HashMap<String, bool>,
@@ -117,6 +119,7 @@ impl Expander {
             macros: HashMap::default(),
             environments: HashMap::default(),
             theorems: HashMap::default(),
+            theorem_style: crate::ast::TheoremStyle::default(),
             counters: Counters::new(),
             lengths: HashMap::default(),
             flags: HashMap::default(),
@@ -1279,6 +1282,14 @@ impl Expander {
         self.scope_envs[self.scope].push(name_rc);
     }
 
+    pub fn set_theorem_style(&mut self, name: &str) {
+        self.theorem_style = match name.trim() {
+            "definition" => crate::ast::TheoremStyle::Definition,
+            "remark" => crate::ast::TheoremStyle::Remark,
+            _ => crate::ast::TheoremStyle::Plain,
+        };
+    }
+
     fn new_theorem(&mut self, line: u32) {
         let mut expected = false;
         let mut numbered = true;
@@ -1325,6 +1336,11 @@ impl Expander {
                 .or_default()
                 .push(counter.clone());
         }
+        // A \newtheorem inside a TeX group keeps its environment name but
+        // loses the local \the<env> number macro, so LaTeX prints the head
+        // without a number.  The amsthm idiom
+        // `{\swapnumbers \newtheorem{...}}` relies on this.
+        let numbered = numbered && self.scope == 0;
         self.theorems.insert(
             env,
             TheoremDef {
@@ -1332,6 +1348,7 @@ impl Expander {
                 counter,
                 within,
                 numbered,
+                style: self.theorem_style,
             },
         );
     }

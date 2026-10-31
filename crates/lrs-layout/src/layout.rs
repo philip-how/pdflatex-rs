@@ -1355,7 +1355,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     });
                     out.push(VNode::Penalty { value: 100 });
                     let mut style = TextStyle::default().with_size(self.cfg.base_size);
-                    style.bold = true;
+                    // amsthm styles: plain and definition heads are bold;
+                    // remark (and proof) heads are italic.
+                    if t.style == lrs_tex::TheoremStyle::Remark || t.kind == "proof" {
+                        style.italic = true;
+                    } else {
+                        style.bold = true;
+                    }
                     let mut head = Vec::new();
                     if t.kind.is_empty() && t.title.is_none() {
                         // Theorem-like environment defined without a printed
@@ -1404,10 +1410,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     // amsthm's default style sets the heading inline with the
                     // first paragraph, not on a separate line.
-                    let body = if head.is_empty() {
-                        t.body.clone()
+                    let body_source = if t.style == lrs_tex::TheoremStyle::Plain {
+                        restyle_italic(&t.body)
                     } else {
-                        let mut body = t.body.clone();
+                        t.body.clone()
+                    };
+                    let body = if head.is_empty() {
+                        body_source
+                    } else {
+                        let mut body = body_source;
                         // A leading \label becomes an Anchor block; skip such
                         // non-paragraph blocks so the theorem heading still
                         // joins the first text paragraph (amsthm style).

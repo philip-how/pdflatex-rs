@@ -2180,7 +2180,12 @@ impl Parser {
                 let _ = self.ex.read_group();
                 true
             }
-            "thispagestyle" | "pagestyle" | "biboptions" | "theoremstyle" | "swapnumbers"
+            "theoremstyle" => {
+                let name = self.ex.read_group().map(|g| tokens_to_text(&g)).unwrap_or_default();
+                self.ex.set_theorem_style(&name);
+                true
+            }
+            "thispagestyle" | "pagestyle" | "biboptions" | "swapnumbers"
             | "nipsfinalcopy*" => {
                 let _ = self.ex.read_group();
                 true
@@ -3657,6 +3662,7 @@ impl Parser {
                 number,
                 body,
                 line,
+                style: def.style,
             })
         }
     }
@@ -3684,6 +3690,7 @@ impl Parser {
             number: String::new(),
             body,
             line,
+            style: TheoremStyle::Remark,
         })
     }
 

@@ -309,6 +309,15 @@ pub struct TheoremBlock {
     pub number: String,
     pub body: Vec<Block>,
     pub line: u32,
+    pub style: TheoremStyle,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TheoremStyle {
+    #[default]
+    Plain,
+    Definition,
+    Remark,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
