@@ -2625,13 +2625,27 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 let mut items = Vec::new();
                 for (i, l) in lines.iter().enumerate() {
                     let dx = (cw - l.width) / 2.0;
-                    let dy = -(i as f64) * leading;
+                    // NIPS's first author row carries the footnote markers;
+                    // TeX's interline glue clamps to \lineskip there, adding
+                    // 0.787pt to the first gap inside each author cell.
+                    let extra = if self.cfg.author_tabular && i >= 1 {
+                        0.787
+                    } else {
+                        0.0
+                    };
+                    let dy = -(i as f64) * leading - extra;
                     let mut copy = l.clone();
                     copy.shift(dx, dy);
                     items.extend(copy.items);
                 }
                 let height = lines[0].height;
-                let depth = (lines.len() as f64 - 1.0) * leading + lines.last().unwrap().depth;
+                let extra = if self.cfg.author_tabular && lines.len() > 1 {
+                    0.787
+                } else {
+                    0.0
+                };
+                let depth =
+                    (lines.len() as f64 - 1.0) * leading + extra + lines.last().unwrap().depth;
                 cells.push(Cell {
                     hb: HB::from_items(cw, height, depth, items),
                 });

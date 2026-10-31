@@ -259,13 +259,14 @@ impl Engine {
                 *v += 22.1;
             }
             if let Some(v) = layout_cfg.author_lead.as_mut() {
-                *v += 14.4;
+                *v += 14.4 + 0.036;
             }
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v -= 14.4;
+                *v -= 14.4 + 1.498;
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
+            layout_cfg.abstract_top_extra = -0.583;
             layout_cfg.footnote_bottom = -4.3;
             layout_cfg.caption_size = Some(9.0);
             layout_cfg.caption_leading = Some(10.0);
