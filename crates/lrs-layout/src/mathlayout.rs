@@ -1884,10 +1884,13 @@ impl<'a> MathLayouter<'a> {
         for r in 0..rows.len() {
             baselines.push(-baseline);
             if r + 1 < rows.len() {
-                // `\\[len]` adds its length to the interline glue.
+                // `\\[len]` raises the row's reference depth (the array
+                // stores it in the strut), rather than adding a separate
+                // interline gap.
                 let extra = row_skips.get(r).map(|l| self.resolve(l)).unwrap_or(0.0);
-                let gap = (baselineskip - heights[r + 1] - depths[r]).max(0.0) + extra;
-                baseline += depths[r] + heights[r + 1] + gap;
+                let depth = depths[r].max(strut_d + extra);
+                let gap = (baselineskip - heights[r + 1] - depth).max(0.0);
+                baseline += depth + heights[r + 1] + gap;
             }
         }
         let _ = row_gap;
