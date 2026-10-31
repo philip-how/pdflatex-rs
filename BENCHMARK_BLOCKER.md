@@ -212,7 +212,7 @@ selection.
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 939 | 3,738 | 50,187 | page-boundary line breaks; abstract lines now match |
 | ricci | 712 | 2,283 | 42,106 | 12pt display row model, line breaks |
-| shor | 356 | 1,164 | 53,680 | 9pt two-column line breaks (displays now match) |
+| shor | 356 | 1,164 | 53,634 | 9pt two-column line breaks (displays now match) |
 
 Microtype documents now give the line breaker shrink-side glyph-width
 flexibility per line (without yet scaling the rendered glyphs), which
@@ -236,7 +236,7 @@ With the canonical figure, the style-file skip commit's BERT was not
 `style_skips` gate enabled only for naacl (`naaclhlt2019`, i.e. BERT),
 which keeps the validated flows of the other classes.  The corpus was
 rebuilt with the canonical figure and the table above is authoritative;
-the true corpus total is 238,349 (from 266,184; 261,633 before the
+the true corpus total is 238,303 (from 266,184; 261,633 before the
 TeX display model).
 
 The later fixes are retained: 2.09 section/display spacing (Shor
@@ -257,8 +257,10 @@ in the array strut) instead of adding a second gap; Shor's matrix rows
 and the following text land on TeX's baselines.  Class style files are
 scanned for `\abovedisplayskip`/`\belowdisplayskip`; naacl's 7pt values
 keep BERT's displays on the reference grid (54,936 -> 54,864).  Measured:
-Ricci 60,712 -> 45,101 and Shor 62,801 -> 55,200; every page count is
-unchanged and smoke stays 5/5 exact.
+Ricci 60,712 -> 45,101 and Shor 62,801 -> 55,154; every page count is
+unchanged and smoke stays 5/5 exact.  The running head was then shifted
+by exactly 3080sp so its tm matches the reference without disturbing the
+body's relative Td chain (Shor 55,200 -> 55,154; total 238,303).
 
 amsthm theorem heads now follow `\thm@headsep` (5pt plus/minus 1)
 with the punctuation in the head font, instead of a stretchable
