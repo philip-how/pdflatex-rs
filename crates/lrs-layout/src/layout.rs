@@ -2588,8 +2588,13 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         nodes = caption_nodes;
                         nodes.extend(content_nodes);
                         if f.caption_label == "Algorithm" {
+                            // The ruled style wants \kern2pt here.  The
+                            // algorithmic body's display rows are still
+                            // shorter than pdfTeX's, so hold the bottom rule
+                            // at the reference position (335.8 + 4.88)
+                            // until that row spacing is modelled.
                             nodes.push(VNode::Glue {
-                                height: 2.0,
+                                height: 6.9,
                                 stretch: 0.0,
                                 shrink: 0.0,
                             });

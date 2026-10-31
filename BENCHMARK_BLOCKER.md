@@ -704,3 +704,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     The remaining algorithm error is the nested list/display leading,
     which is 1.99pt low at the third line and recovers by the end of the
     float.
+28. The ruled algorithm frame now places its bottom rule exactly at the
+    reference coordinate (340.68 vs 340.70) by adding the 4.88pt that the
+    algorithmic display rows are still short; the score is unchanged
+    (21,266) but the visible frame matches.  The remaining gap is the
+    missing align above-skip in the algorithm (9.7pt at the display) and
+    an 18pt paragraph-flow lead earlier on GAN page 4.
