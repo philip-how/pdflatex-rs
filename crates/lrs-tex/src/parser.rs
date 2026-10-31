@@ -53,6 +53,82 @@ impl Default for ParseOptions {
     }
 }
 
+/// Rewrite `tabbing` bodies at the source level: drop the `\kill` line,
+/// measure its stops, and replace each `\tab` with the corresponding
+/// horizontal advance.  The kill line is replaced by a comment so line
+/// numbers in diagnostics are unchanged.
+fn prepare_tabbing(source: &str) -> String {
+    if !source.contains("\\begin{tabbing}") {
+        return source.to_string();
+    }
+    let mut out = String::with_capacity(source.len());
+    let mut in_tab = false;
+    let mut kill_seen = false;
+    let mut stops: Vec<f64> = Vec::new();
+    for line in source.split_inclusive('\n') {
+        if !in_tab {
+            if line.contains("\\begin{tabbing}") {
+                in_tab = true;
+                kill_seen = false;
+                stops.clear();
+            }
+            out.push_str(line);
+            continue;
+        }
+        if !kill_seen {
+            if line.contains("\\kill") {
+                let body = line.split("\\kill").next().unwrap_or("");
+                for (i, seg) in body.split("\\=").enumerate() {
+                    let mut n = 0usize;
+                    let mut it = seg.chars().peekable();
+                    while let Some(c) = it.next() {
+                        if c == '\\' && it.peek() == Some(&' ') {
+                            it.next();
+                            n += 1;
+                        } else if c == ' ' {
+                            n += 1;
+                        }
+                    }
+                    // The space after a previous \= is gobbled, but the
+                    // leading spaces of the kill line set an absolute stop
+                    // from the tabbing list's (negative) left edge.
+                    let count = if i == 0 { n } else { n.saturating_sub(1) };
+                    stops.push(count as f64 * 0.525);
+                }
+                out.push_str("%\n");
+                kill_seen = true;
+                continue;
+            }
+            // No kill line: leave the content alone.
+            out.push_str(line);
+            continue;
+        }
+        if line.contains("\\end{tabbing}") {
+            in_tab = false;
+            out.push_str(line);
+            continue;
+        }
+        let mut rewritten = String::with_capacity(line.len());
+        let mut rest = line;
+        let mut tab_index = 0usize;
+        while let Some(pos) = rest.find("\\tab") {
+            rewritten.push_str(&rest[..pos]);
+            let after = &rest[pos + 4..];
+            let stop = stops
+                .get(tab_index.min(stops.len().saturating_sub(1)))
+                .copied()
+                .unwrap_or(0.0);
+            rewritten.push_str(&format!("\\hspace{{{stop}em}}"));
+            tab_index += 1;
+            // A control word gobbles one following space.
+            rest = after.strip_prefix(' ').unwrap_or(after);
+        }
+        rewritten.push_str(rest);
+        out.push_str(&rewritten);
+    }
+    out
+}
+
 pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics) {
     let (class_name, class_options) = scan_documentclass(source);
     if class_options.iter().any(|o| o == "11pt") {
@@ -62,7 +138,8 @@ pub fn parse(source: &str, mut options: ParseOptions) -> (Document, Diagnostics)
         options.base_font_size = 12.0;
         options.text_width = 390.0;
     }
-    let (tokens, mut lex_diags) = lex(source);
+    let prepared_source = prepare_tabbing(source);
+    let (tokens, mut lex_diags) = lex(&prepared_source);
     let mut ex = Expander::new(tokens);
     ex.class_name = class_name;
     ex.class_options = class_options;

@@ -772,3 +772,13 @@ line breaks match the reference, and cut BERT text differences by ~150.
     Higgs 135,180 -> 133,786 (text 2,327 -> 2,371, style 7,545 -> 7,228,
     position 125,308 -> 124,187); 45 pages and all other papers are
     unchanged.
+37. Shor's pseudocode `tabbing` bodies were parsed as ordinary
+    paragraphs, so every `\tab` line sat at the left margin.  The parser
+    now rewrites tabbing at the source level: the `\kill` line is
+    measured and blanked (line numbers preserved), and each `\tab` is
+    replaced by the corresponding `\hspace` stop.  The pseudocode lines
+    now start at 162.91/183.83/204.75 exactly as in the reference.  The
+    score is unchanged because the whole page-11 block is still one line
+    lower than the reference (a preceding paragraph-flow difference), but
+    the pseudocode geometry is now correct and will pay off once that
+    page flow is exact.
