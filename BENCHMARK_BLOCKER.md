@@ -678,3 +678,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     flag now writes the zero descriptor for nips_2017/naacl only; BERT
     54,228 -> 53,635 and attention 28,050 -> 28,044, with Ricci/ResNet
     unchanged.  Corpus total 231,061 -> 230,462.
+24. naacl's abstract body was 0.1pt above the reference baseline.  The
+    abstract quote leading is exact, but the gap from the abstract heading
+    to the first body line needed +0.115pt.  BERT 53,635 -> 53,548 and
+    corpus 230,462 -> 230,375.  Page flow and column breaks on pages 1-3
+    still diverge because the body has one line fewer/more than the
+    reference, so the remaining BERT mass is structural.
