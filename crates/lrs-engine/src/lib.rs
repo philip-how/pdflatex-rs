@@ -228,7 +228,7 @@ impl Engine {
             layout_cfg.footnote_bottom = -4.7;
             layout_cfg.bibliography_leading = Some(9.45);
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v += 6.0;
+                *v += 5.987;
             }
             // CVPR's title/abstract baselines are 0.13pt/1.1pt above the
             // generic two-column title block.
@@ -241,7 +241,9 @@ impl Engine {
                 *v -= 1.1;
             }
             layout_cfg.heading_before_extra = 3.0;
-            layout_cfg.abstract_top_extra = -0.14;
+            layout_cfg.abstract_top_extra = -0.153;
+            layout_cfg.abstract_par_indent = Some(12.0);
+            layout_cfg.abstract_body_gap_extra = -0.06145;
         }
 
         if expanded_source.contains("nips_2017")

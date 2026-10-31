@@ -1166,7 +1166,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         self.push_paragraph(&mut out, Rc::new(hl), x);
                         out.push(VNode::Glue {
-                            height: 17.0 + self.cfg.abstract_top_extra,
+                            height: 17.0
+                                + self.cfg.abstract_top_extra
+                                + self.cfg.abstract_body_gap_extra,
                             stretch: 1.0,
                             shrink: 1.0,
                         });
@@ -1186,6 +1188,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             && self.cfg.abstract_inset == Some(0.0))
                         {
                             self.cfg.par_indent = 0.0;
+                        }
+                        if let Some(v) = self.cfg.abstract_par_indent {
+                            self.cfg.par_indent = v;
                         }
                         if self.cfg.abstract_leading.is_some() {
                             self.cfg.paragraph_leading = self.cfg.abstract_leading;
