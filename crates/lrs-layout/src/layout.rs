@@ -973,6 +973,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         let space = if self.cfg.heading_number_period {
                             self.shape_text(" ", style).width
+                        } else if self.cfg.author_tabular || self.cfg.style_skips {
+                            // article.cls's \@seccntformat uses \quad.
+                            size
                         } else {
                             size * if h.level <= 1 { 1.27 } else { 1.125 }
                         };

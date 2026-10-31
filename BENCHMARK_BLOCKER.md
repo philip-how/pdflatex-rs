@@ -637,3 +637,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
     column x positions need `1em` resolved with CMR8's quad (8.5pt), not
     the nominal 8pt.  Fix the table row-leading/quad model before
     re-enabling the horizontal group.
+19. `\@seccntformat` separates a section number from its title with
+    `\quad`, so the number-to-title gap is one heading em.  NIPS14 and
+    naacl were using the generic 1.27/1.125em factors and their headings
+    sat 1.49pt to the right of the reference.  Using the heading size for
+    these classes makes GAN's `1 Introduction` exact and recovers 123
+    corpus points.  Other classes retain their calibrated values until
+    their heading-number metrics are validated.

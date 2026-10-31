@@ -283,13 +283,19 @@ impl Engine {
                 *v += 14.4 + 0.036 - 0.080;
             }
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v -= 14.4 + 1.611 + 0.807 + 0.350;
+                // Rule gaps plus the measured abstract-heading offset.
+                *v -= 17.356;
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
             layout_cfg.par_skip_stretch = 0.0;
             layout_cfg.abstract_top_extra = 0.117;
-            layout_cfg.abstract_body_gap_extra = -0.751;
+            layout_cfg.abstract_body_gap_extra = -0.846;
+            if let Some(v) = layout_cfg.abstract_inset.as_mut() {
+                *v += 0.0005;
+            } else {
+                layout_cfg.abstract_inset = Some(36.0005);
+            }
             layout_cfg.footnote_bottom = -4.08;
             // NIPS14's \footnotesize is 9pt/11pt with a 6pt raised mark.
             layout_cfg.footnote_size = 9.0;
