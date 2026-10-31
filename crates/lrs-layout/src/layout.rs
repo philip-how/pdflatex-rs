@@ -2567,6 +2567,35 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         out
     }
 
+/// Give author-name commas TeX's two interword spaces, and the first name
+/// an extra space for NIPS's source line break.
+fn normalize_author_spaces(text: &str, first: bool) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    let mut first_comma = true;
+    while i < chars.len() {
+        out.push(chars[i]);
+        if chars[i] == ',' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j] == ' ' {
+                j += 1;
+            }
+            if j < chars.len() && j > i + 1 {
+                let want = if first && first_comma { 3 } else { 2 };
+                for _ in 0..want {
+                    out.push(' ');
+                }
+                first_comma = false;
+                i = j;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
     fn author_grid(&mut self, author: &[Inline], width: Pt, size: Pt) -> VBox {
         let leading = self.cfg.author_leading.unwrap_or(size * 1.2);
         // Split into author cells (ColumnBreak) and forced rows (RowBreak).
@@ -2612,11 +2641,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         let mut rows: Vec<Vec<Cell>> = Vec::new();
         for forced in forced_rows {
             let mut cells: Vec<Cell> = Vec::new();
-            for cell in forced {
+            for (cell_index, cell) in forced.into_iter().enumerate() {
                 let lines: Vec<HB> = cell
                     .iter()
                     .filter(|l| !l.is_empty())
-                    .map(|l| self.par.inline_hbox(l, size))
+                    .enumerate()
+                    .map(|(line_index, l)| {
+                        let mut line = l.clone();
+                        if self.cfg.author_tabular
+                            && line.iter().any(|i| matches!(i, Inline::Footnote(_)))
+                        {
+                            // NIPS's author rows use `\\ \\ ` separators;
+                            // TeX gives every comma two interword spaces and
+                            // the first name one extra from the source's
+                            // line break.
+                            let mut first_sep = cell_index == 0 && line_index == 0;
+                            for inline in &mut line {
+                                if let Inline::Text { text, .. } = inline {
+                                    *text = Self::normalize_author_spaces(text, first_sep);
+                                    first_sep = false;
+                                }
+                            }
+                        }
+                        self.par.inline_hbox(&line, size)
+                    })
                     .collect();
                 if lines.is_empty() {
                     continue;
