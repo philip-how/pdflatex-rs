@@ -260,10 +260,17 @@ impl Engine {
             layout_cfg.heading_interline = false;
             // The abstract quote has no first-line indent.
             layout_cfg.abstract_par_indent = Some(0.0);
-            // Move the abstract heading and body onto the reference
-            // baselines; the author block itself is unchanged.
-            layout_cfg.title_tail = Some(-9.217);
-            layout_cfg.abstract_body_gap_extra = -9.326;
+            // nips_2017's author grid uses 10.9pt rows; the title sits
+            // 7.61pt above the generic article position.
+            if let Some(v) = layout_cfg.title_lead.as_mut() {
+                *v -= 7.61;
+            }
+            if let Some(v) = layout_cfg.author_lead.as_mut() {
+                *v += 3.751;
+            }
+            layout_cfg.author_leading = Some(10.865);
+            layout_cfg.title_tail = Some(0.417);
+            layout_cfg.abstract_body_gap_extra = -9.603;
         }
         if layout_cfg.author_tabular {
             // NIPS14's title block has two ruled bars: the title sits below

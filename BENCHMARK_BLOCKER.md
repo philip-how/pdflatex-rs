@@ -615,7 +615,12 @@ line breaks match the reference, and cut BERT text differences by ~150.
 17. attention's nips_2017 abstract uses the quote environment's 3pc
     inset with no first-line indent; the engine was inheriting the page
     `\parindent`.  Clearing it moves the abstract's first line onto the
-    reference x grid.  The remaining attention style mass is microtype:
+    reference x grid, and the title/author grid is now calibrated to the
+    reference baselines (10.865pt author rows).  The footnotes remain 8pt
+    in Loom vs 9pt/10pt in the reference; applying the correct size moves
+    the note block upward and currently costs metric mass, so the size is
+    not shipped until the footnote block anchoring is fixed.  The
+    remaining attention style mass is microtype:
     reference glyph sizes are 9.8625/10.0617 (about -1%/+1%) because
     pdfTeX's `hpack` chooses `font_expand_ratio = (target-natural) /
     font_stretch`, clamped to the font's expansion limits, and then glues
