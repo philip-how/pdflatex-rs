@@ -247,12 +247,14 @@ impl Engine {
             layout_cfg.abstract_body_gap_extra = -0.06145;
         }
 
+        if expanded_source.contains("nips_2017")
+            && let Some(v) = layout_cfg.title_tail.as_mut()
+        {
+            // nips_2017's abstract heading sits 10pt higher than the generic
+            // article title tail.
+            *v -= 10.0;
+        }
         if expanded_source.contains("nips_2017") {
-            if let Some(v) = layout_cfg.title_tail.as_mut() {
-                // nips_2017's abstract heading sits 10pt higher than the
-                // generic article title tail.
-                *v -= 10.0;
-            }
             // Its section skips are not modelled yet, so keep the calibrated
             // article heading interline rather than the size-derived one.
             layout_cfg.heading_interline = false;
@@ -262,18 +264,19 @@ impl Engine {
             // a 4pt rule and 0.25in gap, and the author tabular below a
             // 0.29in gap, 1pt rule and 0.09in gap.
             if let Some(v) = layout_cfg.title_lead.as_mut() {
-                *v += 22.1;
+                *v += 22.1 - 0.032;
             }
             if let Some(v) = layout_cfg.author_lead.as_mut() {
-                *v += 14.4 + 0.036;
+                *v += 14.4 + 0.036 - 0.080;
             }
             if let Some(v) = layout_cfg.title_tail.as_mut() {
-                *v -= 14.4 + 1.611;
+                *v -= 14.4 + 1.611 + 0.807 + 0.350;
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
             layout_cfg.par_skip_stretch = 0.0;
             layout_cfg.abstract_top_extra = 0.117;
+            layout_cfg.abstract_body_gap_extra = -0.751;
             layout_cfg.footnote_bottom = -4.08;
             // NIPS14's \footnotesize is 9pt/11pt with a 6pt raised mark.
             layout_cfg.footnote_size = 9.0;

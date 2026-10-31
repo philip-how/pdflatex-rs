@@ -1327,7 +1327,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             height: if self.cfg.abstract_inset.unwrap_or(0.0) >= 30.0 {
                                 // NIPS's quote environment adds a list topsep
                                 // below the centered heading.
-                                if self.cfg.author_tabular { 18.660 } else { 19.2 }
+                                (if self.cfg.author_tabular { 18.660 } else { 19.2 })
+                                    + self.cfg.abstract_body_gap_extra
                             } else {
                                 9.0 + self.cfg.abstract_body_gap_extra
                             },
