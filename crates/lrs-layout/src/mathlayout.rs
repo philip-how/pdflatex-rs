@@ -711,7 +711,7 @@ impl<'a> MathLayouter<'a> {
             }],
             color: 0,
             link: None,
-        });
+        hscale: 1.0, });
         hb.items.push(Item::GlyphRun {
             font: text,
             size: self.size,
@@ -725,7 +725,7 @@ impl<'a> MathLayouter<'a> {
             }],
             color: 0,
             link: None,
-        });
+        hscale: 1.0, });
         Atom::new(hb, class)
     }
 
@@ -778,7 +778,7 @@ impl<'a> MathLayouter<'a> {
                 }],
                 color: 0,
                 link: None,
-            }],
+            hscale: 1.0, }],
         );
         Atom {
             hb,
@@ -856,7 +856,7 @@ impl<'a> MathLayouter<'a> {
                         }],
                         color: 0,
                         link: None,
-                    }],
+                    hscale: 1.0, }],
                 );
                 let italic = self.fonts.glyph_italic(font, g.gid, self.size);
                 return Atom {
@@ -908,7 +908,7 @@ impl<'a> MathLayouter<'a> {
                 }],
                 color: 0,
                 link: None,
-            }],
+            hscale: 1.0, }],
         );
         let italic = self.fonts.glyph_italic(font, g.gid, self.size);
         Atom {
@@ -945,7 +945,7 @@ impl<'a> MathLayouter<'a> {
                 }],
                 color: 0,
                 link: None,
-            }],
+            hscale: 1.0, }],
         );
         Atom {
             hb,
@@ -1700,7 +1700,7 @@ impl<'a> MathLayouter<'a> {
             }],
             color: 0,
             link: None,
-        }];
+        hscale: 1.0, }];
         crate::display::shift_items(&mut accent_items, accent_x, accent_y);
         items.extend(accent_items);
         items.extend(cb.items);
@@ -1821,7 +1821,7 @@ impl<'a> MathLayouter<'a> {
                             }],
                             color: 0,
                             link: None,
-                        });
+                        hscale: 1.0, });
                     }
                 }
             }
@@ -2088,7 +2088,7 @@ impl<'a> MathLayouter<'a> {
                     glyphs,
                     color: 0,
                     link: None,
-                }],
+                hscale: 1.0, }],
             ));
         }
         hb
@@ -2131,7 +2131,7 @@ impl<'a> MathLayouter<'a> {
                     glyphs,
                     color: 0,
                     link: None,
-                }],
+                hscale: 1.0, }],
             ));
         }
         hb
@@ -2171,7 +2171,7 @@ impl<'a> MathLayouter<'a> {
                     glyphs,
                     color: 0,
                     link: None,
-                }],
+                hscale: 1.0, }],
             ));
         }
         hb

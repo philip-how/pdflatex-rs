@@ -20,6 +20,8 @@ pub enum Item {
         glyphs: Vec<PositionedGlyph>,
         color: u32,
         link: Option<Arc<str>>,
+        /// Horizontal text-matrix scale for microtype font expansion.
+        hscale: f64,
     },
     Rule {
         x: Pt,

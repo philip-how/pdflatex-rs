@@ -740,3 +740,16 @@ line breaks match the reference, and cut BERT text differences by ~150.
     correct 36.8pt section gap includes the class's parskip and a full
     interline, but any local heading glue change is redistributed by
     flushbottom and cannot be applied without the full vertical list.
+32. A second microtype attempt is on branch `microtype-fixed` (based on
+    master a118d79).  It ports the per-line hscale rendering but keeps
+    line breaking and advances unchanged, groups all words of a scaled
+    line into one text-matrix block (so interword gaps still extract as
+    spaces), and applies the matrix inverse to glyph targets so page
+    origins stay at the base positions.  Empirically PyMuPDF reports
+    half the matrix factor for the font size, so a 2% Tm scale reproduces
+    the reference's 1% size cluster (9.862/10.062); the candidate size
+    histogram then matches the reference's dominant bins and attention
+    style falls 20,600 -> 14,545.  Position count rises to 13,182
+    because the size-matched glyphs sit on lines whose flow already
+    differs; total is flat (28,038 vs 28,044).  This is the right
+    rendering model once attention's line/page flow is exact.

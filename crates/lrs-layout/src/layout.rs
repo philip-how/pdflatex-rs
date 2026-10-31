@@ -4114,7 +4114,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                 glyphs,
                 color: 0,
                 link: None,
-            }],
+            hscale: 1.0, }],
         )
     }
 
@@ -4158,7 +4158,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                     glyphs,
                     color: style.color,
                     link: None,
-                }],
+                hscale: 1.0, }],
             ));
         }
         hb
