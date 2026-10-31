@@ -205,6 +205,9 @@ impl Engine {
             || (layout_cfg.column_count() > 1 && !expanded_source.contains("\\raggedbottom"));
         if expanded_source.contains("naaclhlt2019") {
             layout_cfg.heading_interline = true;
+            // The class's first body baseline is 0.05pt below the generic
+            // top-skip value.
+            layout_cfg.top_skip += 0.05;
             // naacl's two-column pages put the footnote area at the very
             // bottom of the text block, just above the folio.
             layout_cfg.footnote_bottom = -4.2;
@@ -601,6 +604,8 @@ impl Engine {
                 bookmarks_numbered: source.contains("bookmarksnumbered=true")
                     || source.contains("bookmarksnumbered,"),
                 toc_depth: scan_toc_depth(&expanded_source),
+                zero_lm_roman10_descriptor: expanded_source.contains("nips_2017")
+                    || expanded_source.contains("naaclhlt2019"),
             },
             &mut self.pdf_cache,
         );

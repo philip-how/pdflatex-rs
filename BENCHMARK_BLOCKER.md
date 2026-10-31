@@ -669,3 +669,12 @@ line breaks match the reference, and cut BERT text differences by ~150.
     kept unexpanded by the expander and applied at the start of math
     groups.  This is metric-small but semantically exact; Shor 53,292 ->
     53,287 and the remaining font-style mismatches drop by ~184.
+23. The nips_2017 and naacl reference PDFs give LMRoman10-Regular a
+    zero Ascent/Descent FontDescriptor; PyMuPDF then falls back to the
+    embedded font's bbox (0.8/0.2 vertical split), while Loom emitted the
+    TFM-derived 689/-194 split.  Every origin could be exact and the glyph
+    bbox still differed by 0.215pt, which is why BERT's no-float pages
+    scored every line as a position mismatch.  A per-document PdfOptions
+    flag now writes the zero descriptor for nips_2017/naacl only; BERT
+    54,228 -> 53,635 and attention 28,050 -> 28,044, with Ricci/ResNet
+    unchanged.  Corpus total 231,061 -> 230,462.

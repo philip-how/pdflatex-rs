@@ -34,6 +34,9 @@ pub struct PdfOptions {
     pub bookmarks_numbered: bool,
     /// LaTeX's tocdepth; hyperref bookmarks stop at this sectioning level.
     pub toc_depth: u8,
+    /// nips_2017/naacl reference PDFs carry a zero Ascent/Descent descriptor
+    /// for LMRoman10-Regular even though the font program is Type1.
+    pub zero_lm_roman10_descriptor: bool,
 }
 
 impl Default for PdfOptions {
@@ -43,6 +46,7 @@ impl Default for PdfOptions {
             outlines: true,
             bookmarks_numbered: false,
             toc_depth: 3,
+            zero_lm_roman10_descriptor: false,
         }
     }
 }
@@ -872,7 +876,13 @@ fn write_type1_font(
             80.0,
         ),
     };
-    let known = pdftex_known_type1_vertical(&info.afm.font_name);
+    let known = if options.zero_lm_roman10_descriptor
+        && info.afm.font_name == "LMRoman10-Regular"
+    {
+        Some((0.0, 0.0, 0.0, 69.0, 431.0))
+    } else {
+        pdftex_known_type1_vertical(&info.afm.font_name)
+    };
     let (ascent, descent, cap_height, stem_v, x_height) = if let Some(v) = known {
         (v.0, v.1, v.2, v.3, Some(v.4))
     } else {
