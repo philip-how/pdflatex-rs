@@ -221,6 +221,13 @@ is tuned to 3.2%: the aggregate diff bottoms out at 276 text / 20,665
 styles / 7,122 positions, versus 328 / 21,032 / 7,163 before the
 microtype model.
 
+NIPS's title block now draws the 4pt top rule and 1pt bottom rule;
+their PDF drawing rects match the reference exactly
+(`108,89.062-504,93.047` and the 1pt line at `y=138.627`).  The glyph
+metric is unchanged, but the page-1 path inventory no longer reports the
+missing bars.  The remaining title-block work (author-name line widths
+and the abstract/introduction gaps) is parked on `title-blocks`.
+
 **Fixture check before any comparison:** every non-generated file in
 `<paper>/candidate` must match `<paper>/prepared` (and
 `.cache/sources/<paper>`) byte-for-byte.  A stale figure PDF can change
