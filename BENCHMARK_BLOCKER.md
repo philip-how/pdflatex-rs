@@ -212,7 +212,7 @@ selection.
 | adam | 0 | 0 | 0 | **passes latex-semantic-v2 100%** |
 | bert | 933 | 3,727 | 50,276 | page-boundary line breaks; abstract lines now match |
 | ricci | 712 | 2,283 | 42,106 | 12pt display row model, line breaks |
-| shor | 370 | 1,167 | 55,427 | 9pt two-column line breaks (displays now match) |
+| shor | 356 | 1,164 | 53,680 | 9pt two-column line breaks (displays now match) |
 
 Microtype documents now give the line breaker shrink-side glyph-width
 flexibility per line (without yet scaling the rendered glyphs), which
@@ -236,7 +236,7 @@ With the canonical figure, the style-file skip commit's BERT was not
 `style_skips` gate enabled only for naacl (`naaclhlt2019`, i.e. BERT),
 which keeps the validated flows of the other classes.  The corpus was
 rebuilt with the canonical figure and the table above is authoritative;
-the true corpus total is 240,185 (from 266,184; 261,633 before the
+the true corpus total is 238,421 (from 266,184; 261,633 before the
 TeX display model).
 
 The later fixes are retained: 2.09 section/display spacing (Shor
@@ -252,8 +252,10 @@ baseline.  The short-display test adds TeX's 2em to the preceding line's
 natural width before comparing against the centered start; large displays
 after short lines were wrongly taking \abovedisplayshortskip.  eqnarray
 cells no longer get an invented leading relation space, Inner-Open has no
-thin space, and array \\[len] row skips are honored.  Measured:
-Ricci 60,712 -> 45,101 and Shor 62,801 -> 56,964; every page count is
+thin space, and array \\[len] row skips are honored.  Array `\\[len]` row skips now raise the row depth (TeX stores them
+in the array strut) instead of adding a second gap; Shor's matrix rows
+and the following text land on TeX's baselines.  Measured:
+Ricci 60,712 -> 45,101 and Shor 62,801 -> 55,200; every page count is
 unchanged and smoke stays 5/5 exact.
 
 amsthm theorem heads now follow `\thm@headsep` (5pt plus/minus 1)
