@@ -305,6 +305,18 @@ some pages.
   BERT's list topsep changed nothing at all.  Local spacing calibrations
   cannot move content on these pages; the full natural vertical list (and
   the resulting page/column break) has to match first.
+- Using TeX's exact display interline glue
+  (`max(\lineskip, \baselineskip - d - h)`) for every 10pt class moved
+  Shor's displays onto the reference baselines (55,200 with a small
+  page-fit tolerance) but regressed GAN by 2,024 and attention by 581:
+  GAN's class reduces `\abovedisplayskip` to 7pt
+  (`nips14submit_e.sty`), while the hardcoded 10pt base assumes 10pt.
+  The per-class above-display value has to come from the style file
+  before the exact interline can be enabled globally.  The
+  size11 list defaults (`topsep` 9+3, `itemsep` 4.5+2) were also
+  re-tested against the canonical BERT figure: 54,936 -> 55,634, so
+  they remain disabled behind `style_skips` pending the column-fill
+  model.
 - LaTeX 2.09 section headings after a paragraph sit exactly 2.05pt above
   the reference (Shor page 4), and plain displays resume 1.06pt too
   high.  Together the corrections make Shor pages 1-6 exact and lower
