@@ -546,6 +546,11 @@ pub struct DocumentLayouter<'a, 'c> {
     /// the same page, even across an intervening float.
     heading_keep: bool,
     inside_figure: bool,
+    /// algorithmic.sty sets \topsep, \itemsep and \parsep to zero.
+    compact_lists: bool,
+    /// Algorithm floats change \baselineskip locally; the material cache
+    /// key does not include that config, so bypass it for their contents.
+    bypass_material_cache: bool,
     context_hash: u64,
     hits_start: u64,
     misses_start: u64,
@@ -604,6 +609,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             float_seq: 0,
             heading_keep: false,
             inside_figure: false,
+            compact_lists: false,
+            bypass_material_cache: false,
             context_hash,
             hits_start,
             misses_start,
@@ -732,7 +739,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 self.context_hash,
                 self.heading_index,
             );
-            if let Some(cached) = self.cache.material(key) {
+            if !self.bypass_material_cache
+                && let Some(cached) = self.cache.material(key)
+            {
                 out.extend(cached.nodes.iter().cloned());
                 if matches!(block, Block::VSpace(_)) && self.cfg.vspace_cache_extra > 0.0 {
                     out.push(VNode::Glue {
@@ -2347,21 +2356,47 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     }
                     let wide = f.wide && self.cfg.column_count() > 1;
                     let content_width = if wide { self.cfg.text_width } else { width };
+                    let rule = |width: Pt, thickness: Pt| {
+                        let mut vb = VBox::plain(
+                            width,
+                            thickness,
+                            0.0,
+                            vec![Item::Rule {
+                                x: 0.0,
+                                y: 0.0,
+                                width,
+                                height: thickness,
+                                color: 0,
+                            }],
+                        );
+                        vb.x = x;
+                        vb.content_hash =
+                            lrs_tex::hash(&(width.to_bits(), thickness.to_bits()));
+                        VNode::Box(vb)
+                    };
                     let mut content_nodes = Vec::new();
                     let saved_display_above = self.cfg.display_above_extra;
                     let saved_display_below = self.cfg.display_below_extra;
                     let saved_leading = self.cfg.paragraph_leading;
                     let saved_lineskip = self.cfg.lineskip;
+                    let saved_baselineskip = self.cfg.baselineskip;
                     if f.caption_label == "Algorithm" {
                         // algorithmic uses compact display skips and an
                         // 11pt/1pt leading inside the float.
                         self.cfg.display_above_extra = 0.0;
                         self.cfg.display_below_extra = 0.0;
                         self.cfg.paragraph_leading = Some(11.0);
+                        self.cfg.baselineskip = 11.0;
                         self.cfg.lineskip = 1.0;
                     }
                     let saved_inside_figure = self.inside_figure;
                     self.inside_figure = true;
+                    let saved_compact = self.compact_lists;
+                    let saved_bypass = self.bypass_material_cache;
+                    if f.caption_label == "Algorithm" {
+                        self.compact_lists = true;
+                        self.bypass_material_cache = true;
+                    }
                     for b in &f.content {
                         let inner = self.layout_blocks(
                             std::slice::from_ref(b),
@@ -2371,10 +2406,90 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         );
                         content_nodes.extend(inner);
                     }
+                    self.compact_lists = saved_compact;
+                    self.bypass_material_cache = saved_bypass;
                     self.inside_figure = saved_inside_figure;
+                    if f.caption_label == "Algorithm" {
+                        // algorithmic.sty sets \topsep to zero; the parser's
+                        // environment handling leaves a 3pt separator here.
+                        while matches!(
+                            content_nodes.first(),
+                            Some(VNode::Box(b)) if b.width == 0.0 && b.height == 0.0 && b.depth == 0.0
+                        ) {
+                            content_nodes.remove(0);
+                        }
+                        if matches!(
+                            content_nodes.first(),
+                            Some(VNode::Glue { height, .. }) if (*height - 3.0).abs() < 0.01
+                        ) {
+                            content_nodes.remove(0);
+                        }
+                        // TeX inserts \baselineskip glue from the actual
+                        // neighbouring line depths/heights; the per-block
+                        // layout only knows a fixed approximation.  Rewrite
+                        // the interline glues between algorithmic text lines
+                        // and drop the trailing baselineskip glue before the
+                        // final \kern2pt\hrule.
+                        let mut joins: Vec<(usize, f64, f64)> = Vec::new();
+                        let mut i = 0;
+                        while i < content_nodes.len() {
+                            let (a_depth, a_line) = match &content_nodes[i] {
+                                VNode::Box(a) => {
+                                    (a.depth, matches!(a.items, BoxItems::ParagraphLine(..)))
+                                }
+                                _ => {
+                                    i += 1;
+                                    continue;
+                                }
+                            };
+                            if !a_line {
+                                i += 1;
+                                continue;
+                            }
+                            let mut j = i + 1;
+                            let mut glue_idx = None;
+                            while j < content_nodes.len() {
+                                match &content_nodes[j] {
+                                    VNode::Glue { .. } => {
+                                        if glue_idx.is_some() {
+                                            break;
+                                        }
+                                        glue_idx = Some(j);
+                                    }
+                                    VNode::Penalty { .. } => {}
+                                    VNode::Box(b)
+                                        if matches!(b.items, BoxItems::ParagraphLine(..)) =>
+                                    {
+                                        if let Some(gi) = glue_idx {
+                                            joins.push((gi, a_depth, b.height));
+                                        }
+                                    }
+                                    _ => break,
+                                }
+                                j += 1;
+                            }
+                            i = j.max(i + 1);
+                        }
+                        for (gi, a_depth, b_height) in joins {
+                            let advance = if a_depth + b_height > 11.0 - self.cfg.lineskiplimit {
+                                a_depth + b_height + 1.0
+                            } else {
+                                11.0
+                            };
+                            if let VNode::Glue { height, stretch, shrink } = &mut content_nodes[gi] {
+                                *height = (advance - a_depth - b_height).max(0.0);
+                                *stretch = 0.0;
+                                *shrink = 0.0;
+                            }
+                        }
+                        while matches!(content_nodes.last(), Some(VNode::Glue { .. })) {
+                            content_nodes.pop();
+                        }
+                    }
                     self.cfg.display_above_extra = saved_display_above;
                     self.cfg.display_below_extra = saved_display_below;
                     self.cfg.paragraph_leading = saved_leading;
+                    self.cfg.baselineskip = saved_baselineskip;
                     self.cfg.lineskip = saved_lineskip;
                     let mut caption_nodes = Vec::new();
                     if !f.caption.is_empty() {
@@ -2383,7 +2498,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         } else {
                             f.caption_label.as_str()
                         };
-                        if !f.caption_above {
+                        // The algorithm package's default float style is
+                        // `ruled`: a 0.8pt rule and 2pt kern above the
+                        // caption, then 2pt, a 0.4pt rule and 2pt before the
+                        // body, and a 2pt + 0.4pt rule after it.
+                        let ruled = label_base == "Algorithm";
+                        if ruled {
+                            caption_nodes.push(rule(content_width, 0.8));
+                            caption_nodes.push(VNode::Glue {
+                                height: 2.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                        } else if !f.caption_above {
                             caption_nodes.push(VNode::Glue {
                                 height: 11.111,
                                 stretch: 0.0,
@@ -2436,7 +2563,19 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             anchor_key.as_deref().map(|k| (k, label.as_str())),
                             keep_styles,
                         );
-                        if f.caption_above {
+                        if ruled {
+                            caption_nodes.push(VNode::Glue {
+                                height: 2.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                            caption_nodes.push(rule(content_width, 0.4));
+                            caption_nodes.push(VNode::Glue {
+                                height: 2.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                        } else if f.caption_above {
                             caption_nodes.push(VNode::Glue {
                                 height: 1.4,
                                 stretch: 0.0,
@@ -2448,6 +2587,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     if f.caption_above {
                         nodes = caption_nodes;
                         nodes.extend(content_nodes);
+                        if f.caption_label == "Algorithm" {
+                            nodes.push(VNode::Glue {
+                                height: 2.0,
+                                stretch: 0.0,
+                                shrink: 0.0,
+                            });
+                            nodes.push(rule(content_width, 0.4));
+                        }
                     } else {
                         nodes = content_nodes;
                         nodes.extend(caption_nodes);
@@ -2662,12 +2809,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Box(vb));
                 }
             }
-            let cached = crate::cache::CachedMaterial {
-                nodes: out[out_start..].to_vec(),
-                headings: self.headings[headings_start..].to_vec(),
-                heading_count: self.heading_index - heading_index_start,
-            };
-            self.cache.insert_material(key, Rc::new(cached));
+            if !self.bypass_material_cache {
+                let cached = crate::cache::CachedMaterial {
+                    nodes: out[out_start..].to_vec(),
+                    headings: self.headings[headings_start..].to_vec(),
+                    heading_count: self.heading_index - heading_index_start,
+                };
+                self.cache.insert_material(key, Rc::new(cached));
+            }
         }
         out
     }
@@ -2893,7 +3042,10 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             font_expansion: self.cfg.font_expansion,
             align: Align::Justify,
             base_size: self.cfg.base_size,
-            baselineskip: self.cfg.baselineskip,
+            baselineskip: self
+                .cfg
+                .paragraph_leading
+                .unwrap_or(self.cfg.baselineskip),
             lineskip: self.cfg.lineskip,
             lineskiplimit: self.cfg.lineskiplimit,
             tolerance: self.cfg.paragraph_tolerance,
@@ -3291,9 +3443,9 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
         for (item_index, item) in list.items.iter().enumerate() {
             if first {
                 out.push(VNode::Glue {
-                    height: 2.2225,
-                    stretch: 2.0,
-                    shrink: 4.0,
+                    height: if self.compact_lists { 0.0 } else { 2.2225 },
+                    stretch: if self.compact_lists { 0.0 } else { 2.0 },
+                    shrink: if self.compact_lists { 0.0 } else { 4.0 },
                 });
                 first = false;
             }
@@ -3325,13 +3477,15 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             out.push(VNode::Box(lab));
             out.extend(inner);
             out.push(VNode::Glue {
-                height: if self.cfg.author_tabular && item_index + 1 < item_count {
+                height: if self.compact_lists {
+                    0.0
+                } else if self.cfg.author_tabular && item_index + 1 < item_count {
                     -8.2
                 } else {
                     2.2225
                 },
-                stretch: 1.0,
-                shrink: 1.0,
+                stretch: if self.compact_lists { 0.0 } else { 1.0 },
+                shrink: if self.compact_lists { 0.0 } else { 1.0 },
             });
         }
         let _ = ListKind::Itemize;

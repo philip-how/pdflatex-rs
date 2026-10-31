@@ -690,3 +690,17 @@ line breaks match the reference, and cut BERT text differences by ~150.
     parser was trimming the leading space.  Adding the leading space to
     the first author cell makes the first author row's x exact; GAN
     21,619 -> 21,539 and corpus 230,375 -> 230,295.
+27. The algorithm package's default ruled float style was not modelled at
+    all: GAN's Algorithm 1 was missing its 0.8pt top rule, 0.4pt mid rule
+    and 0.4pt bottom rule, so its caption sat 2.79pt high and every body
+    line inherited the offset.  The figure layout now draws the ruled
+    frame (rule, 2pt, caption, 2pt, rule, 2pt, body, 2pt, rule), strips
+    algorithmic's zero topsep, uses 11pt leading inside the float, and
+    rewrites the interline glue between the algorithmic text boxes from
+    their actual depths/heights.  The four caption lines and the first two
+    body lines now match the reference exactly and the bottom rule moves
+    from +5.47pt to -4.9pt; GAN 21,539 -> 21,266 and corpus 230,295 ->
+    230,022, with all eight page counts unchanged and smoke 5/5.
+    The remaining algorithm error is the nested list/display leading,
+    which is 1.99pt low at the third line and recovers by the end of the
+    float.
