@@ -663,20 +663,47 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
             if idx > seg_start {
                 let width = self.width_for_columns(seg_columns);
                 if first_segment && seg_columns > 1 {
-                    let split = front_matter_len(&doc.blocks[seg_start..idx]);
+                    // elsarticle's `frontmatter` is a single-column page even
+                    // in a twocolumn document; its title, dedication and
+                    // abstract are laid out at the full text width before the
+                    // two-column body starts.
+                    let wide_front = self.meta.class == "elsarticle";
+                    let mut start = seg_start;
+                    if wide_front && matches!(doc.blocks.get(start), Some(Block::Cover { .. })) {
+                        // The CERN cover is a full-page block and already
+                        // ends with a page break; the paper's own title and
+                        // abstract follow on the next page.
+                        material.extend(self.layout_blocks(
+                            &doc.blocks[start..start + 1],
+                            width,
+                            0.0,
+                            Align::Justify,
+                        ));
+                        start += 1;
+                    }
+                    let split = if wide_front {
+                        wide_front_matter_len(&doc.blocks[start..idx])
+                    } else {
+                        front_matter_len(&doc.blocks[start..idx])
+                    };
                     if split > 0 {
+                        let saved_columns = self.cfg.columns;
+                        if wide_front {
+                            self.cfg.columns = 1;
+                        }
                         let front = self.layout_blocks(
-                            &doc.blocks[seg_start..seg_start + split],
+                            &doc.blocks[start..start + split],
                             self.cfg.text_width,
                             0.0,
                             Align::Justify,
                         );
+                        self.cfg.columns = saved_columns;
                         if !front.is_empty() {
                             material.push(VNode::Span(float_box(front, 'h').vbox));
                         }
                     }
                     material.extend(self.layout_blocks(
-                        &doc.blocks[seg_start + split..idx],
+                        &doc.blocks[start + split..idx],
                         width,
                         0.0,
                         Align::Justify,
@@ -6164,6 +6191,24 @@ fn front_matter_len(blocks: &[Block]) -> usize {
             | Block::TableOfContents
             | Block::VSpace(_)
             | Block::Rule { .. } => n += 1,
+            _ => break,
+        }
+    }
+    n
+}
+
+/// elsarticle's front matter also owns the abstract (and any anchors
+/// between the title and it); all of it is set at the full text width.
+fn wide_front_matter_len(blocks: &[Block]) -> usize {
+    let mut n = 0;
+    while n < blocks.len() {
+        match &blocks[n] {
+            Block::Title { .. }
+            | Block::TableOfContents
+            | Block::VSpace(_)
+            | Block::Rule { .. }
+            | Block::Anchor(_)
+            | Block::Abstract(_) => n += 1,
             _ => break,
         }
     }
