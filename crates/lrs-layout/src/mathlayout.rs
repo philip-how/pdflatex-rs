@@ -2044,7 +2044,7 @@ impl<'a> MathLayouter<'a> {
         let font = if smallcaps {
             self.fonts.caps_font()
         } else {
-            self.fonts.math_text_font_sized(
+            self.fonts.text_font_sized(
                 TextKey {
                     family: match family {
                         1 => Family::Sans,
