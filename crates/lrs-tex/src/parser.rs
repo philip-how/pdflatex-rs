@@ -511,6 +511,51 @@ impl Parser {
                     None => (true, false),
                 };
                 if !block_group && self.single_column && style_group {
+                    // `{\tt\begin{tabbing}...}` applies the declaration to
+                    // a block environment, so it must not be parsed as an
+                    // inline paragraph that stops at `\begin`.
+                    let saved_style = self.default_style;
+                    let mut style = self.default_style;
+                    let mut consumed = Vec::new();
+                    loop {
+                        let Some(next) = self.ex.peek_non_space() else {
+                            break;
+                        };
+                        let TokenKind::Control(name) = &next.kind else {
+                            break;
+                        };
+                        let Some((family, bold, italic, smallcaps, underline)) =
+                            symbols::declaration_style(name)
+                        else {
+                            break;
+                        };
+                        self.ex.next_non_space();
+                        style.family = match family {
+                            1 => FontFamily::Sans,
+                            2 => FontFamily::Mono,
+                            _ => FontFamily::Serif,
+                        };
+                        style.bold = bold;
+                        style.italic = italic;
+                        style.smallcaps = smallcaps;
+                        style.underline = underline;
+                        consumed.push(next);
+                    }
+                    let begins_block = consumed.iter().any(|t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"))
+                        || self
+                            .ex
+                            .peek_non_space()
+                            .is_some_and(|t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"));
+                    if begins_block {
+                        self.default_style = style;
+                        let (inner, _) = self.parse_blocks(Term::Group);
+                        self.default_style = saved_style;
+                        blocks.extend(inner);
+                        continue;
+                    }
+                    for t in consumed.into_iter().rev() {
+                        self.ex.unread(t);
+                    }
                     self.ex.unread(tok.clone());
                     if let Some(p) = self.parse_paragraph(tok.line) {
                         blocks.push(Block::Paragraph(p));

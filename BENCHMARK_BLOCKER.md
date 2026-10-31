@@ -653,3 +653,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     limit-display above/below extras are then calibrated to 3.53264 /
     -1.22825pt; together these recover 1,103 GAN points (GAN 22,722 ->
     21,619) while keeping all eight page counts.
+21. Shor's pseudocode is a `tabbing` environment inside `{\tt ...}`.
+    The parser treated the style group as an inline paragraph and stopped at
+    `\begin`, so the tabbing body lost the typewriter family (CMR10 instead
+    of CMTT10).  Style groups that immediately precede a block environment
+    now apply their declaration while parsing the group body; this fixes
+    127 font-style differences.  The tab stops themselves (`\=`/`\>`) are
+    still not modelled, so the pseudocode lines remain at the left margin
+    instead of the reference's 54.9pt/96.8pt tab stops.
