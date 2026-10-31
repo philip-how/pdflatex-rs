@@ -374,6 +374,7 @@ impl Engine {
             // 2.09's plain displays resume after \belowdisplayskip plus
             // TeX's \lineskip (1pt), not just the generic skip.
             layout_cfg.display_plain_below_extra = 1.0;
+            layout_cfg.display_above_plain = Some(10.0);
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
@@ -419,6 +420,15 @@ impl Engine {
         // LaTeX 2.09's \@citex boxes each bibitem label; natbib's author-year
         // citations are ordinary text.
         let citation_hboxes = !natbib && expanded_source.contains("\\documentstyle");
+        let (cite_color, link_color, url_color) = if layout_cfg.colorlinks {
+            (
+                layout_cfg.cite_color,
+                layout_cfg.link_color,
+                layout_cfg.url_color,
+            )
+        } else {
+            (None, None, None)
+        };
         let t = Instant::now();
         resolve_references(
             &mut doc,
@@ -427,6 +437,9 @@ impl Engine {
             numeric_cites,
             numeric_sort,
             citation_hboxes,
+            cite_color,
+            link_color,
+            url_color,
         );
         let mut cache_hits = 0u64;
         let mut cache_misses = 0u64;
@@ -473,6 +486,9 @@ impl Engine {
                         numeric_cites,
                         numeric_sort,
                         citation_hboxes,
+                        cite_color,
+                        link_color,
+                        url_color,
                     );
                 }
                 layout_cfg.toc = toc.clone();
@@ -702,6 +718,9 @@ fn resolve_references(
     numeric_cites: bool,
     numeric_sort: bool,
     citation_hboxes: bool,
+    cite_color: Option<u32>,
+    link_color: Option<u32>,
+    url_color: Option<u32>,
 ) {
     let mut entries: HashMap<String, (String, Option<String>)> = HashMap::new();
     for block in &doc.blocks {
@@ -748,6 +767,9 @@ fn resolve_references(
             numeric_cites,
             numeric_sort,
             citation_hboxes,
+            cite_color,
+            link_color,
+            url_color,
         );
     };
     lrs_tex::walk_inlines_mut(doc, &mut f);
@@ -909,6 +931,26 @@ fn format_citation(
     }
 }
 
+/// hyperref's urlcolor applies to the text of \url and \href links; an
+/// explicit colour inside the link wins.
+fn recolor_link_text(inlines: &mut [Inline], color: u32) {
+    for inline in inlines {
+        match inline {
+            Inline::Text { style, .. } => {
+                if style.color == 0 {
+                    style.color = color;
+                }
+            }
+            Inline::HBox(children)
+            | Inline::Superscript(children)
+            | Inline::Subscript(children)
+            | Inline::Raised { children, .. }
+            | Inline::Link { children, .. } => recolor_link_text(children, color),
+            _ => {}
+        }
+    }
+}
+
 fn resolve_inline_vec(
     inlines: &mut Vec<Inline>,
     labels: &HashMap<String, lrs_tex::LabelInfo>,
@@ -918,6 +960,9 @@ fn resolve_inline_vec(
     numeric_cites: bool,
     numeric_sort: bool,
     citation_hboxes: bool,
+    cite_color: Option<u32>,
+    link_color: Option<u32>,
+    url_color: Option<u32>,
 ) {
     let mut out: Vec<Inline> = Vec::with_capacity(inlines.len());
     for mut inline in inlines.drain(..) {
@@ -935,7 +980,10 @@ fn resolve_inline_vec(
                     && author_year
                     && matches!(kind, RefKind::Cite | RefKind::CiteParen)
                 {
-                    let style = lrs_tex::TextStyle::default();
+                    let style = lrs_tex::TextStyle {
+                        color: cite_color.unwrap_or(0),
+                        ..lrs_tex::TextStyle::default()
+                    };
                     let (open, close) = if matches!(kind, RefKind::CiteParen) {
                         ("(", ")")
                     } else {
@@ -1004,9 +1052,20 @@ fn resolve_inline_vec(
                         .or_else(|| pages.get(key).map(|p| p.to_string()))
                         .unwrap_or_else(|| "??".to_string()),
                 };
+                let color = match kind {
+                    RefKind::Cite
+                    | RefKind::CiteParen
+                    | RefKind::CiteText
+                    | RefKind::CiteAuthor
+                    | RefKind::CiteYear => cite_color,
+                    _ => link_color,
+                };
                 let text_inline = Inline::Text {
                     text,
-                    style: lrs_tex::TextStyle::default(),
+                    style: lrs_tex::TextStyle {
+                        color: color.unwrap_or(0),
+                        ..lrs_tex::TextStyle::default()
+                    },
                 };
                 // Numeric natbib citations are one unbreakable unit; the
                 // author-year classes already match with ordinary spacing.
@@ -1025,8 +1084,25 @@ fn resolve_inline_vec(
                 });
                 continue;
             }
-            Inline::Link { children, .. }
-            | Inline::HBox(children)
+            Inline::Link { children, .. } => {
+                resolve_inline_vec(
+                    children,
+                    labels,
+                    cites,
+                    pages,
+                    numeric_compress,
+                    numeric_cites,
+                    numeric_sort,
+                    citation_hboxes,
+                    cite_color,
+                    link_color,
+                    url_color,
+                );
+                if let Some(color) = url_color {
+                    recolor_link_text(children, color);
+                }
+            }
+            Inline::HBox(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children)
             | Inline::Raised { children, .. } => {
@@ -1039,6 +1115,9 @@ fn resolve_inline_vec(
                     numeric_cites,
                     numeric_sort,
                     citation_hboxes,
+                    cite_color,
+                    link_color,
+                    url_color,
                 );
             }
             Inline::Image { .. } => {}
@@ -1376,6 +1455,10 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         array_stretch: 1.0,
         size_overrides: Vec::new(),
         page_numbers: true,
+        colorlinks: false,
+        cite_color: None,
+        link_color: None,
+        url_color: None,
         frenchspacing: false,
         emergency_stretch: 0.0,
         title_bold: false,
@@ -1853,6 +1936,120 @@ fn apply_display_skips(cfg: &mut LayoutConfig, source: &str) {
     }
 }
 
+/// Parse a hyperref colour specification: a named colour, `[rgb]{r,g,b}`,
+/// `[RGB]{...}`, `[HTML]{...}` or a plain hex triplet.
+fn parse_color_spec(spec: &str) -> Option<u32> {
+    fn component(value: &str, mode: &str) -> i64 {
+        if mode == "RGB" {
+            value.trim().parse::<i64>().unwrap_or(0).clamp(0, 255)
+        } else if value.contains('.') {
+            (value.trim().parse::<f64>().unwrap_or(0.0) * 255.0).round() as i64
+        } else {
+            value.trim().parse::<i64>().unwrap_or(0).clamp(0, 255)
+        }
+    }
+    let mut spec = spec.trim();
+    while spec.starts_with('{') && spec.ends_with('}') {
+        spec = spec[1..spec.len() - 1].trim();
+    }
+    if let Some(rest) = spec.strip_prefix('[') {
+        let close = rest.find(']')?;
+        let mode = &rest[..close];
+        let body = rest[close + 1..].trim();
+        let body = body
+            .strip_prefix('{')
+            .and_then(|b| b.strip_suffix('}'))
+            .unwrap_or(body);
+        if mode.eq_ignore_ascii_case("HTML") {
+            return u32::from_str_radix(body.trim(), 16).ok();
+        }
+        let vals: Vec<&str> = body.split(',').collect();
+        if vals.len() >= 3 {
+            let r = component(vals[0], mode) as u32;
+            let g = component(vals[1], mode) as u32;
+            let b = component(vals[2], mode) as u32;
+            return Some((r << 16) | (g << 8) | b);
+        }
+        return None;
+    }
+    match spec.to_ascii_lowercase().as_str() {
+        "black" => Some(0x000000),
+        "white" => Some(0xFFFFFF),
+        "red" => Some(0xFF0000),
+        "green" => Some(0x00FF00),
+        "blue" => Some(0x0000FF),
+        "cyan" => Some(0x00FFFF),
+        "magenta" => Some(0xFF00FF),
+        "yellow" => Some(0xFFFF00),
+        "darkblue" => Some(0x000080),
+        "darkred" => Some(0x800000),
+        "darkgreen" => Some(0x008000),
+        "gray" | "grey" => Some(0x808080),
+        _ => {
+            let hex = spec.trim_start_matches('#');
+            if hex.len() == 6 {
+                u32::from_str_radix(hex, 16).ok()
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// Read hyperref's `colorlinks` and link colours from `\hypersetup` calls.
+fn apply_hyperref_colors(cfg: &mut LayoutConfig, source: &str) {
+    let source = strip_comments(source);
+    let mut rest = source.as_str();
+    while let Some(pos) = rest.find("\\hypersetup") {
+        rest = &rest[pos + "\\hypersetup".len()..];
+        let Some(open) = rest.find('{') else { break };
+        let (body, next) = balanced_group(rest, open);
+        // Split the option list on top-level commas.
+        let mut depth = 0i32;
+        let mut start = 0usize;
+        for (i, ch) in body.char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                ',' if depth == 0 => {
+                    apply_hyperref_option(cfg, &body[start..i]);
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+        apply_hyperref_option(cfg, &body[start..]);
+        rest = &rest[next..];
+    }
+}
+
+fn apply_hyperref_option(cfg: &mut LayoutConfig, option: &str) {
+    let option = option.trim();
+    let (key, value) = match option.split_once('=') {
+        Some((k, v)) => (k.trim(), v.trim()),
+        None => (option, ""),
+    };
+    match key {
+        "colorlinks" => cfg.colorlinks = value.trim().eq_ignore_ascii_case("true"),
+        "citecolor" => {
+            if let Some(c) = parse_color_spec(value) {
+                cfg.cite_color = Some(c);
+            }
+        }
+        "linkcolor" => {
+            if let Some(c) = parse_color_spec(value) {
+                cfg.link_color = Some(c);
+            }
+        }
+        "urlcolor" => {
+            if let Some(c) = parse_color_spec(value) {
+                cfg.url_color = Some(c);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: usize) {
     if depth > 6 {
         return;
@@ -1934,6 +2131,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
             cfg.paragraph_tolerance = 9999.0;
             cfg.emergency_stretch = 3.0 * cfg.base_size;
         }
+        apply_hyperref_colors(cfg, &text);
         apply_local_styles(cfg, &text, base, depth + 1);
     }
     // The document body itself may switch to \sloppy (the Shor paper does);
@@ -1943,6 +2141,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         cfg.paragraph_tolerance = 9999.0;
         cfg.emergency_stretch = 3.0 * cfg.base_size;
     }
+    apply_hyperref_colors(cfg, source);
 }
 
 fn latex_font_size(name: &str) -> Option<f64> {

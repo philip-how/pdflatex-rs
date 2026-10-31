@@ -100,6 +100,11 @@ pub struct LayoutConfig {
     pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
+    /// hyperref `colorlinks=true`.
+    pub colorlinks: bool,
+    pub cite_color: Option<u32>,
+    pub link_color: Option<u32>,
+    pub url_color: Option<u32>,
     /// True when the document calls \frenchspacing.
     pub frenchspacing: bool,
     pub emergency_stretch: Pt,
@@ -269,6 +274,10 @@ impl Default for LayoutConfig {
             font_expansion: 0.0,
             display_plain_below_extra: 0.0,
             page_numbers: true,
+            colorlinks: false,
+            cite_color: None,
+            link_color: None,
+            url_color: None,
             frenchspacing: false,
             emergency_stretch: 0.0,
             title_bold: false,
@@ -991,6 +1000,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     self.heading_keep = true;
                 }
                 Block::DisplayMath(d) => {
+                    let prev_depth = prev_para_depth;
                     prev_para_depth = None;
                     let after_display =
                         block_index > 0 && matches!(blocks[block_index - 1], Block::DisplayMath(_));
@@ -1050,11 +1060,31 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         && block_index > 0
                         && matches!(blocks[block_index - 1], Block::Paragraph(_))
                     {
-                        // TeX keeps the paragraph's baselineskip glue before
-                        // a normal display; the short-display skip replaces
-                        // it instead.
+                        // TeX keeps the paragraph's interline glue before a
+                        // normal display: \baselineskip minus the previous
+                        // line's depth and the display's first row height,
+                        // clamped to \lineskip.  The short-display skip
+                        // replaces it instead.  Other classes keep their
+                        // calibrated approximation until their display
+                        // skips are re-validated.
+                        let height = if self.cfg.legacy209 {
+                            let first_height =
+                                display.rows.first().map(|r| r.height).unwrap_or(0.0);
+                            match prev_depth {
+                                Some(depth)
+                                    if depth + first_height
+                                        <= self.cfg.baselineskip - self.cfg.lineskiplimit =>
+                                {
+                                    self.cfg.baselineskip - depth - first_height
+                                }
+                                Some(_) => self.cfg.lineskip,
+                                None => 0.0,
+                            }
+                        } else {
+                            (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0)
+                        };
                         out.push(VNode::Glue {
-                            height: (self.cfg.baselineskip - self.cfg.base_size * 0.80).max(0.0),
+                            height: height.max(0.0),
                             stretch: 1.0,
                             shrink: 0.0,
                         });
