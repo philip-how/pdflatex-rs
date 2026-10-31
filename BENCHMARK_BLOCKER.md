@@ -587,3 +587,24 @@ line breaks match the reference, and cut BERT text differences by ~150.
    not inferred at the next paragraph.
 12. Keep the smoke suite at 5/5 and extend it with regression fixtures for
    the parser/spacing bugs fixed here.
+13. Times font metrics: psnfss `ot1ptm.fd` maps the family to `<-> ptmr7t`
+    (the 7t design), not `ptmr8t`.  The reference's Times line boxes are
+    6.81989+2.16492 where the 8t TFMs give 6.77991+2.16492.  Wiring the 7t
+    TFMs (ptmr7t/ptmb7t/ptmri7t/ptmbi7t) makes GAN's line and heading boxes
+    match exactly, but the aggregate metric stays flat (and is +76 at the
+    moment) because the page-fill equation still differs.  The correct
+    companion changes are NIPS14's `\section` 9/6.75, `\subsection` 8.1/3.6,
+    `\subsubsection` 6.75/2.25, `\parskip` 6pt with no stretch, and the
+    pre-heading parskip+interline glue.  Re-test all together once the page
+    fill is matched.
+14. `apply_section_styles` only parses a style file's `\@startsection`
+    values when `style_skips` is set (naacl only), so nips14 currently falls
+    back to article's 3.5ex/2.3ex and the class-specific calibrations.  The
+    style's real skips are section 9/6.75, subsection 8.1/3.6,
+    subsubsection 6.75/2.25 (ex = 4.5pt for Times).
+15. Page-fill accounting: reference NIPS page ratios from the box trace are
+    1.37703 (p1), 1.51808 (p2), 0.749 (p3), 0.51779 (p4), 0.1071 (p5).
+    Loom's ratios after the 7t metrics and heading fixes are still offset by
+    a few points of "content" (box h+d + glue); the remaining delta on p2 is
+    ~3.4pt of content and ~0.6pt of stretch.  Find the missing glue/box
+    height before retrying expansion or per-page offsets.
