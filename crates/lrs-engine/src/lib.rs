@@ -229,6 +229,7 @@ impl Engine {
             // The ATLAS preprint cover leaves the body pages 4.25pt lower
             // than the reference's text block.
             layout_cfg.margin_top -= 4.272;
+            layout_cfg.flushleft_width_extra = 2.4;
             // The cover is page 0 and the folio sits 23.93pt higher.
             layout_cfg.page_number_offset = -1;
             layout_cfg.footskip -= 24.02;
@@ -1615,6 +1616,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         } else {
             15.0
         },
+        flushleft_width_extra: 0.0,
         par_skip: 0.0,
         baselineskip: if size >= 11.9 {
             14.5

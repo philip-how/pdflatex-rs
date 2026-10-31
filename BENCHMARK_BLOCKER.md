@@ -764,3 +764,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     116.315002), Higgs drops 137,598 -> 135,180: text 2,503 -> 2,327,
     style 7,897 -> 7,545, position 127,198 -> 125,308.  Only Higgs uses
     elsarticle; all eight page counts and smoke remain exact.
+36. The ATLAS author list's flushleft measure is 2.4pt wider than the
+    body text block; without it the 22nd line breaks one name early and
+    every later line is shifted.  A class-scoped `flushleft_width_extra`
+    (elsarticle/preprintcover only) restores the later line contents and
+    aligns the final author-list page exactly (page 45: 12 glyph diffs).
+    Higgs 135,180 -> 133,786 (text 2,327 -> 2,371, style 7,545 -> 7,228,
+    position 125,308 -> 124,187); 45 pages and all other papers are
+    unchanged.

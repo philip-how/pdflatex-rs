@@ -198,6 +198,9 @@ pub struct LayoutConfig {
     pub first_page_notice: Option<String>,
     pub notice_size: Option<Pt>,
     pub par_indent: Pt,
+    /// Full-width flushleft blocks (ATLAS author list) use this extra
+    /// measure; the reference's flush list is slightly wider than the body.
+    pub flushleft_width_extra: Pt,
     pub par_skip: Pt,
     pub baselineskip: Pt,
     pub lineskip: Pt,
@@ -349,6 +352,7 @@ impl Default for LayoutConfig {
             first_page_notice: None,
             notice_size: None,
             par_indent: 15.0,
+            flushleft_width_extra: 0.0,
             par_skip: 0.0,
             baselineskip: 12.0,
             lineskip: 1.0,
@@ -1399,7 +1403,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     if matches!(a, Align::Left | Align::Right) {
                         self.cfg.par_indent = 0.0;
                     }
-                    let mut inner = self.layout_blocks(aligned_blocks, width, x, *a);
+                    let aligned_width = if matches!(a, Align::Left) && width > 400.0 {
+                        width + self.cfg.flushleft_width_extra
+                    } else {
+                        width
+                    };
+                    let mut inner = self.layout_blocks(aligned_blocks, aligned_width, x, *a);
                     self.cfg.par_indent = saved_indent;
                     if self.cfg.aligned_para_context {
                         if let Some(depth) = prev_para_depth {
