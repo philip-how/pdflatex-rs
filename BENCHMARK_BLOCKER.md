@@ -740,3 +740,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     correct 36.8pt section gap includes the class's parskip and a full
     interline, but any local heading glue change is redistributed by
     flushbottom and cannot be applied without the full vertical list.
+33. Shor's 2.09 bibliography is an 8pt list with 9.5pt entry leading and
+    a much larger inter-entry skip than the generic 4.279pt.  The
+    reference pitch is 9.46pt inside an entry and 15.78pt between
+    entries; setting leading 9.5 and itemsep 5.7 reproduces the 9.46pt
+    leading and most of the inter-entry gap while keeping the 28-page
+    count.  Larger itemsep values (6.0+) match the pitch but add a 29th
+    page, so 5.7 is the largest shippable value.  Shor 53,287 -> 53,043;
+    corpus 367,620 -> 367,376, all eight page counts unchanged.

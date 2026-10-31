@@ -439,6 +439,10 @@ impl Engine {
             // TeX's \lineskip (1pt), not just the generic skip.
             layout_cfg.display_plain_below_extra = 1.0;
             layout_cfg.display_above_plain = Some(10.0);
+            // 2.09 article's bibliography is a list with the class
+            // \itemsep and a 9.5pt entry leading.
+            layout_cfg.bibliography_leading = Some(9.5);
+            layout_cfg.bibliography_itemsep = Some(5.7);
         }
         let mut parse_options = parse_options_for(&class.0, &class.1);
         parse_options.size_overrides = layout_cfg.size_overrides.clone();
