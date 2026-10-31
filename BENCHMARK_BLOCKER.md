@@ -228,6 +228,15 @@ metric is unchanged, but the page-1 path inventory no longer reports the
 missing bars.  The remaining title-block work (author-name line widths
 and the abstract/introduction gaps) is parked on `title-blocks`.
 
+NIPS page 1's `\tracingoutput` dump confirms the title block is a
+`\vbox(163.75346+0.0)` containing the 4pt/1pt rules, title, author and
+the `\glue 21.68121 minus 7.22743` tail; the Abstract heading is
+*outside* that vbox, preceded by `glue 5.42003`, `\baselineskip
+2.73206`, and an 8.26794-high centered heading.  The abstract body is a
+quote shifted 36pt with 325.48499 width.  The remaining page-1 offsets
+(abstract body +0.478pt, first section +2.494pt) live in that body/page-
+fill sequence, not in the title block itself.
+
 **Fixture check before any comparison:** every non-generated file in
 `<paper>/candidate` must match `<paper>/prepared` (and
 `.cache/sources/<paper>`) byte-for-byte.  A stale figure PDF can change
