@@ -1241,7 +1241,9 @@ impl<'a> MathLayouter<'a> {
             let big5 = self.mathex_at(cur_size, 13);
             let big3 = self.mathex_at(cur_size, 11);
             let big1 = self.mathex_at(cur_size, 9);
-            let mut shift_up = big3 - cb.height;
+            // TeX's op-limit clearance measures the upper limit from its
+            // depth (the vbox reference point), not its full height.
+            let mut shift_up = big3 - cb.depth;
             if shift_up < big1 {
                 shift_up = big1;
             }
