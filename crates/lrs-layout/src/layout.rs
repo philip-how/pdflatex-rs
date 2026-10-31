@@ -4933,7 +4933,9 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 // left and the left mark at the right; odd pages the right
                 // mark at the left and the page number at the right.
                 let size = self.cfg.base_size;
-                let baseline = self.cfg.media_height - 93.25;
+                // 93.25 - 3080sp puts the head on the reference's tm grid;
+                // an integer-sp shift keeps the following Td deltas exact.
+                let baseline = self.cfg.media_height - 93.25 + 3080.0 / 65536.0;
                 let left = self.cfg.margin_left + even_shift;
                 let right = left + self.cfg.text_width;
                 let mut num = self.shape_text(&text, TextStyle::default().with_size(size));
