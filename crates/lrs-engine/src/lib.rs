@@ -228,6 +228,9 @@ impl Engine {
             // The ATLAS preprint cover leaves the body pages 4.25pt lower
             // than the reference's text block.
             layout_cfg.margin_top -= 4.25;
+            // The cover is page 0 and the folio sits 23.93pt higher.
+            layout_cfg.page_number_offset = -1;
+            layout_cfg.footskip -= 24.02;
         }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
@@ -267,6 +270,9 @@ impl Engine {
             // Its section skips are not modelled yet, so keep the calibrated
             // article heading interline rather than the size-derived one.
             layout_cfg.heading_interline = false;
+            // nips_2017 section headings use 1.5ex after plus the class's
+            // 5.5pt paragraph skip and a full interline.
+            layout_cfg.heading_after[2] = Some(25.2);
             // \subsection and \subsubsection use \normalsize.
             layout_cfg.heading_size[3] = Some(10.0);
             layout_cfg.heading_size[4] = Some(10.0);
@@ -1518,6 +1524,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         array_stretch: 1.0,
         size_overrides: Vec::new(),
         page_numbers: true,
+        page_number_offset: 0,
         colorlinks: false,
         cite_color: None,
         link_color: None,

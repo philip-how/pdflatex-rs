@@ -100,6 +100,9 @@ pub struct LayoutConfig {
     pub display_plain_below_extra: Pt,
     /// False when the document selects \pagestyle{empty}.
     pub page_numbers: bool,
+    /// Printed page number = physical page + offset (preprintcover prints
+    /// the cover as page 0).
+    pub page_number_offset: i32,
     /// hyperref `colorlinks=true`.
     pub colorlinks: bool,
     pub cite_color: Option<u32>,
@@ -286,6 +289,7 @@ impl Default for LayoutConfig {
             font_expansion: 0.0,
             display_plain_below_extra: 0.0,
             page_numbers: true,
+            page_number_offset: 0,
             colorlinks: false,
             cite_color: None,
             link_color: None,
@@ -5317,7 +5321,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             0.0
         };
         // pdfTeX emits the running head at the start of the page stream.
-        let text = number.to_string();
+        let text = (number as i64 + self.cfg.page_number_offset as i64).to_string();
         if let Some((leftmark, rightmark)) = &self.cfg.page_header {
             if number > 1 {
                 // LaTeX's myheadings: even pages have the page number at the

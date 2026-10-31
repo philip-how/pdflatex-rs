@@ -726,3 +726,10 @@ line breaks match the reference, and cut BERT text differences by ~150.
     height/footskip correction alone improves Higgs 137,620 -> 83,289
     but yields 47 pages, so it must wait for the missing title page and
     the exact float/body flow.
+30. preprintcover prints the cover as page 0, so every body folio is one
+    less than the physical page; the folio also sits 24.02pt higher than
+    the generic footer.  A `page_number_offset` config plus the footskip
+    correction puts the Higgs folio at 743.964 vs 743.962 and the printed
+    number at the reference value (e.g. "30" on physical page 31),
+    improving Higgs 137,620 -> 137,598 without changing the 45-page
+    count.
