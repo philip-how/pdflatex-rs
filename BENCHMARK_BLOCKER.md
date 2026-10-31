@@ -782,3 +782,16 @@ line breaks match the reference, and cut BERT text differences by ~150.
     lower than the reference (a preceding paragraph-flow difference), but
     the pseudocode geometry is now correct and will pay off once that
     page flow is exact.
+33. microtype font expansion is now rendered per line: the line's
+    surplus (or deficit) is absorbed by scaling the glyph widths up to
+    pdfTeX's 2% limit in 0.1% steps, the remaining error going through
+    the glue.  The PDF writer applies the scale as a horizontal text
+    matrix, so pymupdf reports the reference's font sizes (10.062 /
+    9.862 / 9.963).  On attention the glyph-style count falls
+    20,600 -> 12,306 and the corpus total moves 362,392 -> 362,386;
+    the position count rises because the same glyphs now sit at the
+    reference's expanded offsets on pages whose line flow already
+    differs.  Attention's remaining gap is page flow, not expansion.
+    The expansion grid is 0.1% (the reference's size bins are
+    0.005pt apart: 9.8625/9.8675/9.8725...), and pymupdf's reported
+    size is sqrt of the text-matrix scale.
