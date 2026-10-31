@@ -710,3 +710,19 @@ line breaks match the reference, and cut BERT text differences by ~150.
     (21,266) but the visible frame matches.  The remaining gap is the
     missing align above-skip in the algorithm (9.7pt at the display) and
     an 18pt paragraph-flow lead earlier on GAN page 4.
+29. Higgs/ATLAS uses preprintcover + elsarticle 3p.  The body pages were
+    4.25pt low relative to the reference; subtracting that from \topmargin
+    puts every body page's first baseline at the reference (116.34 vs
+    116.31) without changing any page count.  flushleft/flushright also
+    left \parindent at the class value, indenting the first line of
+    atlas_authlist by 10pt; centre/flush environments now zero it, and
+    the author-list first line starts at the reference x.  Both fixes are
+    metric-neutral for higgs (its pages still differ structurally) but
+    visibly align the page tops and the author grid.  The remaining Higgs
+    defects are larger: the reference preprintcover prints a separate
+    cover page *and* the paper title page, the body text block is one
+    12pt line shorter with a 12pt smaller footskip, and the folio sits
+    23.9pt higher (and is numbered physical page - 1).  Applying the
+    height/footskip correction alone improves Higgs 137,620 -> 83,289
+    but yields 47 pages, so it must wait for the missing title page and
+    the exact float/body flow.

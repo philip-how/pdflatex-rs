@@ -1389,7 +1389,14 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     align: a,
                     blocks: aligned_blocks,
                 } => {
+                    // flushleft/flushright set \parindent to zero (center
+                    // paragraphs already force it in par_cfg).
+                    let saved_indent = self.cfg.par_indent;
+                    if matches!(a, Align::Left | Align::Right) {
+                        self.cfg.par_indent = 0.0;
+                    }
                     let mut inner = self.layout_blocks(aligned_blocks, width, x, *a);
+                    self.cfg.par_indent = saved_indent;
                     if self.cfg.aligned_para_context {
                         if let Some(depth) = prev_para_depth {
                             if let Some(idx) = inner.iter().position(|n| matches!(n, VNode::Box(_))) {

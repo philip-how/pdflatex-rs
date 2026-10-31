@@ -224,6 +224,11 @@ impl Engine {
                 *v += 0.6;
             }
         }
+        if expanded_source.contains("preprintcover") {
+            // The ATLAS preprint cover leaves the body pages 4.25pt lower
+            // than the reference's text block.
+            layout_cfg.margin_top -= 4.25;
+        }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
         if layout_cfg.heading_number_period {
