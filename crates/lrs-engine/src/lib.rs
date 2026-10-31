@@ -1289,6 +1289,8 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         par_skip_stretch: 1.0,
         style_skips: false,
         legacy209: false,
+        display_above_plain: None,
+        display_below_plain: None,
         display_above_extra: 0.0,
         display_below_extra: 0.0,
         display_plain_above_extra: 0.0,
@@ -1444,6 +1446,16 @@ fn apply_setlength(cfg: &mut LayoutConfig, source: &str) {
         };
         let (value, after_value) = balanced_group(rest_name, value_open);
         match name.trim() {
+            "\\abovedisplayskip" => {
+                if let Some(v) = parse_dim_tex(&value) {
+                    cfg.display_above_plain = Some(v);
+                }
+            }
+            "\\belowdisplayskip" => {
+                if let Some(v) = parse_dim_tex(&value) {
+                    cfg.display_below_plain = Some(v);
+                }
+            }
             "\\parskip" if cfg.style_skips => {
                 if let Some(v) = parse_dim_tex(&value) {
                     cfg.par_skip = v;
@@ -1753,6 +1765,31 @@ fn inject_local_definitions(source: &str, base: &Path, depth: usize) -> String {
     }
 }
 
+/// Read `\abovedisplayskip` / `\belowdisplayskip` from a class or style
+/// file.  Direct assignments carry a leading dimension; the symbolic
+/// `\belowdisplayskip \abovedisplayskip` form is ignored.
+fn apply_display_skips(cfg: &mut LayoutConfig, source: &str) {
+    for (key, field) in [
+        ("\\abovedisplayskip", 0u8),
+        ("\\belowdisplayskip", 1u8),
+    ] {
+        let mut rest = source;
+        while let Some(pos) = rest.find(key) {
+            let after = &rest[pos + key.len()..];
+            let line = after.split('\n').next().unwrap_or("");
+            let value = line.trim_start().trim_start_matches('=').trim_start();
+            if let Some(v) = parse_dim(value) {
+                if field == 0 {
+                    cfg.display_above_plain = Some(v);
+                } else {
+                    cfg.display_below_plain = Some(v);
+                }
+            }
+            rest = after;
+        }
+    }
+}
+
 fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: usize) {
     if depth > 6 {
         return;
@@ -1820,6 +1857,7 @@ fn apply_local_styles(cfg: &mut LayoutConfig, source: &str, base: &Path, depth: 
         if strip_comments(&text).contains("\\pagestyle{empty}") {
             cfg.page_numbers = false;
         }
+        apply_display_skips(cfg, &text);
         apply_section_styles(cfg, &text);
         apply_caption_style(cfg, &text);
         apply_notice_style(cfg, &text, &options);

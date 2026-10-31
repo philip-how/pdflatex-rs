@@ -82,6 +82,10 @@ pub struct LayoutConfig {
     pub style_skips: bool,
     /// LaTeX 2.09 document (\documentstyle).
     pub legacy209: bool,
+    /// Class `\abovedisplayskip` / `\belowdisplayskip` (style-file
+    /// values).  `None` uses the size default.
+    pub display_above_plain: Option<Pt>,
+    pub display_below_plain: Option<Pt>,
     /// Extra space around display math for a class whose skips differ.
     pub display_above_extra: Pt,
     pub display_below_extra: Pt,
@@ -255,6 +259,8 @@ impl Default for LayoutConfig {
             par_skip_stretch: 1.0,
             style_skips: false,
             legacy209: false,
+            display_above_plain: None,
+            display_below_plain: None,
             display_above_extra: 0.0,
             display_below_extra: 0.0,
             display_plain_above_extra: 0.0,
@@ -1013,16 +1019,30 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             w + 2.0 * self.cfg.base_size <= display_start + 0.01
                         });
                     prev_line_width = None;
+                    let default_above = if self.cfg.base_size >= 11.5 {
+                        12.0
+                    } else if self.cfg.base_size >= 10.5 {
+                        11.0
+                    } else {
+                        7.0
+                    };
                     let (above, below) = if after_display {
                         (1.0, 6.0)
                     } else if short_display {
                         (0.0, 6.5)
-                    } else if self.cfg.base_size >= 11.5 {
-                        (12.0, 12.0)
-                    } else if self.cfg.base_size >= 10.5 {
-                        (11.0, 11.0)
                     } else {
-                        (7.0, 10.0)
+                        (
+                            self.cfg.display_above_plain.unwrap_or(default_above),
+                            self.cfg
+                                .display_below_plain
+                                .unwrap_or(if self.cfg.base_size >= 11.5 {
+                                    12.0
+                                } else if self.cfg.base_size >= 10.5 {
+                                    11.0
+                                } else {
+                                    10.0
+                                }),
+                        )
                     };
                     if !after_display
                         && !short_display
