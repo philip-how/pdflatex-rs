@@ -1733,7 +1733,11 @@ impl Parser {
                 } else {
                     RefKind::Ref
                 };
-                out.push(Inline::Ref { key, kind });
+                out.push(Inline::Ref {
+                    key,
+                    kind,
+                    style: *style,
+                });
                 true
             }
             "cite" | "newcite" | "shortcite" => {
@@ -1741,6 +1745,7 @@ impl Parser {
                 out.push(Inline::Ref {
                     key,
                     kind: RefKind::Cite,
+                    style: *style,
                 });
                 true
             }
@@ -1749,6 +1754,7 @@ impl Parser {
                 out.push(Inline::Ref {
                     key,
                     kind: RefKind::CiteText,
+                    style: *style,
                 });
                 true
             }
@@ -1757,6 +1763,7 @@ impl Parser {
                 out.push(Inline::Ref {
                     key,
                     kind: RefKind::CiteParen,
+                    style: *style,
                 });
                 true
             }
@@ -1765,6 +1772,7 @@ impl Parser {
                 out.push(Inline::Ref {
                     key,
                     kind: RefKind::CiteAuthor,
+                    style: *style,
                 });
                 true
             }
@@ -1773,6 +1781,7 @@ impl Parser {
                 out.push(Inline::Ref {
                     key,
                     kind: RefKind::CiteYear,
+                    style: *style,
                 });
                 true
             }

@@ -967,7 +967,7 @@ fn resolve_inline_vec(
     let mut out: Vec<Inline> = Vec::with_capacity(inlines.len());
     for mut inline in inlines.drain(..) {
         match &mut inline {
-            Inline::Ref { key, kind } => {
+            Inline::Ref { key, kind, style } => {
                 // LaTeX's \@citex puts each bibitem label in an \hbox and
                 // separates entries with a comma, a penalty and a space:
                 // breaks inside an author name are impossible, while breaks
@@ -981,8 +981,8 @@ fn resolve_inline_vec(
                     && matches!(kind, RefKind::Cite | RefKind::CiteParen)
                 {
                     let style = lrs_tex::TextStyle {
-                        color: cite_color.unwrap_or(0),
-                        ..lrs_tex::TextStyle::default()
+                        color: cite_color.unwrap_or(style.color),
+                        ..*style
                     };
                     let (open, close) = if matches!(kind, RefKind::CiteParen) {
                         ("(", ")")

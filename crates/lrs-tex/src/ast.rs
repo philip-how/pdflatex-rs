@@ -185,6 +185,9 @@ pub enum Inline {
     Ref {
         key: String,
         kind: RefKind,
+        /// Style current where the reference command appeared; synthesized
+        /// citation text must inherit it (an 11pt body citation is not 10pt).
+        style: TextStyle,
     },
     Link {
         url: String,
