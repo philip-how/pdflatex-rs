@@ -268,8 +268,14 @@ impl Engine {
             }
             layout_cfg.author_leading = Some(11.0);
             layout_cfg.par_skip = 6.0;
-            layout_cfg.abstract_top_extra = -0.583;
-            layout_cfg.footnote_bottom = -4.3;
+            layout_cfg.abstract_top_extra = 0.117;
+            layout_cfg.footnote_bottom = -4.08;
+            // NIPS14's \footnotesize is 9pt/11pt with a 6pt raised mark.
+            layout_cfg.footnote_size = 9.0;
+            layout_cfg.footnote_leading = 11.0;
+            layout_cfg.footnote_marker_size = Some(6.0);
+            layout_cfg.footnote_marker_raise = Some(3.809);
+            layout_cfg.footnote_height_extra = 0.954;
             layout_cfg.caption_size = Some(9.0);
             layout_cfg.caption_leading = Some(10.0);
             layout_cfg.caption_label_size = Some(layout_cfg.base_size);
@@ -282,7 +288,8 @@ impl Engine {
             layout_cfg.display_below_extra = 2.9;
             layout_cfg.display_plain_above_extra = -4.3;
             layout_cfg.display_plain_below_extra = -3.0;
-            layout_cfg.heading_after_extra = -1.8;
+            layout_cfg.heading_after_extra = -2.925;
+            layout_cfg.heading_before_extra = -1.63;
         }
         // Hyperref's page anchor sits at 1in + \topmargin - 1bp from the
         // paper top.  Recover \topmargin from the text block position.
@@ -1490,6 +1497,9 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
             8.0
         },
         footnote_bottom: 20.0,
+        footnote_marker_size: None,
+        footnote_marker_raise: None,
+        footnote_height_extra: 0.0,
         footnote_sep: 2.0,
         footnote_label_width: None,
         footnote_first_gap_extra: 0.0,

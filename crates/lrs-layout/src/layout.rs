@@ -138,6 +138,11 @@ pub struct LayoutConfig {
     pub base_size: Pt,
     /// \footnotesize size and leading for the class size.
     pub footnote_size: Pt,
+    /// Explicit footnote mark size/raise (NIPS uses a 6pt CMSY mark).
+    pub footnote_marker_size: Option<Pt>,
+    pub footnote_marker_raise: Option<Pt>,
+    /// Extra box height per footnote when the mark is customised.
+    pub footnote_height_extra: Pt,
     /// Distance from the text-block bottom to the footnote area.
     pub footnote_bottom: Pt,
     /// Gap between consecutive footnote blocks.
@@ -302,6 +307,9 @@ impl Default for LayoutConfig {
             author_leading: None,
             base_size: 10.0,
             footnote_size: 8.0,
+            footnote_marker_size: None,
+            footnote_marker_raise: None,
+            footnote_height_extra: 0.0,
             footnote_bottom: 20.0,
             footnote_sep: 2.0,
             footnote_label_width: None,
@@ -3999,7 +4007,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             }
             let note_width = self.cfg.column_width();
             let note_indent = self.cfg.base_size * 1.1133 + 66.0 / 65536.0;
-            let marker_size = note_size * 0.75;
+            let marker_size = self.cfg.footnote_marker_size.unwrap_or(note_size * 0.75);
             let marker_text = note.mark.clone().unwrap_or_else(|| note.number.to_string());
             let mut marker =
                 self.shape_text(&marker_text, TextStyle::default().with_size(marker_size));
@@ -4013,12 +4021,16 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             cfg.base_size = note_size;
             cfg.baselineskip = self.cfg.footnote_leading;
             let layout = self.par.layout(&body_inlines, &cfg);
-            let height = layout
-                .lines
-                .first()
-                .map(|l| l.height)
-                .unwrap_or(0.0)
-                .max(marker.height + note_size * 0.352);
+            let marker_raise = self
+                .cfg
+                .footnote_marker_raise
+                .unwrap_or(note_size * 0.352);
+            let line_height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
+            let height = if self.cfg.footnote_marker_raise.is_some() {
+                line_height + self.cfg.footnote_height_extra
+            } else {
+                line_height.max(marker.height + marker_raise)
+            };
             let depth = layout
                 .lines
                 .iter()
@@ -4031,7 +4043,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             let mut baseline = 0.0;
             marker.shift(
                 note_indent + label_width - marker.width,
-                note_size * 0.352 + 0.007,
+                marker_raise + 0.007,
             );
             hb.items.extend(marker.items);
             for (i, line) in layout.lines.iter().enumerate() {
