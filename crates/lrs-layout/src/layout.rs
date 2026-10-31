@@ -4789,7 +4789,8 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                     // queued (or were deferred before this page started)
                     // keep later floats of their kind from passing them.
                     for k in 0..2 {
-                        let kind = if k == 1 { 't' } else { 'b' };
+                        // Slot 0 is figures ('f'), slot 1 is tables ('t').
+                        let kind = if k == 1 { 't' } else { 'f' };
                         float_blocked[k] = deferred_floats.iter().any(|f| f.kind == kind)
                             || deferred_wide.iter().any(|w| w.kind == kind)
                             || next_floats.iter().any(|f| f.kind == kind)

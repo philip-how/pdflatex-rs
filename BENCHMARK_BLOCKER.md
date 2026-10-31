@@ -830,3 +830,15 @@ line breaks match the reference, and cut BERT text differences by ~150.
     7 on 21), so it is not shippable.  `\fontsize{9.79}{11.72}` in the
     ATLAS affiliation list is also parsed but not applied yet; applying
     it shortens the author list by a page for the same reason.
+38. Float-type blocking used the wrong slot key on the second column of a
+    page: slot 0 looked for kind 'b' while every figure is kind 'f', so a
+    figure deferred in column 1 did not stop a later figure from being
+    pulled into column 2.  Figure 11 could therefore be placed before
+    Figure 10 (Higgs) and Figure 5 jumped from page 6 to page 15 (the
+    reference has it on page 14).  Fixing the key puts figures back in
+    document order: Higgs 132,615 -> 131,474, ResNet 29,414 -> 31,194
+    because pages 6-9 lose an early figure the reference also does not
+    have there, and the corpus total 362,423 -> 363,062.  This is
+    shipped as a correctness fix; the remaining ResNet cost is the
+    early-float/page-builder gap (the reference defers Figures 3-7 to
+    pages 13-15).
