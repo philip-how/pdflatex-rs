@@ -856,3 +856,17 @@ line breaks match the reference, and cut BERT text differences by ~150.
     361,872 with every page count exact and smoke 5/5.  The remaining
     one-page float lag (Figures 7-12 on 21-23 vs 20-22) comes from the
     float/page builder, not this front matter.
+40. elsarticle sets \\@afterindenttrue, so the paragraph after a section
+    heading keeps its first-line indent.  Enabling it alone made the
+    Higgs introduction's first line break after "The" because the
+    indented target had no feasible older break, and the paragraph fell
+    into the tolerance-10000 pass.  The missing break is inside the
+    citation range "[1--4]": TeX breaks after the en-dash ligature with
+    \\exhyphenpenalty.  Adding a break opportunity after en/em dashes in
+    text fixes the first line ("The Standard Model ... [1-" / "4] has")
+    and, with the indent enabled, page 2's body starts at x=74.5 like
+    the reference.  The cost is ~6k on Higgs (other pages re-flow) and
+    ~5.5k on ResNet when the break is also allowed after explicit
+    hyphens, so the indent plus dash breaks are held for the general
+    line-break parity work.  En-dash-only breaks without the indent are
+    metric-neutral (corpus 361,877 vs 361,872).
