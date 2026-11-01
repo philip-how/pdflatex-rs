@@ -1380,6 +1380,24 @@ pub fn tokens_to_text(tokens: &[Token]) -> String {
                     "!" => {}
                     "quad" => out.push_str("  "),
                     "qquad" => out.push_str("    "),
+                    "kern" | "mkern" | "hskip" | "mskip" | "hspace" | "hspace*" => {
+                        i += 1;
+                        while i < tokens.len() && tokens[i].is_space() {
+                            i += 1;
+                        }
+                        if i < tokens.len() && tokens[i].is_begin_group() {
+                            let (_g, n) = take_group(tokens, i);
+                            i = n;
+                        } else {
+                            while i < tokens.len() && !tokens[i].is_space() {
+                                i += 1;
+                            }
+                        }
+                        if i < tokens.len() && tokens[i].is_space() {
+                            i += 1;
+                        }
+                        continue;
+                    }
                     "and" => out.push_str(", "),
                     "ldots" | "dots" => out.push('…'),
                     "textbackslash" => out.push('\\'),

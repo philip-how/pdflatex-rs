@@ -147,6 +147,8 @@ pub enum Inline {
         shrink: Length,
     },
     Kern(Length),
+    /// A vertical skip (`\vspace`) inside running text.
+    VSpace(Length),
     /// TeX's `\/`: insert the preceding character's italic correction.
     ItalicCorrection,
     /// An explicit penalty (e.g. the `\penalty1000` between citation

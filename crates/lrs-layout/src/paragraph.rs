@@ -394,6 +394,7 @@ impl<'a> ParagraphLayouter<'a> {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::ForcedBreak);
                 }
+                Inline::VSpace(_) => {}
                 Inline::Rule {
                     width,
                     height,
@@ -1615,6 +1616,7 @@ impl<'a> ParagraphLayouter<'a> {
                     hb.depth = hb.depth.max(sup.depth);
                     hb.items.extend(sup.items);
                 }
+                Inline::VSpace(_) => {}
                 Inline::Math(expr) => {
                     let m = crate::mathlayout::layout_expr(
                         self.fonts,

@@ -842,3 +842,17 @@ line breaks match the reference, and cut BERT text differences by ~150.
     shipped as a correctness fix; the remaining ResNet cost is the
     early-float/page-builder gap (the reference defers Figures 3-7 to
     pages 13-15).
+39. The elsarticle front matter is now calibrated end to end: the
+    title lead/leading, author lead/leading, the dedication \vspace
+    inside \author (via Inline::VSpace and author segment layout), the
+    27.61pt tail and the flush-left full-width abstract.  Page 2 of
+    Higgs now matches the reference to a tenth of a point (title
+    126.3/144.2, author 174.0, dedication 214.3, Abstract 272.1 at
+    x=64.5, body 290.0 at x=74.5).  The \GeV macro's
+    ``\textrm{Ge\kern -0.1em V}'' no longer leaks its dimension as text
+    (54 occurrences of ``Ge-0.1em V'' removed), and the elsarticle text
+    height is 3pt smaller so the author list keeps the reference page
+    break.  Higgs 132,615 -> 130,167 (45 pages); corpus 362,423 ->
+    361,872 with every page count exact and smoke 5/5.  The remaining
+    one-page float lag (Figures 7-12 on 21-23 vs 20-22) comes from the
+    float/page builder, not this front matter.

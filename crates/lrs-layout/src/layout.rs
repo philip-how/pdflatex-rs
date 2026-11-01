@@ -1278,7 +1278,55 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 }
                 Block::Abstract(inner) => {
                     prev_para_depth = None;
-                    if self.cfg.column_count() > 1 {
+                    if self.meta.class == "elsarticle" {
+                        let heading_size = self
+                            .cfg
+                            .abstract_heading_size
+                            .unwrap_or(self.cfg.base_size);
+                        let mut style = TextStyle::default().with_size(heading_size);
+                        style.bold = true;
+                        let mut cfg = self.par_cfg(width);
+                        cfg.align = Align::Left;
+                        cfg.indent = 0.0;
+                        let hl = self.par.layout(
+                            &[Inline::Text {
+                                text: "Abstract".into(),
+                                style,
+                            }],
+                            &cfg,
+                        );
+                        self.push_paragraph(&mut out, Rc::new(hl), x);
+                        out.push(VNode::Glue {
+                            height: 9.0 + self.cfg.abstract_body_gap_extra,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
+                        let mut body_blocks = match self.cfg.abstract_size {
+                            Some(size) => restyle_size(inner, size),
+                            None => inner.clone(),
+                        };
+                        if self.cfg.abstract_italic {
+                            body_blocks = restyle_italic(&body_blocks);
+                        }
+                        let saved_indent = self.cfg.par_indent;
+                        if let Some(v) = self.cfg.abstract_par_indent {
+                            self.cfg.par_indent = v;
+                        }
+                        let saved_lead = self.cfg.paragraph_leading;
+                        if self.cfg.abstract_leading.is_some() {
+                            self.cfg.paragraph_leading = self.cfg.abstract_leading;
+                        }
+                        let inner_nodes =
+                            self.layout_blocks(&body_blocks, width, x, Align::Justify);
+                        self.cfg.paragraph_leading = saved_lead;
+                        self.cfg.par_indent = saved_indent;
+                        out.extend(inner_nodes);
+                        out.push(VNode::Glue {
+                            height: 6.0 + self.cfg.abstract_tail_extra,
+                            stretch: 0.0,
+                            shrink: 0.0,
+                        });
+                    } else if self.cfg.column_count() > 1 {
                         out.push(VNode::Glue {
                             height: 16.0 + self.cfg.abstract_top_extra,
                             stretch: 1.0,
@@ -1635,6 +1683,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         self.push_paragraph(&mut out, Rc::new(l), x);
                     }
+                    let mut author_tail_vspace = 0.0;
                     if !self.meta.author.is_empty() {
                         if std::env::var("LRS_DEBUG_BOX").is_ok() {
                             eprintln!(
@@ -1652,11 +1701,29 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             lrs_tex::symbols::latex_size("large", self.cfg.base_size)
                                 .unwrap_or(self.cfg.base_size * 1.2);
                         let author_scale = author_size / default_author;
-                        let author = trim_inline_edges(&restyle_author(
+                        let mut author = trim_inline_edges(&restyle_author(
                             &self.meta.author,
                             author_scale,
                             self.cfg.author_bold,
                         ));
+                        while let Some(last) = author.last() {
+                            match last {
+                                Inline::Text { text, .. } if text.trim().is_empty() => {
+                                    author.pop();
+                                }
+                                Inline::VSpace(len) => {
+                                    author_tail_vspace += crate::paragraph::resolve_length(
+                                        len,
+                                        self.cfg.base_size,
+                                        width,
+                                        self.cfg.text_width,
+                                        self.cfg.text_height,
+                                    );
+                                    author.pop();
+                                }
+                                _ => break,
+                            }
+                        }
                         if self.cfg.author_tabular
                             || author
                                 .iter()
@@ -1672,8 +1739,48 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             cfg.zero_width_notes = true;
                             cfg.baselineskip =
                                 self.cfg.author_leading.unwrap_or(author_size * 1.11);
-                            let l = self.par.layout(&author, &cfg);
-                            self.push_paragraph(&mut out, Rc::new(l), x);
+                            let mut seg_start = 0usize;
+                            let mut segs: Vec<(Option<Pt>, Vec<Inline>)> = Vec::new();
+                            for i in 0..=author.len() {
+                                let skip = author.get(i).and_then(|x| match x {
+                                    Inline::VSpace(len) => Some(crate::paragraph::resolve_length(
+                                        len,
+                                        self.cfg.base_size,
+                                        width,
+                                        self.cfg.text_width,
+                                        self.cfg.text_height,
+                                    )),
+                                    _ => None,
+                                });
+                                if skip.is_some() || i == author.len() {
+                                    segs.push((skip, author[seg_start..i].to_vec()));
+                                    seg_start = i + 1;
+                                }
+                            }
+                            let layouts: Vec<_> = segs
+                                .iter()
+                                .map(|(_, seg)| self.par.layout(seg, &cfg))
+                                .collect();
+                            let mut prev_depth: Option<Pt> = None;
+                            let mut gap: Option<Pt> = None;
+                            for ((skip_after, _), l) in segs.iter().zip(layouts) {
+                                if let (Some(g), Some(pd)) = (gap, prev_depth) {
+                                    let first_h = l.lines.first().map(|x| x.height).unwrap_or(0.0);
+                                    let glue = g + cfg.baselineskip - pd - first_h;
+                                    if glue > 0.001 {
+                                        out.push(VNode::Glue {
+                                            height: glue,
+                                            stretch: 0.0,
+                                            shrink: 0.0,
+                                        });
+                                    }
+                                }
+                                if !l.lines.is_empty() {
+                                    prev_depth = l.lines.last().map(|x| x.depth);
+                                    self.push_paragraph(&mut out, Rc::new(l), x);
+                                }
+                                gap = *skip_after;
+                            }
                         }
                     }
                     if self.cfg.show_date.unwrap_or(!self.meta.date.is_empty())
@@ -1701,6 +1808,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     out.push(VNode::Glue {
                         height: 25.0
                             + column_adjust
+                            + author_tail_vspace
                             + self.cfg.title_tail.unwrap_or(0.0)
                             + if self.cfg.title_tail.is_some() {
                                 5.9

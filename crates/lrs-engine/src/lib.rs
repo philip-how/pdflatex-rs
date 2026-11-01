@@ -230,8 +230,18 @@ impl Engine {
             // than the reference's text block.
             layout_cfg.margin_top -= 4.272;
             layout_cfg.flushleft_width_extra = 2.7;
+            // The elsarticle body block ends 4pt lower than the generic
+            // article value; 3pt keeps the author-list page break at the
+            // reference position while preserving the 53-line columns.
+            layout_cfg.text_height -= 3.0;
             layout_cfg.title_lead = Some(10.1);
             layout_cfg.title_leading = Some(17.93);
+            layout_cfg.author_lead = Some(5.96);
+            layout_cfg.author_leading = Some(11.96);
+            layout_cfg.title_tail = Some(27.61);
+            layout_cfg.abstract_body_gap_extra += 2.1;
+            layout_cfg.abstract_tail_extra += 11.67;
+            layout_cfg.heading_after_extra -= 7.0;
             // The cover is page 0 and the folio sits 23.93pt higher.
             layout_cfg.page_number_offset = -1;
             layout_cfg.footskip -= 24.02;

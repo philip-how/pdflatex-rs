@@ -2166,7 +2166,8 @@ impl Parser {
                 true
             }
             "vspace" | "vspace*" => {
-                let _ = self.parse_length_arg(line);
+                let len = self.parse_length_arg(line);
+                out.push(Inline::VSpace(len));
                 true
             }
             "setlength" | "addtolength" => {
