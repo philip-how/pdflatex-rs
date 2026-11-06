@@ -2518,11 +2518,14 @@ impl Parser {
                 true
             }
             "quad" => {
-                out.push(Inline::Space(Length::Em(1.0)));
+                // \quad is one em of the *current* font, not of the
+                // paragraph's base size (the author tabular runs at 12pt
+                // inside an 11pt document).
+                out.push(Inline::Space(Length::Pt(style.size_pt())));
                 true
             }
             "qquad" => {
-                out.push(Inline::Space(Length::Em(2.0)));
+                out.push(Inline::Space(Length::Pt(2.0 * style.size_pt())));
                 true
             }
             " " => {
