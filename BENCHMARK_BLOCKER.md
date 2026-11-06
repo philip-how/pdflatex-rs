@@ -870,3 +870,21 @@ line breaks match the reference, and cut BERT text differences by ~150.
     hyphens, so the indent plus dash breaks are held for the general
     line-break parity work.  En-dash-only breaks without the indent are
     metric-neutral (corpus 361,877 vs 361,872).
+41. Two more font/shaping gaps were identified this round:
+    (a) OT1 accented letters in Times/Nimbus documents fall back to
+    DejaVu Serif because shape_runs' primary_ok test asks for a direct
+    TFM code and does not consider the \accent+base construction.  A
+    predicate that accepts ot1_decompose characters makes the shaper
+    compose 'e' correctly: GAN's affiliation lines then match the
+    reference exactly ("Université de Montréal" at 259.99, width 92.01,
+    text "Universit´e").  The corpus total moves 21,266 -> 21,327
+    (+61) because the taller composed accents re-flow the NIPS14 title
+    block; the +61 is a flushbottom redistribution, not the accent
+    metrics, so this is held until the title block's vertical glue is
+    exact.
+    (b) ricci's display nabla (129 glyphs) is drawn from the
+    Latin-Modern-Math OTF instead of LMMathSymbols10 because the Type1
+    face's Unicode map lacks U+2207; math_char_run falls through to the
+    OTF.  The AFM does carry a "nabla" glyph (code 0xA1), so a
+    name-based Unicode lookup in the Type1 cmap would restore the
+    reference face.
