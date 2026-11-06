@@ -982,3 +982,14 @@ line breaks match the reference, and cut BERT text differences by ~150.
     identical and pages 32/33/40 drop to 31/621/20.  Higgs
     87,762 -> 78,555; corpus 318,359 -> 309,152, all page counts exact,
     smoke 5/5.
+53. T1's 105 \DeclareTextComposite slots were generated from t1enc.def
+    (s/caron = 178, c/caron = 163, z/caron = 186, y/dieresis = 184,
+    etc.).  This removes the remaining DejaVu fallbacks in the ATLAS
+    names (e.g. "Gorisek" with s/caron was 1.18pt wide and shifted the
+    rest of its line) and page 34/36 drop by 3,288/2,565.  But every
+    affiliation page then grows a +/-0.01pt per-space drift: the lines
+    are ragged lines that shrink to fit, and the corrected glyph widths
+    change the integer-sp natural width that seeds the shrink ratio.
+    Pages 40-43 each lose ~2.9-3.0k, net corpus +9,918, so the composite
+    table is held until the line width is quantised in sp before the
+    shrink ratio is computed.
