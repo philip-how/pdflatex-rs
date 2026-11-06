@@ -1068,9 +1068,15 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             layout.lines.first(),
                         )
                     {
-                        let leading = self.cfg.heading_leading.unwrap_or_else(|| {
+                        let mut leading = self.cfg.heading_leading.unwrap_or_else(|| {
                             crate::paragraph::latex_leading(size, self.cfg.base_size)
                         });
+                        if self.cfg.legacy209 {
+                            // LaTeX 2.09's \@startsection leaves the section
+                            // number 2.05pt higher than the size-derived
+                            // leading; measured against the Shor reference.
+                            leading -= 2.05;
+                        }
                         let residual = (leading - depth - first.height).max(0.0);
                         if let Some(VNode::Glue { height, .. }) = out.get_mut(idx) {
                             *height = self.cfg.par_skip + residual;

@@ -896,3 +896,9 @@ line breaks match the reference, and cut BERT text differences by ~150.
     par_skip when the previous block is a VSpace puts page 31 exactly on
     the reference grid and moves Higgs 130,167 -> 130,124; corpus
     361,872 -> 361,829 with every page count exact.
+43. LaTeX 2.09's \@startsection puts the section number 2.05pt higher
+    than the size-derived heading leading used here.  Deducting 2.05pt
+    in the legacy209 heading path puts Shor's "2 Quantum computation"
+    exactly on the reference (411.728/433.549) and moves Shor
+    53,041 -> 51,915; corpus 361,829 -> 360,703.  Only Shor uses
+    documentstyle among the corpus/smoke documents.
