@@ -24,6 +24,9 @@ struct Atom {
     /// True when the hlist starts with a single character node, as TeX's
     /// `is_char_node(new_hlist(q))` test in `make_scripts` and `make_op`.
     char_like: bool,
+    /// A `\rm`/math text run contributes the italic correction of its final
+    /// character even though the run itself is not a single character node.
+    text_italic: bool,
     big: bool,
     limits: Limits,
 }
@@ -35,6 +38,7 @@ impl Atom {
             class,
             italic: 0.0,
             char_like: false,
+            text_italic: false,
             big: false,
             limits: Limits::No,
         }
@@ -344,9 +348,14 @@ impl<'a> MathLayouter<'a> {
                 }
             }
             let x = result.width;
-            let italic_added = atom.char_like && atom.italic != 0.0;
+            let italic_added = (atom.char_like || atom.text_italic) && atom.italic != 0.0;
             atom.hb.shift(x, 0.0);
-            result.width += atom.hb.width + if atom.char_like { atom.italic } else { 0.0 };
+            result.width += atom.hb.width
+                + if atom.char_like || atom.text_italic {
+                    atom.italic
+                } else {
+                    0.0
+                };
             result.height = result.height.max(atom.hb.height);
             result.depth = result.depth.max(atom.hb.depth);
             result.items.extend(atom.hb.items);
@@ -381,6 +390,7 @@ impl<'a> MathLayouter<'a> {
             },
             italic: 0.0,
             char_like: false,
+            text_italic: false,
             big: false,
             limits: Limits::No,
         }
@@ -400,7 +410,16 @@ impl<'a> MathLayouter<'a> {
             }
             MathNode::Text(text) => {
                 let hb = self.text_plain_hb(text, self.size);
-                Atom::new(hb, AtomClass::Ord)
+                let mut atom = Atom::new(hb, AtomClass::Ord);
+                // TeX's math list is per-character; a trailing \rm letter
+                // contributes its italic correction before the next atom.
+                if let Some(Item::GlyphRun { font, glyphs, .. }) = atom.hb.items.last()
+                    && let Some(g) = glyphs.last()
+                {
+                    atom.italic = self.fonts.glyph_italic(*font, g.gid, self.size);
+                    atom.text_italic = atom.italic != 0.0;
+                }
+                atom
             }
             MathNode::TextStyled {
                 text,
@@ -613,6 +632,7 @@ impl<'a> MathLayouter<'a> {
                     class: atom.class,
                     italic: 0.0,
                     char_like: false,
+                    text_italic: false,
                     big: false,
                     limits: Limits::No,
                 }
@@ -785,6 +805,7 @@ impl<'a> MathLayouter<'a> {
             class,
             italic: slot.italic,
             char_like: true,
+            text_italic: false,
             big: false,
             limits: Limits::No,
         }
@@ -835,6 +856,13 @@ impl<'a> MathLayouter<'a> {
             let hb = self.text_hb(&simple.to_string(), self.size);
             let mut atom = Atom::new(hb, class);
             atom.char_like = true;
+            // \rm letters are text-font characters but TeX still applies
+            // their TFM italic correction in a math list.
+            if let Some(Item::GlyphRun { font, glyphs, .. }) = atom.hb.items.last()
+                && let Some(g) = glyphs.last()
+            {
+                atom.italic = self.fonts.glyph_italic(*font, g.gid, self.size);
+            }
             return atom;
         }
         if let Some((font, run)) = self.fonts.math_char_run(simple, self.size) {
@@ -864,6 +892,7 @@ impl<'a> MathLayouter<'a> {
                     class,
                     italic,
                     char_like: true,
+                    text_italic: false,
                     big: false,
                     limits: Limits::No,
                 };
@@ -916,6 +945,7 @@ impl<'a> MathLayouter<'a> {
             class,
             italic,
             char_like: true,
+            text_italic: false,
             big: false,
             limits: Limits::No,
         }
@@ -952,6 +982,7 @@ impl<'a> MathLayouter<'a> {
             class,
             italic: m.italic,
             char_like: true,
+            text_italic: false,
             big: false,
             limits: Limits::No,
         }
@@ -1258,6 +1289,7 @@ impl<'a> MathLayouter<'a> {
             class: base.class,
             italic: 0.0,
             char_like: false,
+            text_italic: false,
             big: base.big,
             limits: base.limits,
         }
@@ -1326,6 +1358,7 @@ impl<'a> MathLayouter<'a> {
             class: base.class,
             italic: 0.0,
             char_like: false,
+            text_italic: false,
             big: base.big,
             limits: base.limits,
         }
@@ -1853,6 +1886,7 @@ impl<'a> MathLayouter<'a> {
             class: AtomClass::Op,
             italic: 0.0,
             char_like: false,
+            text_italic: false,
             big: true,
             limits: Limits::Yes,
         }

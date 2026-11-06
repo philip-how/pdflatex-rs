@@ -927,3 +927,13 @@ line breaks match the reference, and cut BERT text differences by ~150.
     measure is restored.  Higgs 130,124 -> 125,790; attention
     28,038 -> 28,056 because \L now uses the correct LM glyph; corpus
     361,829 -> 356,387 with every page count exact and smoke 5/5.
+46. \rm letters inside math were built as a text HBox with no italic
+    correction.  TeX's math list is per character: after a \rm letter
+    such as the "a" in $^{\rm 164a,164c}$ its TFM italic correction is
+    part of the advance before the following punctuation atom.  Without
+    it every author-list superscript was 0.014pt short, and the error
+    accumulated through each line (every later glyph on the line scored
+    as a position diff).  Setting the italic field on the Normal-alphabet
+    atom puts the superscripts exactly on the reference (comma at
+    138.264 in both PDFs).  Higgs 125,790 -> 115,254; corpus
+    356,387 -> 345,851 with page counts unchanged and smoke 5/5.
