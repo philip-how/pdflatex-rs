@@ -993,3 +993,16 @@ line breaks match the reference, and cut BERT text differences by ~150.
     Pages 40-43 each lose ~2.9-3.0k, net corpus +9,918, so the composite
     table is held until the line width is quantised in sp before the
     shrink ratio is computed.
+54. The T1 composite table from finding 53 is now usable.  The reason
+    the first attempt globally switched LMRoman10 to CID/Identity-H
+    was the Type1-font eligibility test in the writer: every used gid
+    had to have a t1_codes entry.  A composite character had no cmap
+    entry in the bundled TTF face, so shape_tfm bailed out and the run
+    went through the CID path, whose advances drift by ~0.01pt.  Letting
+    shape_tfm give a Type1 face a synthetic gid for a TFM code keeps
+    the whole face in the Type1 program.  The composite slots now render
+    from the Type1 font: pages 34/36 go 3,888/3,129 -> 2/2, the DejaVu
+    fallbacks are gone, and the Type0 width drift never appears.
+    Higgs 78,555 -> 70,877; attention 28,056 -> 28,038; corpus
+    309,152 -> 301,456 with every page count exact and smoke 5/5.
+    The separate OT1 accent branch is still not included (finding 51).

@@ -2616,6 +2616,7 @@ impl FontBook {
         if text.is_empty() {
             return Vec::new();
         }
+        let tfm = self.tfm_for_font(font, size);
         let primary_ok = |ch: char| {
             if ch == '\u{2026}' {
                 // LaTeX's \textellipsis is three period glyphs; the shape
@@ -2625,11 +2626,12 @@ impl FontBook {
             let Some(code) = self.char_code(ch) else {
                 return false;
             };
-            self.font(font).glyph_index(ch).is_some()
-                && self
-                    .tfm_for_font(font, size)
-                    .map(|tfm| code == 32 || tfm.has(code))
-                    .unwrap_or(true)
+            let typed = self.font(font).glyph_index(ch).is_some();
+            let in_tfm = tfm
+                .as_ref()
+                .map(|tfm| code == 32 || tfm.has(code))
+                .unwrap_or(true);
+            in_tfm && (typed || (self.font(font).type1.is_some() && !self.ot1))
         };
         if text.chars().all(primary_ok) {
             return vec![(font, self.shape(font, size, text))];
@@ -2928,7 +2930,18 @@ impl FontBook {
                 }
                 Atom::Normal { code, source } => {
                     let ch = self.code_char(*code)?;
-                    let gid = data.glyph_index(ch)?;
+                    // A T1 composite slot may have no cmap entry in the
+                    // bundled TTF face even though the Type1 program has the
+                    // glyph at that code.  Give it a synthetic gid so the
+                    // writer can embed the Type1 font instead of switching
+                    // the whole face to CID/Identity-H.
+                    let gid = data.glyph_index(ch).or_else(|| {
+                        if data.type1.is_some() && !self.ot1 {
+                            Some(0xF000u16 | *code as u16)
+                        } else {
+                            None
+                        }
+                    })?;
                     let base_sp = width_sp(*code);
                     data.tfm_widths
                         .borrow_mut()
@@ -3186,7 +3199,122 @@ fn t1_fallback_code(ch: char) -> Option<u8> {
     t1_code_impl(ch, false)
 }
 
+/// T1's single-slot composites (\DeclareTextComposite in t1enc.def).
+fn t1_composite(ch: char) -> Option<u8> {
+    Some(match ch {
+        '\u{00c0}' => 192,
+        '\u{00c1}' => 193,
+        '\u{00c2}' => 194,
+        '\u{00c3}' => 195,
+        '\u{00c4}' => 196,
+        '\u{00c5}' => 197,
+        '\u{00c7}' => 199,
+        '\u{00c8}' => 200,
+        '\u{00c9}' => 201,
+        '\u{00ca}' => 202,
+        '\u{00cb}' => 203,
+        '\u{00cc}' => 204,
+        '\u{00cd}' => 205,
+        '\u{00ce}' => 206,
+        '\u{00cf}' => 207,
+        '\u{00d1}' => 209,
+        '\u{00d2}' => 210,
+        '\u{00d3}' => 211,
+        '\u{00d4}' => 212,
+        '\u{00d5}' => 213,
+        '\u{00d6}' => 214,
+        '\u{00d9}' => 217,
+        '\u{00da}' => 218,
+        '\u{00db}' => 219,
+        '\u{00dc}' => 220,
+        '\u{00dd}' => 221,
+        '\u{00e0}' => 224,
+        '\u{00e1}' => 225,
+        '\u{00e2}' => 226,
+        '\u{00e3}' => 227,
+        '\u{00e4}' => 228,
+        '\u{00e5}' => 229,
+        '\u{00e7}' => 231,
+        '\u{00e8}' => 232,
+        '\u{00e9}' => 233,
+        '\u{00ea}' => 234,
+        '\u{00eb}' => 235,
+        '\u{00ec}' => 236,
+        '\u{00ed}' => 237,
+        '\u{00ee}' => 238,
+        '\u{00ef}' => 239,
+        '\u{00f1}' => 241,
+        '\u{00f2}' => 242,
+        '\u{00f3}' => 243,
+        '\u{00f4}' => 244,
+        '\u{00f5}' => 245,
+        '\u{00f6}' => 246,
+        '\u{00f9}' => 249,
+        '\u{00fa}' => 250,
+        '\u{00fb}' => 251,
+        '\u{00fc}' => 252,
+        '\u{00fd}' => 253,
+        '\u{00ff}' => 184,
+        '\u{0102}' => 128,
+        '\u{0103}' => 160,
+        '\u{0104}' => 129,
+        '\u{0105}' => 161,
+        '\u{0106}' => 130,
+        '\u{0107}' => 162,
+        '\u{010c}' => 131,
+        '\u{010d}' => 163,
+        '\u{010e}' => 132,
+        '\u{010f}' => 164,
+        '\u{0118}' => 134,
+        '\u{0119}' => 166,
+        '\u{011a}' => 133,
+        '\u{011b}' => 165,
+        '\u{011e}' => 135,
+        '\u{011f}' => 167,
+        '\u{0130}' => 157,
+        '\u{0139}' => 136,
+        '\u{013a}' => 168,
+        '\u{013d}' => 137,
+        '\u{013e}' => 169,
+        '\u{0143}' => 139,
+        '\u{0144}' => 171,
+        '\u{0147}' => 140,
+        '\u{0148}' => 172,
+        '\u{0150}' => 142,
+        '\u{0151}' => 174,
+        '\u{0154}' => 143,
+        '\u{0155}' => 175,
+        '\u{0158}' => 144,
+        '\u{0159}' => 176,
+        '\u{015a}' => 145,
+        '\u{015b}' => 177,
+        '\u{015e}' => 147,
+        '\u{015f}' => 179,
+        '\u{0160}' => 146,
+        '\u{0161}' => 178,
+        '\u{0162}' => 149,
+        '\u{0163}' => 181,
+        '\u{0164}' => 148,
+        '\u{0165}' => 180,
+        '\u{016e}' => 151,
+        '\u{016f}' => 183,
+        '\u{0170}' => 150,
+        '\u{0171}' => 182,
+        '\u{0178}' => 152,
+        '\u{0179}' => 153,
+        '\u{017a}' => 185,
+        '\u{017b}' => 155,
+        '\u{017c}' => 187,
+        '\u{017d}' => 154,
+        '\u{017e}' => 186,
+        _ => return None,
+    })
+}
+
 fn t1_code_impl(ch: char, t1_specials: bool) -> Option<u8> {
+    if t1_specials && let Some(code) = t1_composite(ch) {
+        return Some(code);
+    }
     Some(match ch {
         ' ' => 32,
         '\u{2018}' => 96,
