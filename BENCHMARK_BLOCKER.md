@@ -948,3 +948,27 @@ line breaks match the reference, and cut BERT text differences by ~150.
     page 43 3,171 -> 2.  Higgs 115,254 -> 87,762; corpus
     345,851 -> 318,359 with no page regressed (all deltas <= 0), every
     page count exact and smoke 5/5.
+48. \textfraction is parsed from class files, but lowering the reserve
+    from 25% to cvpr's 1% did not change ResNet (31,311) or any other
+    paper: the remaining float lag is caused by the float-page decision
+    (floatpagefraction/dbltopfraction), not by the text area reserved
+    below top floats.  The field was kept only long enough to confirm
+    this and then reverted.
+49. Attention's microtype expansion steps were probed at 0.05%
+    instead of 0.1%.  The total is exactly unchanged (28,056): style
+    12,305 -> 14,081 and position 15,492 -> 13,716.  The reference's
+    font instances sit between our two quantisations, so neither is a
+    clean win; 0.1% stays.
+50. Explicit \fontsize{9.79}{11.72}\selectfont support (the ATLAS
+    "Also at" block) fixes a visible size error (style 6,626 -> 3,461
+    on Higgs) but the block starts 3.7pt low in our page builder, so
+    positions worsen 106,445 -> 109,603 (Higgs 115,254 -> 116,891).
+    Scaling the math scripts by the text-size ratio matches the
+    reference's 6.83pt labels and recovers 1,643, but costs GAN 1,099
+    because captions/abstracts at other sizes use the old script
+    selection.  Held until the block-start gap is understood.
+51. OT1 accent composition (accepting \accent+base in shape_runs) now
+    also fixes Shor's "Sch¨onhage": the reference uses CMR10 accent+o,
+    we were falling back to DejaVu-Serif ö.  The visible font fix costs
+    Shor +17 and GAN +61 via line/page reflow, corpus +78, so it stays
+    held with finding 41.
