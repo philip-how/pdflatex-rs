@@ -2029,7 +2029,11 @@ impl<'a> ParagraphLayouter<'a> {
                             // shrink ratio stays within \tolerance.
                             if shrink > 0.0 {
                                 let r = (target - natural) / shrink;
-                                (r, 100.0 * (-r).abs().powi(3))
+                                // TeX's badness is an integer; a line that
+                                // overflows by less than 0.01 of its shrink
+                                // ties at zero and therefore wins against an
+                                // earlier underfull break.
+                                (r, (100.0 * (-r).abs().powi(3)).round())
                             } else {
                                 (-10.0, 10000.0)
                             }

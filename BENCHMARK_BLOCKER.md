@@ -972,3 +972,13 @@ line breaks match the reference, and cut BERT text differences by ~150.
     we were falling back to DejaVu-Serif ö.  The visible font fix costs
     Shor +17 and GAN +61 via line/page reflow, corpus +78, so it stays
     held with finding 41.
+52. TeX's badness is an integer.  In a ragged-right paragraph a line
+    that overflows by less than 0.01 of its shrink has badness 0, so it
+    ties with an earlier underfull break; TeX's tie rule then keeps the
+    later (fuller) line.  Our fractional badness made the tie an
+    infinitesimal loss, so the ATLAS list broke before "Y. Hernandez"
+    and a few other names.  Rounding badness in the ragged branch fixes
+    the remaining author-list line breaks: pages 31-43 are line-for-line
+    identical and pages 32/33/40 drop to 31/621/20.  Higgs
+    87,762 -> 78,555; corpus 318,359 -> 309,152, all page counts exact,
+    smoke 5/5.
