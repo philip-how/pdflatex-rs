@@ -129,6 +129,9 @@ pub struct LayoutConfig {
     pub tabcolsep_em: Option<f64>,
     /// Class \topfraction override for float packing.
     pub float_top_fraction: Option<f64>,
+    /// First physical page that prints a folio (the cover/title pages may
+    /// suppress it).
+    pub page_numbers_from: u32,
     /// The class prints empty bibliography labels (\@biblabel#1{}).
     pub bibliography_no_label: bool,
     /// Hanging indent for bibliography continuation lines (first line at 0).
@@ -313,6 +316,7 @@ impl Default for LayoutConfig {
             tabcolsep: None,
             tabcolsep_em: None,
             float_top_fraction: None,
+            page_numbers_from: 1,
             bibliography_no_label: false,
             bibliography_hang: None,
             bibliography_heading: None,
@@ -5634,6 +5638,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
         }
         let cover_page = spans.iter().any(|s| s.height >= self.cfg.text_height - 1.0);
         if self.cfg.page_numbers
+            && number >= self.cfg.page_numbers_from
             && (self.cfg.page_header.is_none() || number == 1)
             && !cover_page
             && !notice_page

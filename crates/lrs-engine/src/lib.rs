@@ -244,6 +244,8 @@ impl Engine {
             // The cover is page 0 and the folio sits 23.93pt higher.
             layout_cfg.page_number_offset = -1;
             layout_cfg.footskip -= 24.02;
+            layout_cfg.footnote_bottom = 5.5;
+            layout_cfg.page_numbers_from = 3;
         }
         layout_cfg.author_tabular = expanded_source.contains("nips14submit");
         layout_cfg.heading_number_period = expanded_source.contains("usepackage{cvpr}");
@@ -1560,6 +1562,7 @@ fn layout_config_for(_class: &str, options: &[String]) -> LayoutConfig {
         tabcolsep: None,
         tabcolsep_em: None,
         float_top_fraction: None,
+        page_numbers_from: 1,
         bibliography_no_label: false,
         bibliography_hang: None,
         bibliography_heading: None,

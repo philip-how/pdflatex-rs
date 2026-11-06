@@ -1006,3 +1006,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     Higgs 78,555 -> 70,877; attention 28,056 -> 28,038; corpus
     309,152 -> 301,456 with every page count exact and smoke 5/5.
     The separate OT1 accent branch is still not included (finding 51).
+55. The elsarticle preprint cover suppresses the folio on the title page
+    (physical page 2): the reference shows none, we printed "1" at
+    y=741.  A page_numbers_from setting (3 for preprintcover) removes it.
+    The page-2 footnote was also 14.5pt high; preprintcover's
+    footnote_bottom is 5.5 instead of 20.  Both are visible geometry
+    fixes; the glyph score moves 70,877 -> 70,876 because the footnote
+    line still differs horizontally by 0.2pt and the page-2 flow keeps
+    its own line break.
