@@ -891,9 +891,21 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                                 first.height, leading, advance, glue, self.cfg.par_skip
                             );
                         }
+                        // A \vspace between paragraphs is itself the
+                        // separation: TeX does not also add \parskip.
+                        let after_vspace = block_index > 0
+                            && matches!(blocks[block_index - 1], Block::VSpace(_));
                         out.push(VNode::Glue {
-                            height: self.cfg.par_skip + glue,
-                            stretch: self.cfg.par_skip_stretch,
+                            height: if after_vspace {
+                                glue
+                            } else {
+                                self.cfg.par_skip + glue
+                            },
+                            stretch: if after_vspace {
+                                0.0
+                            } else {
+                                self.cfg.par_skip_stretch
+                            },
                             shrink: 0.0,
                         });
                     }

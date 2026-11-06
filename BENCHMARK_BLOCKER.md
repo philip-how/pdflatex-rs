@@ -888,3 +888,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     OTF.  The AFM does carry a "nabla" glyph (code 0xA1), so a
     name-based Unicode lookup in the Type1 cmap would restore the
     reference face.
+42. A \vspace between two paragraphs is itself the paragraph
+    separation; TeX does not add \parskip on top of it.  The layout
+    always added par_skip + the interline glue, so the ATLAS author
+    list's \bigskip after "The ATLAS Collaboration" was 6pt too tall and
+    every name below it sat one step low (147.2 vs 140.2).  Suppressing
+    par_skip when the previous block is a VSpace puts page 31 exactly on
+    the reference grid and moves Higgs 130,167 -> 130,124; corpus
+    361,872 -> 361,829 with every page count exact.
