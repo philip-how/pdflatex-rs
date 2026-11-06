@@ -902,3 +902,28 @@ line breaks match the reference, and cut BERT text differences by ~150.
     exactly on the reference (411.728/433.549) and moves Shor
     53,041 -> 51,915; corpus 361,829 -> 360,703.  Only Shor uses
     documentstyle among the corpus/smoke documents.
+44. T1 assigns several letters and punctuation marks different slots
+    from Unicode.  \ss is 255 (not 223, which is \SS), \L is 138, \oe
+    is 247, \S is 159 and so on.  Mapping them by code point gave the
+    ATLAS author list "T. Hen\ss" the 1.111em \SS advance (a 6.15pt
+    gap before the superscript) and sent \L ukasz Kaiser to a DejaVu
+    fallback.  Correct T1 slots fix the Higgs line break that had
+    shifted the whole affiliation pagination; OT1 documents keep the
+    old fallback slots (T1's \S/\ss slots must not leak into OT1),
+    so Shor and the smoke set are unchanged.
+45. Ragged-right paragraphs can still be overfull: \rightskip's
+    infinite stretch absorbs slack, but when the natural width slightly
+    exceeds the measure TeX accepts the line if its interword glue can
+    shrink within \tolerance and ships it with the negative glue ratio.
+    We had treated every overfull ragged line as badness 10000 and never
+    applied the shrink, so the ATLAS flushleft list broke a name early
+    and the affiliation "America" stayed on the wrong line.  Accepting
+    and rendering the shrink reproduces the reference breaks.  A
+    separate pass bug treated a disabled \pretolerance (-1) as a real
+    pass that admitted only forced breaks; that let an overfull final
+    line win before \tolerance was ever tried.  Skipping disabled passes
+    fixes the ATLAS affiliation wrap.  With both changes the 2.7pt
+    flushleft width fudge is no longer needed and the true 468pt
+    measure is restored.  Higgs 130,124 -> 125,790; attention
+    28,038 -> 28,056 because \L now uses the correct LM glyph; corpus
+    361,829 -> 356,387 with every page count exact and smoke 5/5.

@@ -229,7 +229,6 @@ impl Engine {
             // The ATLAS preprint cover leaves the body pages 4.25pt lower
             // than the reference's text block.
             layout_cfg.margin_top -= 4.272;
-            layout_cfg.flushleft_width_extra = 2.7;
             // The elsarticle body block ends 4pt lower than the generic
             // article value; 3pt keeps the author-list page break at the
             // reference position while preserving the 53-line columns.

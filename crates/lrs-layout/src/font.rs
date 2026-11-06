@@ -2212,7 +2212,7 @@ impl FontBook {
                 '\u{fb02}' => Some(13),
                 '\u{fb03}' => Some(14),
                 '\u{fb04}' => Some(15),
-                _ => t1_code(ch),
+                _ => t1_fallback_code(ch),
             }
         } else {
             t1_code(ch)
@@ -3175,6 +3175,18 @@ pub fn t1_char(code: u8) -> Option<char> {
 
 /// Reverse of [`t1_char`] for characters that can appear in source text.
 pub fn t1_code(ch: char) -> Option<u8> {
+    t1_code_impl(ch, true)
+}
+
+/// The subset of [`t1_code`] that OT1 documents may use as a fallback for
+/// characters OT1 lacks.  The T1-specific slots for \ss, \oe, \L, section
+/// and friends must not leak into OT1: those fonts keep their own (often
+/// historical) slot assignments.
+fn t1_fallback_code(ch: char) -> Option<u8> {
+    t1_code_impl(ch, false)
+}
+
+fn t1_code_impl(ch: char, t1_specials: bool) -> Option<u8> {
     Some(match ch {
         ' ' => 32,
         '\u{2018}' => 96,
@@ -3188,6 +3200,21 @@ pub fn t1_code(ch: char) -> Option<u8> {
         '\u{2014}' => 22,
         '\u{0131}' => 25,
         '\u{0237}' => 26,
+        // T1's slots differ from Unicode for these letters/punctuation.
+        '\u{0141}' if t1_specials => 138, // L
+        '\u{0142}' if t1_specials => 170, // l
+        '\u{0152}' if t1_specials => 215, // OE
+        '\u{0153}' if t1_specials => 247, // oe
+        '\u{00df}' if t1_specials => 255, // ss
+        '\u{1e9e}' if t1_specials => 223, // SS
+        '\u{0132}' if t1_specials => 156, // IJ
+        '\u{0133}' if t1_specials => 188, // ij
+        '\u{014a}' if t1_specials => 141, // NG
+        '\u{014b}' if t1_specials => 173, // ng
+        '\u{00a1}' if t1_specials => 189, // exclamdown
+        '\u{00bf}' if t1_specials => 190, // questiondown
+        '\u{00a3}' if t1_specials => 191, // sterling
+        '\u{00a7}' if t1_specials => 159, // section
         '\u{fb00}' => 27,
         '\u{fb01}' => 28,
         '\u{fb02}' => 29,

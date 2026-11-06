@@ -1922,6 +1922,12 @@ impl<'a> ParagraphLayouter<'a> {
         let mut greedy_result: Option<Vec<(usize, usize)>> = None;
         let pass_count = passes.len();
         for (pass_index, (tol, emergency, allow_hyphen)) in passes.iter_mut().enumerate() {
+            if *tol < 0.0 {
+                // A negative tolerance marks a disabled pass (e.g. TeX's
+                // \pretolerance when it does not apply), not a pass that
+                // only admits forced breaks.
+                continue;
+            }
             best_at_end = None;
             for bp in 0..=n {
                 if !is_legal_break(nodes, bp) {
@@ -2016,7 +2022,17 @@ impl<'a> ParagraphLayouter<'a> {
                         }
                     } else if cfg.ragged_right {
                         if natural > target + 0.01 {
-                            (-10.0, 10000.0)
+                            // \rightskip's infinite stretch absorbs any
+                            // slack, but the interword glue can still shrink
+                            // when the natural width slightly exceeds the
+                            // measure; TeX accepts such a line when the
+                            // shrink ratio stays within \tolerance.
+                            if shrink > 0.0 {
+                                let r = (target - natural) / shrink;
+                                (r, 100.0 * (-r).abs().powi(3))
+                            } else {
+                                (-10.0, 10000.0)
+                            }
                         } else {
                             (0.0, 0.0)
                         }
@@ -2534,6 +2550,11 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
         // overfull last line still uses all available shrink (glue set -1)
         // and warns; TeX ships it rather than re-breaking.
         let last_shrinks = is_last && natural_sp > target_sp && shrink_sp > 0;
+        // A ragged line normally gets its slack from \rightskip's infinite
+        // stretch, but when the chosen words are slightly too wide TeX
+        // compresses the interword glue to fit the measure.
+        let ragged_shrinks =
+            cfg.ragged_right && !is_last && natural_sp > target_sp && shrink_sp > 0;
         let ratio = if justify && !is_last {
             if natural_sp < target_sp {
                 if stretch > 1.0e8 || stretch_sp == 0 {
@@ -2546,7 +2567,7 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
             } else {
                 0.0
             }
-        } else if last_shrinks {
+        } else if last_shrinks || ragged_shrinks {
             ((target_sp - natural_sp) as f64 / shrink_sp as f64).max(-1.0)
         } else {
             0.0
@@ -2567,7 +2588,8 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
                 }
             }
         }
-        let apply_glue = ((justify && !is_last) || last_shrinks) && font_scale == 0.0;
+        let apply_glue =
+            ((justify && !is_last) || last_shrinks || ragged_shrinks) && font_scale == 0.0;
         let offset_sp = if cfg.align == Align::Center {
             ((target_sp - natural_sp).max(0) + 1) / 2
         } else if cfg.align == Align::Right {
