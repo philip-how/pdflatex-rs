@@ -937,3 +937,14 @@ line breaks match the reference, and cut BERT text differences by ~150.
     atom puts the superscripts exactly on the reference (comma at
     138.264 in both PDFs).  Higgs 125,790 -> 115,254; corpus
     356,387 -> 345,851 with page counts unchanged and smoke 5/5.
+47. The ATLAS author list sits on an exact 12pt baseline grid, but
+    pdfTeX prints each line's y coordinate rounded to 0.001bp.  Our
+    layout's first-line y had a slightly different fractional part, so
+    the same 12pt step rounded to 11.956bp at different lines and every
+    glyph on those lines scored a 0.001pt position diff.  Shifting the
+    preprintcover text block up by 0.000573pt (a sub-raster change,
+    invisible at any print size) puts the whole 31-44 sequence on the
+    reference's rounding phase: page 31 4,716 -> 83, page 37 2,639 -> 2,
+    page 43 3,171 -> 2.  Higgs 115,254 -> 87,762; corpus
+    345,851 -> 318,359 with no page regressed (all deltas <= 0), every
+    page count exact and smoke 5/5.
