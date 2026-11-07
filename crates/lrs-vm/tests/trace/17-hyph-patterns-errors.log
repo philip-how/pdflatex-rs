@@ -1,0 +1,27 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-hyph-patterns-errors.tex
+(./17-hyph-patterns-errors.tex (./prelude.tex)
+! Duplicate pattern.
+l.4 \patterns{ab2c}
+                   
+(See Appendix H.)
+
+! Nonletter.
+l.5 \patterns{ab!
+                 c}
+(See Appendix H.)
+
+! Bad \patterns.
+l.6 \patterns{ab\relax
+                       c}
+(See Appendix H.)
+
+! Duplicate pattern.
+l.6 \patterns{ab\relax c}
+                         
+(See Appendix H.)
+
+ )
+No pages of output.

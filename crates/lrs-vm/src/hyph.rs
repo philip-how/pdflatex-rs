@@ -1261,6 +1261,27 @@ mod tests {
         assert_eq!(vm.hyph.exceptions.words.len(), 1);
     }
 
+    #[test]
+    fn set_cur_lang_clamps_like_set_cur_lang() {
+        // tex.web §934: language<=0 or >255 selects language 0.
+        let mut state = HyphState::new();
+        state.set_cur_lang(3);
+        assert_eq!(state.cur_lang, 3);
+        state.set_cur_lang(255);
+        assert_eq!(state.cur_lang, 255);
+        state.set_cur_lang(256);
+        assert_eq!(state.cur_lang, 0);
+        state.set_cur_lang(-1);
+        assert_eq!(state.cur_lang, 0);
+        // §900: norm_min clamps the fragment lengths to 1..=63.
+        assert_eq!(norm_min(0), 1);
+        assert_eq!(norm_min(-5), 1);
+        assert_eq!(norm_min(1), 1);
+        assert_eq!(norm_min(62), 62);
+        assert_eq!(norm_min(63), 63);
+        assert_eq!(norm_min(64), 63);
+    }
+
     fn strip_comments(text: &str) -> String {
         text.lines()
             .map(|line| match line.find('%') {
