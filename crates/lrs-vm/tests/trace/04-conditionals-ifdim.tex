@@ -1,0 +1,10 @@
+\input prelude
+\ifdim1pt<2pt \message{1pt<2pt}\fi
+\ifdim2pt<1pt \message{2pt<1pt}\else\message{not2pt<1pt}\fi
+\dimen0=1.5pt \dimen1=1.5pt
+\ifdim\dimen0=\dimen1 \message{equal}\fi
+\ifdim -1pt > -2pt \message{neg}\fi
+\ifdim1in>70pt \message{inch}\fi
+\ifdim0pt=0pt \message{zero}\fi
+\showthe\dimen0
+\end

@@ -1,0 +1,11 @@
+\input prelude
+\count0=1 \dimen0=2pt \def\a{A}
+\tracingrestores=1
+\begingroup
+\count0=3 \dimen0=4pt \def\a{B}
+\show\a
+\endgroup
+\tracingrestores=0
+\showthe\count0 \showthe\dimen0
+\show\a
+\end

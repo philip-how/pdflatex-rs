@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**05-grouping-basic.tex
+(./05-grouping-basic.tex (./prelude.tex)
+> 1.
+l.5 \showthe\count0 
+                    \showthe\dimen0 \showthe\toks0
+
+> 2.0pt.
+l.5 \showthe\count0 \showthe\dimen0 
+                                    \showthe\toks0
+
+> inner.
+l.5 \showthe\count0 \showthe\dimen0 \showthe\toks0
+                                                  
+
+> 1.
+l.6 \showthe\currentgrouplevel
+                              
+
+> 0.
+l.8 \showthe\count0 
+                    \showthe\dimen0 \showthe\toks0
+
+> 1.0pt.
+l.8 \showthe\count0 \showthe\dimen0 
+                                    \showthe\toks0
+
+> outer.
+l.8 \showthe\count0 \showthe\dimen0 \showthe\toks0
+                                                  
+
+> 0.
+l.9 \showthe\currentgrouplevel
+                              
+
+ )
+No pages of output.

@@ -1,0 +1,11 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-ifnum.tex
+(./04-conditionals-ifnum.tex (./prelude.tex) 1<2 not2<1 not-1=1 c0<c1 spaces
+> 5.
+l.8 \showthe\count0
+                   
+
+ )
+No pages of output.

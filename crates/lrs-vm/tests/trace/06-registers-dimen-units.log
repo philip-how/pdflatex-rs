@@ -1,0 +1,47 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-dimen-units.tex
+(./06-registers-dimen-units.tex (./prelude.tex)
+> 72.26999pt.
+l.2 \dimen0=1in \showthe\dimen0
+                               
+
+> 12.0pt.
+l.3 \dimen0=1pc \showthe\dimen0
+                               
+
+> 1.00374pt.
+l.4 \dimen0=1bp \showthe\dimen0
+                               
+
+> 28.45274pt.
+l.5 \dimen0=1cm \showthe\dimen0
+                               
+
+> 2.84526pt.
+l.6 \dimen0=1mm \showthe\dimen0
+                               
+
+> 1.07pt.
+l.7 \dimen0=1dd \showthe\dimen0
+                               
+
+> 12.8401pt.
+l.8 \dimen0=1cc \showthe\dimen0
+                               
+
+> 0.00002pt.
+l.9 \dimen0=1sp \showthe\dimen0
+                               
+
+> 29.45274pt.
+l.11 \showthe\dimen0
+                    
+
+> 7.5pt.
+l.13 \showthe\dimen0
+                    
+
+ )
+No pages of output.

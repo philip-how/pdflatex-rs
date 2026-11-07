@@ -1,0 +1,7 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-incomplete-if.tex
+(./04-conditionals-incomplete-if.tex (./prelude.tex) INSIDE )
+(\end occurred when \iftrue on line 3 was incomplete)
+No pages of output.
