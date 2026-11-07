@@ -1,0 +1,167 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-params-initial.tex
+(./17-params-initial.tex (./prelude.tex)
+> 10000.
+l.3 \showthe\tolerance
+                       \showthe\pretolerance \showthe\mag
+
+> 0.
+l.3 \showthe\tolerance \showthe\pretolerance
+                                             \showthe\mag
+
+> 1000.
+l.3 ...olerance \showthe\pretolerance \showthe\mag
+                                                  
+
+> 25.
+l.4 \showthe\maxdeadcycles
+                           \showthe\hangafter \showthe\escapechar
+
+> 1.
+l.4 \showthe\maxdeadcycles \showthe\hangafter
+                                              \showthe\escapechar
+
+> 92.
+l.4 ...cles \showthe\hangafter \showthe\escapechar
+                                                  
+
+> 13.
+l.5 \showthe\endlinechar
+                         \showthe\newlinechar \showthe\parindent
+
+> 0.
+l.5 \showthe\endlinechar \showthe\newlinechar
+                                              \showthe\parindent
+
+> 0.0pt.
+l.5 ...har \showthe\newlinechar \showthe\parindent
+                                                  
+
+> 0.0pt.
+l.6 \showthe\baselineskip
+                          \showthe\thinmuskip
+
+> 0.0mu.
+l.6 \showthe\baselineskip \showthe\thinmuskip
+                                             
+
+> 0.
+l.7 \showthe\pdfoutput
+                       \showthe\pdfcompresslevel \showthe\pdfobjcompresslevel
+
+> 9.
+l.7 \showthe\pdfoutput \showthe\pdfcompresslevel
+                                                 \showthe\pdfobjcompresslevel
+
+> 0.
+l.7 ...fcompresslevel \showthe\pdfobjcompresslevel
+                                                  
+
+> 3.
+l.8 \showthe\pdfdecimaldigits
+                              \showthe\pdfimageresolution \showthe\pdfpkreso...
+
+> 72.
+l.8 ...dfdecimaldigits \showthe\pdfimageresolution
+                                                   \showthe\pdfpkresolution
+
+> 0.
+l.8 ...pdfimageresolution \showthe\pdfpkresolution
+                                                  
+
+> 1.
+l.9 \showthe\pdfmajorversion
+                             \showthe\pdfminorversion \showthe\pdfgamma
+
+> 4.
+l.9 ...he\pdfmajorversion \showthe\pdfminorversion
+                                                   \showthe\pdfgamma
+
+> 1000.
+l.9 ... \showthe\pdfminorversion \showthe\pdfgamma
+                                                  
+
+> 2200.
+l.10 \showthe\pdfimagegamma
+                            \showthe\pdfimagehicolor
+
+> 1.
+l.10 ...the\pdfimagegamma \showthe\pdfimagehicolor
+                                                  
+
+> 72.27pt.
+l.11 \showthe\pdfhorigin
+                         \showthe\pdfvorigin \showthe\pdfpxdimen
+
+> 72.27pt.
+l.11 \showthe\pdfhorigin \showthe\pdfvorigin
+                                             \showthe\pdfpxdimen
+
+> 1.00375pt.
+l.11 ...in \showthe\pdfvorigin \showthe\pdfpxdimen
+                                                  
+
+> -1000.0pt.
+l.12 \showthe\pdffirstlineheight
+                                 \showthe\pdfignoreddimen
+
+> -1000.0pt.
+l.12 ...dffirstlineheight \showthe\pdfignoreddimen
+                                                  
+
+> 0.
+l.13 \showthe\tracingassigns
+                             \showthe\tracingscantokens \showthe\TeXXeTstate
+
+> 0.
+l.13 ...\tracingassigns \showthe\tracingscantokens
+                                                   \showthe\TeXXeTstate
+
+> 0.
+l.13 ...the\tracingscantokens \showthe\TeXXeTstate
+                                                  
+
+> \pdfoptionpdfminorversion=\pdfminorversion.
+l.14 \show\pdfoptionpdfminorversion
+                                   
+
+> \everyeof=\everyeof.
+l.15 \show\everyeof
+                   
+
+> 4.
+l.16 \showthe\pdfoptionpdfminorversion
+                                      
+
+> 7.
+l.17 ...pdfminorversion=7 \showthe\pdfminorversion
+                                                  
+
+> 0.0pt.
+l.18 \showthe\pdfpagewidth
+                           \showthe\pdfpageheight
+
+> 0.0pt.
+l.18 \showthe\pdfpagewidth \showthe\pdfpageheight
+                                                 
+
+> 10.0pt.
+l.19 \pdfpagewidth=10pt \showthe\pdfpagewidth
+                                             
+
+> \x .
+l.20 \everyeof={\x} \showthe\everyeof
+                                     
+
+> 1234.
+l.21 \tolerance=1234 \showthe\tolerance
+                                        \show\mag
+
+> \mag=\mag.
+l.21 \tolerance=1234 \showthe\tolerance \show\mag
+                                                 
+
+ )
+No pages of output.

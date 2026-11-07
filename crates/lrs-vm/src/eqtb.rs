@@ -94,11 +94,58 @@ pub const LEFT_HYPHEN_MIN_CODE: usize = 51;
 pub const RIGHT_HYPHEN_MIN_CODE: usize = 52;
 pub const HOLDING_INSERTS_CODE: usize = 53;
 pub const ERROR_CONTEXT_LINES_CODE: usize = 54;
-pub const TRACING_GROUPS_CODE: usize = 55;
-pub const TRACING_IFS_CODE: usize = 56;
-pub const TRACING_NESTING_CODE: usize = 57;
-pub const TRACING_ASSIGNS_CODE: usize = 58;
-pub const INT_PARS: usize = 59;
+// §pdftex §32a: pdfTeX's integer parameters (codes 55..91).
+pub const PDF_OUTPUT_CODE: usize = 55;
+pub const PDF_COMPRESS_LEVEL_CODE: usize = 56;
+pub const PDF_OBJCOMPRESSLEVEL_CODE: usize = 57;
+pub const PDF_DECIMAL_DIGITS_CODE: usize = 58;
+pub const PDF_MOVE_CHARS_CODE: usize = 59;
+pub const PDF_IMAGE_RESOLUTION_CODE: usize = 60;
+pub const PDF_PK_RESOLUTION_CODE: usize = 61;
+pub const PDF_UNIQUE_RESNAME_CODE: usize = 62;
+pub const PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE: usize = 63;
+pub const PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE: usize = 64;
+pub const PDF_MAJOR_VERSION_CODE: usize = 65;
+pub const PDF_MINOR_VERSION_CODE: usize = 66;
+pub const PDF_FORCE_PAGEBOX_CODE: usize = 67;
+pub const PDF_PAGEBOX_CODE: usize = 68;
+pub const PDF_INCLUSION_ERRORLEVEL_CODE: usize = 69;
+pub const PDF_GAMMA_CODE: usize = 70;
+pub const PDF_IMAGE_GAMMA_CODE: usize = 71;
+pub const PDF_IMAGE_HICOLOR_CODE: usize = 72;
+pub const PDF_IMAGE_APPLY_GAMMA_CODE: usize = 73;
+pub const PDF_ADJUST_SPACING_CODE: usize = 74;
+pub const PDF_PROTRUDE_CHARS_CODE: usize = 75;
+pub const PDF_TRACING_FONTS_CODE: usize = 76;
+pub const PDF_ADJUST_INTERWORD_GLUE_CODE: usize = 77;
+pub const PDF_PREPEND_KERN_CODE: usize = 78;
+pub const PDF_APPEND_KERN_CODE: usize = 79;
+pub const PDF_GEN_TOUNICODE_CODE: usize = 80;
+pub const PDF_DRAFTMODE_CODE: usize = 81;
+pub const PDF_INCLUSION_COPY_FONT_CODE: usize = 82;
+pub const PDF_SUPPRESS_WARNING_DUP_DEST_CODE: usize = 83;
+pub const PDF_SUPPRESS_WARNING_DUP_MAP_CODE: usize = 84;
+pub const PDF_SUPPRESS_WARNING_PAGE_GROUP_CODE: usize = 85;
+pub const PDF_INFO_OMIT_DATE_CODE: usize = 86;
+pub const PDF_SUPPRESS_PTEX_INFO_CODE: usize = 87;
+pub const PDF_OMIT_CHARSET_CODE: usize = 88;
+pub const PDF_OMIT_INFO_DICT_CODE: usize = 89;
+pub const PDF_OMIT_PROCSET_CODE: usize = 90;
+pub const PDF_PTEX_USE_UNDERSCORE_CODE: usize = 91;
+
+// e-TeX's integer parameters (etex.ch; codes 92..102).
+pub const TRACING_ASSIGNS_CODE: usize = 92;
+pub const TRACING_GROUPS_CODE: usize = 93;
+pub const TRACING_IFS_CODE: usize = 94;
+pub const TRACING_SCAN_TOKENS_CODE: usize = 95;
+pub const TRACING_NESTING_CODE: usize = 96;
+pub const PRE_DISPLAY_DIRECTION_CODE: usize = 97;
+pub const LAST_LINE_FIT_CODE: usize = 98;
+pub const SAVING_VDISCARDS_CODE: usize = 99;
+pub const SAVING_HYPH_CODES_CODE: usize = 100;
+pub const IGNORE_PRIMITIVE_ERROR_CODE: usize = 101;
+pub const TEXXET_STATE_CODE: usize = 102;
+pub const INT_PARS: usize = 103;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;
@@ -122,7 +169,21 @@ pub const HANG_INDENT_CODE: usize = 17;
 pub const H_OFFSET_CODE: usize = 18;
 pub const V_OFFSET_CODE: usize = 19;
 pub const EMERGENCY_STRETCH_CODE: usize = 20;
-pub const DIMEN_PARS: usize = 21;
+// pdfTeX's dimension parameters (§pdftex §32a; codes 21..33).
+pub const PDF_H_ORIGIN_CODE: usize = 21;
+pub const PDF_V_ORIGIN_CODE: usize = 22;
+pub const PDF_PAGE_WIDTH_CODE: usize = 23;
+pub const PDF_PAGE_HEIGHT_CODE: usize = 24;
+pub const PDF_LINK_MARGIN_CODE: usize = 25;
+pub const PDF_DEST_MARGIN_CODE: usize = 26;
+pub const PDF_THREAD_MARGIN_CODE: usize = 27;
+pub const PDF_FIRST_LINE_HEIGHT_CODE: usize = 28;
+pub const PDF_LAST_LINE_DEPTH_CODE: usize = 29;
+pub const PDF_EACH_LINE_HEIGHT_CODE: usize = 30;
+pub const PDF_EACH_LINE_DEPTH_CODE: usize = 31;
+pub const PDF_IGNORED_DIMEN_CODE: usize = 32;
+pub const PDF_PX_DIMEN_CODE: usize = 33;
+pub const DIMEN_PARS: usize = 34;
 
 // Glue parameters (§232; the last three are math glue).
 pub const LINE_SKIP_CODE: usize = 0;
@@ -155,7 +216,183 @@ pub const EVERY_VBOX_LOC: u16 = 5;
 pub const EVERY_JOB_LOC: u16 = 6;
 pub const EVERY_CR_LOC: u16 = 7;
 pub const ERR_HELP_LOC: u16 = 8;
-pub const TOKS_PARS: usize = 9;
+// pdfTeX's token-list parameters (§pdftex §; codes 9..12).
+pub const PDF_PAGES_ATTR_LOC: u16 = 9;
+pub const PDF_PAGE_ATTR_LOC: u16 = 10;
+pub const PDF_PAGE_RESOURCES_LOC: u16 = 11;
+pub const PDF_PK_MODE_LOC: u16 = 12;
+// e-TeX's token-list parameter (etex.ch; code 13).
+pub const EVERY_EOF_LOC: u16 = 13;
+pub const TOKS_PARS: usize = 14;
+
+/// Integer-parameter names in code order (`tex.web` §230, `pdftex.web`
+/// §32a, `etex.ch`).  `\showthe`, `\meaning` and tracing all use this one
+/// table so the spellings cannot drift apart.
+pub const INT_PARAM_NAMES: [&str; INT_PARS] = [
+    "pretolerance",
+    "tolerance",
+    "linepenalty",
+    "hyphenpenalty",
+    "exhyphenpenalty",
+    "clubpenalty",
+    "widowpenalty",
+    "displaywidowpenalty",
+    "brokenpenalty",
+    "binoppenalty",
+    "relpenalty",
+    "predisplaypenalty",
+    "postdisplaypenalty",
+    "interlinepenalty",
+    "doublehyphendemerits",
+    "finalhyphendemerits",
+    "adjdemerits",
+    "mag",
+    "delimiterfactor",
+    "looseness",
+    "time",
+    "day",
+    "month",
+    "year",
+    "showboxbreadth",
+    "showboxdepth",
+    "hbadness",
+    "vbadness",
+    "pausing",
+    "tracingonline",
+    "tracingmacros",
+    "tracingstats",
+    "tracingparagraphs",
+    "tracingpages",
+    "tracingoutput",
+    "tracinglostchars",
+    "tracingcommands",
+    "tracingrestores",
+    "uchyph",
+    "outputpenalty",
+    "maxdeadcycles",
+    "hangafter",
+    "floatingpenalty",
+    "globaldefs",
+    "fam",
+    "escapechar",
+    "defaulthyphenchar",
+    "defaultskewchar",
+    "endlinechar",
+    "newlinechar",
+    "language",
+    "lefthyphenmin",
+    "righthyphenmin",
+    "holdinginserts",
+    "errorcontextlines",
+    "pdfoutput",
+    "pdfcompresslevel",
+    "pdfobjcompresslevel",
+    "pdfdecimaldigits",
+    "pdfmovechars",
+    "pdfimageresolution",
+    "pdfpkresolution",
+    "pdfuniqueresname",
+    "pdfoptionalwaysusepdfpagebox",
+    "pdfoptionpdfinclusionerrorlevel",
+    "pdfmajorversion",
+    "pdfminorversion",
+    "pdfforcepagebox",
+    "pdfpagebox",
+    "pdfinclusionerrorlevel",
+    "pdfgamma",
+    "pdfimagegamma",
+    "pdfimagehicolor",
+    "pdfimageapplygamma",
+    "pdfadjustspacing",
+    "pdfprotrudechars",
+    "pdftracingfonts",
+    "pdfadjustinterwordglue",
+    "pdfprependkern",
+    "pdfappendkern",
+    "pdfgentounicode",
+    "pdfdraftmode",
+    "pdfinclusioncopyfonts",
+    "pdfsuppresswarningdupdest",
+    "pdfsuppresswarningdupmap",
+    "pdfsuppresswarningpagegroup",
+    "pdfinfoomitdate",
+    "pdfsuppressptexinfo",
+    "pdfomitcharset",
+    "pdfomitinfodict",
+    "pdfomitprocset",
+    "pdfptexuseunderscore",
+    "tracingassigns",
+    "tracinggroups",
+    "tracingifs",
+    "tracingscantokens",
+    "tracingnesting",
+    "predisplaydirection",
+    "lastlinefit",
+    "savingvdiscards",
+    "savinghyphcodes",
+    "ignoreprimitiveerror",
+    "TeXXeTstate",
+];
+
+/// Dimension-parameter names in code order (`tex.web` §232, `pdftex.web`).
+pub const DIMEN_PARAM_NAMES: [&str; DIMEN_PARS] = [
+    "parindent",
+    "mathsurround",
+    "lineskiplimit",
+    "hsize",
+    "vsize",
+    "maxdepth",
+    "splitmaxdepth",
+    "boxmaxdepth",
+    "hfuzz",
+    "vfuzz",
+    "delimitershortfall",
+    "nulldelimiterspace",
+    "scriptspace",
+    "predisplaysize",
+    "displaywidth",
+    "displayindent",
+    "overfullrule",
+    "hangindent",
+    "hoffset",
+    "voffset",
+    "emergencystretch",
+    "pdfhorigin",
+    "pdfvorigin",
+    "pdfpagewidth",
+    "pdfpageheight",
+    "pdflinkmargin",
+    "pdfdestmargin",
+    "pdfthreadmargin",
+    "pdffirstlineheight",
+    "pdflastlinedepth",
+    "pdfeachlineheight",
+    "pdfeachlinedepth",
+    "pdfignoreddimen",
+    "pdfpxdimen",
+];
+
+/// Glue-parameter names in code order (`tex.web` §232).
+pub const GLUE_PARAM_NAMES: [&str; GLUE_PARS] = [
+    "lineskip",
+    "baselineskip",
+    "parskip",
+    "abovedisplayskip",
+    "belowdisplayskip",
+    "abovedisplayshortskip",
+    "belowdisplayshortskip",
+    "leftskip",
+    "rightskip",
+    "topskip",
+    "splittopskip",
+    "tabskip",
+    "spaceskip",
+    "xspaceskip",
+    "parfillskip",
+    "thinmuskip",
+    "medmuskip",
+    "thickmuskip",
+];
 
 /// A checked grouping level (`tex.web` §274).  Levels are quarterwords;
 /// overflowing is TeX's "grouping levels" capacity error, never a truncation.
@@ -664,7 +901,27 @@ impl Eqtb {
         self.set_int_par(MAX_DEAD_CYCLES_CODE, 25);
         self.set_int_par(ESCAPE_CHAR_CODE, b'\\' as i32);
         self.set_int_par(END_LINE_CHAR_CODE, 13);
-        self.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        // §pdftex §32a: pdfTeX's own defaults.
+        self.set_int_par(PDF_COMPRESS_LEVEL_CODE, 9);
+        self.set_int_par(PDF_DECIMAL_DIGITS_CODE, 3);
+        self.set_int_par(PDF_IMAGE_RESOLUTION_CODE, 72);
+        self.set_int_par(PDF_MAJOR_VERSION_CODE, 1);
+        self.set_int_par(PDF_MINOR_VERSION_CODE, 4);
+        self.set_int_par(PDF_GAMMA_CODE, 1000);
+        self.set_int_par(PDF_IMAGE_GAMMA_CODE, 2200);
+        self.set_int_par(PDF_IMAGE_HICOLOR_CODE, 1);
+        self.set_dimen_par(PDF_H_ORIGIN_CODE, 4_736_287);
+        self.set_dimen_par(PDF_V_ORIGIN_CODE, 4_736_287);
+        self.set_dimen_par(PDF_PX_DIMEN_CODE, 65_782);
+        for code in [
+            PDF_FIRST_LINE_HEIGHT_CODE,
+            PDF_LAST_LINE_DEPTH_CODE,
+            PDF_EACH_LINE_HEIGHT_CODE,
+            PDF_EACH_LINE_DEPTH_CODE,
+            PDF_IGNORED_DIMEN_CODE,
+        ] {
+            self.set_dimen_par(code, -65_536_000);
+        }
         for k in 0..256usize {
             self.codes[CodeKind::Del as usize][k] = -1;
         }

@@ -607,131 +607,24 @@ impl Vm {
     }
 
     pub fn print_param(&mut self, n: usize) {
-        let name = match n {
-            PRETOLERANCE_CODE => "pretolerance",
-            TOLERANCE_CODE => "tolerance",
-            LINE_PENALTY_CODE => "linepenalty",
-            HYPHEN_PENALTY_CODE => "hyphenpenalty",
-            EX_HYPHEN_PENALTY_CODE => "exhyphenpenalty",
-            CLUB_PENALTY_CODE => "clubpenalty",
-            WIDOW_PENALTY_CODE => "widowpenalty",
-            DISPLAY_WIDOW_PENALTY_CODE => "displaywidowpenalty",
-            BROKEN_PENALTY_CODE => "brokenpenalty",
-            BIN_OP_PENALTY_CODE => "binoppenalty",
-            REL_PENALTY_CODE => "relpenalty",
-            PRE_DISPLAY_PENALTY_CODE => "predisplaypenalty",
-            POST_DISPLAY_PENALTY_CODE => "postdisplaypenalty",
-            INTER_LINE_PENALTY_CODE => "interlinepenalty",
-            DOUBLE_HYPHEN_DEMERITS_CODE => "doublehyphendemerits",
-            FINAL_HYPHEN_DEMERITS_CODE => "finalhyphendemerits",
-            ADJ_DEMERITS_CODE => "adjdemerits",
-            MAG_CODE => "mag",
-            DELIMITER_FACTOR_CODE => "delimiterfactor",
-            LOOSENESS_CODE => "looseness",
-            TIME_CODE => "time",
-            DAY_CODE => "day",
-            MONTH_CODE => "month",
-            YEAR_CODE => "year",
-            SHOW_BOX_BREADTH_CODE => "showboxbreadth",
-            SHOW_BOX_DEPTH_CODE => "showboxdepth",
-            HBADNESS_CODE => "hbadness",
-            VBADNESS_CODE => "vbadness",
-            PAUSING_CODE => "pausing",
-            TRACING_ONLINE_CODE => "tracingonline",
-            TRACING_MACROS_CODE => "tracingmacros",
-            TRACING_STATS_CODE => "tracingstats",
-            TRACING_PARAGRAPHS_CODE => "tracingparagraphs",
-            TRACING_PAGES_CODE => "tracingpages",
-            TRACING_OUTPUT_CODE => "tracingoutput",
-            TRACING_LOST_CHARS_CODE => "tracinglostchars",
-            TRACING_COMMANDS_CODE => "tracingcommands",
-            TRACING_RESTORES_CODE => "tracingrestores",
-            UC_HYPH_CODE => "uchyph",
-            OUTPUT_PENALTY_CODE => "outputpenalty",
-            MAX_DEAD_CYCLES_CODE => "maxdeadcycles",
-            HANG_AFTER_CODE => "hangafter",
-            FLOATING_PENALTY_CODE => "floatingpenalty",
-            GLOBAL_DEFS_CODE => "globaldefs",
-            CUR_FAM_CODE => "fam",
-            ESCAPE_CHAR_CODE => "escapechar",
-            DEFAULT_HYPHEN_CHAR_CODE => "defaulthyphenchar",
-            DEFAULT_SKEW_CHAR_CODE => "defaultskewchar",
-            END_LINE_CHAR_CODE => "endlinechar",
-            NEW_LINE_CHAR_CODE => "newlinechar",
-            LANGUAGE_CODE => "language",
-            LEFT_HYPHEN_MIN_CODE => "lefthyphenmin",
-            RIGHT_HYPHEN_MIN_CODE => "righthyphenmin",
-            HOLDING_INSERTS_CODE => "holdinginserts",
-            ERROR_CONTEXT_LINES_CODE => "errorcontextlines",
-            TRACING_GROUPS_CODE => "tracinggroups",
-            TRACING_IFS_CODE => "tracingifs",
-            TRACING_NESTING_CODE => "tracingnesting",
-            TRACING_ASSIGNS_CODE => "tracingassigns",
-            _ => {
-                self.print_str("[unknown integer parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match INT_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown integer parameter!]"),
+        }
     }
 
     pub fn print_length_param(&mut self, n: usize) {
-        let name = match n {
-            PAR_INDENT_CODE => "parindent",
-            MATH_SURROUND_CODE => "mathsurround",
-            LINE_SKIP_LIMIT_CODE => "lineskiplimit",
-            HSIZE_CODE => "hsize",
-            VSIZE_CODE => "vsize",
-            MAX_DEPTH_CODE => "maxdepth",
-            SPLIT_MAX_DEPTH_CODE => "splitmaxdepth",
-            BOX_MAX_DEPTH_CODE => "boxmaxdepth",
-            HFUZZ_CODE => "hfuzz",
-            VFUZZ_CODE => "vfuzz",
-            DELIMITER_SHORTFALL_CODE => "delimitershortfall",
-            NULL_DELIMITER_SPACE_CODE => "nulldelimiterspace",
-            SCRIPT_SPACE_CODE => "scriptspace",
-            PRE_DISPLAY_SIZE_CODE => "predisplaysize",
-            DISPLAY_WIDTH_CODE => "displaywidth",
-            DISPLAY_INDENT_CODE => "displayindent",
-            OVERFULL_RULE_CODE => "overfullrule",
-            HANG_INDENT_CODE => "hangindent",
-            H_OFFSET_CODE => "hoffset",
-            V_OFFSET_CODE => "voffset",
-            EMERGENCY_STRETCH_CODE => "emergencystretch",
-            _ => {
-                self.print_str("[unknown dimen parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match DIMEN_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown dimen parameter!]"),
+        }
     }
 
     pub fn print_skip_param(&mut self, n: usize) {
-        let name = match n {
-            0 => "lineskip",
-            1 => "baselineskip",
-            2 => "parskip",
-            3 => "abovedisplayskip",
-            4 => "belowdisplayskip",
-            5 => "abovedisplayshortskip",
-            6 => "belowdisplayshortskip",
-            7 => "leftskip",
-            8 => "rightskip",
-            9 => "topskip",
-            10 => "splittopskip",
-            11 => "tabskip",
-            12 => "spaceskip",
-            13 => "xspaceskip",
-            14 => "parfillskip",
-            15 => "thinmuskip",
-            16 => "medmuskip",
-            17 => "thickmuskip",
-            _ => {
-                self.print_str("[unknown glue parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match GLUE_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown glue parameter!]"),
+        }
     }
 
     // §227: print_cmd_chr.
@@ -913,7 +806,12 @@ impl Vm {
                         EVERY_VBOX_LOC => "everyvbox",
                         EVERY_JOB_LOC => "everyjob",
                         EVERY_CR_LOC => "everycr",
-                        _ => "errhelp",
+                        ERR_HELP_LOC => "errhelp",
+                        PDF_PAGES_ATTR_LOC => "pdfpagesattr",
+                        PDF_PAGE_ATTR_LOC => "pdfpageattr",
+                        PDF_PAGE_RESOURCES_LOC => "pdfpageresources",
+                        PDF_PK_MODE_LOC => "pdfpkmode",
+                        _ => "everyeof",
                     };
                     self.print_esc(name);
                 } else {

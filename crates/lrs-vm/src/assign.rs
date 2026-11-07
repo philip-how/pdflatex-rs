@@ -487,118 +487,25 @@ pub fn register(r: &mut Registry) {
     r.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
     r.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
 
-    let int_names = [
-        "pretolerance",
-        "tolerance",
-        "linepenalty",
-        "hyphenpenalty",
-        "exhyphenpenalty",
-        "clubpenalty",
-        "widowpenalty",
-        "displaywidowpenalty",
-        "brokenpenalty",
-        "binoppenalty",
-        "relpenalty",
-        "predisplaypenalty",
-        "postdisplaypenalty",
-        "interlinepenalty",
-        "doublehyphendemerits",
-        "finalhyphendemerits",
-        "adjdemerits",
-        "mag",
-        "delimiterfactor",
-        "looseness",
-        "time",
-        "day",
-        "month",
-        "year",
-        "showboxbreadth",
-        "showboxdepth",
-        "hbadness",
-        "vbadness",
-        "pausing",
-        "tracingonline",
-        "tracingmacros",
-        "tracingstats",
-        "tracingparagraphs",
-        "tracingpages",
-        "tracingoutput",
-        "tracinglostchars",
-        "tracingcommands",
-        "tracingrestores",
-        "uchyph",
-        "outputpenalty",
-        "maxdeadcycles",
-        "hangafter",
-        "floatingpenalty",
-        "globaldefs",
-        "fam",
-        "escapechar",
-        "defaulthyphenchar",
-        "defaultskewchar",
-        "endlinechar",
-        "newlinechar",
-        "language",
-        "lefthyphenmin",
-        "righthyphenmin",
-        "holdinginserts",
-        "errorcontextlines",
-        "tracinggroups",
-        "tracingifs",
-        "tracingnesting",
-        "tracingassigns",
-    ];
-    for (i, name) in int_names.iter().enumerate() {
+    for (i, name) in INT_PARAM_NAMES.iter().enumerate() {
         r.primitive(name, ASSIGN_INT, i as i32);
     }
-    let dimen_names = [
-        "parindent",
-        "mathsurround",
-        "lineskiplimit",
-        "hsize",
-        "vsize",
-        "maxdepth",
-        "splitmaxdepth",
-        "boxmaxdepth",
-        "hfuzz",
-        "vfuzz",
-        "delimitershortfall",
-        "nulldelimiterspace",
-        "scriptspace",
-        "predisplaysize",
-        "displaywidth",
-        "displayindent",
-        "overfullrule",
-        "hangindent",
-        "hoffset",
-        "voffset",
-        "emergencystretch",
-    ];
-    for (i, name) in dimen_names.iter().enumerate() {
+    // pdfTeX keeps its old spelling as a second primitive on the same
+    // integer (§pdftex: \pdfoptionpdfminorversion).
+    r.primitive(
+        "pdfoptionpdfminorversion",
+        ASSIGN_INT,
+        PDF_MINOR_VERSION_CODE as i32,
+    );
+    for (i, name) in DIMEN_PARAM_NAMES.iter().enumerate() {
         r.primitive(name, ASSIGN_DIMEN, i as i32);
     }
-    let glue_names = [
-        "lineskip",
-        "baselineskip",
-        "parskip",
-        "abovedisplayskip",
-        "belowdisplayskip",
-        "abovedisplayshortskip",
-        "belowdisplayshortskip",
-        "leftskip",
-        "rightskip",
-        "topskip",
-        "splittopskip",
-        "tabskip",
-        "spaceskip",
-        "xspaceskip",
-        "parfillskip",
-    ];
-    for (i, name) in glue_names.iter().enumerate() {
+    // The first fifteen glue parameters are ordinary glue, the last three
+    // are muglue (§232).
+    for (i, name) in GLUE_PARAM_NAMES.iter().take(15).enumerate() {
         r.primitive(name, ASSIGN_GLUE, i as i32);
     }
-    let mu_glue_names = ["thinmuskip", "medmuskip", "thickmuskip"];
-    for (i, name) in mu_glue_names.iter().enumerate() {
+    for (i, name) in GLUE_PARAM_NAMES.iter().skip(15).enumerate() {
         r.primitive(name, ASSIGN_MU_GLUE, (15 + i) as i32);
     }
     r.primitive("output", ASSIGN_TOKS, OUTPUT_ROUTINE_LOC as i32);
@@ -610,4 +517,13 @@ pub fn register(r: &mut Registry) {
     r.primitive("everyjob", ASSIGN_TOKS, EVERY_JOB_LOC as i32);
     r.primitive("everycr", ASSIGN_TOKS, EVERY_CR_LOC as i32);
     r.primitive("errhelp", ASSIGN_TOKS, ERR_HELP_LOC as i32);
+    r.primitive("pdfpagesattr", ASSIGN_TOKS, PDF_PAGES_ATTR_LOC as i32);
+    r.primitive("pdfpageattr", ASSIGN_TOKS, PDF_PAGE_ATTR_LOC as i32);
+    r.primitive(
+        "pdfpageresources",
+        ASSIGN_TOKS,
+        PDF_PAGE_RESOURCES_LOC as i32,
+    );
+    r.primitive("pdfpkmode", ASSIGN_TOKS, PDF_PK_MODE_LOC as i32);
+    r.primitive("everyeof", ASSIGN_TOKS, EVERY_EOF_LOC as i32);
 }
