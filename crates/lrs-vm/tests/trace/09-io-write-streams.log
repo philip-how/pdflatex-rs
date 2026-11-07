@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-write-streams.tex
+(./09-io-write-streams.tex (./prelude.tex)
+to-terminal
+to-log
+unopened
+neg-log
+\openout4 = `streams.txt'.
+
+> \a=macro:
+->line one^^M.
+l.13 \show\a
+            
+
+> \b=macro:
+->line two^^M.
+l.14 \show\b
+            
+
+ )
+No pages of output.

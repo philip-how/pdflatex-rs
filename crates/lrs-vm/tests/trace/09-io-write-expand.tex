@@ -1,0 +1,6 @@
+\input prelude
+\count5=42
+\def\x{XY}
+\immediate\write16{<\x> <\the\count5> <\string\foo> <\the\newlinechar>}
+\immediate\write16{a^^Jb}
+\end

@@ -328,3 +328,44 @@ pub fn register(r: &mut Registry) {
     r.primitive("immediate", EXTENSION, IMMEDIATE_CODE);
     r.assign_handler(READ_TO_CS, Vm::assign_read);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::Vm;
+
+    /// `out_what` is the entry point the future shipout code calls for a
+    /// deferred whatsit; exercise open/write/close in order (§1370-1374).
+    #[test]
+    fn deferred_whatsit_executes_at_out_what() {
+        let path = std::env::temp_dir().join(format!(
+            "lrs-vm-outwhat-{}-{}.txt",
+            std::process::id(),
+            7
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let open = vm.nodes.alloc(Node::Whatsit(Whatsit::Open {
+            stream: 7,
+            name: path.to_string_lossy().into_owned(),
+        }));
+        vm.out_what(open);
+        let tokens = TokenList::new(vec![
+            Token::other(b'h'),
+            Token::other(b'i'),
+            Token::other(b'!'),
+        ]);
+        let write = vm.nodes.alloc(Node::Whatsit(Whatsit::Write {
+            stream: 7,
+            expansion: false,
+            tokens,
+        }));
+        vm.out_what(write);
+        let close = vm.nodes.alloc(Node::Whatsit(Whatsit::Close { stream: 7 }));
+        vm.out_what(close);
+        let contents = std::fs::read(&path).expect("deferred output file");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(contents, b"hi!\n");
+    }
+}

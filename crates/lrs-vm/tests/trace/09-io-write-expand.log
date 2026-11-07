@@ -1,0 +1,9 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-write-expand.tex
+(./09-io-write-expand.tex (./prelude.tex)
+<XY> <42> <\foo> <0>
+a^^Jb
+ )
+No pages of output.

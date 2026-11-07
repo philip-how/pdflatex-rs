@@ -669,7 +669,9 @@ impl Eqtb {
         self.set_int_par(MAX_DEAD_CYCLES_CODE, 25);
         self.set_int_par(ESCAPE_CHAR_CODE, b'\\' as i32);
         self.set_int_par(END_LINE_CHAR_CODE, 13);
-        self.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        // TeX initializes all integer parameters to zero (§232); the
+        // newline character is therefore 0 until \newlinechar is set.
+        self.set_int_par(NEW_LINE_CHAR_CODE, 0);
         for k in 0..256usize {
             self.codes[CodeKind::Del as usize][k] = -1;
         }

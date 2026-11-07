@@ -1,0 +1,9 @@
+\input prelude
+\immediate\openout2="out with space.txt"
+\immediate\write2{quoted name}
+\immediate\closeout2
+\openin2="out with space.txt"
+\readline2 to \l
+\show\l
+\closein2
+\end

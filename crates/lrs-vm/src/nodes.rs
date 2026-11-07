@@ -1205,11 +1205,22 @@ impl Vm {
         }
     }
 
+    fn print_write_stream(&mut self, stream: i32) {
+        // §1356 `print_write_whatsit`: * for >15 and - for negative.
+        if stream < 16 {
+            self.print_int(stream);
+        } else if stream == 16 {
+            self.print_char(b'*' as i32);
+        } else {
+            self.print_char(b'-' as i32);
+        }
+    }
+
     fn show_whatsit(&mut self, w: &Whatsit) {
         match w {
             Whatsit::Open { stream, name } => {
                 self.print_esc("openout");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
                 self.print_char(b'=' as i32);
                 self.print_str(name);
             }
@@ -1219,7 +1230,7 @@ impl Vm {
                 tokens,
             } => {
                 self.print_esc("write");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
                 if *expansion {
                     self.print_str("(expanded)");
                 }
@@ -1230,7 +1241,7 @@ impl Vm {
             }
             Whatsit::Close { stream } => {
                 self.print_esc("closeout");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
             }
             Whatsit::Special { tokens } => {
                 self.print_esc("special");

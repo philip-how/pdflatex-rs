@@ -1,0 +1,7 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\setbox0=\hbox{\openout3=whatsit.txt\write3{hello}\write-1{neg}\write20{big}\closeout3}
+\showbox0
+\setbox0=\vbox{\openout1="spaced out.txt"\write1{a b}\closeout1}
+\showbox0
+\end

@@ -59,10 +59,17 @@
 09-io-everyeof-input
 09-io-input-nested
 09-io-input-quoted
+09-io-newlinechar
 09-io-openin-missing
+09-io-openout-default-ext
+09-io-openout-quoted
 09-io-read-ifeof
 09-io-read-terminal
 09-io-scantokens-tracing
+09-io-whatsits-showbox
+09-io-write-expand
+09-io-write-read
+09-io-write-streams
 10-fonts-at-scaled
 10-fonts-at-scaled-edge
 10-fonts-em-ex
