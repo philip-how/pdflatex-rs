@@ -559,6 +559,44 @@ pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmErro
     parse_tfm(&data, nom, aire, s)
 }
 
+impl crate::Vm {
+    /// The internal font record for `id` (slot 0 is the null font, §552).
+    #[inline]
+    pub fn font(&self, id: FontId) -> &FontInfo {
+        &self.fonts[id.0 as usize]
+    }
+
+    #[inline]
+    pub fn font_mut(&mut self, id: FontId) -> &mut FontInfo {
+        &mut self.fonts[id.0 as usize]
+    }
+
+    /// `font_ptr` (§552): the most recently loaded font, or `nullfont`.
+    #[inline]
+    pub fn font_ptr(&self) -> FontId {
+        FontId((self.fonts.len() - 1) as u32)
+    }
+
+    /// The scaled value of a font parameter, if it exists.
+    pub fn font_param(&self, id: FontId, n: i32) -> Option<i32> {
+        if n <= 0 {
+            return None;
+        }
+        self.font(id).params.get(n as usize - 1).copied()
+    }
+
+    /// §455: one em of the current font (a zero parameter never occurs in a
+    /// real TFM; the null font has none).
+    pub fn quad(&self) -> i32 {
+        self.font_param(self.eqtb.cur_font(), 6).unwrap_or(0)
+    }
+
+    /// §455: one ex of the current font.
+    pub fn x_height(&self) -> i32 {
+        self.font_param(self.eqtb.cur_font(), 5).unwrap_or(0)
+    }
+}
+
 pub fn register(r: &mut Registry) {
     r.frozen(
         FROZEN_NULL_FONT,
