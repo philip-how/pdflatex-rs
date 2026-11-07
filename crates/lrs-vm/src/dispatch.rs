@@ -48,6 +48,7 @@ impl Vm {
                 }
             }
             PAR_END => {}
+            MATH_SHIFT => self.math_shift(),
             LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
             RIGHT_BRACE => self.handle_right_brace(),
             BEGIN_GROUP => self.new_save_level(SEMI_SIMPLE_GROUP),
@@ -67,6 +68,12 @@ impl Vm {
                 self.after_token = Some(self.cur_tok);
             }
             IGNORE_SPACES => {
+                if self.cur_chr == 1 {
+                    // pdftex.web §28: the internalised `\pdfprimitive`
+                    // marker substitutes the next primitive and re-dispatches.
+                    self.resolve_primitive_token();
+                    return self.dispatch();
+                }
                 loop {
                     self.get_x_token();
                     if self.cur_cmd != SPACER {
@@ -78,8 +85,15 @@ impl Vm {
                 }
                 return self.dispatch();
             }
+            EXTENSION => {
+                // pdfTeX owns the high extension codes; track D owns
+                // openout/write/closeout/immediate.
+                let code = self.cur_chr;
+                if !self.do_pdf_extension(code) {
+                    self.do_extension(false);
+                }
+            }
             MESSAGE => self.issue_message(),
-            EXTENSION => self.do_extension(false),
             IN_STREAM => self.open_or_close_in(),
             XRAY => self.show_whatever(),
             CASE_SHIFT => self.shift_case(),
@@ -274,17 +288,8 @@ impl Vm {
                 self.show_save_groups();
             }
         }
-        while let Some(frame) = self.if_stack.pop() {
-            self.print_nl("(");
-            self.print_esc("end occurred ");
-            self.print_str("when ");
-            self.print_cmd_chr(IF_TEST, frame.code);
-            if frame.line != 0 {
-                self.print_str(" on line ");
-                self.print_int(frame.line);
-            }
-            self.print_str(" was incomplete)");
-        }
+        // §1335: report every conditional still open at \end.
+        self.final_cleanup_conditionals();
         if self.history != SPOTLESS
             && (self.history == crate::cmd::WARNING_ISSUED || self.interaction < ERROR_STOP_MODE)
             && self.selector == TERM_AND_LOG
@@ -310,6 +315,8 @@ impl Vm {
         crate::input::register(&mut r);
         crate::expand::register(&mut r);
         crate::cond::register(&mut r);
+        crate::expr::register(&mut r);
+        crate::pdfext::register(&mut r);
         crate::scan::register(&mut r);
         crate::assign::register(&mut r);
         crate::io::register(&mut r);

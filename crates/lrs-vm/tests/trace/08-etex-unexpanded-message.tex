@@ -1,0 +1,11 @@
+\input prelude
+\def\a{A}
+\def\b{B}
+\message{[\unexpanded{\a\b}]}
+\message{[\detokenize{\a #1 $x$}]}
+\edef\x{\unexpanded{\a\b}}\show\x
+\def\p{\message{P}}
+\protected\def\q{\message{Q}}
+\message{[\q\p]}
+\edef\y{\q\p}\show\y
+\end

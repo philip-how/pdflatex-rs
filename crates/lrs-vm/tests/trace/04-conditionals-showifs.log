@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-showifs.tex
+(./04-conditionals-showifs.tex (./prelude.tex)
+
+### no active conditionals
+
+
+! OK.
+l.2 \showifs
+            
+
+
+### level 3: \ifcase entered on line 5
+### level 2: \ifnum entered on line 4
+### level 1: \iftrue entered on line 3
+
+! OK.
+l.6 \showifs
+            
+
+
+### no active conditionals
+
+! OK.
+l.10 \showifs
+             
+
+ )
+No pages of output.

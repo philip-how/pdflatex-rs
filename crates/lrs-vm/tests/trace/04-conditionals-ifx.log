@@ -2,5 +2,5 @@ entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
 **04-conditionals-ifx.tex
-(./04-conditionals-ifx.tex (./prelude.tex) ab=T ac=F ad=T ef=T c01=F gh=T ij=F )
+(./04-conditionals-ifx.tex (./prelude.tex) ab=T ac=F ad=T ef=T c01=F gh=T ij=F font=F pq=F qr=F ps=F )
 No pages of output.

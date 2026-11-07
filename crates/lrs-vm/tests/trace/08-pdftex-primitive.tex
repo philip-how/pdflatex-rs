@@ -1,0 +1,19 @@
+\input prelude
+\count0=3
+\countdef\mycount=0
+\let\count=\relax
+\pdfprimitive\count0=7
+\showthe\mycount
+\let\ifnum=\relax
+\pdfprimitive\ifnum 1<2
+\message{prim-ifnum}
+\else
+\message{bad}
+\fi
+\message{A\pdfprimitive\the\count0 B}
+\let\def=\relax
+\pdfprimitive\def\zz{Z}
+\show\zz
+\let\message=\relax
+\pdfprimitive\message{prim-message}
+\end

@@ -174,7 +174,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.cur_list = SemanticNest::new();
     state.box_specs.clear();
     state.box_contexts.clear();
-    state.if_stack.clear();
+    state.cond = crate::cond::CondStack::default();
     state.after_token = None;
     state.job_name.clear();
     state.log_name.clear();

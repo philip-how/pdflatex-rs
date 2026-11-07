@@ -34,7 +34,7 @@ impl Vm {
                 }
                 long_form = true;
             }
-            2 => {
+            2 | 5 => {
                 let list = self.the_toks();
                 self.print_nl("> ");
                 self.token_show(list);
@@ -47,6 +47,11 @@ impl Vm {
             4 => {
                 self.begin_diagnostic();
                 self.show_save_groups();
+                long_form = true;
+            }
+            6 => {
+                self.begin_diagnostic();
+                self.show_ifs();
                 long_form = true;
             }
             _ => {}
@@ -89,4 +94,5 @@ pub fn register(r: &mut Registry) {
     r.primitive("showthe", XRAY, 2);
     r.primitive("showlists", XRAY, 3);
     r.primitive("showgroups", XRAY, 4);
+    r.primitive("showifs", XRAY, 6);
 }

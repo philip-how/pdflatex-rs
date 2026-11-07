@@ -450,7 +450,28 @@ impl Vm {
             Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
         };
         if !self.print_register_meaning(&meaning.payload) {
-            self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+            if meaning.cmd >= CALL && meaning.cmd < END_TEMPLATE {
+                // etex.ch §49.1295: the protected/long/outer prefix.
+                let mut n = meaning.cmd - CALL;
+                if meaning.payload.is_protected() {
+                    n += 4;
+                }
+                if (n / 4) % 2 == 1 {
+                    self.print_esc("protected");
+                }
+                if n % 2 == 1 {
+                    self.print_esc("long");
+                }
+                if (n / 2) % 2 == 1 {
+                    self.print_esc("outer");
+                }
+                if n > 0 {
+                    self.print_char(b' ' as i32);
+                }
+                self.print_str("macro");
+            } else {
+                self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+            }
         }
         if meaning.cmd >= CALL {
             self.print_char(b':' as i32);
@@ -719,6 +740,7 @@ impl Vm {
                 3 => self.print_esc("showlists"),
                 4 => self.print_esc("showgroups"),
                 5 => self.print_esc("showtokens"),
+                6 => self.print_esc("showifs"),
                 _ => self.print_esc("show"),
             },
             MAKE_BOX => self.print_esc(match chr_code {
@@ -854,6 +876,11 @@ impl Vm {
                 crate::scan::ETEX_VERSION_CODE => "eTeXversion",
                 crate::scan::CURRENT_GROUP_LEVEL_CODE => "currentgrouplevel",
                 crate::scan::CURRENT_GROUP_TYPE_CODE => "currentgrouptype",
+                crate::scan::CURRENT_IF_LEVEL_CODE => "currentiflevel",
+                crate::scan::CURRENT_IF_TYPE_CODE => "currentiftype",
+                crate::scan::CURRENT_IF_BRANCH_CODE => "currentifbranch",
+                crate::scan::GLUE_STRETCH_ORDER_CODE => "gluestretchorder",
+                crate::scan::GLUE_SHRINK_ORDER_CODE => "glueshrinkorder",
                 crate::scan::FONT_CHAR_WD_CODE => "fontcharwd",
                 crate::scan::FONT_CHAR_HT_CODE => "fontcharht",
                 crate::scan::FONT_CHAR_DP_CODE => "fontchardp",
@@ -861,6 +888,18 @@ impl Vm {
                 crate::scan::PAR_SHAPE_LENGTH_CODE => "parshapelength",
                 crate::scan::PAR_SHAPE_INDENT_CODE => "parshapeindent",
                 crate::scan::PAR_SHAPE_DIMEN_CODE => "parshapedimen",
+                crate::scan::GLUE_STRETCH_CODE => "gluestretch",
+                crate::scan::GLUE_SHRINK_CODE => "glueshrink",
+                crate::scan::MU_TO_GLUE_CODE => "mutoglue",
+                crate::scan::GLUE_TO_MU_CODE => "gluetomu",
+                crate::scan::NUM_EXPR_CODE => "numexpr",
+                crate::scan::DIM_EXPR_CODE => "dimexpr",
+                crate::scan::GLUE_EXPR_CODE => "glueexpr",
+                crate::scan::MU_EXPR_CODE => "muexpr",
+                crate::pdfext::PDFTEX_VERSION_CODE => "pdftexversion",
+                crate::pdfext::ELAPSED_TIME_CODE => "pdfelapsedtime",
+                crate::pdfext::PDF_SHELL_ESCAPE_CODE => "pdfshellescape",
+                crate::pdfext::RANDOM_SEED_CODE => "pdfrandomseed",
                 _ => "lastitem",
             }),
             TOKS_REGISTER => self.print_esc("toks"),
@@ -984,6 +1023,7 @@ impl Vm {
                 1 => "long",
                 2 => "outer",
                 4 => "global",
+                8 => "protected",
                 _ => "prefix",
             }),
             LET => self.print_esc(if chr_code == 0 { "let" } else { "futurelet" }),
@@ -1021,8 +1061,19 @@ impl Vm {
             EXPAND_AFTER => self.print_esc("expandafter"),
             NO_EXPAND => self.print_esc("noexpand"),
             INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
-            IF_TEST => self.print_esc("if"),
-            FI_OR_ELSE => self.print_esc(if chr_code == 0 { "fi" } else { "else" }),
+            IF_TEST => {
+                if chr_code >= crate::cond::UNLESS_CODE {
+                    self.print_esc("unless");
+                }
+                let name = crate::cond::if_test_name(chr_code);
+                self.print_esc(name);
+            }
+            FI_OR_ELSE => self.print_esc(match chr_code {
+                2 => "fi",
+                3 => "else",
+                4 => "or",
+                _ => "fi",
+            }),
             CS_NAME => self.print_esc("csname"),
             CONVERT => self.print_esc(match chr_code {
                 0 => "number",
@@ -1030,6 +1081,22 @@ impl Vm {
                 2 => "string",
                 3 => "meaning",
                 4 => "fontname",
+                5 => "eTeXrevision",
+                6 => "expanded",
+                7 => "pdftexrevision",
+                8 => "pdftexbanner",
+                14 => "pdfescapestring",
+                15 => "pdfescapename",
+                18 => "pdfstrcmp",
+                20 => "pdfescapehex",
+                21 => "pdfunescapehex",
+                22 => "pdfcreationdate",
+                23 => "pdffilemoddate",
+                24 => "pdffilesize",
+                25 => "pdfmdfivesum",
+                26 => "pdffiledump",
+                29 => "pdfuniformdeviate",
+                30 => "pdfnormaldeviate",
                 _ => "jobname",
             }),
             THE => self.print_esc("the"),

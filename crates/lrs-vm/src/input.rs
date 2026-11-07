@@ -32,6 +32,17 @@ impl Vm {
     /// pseudo file).  `end_file_reading` pops it symmetrically.
     pub fn begin_named_reading(&mut self, name: InputName) -> usize {
         self.in_open += 1;
+        // etex.ch §23.328: remember the group boundary and condition stack
+        // of the file that is being opened.
+        let file_index = self.in_open;
+        if self.cond.grp_stack.len() <= file_index {
+            self.cond.grp_stack.resize(file_index + 1, 0);
+            self.cond.if_stack.resize(file_index + 1, 0);
+        }
+        let boundary = self.eqtb.save_stack.len();
+        let depth = self.cond.depth();
+        self.cond.grp_stack[file_index] = boundary;
+        self.cond.if_stack[file_index] = depth;
         let start = self.first;
         let mut lvl = self.cur_input().clone();
         lvl.state = LexState::MidLine;
@@ -45,11 +56,30 @@ impl Vm {
         self.input_stack.len() - 1
     }
 
+    /// etex.ch §24.362: warn when groups or conditionals opened in the
+    /// current file are still incomplete.
+    pub fn maybe_file_warning(&mut self) {
+        if self.eqtb.int_par(TRACING_NESTING_CODE) > 0
+            && self.in_open < self.cond.grp_stack.len()
+            && (self.eqtb.save_stack.len() > self.cond.grp_stack[self.in_open]
+                || self.cond.depth() > self.cond.if_stack[self.in_open])
+        {
+            self.file_warning();
+        }
+    }
+
     pub fn end_file_reading(&mut self) {
         let start = self.cur_input().start;
         self.first = start;
+        // etex.ch §24.362: warn when groups or conditionals begun in this
+        // file are still incomplete.
         self.pop_input();
         self.in_open = self.in_open.saturating_sub(1);
+        let keep = self.in_open + 1;
+        if self.cond.grp_stack.len() > keep {
+            self.cond.grp_stack.truncate(keep);
+            self.cond.if_stack.truncate(keep);
+        }
     }
 
     /// Read the next line of the current file into the buffer.
@@ -352,10 +382,14 @@ impl Vm {
                                     continue 'restart;
                                 }
                                 self.force_eof = false;
+                                // etex.ch §24.362: give the nesting warning
+                                // before the closing parenthesis.
+                                self.maybe_file_warning();
                                 // File ended: `goto restart` after cleanup.
                                 self.print_char(b')' as i32);
                                 self.open_parens = self.open_parens.saturating_sub(1);
                                 self.end_file_reading();
+                                self.cur_cs = CsId::NONE;
                                 self.check_outer_validity();
                                 if self.done {
                                     return;
@@ -684,6 +718,26 @@ impl Vm {
                     "you'd better type `E' or `X' now and fix your file.",
                 ]);
                 self.error();
+            } else {
+                // §311 / §510: the file ended while skipping conditional text.
+                self.print_err("Incomplete ");
+                self.print_cmd_chr(IF_TEST, self.cond.cur_if);
+                self.print_str("; all text was ignored after line ");
+                let skip_line = self.cond.skip_line;
+                self.print_int(skip_line);
+                self.help(&[
+                    "A forbidden control sequence occurred in skipped text.",
+                    "This kind of error happens when you say `\\if...' and forget",
+                    "the matching `\\fi'. I've inserted a `\\fi'; this might work.",
+                ]);
+                if self.cur_cs != CsId::NONE {
+                    self.cur_cs = CsId::NONE;
+                } else {
+                    self.help_line[2] =
+                        "The file ended while I was skipping conditional text.".to_string();
+                }
+                self.cur_tok = Token::cs(CsId(FROZEN_FI as u32));
+                self.ins_error();
             }
             self.deletions_allowed = true;
         }

@@ -1,0 +1,47 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-pdftex-random.tex
+(./08-pdftex-random.tex (./prelude.tex)
+> 12345.
+l.3 \showthe\pdfrandomseed
+                          
+
+> 709.
+l.4 ...nt0=\pdfuniformdeviate 1000 \showthe\count0
+                                                  
+
+> 377.
+l.5 ...nt0=\pdfuniformdeviate 1000 \showthe\count0
+                                                  
+
+> 201.
+l.6 ...nt0=\pdfuniformdeviate 1000 \showthe\count0
+                                                  
+
+> -745.
+l.7 ...t0=\pdfuniformdeviate -1000 \showthe\count0
+                                                  
+
+> -113033.
+l.8 \count1=\pdfnormaldeviate \showthe\count1
+                                             
+
+> -81939.
+l.9 \count1=\pdfnormaldeviate \showthe\count1
+                                             
+
+> 77.
+l.11 \showthe\pdfrandomseed
+                           
+
+> 77196.
+l.12 ...\pdfuniformdeviate 1000000 \showthe\count0
+                                                  
+
+> 709.
+l.14 ...t0=\pdfuniformdeviate 1000 \showthe\count0
+                                                  
+
+ )
+No pages of output.

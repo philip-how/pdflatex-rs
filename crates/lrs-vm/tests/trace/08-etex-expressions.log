@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-expressions.tex
+(./08-etex-expressions.tex (./prelude.tex) 4 -4 43 25 2.0pt 2.0pt plus 4.0pt minus 6.0pt 5.0mu -2 -5 0.33333pt 0.33333pt
+! Arithmetic overflow.
+<recently read> \relax 
+                       
+l.13 \message{\the\numexpr 2147483647+1\relax
+                                             }
+I can't evaluate this expression,
+since the result is out of range.
+
+0 END )
+No pages of output.

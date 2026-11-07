@@ -5,7 +5,15 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm};
+use crate::{
+    ABSORBING, INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm,
+};
+
+// `convert` command codes (`etex.ch` §27.468, `pdftex.web` §50).
+pub const ETEX_REVISION_CODE: i32 = 5;
+pub const EXPANDED_CODE: i32 = 6;
+pub const JOB_NAME_CODE: i32 = 33;
+pub const ETEX_REVISION: &str = ".6";
 
 impl Vm {
     // §366: expand.  Save the quantities the basic scanners communicate
@@ -18,6 +26,12 @@ impl Vm {
         self.cur_val = cv;
         self.cur_order = co;
         self.radix = ra;
+    }
+
+    /// Re-enter the expansion dispatcher at its `reswitch` label
+    /// (`etex.ch` §25.366).
+    pub(crate) fn expand_reswitch(&mut self) {
+        self.expand_inner();
     }
 
     fn expand_inner(&mut self) {
@@ -66,6 +80,8 @@ impl Vm {
     // §368: \csname.
     fn do_cs_name(&mut self) {
         let mut chars: Vec<Token> = Vec::new();
+        let saved_in_csname = self.is_in_csname;
+        self.is_in_csname = true;
         loop {
             self.get_x_token();
             if self.cur_cs != CsId::NONE {
@@ -73,6 +89,7 @@ impl Vm {
             }
             chars.push(self.cur_tok);
         }
+        self.is_in_csname = saved_in_csname;
         if self.cur_cmd != END_CS_NAME {
             self.print_err("Missing ");
             self.print_esc("endcsname");
@@ -100,6 +117,58 @@ impl Vm {
         self.cur_cs = cs;
         self.cur_tok = Token::cs(cs);
         self.back_input();
+    }
+
+    /// `scan_general_text` (`etex.ch` §27.476): a balanced token list, as
+    /// used by `\unexpanded`, `\detokenize` and `\showtokens`.
+    pub(crate) fn scan_general_text(&mut self) -> TokenList {
+        let save_status = self.scanner_status;
+        let save_warning = self.warning_index;
+        self.scanner_status = ABSORBING;
+        self.warning_index = self.cur_cs;
+        self.scan_left_brace();
+        let mut list = Vec::new();
+        let mut unbalance = 1i32;
+        loop {
+            self.get_token();
+            if self.done {
+                break;
+            }
+            if self.cur_tok.is_brace() {
+                if self.cur_cmd < RIGHT_BRACE {
+                    unbalance += 1;
+                } else {
+                    unbalance -= 1;
+                    if unbalance == 0 {
+                        break;
+                    }
+                }
+            }
+            list.push(self.cur_tok);
+        }
+        self.scanner_status = save_status;
+        self.warning_index = save_warning;
+        TokenList::new(list)
+    }
+
+    /// `tokens_to_string` (`pdftex.web` §50): print a token list as bytes.
+    pub(crate) fn tokens_to_string(&mut self, list: &TokenList) -> Vec<u8> {
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+        self.selector = old;
+        std::mem::take(&mut self.string_buf)
+    }
+
+    /// Convert a string to character tokens, as `str_toks` does.
+    pub(crate) fn string_tokens(bytes: &[u8]) -> TokenList {
+        TokenList::new(
+            bytes
+                .iter()
+                .map(|&b| if b == b' ' { Token::space() } else { Token::other(b) })
+                .collect(),
+        )
     }
 
     // §390-399: macro_call.
@@ -401,7 +470,21 @@ fn expand_after(vm: &mut Vm) {
     vm.back_input();
 }
 
+/// §366 / etex.ch §25.367: `\expandafter` and the `\unless` prefix share
+/// one command code; `chr_code` selects the behaviour.
+pub(crate) fn expand_after_dispatch(vm: &mut Vm) {
+    if vm.cur_chr == 0 {
+        expand_after(vm);
+    } else {
+        vm.do_unless();
+    }
+}
+
 fn expand_no_expand(vm: &mut Vm) {
+    if vm.cur_chr == 1 {
+        vm.do_pdfprimitive();
+        return;
+    }
     let save = vm.scanner_status;
     vm.scanner_status = NORMAL;
     vm.get_token();
@@ -447,8 +530,14 @@ pub fn register(r: &mut Registry) {
     r.primitive("romannumeral", CONVERT, 1);
     r.primitive("string", CONVERT, 2);
     r.primitive("meaning", CONVERT, 3);
-    r.primitive("jobname", CONVERT, 5);
-    r.expand_handler(EXPAND_AFTER, expand_after);
+    r.primitive("eTeXrevision", CONVERT, ETEX_REVISION_CODE);
+    r.primitive("expanded", CONVERT, EXPANDED_CODE);
+    r.primitive("jobname", CONVERT, JOB_NAME_CODE);
+    r.expand_handler(CONVERT, expand_convert);
+    r.primitive("unexpanded", THE, 1);
+    r.primitive("detokenize", THE, 5);
+    r.primitive("showtokens", XRAY, 5);
+    r.expand_handler(EXPAND_AFTER, expand_after_dispatch);
     r.expand_handler(NO_EXPAND, expand_no_expand);
     r.expand_handler(CS_NAME, expand_cs_name);
     r.expand_handler(CONVERT, expand_convert);

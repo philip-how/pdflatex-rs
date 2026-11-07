@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-unexpanded-message.tex
+(./08-etex-unexpanded-message.tex (./prelude.tex) [\a \b ] [\a ##1 $x$]
+> \x=macro:
+->\a \b .
+l.6 \edef\x{\unexpanded{\a\b}}\show\x
+                                     
+
+[\q \message {P}]
+> \y=macro:
+->\q \message {P}.
+l.10 \edef\y{\q\p}\show\y
+                         
+
+ )
+No pages of output.

@@ -1333,7 +1333,7 @@ mod tests {
 
     fn load_english() -> Option<HyphState> {
         let (path, _) = crate::host::Host::find_file("hyph-en-us.tex", lrs_kpse::Format::Tex)?;
-        let text = std::fs::read_to_string(path).ok()?;
+        let text = String::from_utf8(crate::host::Host::read_file(&path)?).ok()?;
         let text = strip_comments(&text);
         let mut state = HyphState::new();
         state.cur_lang = 0;
@@ -1361,15 +1361,17 @@ mod tests {
         if lrs_kpse::default_selfdir().is_none() {
             return;
         }
-        let started = std::time::Instant::now();
+        let started = crate::host::Host::now_parts();
         let Some(state) = load_english() else {
             return;
         };
+        let now = crate::host::Host::now_parts();
         eprintln!(
-            "loaded hyph-en-us patterns ({} trie cells, {} ops) in {:?}",
+            "loaded hyph-en-us patterns ({} trie cells, {} ops) in {}.{:06}s",
             state.packed.max,
             state.build.op_ptr,
-            started.elapsed()
+            now.0 - started.0,
+            (now.1 - started.1).rem_euclid(1_000_000)
         );
         // pdfTeX's own dump of this file reports these numbers
         // (`Hyphenation trie of length 7283 has 377 ops out of 35111`).
@@ -1454,7 +1456,10 @@ mod tests {
         else {
             return;
         };
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Some(bytes) = crate::host::Host::read_file(&path) else {
+            return;
+        };
+        let Ok(text) = String::from_utf8(bytes) else {
             return;
         };
         let text = strip_comments(&text);

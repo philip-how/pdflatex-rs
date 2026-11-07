@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-ifincsname.tex
+(./04-conditionals-ifincsname.tex (./prelude.tex)
+> \x=macro:
+->\aY .
+l.3 \show\x
+           
+
+outside
+> \y=macro:
+->\bIN .
+l.7 \show\y
+           
+
+ )
+No pages of output.

@@ -29,10 +29,17 @@ pub struct Host {
     pub day: i32,
     pub time: i32,
     pub max_print_line: Option<usize>,
+    /// Wall-clock time at startup, used by pdfTeX's timer and random seed.
+    start_secs: i64,
+    start_micros: i64,
+    /// `SOURCE_DATE_EPOCH`, which fixes the PDF creation date.
+    source_date_epoch: Option<i64>,
 }
 
 impl Host {
     pub fn new() -> Host {
+        let (start_secs, start_micros) = Self::now_parts();
+        let source_date_epoch = Self::read_source_date_epoch();
         let mut host = Host {
             term: Vec::new(),
             log: Vec::new(),
@@ -44,19 +51,14 @@ impl Host {
             day: 0,
             time: 0,
             max_print_line: None,
+            start_secs,
+            start_micros,
+            source_date_epoch,
         };
         // §134: `\year`, `\month`, `\day` and `\time` come from the start
         // time.  Compute them in-process; SOURCE_DATE_EPOCH fixes the clock
         // for reproducible runs, as the other crates do.
-        let secs = std::env::var("SOURCE_DATE_EPOCH")
-            .ok()
-            .and_then(|v| v.parse::<i64>().ok())
-            .unwrap_or_else(|| {
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|d| d.as_secs() as i64)
-                    .unwrap_or(0)
-            });
+        let secs = source_date_epoch.unwrap_or(start_secs);
         let days = secs.div_euclid(86_400);
         let rem = secs.rem_euclid(86_400);
         let (year, month, day) = civil_from_days(days);
@@ -78,6 +80,59 @@ impl Host {
         }
         host.max_print_line = max_print_line;
         host
+    }
+
+    /// The current wall-clock time as (seconds since the epoch, microseconds).
+    pub fn now_parts() -> (i64, i64) {
+        match SystemTime::now().duration_since(UNIX_EPOCH) {
+            Ok(d) => (d.as_secs() as i64, d.subsec_micros() as i64),
+            Err(_) => (0, 0),
+        }
+    }
+
+    /// Wall-clock time captured at startup (not affected by
+    /// `SOURCE_DATE_EPOCH`; pdfTeX's timer uses the real clock).
+    pub fn start_clock(&self) -> (i64, i64) {
+        (self.start_secs, self.start_micros)
+    }
+
+    /// The epoch used for `\pdfcreationdate`: `SOURCE_DATE_EPOCH` when set,
+    /// otherwise the real startup time.
+    pub fn start_epoch(&self) -> i64 {
+        self.source_date_epoch.unwrap_or(self.start_secs)
+    }
+
+    /// `SOURCE_DATE_EPOCH` captured at startup (`texmfmp.c`).
+    pub fn source_date_epoch(&self) -> Option<i64> {
+        self.source_date_epoch
+    }
+
+    fn read_source_date_epoch() -> Option<i64> {
+        std::env::var("SOURCE_DATE_EPOCH")
+            .ok()
+            .and_then(|v| v.trim().parse::<i64>().ok())
+    }
+
+    /// `FORCE_SOURCE_DATE` from the environment (`texmfmp.c`).
+    pub fn force_source_date() -> bool {
+        matches!(std::env::var("FORCE_SOURCE_DATE").ok().as_deref(), Some("1"))
+    }
+
+    /// `stat` for the file utilities: size and modification time in seconds.
+    /// `None` when the file cannot be read; a missing mtime is `None`.
+    pub fn file_metadata(path: &Path) -> Option<(u64, Option<i64>)> {
+        let meta = std::fs::metadata(path).ok()?;
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64);
+        Some((meta.len(), modified))
+    }
+
+    /// Read a whole file; `None` on any I/O error.
+    pub fn read_file(path: &Path) -> Option<Vec<u8>> {
+        std::fs::read(path).ok()
     }
 
     #[inline]

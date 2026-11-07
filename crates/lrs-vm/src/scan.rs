@@ -11,23 +11,37 @@ use crate::{ABSORBING, DEFINING, Vm};
 pub const INFINITY: i32 = 0x7FFF_FFFF;
 
 // §209/etex.ch/pdftex.web: `last_item` modifier codes.  The values are
-// shared with `print_cmd_chr` for `\show`/`\meaning`.
+// shared with `print_cmd_chr` for `\show`/`\meaning` and follow
+// `pdftex.web` §51: `glue_val = 2`, then TeX's, pdfTeX's and e-TeX's codes.
 pub const LAST_PENALTY_CODE: i32 = 0;
 pub const LAST_KERN_CODE: i32 = 1;
 pub const LAST_SKIP_CODE: i32 = 2;
-pub const LAST_NODE_TYPE_CODE: i32 = 6;
-pub const INPUT_LINE_NO_CODE: i32 = 7;
-pub const BADNESS_CODE: i32 = 8;
-pub const ETEX_VERSION_CODE: i32 = 23;
-pub const CURRENT_GROUP_LEVEL_CODE: i32 = 24;
-pub const CURRENT_GROUP_TYPE_CODE: i32 = 25;
-pub const FONT_CHAR_WD_CODE: i32 = 31;
-pub const FONT_CHAR_HT_CODE: i32 = 32;
-pub const FONT_CHAR_DP_CODE: i32 = 33;
-pub const FONT_CHAR_IC_CODE: i32 = 34;
-pub const PAR_SHAPE_LENGTH_CODE: i32 = 35;
-pub const PAR_SHAPE_INDENT_CODE: i32 = 36;
-pub const PAR_SHAPE_DIMEN_CODE: i32 = 37;
+pub const LAST_NODE_TYPE_CODE: i32 = 3;
+pub const INPUT_LINE_NO_CODE: i32 = 4;
+pub const BADNESS_CODE: i32 = 5;
+pub const ETEX_VERSION_CODE: i32 = 20;
+pub const CURRENT_GROUP_LEVEL_CODE: i32 = 21;
+pub const CURRENT_GROUP_TYPE_CODE: i32 = 22;
+pub const CURRENT_IF_LEVEL_CODE: i32 = 23;
+pub const CURRENT_IF_TYPE_CODE: i32 = 24;
+pub const CURRENT_IF_BRANCH_CODE: i32 = 25;
+pub const GLUE_STRETCH_ORDER_CODE: i32 = 26;
+pub const GLUE_SHRINK_ORDER_CODE: i32 = 27;
+pub const FONT_CHAR_WD_CODE: i32 = 28;
+pub const FONT_CHAR_HT_CODE: i32 = 29;
+pub const FONT_CHAR_DP_CODE: i32 = 30;
+pub const FONT_CHAR_IC_CODE: i32 = 31;
+pub const PAR_SHAPE_LENGTH_CODE: i32 = 32;
+pub const PAR_SHAPE_INDENT_CODE: i32 = 33;
+pub const PAR_SHAPE_DIMEN_CODE: i32 = 34;
+pub const GLUE_STRETCH_CODE: i32 = 35;
+pub const GLUE_SHRINK_CODE: i32 = 36;
+pub const MU_TO_GLUE_CODE: i32 = 37;
+pub const GLUE_TO_MU_CODE: i32 = 38;
+pub const NUM_EXPR_CODE: i32 = 39;
+pub const DIM_EXPR_CODE: i32 = 40;
+pub const GLUE_EXPR_CODE: i32 = 41;
+pub const MU_EXPR_CODE: i32 = 42;
 /// `end_M_code` (§1177): the math node subtype skipped by
 /// `find_effective_tail`.
 const END_M_CODE: u8 = 3;
@@ -408,6 +422,13 @@ impl Vm {
 
     // §462: scan_something_internal.
     pub fn scan_something_internal(&mut self, level: ValueLevel, negative: bool) {
+        // pdftex.web §51: the internalised `\pdfprimitive` marker makes the
+        // following token's primitive meaning visible to the scanner.
+        if self.cur_cmd == IGNORE_SPACES && self.cur_chr == 1 {
+            self.resolve_primitive_token();
+            self.scan_something_internal(level, negative);
+            return;
+        }
         let payload = self.eqtb.payload(self.cur_cs).clone();
         match self.cur_cmd {
             DEF_CODE => {
@@ -616,6 +637,10 @@ impl Vm {
     /// and the e-TeX additions.
     fn scan_last_item(&mut self) {
         let m = self.cur_chr;
+        if let Some(level) = crate::expr::expr_level(m) {
+            self.scan_expr(level);
+            return;
+        }
         match m {
             LAST_PENALTY_CODE | LAST_KERN_CODE | LAST_SKIP_CODE | LAST_NODE_TYPE_CODE => {
                 let tail = self.effective_tail();
@@ -693,6 +718,52 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(line);
             }
             BADNESS_CODE => self.cur_val = ScannedValue::Int(self.last_badness),
+            CURRENT_IF_LEVEL_CODE => {
+                self.cur_val = ScannedValue::Int(crate::cond::current_if_level(self))
+            }
+            CURRENT_IF_TYPE_CODE => {
+                self.cur_val = ScannedValue::Int(crate::cond::current_if_type(self))
+            }
+            CURRENT_IF_BRANCH_CODE => {
+                self.cur_val = ScannedValue::Int(crate::cond::current_if_branch(self))
+            }
+            MU_TO_GLUE_CODE => {
+                let spec = self.scan_glue(ValueLevel::MuGlue);
+                self.cur_val = ScannedValue::Glue(spec);
+            }
+            GLUE_TO_MU_CODE => {
+                let spec = self.scan_glue(ValueLevel::Glue);
+                self.cur_val = ScannedValue::MuGlue(spec);
+            }
+            GLUE_STRETCH_ORDER_CODE | GLUE_SHRINK_ORDER_CODE => {
+                let spec = self.scan_glue(ValueLevel::Glue);
+                self.cur_val = ScannedValue::Int(if m == GLUE_STRETCH_ORDER_CODE {
+                    spec.stretch_order as i32
+                } else {
+                    spec.shrink_order as i32
+                });
+            }
+            GLUE_STRETCH_CODE | GLUE_SHRINK_CODE => {
+                let spec = self.scan_glue(ValueLevel::Glue);
+                self.cur_val = ScannedValue::Dimen(if m == GLUE_STRETCH_CODE {
+                    spec.stretch
+                } else {
+                    spec.shrink
+                });
+            }
+            crate::pdfext::PDFTEX_VERSION_CODE => {
+                self.cur_val = ScannedValue::Int(crate::pdfutil::PDFTEX_VERSION)
+            }
+            crate::pdfext::ELAPSED_TIME_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf.elapsed(crate::host::Host::now_parts()))
+            }
+            crate::pdfext::PDF_SHELL_ESCAPE_CODE => {
+                // Pinned pdfTeX runs in restricted shell-escape mode.
+                self.cur_val = ScannedValue::Int(2);
+            }
+            crate::pdfext::RANDOM_SEED_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf.random_seed)
+            }
             ETEX_VERSION_CODE => self.cur_val = ScannedValue::Int(2),
             CURRENT_GROUP_LEVEL_CODE => {
                 self.cur_val = ScannedValue::Int(self.eqtb.cur_level.get() as i32 - 1)
@@ -805,8 +876,23 @@ impl Vm {
         }
     }
 
-    // §466: the_toks.
+    // §466: the_toks.  etex.ch §27.465: `\unexpanded` (chr 1) and
+    // `\detokenize` (chr 5) are odd, and are handled before the ordinary
+    // internal-quantity scan.
     pub fn the_toks(&mut self) -> TokenList {
+        if self.cur_chr % 2 == 1 {
+            let c = self.cur_chr;
+            let list = self.scan_general_text();
+            if c == 1 {
+                return list;
+            }
+            let old = self.selector;
+            self.selector = crate::NEW_STRING;
+            self.string_buf.clear();
+            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+            self.selector = old;
+            return TokenList::new(self.str_toks());
+        }
         self.get_x_token();
         self.scan_something_internal(ValueLevel::Toks, false);
         match self.cur_val.clone() {
@@ -837,7 +923,7 @@ impl Vm {
         TokenList::new(self.str_toks())
     }
 
-    fn str_toks(&mut self) -> Vec<Token> {
+    pub(crate) fn str_toks(&mut self) -> Vec<Token> {
         let bytes = std::mem::take(&mut self.string_buf);
         bytes
             .into_iter()
@@ -856,58 +942,61 @@ impl Vm {
         self.back_list(toks.as_slice().to_vec());
     }
 
-    // §466: conv_toks.
+    // §466: conv_toks.  etex.ch §27.468 and pdftex.web §50 extend the
+    // command codes; codes not implemented here are never registered.
     pub fn conv_toks(&mut self) {
         let c = self.cur_chr;
-        let old = self.selector;
+        // `\expanded` inserts a fully expanded token list (`pdftex.web` §50).
+        if c == crate::expand::EXPANDED_CODE {
+            let list = self.scan_toks(false, true);
+            self.back_list(list);
+            return;
+        }
+        if (7..=32).contains(&c) {
+            let bytes = self.pdf_convert_bytes(c);
+            let toks = Self::string_tokens(&bytes);
+            self.back_list(toks.as_slice().to_vec());
+            return;
+        }
+        // Scan the argument before switching the selector, like the WEB code.
         match c {
-            0 => {
-                self.scan_int();
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_int(self.cur_val.int());
-            }
-            1 => {
-                self.scan_int();
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_roman_int(self.cur_val.int());
-            }
-            2 => {
+            0 | 1 => self.scan_int(),
+            2 | 3 => {
                 let save = self.scanner_status;
                 self.scanner_status = crate::NORMAL;
                 self.get_token();
                 self.scanner_status = save;
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
+            }
+            4 => self.scan_font_ident(),
+            _ => {}
+        }
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        match c {
+            0 => self.print_int(self.cur_val.int()),
+            1 => self.print_roman_int(self.cur_val.int()),
+            2 => {
                 if self.cur_cs != CsId::NONE {
                     self.sprint_cs(self.cur_cs);
                 } else {
                     self.print_char(self.cur_chr);
                 }
             }
-            3 => {
-                let save = self.scanner_status;
-                self.scanner_status = crate::NORMAL;
-                self.get_token();
-                self.scanner_status = save;
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_meaning();
-            }
+            3 => self.print_meaning(),
             4 => {
-                self.scan_font_ident();
                 let f = self.cur_val.font().unwrap_or(FontId::NULL);
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
                 self.print_font_name(f);
             }
-            _ => {
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
+            crate::expand::ETEX_REVISION_CODE => self.print_str(crate::expand::ETEX_REVISION),
+            crate::expand::JOB_NAME_CODE => {
+                if self.job_name.is_empty() {
+                    self.open_log_file();
+                }
                 let name = self.job_name.clone();
                 self.print_str(&name);
             }
+            _ => {}
         }
         self.selector = old;
         let toks = self.str_toks();
@@ -991,6 +1080,15 @@ impl Vm {
                     self.get_next();
                     if self.done {
                         return Vec::new();
+                    }
+                    // etex.ch §27.478: protected macros are not expanded
+                    // when an expanded token list is built.
+                    if self.cur_cmd >= CALL
+                        && self.cur_cs != CsId::NONE
+                        && self.eqtb.meaning(self.cur_cs).payload.is_protected()
+                    {
+                        self.cur_cmd = RELAX;
+                        self.cur_chr = NO_EXPAND_FLAG;
                     }
                     if self.cur_cmd <= MAX_COMMAND {
                         self.x_token();

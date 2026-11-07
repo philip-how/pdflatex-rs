@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-crossfile.tex
+(./04-conditionals-crossfile.tex (./prelude.tex) (./aux/groupclose.tex CLOSE-GROUP
+Warning: end of semi simple group (level 1) entered at line 3 of a different file
+) AFTER-GROUP (./aux/ifclose.tex CLOSE-IF
+Warning: end of \iftrue entered on line 6 of a different file
+) AFTER-IF )
+No pages of output.
