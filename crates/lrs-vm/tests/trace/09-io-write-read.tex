@@ -1,0 +1,12 @@
+\input prelude
+\immediate\openout1=write-test.txt
+\immediate\write1{line one}
+\immediate\write1{line two}
+\immediate\closeout1
+\openin1=write-test.txt
+\read1 to \line
+\show\line
+\read1 to \line
+\show\line
+\closein1
+\end

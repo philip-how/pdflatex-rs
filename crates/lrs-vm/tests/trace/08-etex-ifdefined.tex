@@ -1,0 +1,7 @@
+\input prelude
+\ifdefined\foo \message{fooY}\else\message{fooN}\fi
+\def\foo{F}
+\ifdefined\foo \message{fooY2}\else\message{fooN2}\fi
+\ifdefined\count \message{countY}\fi
+\ifdefined\undefinedcs \message{bad}\else\message{undefinedN}\fi
+\end

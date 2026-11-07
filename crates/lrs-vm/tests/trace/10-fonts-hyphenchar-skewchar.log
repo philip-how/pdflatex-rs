@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-hyphenchar-skewchar.tex
+(./10-fonts-hyphenchar-skewchar.tex (./prelude.tex)
+> 0.
+l.3 \showthe\hyphenchar\tenrm
+                             
+
+> 0.
+l.4 \showthe\skewchar\tenrm
+                           
+
+> 45.
+l.7 \showthe\hyphenchar\tenrm
+                             
+
+> 65.
+l.8 \showthe\skewchar\tenrm
+                           
+
+> -1.
+l.11 \showthe\hyphenchar\tenrm
+                              
+
+> -1.
+l.12 \showthe\skewchar\tenrm
+                            
+
+ )
+No pages of output.

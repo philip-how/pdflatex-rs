@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-scantokens.tex
+(./08-etex-scantokens.tex (./prelude.tex)
+> \s=macro:
+->S.
+l.3 \show\s
+           
+
+SCANTOKENS
+> \t=macro:
+->T.
+l.7 \show\t
+           
+
+> 13.
+l.9 \showthe\endlinechar
+                        
+
+ )
+No pages of output.

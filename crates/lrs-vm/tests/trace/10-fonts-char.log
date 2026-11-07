@@ -1,0 +1,37 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-char.tex
+(./10-fonts-char.tex (./prelude.tex)
+> \box0=
+\hbox(6.83331+0.0)x21.8056
+.\tenrm A
+.\tenrm B
+.\tenrm C
+
+
+! OK.
+l.5 \showbox0
+             
+
+> \box0=
+\hbox(6.83331+0.0)x21.8056
+.\tenrm A
+.\tenrm B
+.\tenrm C
+
+! OK.
+l.7 \showbox0
+             
+
+> \box0=
+\hbox(6.83331+0.0)x6.25002
+.\tenrm 
+
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.

@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-the.tex
+(./07-edef-the.tex (./prelude.tex)
+> \x=macro:
+->42/1.5pt/2.0pt plus 1.0fil/3.0mu.
+l.4 \show\x
+           
+
+> \y=macro:
+->ABC-42.
+l.7 \show\y
+           
+
+ )
+No pages of output.

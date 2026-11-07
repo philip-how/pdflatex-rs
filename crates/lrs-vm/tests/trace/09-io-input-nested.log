@@ -1,0 +1,6 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-input-nested.tex
+(./09-io-input-nested.tex (./prelude.tex) (./aux/nested-a.tex NESTED-A (./aux/nested-b.tex NESTED-B) AFTER-B) OUTSIDE )
+No pages of output.

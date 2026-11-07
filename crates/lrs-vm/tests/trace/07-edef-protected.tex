@@ -1,0 +1,11 @@
+\input prelude
+\def\a{A}
+\protected\def\p{\message{PROT}}
+\edef\x{\p\a}
+\show\x
+\p
+\message{AFTER-P}
+\def\q{Q}
+\edef\y{\p\q}
+\show\y
+\end

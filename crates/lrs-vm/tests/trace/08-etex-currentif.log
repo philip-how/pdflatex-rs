@@ -1,0 +1,35 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-currentif.tex
+(./08-etex-currentif.tex (./prelude.tex)
+> 0.
+l.2 \showthe\currentiflevel
+                           
+
+> 1.
+l.4 \showthe\currentiflevel
+                           
+
+> 15.
+l.5 \showthe\currentiftype
+                          
+
+> 1.
+l.6 \showthe\currentifbranch
+                            
+
+> 2.
+l.8 \showthe\currentiflevel
+                           
+
+> 3.
+l.9 \showthe\currentiftype
+                          
+
+> 1.
+l.10 \showthe\currentifbranch
+                             
+
+ )
+No pages of output.

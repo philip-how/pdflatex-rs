@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-protected.tex
+(./07-edef-protected.tex (./prelude.tex)
+> \x=macro:
+->\p A.
+l.5 \show\x
+           
+
+PROT AFTER-P
+> \y=macro:
+->\p Q.
+l.10 \show\y
+            
+
+ )
+No pages of output.

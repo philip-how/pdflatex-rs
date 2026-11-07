@@ -1,0 +1,29 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-version.tex
+(./08-etex-version.tex (./prelude.tex)
+> 2.
+l.2 \showthe\eTeXversion
+                        
+
+[.6]
+> 0.
+l.4 \showthe\lastlinefit
+                        
+
+> 500.
+l.6 \showthe\lastlinefit
+                        
+
+> 140.
+l.7 \showthe\pdftexversion
+                          
+
+[29]
+> 13.
+l.9 \showthe\endlinechar
+                        
+
+ )
+No pages of output.
