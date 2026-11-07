@@ -6,6 +6,7 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
+use crate::nodes::BoxContext;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
@@ -35,7 +36,17 @@ impl Vm {
                     return true;
                 }
             }
-            SPACER => {}
+            SPACER => {
+                if self.mode == -HMODE {
+                    let spec = self.interword_space();
+                    let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                        spec,
+                        subtype: crate::nodes::NORMAL,
+                        leader: None,
+                    });
+                    self.tail_append(n);
+                }
+            }
             PAR_END => {}
             LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
             RIGHT_BRACE => self.handle_right_brace(),
@@ -84,26 +95,55 @@ impl Vm {
                     }
                 }
             }
-            // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | MAKE_BOX | HMOVE | VMOVE | UN_HBOX | UN_VBOX
-            | REMOVE_ITEM | HSKIP | VSKIP | MSKIP | KERN | MKERN | LEADER_SHIP | HALIGN
-            | VALIGN | NO_ALIGN | VRULE | HRULE | INSERT | VADJUST | BREAK_PENALTY | START_PAR
-            | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT | MATH_COMP
-            | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER
-            | IN_STREAM => {
-                let mut s = String::new();
-                self.print_cmd_chr(self.cur_cmd, self.cur_chr);
-                s.clear();
-                let _ = s;
-                self.print_err("lrs-vm: command not implemented in this milestone");
-                self.help(&["This part of TeX belongs to a later milestone."]);
-                self.error();
+            MAKE_BOX => self.begin_box(BoxContext::Append),
+            KERN => {
+                self.scan_normal_dimen();
+                let width = self.cur_val.int();
+                let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                    width,
+                    subtype: crate::nodes::EXPLICIT,
+                });
+                self.tail_append(n);
+            }
+            HSKIP | VSKIP => {
+                let spec = self.scan_glue(crate::scan::ValueLevel::Glue);
+                let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                    spec,
+                    subtype: crate::nodes::NORMAL,
+                    leader: None,
+                });
+                self.tail_append(n);
+            }
+            BREAK_PENALTY => {
+                self.scan_int();
+                let penalty = self.cur_val.int();
+                let n = self.nodes.alloc(crate::nodes::Node::Penalty { penalty });
+                self.tail_append(n);
+            }
+            VRULE | HRULE => {
+                let n = self.scan_rule_spec();
+                self.tail_append(n);
             }
             LETTER | OTHER_CHAR | EX_SPACE => {
-                // Typesetting is milestone 2; make the unimplemented hook
-                // explicit rather than silently dropping text.
-                self.print_err("lrs-vm: typesetting characters not implemented in this milestone");
-                self.help(&["The interpreter core is complete; box building comes next."]);
+                if self.mode == -HMODE || self.mode == MMODE {
+                    let font = self.eqtb.cur_font();
+                    let character = self.cur_chr as u8;
+                    let n = self.nodes.alloc(crate::nodes::Node::Char { font, character });
+                    self.tail_append(n);
+                } else {
+                    self.print_err("lrs-vm: typesetting characters not implemented in this milestone");
+                    self.help(&["The interpreter core is complete; box building comes next."]);
+                    self.error();
+                }
+            }
+            // Typesetting and other later-milestone areas.
+            CHAR_NUM | MATH_CHAR_NUM | MARK | HMOVE | VMOVE | UN_HBOX | UN_VBOX
+            | REMOVE_ITEM | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN
+            | INSERT | VADJUST | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT
+            | DISCRETIONARY | EQ_NO | LEFT_RIGHT | MATH_COMP | LIMIT_SWITCH | ABOVE
+            | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER | IN_STREAM => {
+                self.print_err("lrs-vm: command not implemented in this milestone");
+                self.help(&["This part of TeX belongs to a later milestone."]);
                 self.error();
             }
             _ => {
@@ -123,6 +163,9 @@ impl Vm {
 
     fn handle_right_brace(&mut self) {
         match self.eqtb.cur_group {
+            HBOX_GROUP | ADJUSTED_HBOX_GROUP => self.package(false),
+            VBOX_GROUP => self.package(false),
+            VTOP_GROUP => self.package(true),
             SIMPLE_GROUP => self.unsave(),
             BOTTOM_LEVEL => {
                 self.print_err("Too many }'s");
@@ -244,6 +287,7 @@ impl Vm {
         crate::assign::register(&mut r);
         crate::io::register(&mut r);
         crate::fonts::register(&mut r);
+        crate::nodes::register(&mut r);
         crate::tracing::register(&mut r);
         drop(r);
         self.par_loc = self.eqtb.id_lookup(b"par");

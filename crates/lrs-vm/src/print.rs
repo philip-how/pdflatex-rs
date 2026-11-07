@@ -497,7 +497,7 @@ impl Vm {
                 self.print_esc("box");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                if self.eqtb.box_regs.get(*index) == NodeId(0) {
+                if self.eqtb.box_regs.get(*index).is_none() {
                     self.print_str("void");
                 }
             }
@@ -593,7 +593,7 @@ impl Vm {
                 self.print_esc("box");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                if self.eqtb.box_regs.get(index) == NodeId(0) {
+                if self.eqtb.box_regs.get(index).is_none() {
                     self.print_str("void");
                 }
             }

@@ -3,6 +3,7 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
+use crate::nodes::BoxContext;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{TERM_ONLY, Vm};
@@ -366,7 +367,16 @@ impl Vm {
                     self.fonts[fi].skew_char = value;
                 }
             }
-            READ_TO_CS | SET_BOX | HYPH_DATA | SET_AUX | SET_PREV_GRAF | SET_PAGE_DIMEN
+            SET_BOX => {
+                self.scan_eight_bit_int();
+                let n = self.cur_val.int() as u16;
+                self.scan_optional_equals();
+                self.scan_box(BoxContext::Register {
+                    index: n,
+                    global,
+                });
+            }
+            READ_TO_CS | HYPH_DATA | SET_AUX | SET_PREV_GRAF | SET_PAGE_DIMEN
             | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
                 self.unimplemented("this assignment");
             }
@@ -406,6 +416,7 @@ pub fn register(r: &mut Registry) {
     r.frozen(FROZEN_END_GROUP, "endgroup", END_GROUP, 0);
     r.frozen(FROZEN_RIGHT, "right", UNDEFINED_CS, 0);
 
+    r.primitive("setbox", SET_BOX, 0);
     r.primitive("begingroup", BEGIN_GROUP, 0);
     r.primitive("endgroup", END_GROUP, 0);
     r.primitive("afterassignment", AFTER_ASSIGNMENT, 0);

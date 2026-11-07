@@ -19,6 +19,7 @@ pub mod host;
 pub mod ids;
 pub mod input;
 pub mod io;
+pub mod nodes;
 pub mod print;
 pub mod registry;
 pub mod scan;
@@ -98,6 +99,20 @@ impl FileName {
 
 pub struct State {
     pub eqtb: Eqtb,
+    /// §125: the node arena (all lists and boxes).
+    pub nodes: crate::nodes::NodeArena,
+    /// §211-219: saved semantic-nest levels and the current one.
+    pub nest: Vec<crate::nodes::SemanticNest>,
+    pub cur_list: crate::nodes::SemanticNest,
+    /// Box specifications stacked by `scan_spec` (§645).
+    pub box_specs: Vec<(u8, i32)>,
+    /// Box contexts waiting for their closing brace.
+    pub box_contexts: Vec<crate::nodes::BoxContext>,
+    /// §174: depth/breadth limits and the current display prefix.
+    pub depth_threshold: i32,
+    pub breadth_max: i32,
+    pub display_prefix: Vec<u8>,
+    pub font_in_short_display: FontId,
     /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
     pub fonts: Vec<crate::fonts::FontInfo>,
     pub param_stack: Vec<TokenList>,
@@ -197,6 +212,15 @@ impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
         let state = State {
             eqtb: Eqtb::new(),
+            nodes: crate::nodes::NodeArena::new(),
+            nest: Vec::new(),
+            cur_list: crate::nodes::SemanticNest::new(),
+            box_specs: Vec::new(),
+            box_contexts: Vec::new(),
+            depth_threshold: 0,
+            breadth_max: 5,
+            display_prefix: Vec::new(),
+            font_in_short_display: FontId::NULL,
             fonts: vec![crate::fonts::FontInfo::null()],
             param_stack: Vec::new(),
             input_stack: vec![InputState {
@@ -453,6 +477,24 @@ impl Vm {
             self.eq_word_define(loc, v, current, |vm| {
                 vm.eqtb.assign_code(kind, index, v, false)
             });
+        }
+    }
+
+    pub fn assign_box_reg(&mut self, index: u16, node: Option<NodeId>, global: bool) {
+        let loc = Location::BoxReg(index);
+        let current = self.eqtb.box_regs.get(index);
+        if !global && current == node {
+            if self.tracing_assigns() > 0 {
+                self.trace_assign(loc, "reassigning");
+            }
+            return;
+        }
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+        }
+        self.eqtb.assign_box_reg(index, node, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "into");
         }
     }
 
