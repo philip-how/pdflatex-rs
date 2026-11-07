@@ -9,4 +9,6 @@
 \ifnum\pdfstrcmp{abc}{abd}<0 \message{lt}\fi
 \ifnum\pdfstrcmp{abd}{abc}>0 \message{gt}\fi
 \ifnum\pdfstrcmp{ab}{abc}<0 \message{short}\fi
+\ifnum\pdfstrcmp{a }{a}>0 \message{space}\fi
+\ifnum\pdfstrcmp{}{}>0 \message{empty}\else\message{empty-eq}\fi
 \end

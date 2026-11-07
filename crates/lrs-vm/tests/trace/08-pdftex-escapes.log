@@ -12,5 +12,5 @@ misspelled it (e.g., `\hobx'), type `I' and the correct
 spelling (e.g., `I\hbox'). Otherwise just continue,
 and I'll forget about whatever was undefined.
 
-[a\(b\)cd78] [a#20b#28c#29#23#23d#2Fe] [616263] [abc] [ABC@] [AB] eq lt gt short )
+[a\(b\)cd78] [a#20b#28c#29#23#23d#2Fe] [616263] [abc] [ABC@] [AB] eq lt gt short space empty-eq )
 No pages of output.

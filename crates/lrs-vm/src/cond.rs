@@ -8,7 +8,6 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
-use crate::scan::ValueLevel;
 use crate::token::*;
 use crate::{SKIPPING, Vm};
 
@@ -141,14 +140,14 @@ impl Vm {
         self.print_cmd_chr(self.cur_cmd, self.cur_chr);
         if self.tracing_ifs_on() && (IF_TEST..=FI_OR_ELSE).contains(&self.cur_cmd) {
             self.print_str(": ");
-            let (mut n, l) = if self.cur_cmd == FI_OR_ELSE {
-                self.print_cmd_chr(IF_TEST, self.cond.cur_if);
+            let (n, l) = if self.cur_cmd == FI_OR_ELSE {
+                let cur_if = self.cond.cur_if;
+                self.print_cmd_chr(IF_TEST, cur_if);
                 self.print_char(b' ' as i32);
                 (self.cond.depth(), self.cond.line)
             } else {
                 (1 + self.cond.depth(), self.current_line())
             };
-            let _ = &mut n;
             self.print_str("(level ");
             self.print_int(n as i32);
             self.print_char(b')' as i32);
@@ -837,6 +836,4 @@ pub fn current_if_branch(vm: &Vm) -> i32 {
     }
 }
 
-// Keep the scanner's value-level import used even when expression support is
-// compiled out; it documents the level of `\currentif...`.
-const _: ValueLevel = ValueLevel::Int;
+

@@ -14,4 +14,11 @@
 \ifx\count0\count1 \message{c01=T}\else\message{c01=F}\fi
 \ifx\g\h \message{gh=T}\else\message{gh=F}\fi
 \ifx\i\j \message{ij=T}\else\message{ij=F}\fi
+\font\tenrm=cmr10 \font\tenrmb=cmr10
+\ifx\tenrm\tenrmb \message{font=T}\else\message{font=F}\fi
+\protected\def\p{A} \def\q{A}
+\ifx\p\q \message{pq=T}\else\message{pq=F}\fi
+\long\def\r{A}
+\ifx\q\r \message{qr=T}\else\message{qr=F}\fi
+\def\s{\p} \ifx\p\s \message{ps=T}\else\message{ps=F}\fi
 \end

@@ -174,8 +174,14 @@ impl Vm {
     }
     /// §1208-1280 handler for `DEF_CODE`.
     fn assign_def_code(&mut self, _a: i32, global: bool) {
-        let kind = match self.eqtb.payload(self.cur_cs) {
-            Payload::Code(k) => *k,
+        // The primitive value carries the table base, which is also what
+        // `\pdfprimitive\catcode` and friends must restore.
+        let kind = match self.cur_chr {
+            x if x == CodeKind::Lc.base() => CodeKind::Lc,
+            x if x == CodeKind::Uc.base() => CodeKind::Uc,
+            x if x == CodeKind::Sf.base() => CodeKind::Sf,
+            x if x == CodeKind::Math.base() => CodeKind::Math,
+            x if x == CodeKind::Del.base() => CodeKind::Del,
             _ => CodeKind::Cat,
         };
         let n = match kind {
@@ -252,8 +258,10 @@ impl Vm {
     }
     /// §1208-1280 handler for `REGISTER`.
     fn assign_register(&mut self, _a: i32, global: bool) {
-        let kind = match self.eqtb.payload(self.cur_cs) {
-            Payload::Register(k) => *k,
+        let kind = match self.cur_chr {
+            1 => RegKind::Dimen,
+            2 => RegKind::Glue,
+            3 => RegKind::MuGlue,
             _ => RegKind::Int,
         };
         self.scan_register_num();
@@ -350,9 +358,11 @@ impl Vm {
     }
     /// §1208-1280 handler for `SET_FONT`.
     fn assign_set_font(&mut self, _a: i32, global: bool) {
-        let payload = self.eqtb.payload(self.cur_cs).clone();
-        if let Payload::Font(font) = payload {
-            self.eqtb.assign_cur_font(font, global);
+        // The primitive value is the font id (`\pdfprimitive\tenrm` must
+        // also work after the name has been redefined).
+        let font = self.cur_chr;
+        if font >= 0 {
+            self.eqtb.assign_cur_font(FontId(font as u32), global);
         } else {
             self.unimplemented("font selection");
         }
