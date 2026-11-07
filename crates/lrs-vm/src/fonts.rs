@@ -553,7 +553,7 @@ pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmErro
     full.push_str(aire);
     full.push_str(nom);
     full.push_str(".tfm");
-    let Some((path, _display)) = Host::find_file(&full) else {
+    let Some((path, _display)) = Host::find_file(&full, lrs_kpse::Format::Tfm) else {
         return Err(TfmError::NotFound);
     };
     let data = std::fs::read(path).map_err(|_| TfmError::NotFound)?;

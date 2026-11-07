@@ -16,3 +16,4 @@ name = "lrs-vm"
 path = "src/main.rs"
 
 [dependencies]
+lrs-kpse = { path = "../lrs-kpse" }

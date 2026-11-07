@@ -1,0 +1,465 @@
+//! Search-path evaluation and file lookup.
+//!
+//! A search path is expanded to elements (see `config`), and each element is
+//! resolved either through a loaded `ls-R` database or by walking the disk.
+//! `!!` elements only use the database; elements in a tree with a loaded
+//! database never fall back to the disk, matching `kpsearch`'s behaviour.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use crate::{Format, Kpse};
+
+#[derive(Clone, Debug)]
+pub(crate) struct DiskEntry {
+    pub name: OsString,
+    pub is_dir: bool,
+    pub is_file: bool,
+}
+
+#[derive(Clone, Debug)]
+enum Token {
+    Dir(String),
+    Recurse,
+}
+
+#[derive(Clone, Debug)]
+struct Element {
+    db_only: bool,
+    base: String,
+    tokens: Vec<Token>,
+}
+
+pub(crate) fn parse_bool(value: &str) -> Option<bool> {
+    match value.trim().chars().next()?.to_ascii_lowercase() {
+        't' | 'y' | '1' => Some(true),
+        'f' | 'n' | '0' => Some(false),
+        _ => None,
+    }
+}
+
+impl Kpse {
+    /// Expand a format's search path to its path elements (as
+    /// `kpsewhich --show-path` prints them, including `!!` and `//`).
+    pub fn expand_path(&self, format: Format) -> Vec<PathBuf> {
+        self.elements(format).iter().map(PathBuf::from).collect()
+    }
+
+    pub(crate) fn elements(&self, format: Format) -> Arc<Vec<String>> {
+        if let Some(found) = self.elements_cache.lock().unwrap().get(&format) {
+            return found.clone();
+        }
+        let spec = format.spec();
+        let mut chain = Vec::new();
+        for (index, var) in spec.vars.iter().enumerate() {
+            chain = self.cfg.var_chain(var, index == 0);
+            if !chain.is_empty() {
+                break;
+            }
+        }
+        let elements = if chain.is_empty() {
+            match format.default_path() {
+                Some(default) => self.cfg.expand_path_string(default, &[]),
+                None => Vec::new(),
+            }
+        } else {
+            self.cfg.expand_path_string(&chain[0], &chain[1..])
+        };
+        let elements = Arc::new(elements);
+        self.elements_cache
+            .lock()
+            .unwrap()
+            .insert(format, elements.clone());
+        elements
+    }
+
+    pub(crate) fn search(
+        &self,
+        _name: &str,
+        format: Format,
+        variants: &[String],
+        casefold: bool,
+    ) -> Option<PathBuf> {
+        let elements = self.elements(format);
+        for raw in elements.iter() {
+            let Some(element) = parse_element(raw) else {
+                continue;
+            };
+            if let Some((db_index, base_rel)) = self.database_for(&element.base) {
+                if let Some(found) =
+                    self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
+                {
+                    return Some(found);
+                }
+                continue;
+            }
+            if element.db_only {
+                continue;
+            }
+            if let Some(found) =
+                self.search_disk(&element.base, &element.tokens, variants, casefold)
+            {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    /// Bitmap glyph lookup: `name.dpipk` then `dpidpi/name.pk` in the PK
+    /// search path.  kpsewhich applies this even when the requested name
+    /// already contains the resolution.
+    pub(crate) fn find_glyph(&self, name: &str) -> Option<PathBuf> {
+        let (font, dpi) = split_glyph(name);
+        for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
+            if let Some(found) = self.search(name, Format::Pk, &[candidate], false) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    fn database_for(&self, base: &str) -> Option<(usize, String)> {
+        let mut best: Option<(usize, String, usize)> = None;
+        for (index, db) in self.dbs.iter().enumerate() {
+            let root = db.root().to_string_lossy();
+            let root = root.trim_end_matches('/');
+            if base == root {
+                best = Some((index, String::new(), root.len()));
+            } else if let Some(rel) = base.strip_prefix(root).and_then(|r| r.strip_prefix('/')) {
+                let len = root.len();
+                if best.as_ref().is_none_or(|(_, _, best_len)| len > *best_len) {
+                    best = Some((index, rel.to_string(), len));
+                }
+            }
+        }
+        best.map(|(index, rel, _)| (index, rel))
+    }
+
+    fn search_database(
+        &self,
+        db_index: usize,
+        base_rel: &str,
+        tokens: &[Token],
+        variants: &[String],
+        _casefold: bool,
+    ) -> Option<PathBuf> {
+        let db = &self.dbs[db_index];
+        // Candidate files are indexed by basename, so a missing name costs
+        // one hash lookup per path element instead of a walk of the tree.
+        // Pick by (directory BFS rank, variant index) to preserve kpathsea's
+        // directory-major search order.
+        let mut best: Option<(usize, usize, String)> = None;
+        for (variant_index, variant) in variants.iter().enumerate() {
+            let base_name = variant.rsplit('/').next().unwrap_or(variant);
+            for candidate in db.candidates(base_name) {
+                let Some(search_dir) = search_dir_for(&candidate.full, variant) else {
+                    continue;
+                };
+                if !dir_matches(search_dir, base_rel, tokens) {
+                    continue;
+                }
+                consider(db, search_dir, &candidate.full, variant_index, &mut best);
+            }
+            if let Some(real) = db.alias_target(variant) {
+                let real_base = real.rsplit('/').next().unwrap_or(&real);
+                for candidate in db.candidates(real_base) {
+                    let Some(search_dir) = search_dir_for(&candidate.full, &real) else {
+                        continue;
+                    };
+                    if !dir_matches(search_dir, base_rel, tokens) {
+                        continue;
+                    }
+                    consider(db, search_dir, &candidate.full, variant_index, &mut best);
+                }
+            }
+        }
+        best.map(|(_, _, full)| db.root().join(full))
+    }
+
+    fn search_disk(
+        &self,
+        base: &str,
+        tokens: &[Token],
+        variants: &[String],
+        casefold: bool,
+    ) -> Option<PathBuf> {
+        if tokens.is_empty() {
+            let dir = Path::new(base);
+            for variant in variants {
+                let path = dir.join(variant);
+                if path.is_file() {
+                    return Some(path);
+                }
+                if casefold {
+                    if let Some(found) = self.casefold_path(&path) {
+                        return Some(found);
+                    }
+                }
+            }
+            return None;
+        }
+
+        let dirs = self.disk_dirs(base);
+        for dir in dirs.iter() {
+            if !glob_match(relative_subdir(base, &dir.to_string_lossy()), tokens) {
+                continue;
+            }
+            for variant in variants {
+                let path = dir.join(variant);
+                if path.is_file() {
+                    return Some(path);
+                }
+                if casefold {
+                    if let Some(found) = self.casefold_path(&path) {
+                        return Some(found);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn disk_dirs(&self, base: &str) -> Arc<Vec<PathBuf>> {
+        if let Some(found) = self.disk_scan_cache.lock().unwrap().get(base) {
+            return found.clone();
+        }
+        let mut out = Vec::new();
+        let root = PathBuf::from(base);
+        if root.is_dir() {
+            let mut queue = std::collections::VecDeque::new();
+            queue.push_back(root);
+            while let Some(dir) = queue.pop_front() {
+                out.push(dir.clone());
+                for entry in self.read_dir(&dir).iter() {
+                    if entry.is_dir && !entry.name.to_string_lossy().starts_with('.') {
+                        queue.push_back(dir.join(&entry.name));
+                    }
+                }
+            }
+        }
+        let out = Arc::new(out);
+        self.disk_scan_cache
+            .lock()
+            .unwrap()
+            .insert(base.to_string(), out.clone());
+        out
+    }
+
+    pub(crate) fn read_dir(&self, path: &Path) -> Arc<Vec<DiskEntry>> {
+        if let Some(found) = self.listings.lock().unwrap().get(path) {
+            return found.clone();
+        }
+        let mut entries = Vec::new();
+        if let Ok(iter) = std::fs::read_dir(path) {
+            for entry in iter.flatten() {
+                let file_path = entry.path();
+                entries.push(DiskEntry {
+                    name: entry.file_name(),
+                    is_dir: file_path.is_dir(),
+                    is_file: file_path.is_file(),
+                });
+            }
+        }
+        let entries = Arc::new(entries);
+        self.listings
+            .lock()
+            .unwrap()
+            .insert(path.to_path_buf(), entries.clone());
+        entries
+    }
+
+    pub(crate) fn casefold_path(&self, path: &Path) -> Option<PathBuf> {
+        let parent = path.parent()?;
+        let base = path.file_name()?.to_string_lossy().to_lowercase();
+        for entry in self.read_dir(parent).iter() {
+            if entry.is_file && entry.name.to_string_lossy().to_lowercase() == base {
+                return Some(parent.join(&entry.name));
+            }
+        }
+        None
+    }
+}
+
+fn split_glyph(name: &str) -> (String, u32) {
+    if let Some((font, suffix)) = name.rsplit_once('.') {
+        let dpi = suffix
+            .strip_suffix("pk")
+            .or_else(|| suffix.strip_suffix("gf"));
+        if let Some(dpi) = dpi {
+            if let Ok(dpi) = dpi.parse::<u32>() {
+                return (font.to_string(), dpi);
+            }
+        }
+    }
+    (name.to_string(), 600)
+}
+
+fn parse_element(raw: &str) -> Option<Element> {
+    let (db_only, raw) = match raw.strip_prefix("!!") {
+        Some(rest) => (true, rest),
+        None => (false, raw),
+    };
+    if raw.is_empty() {
+        return None;
+    }
+    let absolute = raw.starts_with('/');
+    let (mut base, rest) = match raw.find("//") {
+        Some(pos) => (&raw[..pos], &raw[pos..]),
+        None => (raw, ""),
+    };
+    base = base.trim_end_matches('/');
+    let mut base = base.to_string();
+    if base.is_empty() {
+        if absolute {
+            base.push('/');
+        } else {
+            base.push('.');
+        }
+    }
+    let tokens = parse_tokens(rest);
+    Some(Element {
+        db_only,
+        base,
+        tokens,
+    })
+}
+
+fn parse_tokens(rest: &str) -> Vec<Token> {
+    let bytes = rest.as_bytes();
+    let mut tokens = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let mut slashes = 0;
+        while i < bytes.len() && bytes[i] == b'/' {
+            slashes += 1;
+            i += 1;
+        }
+        if slashes >= 2 {
+            tokens.push(Token::Recurse);
+        }
+        let start = i;
+        while i < bytes.len() && bytes[i] != b'/' {
+            i += 1;
+        }
+        if i > start {
+            tokens.push(Token::Dir(rest[start..i].to_string()));
+        }
+    }
+    tokens
+}
+
+fn relative_subdir<'a>(base: &str, dir: &'a str) -> &'a str {
+    if base.is_empty() {
+        return dir;
+    }
+    if dir == base {
+        return "";
+    }
+    dir.strip_prefix(base)
+        .and_then(|r| r.strip_prefix('/'))
+        .unwrap_or(dir)
+}
+
+fn search_dir_for<'a>(full: &'a str, variant: &str) -> Option<&'a str> {
+    let prefix = full.strip_suffix(variant)?;
+    Some(prefix.strip_suffix('/').unwrap_or(prefix))
+}
+
+fn consider(
+    db: &crate::db::Db,
+    dir: &str,
+    full: &str,
+    variant_index: usize,
+    best: &mut Option<(usize, usize, String)>,
+) {
+    let rank = db.rank(dir).unwrap_or(usize::MAX);
+    let better = match best {
+        None => true,
+        Some((best_rank, best_variant, _)) => (rank, variant_index) < (*best_rank, *best_variant),
+    };
+    if better {
+        *best = Some((rank, variant_index, full.to_string()));
+    }
+}
+
+fn dir_matches(dir: &str, base: &str, tokens: &[Token]) -> bool {
+    if tokens.is_empty() {
+        return dir == base;
+    }
+    if dir == base {
+        return glob_match("", tokens);
+    }
+    let rel = if base.is_empty() {
+        Some(dir)
+    } else {
+        dir.strip_prefix(base).and_then(|r| r.strip_prefix('/'))
+    };
+    match rel {
+        Some(rel) => glob_match(rel, tokens),
+        None => false,
+    }
+}
+
+fn glob_match(rel: &str, tokens: &[Token]) -> bool {
+    let components: Vec<&str> = if rel.is_empty() {
+        Vec::new()
+    } else {
+        rel.split('/').collect()
+    };
+    fn go(components: &[&str], tokens: &[Token]) -> bool {
+        match tokens.first() {
+            None => components.is_empty(),
+            Some(Token::Dir(expected)) => {
+                !components.is_empty()
+                    && components[0] == expected
+                    && go(&components[1..], &tokens[1..])
+            }
+            Some(Token::Recurse) => {
+                for skip in 0..=components.len() {
+                    if go(&components[skip..], &tokens[1..]) {
+                        return true;
+                    }
+                }
+                false
+            }
+        }
+    }
+    go(&components, tokens)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_recursive_elements() {
+        let e = parse_element("!!/a/b//c//").unwrap();
+        assert!(e.db_only);
+        assert_eq!(e.base, "/a/b");
+        assert_eq!(e.tokens.len(), 3);
+        let e = parse_element("/a/tex///").unwrap();
+        assert_eq!(e.base, "/a/tex");
+        assert_eq!(e.tokens.len(), 1);
+    }
+
+    #[test]
+    fn glob_semantics() {
+        let glob = |rel: &str, pat: &str| glob_match(rel, &parse_tokens(pat));
+        assert!(glob("", "//"));
+        assert!(glob("a/b", "//"));
+        assert!(glob("b", "//b"));
+        assert!(glob("a/b", "//b"));
+        assert!(!glob("b/c", "//b"));
+        assert!(glob("a/x/b/y", "//b//"));
+        assert!(glob("a/x/pk/modeless", "//pk//"));
+        assert!(!glob("a/x/pk/modeless", "//pk"));
+    }
+
+    #[test]
+    fn relative_subdirs() {
+        assert_eq!(relative_subdir("tex", "tex/latex"), "latex");
+        assert_eq!(relative_subdir("tex", "tex"), "");
+        assert_eq!(relative_subdir("", "tex"), "tex");
+    }
+}
