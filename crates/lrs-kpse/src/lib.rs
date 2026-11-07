@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 mod config;
+mod db;
 
 #[derive(Debug)]
 pub enum Error {
