@@ -928,7 +928,7 @@ impl Vm {
     }
 
     /// §174: `show_node_list`.
-    fn show_node_list(&mut self, list: Option<NodeId>) {
+    pub(crate) fn show_node_list(&mut self, list: Option<NodeId>) {
         if self.display_prefix.len() as i32 > self.depth_threshold {
             if list.is_some() {
                 self.print_str(" []");

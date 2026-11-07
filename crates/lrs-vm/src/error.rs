@@ -417,14 +417,37 @@ impl Vm {
         }
     }
 
+    /// §314 `show_activities`: the current list and every saved semantic
+    /// nest level, innermost first.
     pub fn show_activities(&mut self) {
+        let mut levels = self.nest.clone();
+        levels.push(self.cur_list.clone());
         self.print_nl("");
         self.print_ln();
-        self.print_nl("### ");
-        self.print_mode(crate::cmd::VMODE);
-        self.print_str(" entered at line 0");
-        self.print_nl("prevdepth ");
-        self.print_str("ignored");
+        for level in levels.iter().rev() {
+            self.print_nl("### ");
+            self.print_mode(level.mode);
+            self.print_str(" entered at line ");
+            self.print_int(level.mode_line);
+            self.display_prefix.clear();
+            self.show_node_list(level.head);
+            self.print_ln();
+            if level.mode.abs() == crate::cmd::VMODE {
+                self.print_nl("prevdepth ");
+                if level.prev_depth <= crate::nodes::IGNORE_DEPTH {
+                    self.print_str("ignored");
+                } else {
+                    self.print_scaled(level.prev_depth);
+                    self.print_str("pt");
+                }
+            } else if level.mode.abs() == crate::cmd::HMODE {
+                self.print_nl("spacefactor ");
+                self.print_int(level.space_factor);
+            } else {
+                self.print_nl("prevdepth ");
+                self.print_str("ignored");
+            }
+        }
     }
 
     pub fn show_save_groups(&mut self) {

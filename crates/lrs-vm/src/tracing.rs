@@ -39,6 +39,11 @@ impl Vm {
                 self.print_nl("> ");
                 self.token_show(list);
             }
+            3 => {
+                self.begin_diagnostic();
+                self.show_activities();
+                long_form = true;
+            }
             4 => {
                 self.begin_diagnostic();
                 self.show_save_groups();
@@ -82,5 +87,6 @@ pub fn register(r: &mut Registry) {
     r.primitive("show", XRAY, 0);
     r.primitive("showbox", XRAY, 1);
     r.primitive("showthe", XRAY, 2);
+    r.primitive("showlists", XRAY, 3);
     r.primitive("showgroups", XRAY, 4);
 }

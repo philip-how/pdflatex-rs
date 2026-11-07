@@ -1,0 +1,27 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-whatsits-showlists.tex
+(./09-io-whatsits-showlists.tex (./prelude.tex)
+
+### restricted horizontal mode entered at line 3
+\write*{hi}
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+
+! OK.
+l.3 \setbox0=\hbox{\write16{hi}\showlists
+                                         }
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\write*{hi}
+
+! OK.
+l.4 \showbox0
+             
+
+ )
+No pages of output.

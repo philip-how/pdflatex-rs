@@ -77,6 +77,7 @@
 09-io-read-terminal
 09-io-scantokens-tracing
 09-io-whatsits-showbox
+09-io-whatsits-showlists
 09-io-write-expand
 09-io-write-read
 09-io-write-streams
