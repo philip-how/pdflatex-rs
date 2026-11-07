@@ -13,5 +13,11 @@ l.13 \message{A\pdfprimitive\the\count
                                       0 B}
 I'm forgetting what you said and using zero instead.
 
-A00 B prim-message )
+A00 B
+> \zz=macro:
+->Z.
+l.16 \show\zz
+             
+
+prim-message )
 No pages of output.

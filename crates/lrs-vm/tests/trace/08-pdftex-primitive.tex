@@ -11,6 +11,9 @@
 \message{bad}
 \fi
 \message{A\pdfprimitive\the\count0 B}
+\let\def=\relax
+\pdfprimitive\def\zz{Z}
+\show\zz
 \let\message=\relax
 \pdfprimitive\message{prim-message}
 \end
