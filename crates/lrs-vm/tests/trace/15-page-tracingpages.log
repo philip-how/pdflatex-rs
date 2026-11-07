@@ -1,0 +1,50 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-tracingpages.tex
+(./15-page-tracingpages.tex (./prelude.tex)
+%% goal height=30.0, max depth=0.0
+
+> 30.0pt.
+l.8 \showthe\pagegoal
+                      \showthe\pagetotal \showthe\pagedepth
+
+> 6.94444pt.
+l.8 \showthe\pagegoal \showthe\pagetotal
+                                         \showthe\pagedepth
+
+> 0.0pt.
+l.8 ...egoal \showthe\pagetotal \showthe\pagedepth
+                                                  
+
+> 6.94444pt.
+l.10 \showthe\pagetotal
+                        \showthe\pagefilstretch
+
+> 0.0pt.
+l.10 \showthe\pagetotal \showthe\pagefilstretch
+                                               
+
+% t=6.94444 g=30.0 b=10000 p=0 c=100000#
+% t=16.94444 plus 1.0fil g=30.0 b=0 p=-10000 c=-10000#
+[OUTPUT]
+> \box255=
+\vbox(30.0+0.0)x15.27782, glue set 13.05556fil
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x15.27782
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+.\glue 10.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \shipout 
+...
+l.11 \penalty-10000
+                   
+
+[0] AFTER )
+Output written on 15-page-tracingpages.dvi (1 page, 184 bytes).

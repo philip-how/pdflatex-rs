@@ -1,0 +1,13 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=15pt \hsize=40pt
+\output={\shipout\box255 \global\advance\count0 by 1 \message{PAGE-MARK=\botmark}}
+\mark{A}
+\hbox{a}
+\vskip 0pt plus 1fil
+\penalty-10000
+\mark{B}
+\hbox{b}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end

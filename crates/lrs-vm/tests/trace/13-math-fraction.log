@@ -1,0 +1,49 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-fraction.tex
+(./13-math-fraction.tex (./prelude.tex)
+> \box0=
+\hbox(8.24286+5.04442)x5.28589
+.\mathon
+.\hbox(8.24286+5.04442)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(8.24286+5.04442)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.39998
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \box0=
+\hbox(10.38176+5.87775)x18.75467
+.\mathon
+.\hbox(10.38176+5.87775)x18.75467
+..\hbox(10.38176+5.87775)x18.75467
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(10.38176+5.87775)x18.75467
+....\hbox(6.44444+0.0)x18.75467, glue set 6.87733fil []
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(5.83333+1.94444)x18.75467 []
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

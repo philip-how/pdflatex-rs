@@ -1,0 +1,43 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-hbox-dims.tex
+(./11-boxes-hbox-dims.tex (./prelude.tex)
+> 15.27782pt.
+l.5 \showthe\wd0 
+                 \showthe\ht0 \showthe\dp0
+
+> 6.94444pt.
+l.5 \showthe\wd0 \showthe\ht0 
+                              \showthe\dp0
+
+> 0.0pt.
+l.5 \showthe\wd0 \showthe\ht0 \showthe\dp0
+                                          
+
+> \box0=
+\hbox(6.94444+0.0)x15.27782
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+! OK.
+l.6 \showbox0
+             
+
+> 10.55559pt.
+l.8 \showthe\wd0
+                
+
+> \box0=
+\hbox(6.94444+0.0)x10.55559
+.\tenrm a
+.\tenrm b
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.
