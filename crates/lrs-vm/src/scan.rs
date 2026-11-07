@@ -246,6 +246,21 @@ impl Vm {
         }
     }
 
+    /// e-TeX register numbers are addressable up to 32767 (§e-TeX 3.4).
+    pub fn scan_register_num(&mut self) {
+        self.scan_int();
+        if self.cur_val < 0 || self.cur_val > MAX_REGISTER as i32 {
+            self.print_err("Bad register code");
+            self.help(&[
+                "A register number must be between 0 and 32767.",
+                "I changed this one to zero.",
+            ]);
+            let v = self.cur_val;
+            self.int_error(v);
+            self.cur_val = 0;
+        }
+    }
+
     pub fn scan_four_bit_int(&mut self) {
         self.scan_int();
         if self.cur_val < 0 || self.cur_val > 15 {
@@ -276,19 +291,15 @@ impl Vm {
 
     // §462: scan_something_internal.
     pub fn scan_something_internal(&mut self, level: u8, negative: bool) {
-        let m = self.cur_chr as usize;
+        let payload = self.eqtb.payload(self.cur_cs).clone();
         match self.cur_cmd {
             DEF_CODE => {
-                self.scan_char_num();
-                let c = self.cur_val as usize;
-                let v = if m == MATH_CODE_BASE {
-                    self.eqtb.entries[m + c].equiv
-                } else if m < MATH_CODE_BASE {
-                    self.eqtb.entries[m + c].equiv
-                } else {
-                    self.eqtb.words[m + c]
+                let kind = match payload {
+                    Payload::Code(k) => k,
+                    _ => CodeKind::Cat,
                 };
-                self.cur_val = v;
+                self.scan_char_num();
+                self.cur_val = self.eqtb.code(kind, self.cur_val as u8);
                 self.cur_val_level = INT_VAL;
             }
             TOKS_REGISTER | ASSIGN_TOKS => {
@@ -303,22 +314,33 @@ impl Vm {
                     self.cur_val = 0;
                     self.cur_val_level = DIMEN_VAL;
                 } else if self.cur_cmd == TOKS_REGISTER {
-                    self.scan_eight_bit_int();
-                    let id = self.eqtb.equiv(TOKS_BASE + self.cur_val as usize);
-                    self.cur_val = id;
+                    self.scan_register_num();
+                    self.cur_val = self.eqtb.toks_regs.get(self.cur_val as u16) as i32;
                     self.cur_val_level = TOK_VAL;
                 } else {
-                    let id = self.eqtb.equiv(m);
-                    self.cur_val = id;
+                    let id = match payload {
+                        Payload::ToksParam(code) => self.eqtb.toks_par(code),
+                        Payload::ToksReg(index) => self.eqtb.toks_regs.get(index),
+                        _ => 0,
+                    };
+                    self.cur_val = id as i32;
                     self.cur_val_level = TOK_VAL;
                 }
             }
             ASSIGN_INT => {
-                self.cur_val = self.eqtb.words[m];
+                self.cur_val = match payload {
+                    Payload::IntParam(code) => self.eqtb.int_par(code as usize),
+                    Payload::IntReg(index) => self.eqtb.int_regs.get(index),
+                    _ => 0,
+                };
                 self.cur_val_level = INT_VAL;
             }
             ASSIGN_DIMEN => {
-                self.cur_val = self.eqtb.words[m];
+                self.cur_val = match payload {
+                    Payload::DimenParam(code) => self.eqtb.dimen_par(code as usize),
+                    Payload::DimenReg(index) => self.eqtb.dimen_regs.get(index),
+                    _ => 0,
+                };
                 self.cur_val_level = DIMEN_VAL;
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
@@ -330,27 +352,33 @@ impl Vm {
                 };
             }
             CHAR_GIVEN | MATH_GIVEN => {
-                self.cur_val = self.cur_chr;
+                self.cur_val = match payload {
+                    Payload::Char(v) => v,
+                    _ => self.cur_chr,
+                };
                 self.cur_val_level = INT_VAL;
             }
             REGISTER => {
-                let ty = self.cur_chr;
-                self.scan_eight_bit_int();
-                let n = self.cur_val as usize;
-                match ty as u8 {
-                    INT_VAL => {
-                        self.cur_val = self.eqtb.words[COUNT_BASE + n];
+                let kind = match payload {
+                    Payload::Register(k) => k,
+                    _ => RegKind::Int,
+                };
+                self.scan_register_num();
+                let n = self.cur_val as u16;
+                match kind {
+                    RegKind::Int => {
+                        self.cur_val = self.eqtb.int_regs.get(n);
                         self.cur_val_level = INT_VAL;
                     }
-                    DIMEN_VAL => {
-                        self.cur_val = self.eqtb.words[SCALED_BASE + n];
+                    RegKind::Dimen => {
+                        self.cur_val = self.eqtb.dimen_regs.get(n);
                         self.cur_val_level = DIMEN_VAL;
                     }
-                    GLUE_VAL => {
+                    RegKind::Glue => {
                         self.cur_val = 0;
                         self.cur_val_level = GLUE_VAL;
                     }
-                    _ => {
+                    RegKind::MuGlue => {
                         self.cur_val = 0;
                         self.cur_val_level = MU_VAL;
                     }
@@ -658,7 +686,10 @@ impl Vm {
                     break;
                 }
             }
-            if self.cur_cs == CsId::NONE || self.cur_cs.0 as usize > FROZEN_CONTROL_SEQUENCE {
+            if self.cur_cs == CsId::NONE
+                || self.cur_cs.0 as usize == UNDEFINED_CONTROL_SEQUENCE
+                || self.cur_cs.0 as usize >= self.eqtb.meanings.len()
+            {
                 self.print_err("Missing control sequence inserted");
                 self.help(&[
                     "Please don't say `\\def cs{...}', say `\\def\\cs{...}'.",

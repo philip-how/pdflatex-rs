@@ -1,18 +1,26 @@
 //! The table of equivalents (`tex.web` §220-255) and the save stack (§268-284).
 //!
-//! The layout mirrors TeX's regions exactly, so that indices used in tokens,
-//! `\let`, `\countdef` and the various `*_base` tables have the same meaning
-//! as in the WEB program.  All state is plain data.
+//! The control-sequence table (interned byte names) is separate from the
+//! storage of meanings.  Meanings and every parameter/register family have
+//! their own typed arrays; nothing is packed into one word-addressed `eqtb`
+//! area.  Registers are dense below 256 and sparse up to 32767 (e-TeX).
+//!
+//! Every save-stack entry records a typed location, the old value and the
+//! level it belonged to, so restoring is one routine rather than one per
+//! table (`etex.ch` §19.277-19.284).
+
+use std::collections::{BTreeMap, HashMap};
 
 use crate::cmd;
-use crate::token::Token;
+use crate::ids::*;
+use crate::token::{Token, TokenListId};
 
+// §220: fixed locations.  Active characters and one-character control
+// sequences have fixed ids; multiletter names are allocated dynamically.
 pub const ACTIVE_BASE: usize = 1;
 pub const SINGLE_BASE: usize = ACTIVE_BASE + 256;
 pub const NULL_CS: usize = SINGLE_BASE + 256;
-pub const HASH_BASE: usize = NULL_CS + 1;
-pub const HASH_SIZE: usize = 10007;
-pub const FROZEN_CONTROL_SEQUENCE: usize = HASH_BASE + HASH_SIZE;
+pub const FROZEN_CONTROL_SEQUENCE: usize = NULL_CS + 1;
 pub const FROZEN_PROTECTION: usize = FROZEN_CONTROL_SEQUENCE;
 pub const FROZEN_CR: usize = FROZEN_CONTROL_SEQUENCE + 1;
 pub const FROZEN_END_GROUP: usize = FROZEN_CONTROL_SEQUENCE + 2;
@@ -24,41 +32,11 @@ pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
 pub const FROZEN_NULL_FONT: usize = FROZEN_CONTROL_SEQUENCE + 10;
-pub const FONT_BASE: usize = 0;
-pub const FONT_ID_BASE: usize = FROZEN_NULL_FONT - FONT_BASE;
-pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_NULL_FONT + 257;
-pub const GLUE_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
-pub const GLUE_PARS: usize = 18;
-pub const SKIP_BASE: usize = GLUE_BASE + GLUE_PARS;
-pub const MU_SKIP_BASE: usize = SKIP_BASE + 256;
-pub const LOCAL_BASE: usize = MU_SKIP_BASE + 256;
-pub const PAR_SHAPE_LOC: usize = LOCAL_BASE;
-pub const OUTPUT_ROUTINE_LOC: usize = LOCAL_BASE + 1;
-pub const EVERY_PAR_LOC: usize = LOCAL_BASE + 2;
-pub const EVERY_MATH_LOC: usize = LOCAL_BASE + 3;
-pub const EVERY_DISPLAY_LOC: usize = LOCAL_BASE + 4;
-pub const EVERY_HBOX_LOC: usize = LOCAL_BASE + 5;
-pub const EVERY_VBOX_LOC: usize = LOCAL_BASE + 6;
-pub const EVERY_JOB_LOC: usize = LOCAL_BASE + 7;
-pub const EVERY_CR_LOC: usize = LOCAL_BASE + 8;
-pub const ERR_HELP_LOC: usize = LOCAL_BASE + 9;
-pub const TOKS_BASE: usize = LOCAL_BASE + 10;
-pub const BOX_BASE: usize = TOKS_BASE + 256;
-pub const CUR_FONT_LOC: usize = BOX_BASE + 256;
-pub const MATH_FONT_BASE: usize = CUR_FONT_LOC + 1;
-pub const CAT_CODE_BASE: usize = MATH_FONT_BASE + 48;
-pub const LC_CODE_BASE: usize = CAT_CODE_BASE + 256;
-pub const UC_CODE_BASE: usize = LC_CODE_BASE + 256;
-pub const SF_CODE_BASE: usize = UC_CODE_BASE + 256;
-pub const MATH_CODE_BASE: usize = SF_CODE_BASE + 256;
-pub const INT_BASE: usize = MATH_CODE_BASE + 256;
-pub const INT_PARS: usize = 59;
-pub const COUNT_BASE: usize = INT_BASE + INT_PARS;
-pub const DEL_CODE_BASE: usize = COUNT_BASE + 256;
-pub const DIMEN_BASE: usize = DEL_CODE_BASE + 256;
-pub const DIMEN_PARS: usize = 21;
-pub const SCALED_BASE: usize = DIMEN_BASE + DIMEN_PARS;
-pub const EQTB_SIZE: usize = SCALED_BASE + 255;
+pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 11;
+/// First dynamically allocated multiletter control sequence.
+pub const HASH_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
+
+pub const MAX_REGISTER: u16 = 32767;
 
 // Integer parameter codes (§230).
 pub const PRETOLERANCE_CODE: usize = 0;
@@ -116,11 +94,11 @@ pub const LEFT_HYPHEN_MIN_CODE: usize = 51;
 pub const RIGHT_HYPHEN_MIN_CODE: usize = 52;
 pub const HOLDING_INSERTS_CODE: usize = 53;
 pub const ERROR_CONTEXT_LINES_CODE: usize = 54;
-// e-TeX extensions (§e-TeX 3.4); trailing additions to the integer region.
 pub const TRACING_GROUPS_CODE: usize = 55;
 pub const TRACING_IFS_CODE: usize = 56;
 pub const TRACING_NESTING_CODE: usize = 57;
 pub const TRACING_ASSIGNS_CODE: usize = 58;
+pub const INT_PARS: usize = 59;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;
@@ -144,213 +122,954 @@ pub const HANG_INDENT_CODE: usize = 17;
 pub const H_OFFSET_CODE: usize = 18;
 pub const V_OFFSET_CODE: usize = 19;
 pub const EMERGENCY_STRETCH_CODE: usize = 20;
+pub const DIMEN_PARS: usize = 21;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EqEntry {
-    pub level: u8,
-    pub ty: u16,
-    pub equiv: i32,
+// Glue parameters (the last three are math glue).
+pub const GLUE_PARS: usize = 18;
+
+// Token-list parameters (§224).
+pub const OUTPUT_ROUTINE_LOC: u16 = 0;
+pub const EVERY_PAR_LOC: u16 = 1;
+pub const EVERY_MATH_LOC: u16 = 2;
+pub const EVERY_DISPLAY_LOC: u16 = 3;
+pub const EVERY_HBOX_LOC: u16 = 4;
+pub const EVERY_VBOX_LOC: u16 = 5;
+pub const EVERY_JOB_LOC: u16 = 6;
+pub const EVERY_CR_LOC: u16 = 7;
+pub const ERR_HELP_LOC: u16 = 8;
+pub const TOKS_PARS: usize = 9;
+
+/// A checked grouping level (`tex.web` §274).  Levels are quarterwords;
+/// overflowing is TeX's "grouping levels" capacity error, never a truncation.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Level(u16);
+
+impl Level {
+    pub const ZERO: Level = Level(0);
+    pub const ONE: Level = Level(1);
+    pub const MAX: u16 = 255;
+
+    #[inline]
+    pub fn get(self) -> u16 {
+        self.0
+    }
+    #[inline]
+    pub fn next(self) -> Option<Level> {
+        if self.0 >= Level::MAX {
+            None
+        } else {
+            Some(Level(self.0 + 1))
+        }
+    }
+    #[inline]
+    pub fn previous(self) -> Option<Level> {
+        if self.0 == 0 {
+            None
+        } else {
+            Some(Level(self.0 - 1))
+        }
+    }
+    #[inline]
+    pub fn is_global(self) -> bool {
+        self == Level::ONE
+    }
 }
 
-pub const UNDEFINED_ENTRY: EqEntry = EqEntry {
-    level: 0,
-    ty: cmd::UNDEFINED_CS,
-    equiv: 0,
-};
+/// Character-code tables.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CodeKind {
+    Cat = 0,
+    Lc = 1,
+    Uc = 2,
+    Sf = 3,
+    Math = 4,
+    Del = 5,
+}
+
+impl CodeKind {
+    pub const ALL: [CodeKind; 6] = [
+        CodeKind::Cat,
+        CodeKind::Lc,
+        CodeKind::Uc,
+        CodeKind::Sf,
+        CodeKind::Math,
+        CodeKind::Del,
+    ];
+    pub fn base(self) -> i32 {
+        match self {
+            CodeKind::Cat => 0,
+            CodeKind::Lc => 256,
+            CodeKind::Uc => 512,
+            CodeKind::Sf => 768,
+            CodeKind::Math => 1024,
+            CodeKind::Del => 1280,
+        }
+    }
+}
+
+/// Register families.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RegKind {
+    Int,
+    Dimen,
+    Glue,
+    MuGlue,
+}
+
+/// Font family slots for `\textfont`, `\scriptfont`, `\scriptscriptfont`
+/// (§e-TeX extends `small_fam` to 255).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FontSub {
+    Text = 0,
+    Script = 1,
+    ScriptScript = 2,
+}
+
+impl FontSub {
+    pub fn base(self) -> i32 {
+        self as i32 * 256
+    }
+}
+
+/// A glue specification (§150).  Kept by value in parameters/registers; the
+/// future node list will use `GlueSpecId` for shared specs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct GlueSpec {
+    pub width: i32,
+    pub stretch: i32,
+    pub shrink: i32,
+    pub stretch_order: u8,
+    pub shrink_order: u8,
+}
+
+/// The typed payload of a meaning.  The command code chooses which variant
+/// is valid; `as_value` exists only for printing and legacy command codes.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Payload {
+    None,
+    Int(i32),
+    Char(i32),
+    Macro(TokenListId),
+    IntParam(u16),
+    DimenParam(u16),
+    GlueParam(u16),
+    MuGlueParam(u16),
+    ToksParam(u16),
+    IntReg(u16),
+    DimenReg(u16),
+    GlueReg(u16),
+    MuGlueReg(u16),
+    ToksReg(u16),
+    BoxReg(u16),
+    Register(RegKind),
+    Code(CodeKind),
+    MathFont(FontSub),
+    Font(FontId),
+    Node(NodeId),
+}
+
+impl Payload {
+    /// Build the typed payload for a primitive's command/value pair.
+    pub fn for_command(cmd: u16, value: i32) -> Payload {
+        match cmd {
+            cmd::CALL | cmd::LONG_CALL | cmd::OUTER_CALL | cmd::LONG_OUTER_CALL => {
+                Payload::Macro(value as TokenListId)
+            }
+            cmd::ASSIGN_INT => Payload::IntParam(value as u16),
+            cmd::ASSIGN_DIMEN => Payload::DimenParam(value as u16),
+            cmd::ASSIGN_GLUE => Payload::GlueParam(value as u16),
+            cmd::ASSIGN_MU_GLUE => Payload::MuGlueParam(value as u16),
+            cmd::ASSIGN_TOKS => Payload::ToksParam(value as u16),
+            cmd::REGISTER => Payload::Register(match value {
+                0 => RegKind::Int,
+                1 => RegKind::Dimen,
+                2 => RegKind::Glue,
+                _ => RegKind::MuGlue,
+            }),
+            cmd::CASE_SHIFT => Payload::Code(if value == CodeKind::Lc.base() {
+                CodeKind::Lc
+            } else {
+                CodeKind::Uc
+            }),
+            cmd::DEF_CODE => Payload::Code(match value {
+                0 => CodeKind::Cat,
+                256 => CodeKind::Lc,
+                512 => CodeKind::Uc,
+                768 => CodeKind::Sf,
+                1024 => CodeKind::Math,
+                _ => CodeKind::Del,
+            }),
+            cmd::DEF_FAMILY => Payload::MathFont(match value {
+                0 => FontSub::Text,
+                256 => FontSub::Script,
+                _ => FontSub::ScriptScript,
+            }),
+            cmd::SET_FONT | cmd::DEF_FONT => Payload::Font(FontId(value as u32)),
+            cmd::CHAR_GIVEN | cmd::MATH_GIVEN => Payload::Char(value),
+            _ => Payload::Int(value),
+        }
+    }
+
+    /// Display/back-compat value; command-specific accessors are preferred.
+    pub fn as_value(&self) -> i32 {
+        match self {
+            Payload::None => 0,
+            Payload::Int(v) | Payload::Char(v) => *v,
+            Payload::Macro(id) => *id as i32,
+            Payload::IntParam(i)
+            | Payload::DimenParam(i)
+            | Payload::GlueParam(i)
+            | Payload::MuGlueParam(i)
+            | Payload::ToksParam(i)
+            | Payload::IntReg(i)
+            | Payload::DimenReg(i)
+            | Payload::GlueReg(i)
+            | Payload::MuGlueReg(i)
+            | Payload::ToksReg(i)
+            | Payload::BoxReg(i) => *i as i32,
+            Payload::Register(k) => *k as i32,
+            Payload::Code(k) => k.base(),
+            Payload::MathFont(s) => s.base(),
+            Payload::Font(f) => f.0 as i32,
+            Payload::Node(n) => n.0 as i32,
+        }
+    }
+
+    pub fn macro_list(&self) -> Option<TokenListId> {
+        match self {
+            Payload::Macro(id) => Some(*id),
+            _ => None,
+        }
+    }
+
+    pub fn font(&self) -> Option<FontId> {
+        match self {
+            Payload::Font(f) => Some(*f),
+            _ => None,
+        }
+    }
+}
+
+/// A meaning: command code plus a typed payload and the level that owns it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Meaning {
+    pub cmd: u16,
+    pub payload: Payload,
+    pub level: Level,
+}
+
+impl Meaning {
+    pub const fn undefined() -> Meaning {
+        Meaning {
+            cmd: cmd::UNDEFINED_CS,
+            payload: Payload::None,
+            level: Level::ZERO,
+        }
+    }
+
+    pub fn new(cmd: u16, payload: Payload) -> Meaning {
+        Meaning {
+            cmd,
+            payload,
+            level: Level::ZERO,
+        }
+    }
+
+    pub fn is_undefined(&self) -> bool {
+        self.cmd == cmd::UNDEFINED_CS
+    }
+}
+
+/// A typed save-stack location.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Location {
+    Meaning(CsId),
+    IntParam(u16),
+    DimenParam(u16),
+    GlueParam(u16),
+    MuGlueParam(u16),
+    ToksParam(u16),
+    CurFont,
+    MathFont { sub: FontSub, family: u16 },
+    IntReg(u16),
+    DimenReg(u16),
+    GlueReg(u16),
+    MuGlueReg(u16),
+    ToksReg(u16),
+    BoxReg(u16),
+    Code(CodeKind, u8),
+}
+
+/// The old value stored with a save-stack entry.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum OldValue {
+    None,
+    Int(i32),
+    Meaning(Meaning),
+    Glue(GlueSpec),
+    TokenList(TokenListId),
+    Node(NodeId),
+    Font(FontId),
+}
 
 /// One item on the save stack (§268).
 #[derive(Clone, Debug)]
 pub enum SaveEntry {
-    /// Restore an eqtb entry; `old == None` means "restore zero"
-    /// (`restore_zero`).
-    RestoreEq {
-        index: usize,
-        level: u8,
-        old: Option<EqEntry>,
-    },
-    /// Restore a fullword eqtb entry.
-    RestoreWord {
-        index: usize,
-        level: u8,
-        old: i32,
-    },
-    /// A token saved by `\aftergroup`.
-    InsertToken(Token),
     /// Bottom marker for a group, holding the previous group state.
     LevelBoundary {
         group: u8,
         boundary: usize,
         line: i32,
     },
+    /// Restore one typed location (§274-284).
+    Restore {
+        loc: Location,
+        old: OldValue,
+        level: Level,
+    },
+    /// A token saved by `\aftergroup`.
+    InsertToken(Token),
+}
+
+/// Interned control-sequence names, separate from their meanings.
+pub struct CsTable {
+    names: Vec<Option<Vec<u8>>>,
+    hash: HashMap<Vec<u8>, CsId>,
+}
+
+impl CsTable {
+    fn new() -> CsTable {
+        let mut names = vec![None; HASH_BASE];
+        for (i, name) in [
+            (FROZEN_PROTECTION, "inaccessible"),
+            (FROZEN_CR, "cr"),
+            (FROZEN_END_GROUP, "endgroup"),
+            (FROZEN_RIGHT, "right"),
+            (FROZEN_FI, "fi"),
+            (FROZEN_END_TEMPLATE, "endtemplate"),
+            (FROZEN_ENDV, "endtemplate"),
+            (FROZEN_RELAX, "relax"),
+            (END_WRITE, "endwrite"),
+            (FROZEN_DONT_EXPAND, "notexpanded:"),
+            (FROZEN_NULL_FONT, "nullfont"),
+        ] {
+            names[i] = Some(name.as_bytes().to_vec());
+        }
+        CsTable {
+            names,
+            hash: HashMap::new(),
+        }
+    }
+
+    pub fn name(&self, cs: CsId) -> Option<&[u8]> {
+        self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
+    }
+
+    /// Intern a name, growing the table without a fixed ceiling.
+    fn lookup_or_insert(&mut self, name: &[u8]) -> CsId {
+        if name.len() == 1 {
+            return CsId((SINGLE_BASE + name[0] as usize) as u32);
+        }
+        if name.is_empty() {
+            return CsId(NULL_CS as u32);
+        }
+        if let Some(&cs) = self.hash.get(name) {
+            return cs;
+        }
+        let cs = CsId(self.names.len() as u32);
+        self.names.push(Some(name.to_vec()));
+        self.hash.insert(name.to_vec(), cs);
+        cs
+    }
+}
+
+/// A register file: dense 0..255, sparse above, with a level per slot.
+pub struct RegFile<T: Copy> {
+    default: T,
+    dense: [T; 256],
+    dense_levels: [Level; 256],
+    sparse: BTreeMap<u16, (T, Level)>,
+}
+
+impl<T: Copy> RegFile<T> {
+    fn new(default: T) -> RegFile<T> {
+        RegFile {
+            default,
+            dense: [default; 256],
+            dense_levels: [Level::ONE; 256],
+            sparse: BTreeMap::new(),
+        }
+    }
+
+    #[inline]
+    pub fn get(&self, index: u16) -> T {
+        if index < 256 {
+            self.dense[index as usize]
+        } else {
+            self.sparse.get(&index).map(|(v, _)| *v).unwrap_or(self.default)
+        }
+    }
+
+    #[inline]
+    pub fn level(&self, index: u16) -> Level {
+        if index < 256 {
+            self.dense_levels[index as usize]
+        } else {
+            self.sparse.get(&index).map(|(_, l)| *l).unwrap_or(Level::ONE)
+        }
+    }
+
+    fn set(&mut self, index: u16, value: T, level: Level) {
+        if index < 256 {
+            self.dense[index as usize] = value;
+            self.dense_levels[index as usize] = level;
+        } else {
+            self.sparse.insert(index, (value, level));
+        }
+    }
 }
 
 pub struct Eqtb {
-    pub entries: Vec<EqEntry>,
-    /// Fullword region (`int_base..eqtb_size`); slots below `int_base` unused.
-    pub words: Vec<i32>,
-    /// `xeq_level` for the fullword region.
-    pub xlevels: Vec<u8>,
+    pub cs: CsTable,
+    pub meanings: Vec<Meaning>,
     pub save_stack: Vec<SaveEntry>,
-    pub cur_level: u16,
+    pub cur_level: Level,
     pub cur_group: u8,
     pub cur_boundary: usize,
+
+    int_pars: [i32; INT_PARS],
+    int_par_levels: [Level; INT_PARS],
+    dimen_pars: [i32; DIMEN_PARS],
+    dimen_par_levels: [Level; DIMEN_PARS],
+    glue_pars: [GlueSpec; GLUE_PARS],
+    glue_par_levels: [Level; GLUE_PARS],
+    toks_pars: [TokenListId; TOKS_PARS],
+    toks_par_levels: [Level; TOKS_PARS],
+    cur_font: FontId,
+    cur_font_level: Level,
+    math_fonts: [[FontId; 256]; 3],
+    math_font_levels: [[Level; 256]; 3],
+
+    codes: [[i32; 256]; 6],
+    code_levels: [[Level; 256]; 6],
+
+    pub int_regs: RegFile<i32>,
+    pub dimen_regs: RegFile<i32>,
+    pub glue_regs: RegFile<GlueSpec>,
+    pub mu_glue_regs: RegFile<GlueSpec>,
+    pub toks_regs: RegFile<TokenListId>,
+    pub box_regs: RegFile<NodeId>,
 }
 
 impl Eqtb {
     pub fn new() -> Eqtb {
         let mut eqtb = Eqtb {
-            entries: vec![UNDEFINED_ENTRY; EQTB_SIZE + 1],
-            words: vec![0; EQTB_SIZE + 1],
-            xlevels: vec![1; EQTB_SIZE + 1],
+            cs: CsTable::new(),
+            meanings: vec![Meaning::undefined(); HASH_BASE],
             save_stack: Vec::new(),
-            cur_level: 1,
+            cur_level: Level::ONE,
             cur_group: cmd::BOTTOM_LEVEL,
             cur_boundary: 0,
+            int_pars: [0; INT_PARS],
+            int_par_levels: [Level::ONE; INT_PARS],
+            dimen_pars: [0; DIMEN_PARS],
+            dimen_par_levels: [Level::ONE; DIMEN_PARS],
+            glue_pars: [GlueSpec::default(); GLUE_PARS],
+            glue_par_levels: [Level::ONE; GLUE_PARS],
+            toks_pars: [0; TOKS_PARS],
+            toks_par_levels: [Level::ONE; TOKS_PARS],
+            cur_font: FontId::NULL,
+            cur_font_level: Level::ONE,
+            math_fonts: [[FontId::NULL; 256]; 3],
+            math_font_levels: [[Level::ONE; 256]; 3],
+            codes: [[0; 256]; 6],
+            code_levels: [[Level::ONE; 256]; 6],
+            int_regs: RegFile::new(0),
+            dimen_regs: RegFile::new(0),
+            glue_regs: RegFile::new(GlueSpec::default()),
+            mu_glue_regs: RegFile::new(GlueSpec::default()),
+            toks_regs: RegFile::new(0),
+            box_regs: RegFile::new(NodeId(0)),
         };
-
-        // §220: region 1 and 2 start out undefined.
-        eqtb.entries[UNDEFINED_CONTROL_SEQUENCE] = UNDEFINED_ENTRY;
-        for k in ACTIVE_BASE..UNDEFINED_CONTROL_SEQUENCE {
-            eqtb.entries[k] = UNDEFINED_ENTRY;
-        }
-
-        // §222: glue parameters and registers start as zero glue.
-        for k in GLUE_BASE..LOCAL_BASE {
-            eqtb.entries[k] = EqEntry {
-                level: 1,
-                ty: cmd::GLUE_REF,
-                equiv: 0,
-            };
-        }
-
-        // §224: local quantities.
-        for k in PAR_SHAPE_LOC..=TOKS_BASE + 255 {
-            eqtb.entries[k] = UNDEFINED_ENTRY;
-        }
-        for k in BOX_BASE..=BOX_BASE + 255 {
-            eqtb.entries[k] = EqEntry {
-                level: 1,
-                ty: cmd::BOX_REF,
-                equiv: 0,
-            };
-        }
-        eqtb.entries[CUR_FONT_LOC] = EqEntry {
-            level: 1,
-            ty: cmd::DATA,
-            equiv: FONT_BASE as i32,
-        };
-        for k in MATH_FONT_BASE..=MATH_FONT_BASE + 47 {
-            eqtb.entries[k] = eqtb.entries[CUR_FONT_LOC];
-        }
-        for k in CAT_CODE_BASE..INT_BASE {
-            eqtb.entries[k] = EqEntry {
-                level: 1,
-                ty: cmd::DATA,
-                equiv: 0,
-            };
-        }
-        // §224: conventional ASCII initialization.
-        for k in 0..256usize {
-            eqtb.entries[CAT_CODE_BASE + k].equiv = cmd::OTHER_CHAR as i32;
-            eqtb.entries[MATH_CODE_BASE + k].equiv = k as i32;
-            eqtb.entries[SF_CODE_BASE + k].equiv = 1000;
-        }
-        eqtb.entries[CAT_CODE_BASE + 13].equiv = cmd::CAR_RET as i32;
-        eqtb.entries[CAT_CODE_BASE + 32].equiv = cmd::SPACER as i32;
-        eqtb.entries[CAT_CODE_BASE + b'\\' as usize].equiv = cmd::ESCAPE as i32;
-        eqtb.entries[CAT_CODE_BASE + b'%' as usize].equiv = cmd::COMMENT as i32;
-        eqtb.entries[CAT_CODE_BASE + 127].equiv = cmd::INVALID_CHAR as i32;
-        eqtb.entries[CAT_CODE_BASE].equiv = cmd::IGNORE as i32;
-        for k in b'0' as usize..=b'9' as usize {
-            eqtb.entries[MATH_CODE_BASE + k].equiv = (k + 0x7000) as i32;
-        }
-        for k in b'A' as usize..=b'Z' as usize {
-            eqtb.entries[CAT_CODE_BASE + k].equiv = cmd::LETTER as i32;
-            eqtb.entries[CAT_CODE_BASE + (k + 32)].equiv = cmd::LETTER as i32;
-            eqtb.entries[MATH_CODE_BASE + k].equiv = (k + 0x7100) as i32;
-            eqtb.entries[MATH_CODE_BASE + (k + 32)].equiv = (k + 32 + 0x7100) as i32;
-            eqtb.entries[LC_CODE_BASE + k].equiv = (k + 32) as i32;
-            eqtb.entries[LC_CODE_BASE + (k + 32)].equiv = (k + 32) as i32;
-            eqtb.entries[UC_CODE_BASE + k].equiv = k as i32;
-            eqtb.entries[UC_CODE_BASE + (k + 32)].equiv = k as i32;
-            eqtb.entries[SF_CODE_BASE + k].equiv = 999;
-            eqtb.entries[SF_CODE_BASE + (k + 32)].equiv = 999;
-        }
-
-        // §230: integer parameters.
-        for k in INT_BASE..DEL_CODE_BASE {
-            eqtb.words[k] = 0;
-            eqtb.xlevels[k] = 1;
-        }
-        eqtb.words[INT_BASE + MAG_CODE] = 1000;
-        eqtb.words[INT_BASE + TOLERANCE_CODE] = 10000;
-        eqtb.words[INT_BASE + HANG_AFTER_CODE] = 1;
-        eqtb.words[INT_BASE + MAX_DEAD_CYCLES_CODE] = 25;
-        eqtb.words[INT_BASE + ESCAPE_CHAR_CODE] = b'\\' as i32;
-        eqtb.words[INT_BASE + END_LINE_CHAR_CODE] = 13;
-        eqtb.words[INT_BASE + NEW_LINE_CHAR_CODE] = -1;
-        for k in 0..256usize {
-            eqtb.words[DEL_CODE_BASE + k] = -1;
-        }
-        eqtb.words[DEL_CODE_BASE + b'.' as usize] = 0;
-
-        // §230: dimension parameters start at zero.
-        for k in DIMEN_BASE..=SCALED_BASE + 255 {
-            eqtb.words[k] = 0;
-            eqtb.xlevels[k] = 1;
-        }
-
+        eqtb.init_defaults();
         eqtb
     }
 
-    #[inline]
-    pub fn eq_level(&self, p: usize) -> u8 {
-        self.entries[p].level
+    fn init_defaults(&mut self) {
+        // §224: conventional ASCII initialisation.
+        for k in 0..256usize {
+            self.codes[CodeKind::Cat as usize][k] = cmd::OTHER_CHAR as i32;
+            self.codes[CodeKind::Sf as usize][k] = 1000;
+            self.codes[CodeKind::Math as usize][k] = k as i32;
+        }
+        self.set_code(CodeKind::Cat, 13, cmd::CAR_RET as i32);
+        self.set_code(CodeKind::Cat, 32, cmd::SPACER as i32);
+        self.set_code(CodeKind::Cat, b'\\' as u8, cmd::ESCAPE as i32);
+        self.set_code(CodeKind::Cat, b'%' as u8, cmd::COMMENT as i32);
+        self.set_code(CodeKind::Cat, 127, cmd::INVALID_CHAR as i32);
+        self.set_code(CodeKind::Cat, 0, cmd::IGNORE as i32);
+        for k in b'0' as usize..=b'9' as usize {
+            self.codes[CodeKind::Math as usize][k] = (k + 0x7000) as i32;
+        }
+        for k in b'A' as usize..=b'Z' as usize {
+            self.set_code(CodeKind::Cat, k as u8, cmd::LETTER as i32);
+            self.set_code(CodeKind::Cat, (k + 32) as u8, cmd::LETTER as i32);
+            self.codes[CodeKind::Math as usize][k] = (k + 0x7100) as i32;
+            self.codes[CodeKind::Math as usize][k + 32] = (k + 32 + 0x7100) as i32;
+            self.codes[CodeKind::Lc as usize][k] = (k + 32) as i32;
+            self.codes[CodeKind::Lc as usize][k + 32] = (k + 32) as i32;
+            self.codes[CodeKind::Uc as usize][k] = k as i32;
+            self.codes[CodeKind::Uc as usize][k + 32] = k as i32;
+            self.codes[CodeKind::Sf as usize][k] = 999;
+            self.codes[CodeKind::Sf as usize][k + 32] = 999;
+        }
+        // §230: integer parameters.
+        self.set_int_par(MAG_CODE, 1000);
+        self.set_int_par(TOLERANCE_CODE, 10000);
+        self.set_int_par(HANG_AFTER_CODE, 1);
+        self.set_int_par(MAX_DEAD_CYCLES_CODE, 25);
+        self.set_int_par(ESCAPE_CHAR_CODE, b'\\' as i32);
+        self.set_int_par(END_LINE_CHAR_CODE, 13);
+        self.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        for k in 0..256usize {
+            self.codes[CodeKind::Del as usize][k] = -1;
+        }
+        self.codes[CodeKind::Del as usize][b'.' as usize] = 0;
     }
+
+    // ----- control-sequence table --------------------------------------
+
+    pub fn id_lookup(&mut self, name: &[u8]) -> CsId {
+        let cs = self.cs.lookup_or_insert(name);
+        if cs.0 as usize >= self.meanings.len() {
+            self.meanings.push(Meaning::undefined());
+        }
+        cs
+    }
+
+    pub fn name(&self, cs: CsId) -> Option<&[u8]> {
+        self.cs.name(cs)
+    }
+
+    /// Compatibility accessors used by the scanner; indices are CsIds.
     #[inline]
     pub fn eq_type(&self, p: usize) -> u16 {
-        self.entries[p].ty
+        self.meanings[p].cmd
     }
     #[inline]
     pub fn equiv(&self, p: usize) -> i32 {
-        self.entries[p].equiv
+        self.meanings[p].payload.as_value()
     }
+
+    pub fn meaning(&self, cs: CsId) -> &Meaning {
+        &self.meanings[cs.0 as usize]
+    }
+
     #[inline]
-    pub fn word(&self, p: usize) -> i32 {
-        self.words[p]
+    pub fn cmd(&self, cs: CsId) -> u16 {
+        self.meanings[cs.0 as usize].cmd
     }
+
+    #[inline]
+    pub fn payload(&self, cs: CsId) -> &Payload {
+        &self.meanings[cs.0 as usize].payload
+    }
+
+    #[inline]
+    pub fn value(&self, cs: CsId) -> i32 {
+        self.meanings[cs.0 as usize].payload.as_value()
+    }
+
+    pub fn set_frozen(&mut self, index: usize, cmd: u16, payload: Payload) {
+        if index >= self.meanings.len() {
+            self.meanings.resize(index + 1, Meaning::undefined());
+        }
+        self.meanings[index] = Meaning {
+            cmd,
+            payload,
+            level: Level::ONE,
+        };
+    }
+
+    // ----- code tables --------------------------------------------------
+
+    #[inline]
+    pub fn code(&self, kind: CodeKind, index: u8) -> i32 {
+        self.codes[kind as usize][index as usize]
+    }
+
+    #[inline]
+    pub fn set_code(&mut self, kind: CodeKind, index: u8, value: i32) {
+        self.codes[kind as usize][index as usize] = value;
+    }
+
     #[inline]
     pub fn cat_code(&self, c: u8) -> u16 {
-        self.entries[CAT_CODE_BASE + c as usize].equiv as u16
-    }
-    #[inline]
-    pub fn set_cat_code(&mut self, c: u8, code: u16) {
-        self.entries[CAT_CODE_BASE + c as usize].equiv = code as i32;
+        self.code(CodeKind::Cat, c) as u16
     }
     #[inline]
     pub fn lc_code(&self, c: u8) -> i32 {
-        self.entries[LC_CODE_BASE + c as usize].equiv
+        self.code(CodeKind::Lc, c)
     }
     #[inline]
     pub fn uc_code(&self, c: u8) -> i32 {
-        self.entries[UC_CODE_BASE + c as usize].equiv
+        self.code(CodeKind::Uc, c)
     }
     #[inline]
     pub fn sf_code(&self, c: u8) -> i32 {
-        self.entries[SF_CODE_BASE + c as usize].equiv
+        self.code(CodeKind::Sf, c)
     }
+    #[inline]
+    pub fn math_code(&self, c: u8) -> i32 {
+        self.code(CodeKind::Math, c)
+    }
+    #[inline]
+    pub fn del_code(&self, c: u8) -> i32 {
+        self.code(CodeKind::Del, c)
+    }
+
+    // ----- scalar parameters -------------------------------------------
 
     pub fn int_par(&self, code: usize) -> i32 {
-        self.words[INT_BASE + code]
+        self.int_pars[code]
     }
+    /// Startup initialisation: no save entry, stays at level one.
     pub fn set_int_par(&mut self, code: usize, v: i32) {
-        self.words[INT_BASE + code] = v;
+        self.int_pars[code] = v;
+        self.int_par_levels[code] = Level::ONE;
     }
     pub fn dimen_par(&self, code: usize) -> i32 {
-        self.words[DIMEN_BASE + code]
+        self.dimen_pars[code]
+    }
+    pub fn set_dimen_par(&mut self, code: usize, v: i32) {
+        self.dimen_pars[code] = v;
+    }
+    pub fn glue_par(&self, code: usize) -> GlueSpec {
+        self.glue_pars[code]
+    }
+    pub fn toks_par(&self, code: u16) -> TokenListId {
+        self.toks_pars[code as usize]
+    }
+    pub fn cur_font(&self) -> FontId {
+        self.cur_font
+    }
+    pub fn set_cur_font(&mut self, font: FontId) {
+        self.cur_font = font;
+    }
+    pub fn math_font(&self, sub: FontSub, family: u16) -> FontId {
+        self.math_fonts[sub as usize][family as usize]
+    }
+    pub fn set_math_font(&mut self, sub: FontSub, family: u16, font: FontId) {
+        self.math_fonts[sub as usize][family as usize] = font;
     }
 
-    pub fn begin_group(&mut self, group: u8, line: i32) {
+    // ----- assignment with save entries --------------------------------
+
+    pub fn assign_meaning(&mut self, cs: CsId, meaning: Meaning, global: bool) {
+        let p = cs.0 as usize;
+        if global {
+            self.meanings[p] = Meaning {
+                level: Level::ONE,
+                ..meaning
+            };
+            return;
+        }
+        if self.cur_level > Level::ONE && self.meanings[p].level != self.cur_level {
+            let old = self.meanings[p].clone();
+            let level = old.level;
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::Meaning(cs),
+                old: OldValue::Meaning(old),
+                level,
+            });
+        }
+        self.meanings[p] = Meaning {
+            level: self.cur_level,
+            ..meaning
+        };
+    }
+
+    pub fn assign_int_par(&mut self, code: usize, v: i32, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.set_int_par(code, v);
+            return;
+        }
+        if self.int_par_levels[code] != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::IntParam(code as u16),
+                old: OldValue::Int(self.int_pars[code]),
+                level: self.int_par_levels[code],
+            });
+        }
+        self.int_pars[code] = v;
+        self.int_par_levels[code] = self.cur_level;
+    }
+
+    pub fn assign_dimen_par(&mut self, code: usize, v: i32, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.dimen_pars[code] = v;
+            self.dimen_par_levels[code] = Level::ONE;
+            return;
+        }
+        if self.dimen_par_levels[code] != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::DimenParam(code as u16),
+                old: OldValue::Int(self.dimen_pars[code]),
+                level: self.dimen_par_levels[code],
+            });
+        }
+        self.dimen_pars[code] = v;
+        self.dimen_par_levels[code] = self.cur_level;
+    }
+
+    pub fn assign_code(&mut self, kind: CodeKind, index: u8, v: i32, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.set_code(kind, index, v);
+            self.code_levels[kind as usize][index as usize] = Level::ONE;
+            return;
+        }
+        let level = self.code_levels[kind as usize][index as usize];
+        if level != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::Code(kind, index),
+                old: OldValue::Int(self.code(kind, index)),
+                level,
+            });
+        }
+        self.set_code(kind, index, v);
+        self.code_levels[kind as usize][index as usize] = self.cur_level;
+    }
+
+    fn save_reg<T: Copy>(
+        &mut self,
+        loc: Location,
+        old: T,
+        level: Level,
+        old_value: OldValue,
+    ) -> bool {
+        if self.cur_level == Level::ONE || level == self.cur_level {
+            false
+        } else {
+            let _ = old;
+            self.save_stack.push(SaveEntry::Restore {
+                loc,
+                old: old_value,
+                level,
+            });
+            true
+        }
+    }
+
+    pub fn assign_int_reg(&mut self, index: u16, v: i32, global: bool) {
+        if global {
+            self.int_regs.set(index, v, Level::ONE);
+        } else {
+            let level = self.int_regs.level(index);
+            let old = self.int_regs.get(index);
+            self.save_reg(Location::IntReg(index), old, level, OldValue::Int(old));
+            self.int_regs.set(index, v, self.cur_level);
+        }
+    }
+
+    pub fn assign_dimen_reg(&mut self, index: u16, v: i32, global: bool) {
+        if global {
+            self.dimen_regs.set(index, v, Level::ONE);
+        } else {
+            let level = self.dimen_regs.level(index);
+            let old = self.dimen_regs.get(index);
+            self.save_reg(Location::DimenReg(index), old, level, OldValue::Int(old));
+            self.dimen_regs.set(index, v, self.cur_level);
+        }
+    }
+
+    pub fn assign_glue_reg(&mut self, index: u16, v: GlueSpec, global: bool, mu: bool) {
+        if mu {
+            if global {
+                self.mu_glue_regs.set(index, v, Level::ONE);
+            } else {
+                let level = self.mu_glue_regs.level(index);
+                let old = self.mu_glue_regs.get(index);
+                self.save_reg(
+                    Location::MuGlueReg(index),
+                    old,
+                    level,
+                    OldValue::Glue(old),
+                );
+                self.mu_glue_regs.set(index, v, self.cur_level);
+            }
+        } else if global {
+            self.glue_regs.set(index, v, Level::ONE);
+        } else {
+            let level = self.glue_regs.level(index);
+            let old = self.glue_regs.get(index);
+            self.save_reg(Location::GlueReg(index), old, level, OldValue::Glue(old));
+            self.glue_regs.set(index, v, self.cur_level);
+        }
+    }
+
+    pub fn assign_toks_reg(&mut self, index: u16, list: TokenListId, global: bool) {
+        if global {
+            self.toks_regs.set(index, list, Level::ONE);
+        } else {
+            let level = self.toks_regs.level(index);
+            let old = self.toks_regs.get(index);
+            self.save_reg(
+                Location::ToksReg(index),
+                old,
+                level,
+                OldValue::TokenList(old),
+            );
+            self.toks_regs.set(index, list, self.cur_level);
+        }
+    }
+
+    pub fn assign_toks_par(&mut self, code: u16, list: TokenListId, global: bool) {
+        let i = code as usize;
+        if global || self.cur_level == Level::ONE {
+            self.toks_pars[i] = list;
+            self.toks_par_levels[i] = Level::ONE;
+            return;
+        }
+        if self.toks_par_levels[i] != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::ToksParam(code),
+                old: OldValue::TokenList(self.toks_pars[i]),
+                level: self.toks_par_levels[i],
+            });
+        }
+        self.toks_pars[i] = list;
+        self.toks_par_levels[i] = self.cur_level;
+    }
+
+    pub fn assign_cur_font(&mut self, font: FontId, global: bool) {
+        if global {
+            self.cur_font = font;
+            self.cur_font_level = Level::ONE;
+        } else {
+            if self.cur_font_level != self.cur_level {
+                self.save_stack.push(SaveEntry::Restore {
+                    loc: Location::CurFont,
+                    old: OldValue::Font(self.cur_font),
+                    level: self.cur_font_level,
+                });
+            }
+            self.cur_font = font;
+            self.cur_font_level = self.cur_level;
+        }
+    }
+
+    pub fn assign_math_font(
+        &mut self,
+        sub: FontSub,
+        family: u16,
+        font: FontId,
+        global: bool,
+    ) {
+        let i = sub as usize;
+        let f = family as usize;
+        if global {
+            self.math_fonts[i][f] = font;
+            self.math_font_levels[i][f] = Level::ONE;
+        } else {
+            if self.math_font_levels[i][f] != self.cur_level {
+                self.save_stack.push(SaveEntry::Restore {
+                    loc: Location::MathFont { sub, family },
+                    old: OldValue::Font(self.math_fonts[i][f]),
+                    level: self.math_font_levels[i][f],
+                });
+            }
+            self.math_fonts[i][f] = font;
+            self.math_font_levels[i][f] = self.cur_level;
+        }
+    }
+
+    pub fn location_level(&self, loc: &Location) -> Level {
+        match *loc {
+            Location::Meaning(cs) => self.meanings[cs.0 as usize].level,
+            Location::IntParam(c) => self.int_par_levels[c as usize],
+            Location::DimenParam(c) => self.dimen_par_levels[c as usize],
+            Location::GlueParam(c) => self.glue_par_levels[c as usize],
+            Location::ToksParam(c) => self.toks_par_levels[c as usize],
+            Location::CurFont => self.cur_font_level,
+            Location::MathFont { sub, family } => {
+                self.math_font_levels[sub as usize][family as usize]
+            }
+            Location::IntReg(i) => self.int_regs.level(i),
+            Location::DimenReg(i) => self.dimen_regs.level(i),
+            Location::GlueReg(i) => self.glue_regs.level(i),
+            Location::MuGlueReg(i) => self.mu_glue_regs.level(i),
+            Location::ToksReg(i) => self.toks_regs.level(i),
+            Location::BoxReg(i) => self.box_regs.level(i),
+            Location::Code(k, i) => self.code_levels[k as usize][i as usize],
+            Location::MuGlueParam(_) => Level::ONE,
+        }
+    }
+
+    /// Restore a saved location.  Returns false when the current value is
+    /// global and must be retained (`tex.web` §284).
+    pub fn restore_location(&mut self, loc: Location, old: OldValue, old_level: Level) -> bool {
+        if self.location_level(&loc).is_global() {
+            return false;
+        }
+        match (loc, old) {
+            (Location::Meaning(cs), OldValue::Meaning(m)) => {
+                self.meanings[cs.0 as usize] = m;
+            }
+            (Location::IntParam(c), OldValue::Int(v)) => {
+                self.int_pars[c as usize] = v;
+                self.int_par_levels[c as usize] = old_level;
+            }
+            (Location::DimenParam(c), OldValue::Int(v)) => {
+                self.dimen_pars[c as usize] = v;
+                self.dimen_par_levels[c as usize] = old_level;
+            }
+            (Location::GlueParam(c), OldValue::Glue(v)) => {
+                self.glue_pars[c as usize] = v;
+                self.glue_par_levels[c as usize] = old_level;
+            }
+            (Location::ToksParam(c), OldValue::TokenList(v)) => {
+                self.toks_pars[c as usize] = v;
+                self.toks_par_levels[c as usize] = old_level;
+            }
+            (Location::CurFont, OldValue::Font(f)) => {
+                self.cur_font = f;
+                self.cur_font_level = old_level;
+            }
+            (Location::MathFont { sub, family }, OldValue::Font(f)) => {
+                self.math_fonts[sub as usize][family as usize] = f;
+                self.math_font_levels[sub as usize][family as usize] = old_level;
+            }
+            (Location::IntReg(i), OldValue::Int(v)) => {
+                self.int_regs.set(i, v, old_level);
+            }
+            (Location::DimenReg(i), OldValue::Int(v)) => {
+                self.dimen_regs.set(i, v, old_level);
+            }
+            (Location::GlueReg(i), OldValue::Glue(v)) => {
+                self.glue_regs.set(i, v, old_level);
+            }
+            (Location::MuGlueReg(i), OldValue::Glue(v)) => {
+                self.mu_glue_regs.set(i, v, old_level);
+            }
+            (Location::ToksReg(i), OldValue::TokenList(v)) => {
+                self.toks_regs.set(i, v, old_level);
+            }
+            (Location::BoxReg(i), OldValue::Node(v)) => {
+                self.box_regs.set(i, v, old_level);
+            }
+            (Location::Code(k, i), OldValue::Int(v)) => {
+                self.codes[k as usize][i as usize] = v;
+                self.code_levels[k as usize][i as usize] = old_level;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub fn begin_group(&mut self, group: u8, line: i32) -> bool {
+        let Some(next) = self.cur_level.next() else {
+            return false;
+        };
         self.save_stack.push(SaveEntry::LevelBoundary {
             group: self.cur_group,
             boundary: self.cur_boundary,
@@ -358,6 +1077,7 @@ impl Eqtb {
         });
         self.cur_boundary = self.save_stack.len() - 1;
         self.cur_group = group;
-        self.cur_level += 1;
+        self.cur_level = next;
+        true
     }
 }

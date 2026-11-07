@@ -205,49 +205,49 @@ impl Vm {
 
     // §262: print_cs.
     pub fn print_cs(&mut self, p: CsId) {
-        let p = p.0 as usize;
-        if p < HASH_BASE {
-            if p >= SINGLE_BASE {
-                if p == NULL_CS {
-                    self.print_esc("csname");
-                    self.print_esc("endcsname");
-                    self.print_char(b' ' as i32);
-                } else {
-                    let c = (p - SINGLE_BASE) as u8;
-                    self.print_esc_char(c);
-                    if self.eqtb.cat_code(c) == LETTER {
-                        self.print_char(b' ' as i32);
-                    }
-                }
-            } else if p < ACTIVE_BASE {
-                self.print_esc("IMPOSSIBLE.");
-            } else {
-                self.print_byte((p - ACTIVE_BASE) as i32);
-            }
-        } else if p >= UNDEFINED_CONTROL_SEQUENCE {
+        let pi = p.0 as usize;
+        if pi < ACTIVE_BASE {
             self.print_esc("IMPOSSIBLE.");
-        } else {
-            let name = self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default();
+        } else if pi < SINGLE_BASE {
+            self.print_byte((pi - ACTIVE_BASE) as i32);
+        } else if pi < NULL_CS {
+            let c = (pi - SINGLE_BASE) as u8;
+            self.print_esc_char(c);
+            if self.eqtb.cat_code(c) == LETTER {
+                self.print_char(b' ' as i32);
+            }
+        } else if pi == NULL_CS {
+            self.print_esc("csname");
+            self.print_esc("endcsname");
+            self.print_char(b' ' as i32);
+        } else if pi == UNDEFINED_CONTROL_SEQUENCE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if let Some(name) = self.eqtb.name(p).map(|n| n.to_vec()) {
             self.print_esc_bytes(&name);
             self.print_char(b' ' as i32);
+        } else {
+            self.print_esc("IMPOSSIBLE.");
         }
     }
 
     // §262: sprint_cs.
     pub fn sprint_cs(&mut self, p: CsId) {
-        let p = p.0 as usize;
-        if p < HASH_BASE {
-            if p < SINGLE_BASE {
-                self.print_byte((p - ACTIVE_BASE) as i32);
-            } else if p < NULL_CS {
-                self.print_esc_char((p - SINGLE_BASE) as u8);
-            } else {
-                self.print_esc("csname");
-                self.print_esc("endcsname");
-            }
-        } else {
-            let name = self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default();
+        let pi = p.0 as usize;
+        if pi < ACTIVE_BASE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if pi < SINGLE_BASE {
+            self.print_byte((pi - ACTIVE_BASE) as i32);
+        } else if pi < NULL_CS {
+            self.print_esc_char((pi - SINGLE_BASE) as u8);
+        } else if pi == NULL_CS {
+            self.print_esc("csname");
+            self.print_esc("endcsname");
+        } else if pi == UNDEFINED_CONTROL_SEQUENCE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if let Some(name) = self.eqtb.name(p).map(|n| n.to_vec()) {
             self.print_esc_bytes(&name);
+        } else {
+            self.print_esc("IMPOSSIBLE.");
         }
     }
 
@@ -433,142 +433,156 @@ impl Vm {
         }
     }
 
-    // §221: show_eqtb.
-    pub fn show_eqtb(&mut self, n: usize) {
-        if n < ACTIVE_BASE {
-            self.print_char(b'?' as i32);
-        } else if n < GLUE_BASE {
-            self.sprint_cs(CsId(n as u32));
-            self.print_char(b'=' as i32);
-            let ty = self.eqtb.eq_type(n);
-            let eq = self.eqtb.equiv(n);
-            self.print_cmd_chr(ty, eq);
-            if ty >= CALL {
-                self.print_char(b':' as i32);
-                let list = self.token_lists[eq as usize].clone();
-                self.show_token_list(&list, 0, None, 32);
-            }
-        } else if n < LOCAL_BASE {
-            if n < SKIP_BASE {
-                self.print_skip_param(n - GLUE_BASE);
+    // §221: show_eqtb / typed location display.
+    pub fn show_meaning(&mut self, cs: CsId) {
+        self.sprint_cs(cs);
+        self.print_char(b'=' as i32);
+        let meaning = self.eqtb.meaning(cs).clone();
+        match &meaning.payload {
+            Payload::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                if n < GLUE_BASE + 15 {
-                    self.print_str("0.0pt");
-                } else {
-                    self.print_str("0.0mu");
-                }
-            } else if n < MU_SKIP_BASE {
+                self.print_int(self.eqtb.int_regs.get(*index));
+            }
+            Payload::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_regs.get(*index));
+                self.print_str("pt");
+            }
+            Payload::GlueReg(index) => {
                 self.print_esc("skip");
-                self.print_int((n - SKIP_BASE) as i32);
+                self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
                 self.print_str("0.0pt");
-            } else {
+            }
+            Payload::MuGlueReg(index) => {
                 self.print_esc("muskip");
-                self.print_int((n - MU_SKIP_BASE) as i32);
+                self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
                 self.print_str("0.0mu");
             }
-        } else if n < INT_BASE {
-            self.show_eqtb_region4(n);
-        } else if n < DIMEN_BASE {
-            if n < COUNT_BASE {
-                self.print_param(n - INT_BASE);
-            } else if n < DEL_CODE_BASE {
-                self.print_esc("count");
-                self.print_int((n - COUNT_BASE) as i32);
-            } else {
-                self.print_esc("delcode");
-                self.print_int((n - DEL_CODE_BASE) as i32);
+            Payload::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                let id = self.eqtb.toks_regs.get(*index);
+                if id != 0 {
+                    self.token_show(id);
+                }
             }
-            self.print_char(b'=' as i32);
-            self.print_int(self.eqtb.words[n]);
-        } else if n <= EQTB_SIZE {
-            if n < SCALED_BASE {
-                self.print_length_param(n - DIMEN_BASE);
-            } else {
-                self.print_esc("dimen");
-                self.print_int((n - SCALED_BASE) as i32);
+            Payload::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                if self.eqtb.box_regs.get(*index) == NodeId(0) {
+                    self.print_str("void");
+                }
             }
-            self.print_char(b'=' as i32);
-            self.print_scaled(self.eqtb.words[n]);
-            self.print_str("pt");
-        } else {
-            self.print_char(b'?' as i32);
+            _ => {
+                self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+                if meaning.cmd >= CALL {
+                    self.print_char(b':' as i32);
+                    if let Some(id) = meaning.payload.macro_list() {
+                        self.token_show(id);
+                    }
+                }
+            }
         }
     }
 
-    fn show_eqtb_region4(&mut self, n: usize) {
-        if n == PAR_SHAPE_LOC {
-            self.print_esc("parshape");
-            self.print_char(b'=' as i32);
-            self.print_char(b'0' as i32);
-        } else if n < TOKS_BASE {
-            let chr = (n - LOCAL_BASE) as i32;
-            self.print_cmd_chr(ASSIGN_TOKS, chr);
-            self.print_char(b'=' as i32);
-            let eq = self.eqtb.equiv(n);
-            if eq != 0 {
-                let list = self.token_lists[eq as usize].clone();
-                self.show_token_list(&list, 0, None, 32);
+    pub fn show_location(&mut self, loc: &Location) {
+        match *loc {
+            Location::Meaning(cs) => self.show_meaning(cs),
+            Location::IntParam(code) => {
+                self.print_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.int_par(code as usize));
             }
-        } else if n < BOX_BASE {
-            self.print_esc("toks");
-            self.print_int((n - TOKS_BASE) as i32);
-            self.print_char(b'=' as i32);
-            let eq = self.eqtb.equiv(n);
-            if eq != 0 {
-                let list = self.token_lists[eq as usize].clone();
-                self.show_token_list(&list, 0, None, 32);
+            Location::DimenParam(code) => {
+                self.print_length_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_par(code as usize));
+                self.print_str("pt");
             }
-        } else if n < CUR_FONT_LOC {
-            self.print_esc("box");
-            self.print_int((n - BOX_BASE) as i32);
-            self.print_char(b'=' as i32);
-            if self.eqtb.equiv(n) == 0 {
-                self.print_str("void");
+            Location::GlueParam(code) => {
+                self.print_skip_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0pt");
             }
-        } else if n < CAT_CODE_BASE {
-            if n == CUR_FONT_LOC {
-                self.print_str("current font");
-            } else if n < MATH_FONT_BASE + 16 {
-                self.print_esc("textfont");
-                self.print_int((n - MATH_FONT_BASE) as i32);
-            } else if n < MATH_FONT_BASE + 32 {
-                self.print_esc("scriptfont");
-                self.print_int((n - MATH_FONT_BASE - 16) as i32);
-            } else {
-                self.print_esc("scriptscriptfont");
-                self.print_int((n - MATH_FONT_BASE - 32) as i32);
+            Location::MuGlueParam(code) => {
+                self.print_skip_param(15 + code as usize);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0mu");
             }
-            self.print_char(b'=' as i32);
-            self.print_esc("nullfont");
-        } else if n < MATH_CODE_BASE {
-            if n < LC_CODE_BASE {
-                self.print_esc("catcode");
-            } else if n < UC_CODE_BASE {
-                self.print_esc("lccode");
-            } else if n < SF_CODE_BASE {
-                self.print_esc("uccode");
-            } else {
-                self.print_esc("sfcode");
+            Location::ToksParam(code) => {
+                self.print_cmd_chr(ASSIGN_TOKS, code as i32);
+                self.print_char(b'=' as i32);
+                let id = self.eqtb.toks_par(code);
+                if id != 0 {
+                    self.token_show(id);
+                }
             }
-            let base = if n < LC_CODE_BASE {
-                CAT_CODE_BASE
-            } else if n < UC_CODE_BASE {
-                LC_CODE_BASE
-            } else if n < SF_CODE_BASE {
-                UC_CODE_BASE
-            } else {
-                SF_CODE_BASE
-            };
-            self.print_int((n - base) as i32);
-            self.print_char(b'=' as i32);
-            self.print_int(self.eqtb.equiv(n));
-        } else {
-            self.print_esc("mathcode");
-            self.print_int((n - MATH_CODE_BASE) as i32);
-            self.print_char(b'=' as i32);
-            self.print_int(self.eqtb.equiv(n));
+            Location::CurFont => {
+                self.print_str("current font=");
+                self.print_esc("nullfont");
+            }
+            Location::MathFont { sub, family } => {
+                self.print_cmd_chr(DEF_FAMILY, sub.base());
+                self.print_int(family as i32);
+                self.print_char(b'=' as i32);
+                self.print_esc("nullfont");
+            }
+            Location::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.int_regs.get(index));
+            }
+            Location::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_regs.get(index));
+                self.print_str("pt");
+            }
+            Location::GlueReg(index) => {
+                self.print_esc("skip");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0pt");
+            }
+            Location::MuGlueReg(index) => {
+                self.print_esc("muskip");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0mu");
+            }
+            Location::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                let id = self.eqtb.toks_regs.get(index);
+                if id != 0 {
+                    self.token_show(id);
+                }
+            }
+            Location::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                if self.eqtb.box_regs.get(index) == NodeId(0) {
+                    self.print_str("void");
+                }
+            }
+            Location::Code(kind, index) => {
+                self.print_cmd_chr(DEF_CODE, kind.base());
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.code(kind, index));
+            }
         }
     }
 
@@ -829,7 +843,7 @@ impl Vm {
             MATH_CHOICE => self.print_esc("mathchoice"),
             NON_SCRIPT => self.print_esc("nonscript"),
             VCENTER => self.print_esc("vcenter"),
-            CASE_SHIFT => self.print_esc(if chr_code == LC_CODE_BASE as i32 {
+            CASE_SHIFT => self.print_esc(if chr_code == CodeKind::Lc.base() {
                 "lowercase"
             } else {
                 "uppercase"
@@ -860,11 +874,8 @@ impl Vm {
             }),
             TOKS_REGISTER => self.print_esc("toks"),
             ASSIGN_TOKS => {
-                if chr >= TOKS_BASE {
-                    self.print_esc("toks");
-                    self.print_int((chr - TOKS_BASE) as i32);
-                } else {
-                    let name = match chr_code as usize {
+                if chr < TOKS_PARS {
+                    let name = match chr_code as u16 {
                         OUTPUT_ROUTINE_LOC => "output",
                         EVERY_PAR_LOC => "everypar",
                         EVERY_MATH_LOC => "everymath",
@@ -876,33 +887,36 @@ impl Vm {
                         _ => "errhelp",
                     };
                     self.print_esc(name);
+                } else {
+                    self.print_esc("toks");
+                    self.print_int(chr as i32);
                 }
             }
             ASSIGN_INT => {
-                if chr < COUNT_BASE {
-                    self.print_param(chr - INT_BASE);
+                if chr < INT_PARS {
+                    self.print_param(chr);
                 } else {
                     self.print_esc("count");
-                    self.print_int((chr - COUNT_BASE) as i32);
+                    self.print_int(chr as i32);
                 }
             }
             ASSIGN_DIMEN => {
-                if chr < SCALED_BASE {
-                    self.print_length_param(chr - DIMEN_BASE);
+                if chr < DIMEN_PARS {
+                    self.print_length_param(chr);
                 } else {
                     self.print_esc("dimen");
-                    self.print_int((chr - SCALED_BASE) as i32);
+                    self.print_int(chr as i32);
                 }
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
-                if chr < SKIP_BASE {
-                    self.print_skip_param(chr - GLUE_BASE);
-                } else if chr < MU_SKIP_BASE {
+                if chr < GLUE_PARS {
+                    self.print_skip_param(chr);
+                } else if chr_code as u16 == chr as u16 && chr < 256 {
                     self.print_esc("skip");
-                    self.print_int((chr - SKIP_BASE) as i32);
+                    self.print_int(chr as i32);
                 } else {
                     self.print_esc("muskip");
-                    self.print_int((chr - MU_SKIP_BASE) as i32);
+                    self.print_int(chr as i32);
                 }
             }
             ASSIGN_FONT_DIMEN => self.print_esc("fontdimen"),
@@ -933,16 +947,16 @@ impl Vm {
             }),
             SET_SHAPE => self.print_esc("parshape"),
             DEF_CODE => self.print_esc(match chr_code as usize {
-                x if x == CAT_CODE_BASE => "catcode",
-                x if x == MATH_CODE_BASE => "mathcode",
-                x if x == LC_CODE_BASE => "lccode",
-                x if x == UC_CODE_BASE => "uccode",
-                x if x == SF_CODE_BASE => "sfcode",
+                x if x == CodeKind::Cat.base() as usize => "catcode",
+                x if x == CodeKind::Math.base() as usize => "mathcode",
+                x if x == CodeKind::Lc.base() as usize => "lccode",
+                x if x == CodeKind::Uc.base() as usize => "uccode",
+                x if x == CodeKind::Sf.base() as usize => "sfcode",
                 _ => "delcode",
             }),
             DEF_FAMILY => self.print_esc(match chr {
-                x if x < MATH_FONT_BASE + 16 => "textfont",
-                x if x < MATH_FONT_BASE + 32 => "scriptfont",
+                x if x < FontSub::Script.base() as usize => "textfont",
+                x if x < FontSub::ScriptScript.base() as usize => "scriptfont",
                 _ => "scriptscriptfont",
             }),
             SET_FONT => self.print_esc("font"),

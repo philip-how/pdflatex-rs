@@ -28,6 +28,7 @@
 05-grouping-global
 05-grouping-globaldefs
 05-grouping-tracingrestores
+06-registers-sparse
 06-registers-true-units
 07-edef-basic
 07-edef-expand

@@ -16,7 +16,6 @@ pub mod print;
 pub mod scan;
 pub mod token;
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 
@@ -92,10 +91,6 @@ impl FileName {
 
 pub struct Vm {
     pub eqtb: Eqtb,
-    /// Multiletter control-sequence names, indexed by eqtb location.  Names
-    /// are byte strings: TeX input is bytes, not UTF-8 (§31, §256).
-    pub hash: HashMap<Vec<u8>, CsId>,
-    pub texts: Vec<Option<Vec<u8>>>,
     pub token_lists: Vec<Vec<Token>>,
     pub param_stack: Vec<TokenListId>,
 
@@ -176,8 +171,6 @@ impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
         let mut vm = Vm {
             eqtb: Eqtb::new(),
-            hash: HashMap::new(),
-            texts: vec![None; UNDEFINED_CONTROL_SEQUENCE],
             token_lists: Vec::new(),
             param_stack: Vec::new(),
             input_stack: vec![InputState {
@@ -309,37 +302,24 @@ impl Vm {
     }
 
     // ---------------------------------------------------------------
-    // Hash table (§256-260).
+    // Control-sequence table (§256-260).
     // ---------------------------------------------------------------
 
     pub fn id_lookup(&mut self, name: &[u8]) -> CsId {
-        if name.len() == 1 {
-            return CsId((SINGLE_BASE + name[0] as usize) as u32);
-        }
-        if name.is_empty() {
-            return CsId(NULL_CS as u32);
-        }
-        if let Some(&cs) = self.hash.get(name) {
-            return cs;
-        }
-        if self.hash.len() >= HASH_SIZE {
-            self.overflow("hash size", HASH_SIZE as i32);
-            return CsId(UNDEFINED_CONTROL_SEQUENCE as u32);
-        }
-        let cs = CsId((HASH_BASE + self.hash.len()) as u32);
-        self.hash.insert(name.to_vec(), cs);
-        if (cs.0 as usize) < self.texts.len() {
-            self.texts[cs.0 as usize] = Some(name.to_vec());
-        }
-        cs
+        self.eqtb.id_lookup(name)
     }
 
-    pub fn primitive(&mut self, name: &str, ty: u16, equiv: i32) {
+    pub fn primitive(&mut self, name: &str, ty: u16, value: i32) {
         let cs = self.id_lookup(name.as_bytes());
-        self.eqtb.entries[cs.0 as usize] = EqEntry {
-            level: 1,
-            ty,
-            equiv,
+        let payload = Payload::for_command(ty, value);
+        let p = cs.0 as usize;
+        if p >= self.eqtb.meanings.len() {
+            self.eqtb.meanings.resize(p + 1, Meaning::undefined());
+        }
+        self.eqtb.meanings[p] = Meaning {
+            cmd: ty,
+            payload,
+            level: Level::ONE,
         };
     }
 
@@ -355,10 +335,8 @@ impl Vm {
             vec![(p - SINGLE_BASE) as u8]
         } else if p == NULL_CS {
             b"csnameendcsname".to_vec()
-        } else if p < UNDEFINED_CONTROL_SEQUENCE {
-            self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default()
         } else {
-            Vec::new()
+            self.eqtb.name(cs).map(|n| n.to_vec()).unwrap_or_default()
         }
     }
 
@@ -368,18 +346,18 @@ impl Vm {
 
     pub fn new_save_level(&mut self, group: u8) {
         let line = self.current_line();
-        self.eqtb.begin_group(group, line);
+        let old_level = self.eqtb.cur_level;
+        // e-TeX traces the entering level *before* incrementing (§274).
         if self.tracing_groups() > 0 {
-            // e-TeX group tracing; print_group only needs the new level.
             self.begin_diagnostic();
             self.print_char(b'{' as i32);
             self.print_str("entering ");
-            let group = self.eqtb.cur_group;
-            let level = self.eqtb.cur_level;
-            let line = self.save_line(self.eqtb.cur_boundary);
-            self.print_group(group, level, line, true);
+            self.print_group(group, old_level.get(), line, true);
             self.print_char(b'}' as i32);
             self.end_diagnostic(false);
+        }
+        if !self.eqtb.begin_group(group, line) {
+            self.overflow("grouping levels", Level::MAX as i32);
         }
     }
 
@@ -391,51 +369,104 @@ impl Vm {
     }
 
     pub fn save_for_after(&mut self, tok: Token) {
-        if self.eqtb.cur_level > 1 {
+        if self.eqtb.cur_level > Level::ONE {
             self.eqtb.save_stack.push(SaveEntry::InsertToken(tok));
         }
     }
 
-    fn eq_save(&mut self, index: usize, level: u8) {
-        let old = if level == 0 {
-            None
-        } else {
-            Some(self.eqtb.entries[index])
-        };
-        self.eqtb.save_stack.push(SaveEntry::RestoreEq {
-            index,
-            level,
-            old,
-        });
-    }
-
-    fn eq_word_save(&mut self, index: usize, level: u8) {
-        let old = self.eqtb.words[index];
-        self.eqtb.save_stack.push(SaveEntry::RestoreWord {
-            index,
-            level,
-            old,
-        });
-    }
-
-    pub fn eq_define(&mut self, p: usize, ty: u16, equiv: i32) {
+    pub fn assign_meaning(&mut self, cs: CsId, meaning: Meaning, global: bool) {
+        let old = self.eqtb.meaning(cs).clone();
         if self.tracing_assigns() > 0 {
-            if self.eqtb.entries[p].ty == ty && self.eqtb.entries[p].equiv == equiv {
-                self.trace_assign(p, "reassigning", true);
+            if old.cmd == meaning.cmd && old.payload == meaning.payload {
+                self.trace_assign(Location::Meaning(cs), "reassigning");
                 return;
             }
-            self.trace_assign(p, "changing", true);
+            self.trace_assign(Location::Meaning(cs), "changing");
         }
-        if self.eqtb.entries[p].level as u16 == self.eqtb.cur_level {
-            // eq_destroy: no reference counting in this skeleton.
-        } else if self.eqtb.cur_level > 1 {
-            self.eq_save(p, self.eqtb.entries[p].level);
-        }
-        self.eqtb.entries[p].level = self.eqtb.cur_level as u8;
-        self.eqtb.entries[p].ty = ty;
-        self.eqtb.entries[p].equiv = equiv;
+        let global_now = global || self.eqtb.cur_level == Level::ONE;
+        self.eqtb.assign_meaning(cs, meaning, global_now);
         if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "into", true);
+            self.trace_assign(Location::Meaning(cs), "into");
+        }
+    }
+
+    pub fn eq_define(&mut self, cs: CsId, meaning: Meaning) {
+        self.assign_meaning(cs, meaning, false);
+    }
+
+    pub fn geq_define(&mut self, cs: CsId, meaning: Meaning) {
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::Meaning(cs), "globally changing");
+        }
+        self.eqtb.assign_meaning(cs, meaning, true);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::Meaning(cs), "into");
+        }
+    }
+
+    pub fn assign_int_par(&mut self, code: usize, v: i32, global: bool) {
+        if self.tracing_assigns() > 0 {
+            if self.eqtb.int_par(code) == v {
+                self.trace_assign(Location::IntParam(code as u16), "reassigning");
+                return;
+            }
+            self.trace_assign(Location::IntParam(code as u16), "changing");
+        }
+        self.eqtb.assign_int_par(code, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::IntParam(code as u16), "into");
+        }
+    }
+
+    pub fn assign_dimen_par(&mut self, code: usize, v: i32, global: bool) {
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::DimenParam(code as u16), "changing");
+        }
+        self.eqtb.assign_dimen_par(code, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::DimenParam(code as u16), "into");
+        }
+    }
+
+    pub fn assign_code(&mut self, kind: CodeKind, index: u8, v: i32, global: bool) {
+        if self.tracing_assigns() > 0 {
+            if self.eqtb.code(kind, index) == v {
+                self.trace_assign(Location::Code(kind, index), "reassigning");
+                return;
+            }
+            self.trace_assign(Location::Code(kind, index), "changing");
+        }
+        self.eqtb.assign_code(kind, index, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::Code(kind, index), "into");
+        }
+    }
+
+    pub fn assign_int_reg(&mut self, index: u16, v: i32, global: bool) {
+        if self.tracing_assigns() > 0 {
+            if self.eqtb.int_regs.get(index) == v {
+                self.trace_assign(Location::IntReg(index), "reassigning");
+                return;
+            }
+            self.trace_assign(Location::IntReg(index), "changing");
+        }
+        self.eqtb.assign_int_reg(index, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::IntReg(index), "into");
+        }
+    }
+
+    pub fn assign_dimen_reg(&mut self, index: u16, v: i32, global: bool) {
+        if self.tracing_assigns() > 0 {
+            if self.eqtb.dimen_regs.get(index) == v {
+                self.trace_assign(Location::DimenReg(index), "reassigning");
+                return;
+            }
+            self.trace_assign(Location::DimenReg(index), "changing");
+        }
+        self.eqtb.assign_dimen_reg(index, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(Location::DimenReg(index), "into");
         }
     }
 
@@ -447,65 +478,22 @@ impl Vm {
         self.eqtb.int_par(TRACING_GROUPS_CODE)
     }
 
-    fn trace_assign(&mut self, p: usize, what: &str, _eq: bool) {
+    fn trace_assign(&mut self, loc: Location, what: &str) {
         self.begin_diagnostic();
         self.print_char(b'{' as i32);
         self.print_str(what);
         self.print_char(b' ' as i32);
-        self.show_eqtb(p);
+        self.show_location(&loc);
         self.print_char(b'}' as i32);
         self.end_diagnostic(false);
     }
 
-    pub fn geq_define(&mut self, p: usize, ty: u16, equiv: i32) {
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "globally changing", true);
-        }
-        self.eqtb.entries[p] = EqEntry {
-            level: 1,
-            ty,
-            equiv,
-        };
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "into", true);
-        }
-    }
-
-    pub fn eq_word_define(&mut self, p: usize, w: i32) {
-        if self.tracing_assigns() > 0 {
-            if self.eqtb.words[p] == w {
-                self.trace_assign(p, "reassigning", false);
-                return;
-            }
-            self.trace_assign(p, "changing", false);
-        }
-        if self.eqtb.xlevels[p] as u16 != self.eqtb.cur_level {
-            self.eq_word_save(p, self.eqtb.xlevels[p]);
-            self.eqtb.xlevels[p] = self.eqtb.cur_level as u8;
-        }
-        self.eqtb.words[p] = w;
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "into", false);
-        }
-    }
-
-    pub fn geq_word_define(&mut self, p: usize, w: i32) {
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "globally changing", false);
-        }
-        self.eqtb.words[p] = w;
-        self.eqtb.xlevels[p] = 1;
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(p, "into", false);
-        }
-    }
-
     /// §283: pop the top group off the save stack.
     pub fn unsave(&mut self) {
-        if self.eqtb.cur_level <= 1 {
+        if self.eqtb.cur_level <= Level::ONE {
             return;
         }
-        self.eqtb.cur_level -= 1;
+        self.eqtb.cur_level = self.eqtb.cur_level.previous().unwrap_or(Level::ONE);
         loop {
             let entry = self.eqtb.save_stack.pop();
             let Some(entry) = entry else { break };
@@ -520,7 +508,12 @@ impl Vm {
                         self.begin_diagnostic();
                         self.print_char(b'{' as i32);
                         self.print_str("leaving ");
-                        self.print_group(self.eqtb.cur_group, level, self.save_line(boundary), true);
+                        self.print_group(
+                            self.eqtb.cur_group,
+                            level.get(),
+                            self.save_line(boundary),
+                            true,
+                        );
                         self.print_char(b'}' as i32);
                         self.end_diagnostic(false);
                     }
@@ -532,44 +525,24 @@ impl Vm {
                     self.cur_tok = tok;
                     self.back_input();
                 }
-                SaveEntry::RestoreEq { index, level, old } => {
-                    let p = index;
-                    if p < INT_BASE {
-                        if self.eqtb.entries[p].level == 1 {
-                            if self.tracing_restores() > 0 {
-                                self.restore_trace(p, "retaining");
-                            }
-                        } else {
-                            self.eqtb.entries[p] = old.unwrap_or(UNDEFINED_ENTRY);
-                            if self.tracing_restores() > 0 {
-                                self.restore_trace(p, "restoring");
-                            }
-                            let _ = level;
-                        }
-                    }
-                }
-                SaveEntry::RestoreWord { index, level, old } => {
-                    let p = index;
-                    if self.eqtb.xlevels[p] != 1 {
-                        self.eqtb.words[p] = old;
-                        self.eqtb.xlevels[p] = level;
-                        if self.tracing_restores() > 0 {
-                            self.restore_trace(p, "restoring");
-                        }
-                    } else if self.tracing_restores() > 0 {
-                        self.restore_trace(p, "retaining");
+                SaveEntry::Restore { loc, old, level } => {
+                    let restoring = !self.eqtb.location_level(&loc).is_global();
+                    self.eqtb.restore_location(loc, old, level);
+                    if self.tracing_restores() > 0 {
+                        let what = if restoring { "restoring" } else { "retaining" };
+                        self.restore_trace(&loc, what);
                     }
                 }
             }
         }
     }
 
-    fn restore_trace(&mut self, p: usize, what: &str) {
+    fn restore_trace(&mut self, loc: &Location, what: &str) {
         self.begin_diagnostic();
         self.print_char(b'{' as i32);
         self.print_str(what);
         self.print_char(b' ' as i32);
-        self.show_eqtb(p);
+        self.show_location(loc);
         self.print_char(b'}' as i32);
         self.end_diagnostic(false);
     }

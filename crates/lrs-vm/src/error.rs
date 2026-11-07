@@ -81,7 +81,7 @@ impl Vm {
     }
 
     fn give_err_help(&mut self) {
-        let id = self.eqtb.equiv(ERR_HELP_LOC);
+        let id = self.eqtb.toks_par(ERR_HELP_LOC);
         if id != 0 {
             let list = self.token_lists[id as usize].clone();
             self.show_token_list(&list, 0, None, 10_000_000);
@@ -420,7 +420,7 @@ impl Vm {
         self.print_nl("");
         self.print_ln();
         let mut group = self.eqtb.cur_group;
-        let mut level = self.eqtb.cur_level.saturating_sub(1);
+        let mut level = self.eqtb.cur_level.get().saturating_sub(1);
         let mut boundary = self.eqtb.cur_boundary;
         loop {
             let line = match self.eqtb.save_stack.get(boundary) {

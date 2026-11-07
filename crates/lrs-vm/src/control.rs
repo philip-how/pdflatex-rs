@@ -251,20 +251,17 @@ impl Vm {
                 }
                 let expand = self.cur_chr >= 2;
                 self.get_r_token();
-                let p = self.cur_cs.0 as usize;
+                let cs = self.cur_cs;
                 let list = self.scan_toks(true, expand);
                 let id = self.new_token_list(list);
                 let ty = CALL + (a % 4) as u16;
-                if global {
-                    self.geq_define(p, ty, id as i32);
-                } else {
-                    self.eq_define(p, ty, id as i32);
-                }
+                let meaning = Meaning::new(ty, Payload::Macro(id));
+                self.assign_meaning(cs, meaning, global);
             }
             LET => {
                 let n = self.cur_chr;
                 self.get_r_token();
-                let p = self.cur_cs.0 as usize;
+                let cs = self.cur_cs;
                 if n == 0 {
                     loop {
                         self.get_token();
@@ -287,70 +284,62 @@ impl Vm {
                     self.back_input();
                 }
                 let ty = self.cur_cmd;
-                let eq = self.cur_chr;
-                if global {
-                    self.geq_define(p, ty, eq);
-                } else {
-                    self.eq_define(p, ty, eq);
-                }
+                let payload = Payload::for_command(ty, self.cur_chr);
+                self.assign_meaning(cs, Meaning::new(ty, payload), global);
             }
             SHORTHAND_DEF => {
                 let n = self.cur_chr;
                 self.get_r_token();
-                let p = self.cur_cs.0 as usize;
-                if global {
-                    self.geq_define(p, RELAX, 256);
-                } else {
-                    self.eq_define(p, RELAX, 256);
-                }
+                let cs = self.cur_cs;
+                let relax = Meaning::new(RELAX, Payload::Int(256));
+                self.assign_meaning(cs, relax, global);
                 self.scan_optional_equals();
                 match n {
                     0 => {
                         self.scan_char_num();
                         let v = self.cur_val;
-                        self.define(p, CHAR_GIVEN, v, global);
+                        self.assign_meaning(cs, Meaning::new(CHAR_GIVEN, Payload::Char(v)), global);
                     }
                     1 => {
                         self.scan_fifteen_bit_int();
                         let v = self.cur_val;
-                        self.define(p, MATH_GIVEN, v, global);
+                        self.assign_meaning(cs, Meaning::new(MATH_GIVEN, Payload::Char(v)), global);
                     }
                     _ => {
-                        self.scan_eight_bit_int();
-                        let v = self.cur_val as usize;
-                        let (ty, eq) = match n {
-                            2 => (ASSIGN_INT, COUNT_BASE + v),
-                            3 => (ASSIGN_DIMEN, SCALED_BASE + v),
-                            4 => (ASSIGN_GLUE, SKIP_BASE + v),
-                            5 => (ASSIGN_MU_GLUE, MU_SKIP_BASE + v),
-                            _ => (ASSIGN_TOKS, TOKS_BASE + v),
+                        self.scan_register_num();
+                        let v = self.cur_val as u16;
+                        let (ty, payload) = match n {
+                            2 => (ASSIGN_INT, Payload::IntReg(v)),
+                            3 => (ASSIGN_DIMEN, Payload::DimenReg(v)),
+                            4 => (ASSIGN_GLUE, Payload::GlueReg(v)),
+                            5 => (ASSIGN_MU_GLUE, Payload::MuGlueReg(v)),
+                            _ => (ASSIGN_TOKS, Payload::ToksReg(v)),
                         };
-                        self.define(p, ty, eq as i32, global);
+                        self.assign_meaning(cs, Meaning::new(ty, payload), global);
                     }
                 }
             }
             DEF_CODE => {
-                let p0 = self.cur_chr;
-                let n = if p0 == CAT_CODE_BASE as i32 {
-                    MAX_CHAR_CODE as i32
-                } else if p0 == MATH_CODE_BASE as i32 {
-                    0x8000
-                } else if p0 == SF_CODE_BASE as i32 {
-                    0x7FFF
-                } else if p0 == DEL_CODE_BASE as i32 {
-                    0x7FFF_FFFF
-                } else {
-                    255
+                let kind = match self.eqtb.payload(self.cur_cs) {
+                    Payload::Code(k) => *k,
+                    _ => CodeKind::Cat,
+                };
+                let n = match kind {
+                    CodeKind::Cat => MAX_CHAR_CODE as i32,
+                    CodeKind::Math => 0x8000,
+                    CodeKind::Sf => 0x7FFF,
+                    CodeKind::Del => 0x7FFF_FFFF,
+                    _ => 255,
                 };
                 self.scan_char_num();
-                let p = p0 + self.cur_val;
+                let index = self.cur_val as u8;
                 self.scan_optional_equals();
                 self.scan_int();
                 let mut v = self.cur_val;
-                if ((v < 0) && (p < DEL_CODE_BASE as i32)) || v > n {
+                if ((v < 0) && kind != CodeKind::Del) || v > n {
                     self.print_err("Invalid code (");
                     self.print_int(v);
-                    if p < DEL_CODE_BASE as i32 {
+                    if kind != CodeKind::Del {
                         self.print_str("), should be in the range 0..");
                     } else {
                         self.print_str("), should be at most ");
@@ -360,67 +349,53 @@ impl Vm {
                     self.error();
                     v = 0;
                 }
-                let p = p as usize;
-                if p < MATH_CODE_BASE {
-                    self.define(p, DATA, v, global);
-                } else if p < DEL_CODE_BASE {
-                    self.define(p, DATA, v, global);
-                } else if global {
-                    self.geq_word_define(p, v);
-                } else {
-                    self.eq_word_define(p, v);
-                }
+                self.assign_code(kind, index, v, global);
             }
             ASSIGN_INT => {
-                let p = self.cur_chr as usize;
+                let payload = self.eqtb.payload(self.cur_cs).clone();
                 self.scan_optional_equals();
                 self.scan_int();
                 let v = self.cur_val;
-                if global {
-                    self.geq_word_define(p, v);
-                } else {
-                    self.eq_word_define(p, v);
+                match payload {
+                    Payload::IntReg(index) => self.assign_int_reg(index, v, global),
+                    Payload::IntParam(code) => self.assign_int_par(code as usize, v, global),
+                    _ => self.unimplemented("integer assignment"),
                 }
             }
             ASSIGN_DIMEN => {
-                let p = self.cur_chr as usize;
+                let payload = self.eqtb.payload(self.cur_cs).clone();
                 self.scan_optional_equals();
                 self.scan_normal_dimen();
                 let v = self.cur_val;
-                if global {
-                    self.geq_word_define(p, v);
-                } else {
-                    self.eq_word_define(p, v);
+                match payload {
+                    Payload::DimenReg(index) => self.assign_dimen_reg(index, v, global),
+                    Payload::DimenParam(code) => {
+                        self.assign_dimen_par(code as usize, v, global)
+                    }
+                    _ => self.unimplemented("dimension assignment"),
                 }
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
                 self.unimplemented("glue assignment");
             }
             REGISTER => {
-                let ty = self.cur_chr;
-                self.scan_eight_bit_int();
-                let n = self.cur_val as usize;
+                let kind = match self.eqtb.payload(self.cur_cs) {
+                    Payload::Register(k) => *k,
+                    _ => RegKind::Int,
+                };
+                self.scan_register_num();
+                let n = self.cur_val as u16;
                 self.scan_optional_equals();
-                match ty as u8 {
-                    INT_VAL => {
+                match kind {
+                    RegKind::Int => {
                         self.scan_int();
                         let v = self.cur_val;
-                        let p = COUNT_BASE + n;
-                        if global {
-                            self.geq_word_define(p, v);
-                        } else {
-                            self.eq_word_define(p, v);
-                        }
+                        self.assign_int_reg(n, v, global);
                     }
-                    DIMEN_VAL => {
+                    RegKind::Dimen => {
                         self.scan_normal_dimen();
                         let v = self.cur_val;
-                        let p = SCALED_BASE + n;
-                        if global {
-                            self.geq_word_define(p, v);
-                        } else {
-                            self.eq_word_define(p, v);
-                        }
+                        self.assign_dimen_reg(n, v, global);
                     }
                     _ => self.unimplemented("glue register assignment"),
                 }
@@ -430,11 +405,19 @@ impl Vm {
             }
             TOKS_REGISTER | ASSIGN_TOKS => {
                 let q_cs = self.cur_cs;
-                let p = if self.cur_cmd == TOKS_REGISTER {
-                    self.scan_eight_bit_int();
-                    TOKS_BASE + self.cur_val as usize
+                enum ToksTarget {
+                    Param(u16),
+                    Reg(u16),
+                }
+                let target = if self.cur_cmd == TOKS_REGISTER {
+                    self.scan_register_num();
+                    ToksTarget::Reg(self.cur_val as u16)
                 } else {
-                    self.cur_chr as usize
+                    match self.eqtb.payload(self.cur_cs) {
+                        Payload::ToksParam(code) => ToksTarget::Param(*code),
+                        Payload::ToksReg(index) => ToksTarget::Reg(*index),
+                        _ => ToksTarget::Param(0),
+                    }
                 };
                 self.scan_optional_equals();
                 loop {
@@ -444,19 +427,19 @@ impl Vm {
                     }
                 }
                 let mut done = false;
+                let mut copied: Option<TokenListId> = None;
                 if self.cur_cmd != LEFT_BRACE {
                     if self.cur_cmd == TOKS_REGISTER {
-                        self.scan_eight_bit_int();
-                        self.cur_cmd = ASSIGN_TOKS;
-                        self.cur_chr = (TOKS_BASE + self.cur_val as usize) as i32;
-                    }
-                    if self.cur_cmd == ASSIGN_TOKS {
-                        let id = self.eqtb.equiv(self.cur_chr as usize);
-                        if id == 0 {
-                            self.define(p, UNDEFINED_CS, 0, global);
-                        } else {
-                            self.define(p, CALL, id, global);
-                        }
+                        self.scan_register_num();
+                        let src = self.cur_val as u16;
+                        copied = Some(self.eqtb.toks_regs.get(src));
+                        done = true;
+                    } else if self.cur_cmd == ASSIGN_TOKS {
+                        copied = match self.eqtb.payload(self.cur_cs) {
+                            Payload::ToksParam(code) => Some(self.eqtb.toks_par(*code)),
+                            Payload::ToksReg(index) => Some(self.eqtb.toks_regs.get(*index)),
+                            _ => Some(0),
+                        };
                         done = true;
                     }
                 }
@@ -464,12 +447,16 @@ impl Vm {
                     self.back_input();
                     self.cur_cs = q_cs;
                     let list = self.scan_toks(false, false);
-                    if list.is_empty() {
-                        self.define(p, UNDEFINED_CS, 0, global);
+                    copied = Some(if list.is_empty() {
+                        0
                     } else {
-                        let id = self.new_token_list(list);
-                        self.define(p, CALL, id as i32, global);
-                    }
+                        self.new_token_list(list)
+                    });
+                }
+                let id = copied.unwrap_or(0);
+                match target {
+                    ToksTarget::Param(code) => self.eqtb.assign_toks_par(code, id, global),
+                    ToksTarget::Reg(index) => self.eqtb.assign_toks_reg(index, id, global),
                 }
             }
             SET_INTERACTION => {
@@ -491,14 +478,6 @@ impl Vm {
             _ => {
                 self.unimplemented("this prefixed command");
             }
-        }
-    }
-
-    fn define(&mut self, p: usize, ty: u16, eq: i32, global: bool) {
-        if global {
-            self.geq_define(p, ty, eq);
-        } else {
-            self.eq_define(p, ty, eq);
         }
     }
 
@@ -535,12 +514,15 @@ impl Vm {
 
     // §1296: \uppercase / \lowercase.
     fn shift_case(&mut self) {
-        let b = self.cur_chr as usize;
+        let kind = match self.eqtb.payload(self.cur_cs) {
+            Payload::Code(CodeKind::Lc) => CodeKind::Lc,
+            _ => CodeKind::Uc,
+        };
         let list = self.scan_toks(false, false);
         let mut out = Vec::with_capacity(list.len());
         for t in list {
             if let Some((cat, c)) = t.as_char() {
-                let eq = self.eqtb.entries[b + c as usize].equiv;
+                let eq = self.eqtb.code(kind, c);
                 if eq != 0 {
                     out.push(Token::char(cat, eq as u8));
                 } else {
@@ -655,8 +637,8 @@ impl Vm {
                 self.print_nl("> \\box");
                 self.print_int(self.cur_val);
                 self.print_char(b'=' as i32);
-                let p = self.eqtb.equiv(BOX_BASE + self.cur_val as usize);
-                if p == 0 {
+                let p = self.eqtb.box_regs.get(self.cur_val as u16);
+                if p == NodeId(0) {
                     self.print_str("void");
                 }
                 long_form = true;
@@ -722,11 +704,11 @@ impl Vm {
             self.print_str(" )");
             self.open_parens -= 1;
         }
-        if self.eqtb.cur_level > 1 {
+        if self.eqtb.cur_level > Level::ONE {
             self.print_nl("(");
             self.print_esc("end occurred ");
             self.print_str("inside a group at level ");
-            self.print_int((self.eqtb.cur_level - 1) as i32);
+            self.print_int(self.eqtb.cur_level.get() as i32 - 1);
             self.print_char(b')' as i32);
             if self.etex {
                 self.show_save_groups();
@@ -756,7 +738,7 @@ impl Vm {
         self.frozen(FROZEN_RELAX, "relax", RELAX, 256);
         self.frozen(END_WRITE, "endwrite", OUTER_CALL, 0);
         self.frozen(FROZEN_DONT_EXPAND, "notexpanded:", DONT_EXPAND, 0);
-        self.frozen(FROZEN_NULL_FONT, "nullfont", SET_FONT, FONT_BASE as i32);
+        self.frozen(FROZEN_NULL_FONT, "nullfont", SET_FONT, FontId::NULL.0 as i32);
 
         // §232: simple primitives.
         self.primitive(" ", EX_SPACE, 0);
@@ -896,15 +878,15 @@ impl Vm {
         self.primitive("skipdef", SHORTHAND_DEF, 4);
         self.primitive("muskipdef", SHORTHAND_DEF, 5);
         self.primitive("toksdef", SHORTHAND_DEF, 6);
-        self.primitive("catcode", DEF_CODE, CAT_CODE_BASE as i32);
-        self.primitive("mathcode", DEF_CODE, MATH_CODE_BASE as i32);
-        self.primitive("lccode", DEF_CODE, LC_CODE_BASE as i32);
-        self.primitive("uccode", DEF_CODE, UC_CODE_BASE as i32);
-        self.primitive("sfcode", DEF_CODE, SF_CODE_BASE as i32);
-        self.primitive("delcode", DEF_CODE, DEL_CODE_BASE as i32);
-        self.primitive("textfont", DEF_FAMILY, MATH_FONT_BASE as i32);
-        self.primitive("scriptfont", DEF_FAMILY, (MATH_FONT_BASE + 16) as i32);
-        self.primitive("scriptscriptfont", DEF_FAMILY, (MATH_FONT_BASE + 32) as i32);
+        self.primitive("catcode", DEF_CODE, CodeKind::Cat.base());
+        self.primitive("mathcode", DEF_CODE, CodeKind::Math.base());
+        self.primitive("lccode", DEF_CODE, CodeKind::Lc.base());
+        self.primitive("uccode", DEF_CODE, CodeKind::Uc.base());
+        self.primitive("sfcode", DEF_CODE, CodeKind::Sf.base());
+        self.primitive("delcode", DEF_CODE, CodeKind::Del.base());
+        self.primitive("textfont", DEF_FAMILY, FontSub::Text.base());
+        self.primitive("scriptfont", DEF_FAMILY, FontSub::Script.base());
+        self.primitive("scriptscriptfont", DEF_FAMILY, FontSub::ScriptScript.base());
         self.primitive("count", REGISTER, INT_VAL as i32);
         self.primitive("dimen", REGISTER, DIMEN_VAL as i32);
         self.primitive("skip", REGISTER, GLUE_VAL as i32);
@@ -925,8 +907,8 @@ impl Vm {
         self.primitive("meaning", CONVERT, 3);
         self.primitive("fontname", CONVERT, 4);
         self.primitive("jobname", CONVERT, 5);
-        self.primitive("lowercase", CASE_SHIFT, LC_CODE_BASE as i32);
-        self.primitive("uppercase", CASE_SHIFT, UC_CODE_BASE as i32);
+        self.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
+        self.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
         self.primitive("show", XRAY, 0);
         self.primitive("showbox", XRAY, 1);
         self.primitive("showthe", XRAY, 2);
@@ -997,7 +979,7 @@ impl Vm {
             "tracingassigns",
         ];
         for (i, name) in int_names.iter().enumerate() {
-            self.primitive(name, ASSIGN_INT, (INT_BASE + i) as i32);
+            self.primitive(name, ASSIGN_INT, i as i32);
         }
         let dimen_names = [
             "parindent",
@@ -1023,7 +1005,7 @@ impl Vm {
             "emergencystretch",
         ];
         for (i, name) in dimen_names.iter().enumerate() {
-            self.primitive(name, ASSIGN_DIMEN, (DIMEN_BASE + i) as i32);
+            self.primitive(name, ASSIGN_DIMEN, i as i32);
         }
         let glue_names = [
             "lineskip",
@@ -1051,7 +1033,7 @@ impl Vm {
             } else {
                 ASSIGN_GLUE
             };
-            self.primitive(name, ty, (GLUE_BASE + i) as i32);
+            self.primitive(name, ty, i as i32);
         }
         // §224: token-list parameters.
         self.primitive("output", ASSIGN_TOKS, OUTPUT_ROUTINE_LOC as i32);
@@ -1067,15 +1049,9 @@ impl Vm {
         self.par_loc = self.id_lookup(b"par");
     }
 
-    fn frozen(&mut self, index: usize, name: &str, ty: u16, eq: i32) {
-        if index < self.texts.len() {
-            self.texts[index] = Some(name.as_bytes().to_vec());
-        }
-        self.eqtb.entries[index] = EqEntry {
-            level: 1,
-            ty,
-            equiv: eq,
-        };
+    fn frozen(&mut self, index: usize, _name: &str, ty: u16, eq: i32) {
+        let payload = Payload::for_command(ty, eq);
+        self.eqtb.set_frozen(index, ty, payload);
     }
 
 }

@@ -827,8 +827,8 @@ impl Vm {
                 self.id_lookup(&name)
             }
         };
-        if self.eqtb.eq_type(cs.0 as usize) == UNDEFINED_CS {
-            self.eq_define(cs.0 as usize, RELAX, 256);
+        if self.eqtb.cmd(cs) == UNDEFINED_CS {
+            self.eq_define(cs, Meaning::new(RELAX, Payload::Int(256)));
         }
         self.cur_cs = cs;
         self.cur_tok = Token::cs(cs);

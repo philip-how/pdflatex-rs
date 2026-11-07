@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-sparse.tex
+(./06-registers-sparse.tex (./prelude.tex)
+> 7.
+l.2 \count30000=7 \showthe\count30000
+                                     
+
+> 1.5pt.
+l.3 \dimen32767=1.5pt \showthe\dimen32767
+                                         
+
+> sparse.
+l.4 \toks250={sparse} \showthe\toks250
+                                      
+
+> 8.
+l.5 \count30000=8 \showthe\count30000
+                                     
+
+ )
+No pages of output.
