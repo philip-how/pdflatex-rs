@@ -7,6 +7,7 @@
 01-lexer-spaces
 01-lexer-tab-catcode
 02-macros-argument-spaces
+02-macros-byte-names
 02-macros-delimited
 02-macros-hash-bodies
 02-macros-let-vs-def
@@ -16,16 +17,16 @@
 02-macros-runaway
 03-expansion-case
 03-expansion-csname
-03-expansion-expandafter-csname
 03-expansion-expandafter
+03-expansion-expandafter-csname
 03-expansion-noexpand
 03-expansion-number
 03-expansion-romannumeral
 03-expansion-string
 05-grouping-afterassignment
 05-grouping-aftergroup
-05-grouping-globaldefs
 05-grouping-global
+05-grouping-globaldefs
 05-grouping-tracingrestores
 06-registers-true-units
 07-edef-basic

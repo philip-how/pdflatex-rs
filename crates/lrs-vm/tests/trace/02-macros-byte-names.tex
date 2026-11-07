@@ -1,0 +1,10 @@
+\input prelude
+\catcode128=11
+\catcode129=11
+\expandafter\def\csname ^^80foo\endcsname{EIGHTY}
+\expandafter\def\csname ^^81foo\endcsname{EIGHTYONE}
+\message{[\csname ^^80foo\endcsname][\csname ^^81foo\endcsname]}
+\expandafter\show\csname ^^80foo\endcsname
+\expandafter\show\csname ^^81foo\endcsname
+\expandafter\message\expandafter{\csname ^^80foo\endcsname\csname ^^81foo\endcsname}
+\end

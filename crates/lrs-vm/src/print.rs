@@ -154,6 +154,13 @@ impl Vm {
         }
     }
 
+    /// Print a TeX byte string through the `^^` convention (§60).
+    pub fn print_bytes(&mut self, s: &[u8]) {
+        for &b in s {
+            self.print_byte(b as i32);
+        }
+    }
+
     pub fn slow_print(&mut self, s: &str) {
         self.print_str(s);
     }
@@ -187,6 +194,14 @@ impl Vm {
         self.slow_print(s);
     }
 
+    pub fn print_esc_bytes(&mut self, s: &[u8]) {
+        let c = self.eqtb.int_par(ESCAPE_CHAR_CODE);
+        if (0..256).contains(&c) {
+            self.print_char(c);
+        }
+        self.print_bytes(s);
+    }
+
     // §262: print_cs.
     pub fn print_cs(&mut self, p: Cs) {
         let p = p as usize;
@@ -212,7 +227,7 @@ impl Vm {
             self.print_esc("IMPOSSIBLE.");
         } else {
             let name = self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default();
-            self.print_esc(&name);
+            self.print_esc_bytes(&name);
             self.print_char(b' ' as i32);
         }
     }
@@ -231,7 +246,7 @@ impl Vm {
             }
         } else {
             let name = self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default();
-            self.print_esc(&name);
+            self.print_esc_bytes(&name);
         }
     }
 

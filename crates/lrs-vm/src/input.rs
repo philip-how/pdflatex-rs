@@ -472,7 +472,7 @@ impl Vm {
                         k -= 1;
                     }
                     if k > loc + 1 {
-                        let name = String::from_utf8_lossy(&self.buffer[loc..k]).to_string();
+                        let name = self.buffer[loc..k].to_vec();
                         let cs = self.id_lookup(&name);
                         self.cur_input_mut().loc = k;
                         self.cur_cs = cs;
@@ -815,9 +815,9 @@ impl Vm {
             0 => NULL_CS as u32,
             1 => (SINGLE_BASE + chars[0].chr() as usize) as u32,
             _ => {
-                let mut name = String::new();
+                let mut name = Vec::with_capacity(chars.len());
                 for t in &chars {
-                    name.push(t.chr() as char);
+                    name.push(t.chr());
                 }
                 self.id_lookup(&name)
             }
@@ -1135,7 +1135,7 @@ impl Vm {
                 break;
             }
         }
-        let mut s = String::new();
+        let mut bytes = Vec::new();
         loop {
             if self.cur_cmd > OTHER_CHAR || self.cur_chr > 255 {
                 self.back_input();
@@ -1145,10 +1145,11 @@ impl Vm {
             if c == b' ' {
                 break;
             }
-            s.push(c as char);
+            bytes.push(c);
             self.get_x_token();
         }
         self.name_in_progress = false;
+        let s = String::from_utf8_lossy(&bytes).into_owned();
         let (area, rest) = match s.rfind(|c| c == '>' || c == ':') {
             Some(i) => (s[..=i].to_string(), s[i + 1..].to_string()),
             None => (String::new(), s),

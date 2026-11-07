@@ -90,9 +90,10 @@ impl FileName {
 
 pub struct Vm {
     pub eqtb: Eqtb,
-    pub hash: HashMap<String, Cs>,
-    /// Names of multiletter control sequences, indexed by eqtb location.
-    pub texts: Vec<Option<String>>,
+    /// Multiletter control-sequence names, indexed by eqtb location.  Names
+    /// are byte strings: TeX input is bytes, not UTF-8 (§31, §256).
+    pub hash: HashMap<Vec<u8>, Cs>,
+    pub texts: Vec<Option<Vec<u8>>>,
     pub token_lists: Vec<Vec<Token>>,
     pub param_stack: Vec<TokenListId>,
 
@@ -309,12 +310,11 @@ impl Vm {
     // Hash table (§256-260).
     // ---------------------------------------------------------------
 
-    pub fn id_lookup(&mut self, name: &str) -> Cs {
-        let bytes = name.as_bytes();
-        if bytes.len() == 1 {
-            return (SINGLE_BASE + bytes[0] as usize) as Cs;
+    pub fn id_lookup(&mut self, name: &[u8]) -> Cs {
+        if name.len() == 1 {
+            return (SINGLE_BASE + name[0] as usize) as Cs;
         }
-        if bytes.is_empty() {
+        if name.is_empty() {
             return NULL_CS as Cs;
         }
         if let Some(&cs) = self.hash.get(name) {
@@ -325,15 +325,15 @@ impl Vm {
             return UNDEFINED_CONTROL_SEQUENCE as Cs;
         }
         let cs = (HASH_BASE + self.hash.len()) as Cs;
-        self.hash.insert(name.to_string(), cs);
+        self.hash.insert(name.to_vec(), cs);
         if (cs as usize) < self.texts.len() {
-            self.texts[cs as usize] = Some(name.to_string());
+            self.texts[cs as usize] = Some(name.to_vec());
         }
         cs
     }
 
     pub fn primitive(&mut self, name: &str, ty: u16, equiv: i32) {
-        let cs = self.id_lookup(name);
+        let cs = self.id_lookup(name.as_bytes());
         self.eqtb.entries[cs as usize] = EqEntry {
             level: 1,
             ty,
@@ -341,23 +341,22 @@ impl Vm {
         };
     }
 
-    pub fn cs_display_name(&self, cs: Cs) -> String {
+    pub fn cs_display_name(&self, cs: Cs) -> Vec<u8> {
         let p = cs as usize;
         if p < SINGLE_BASE {
-            // active character
-            char::from_u32((p - ACTIVE_BASE) as u32)
-                .unwrap_or('?')
-                .to_string()
+            if p < ACTIVE_BASE {
+                Vec::new()
+            } else {
+                vec![(p - ACTIVE_BASE) as u8]
+            }
         } else if p < NULL_CS {
-            char::from_u32((p - SINGLE_BASE) as u32)
-                .unwrap_or('?')
-                .to_string()
+            vec![(p - SINGLE_BASE) as u8]
         } else if p == NULL_CS {
-            "csnameendcsname".to_string()
+            b"csnameendcsname".to_vec()
         } else if p < UNDEFINED_CONTROL_SEQUENCE {
             self.texts.get(p).and_then(|s| s.clone()).unwrap_or_default()
         } else {
-            String::new()
+            Vec::new()
         }
     }
 
