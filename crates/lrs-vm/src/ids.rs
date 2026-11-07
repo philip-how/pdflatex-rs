@@ -25,6 +25,19 @@ impl CsId {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TokenList(pub Rc<[Token]>);
 
+impl std::ops::Index<usize> for TokenList {
+    type Output = Token;
+    fn index(&self, index: usize) -> &Token {
+        &self.0[index]
+    }
+}
+
+impl Default for TokenList {
+    fn default() -> TokenList {
+        TokenList(Rc::from(Vec::new()))
+    }
+}
+
 impl TokenList {
     pub fn new(tokens: Vec<Token>) -> TokenList {
         TokenList(Rc::from(tokens))
@@ -33,6 +46,11 @@ impl TokenList {
     #[inline]
     pub fn as_slice(&self) -> &[Token] {
         &self.0
+    }
+
+    #[inline]
+    pub fn get(&self, index: usize) -> Option<&Token> {
+        self.0.get(index)
     }
 
     #[inline]

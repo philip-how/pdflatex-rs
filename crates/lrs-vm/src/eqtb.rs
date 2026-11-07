@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::cmd;
 use crate::ids::*;
-use crate::token::{Token, TokenListId};
+use crate::token::Token;
 
 // §220: fixed locations.  Active characters and one-character control
 // sequences have fixed ids; multiletter names are allocated dynamically.
@@ -249,7 +249,7 @@ pub enum Payload {
     None,
     Int(i32),
     Char(i32),
-    Macro(TokenListId),
+    Macro(TokenList),
     IntParam(u16),
     DimenParam(u16),
     GlueParam(u16),
@@ -273,7 +273,8 @@ impl Payload {
     pub fn for_command(cmd: u16, value: i32) -> Payload {
         match cmd {
             cmd::CALL | cmd::LONG_CALL | cmd::OUTER_CALL | cmd::LONG_OUTER_CALL => {
-                Payload::Macro(value as TokenListId)
+                let _ = value;
+                Payload::Macro(TokenList::default())
             }
             cmd::ASSIGN_INT => Payload::IntParam(value as u16),
             cmd::ASSIGN_DIMEN => Payload::DimenParam(value as u16),
@@ -315,7 +316,7 @@ impl Payload {
         match self {
             Payload::None => 0,
             Payload::Int(v) | Payload::Char(v) => *v,
-            Payload::Macro(id) => *id as i32,
+            Payload::Macro(_) => 0,
             Payload::IntParam(i)
             | Payload::DimenParam(i)
             | Payload::GlueParam(i)
@@ -335,9 +336,9 @@ impl Payload {
         }
     }
 
-    pub fn macro_list(&self) -> Option<TokenListId> {
+    pub fn macro_list(&self) -> Option<TokenList> {
         match self {
-            Payload::Macro(id) => Some(*id),
+            Payload::Macro(list) => Some(list.clone()),
             _ => None,
         }
     }
@@ -407,7 +408,7 @@ pub enum OldValue {
     Int(i32),
     Meaning(Meaning),
     Glue(GlueSpec),
-    TokenList(TokenListId),
+    TokenList(TokenList),
     Node(NodeId),
     Font(FontId),
 }
@@ -484,18 +485,18 @@ impl CsTable {
 }
 
 /// A register file: dense 0..255, sparse above, with a level per slot.
-pub struct RegFile<T: Copy> {
+pub struct RegFile<T: Clone> {
     default: T,
-    dense: [T; 256],
+    dense: Vec<T>,
     dense_levels: [Level; 256],
     sparse: BTreeMap<u16, (T, Level)>,
 }
 
-impl<T: Copy> RegFile<T> {
+impl<T: Clone> RegFile<T> {
     fn new(default: T) -> RegFile<T> {
         RegFile {
-            default,
-            dense: [default; 256],
+            default: default.clone(),
+            dense: vec![default; 256],
             dense_levels: [Level::ONE; 256],
             sparse: BTreeMap::new(),
         }
@@ -504,9 +505,12 @@ impl<T: Copy> RegFile<T> {
     #[inline]
     pub fn get(&self, index: u16) -> T {
         if index < 256 {
-            self.dense[index as usize]
+            self.dense[index as usize].clone()
         } else {
-            self.sparse.get(&index).map(|(v, _)| *v).unwrap_or(self.default)
+            self.sparse
+                .get(&index)
+                .map(|(v, _)| v.clone())
+                .unwrap_or_else(|| self.default.clone())
         }
     }
 
@@ -543,7 +547,7 @@ pub struct Eqtb {
     dimen_par_levels: [Level; DIMEN_PARS],
     glue_pars: [GlueSpec; GLUE_PARS],
     glue_par_levels: [Level; GLUE_PARS],
-    toks_pars: [TokenListId; TOKS_PARS],
+    toks_pars: Vec<TokenList>,
     toks_par_levels: [Level; TOKS_PARS],
     cur_font: FontId,
     cur_font_level: Level,
@@ -557,7 +561,7 @@ pub struct Eqtb {
     pub dimen_regs: RegFile<i32>,
     pub glue_regs: RegFile<GlueSpec>,
     pub mu_glue_regs: RegFile<GlueSpec>,
-    pub toks_regs: RegFile<TokenListId>,
+    pub toks_regs: RegFile<TokenList>,
     pub box_regs: RegFile<NodeId>,
 }
 
@@ -576,7 +580,7 @@ impl Eqtb {
             dimen_par_levels: [Level::ONE; DIMEN_PARS],
             glue_pars: [GlueSpec::default(); GLUE_PARS],
             glue_par_levels: [Level::ONE; GLUE_PARS],
-            toks_pars: [0; TOKS_PARS],
+            toks_pars: vec![TokenList::default(); TOKS_PARS],
             toks_par_levels: [Level::ONE; TOKS_PARS],
             cur_font: FontId::NULL,
             cur_font_level: Level::ONE,
@@ -588,7 +592,7 @@ impl Eqtb {
             dimen_regs: RegFile::new(0),
             glue_regs: RegFile::new(GlueSpec::default()),
             mu_glue_regs: RegFile::new(GlueSpec::default()),
-            toks_regs: RegFile::new(0),
+            toks_regs: RegFile::new(TokenList::default()),
             box_regs: RegFile::new(NodeId(0)),
         };
         eqtb.init_defaults();
@@ -747,8 +751,8 @@ impl Eqtb {
     pub fn glue_par(&self, code: usize) -> GlueSpec {
         self.glue_pars[code]
     }
-    pub fn toks_par(&self, code: u16) -> TokenListId {
-        self.toks_pars[code as usize]
+    pub fn toks_par(&self, code: u16) -> TokenList {
+        self.toks_pars[code as usize].clone()
     }
     pub fn cur_font(&self) -> FontId {
         self.cur_font
@@ -840,17 +844,10 @@ impl Eqtb {
         self.code_levels[kind as usize][index as usize] = self.cur_level;
     }
 
-    fn save_reg<T: Copy>(
-        &mut self,
-        loc: Location,
-        old: T,
-        level: Level,
-        old_value: OldValue,
-    ) -> bool {
+    fn save_reg(&mut self, loc: Location, level: Level, old_value: OldValue) -> bool {
         if self.cur_level == Level::ONE || level == self.cur_level {
             false
         } else {
-            let _ = old;
             self.save_stack.push(SaveEntry::Restore {
                 loc,
                 old: old_value,
@@ -866,7 +863,7 @@ impl Eqtb {
         } else {
             let level = self.int_regs.level(index);
             let old = self.int_regs.get(index);
-            self.save_reg(Location::IntReg(index), old, level, OldValue::Int(old));
+            self.save_reg(Location::IntReg(index), level, OldValue::Int(old));
             self.int_regs.set(index, v, self.cur_level);
         }
     }
@@ -877,7 +874,7 @@ impl Eqtb {
         } else {
             let level = self.dimen_regs.level(index);
             let old = self.dimen_regs.get(index);
-            self.save_reg(Location::DimenReg(index), old, level, OldValue::Int(old));
+            self.save_reg(Location::DimenReg(index), level, OldValue::Int(old));
             self.dimen_regs.set(index, v, self.cur_level);
         }
     }
@@ -889,12 +886,7 @@ impl Eqtb {
             } else {
                 let level = self.mu_glue_regs.level(index);
                 let old = self.mu_glue_regs.get(index);
-                self.save_reg(
-                    Location::MuGlueReg(index),
-                    old,
-                    level,
-                    OldValue::Glue(old),
-                );
+                self.save_reg(Location::MuGlueReg(index), level, OldValue::Glue(old));
                 self.mu_glue_regs.set(index, v, self.cur_level);
             }
         } else if global {
@@ -902,28 +894,23 @@ impl Eqtb {
         } else {
             let level = self.glue_regs.level(index);
             let old = self.glue_regs.get(index);
-            self.save_reg(Location::GlueReg(index), old, level, OldValue::Glue(old));
+            self.save_reg(Location::GlueReg(index), level, OldValue::Glue(old));
             self.glue_regs.set(index, v, self.cur_level);
         }
     }
 
-    pub fn assign_toks_reg(&mut self, index: u16, list: TokenListId, global: bool) {
+    pub fn assign_toks_reg(&mut self, index: u16, list: TokenList, global: bool) {
         if global {
             self.toks_regs.set(index, list, Level::ONE);
         } else {
             let level = self.toks_regs.level(index);
             let old = self.toks_regs.get(index);
-            self.save_reg(
-                Location::ToksReg(index),
-                old,
-                level,
-                OldValue::TokenList(old),
-            );
+            self.save_reg(Location::ToksReg(index), level, OldValue::TokenList(old));
             self.toks_regs.set(index, list, self.cur_level);
         }
     }
 
-    pub fn assign_toks_par(&mut self, code: u16, list: TokenListId, global: bool) {
+    pub fn assign_toks_par(&mut self, code: u16, list: TokenList, global: bool) {
         let i = code as usize;
         if global || self.cur_level == Level::ONE {
             self.toks_pars[i] = list;
@@ -933,7 +920,7 @@ impl Eqtb {
         if self.toks_par_levels[i] != self.cur_level {
             self.save_stack.push(SaveEntry::Restore {
                 loc: Location::ToksParam(code),
-                old: OldValue::TokenList(self.toks_pars[i]),
+                old: OldValue::TokenList(self.toks_pars[i].clone()),
                 level: self.toks_par_levels[i],
             });
         }

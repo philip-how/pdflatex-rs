@@ -183,8 +183,8 @@ impl Vm {
                 }
             };
             self.print_str(" inserted");
-            let id = self.new_token_list(vec![tok]);
-            self.begin_token_list(id, INSERTED);
+            let list = TokenList::new(vec![tok]);
+            self.begin_token_list(list, INSERTED);
             self.help(&[
                 "I've inserted something that you may have forgotten.",
                 "(See the <inserted text> above.)",
@@ -253,9 +253,9 @@ impl Vm {
                 self.get_r_token();
                 let cs = self.cur_cs;
                 let list = self.scan_toks(true, expand);
-                let id = self.new_token_list(list);
+                let body = TokenList::new(list);
                 let ty = CALL + (a % 4) as u16;
-                let meaning = Meaning::new(ty, Payload::Macro(id));
+                let meaning = Meaning::new(ty, Payload::Macro(body));
                 self.assign_meaning(cs, meaning, global);
             }
             LET => {
@@ -283,9 +283,15 @@ impl Vm {
                     self.cur_tok = q;
                     self.back_input();
                 }
-                let ty = self.cur_cmd;
-                let payload = Payload::for_command(ty, self.cur_chr);
-                self.assign_meaning(cs, Meaning::new(ty, payload), global);
+                let meaning = if self.cur_cs != CsId::NONE {
+                    self.eqtb.meaning(self.cur_cs).clone()
+                } else {
+                    Meaning::new(
+                        self.cur_cmd,
+                        Payload::for_command(self.cur_cmd, self.cur_chr),
+                    )
+                };
+                self.assign_meaning(cs, meaning, global);
             }
             SHORTHAND_DEF => {
                 let n = self.cur_chr;
@@ -427,7 +433,7 @@ impl Vm {
                     }
                 }
                 let mut done = false;
-                let mut copied: Option<TokenListId> = None;
+                let mut copied: Option<TokenList> = None;
                 if self.cur_cmd != LEFT_BRACE {
                     if self.cur_cmd == TOKS_REGISTER {
                         self.scan_register_num();
@@ -438,7 +444,7 @@ impl Vm {
                         copied = match self.eqtb.payload(self.cur_cs) {
                             Payload::ToksParam(code) => Some(self.eqtb.toks_par(*code)),
                             Payload::ToksReg(index) => Some(self.eqtb.toks_regs.get(*index)),
-                            _ => Some(0),
+                            _ => Some(TokenList::default()),
                         };
                         done = true;
                     }
@@ -447,13 +453,9 @@ impl Vm {
                     self.back_input();
                     self.cur_cs = q_cs;
                     let list = self.scan_toks(false, false);
-                    copied = Some(if list.is_empty() {
-                        0
-                    } else {
-                        self.new_token_list(list)
-                    });
+                    copied = Some(TokenList::new(list));
                 }
-                let id = copied.unwrap_or(0);
+                let id = copied.unwrap_or_default();
                 match target {
                     ToksTarget::Param(code) => self.eqtb.assign_toks_par(code, id, global),
                     ToksTarget::Reg(index) => self.eqtb.assign_toks_reg(index, id, global),
@@ -584,8 +586,8 @@ impl Vm {
         combined.extend(list);
         combined.push(Token::right_brace());
         combined.push(Token::cs(CsId(END_WRITE as u32)));
-        let id = self.new_token_list(combined);
-        self.begin_token_list(id, WRITE_TEXT);
+        let list = TokenList::new(combined);
+        self.begin_token_list(list, WRITE_TEXT);
         let old_mode = self.mode;
         self.mode = 0;
         let expanded = self.scan_toks(false, true);
@@ -605,8 +607,8 @@ impl Vm {
             self.selector = LOG_ONLY;
         }
         self.print_nl("");
-        let expanded_id = self.new_token_list(expanded);
-        self.token_show(expanded_id);
+        let expanded_list = TokenList::new(expanded);
+        self.token_show(expanded_list);
         self.print_ln();
         self.selector = old;
     }
@@ -628,8 +630,7 @@ impl Vm {
             2 => {
                 let list = self.the_toks();
                 self.print_nl("> ");
-                let id = self.new_token_list(list);
-                self.token_show(id);
+                self.token_show(list);
             }
             1 => {
                 self.scan_eight_bit_int();

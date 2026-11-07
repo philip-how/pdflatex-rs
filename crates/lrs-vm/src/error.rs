@@ -81,10 +81,9 @@ impl Vm {
     }
 
     fn give_err_help(&mut self) {
-        let id = self.eqtb.toks_par(ERR_HELP_LOC);
-        if id != 0 {
-            let list = self.token_lists[id as usize].clone();
-            self.show_token_list(&list, 0, None, 10_000_000);
+        let list = self.eqtb.toks_par(ERR_HELP_LOC);
+        if !list.is_empty() {
+            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
         }
     }
 
@@ -203,7 +202,7 @@ impl Vm {
         if !(current
             || level.state != State::TokenList
             || level.index != BACKED_UP
-            || level.loc < self.token_lists[level.list as usize].len())
+            || level.loc < level.list.len())
         {
             return false;
         }
@@ -240,7 +239,7 @@ impl Vm {
             PARAMETER => self.print_nl("<argument> "),
             U_TEMPLATE | V_TEMPLATE => self.print_nl("<template> "),
             BACKED_UP => {
-                if level.loc >= self.token_lists[level.list as usize].len() {
+                if level.loc >= level.list.len() {
                     self.print_nl("<recently read> ");
                 } else {
                     self.print_nl("<to be read again> ");
@@ -299,9 +298,7 @@ impl Vm {
 
     fn pseudoprint_token_list(&mut self, level: &InputState) {
         let _l = self.begin_pseudoprint();
-        let list = self.token_lists[level.list as usize].clone();
-        let start = 0usize;
-        self.show_token_list(&list, start, Some(level.loc), 100_000);
+        self.show_token_list(level.list.as_slice(), 0, Some(level.loc), 100_000);
     }
 
     // §313: print two lines using the pseudoprinted information.

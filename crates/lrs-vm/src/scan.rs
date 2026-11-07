@@ -96,8 +96,8 @@ impl Vm {
     }
 
     pub fn back_list(&mut self, tokens: Vec<Token>) {
-        let id = self.new_token_list(tokens);
-        self.begin_token_list(id, BACKED_UP);
+        let list = TokenList::new(tokens);
+        self.begin_token_list(list, BACKED_UP);
     }
 
     // §403: scan_int.
@@ -315,15 +315,16 @@ impl Vm {
                     self.cur_val_level = DIMEN_VAL;
                 } else if self.cur_cmd == TOKS_REGISTER {
                     self.scan_register_num();
-                    self.cur_val = self.eqtb.toks_regs.get(self.cur_val as u16) as i32;
+                    self.cur_val_toks = self.eqtb.toks_regs.get(self.cur_val as u16);
+                    self.cur_val = 0;
                     self.cur_val_level = TOK_VAL;
                 } else {
-                    let id = match payload {
+                    self.cur_val_toks = match payload {
                         Payload::ToksParam(code) => self.eqtb.toks_par(code),
                         Payload::ToksReg(index) => self.eqtb.toks_regs.get(index),
-                        _ => 0,
+                        _ => TokenList::default(),
                     };
-                    self.cur_val = id as i32;
+                    self.cur_val = 0;
                     self.cur_val_level = TOK_VAL;
                 }
             }
@@ -425,17 +426,14 @@ impl Vm {
     }
 
     // §466: the_toks.
-    pub fn the_toks(&mut self) -> Vec<Token> {
+    pub fn the_toks(&mut self) -> TokenList {
         self.get_x_token();
         self.scan_something_internal(TOK_VAL, false);
         if self.cur_val_level >= IDENT_VAL {
             if self.cur_val_level == TOK_VAL {
-                if self.cur_val != 0 {
-                    let list = self.token_lists[self.cur_val as usize].clone();
-                    return list;
-                }
+                return std::mem::take(&mut self.cur_val_toks);
             }
-            return Vec::new();
+            return TokenList::default();
         }
         let old = self.selector;
         self.selector = crate::NEW_STRING;
@@ -455,7 +453,7 @@ impl Vm {
             _ => {}
         }
         self.selector = old;
-        self.str_toks()
+        TokenList::new(self.str_toks())
     }
 
     fn str_toks(&mut self) -> Vec<Token> {
@@ -474,7 +472,7 @@ impl Vm {
 
     pub fn ins_the_toks(&mut self) {
         let toks = self.the_toks();
-        self.back_list(toks);
+        self.back_list(toks.as_slice().to_vec());
     }
 
     // §466: conv_toks.
@@ -625,7 +623,7 @@ impl Vm {
                         }
                     } else {
                         let toks = self.the_toks();
-                        self.def_ref.extend(toks);
+                        self.def_ref.extend(toks.as_slice().iter().copied());
                     }
                 }
             } else {

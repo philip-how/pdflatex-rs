@@ -32,7 +32,7 @@ impl Vm {
         lvl.state = State::MidLine;
         lvl.index = self.in_open as u32;
         lvl.start = start;
-        lvl.list = 0;
+        lvl.list = TokenList::default();
         lvl.name = InputName::File(file);
         lvl.line = 0;
         self.input_stack.push(lvl);
@@ -366,13 +366,13 @@ impl Vm {
                 }
             } else {
                 // §340: input from a token list.
-                let (loc, listid) = {
+                let (loc, list) = {
                     let lvl = self.cur_input();
-                    (lvl.loc, lvl.list)
+                    (lvl.loc, lvl.list.clone())
                 };
-                let len = self.token_lists[listid as usize].len();
+                let len = list.len();
                 if loc < len {
-                    let t = self.token_lists[listid as usize][loc];
+                    let t = list[loc];
                     self.cur_input_mut().loc += 1;
                     match t.kind() {
                         TokenKind::Cs(cs) => {
@@ -382,16 +382,15 @@ impl Vm {
                             if self.cur_cmd >= OUTER_CALL {
                                 if self.cur_cmd == DONT_EXPAND {
                                     // §341: get next token suppressing expansion.
-                                    let (l, id) = {
+                                    let (l, list) = {
                                         let lvl = self.cur_input();
-                                        (lvl.loc, lvl.list)
+                                        (lvl.loc, lvl.list.clone())
                                     };
-                                    if l < self.token_lists[id as usize].len() {
-                                        let nt = self.token_lists[id as usize][l];
+                                    if l < list.len() {
+                                        let nt = list[l];
                                         if let Some(cs2) = nt.cs_id() {
                                             self.cur_cs = cs2;
-                                            self.cur_input_mut().loc =
-                                                self.token_lists[id as usize].len();
+                                            self.cur_input_mut().loc = list.len();
                                             self.cur_cmd = self.eqtb.eq_type(cs2.0 as usize);
                                             self.cur_chr = self.eqtb.equiv(cs2.0 as usize);
                                             if self.cur_cmd > MAX_COMMAND {
@@ -416,12 +415,12 @@ impl Vm {
                         }
                         TokenKind::Param(n) => {
                             let start = self.cur_input().limit;
-                            let id = self
+                            let list = self
                                 .param_stack
                                 .get(start + n as usize - 1)
-                                .copied()
-                                .unwrap_or(0);
-                            self.begin_token_list(id, PARAMETER);
+                                .cloned()
+                                .unwrap_or_default();
+                            self.begin_token_list(list, PARAMETER);
                             continue 'restart;
                         }
                         _ => {}
@@ -533,13 +532,13 @@ impl Vm {
     // §325: back_input.
     pub fn back_input(&mut self) {
         while self.cur_input().state == State::TokenList
-            && self.cur_input().loc >= self.token_lists[self.cur_input().list as usize].len()
+            && self.cur_input().loc >= self.cur_input().list.len()
             && self.cur_input().index != V_TEMPLATE
         {
             self.end_token_list();
         }
         let tok = self.cur_tok;
-        let id = self.new_token_list(vec![tok]);
+        let list = TokenList::new(vec![tok]);
         if tok.is_brace() {
             if tok.is_left_brace() {
                 self.align_state -= 1;
@@ -552,19 +551,17 @@ impl Vm {
         let level = &mut self.input_stack[idx];
         level.state = State::TokenList;
         level.start = 0;
-        level.list = id;
+        level.list = list;
         level.index = BACKED_UP;
         level.loc = 0;
     }
 
-    pub fn new_token_list(&mut self, tokens: Vec<Token>) -> TokenListId {
-        let id = self.token_lists.len() as TokenListId;
-        self.token_lists.push(tokens);
-        id
+    pub fn new_token_list(&mut self, tokens: Vec<Token>) -> TokenList {
+        TokenList::new(tokens)
     }
 
     // §323: begin_token_list.
-    pub fn begin_token_list(&mut self, p: TokenListId, t: u32) {
+    pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
         self.push_input();
         let param_ptr = self.param_stack.len();
         let idx = self.input_stack.len() - 1;
@@ -602,8 +599,8 @@ impl Vm {
             self.deletions_allowed = false;
             if self.cur_cs != CsId::NONE {
                 let tok = Token::cs(self.cur_cs);
-                let id = self.new_token_list(vec![tok]);
-                self.begin_token_list(id, BACKED_UP);
+                let list = TokenList::new(vec![tok]);
+                self.begin_token_list(list, BACKED_UP);
             }
             self.cur_cmd = SPACER;
             self.cur_chr = b' ' as i32;
@@ -620,15 +617,15 @@ impl Vm {
                     DEFINING => {
                         self.print_str("definition");
                         let tok = Token::right_brace();
-                        let id = self.new_token_list(vec![tok]);
-                        self.begin_token_list(id, INSERTED);
+                        let list = TokenList::new(vec![tok]);
+                        self.begin_token_list(list, INSERTED);
                     }
                     MATCHING => {
                         self.print_str("use");
                         self.long_state = OUTER_CALL;
                         let tok = Token::cs(self.par_loc);
-                        let id = self.new_token_list(vec![tok]);
-                        self.begin_token_list(id, INSERTED);
+                        let list = TokenList::new(vec![tok]);
+                        self.begin_token_list(list, INSERTED);
                     }
                     ALIGNING => {
                         self.print_str("preamble");
@@ -636,8 +633,8 @@ impl Vm {
                     ABSORBING => {
                         self.print_str("text");
                         let tok = Token::right_brace();
-                        let id = self.new_token_list(vec![tok]);
-                        self.begin_token_list(id, INSERTED);
+                        let list = TokenList::new(vec![tok]);
+                        self.begin_token_list(list, INSERTED);
                     }
                     _ => {}
                 }
@@ -744,10 +741,10 @@ impl Vm {
                     self.back_input();
                     if t.is_cs() {
                         let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
-                        let id = self.new_token_list(vec![marker, t]);
+                        let list = TokenList::new(vec![marker, t]);
                         let idx = self.input_stack.len() - 1;
                         let level = &mut self.input_stack[idx];
-                        level.list = id;
+                        level.list = list;
                         level.start = 0;
                         level.loc = 0;
                     }
@@ -840,7 +837,11 @@ impl Vm {
         let save_status = self.scanner_status;
         let save_warning = self.warning_index;
         self.warning_index = self.cur_cs;
-        let ref_count = self.cur_chr as TokenListId;
+        let body = self
+            .eqtb
+            .payload(self.cur_cs)
+            .macro_list()
+            .unwrap_or_default();
         let mut r = 0usize;
         let mut n = 0usize;
         let mut pstack: Vec<Vec<Token>> = Vec::new();
@@ -848,17 +849,12 @@ impl Vm {
             self.begin_diagnostic();
             self.print_ln();
             self.print_cs(self.warning_index);
-            self.token_show(ref_count);
+            self.token_show(body.clone());
             self.end_diagnostic(false);
         }
-        let len = self.token_lists[ref_count as usize].len();
-        let at = |vm: &Vm, i: usize| -> Token {
-            vm.token_lists[ref_count as usize]
-                .get(i)
-                .copied()
-                .unwrap_or(Token::end_match())
-        };
-        if len == 0 || !at(self, r).is_end_match() {
+        let len = body.len();
+        let at = |i: usize| -> Token { body.get(i).copied().unwrap_or(Token::end_match()) };
+        if len == 0 || !at(r).is_end_match() {
             self.scanner_status = MATCHING;
             let mut unbalance: i32 = 0;
             self.long_state = self.eqtb.eq_type(self.cur_cs.0 as usize);
@@ -867,7 +863,7 @@ impl Vm {
             }
             'outer: loop {
                 self.temp_head.clear();
-                let tok = at(self, r);
+                let tok = at(r);
                 let mut s: Option<usize> = None;
                 let mut match_chr = b'#';
                 if let Some(byte) = tok.match_byte() {
@@ -881,9 +877,9 @@ impl Vm {
                     if self.done {
                         return;
                     }
-                    if self.cur_tok == at(self, r) {
+                    if self.cur_tok == at(r) {
                         r += 1;
-                        let t = at(self, r);
+                        let t = at(r);
                         if t.is_match() || t.is_end_match() {
                             if self.cur_tok.is_left_brace() {
                                 self.align_state -= 1;
@@ -916,7 +912,7 @@ impl Vm {
                                     self.end_diagnostic(false);
                                 }
                             }
-                            if at(self, r).is_end_match() {
+                            if at(r).is_end_match() {
                                 break 'outer;
                             }
                             continue 'outer;
@@ -930,14 +926,14 @@ impl Vm {
                             let mut t = sidx;
                             let mut continue_delim = false;
                             loop {
-                                self.temp_head.push(at(self, t));
+                                self.temp_head.push(at(t));
                                 m += 1;
                                 let mut u = t + 1;
                                 let mut v = sidx;
                                 let mut done = false;
                                 loop {
                                     if u == r {
-                                        if self.cur_tok != at(self, v) {
+                                        if self.cur_tok != at(v) {
                                             done = true;
                                             break;
                                         } else {
@@ -946,7 +942,7 @@ impl Vm {
                                             break;
                                         }
                                     }
-                                    if at(self, u) != at(self, v) {
+                                    if at(u) != at(v) {
                                         done = true;
                                         break;
                                     }
@@ -1064,14 +1060,14 @@ impl Vm {
                             continue 'param;
                         }
                     } else if self.cur_tok.is_space()
-                        && matches!(at(self, r).kind(), TokenKind::Match(_) | TokenKind::EndMatch)
+                        && matches!(at(r).kind(), TokenKind::Match(_) | TokenKind::EndMatch)
                     {
                         continue 'param;
                     } else {
                         self.temp_head.push(self.cur_tok);
                     }
                     m += 1;
-                    let t = at(self, r);
+                    let t = at(r);
                     if !matches!(t.kind(), TokenKind::Match(_) | TokenKind::EndMatch) {
                         continue 'param;
                     }
@@ -1103,7 +1099,7 @@ impl Vm {
                             self.end_diagnostic(false);
                         }
                     }
-                    if at(self, r).is_end_match() {
+                    if at(r).is_end_match() {
                         break 'outer;
                     }
                     continue 'outer;
@@ -1112,20 +1108,20 @@ impl Vm {
         }
         // §398: feed the macro body and parameters to the scanner.
         while self.cur_input().state == State::TokenList
-            && self.cur_input().loc >= self.token_lists[self.cur_input().list as usize].len()
+            && self.cur_input().loc >= self.cur_input().list.len()
             && self.cur_input().index != V_TEMPLATE
         {
             self.end_token_list();
         }
         let body_pos = r + 1;
-        self.begin_token_list(ref_count, MACRO);
+        self.begin_token_list(body, MACRO);
         let idx = self.input_stack.len() - 1;
         self.input_stack[idx].name = InputName::Macro(self.warning_index);
         self.input_stack[idx].loc = body_pos;
         if n > 0 {
             for p in pstack.into_iter().take(n) {
-                let id = self.new_token_list(p);
-                self.param_stack.push(id);
+                let list = TokenList::new(p);
+                self.param_stack.push(list);
             }
         }
         self.scanner_status = save_status;

@@ -254,4 +254,3 @@ pub const WRITE_TEXT: u32 = 15;
 
 pub const NO_EXPAND_FLAG: i32 = 257;
 
-pub type TokenListId = u32;

@@ -412,22 +412,25 @@ impl Vm {
         true
     }
 
-    pub fn token_show(&mut self, list: TokenListId) {
-        let list = self.token_lists[list as usize].clone();
-        self.show_token_list(&list, 0, None, 10_000_000);
+    pub fn token_show(&mut self, list: TokenList) {
+        self.show_token_list(list.as_slice(), 0, None, 10_000_000);
     }
 
     // §297: print_meaning.
     pub fn print_meaning(&mut self) {
-        let cmd = self.cur_cmd;
-        let chr = self.cur_chr;
-        self.print_cmd_chr(cmd, chr);
-        if cmd >= CALL {
+        let meaning = if self.cur_cs != CsId::NONE {
+            self.eqtb.meaning(self.cur_cs).clone()
+        } else {
+            Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
+        };
+        self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        if meaning.cmd >= CALL {
             self.print_char(b':' as i32);
             self.print_ln();
-            let id = self.cur_chr;
-            self.token_show(id as TokenListId);
-        } else if cmd == TOP_BOT_MARK {
+            if let Some(list) = meaning.payload.macro_list() {
+                self.token_show(list);
+            }
+        } else if meaning.cmd == TOP_BOT_MARK {
             self.print_char(b':' as i32);
             self.print_ln();
         }
@@ -468,9 +471,9 @@ impl Vm {
                 self.print_esc("toks");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                let id = self.eqtb.toks_regs.get(*index);
-                if id != 0 {
-                    self.token_show(id);
+                let list = self.eqtb.toks_regs.get(*index);
+                if !list.is_empty() {
+                    self.token_show(list);
                 }
             }
             Payload::BoxReg(index) => {
@@ -485,8 +488,8 @@ impl Vm {
                 self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
                 if meaning.cmd >= CALL {
                     self.print_char(b':' as i32);
-                    if let Some(id) = meaning.payload.macro_list() {
-                        self.token_show(id);
+                    if let Some(list) = meaning.payload.macro_list() {
+                        self.token_show(list);
                     }
                 }
             }
@@ -520,9 +523,9 @@ impl Vm {
             Location::ToksParam(code) => {
                 self.print_cmd_chr(ASSIGN_TOKS, code as i32);
                 self.print_char(b'=' as i32);
-                let id = self.eqtb.toks_par(code);
-                if id != 0 {
-                    self.token_show(id);
+                let list = self.eqtb.toks_par(code);
+                if !list.is_empty() {
+                    self.token_show(list);
                 }
             }
             Location::CurFont => {
@@ -564,9 +567,9 @@ impl Vm {
                 self.print_esc("toks");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                let id = self.eqtb.toks_regs.get(index);
-                if id != 0 {
-                    self.token_show(id);
+                let list = self.eqtb.toks_regs.get(index);
+                if !list.is_empty() {
+                    self.token_show(list);
                 }
             }
             Location::BoxReg(index) => {

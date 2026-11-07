@@ -64,7 +64,7 @@ pub struct InputState {
     pub loc: usize,
     pub limit: usize,
     /// Token list id while `state == TokenList`.
-    pub list: TokenListId,
+    pub list: TokenList,
     pub name: InputName,
     pub line: i32,
 }
@@ -91,8 +91,7 @@ impl FileName {
 
 pub struct Vm {
     pub eqtb: Eqtb,
-    pub token_lists: Vec<Vec<Token>>,
-    pub param_stack: Vec<TokenListId>,
+    pub param_stack: Vec<TokenList>,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -108,6 +107,7 @@ pub struct Vm {
     pub pstack: Vec<Vec<Token>>,
     pub cur_val: i32,
     pub cur_val_level: u8,
+    pub cur_val_toks: TokenList,
     pub cur_order: u8,
     pub align_state: i32,
     pub scanner_status: u8,
@@ -171,7 +171,6 @@ impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
         let mut vm = Vm {
             eqtb: Eqtb::new(),
-            token_lists: Vec::new(),
             param_stack: Vec::new(),
             input_stack: vec![InputState {
                 state: State::NewLine,
@@ -179,7 +178,7 @@ impl Vm {
                 start: 1,
                 loc: 1,
                 limit: 0,
-                list: 0,
+                list: TokenList::default(),
                 name: InputName::Terminal,
                 line: 0,
             }],
@@ -195,6 +194,7 @@ impl Vm {
             pstack: Vec::new(),
             cur_val: 0,
             cur_val_level: 0,
+            cur_val_toks: TokenList::default(),
             cur_order: 0,
             align_state: 1_000_000,
             scanner_status: NORMAL,
