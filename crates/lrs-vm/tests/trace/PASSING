@@ -65,3 +65,10 @@
 16-assign-reassign-levels
 17-params-initial
 18-registers-toks
+06-registers-count
+06-registers-count-overflow
+06-registers-skip
+06-registers-muskip
+06-registers-dimen-too-large
+06-registers-dimen-units
+19-arithmetic

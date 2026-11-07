@@ -239,38 +239,277 @@ impl Vm {
             _ => self.unimplemented("glue assignment"),
         }
     }
-    /// §1208-1280 handler for `REGISTER`.
-    fn assign_register(&mut self, _a: i32, global: bool) {
-        let kind = match self.eqtb.payload(self.cur_cs) {
-            Payload::Register(k) => *k,
-            _ => RegKind::Int,
-        };
-        self.scan_register_num();
-        let n = self.cur_val.int() as u16;
-        self.scan_optional_equals();
-        match kind {
-            RegKind::Int => {
-                self.scan_int();
-                let v = self.cur_val.int();
-                self.assign_int_reg(n, v, global);
-            }
-            RegKind::Dimen => {
-                self.scan_normal_dimen();
-                let v = self.cur_val.int();
-                self.assign_dimen_reg(n, v, global);
-            }
-            RegKind::Glue | RegKind::MuGlue => {
-                let mu = kind == RegKind::MuGlue;
-                let level = if mu {
-                    crate::scan::ValueLevel::MuGlue
-                } else {
-                    crate::scan::ValueLevel::Glue
+    /// §1236-1240: `do_register_command` for `\register`, `\advance`,
+    /// `\multiply` and `\divide`.
+    fn assign_register_command(&mut self, _a: i32, global: bool) {
+        enum Target {
+            IntPar(usize),
+            DimenPar(usize),
+            GluePar(usize),
+            MuGluePar(usize),
+            IntReg(u16),
+            DimenReg(u16),
+            GlueReg(u16),
+            MuGlueReg(u16),
+        }
+
+        let q = self.cur_cmd;
+        let target = if q != REGISTER {
+            self.get_x_token();
+            if (ASSIGN_INT..=ASSIGN_MU_GLUE).contains(&self.cur_cmd) {
+                let payload = self.eqtb.payload(self.cur_cs).clone();
+                Some(match (self.cur_cmd, payload) {
+                    (ASSIGN_INT, Payload::IntParam(c)) => Target::IntPar(c as usize),
+                    (ASSIGN_INT, Payload::IntReg(i)) => Target::IntReg(i),
+                    (ASSIGN_DIMEN, Payload::DimenParam(c)) => Target::DimenPar(c as usize),
+                    (ASSIGN_DIMEN, Payload::DimenReg(i)) => Target::DimenReg(i),
+                    (ASSIGN_GLUE, Payload::GlueParam(c)) => Target::GluePar(c as usize),
+                    (ASSIGN_GLUE, Payload::GlueReg(i)) => Target::GlueReg(i),
+                    (ASSIGN_MU_GLUE, Payload::MuGlueParam(c)) => Target::MuGluePar(c as usize),
+                    (ASSIGN_MU_GLUE, Payload::MuGlueReg(i)) => Target::MuGlueReg(i),
+                    _ => {
+                        self.unimplemented("this register assignment");
+                        return;
+                    }
+                })
+            } else if self.cur_cmd == REGISTER {
+                let kind = match self.eqtb.payload(self.cur_cs) {
+                    Payload::Register(k) => *k,
+                    _ => RegKind::Int,
                 };
-                let spec = self.scan_glue(level);
-                self.assign_glue_reg(n, spec, global, mu);
+                self.scan_register_num();
+                let n = self.cur_val.int() as u16;
+                Some(match kind {
+                    RegKind::Int => Target::IntReg(n),
+                    RegKind::Dimen => Target::DimenReg(n),
+                    RegKind::Glue => Target::GlueReg(n),
+                    RegKind::MuGlue => Target::MuGlueReg(n),
+                })
+            } else {
+                self.print_err("You can't use `");
+                self.print_cmd_chr(self.cur_cmd, self.cur_chr);
+                self.print_str("' after ");
+                self.print_cmd_chr(q, 0);
+                self.help(&["I'm forgetting what you said and not changing anything."]);
+                self.error();
+                return;
+            }
+        } else {
+            let kind = match self.eqtb.payload(self.cur_cs) {
+                Payload::Register(k) => *k,
+                _ => RegKind::Int,
+            };
+            self.scan_register_num();
+            let n = self.cur_val.int() as u16;
+            Some(match kind {
+                RegKind::Int => Target::IntReg(n),
+                RegKind::Dimen => Target::DimenReg(n),
+                RegKind::Glue => Target::GlueReg(n),
+                RegKind::MuGlue => Target::MuGlueReg(n),
+            })
+        };
+        let Some(target) = target else { return };
+
+        if q == REGISTER {
+            self.scan_optional_equals();
+        } else {
+            // §1237: an optional `by' separates the operand.
+            self.scan_keyword("by");
+        }
+
+        let mut arith_error = false;
+        match target {
+            Target::IntPar(code) => {
+                let result = self.register_int_operand(
+                    self.eqtb.int_par(code),
+                    q,
+                    &mut arith_error,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_int_par(code, result, global);
+                }
+            }
+            Target::IntReg(index) => {
+                let result = self.register_int_operand(
+                    self.eqtb.int_regs.get(index),
+                    q,
+                    &mut arith_error,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_int_reg(index, result, global);
+                }
+            }
+            Target::DimenPar(code) => {
+                let result = self.register_dimen_operand(
+                    self.eqtb.dimen_par(code),
+                    q,
+                    &mut arith_error,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_dimen_par(code, result, global);
+                }
+            }
+            Target::DimenReg(index) => {
+                let result = self.register_dimen_operand(
+                    self.eqtb.dimen_regs.get(index),
+                    q,
+                    &mut arith_error,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_dimen_reg(index, result, global);
+                }
+            }
+            Target::GluePar(code) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.glue_par(code),
+                    q,
+                    &mut arith_error,
+                    false,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_par(code, trap_zero_glue(result), global, false);
+                }
+            }
+            Target::MuGluePar(code) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.glue_par(code),
+                    q,
+                    &mut arith_error,
+                    true,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_par(code, trap_zero_glue(result), global, true);
+                }
+            }
+            Target::GlueReg(index) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.glue_regs.get(index),
+                    q,
+                    &mut arith_error,
+                    false,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_reg(index, trap_zero_glue(result), global, false);
+                }
+            }
+            Target::MuGlueReg(index) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.mu_glue_regs.get(index),
+                    q,
+                    &mut arith_error,
+                    true,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_reg(index, trap_zero_glue(result), global, true);
+                }
             }
         }
     }
+
+    /// §1238: the scalar half of `do_register_command`.  Integer `\advance`
+    /// is plain word arithmetic (it wraps), while `\multiply`/`\divide`
+    /// report `arith_error`.
+    fn register_int_operand(&mut self, old: i32, q: u16, arith_error: &mut bool) -> i32 {
+        if q == ADVANCE {
+            self.scan_int();
+            return old.wrapping_add(self.cur_val.int());
+        }
+        self.scan_int();
+        if q == REGISTER {
+            return self.cur_val.int();
+        }
+        let n = self.cur_val.int();
+        if q == MULTIPLY {
+            crate::arith::mult_and_add(old, n, 0, 0x7FFF_FFFF, arith_error)
+        } else {
+            crate::arith::x_over_n(old, n, arith_error).0
+        }
+    }
+
+    /// §1239: `\advance`, `\multiply` and `\divide` on a dimension.
+    fn register_dimen_operand(&mut self, old: i32, q: u16, arith_error: &mut bool) -> i32 {
+        if q == ADVANCE {
+            self.scan_normal_dimen();
+            return old.wrapping_add(self.cur_val.int());
+        }
+        if q == REGISTER {
+            self.scan_normal_dimen();
+            return self.cur_val.int();
+        }
+        self.scan_int();
+        let n = self.cur_val.int();
+        if q == MULTIPLY {
+            crate::arith::nx_plus_y(old, n, 0, arith_error)
+        } else {
+            crate::arith::x_over_n(old, n, arith_error).0
+        }
+    }
+
+    /// §1239-1240: arithmetic on glue keeps the order of infinity; an
+    /// `\advance` sum drops an order whose component becomes zero.
+    fn register_glue_operand(
+        &mut self,
+        old: GlueSpec,
+        q: u16,
+        arith_error: &mut bool,
+        mu: bool,
+    ) -> GlueSpec {
+        let level = if mu {
+            crate::scan::ValueLevel::MuGlue
+        } else {
+            crate::scan::ValueLevel::Glue
+        };
+        if q == REGISTER || q == ADVANCE {
+            let scanned = self.scan_glue(level);
+            if q == REGISTER {
+                return scanned;
+            }
+            return add_glue(old, scanned);
+        }
+        self.scan_int();
+        let n = self.cur_val.int();
+        let mut spec = GlueSpec {
+            stretch_order: old.stretch_order,
+            shrink_order: old.shrink_order,
+            ..GlueSpec::default()
+        };
+        if q == MULTIPLY {
+            spec.width = crate::arith::nx_plus_y(old.width, n, 0, arith_error);
+            spec.stretch = crate::arith::nx_plus_y(old.stretch, n, 0, arith_error);
+            spec.shrink = crate::arith::nx_plus_y(old.shrink, n, 0, arith_error);
+        } else {
+            spec.width = crate::arith::x_over_n(old.width, n, arith_error).0;
+            spec.stretch = crate::arith::x_over_n(old.stretch, n, arith_error).0;
+            spec.shrink = crate::arith::x_over_n(old.shrink, n, arith_error).0;
+        }
+        spec
+    }
+
+    fn arithmetic_overflow(&mut self) {
+        self.print_err("Arithmetic overflow");
+        self.help(&[
+            "I can't carry out that multiplication or division,",
+            "since the result is out of range.",
+        ]);
+        self.error();
+    }
+
     /// §1208-1280 handler for `TOKS_REGISTER | ASSIGN_TOKS`.
     fn assign_assign_toks(&mut self, _a: i32, global: bool) {
         let q_cs = self.cur_cs;
@@ -423,6 +662,47 @@ impl Vm {
     }
 }
 
+/// §1240: the sum of two glue specs.  A component that becomes zero loses
+/// its order of infinity; a larger order replaces a smaller one.
+fn add_glue(a: GlueSpec, b: GlueSpec) -> GlueSpec {
+    let mut out = GlueSpec {
+        width: a.width.wrapping_add(b.width),
+        stretch: a.stretch,
+        stretch_order: a.stretch_order,
+        shrink: a.shrink,
+        shrink_order: a.shrink_order,
+    };
+    if out.stretch == 0 {
+        out.stretch_order = 0;
+    }
+    if out.stretch_order == b.stretch_order {
+        out.stretch = out.stretch.wrapping_add(b.stretch);
+    } else if out.stretch_order < b.stretch_order && b.stretch != 0 {
+        out.stretch = b.stretch;
+        out.stretch_order = b.stretch_order;
+    }
+    if out.shrink == 0 {
+        out.shrink_order = 0;
+    }
+    if out.shrink_order == b.shrink_order {
+        out.shrink = out.shrink.wrapping_add(b.shrink);
+    } else if out.shrink_order < b.shrink_order && b.shrink != 0 {
+        out.shrink = b.shrink;
+        out.shrink_order = b.shrink_order;
+    }
+    out
+}
+
+/// §1241 `trap_zero_glue`: an all-zero specification reverts to `zero_glue`
+/// so its order fields are normal.
+fn trap_zero_glue(spec: GlueSpec) -> GlueSpec {
+    if spec.width == 0 && spec.stretch == 0 && spec.shrink == 0 {
+        GlueSpec::default()
+    } else {
+        spec
+    }
+}
+
 /// Register the assignment primitives this module implements (§1208-1280).
 pub fn register(r: &mut Registry) {
     // §1208-1280: one handler per assignment command code.
@@ -434,7 +714,10 @@ pub fn register(r: &mut Registry) {
     r.assign_handler(ASSIGN_DIMEN, Vm::assign_assign_dimen);
     r.assign_handler(ASSIGN_GLUE, Vm::assign_assign_glue);
     r.assign_handler(ASSIGN_MU_GLUE, Vm::assign_assign_glue);
-    r.assign_handler(REGISTER, Vm::assign_register);
+    r.assign_handler(REGISTER, Vm::assign_register_command);
+    r.assign_handler(ADVANCE, Vm::assign_register_command);
+    r.assign_handler(MULTIPLY, Vm::assign_register_command);
+    r.assign_handler(DIVIDE, Vm::assign_register_command);
     r.assign_handler(TOKS_REGISTER, Vm::assign_assign_toks);
     r.assign_handler(ASSIGN_TOKS, Vm::assign_assign_toks);
     r.assign_handler(SET_INTERACTION, Vm::assign_set_interaction);
@@ -479,6 +762,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("dimen", REGISTER, RegKind::Dimen as i32);
     r.primitive("skip", REGISTER, RegKind::Glue as i32);
     r.primitive("muskip", REGISTER, RegKind::MuGlue as i32);
+    r.primitive("advance", ADVANCE, 0);
+    r.primitive("multiply", MULTIPLY, 0);
+    r.primitive("divide", DIVIDE, 0);
     r.primitive("toks", TOKS_REGISTER, 0);
     r.primitive("skipdef", SHORTHAND_DEF, 4);
     r.primitive("muskipdef", SHORTHAND_DEF, 5);
