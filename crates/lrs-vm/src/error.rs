@@ -154,10 +154,10 @@ impl Vm {
         if self.scanner_status > crate::SKIPPING {
             self.print_nl("Runaway ");
             let (what, list) = match self.scanner_status {
-                DEFINING => ("definition", self.def_ref.clone()),
                 MATCHING => ("argument", self.temp_head.clone()),
-                ALIGNING => ("preamble", self.def_ref.clone()),
-                ABSORBING => ("text", self.def_ref.clone()),
+                DEFINING => ("definition", Vec::new()),
+                ALIGNING => ("preamble", Vec::new()),
+                ABSORBING => ("text", Vec::new()),
                 _ => ("text", Vec::new()),
             };
             self.print_str(what);

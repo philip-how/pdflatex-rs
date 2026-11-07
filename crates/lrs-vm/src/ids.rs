@@ -62,6 +62,14 @@ impl TokenList {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// `tex.web` compares a macro's `equiv` pointer, not its contents
+    /// (§1213); `\def\a{x}` twice therefore prints "changing", not
+    /// "reassigning".
+    #[inline]
+    pub fn ptr_eq(&self, other: &TokenList) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// A node in the list arena.  Typesetting fills the arena; until then the

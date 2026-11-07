@@ -1,20 +1,63 @@
-//! Primitive registration.
+//! Primitive registration and the per-command handler tables.
 //!
 //! Each owner module has a `register(r: &mut Registry)` function containing
 //! the primitives it actually implements.  Nothing is registered as a stub:
 //! an unimplemented primitive is simply undefined, so `\ifdefined` tells the
-//! truth.
+//! truth.  Modules also register the command handlers for their area, so a
+//! new assignment or expansion never edits another module's dispatcher.
 
+use crate::Vm;
 use crate::eqtb::{Eqtb, Level, Meaning, Payload};
 use crate::ids::CsId;
 
+/// One assignment handler: prefix bits `a` and the resolved global flag.
+pub type AssignHandler = fn(&mut Vm, i32, bool);
+/// One expansion handler (§366).
+pub type ExpandHandler = fn(&mut Vm);
+
+const HANDLER_SLOTS: usize = 128;
+
+/// Command-code to handler mapping.  This lives in `Vm`, not `State`: a
+/// format snapshot reloads `State` and calls `init_primitives` to rebuild the
+/// table.
+pub struct Handlers {
+    assign: [Option<AssignHandler>; HANDLER_SLOTS],
+    expand: [Option<ExpandHandler>; HANDLER_SLOTS],
+}
+
+impl Default for Handlers {
+    fn default() -> Self {
+        Handlers::new()
+    }
+}
+
+impl Handlers {
+    pub fn new() -> Handlers {
+        Handlers {
+            assign: [None; HANDLER_SLOTS],
+            expand: [None; HANDLER_SLOTS],
+        }
+    }
+
+    #[inline]
+    pub fn assign(&self, cmd: u16) -> Option<AssignHandler> {
+        self.assign.get(cmd as usize).copied().flatten()
+    }
+
+    #[inline]
+    pub fn expand(&self, cmd: u16) -> Option<ExpandHandler> {
+        self.expand.get(cmd as usize).copied().flatten()
+    }
+}
+
 pub struct Registry<'a> {
     eqtb: &'a mut Eqtb,
+    handlers: &'a mut Handlers,
 }
 
 impl<'a> Registry<'a> {
-    pub fn new(eqtb: &'a mut Eqtb) -> Registry<'a> {
-        Registry { eqtb }
+    pub fn new(eqtb: &'a mut Eqtb, handlers: &'a mut Handlers) -> Registry<'a> {
+        Registry { eqtb, handlers }
     }
 
     /// Define a primitive under its byte name.
@@ -37,5 +80,54 @@ impl<'a> Registry<'a> {
         debug_assert_eq!(self.eqtb.name(cs), Some(name.as_bytes()));
         self.eqtb
             .set_frozen(index, cmd, Payload::for_command(cmd, value));
+    }
+
+    /// Register the handler for one assignment command code (§1208).
+    pub fn assign_handler(&mut self, cmd: u16, handler: AssignHandler) {
+        self.handlers.assign[cmd as usize] = Some(handler);
+    }
+
+    /// Register the handler for one expandable command code (§366).
+    pub fn expand_handler(&mut self, cmd: u16, handler: ExpandHandler) {
+        self.handlers.expand[cmd as usize] = Some(handler);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::*;
+
+    #[test]
+    fn owner_modules_fill_the_handler_tables() {
+        let vm = Vm::new(BATCH_MODE, true);
+        for cmd in [
+            DEF,
+            LET,
+            DEF_CODE,
+            ASSIGN_INT,
+            ASSIGN_DIMEN,
+            ASSIGN_GLUE,
+            ASSIGN_MU_GLUE,
+            REGISTER,
+            TOKS_REGISTER,
+            SET_BOX,
+        ] {
+            assert!(vm.handlers.assign(cmd).is_some(), "assign {cmd}");
+        }
+        // \advance belongs to a later track and is not registered.
+        assert!(vm.handlers.assign(ADVANCE).is_none());
+        for cmd in [
+            EXPAND_AFTER,
+            NO_EXPAND,
+            CS_NAME,
+            CONVERT,
+            THE,
+            INPUT,
+            IF_TEST,
+            FI_OR_ELSE,
+        ] {
+            assert!(vm.handlers.expand(cmd).is_some(), "expand {cmd}");
+        }
     }
 }

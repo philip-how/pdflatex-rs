@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-node-display.tex
+(./11-boxes-node-display.tex (./prelude.tex)
+> \box0=
+\hbox(3.0+5.0)x7.0
+.\kern 1.0
+.\glue 2.0 plus 1.0fil
+.\penalty 100
+.\rule(3.0+5.0)x4.0
+
+
+! OK.
+l.7 \showbox0
+             
+
+> \box1=
+\vbox(4.0+0.0)x2.0
+.\kern 1.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+.\glue 3.0 plus 1.0fill
+
+! OK.
+l.9 \showbox1
+             
+
+> \box2=
+\hbox(0.0+0.0)x20.0, glue set 4.25
+.\kern 1.0
+.\glue 2.0 plus 4.0
+
+! OK.
+l.11 \showbox2
+              
+
+ )
+No pages of output.

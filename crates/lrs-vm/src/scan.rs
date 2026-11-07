@@ -1,5 +1,6 @@
 //! Basic scanners (`tex.web` §403-486).
 
+use crate::arith::{nx_plus_y, xn_over_d};
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
@@ -7,14 +8,96 @@ use crate::token::BACKED_UP;
 use crate::token::*;
 use crate::{ABSORBING, DEFINING, Vm};
 
-pub const INT_VAL: u8 = 0;
-pub const DIMEN_VAL: u8 = 1;
-pub const GLUE_VAL: u8 = 2;
-pub const MU_VAL: u8 = 3;
-pub const IDENT_VAL: u8 = 4;
-pub const TOK_VAL: u8 = 5;
-
 pub const INFINITY: i32 = 0x7FFF_FFFF;
+
+/// The six kinds of value `scan_something_internal` can produce
+/// (`tex.web` §413).  The order is TeX's `int_val..tok_val` order, so
+/// coercion is a monotone lowering.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum ValueLevel {
+    Int = 0,
+    Dimen = 1,
+    Glue = 2,
+    MuGlue = 3,
+    Ident = 4,
+    Toks = 5,
+}
+
+/// A scanned internal value.  Glue specifications are owned by value
+/// (`tex.web` §150); token lists are shared handles.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ScannedValue {
+    Int(i32),
+    Dimen(i32),
+    Glue(GlueSpec),
+    MuGlue(GlueSpec),
+    Font(FontId),
+    Toks(TokenList),
+}
+
+impl ScannedValue {
+    pub fn level(&self) -> ValueLevel {
+        match self {
+            ScannedValue::Int(_) => ValueLevel::Int,
+            ScannedValue::Dimen(_) => ValueLevel::Dimen,
+            ScannedValue::Glue(_) => ValueLevel::Glue,
+            ScannedValue::MuGlue(_) => ValueLevel::MuGlue,
+            ScannedValue::Font(_) => ValueLevel::Ident,
+            ScannedValue::Toks(_) => ValueLevel::Toks,
+        }
+    }
+
+    /// The integer or scaled value (`int_val` / `dimen_val`).
+    pub fn int(&self) -> i32 {
+        match self {
+            ScannedValue::Int(v) | ScannedValue::Dimen(v) => *v,
+            _ => 0,
+        }
+    }
+
+    pub fn dimen(&self) -> i32 {
+        match self {
+            ScannedValue::Dimen(v) => *v,
+            ScannedValue::Int(v) => *v,
+            _ => 0,
+        }
+    }
+
+    pub fn glue_spec(&self) -> Option<GlueSpec> {
+        match self {
+            ScannedValue::Glue(s) | ScannedValue::MuGlue(s) => Some(*s),
+            _ => None,
+        }
+    }
+
+    pub fn font(&self) -> Option<FontId> {
+        match self {
+            ScannedValue::Font(f) => Some(*f),
+            _ => None,
+        }
+    }
+
+    pub fn toks(&self) -> Option<TokenList> {
+        match self {
+            ScannedValue::Toks(list) => Some(list.clone()),
+            _ => None,
+        }
+    }
+
+    /// §429: negate a glue specification's three components; other values
+    /// are ordinary integers/dimensions.
+    pub fn negate(&mut self) {
+        match self {
+            ScannedValue::Int(v) | ScannedValue::Dimen(v) => *v = -*v,
+            ScannedValue::Glue(s) | ScannedValue::MuGlue(s) => {
+                s.width = -s.width;
+                s.stretch = -s.stretch;
+                s.shrink = -s.shrink;
+            }
+            ScannedValue::Font(_) | ScannedValue::Toks(_) => {}
+        }
+    }
+}
 
 fn token_digit(t: Token, radix: i32) -> Option<i32> {
     if let Some(b) = t.other_byte() {
@@ -127,10 +210,12 @@ impl Vm {
                 break;
             }
         }
+        let mut val;
         if self.cur_tok.is_other(b'`') {
-            self.scan_alpha_constant();
+            val = self.scan_alpha_constant();
         } else if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
-            self.scan_something_internal(INT_VAL, false);
+            self.scan_something_internal(ValueLevel::Int, false);
+            val = self.cur_val.int();
         } else {
             // §404: scan a numeric constant.
             radix = 10;
@@ -146,13 +231,13 @@ impl Vm {
             }
             self.radix = radix as u8;
             let mut vacuous = true;
-            self.cur_val = 0;
+            val = 0;
             loop {
                 let Some(d) = token_digit(self.cur_tok, radix) else {
                     break;
                 };
                 vacuous = false;
-                if self.cur_val >= m && (self.cur_val > m || d > 7 || radix != 10) {
+                if val >= m && (val > m || d > 7 || radix != 10) {
                     if ok_so_far {
                         self.print_err("Number too big");
                         self.help(&[
@@ -160,11 +245,11 @@ impl Vm {
                             "so I'm using that number instead of yours.",
                         ]);
                         self.error();
-                        self.cur_val = INFINITY;
+                        val = INFINITY;
                         ok_so_far = false;
                     }
                 } else {
-                    self.cur_val = self.cur_val * radix + d;
+                    val = val * radix + d;
                 }
                 self.get_x_token();
             }
@@ -181,14 +266,14 @@ impl Vm {
             }
         }
         if negative {
-            self.cur_val = -self.cur_val;
+            val = -val;
         }
-        self.cur_val_level = INT_VAL;
+        self.cur_val = ScannedValue::Int(val);
     }
 
-    fn scan_alpha_constant(&mut self) {
+    fn scan_alpha_constant(&mut self) -> i32 {
         self.get_token();
-        let val = if let Some(cs) = self.cur_tok.cs_id() {
+        let mut val = if let Some(cs) = self.cur_tok.cs_id() {
             if (cs.0 as usize) < SINGLE_BASE {
                 cs.0 as i32 - ACTIVE_BASE as i32
             } else {
@@ -205,18 +290,18 @@ impl Vm {
             }
             v
         };
-        self.cur_val = val;
-        if self.cur_val > 255 {
+        if val > 255 {
             self.print_err("Improper alphabetic constant");
             self.help(&[
                 "A one-character control sequence belongs after a ` mark.",
                 "So I'm essentially inserting \\0 here.",
             ]);
-            self.cur_val = b'0' as i32;
+            val = b'0' as i32;
             self.back_error();
         } else {
             self.scan_optional_space();
         }
+        val
     }
 
     pub fn scan_optional_space(&mut self) {
@@ -228,77 +313,77 @@ impl Vm {
 
     pub fn scan_char_num(&mut self) {
         self.scan_int();
-        if self.cur_val < 0 || self.cur_val > 255 {
+        let v = self.cur_val.int();
+        if v < 0 || v > 255 {
             self.print_err("Bad character code");
             self.help(&[
                 "A character number must be between 0 and 255.",
                 "I changed this one to zero.",
             ]);
-            let v = self.cur_val;
             self.int_error(v);
-            self.cur_val = 0;
+            self.cur_val = ScannedValue::Int(0);
         }
     }
 
     pub fn scan_eight_bit_int(&mut self) {
         self.scan_int();
-        if self.cur_val < 0 || self.cur_val > 255 {
+        let v = self.cur_val.int();
+        if v < 0 || v > 255 {
             self.print_err("Bad register code");
             self.help(&[
                 "A register number must be between 0 and 255.",
                 "I changed this one to zero.",
             ]);
-            let v = self.cur_val;
             self.int_error(v);
-            self.cur_val = 0;
+            self.cur_val = ScannedValue::Int(0);
         }
     }
 
     /// e-TeX register numbers are addressable up to 32767 (§e-TeX 3.4).
     pub fn scan_register_num(&mut self) {
         self.scan_int();
-        if self.cur_val < 0 || self.cur_val > MAX_REGISTER as i32 {
+        let v = self.cur_val.int();
+        if v < 0 || v > MAX_REGISTER as i32 {
             self.print_err("Bad register code");
             self.help(&[
                 "A register number must be between 0 and 32767.",
                 "I changed this one to zero.",
             ]);
-            let v = self.cur_val;
             self.int_error(v);
-            self.cur_val = 0;
+            self.cur_val = ScannedValue::Int(0);
         }
     }
 
     pub fn scan_four_bit_int(&mut self) {
         self.scan_int();
-        if self.cur_val < 0 || self.cur_val > 15 {
+        let v = self.cur_val.int();
+        if v < 0 || v > 15 {
             self.print_err("Bad number");
             self.help(&[
                 "Since I expected to read a number between 0 and 15,",
                 "I changed this one to zero.",
             ]);
-            let v = self.cur_val;
             self.int_error(v);
-            self.cur_val = 0;
+            self.cur_val = ScannedValue::Int(0);
         }
     }
 
     pub fn scan_fifteen_bit_int(&mut self) {
         self.scan_int();
-        if self.cur_val < 0 || self.cur_val > 0x7FFF {
+        let v = self.cur_val.int();
+        if v < 0 || v > 0x7FFF {
             self.print_err("Bad mathchar");
             self.help(&[
                 "A mathchar number must be between 0 and 32767.",
                 "I changed this one to zero.",
             ]);
-            let v = self.cur_val;
             self.int_error(v);
-            self.cur_val = 0;
+            self.cur_val = ScannedValue::Int(0);
         }
     }
 
     // §462: scan_something_internal.
-    pub fn scan_something_internal(&mut self, level: u8, negative: bool) {
+    pub fn scan_something_internal(&mut self, level: ValueLevel, negative: bool) {
         let payload = self.eqtb.payload(self.cur_cs).clone();
         match self.cur_cmd {
             DEF_CODE => {
@@ -307,11 +392,13 @@ impl Vm {
                     _ => CodeKind::Cat,
                 };
                 self.scan_char_num();
-                self.cur_val = self.eqtb.code(kind, self.cur_val as u8);
-                self.cur_val_level = INT_VAL;
+                let index = self.cur_val.int() as u8;
+                self.cur_val = ScannedValue::Int(self.eqtb.code(kind, index));
             }
-            TOKS_REGISTER | ASSIGN_TOKS => {
-                if level != TOK_VAL {
+            TOKS_REGISTER | ASSIGN_TOKS | SET_FONT | DEF_FONT | DEF_FAMILY => {
+                // §462: token lists and font identifiers are only legal
+                // where a token value is wanted.
+                if level != ValueLevel::Toks {
                     self.print_err("Missing number, treated as zero");
                     self.help(&[
                         "A number should have been here; I inserted `0'.",
@@ -319,53 +406,62 @@ impl Vm {
                         "look up `weird error' in the index to The TeXbook.)",
                     ]);
                     self.back_error();
-                    self.cur_val = 0;
-                    self.cur_val_level = DIMEN_VAL;
-                } else if self.cur_cmd == TOKS_REGISTER {
-                    self.scan_register_num();
-                    self.cur_val_toks = self.eqtb.toks_regs.get(self.cur_val as u16);
-                    self.cur_val = 0;
-                    self.cur_val_level = TOK_VAL;
+                    self.cur_val = ScannedValue::Dimen(0);
+                } else if self.cur_cmd <= ASSIGN_TOKS {
+                    if self.cur_cmd == TOKS_REGISTER {
+                        self.scan_register_num();
+                        let n = self.cur_val.int() as u16;
+                        self.cur_val = ScannedValue::Toks(self.eqtb.toks_regs.get(n));
+                    } else {
+                        self.cur_val = ScannedValue::Toks(match payload {
+                            Payload::ToksParam(code) => self.eqtb.toks_par(code),
+                            Payload::ToksReg(index) => self.eqtb.toks_regs.get(index),
+                            _ => TokenList::default(),
+                        });
+                    }
                 } else {
-                    self.cur_val_toks = match payload {
-                        Payload::ToksParam(code) => self.eqtb.toks_par(code),
-                        Payload::ToksReg(index) => self.eqtb.toks_regs.get(index),
-                        _ => TokenList::default(),
-                    };
-                    self.cur_val = 0;
-                    self.cur_val_level = TOK_VAL;
+                    // §470: back up the internal command token and read the
+                    // font identifier; the result is an identifier value.
+                    self.back_input();
+                    self.scan_font_ident();
                 }
             }
             ASSIGN_INT => {
-                self.cur_val = match payload {
+                self.cur_val = ScannedValue::Int(match payload {
                     Payload::IntParam(code) => self.eqtb.int_par(code as usize),
                     Payload::IntReg(index) => self.eqtb.int_regs.get(index),
                     _ => 0,
-                };
-                self.cur_val_level = INT_VAL;
+                });
             }
             ASSIGN_DIMEN => {
-                self.cur_val = match payload {
+                self.cur_val = ScannedValue::Dimen(match payload {
                     Payload::DimenParam(code) => self.eqtb.dimen_par(code as usize),
                     Payload::DimenReg(index) => self.eqtb.dimen_regs.get(index),
                     _ => 0,
-                };
-                self.cur_val_level = DIMEN_VAL;
+                });
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
-                self.cur_val = 0;
-                self.cur_val_level = if self.cur_cmd == ASSIGN_MU_GLUE {
-                    MU_VAL
+                // §462: glue parameters and glue registers are fetched as
+                // whole specifications, never as a bare width.
+                let spec = match payload {
+                    Payload::GlueParam(code) | Payload::MuGlueParam(code) => {
+                        self.eqtb.glue_par(code as usize)
+                    }
+                    Payload::GlueReg(index) => self.eqtb.glue_regs.get(index),
+                    Payload::MuGlueReg(index) => self.eqtb.mu_glue_regs.get(index),
+                    _ => GlueSpec::default(),
+                };
+                self.cur_val = if self.cur_cmd == ASSIGN_MU_GLUE {
+                    ScannedValue::MuGlue(spec)
                 } else {
-                    GLUE_VAL
+                    ScannedValue::Glue(spec)
                 };
             }
             CHAR_GIVEN | MATH_GIVEN => {
-                self.cur_val = match payload {
+                self.cur_val = ScannedValue::Int(match payload {
                     Payload::Char(v) => v,
                     _ => self.cur_chr,
-                };
-                self.cur_val_level = INT_VAL;
+                });
             }
             REGISTER => {
                 let kind = match payload {
@@ -373,45 +469,30 @@ impl Vm {
                     _ => RegKind::Int,
                 };
                 self.scan_register_num();
-                let n = self.cur_val as u16;
-                match kind {
-                    RegKind::Int => {
-                        self.cur_val = self.eqtb.int_regs.get(n);
-                        self.cur_val_level = INT_VAL;
-                    }
-                    RegKind::Dimen => {
-                        self.cur_val = self.eqtb.dimen_regs.get(n);
-                        self.cur_val_level = DIMEN_VAL;
-                    }
-                    RegKind::Glue => {
-                        self.cur_val = 0;
-                        self.cur_val_level = GLUE_VAL;
-                    }
-                    RegKind::MuGlue => {
-                        self.cur_val = 0;
-                        self.cur_val_level = MU_VAL;
-                    }
-                }
+                let n = self.cur_val.int() as u16;
+                self.cur_val = match kind {
+                    RegKind::Int => ScannedValue::Int(self.eqtb.int_regs.get(n)),
+                    RegKind::Dimen => ScannedValue::Dimen(self.eqtb.dimen_regs.get(n)),
+                    RegKind::Glue => ScannedValue::Glue(self.eqtb.glue_regs.get(n)),
+                    RegKind::MuGlue => ScannedValue::MuGlue(self.eqtb.mu_glue_regs.get(n)),
+                };
             }
             SET_AUX => {
-                self.cur_val = if self.cur_chr == 0 { 1000 } else { -65536000 };
-                self.cur_val_level = if self.cur_chr == 0 {
-                    INT_VAL
+                self.cur_val = if self.cur_chr == 0 {
+                    ScannedValue::Int(1000)
                 } else {
-                    DIMEN_VAL
+                    ScannedValue::Dimen(-65536000)
                 };
             }
             LAST_ITEM => {
-                self.cur_val = match self.cur_chr {
+                self.cur_val = ScannedValue::Int(match self.cur_chr {
                     1 => self.eqtb.cur_level.get() as i32 - 1,
                     2 => self.eqtb.cur_group as i32,
                     _ => 0,
-                };
-                self.cur_val_level = INT_VAL;
+                });
             }
             SET_PREV_GRAF | SET_PAGE_INT => {
-                self.cur_val = 0;
-                self.cur_val_level = INT_VAL;
+                self.cur_val = ScannedValue::Int(0);
             }
             ASSIGN_FONT_DIMEN => {
                 // §575: find_font_dimen, then fetch the parameter.
@@ -419,32 +500,22 @@ impl Vm {
                     Some((fi, pi)) => self.fonts[fi].params[pi],
                     None => 0,
                 };
-                self.cur_val = value;
-                self.cur_val_level = DIMEN_VAL;
+                self.cur_val = ScannedValue::Dimen(value);
             }
             ASSIGN_FONT_INT => {
                 // §575: hyphen_char / skew_char.  Save the modifier before
                 // scanning, since the font identifier token overwrites it.
                 let which = self.cur_chr;
                 self.scan_font_ident();
-                let fi = self.cur_val as usize;
-                self.cur_val = if which == 0 {
+                let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
+                self.cur_val = ScannedValue::Int(if which == 0 {
                     self.fonts[fi].hyphen_char
                 } else {
                     self.fonts[fi].skew_char
-                };
-                self.cur_val_level = INT_VAL;
-            }
-            SET_FONT | DEF_FONT | DEF_FAMILY => {
-                // §462: back up the internal command token, then read a
-                // font identifier; the result is an identifier value.
-                self.back_input();
-                self.scan_font_ident();
-                self.cur_val_level = IDENT_VAL;
+                });
             }
             SET_PAGE_DIMEN => {
-                self.cur_val = 0;
-                self.cur_val_level = DIMEN_VAL;
+                self.cur_val = ScannedValue::Dimen(0);
             }
             _ => {
                 self.print_err("You can't use `");
@@ -453,54 +524,62 @@ impl Vm {
                 self.print_esc("the");
                 self.help(&["I'm forgetting what you said and using zero instead."]);
                 self.error();
-                if level != TOK_VAL {
-                    self.cur_val = 0;
-                    self.cur_val_level = DIMEN_VAL;
+                self.cur_val = if level != ValueLevel::Toks {
+                    ScannedValue::Dimen(0)
                 } else {
-                    self.cur_val = 0;
-                    self.cur_val_level = INT_VAL;
-                }
+                    ScannedValue::Int(0)
+                };
             }
         }
-        while self.cur_val_level > level {
-            self.cur_val_level -= 1;
+        // §413: convert to a lower level; mu glue first complains, then
+        // loses its stretch and shrink.
+        while self.cur_val.level() > level {
+            let old = std::mem::replace(&mut self.cur_val, ScannedValue::Int(0));
+            self.cur_val = match old {
+                ScannedValue::Glue(spec) => ScannedValue::Dimen(spec.width),
+                ScannedValue::MuGlue(spec) => {
+                    self.mu_error();
+                    ScannedValue::Glue(spec)
+                }
+                ScannedValue::Dimen(v) => ScannedValue::Int(v),
+                ScannedValue::Int(v) => ScannedValue::Int(v),
+                ScannedValue::Font(f) => ScannedValue::Int(f.0 as i32),
+                ScannedValue::Toks(_) => ScannedValue::Int(0),
+            };
         }
+        // §429: negate the scanned value.
         if negative {
-            self.cur_val = -self.cur_val;
+            self.cur_val.negate();
         }
     }
 
     // §466: the_toks.
     pub fn the_toks(&mut self) -> TokenList {
         self.get_x_token();
-        self.scan_something_internal(TOK_VAL, false);
-        if self.cur_val_level >= IDENT_VAL {
-            if self.cur_val_level == TOK_VAL {
-                return std::mem::take(&mut self.cur_val_toks);
-            }
+        self.scan_something_internal(ValueLevel::Toks, false);
+        match self.cur_val.clone() {
+            ScannedValue::Toks(list) => return list,
             // §470: an identifier value becomes a token for the frozen font
             // identifier (its text is the most recent user name, §1258).
-            let f = FontId(self.cur_val as u32);
-            let name = self.font(f).id_text.clone();
-            let cs = self.id_lookup(name.as_bytes());
-            return TokenList::new(vec![Token::cs(cs)]);
+            ScannedValue::Font(f) => {
+                let name = self.font(f).id_text.clone();
+                let cs = self.id_lookup(name.as_bytes());
+                return TokenList::new(vec![Token::cs(cs)]);
+            }
+            _ => {}
         }
         let old = self.selector;
         self.selector = crate::NEW_STRING;
         self.string_buf.clear();
-        match self.cur_val_level {
-            INT_VAL => self.print_int(self.cur_val),
-            DIMEN_VAL => {
-                self.print_scaled(self.cur_val);
+        match self.cur_val.clone() {
+            ScannedValue::Int(v) => self.print_int(v),
+            ScannedValue::Dimen(v) => {
+                self.print_scaled(v);
                 self.print_str("pt");
             }
-            GLUE_VAL => {
-                self.print_str("0.0pt");
-            }
-            MU_VAL => {
-                self.print_str("0.0mu");
-            }
-            _ => {}
+            ScannedValue::Glue(spec) => self.print_spec(&spec, "pt"),
+            ScannedValue::MuGlue(spec) => self.print_spec(&spec, "mu"),
+            ScannedValue::Font(_) | ScannedValue::Toks(_) => {}
         }
         self.selector = old;
         TokenList::new(self.str_toks())
@@ -534,13 +613,13 @@ impl Vm {
                 self.scan_int();
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
-                self.print_int(self.cur_val);
+                self.print_int(self.cur_val.int());
             }
             1 => {
                 self.scan_int();
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
-                self.print_roman_int(self.cur_val);
+                self.print_roman_int(self.cur_val.int());
             }
             2 => {
                 let save = self.scanner_status;
@@ -566,7 +645,7 @@ impl Vm {
             }
             4 => {
                 self.scan_font_ident();
-                let f = FontId(self.cur_val as u32);
+                let f = self.cur_val.font().unwrap_or(FontId::NULL);
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
                 self.print_font_name(f);
@@ -583,7 +662,10 @@ impl Vm {
         self.back_list(toks);
     }
 
-    // §473: scan_toks.
+    // §473: scan_toks.  The list is built in a local vector and returned
+    // by value: no `State` field is shared, so a nested scan (for example
+    // from an expansion performed while scanning an `\edef` body) can
+    // never clobber the outer list.
     pub fn scan_toks(&mut self, macro_def: bool, xpand: bool) -> Vec<Token> {
         if macro_def {
             self.scanner_status = DEFINING;
@@ -591,7 +673,7 @@ impl Vm {
             self.scanner_status = ABSORBING;
         }
         self.warning_index = self.cur_cs;
-        self.def_ref.clear();
+        let mut list: Vec<Token> = Vec::new();
         let mut hash_brace: Option<Token> = None;
         let mut t: u8 = 0;
         if macro_def {
@@ -601,8 +683,7 @@ impl Vm {
                     return Vec::new();
                 }
                 if self.cur_tok.is_brace() {
-                    let brace_tok = self.cur_tok;
-                    self.def_ref.push(Token::end_match());
+                    list.push(Token::end_match());
                     if self.cur_cmd == RIGHT_BRACE {
                         self.print_err("Missing { inserted");
                         self.align_state += 1;
@@ -611,9 +692,8 @@ impl Vm {
                             "which I'm going to interpret as `\\def\\a{}'.",
                         ]);
                         self.error();
-                        return self.def_ref.clone();
+                        return list;
                     }
-                    let _ = brace_tok;
                     break;
                 }
                 if self.cur_cmd == MAC_PARAM {
@@ -621,9 +701,8 @@ impl Vm {
                     self.get_token();
                     if self.cur_tok.is_left_brace() {
                         hash_brace = Some(self.cur_tok);
-                        let tok = self.cur_tok;
-                        self.def_ref.push(tok);
-                        self.def_ref.push(Token::end_match());
+                        list.push(self.cur_tok);
+                        list.push(Token::end_match());
                         break;
                     }
                     if t == 9 {
@@ -647,11 +726,7 @@ impl Vm {
                         self.cur_tok = s;
                     }
                 }
-                let tok = self.cur_tok;
-                self.def_ref.push(tok);
-            }
-            if hash_brace.is_some() {
-                // The left brace was already pushed, followed by end_match.
+                list.push(self.cur_tok);
             }
         } else {
             self.scan_left_brace();
@@ -676,7 +751,7 @@ impl Vm {
                         }
                     } else {
                         let toks = self.the_toks();
-                        self.def_ref.extend(toks.as_slice().iter().copied());
+                        list.extend(toks.as_slice().iter().copied());
                     }
                 }
             } else {
@@ -718,14 +793,13 @@ impl Vm {
                     }
                 }
             }
-            let tok = self.cur_tok;
-            self.def_ref.push(tok);
+            list.push(self.cur_tok);
         }
         self.scanner_status = crate::NORMAL;
         if let Some(h) = hash_brace {
-            self.def_ref.push(h);
+            list.push(h);
         }
-        self.def_ref.clone()
+        list
     }
 
     // §510: get_r_token.
@@ -764,6 +838,70 @@ impl Vm {
         self.scan_dimen(false, false, false);
     }
 
+    /// §461-463: scan a glue specification.  The width is scanned by
+    /// `scan_dimen`; `plus`/`minus` add a stretch/shrink component with its
+    /// order of infinity.  Sets `cur_val` to a `Glue`/`MuGlue` value.
+    pub fn scan_glue(&mut self, level: ValueLevel) -> GlueSpec {
+        let mu = level == ValueLevel::MuGlue;
+        let mut negative = false;
+        loop {
+            loop {
+                self.get_x_token();
+                if self.cur_cmd != SPACER {
+                    break;
+                }
+            }
+            if self.cur_tok.is_other(b'-') {
+                negative = !negative;
+                self.cur_tok = Token::other(b'+');
+            }
+            if !self.cur_tok.is_other(b'+') {
+                break;
+            }
+        }
+        if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
+            self.scan_something_internal(level, negative);
+            if self.cur_val.level() >= ValueLevel::Glue {
+                if self.cur_val.level() != level {
+                    self.mu_error();
+                }
+                return self.cur_val.glue_spec().unwrap_or_default();
+            }
+            if self.cur_val.level() == ValueLevel::Int {
+                self.scan_dimen(mu, false, true);
+            } else if level == ValueLevel::MuGlue {
+                self.mu_error();
+            }
+        } else {
+            self.back_input();
+            self.scan_dimen(mu, false, false);
+            if negative {
+                self.cur_val.negate();
+            }
+        }
+        let width = self.cur_val.int();
+        let mut spec = GlueSpec {
+            width,
+            ..GlueSpec::default()
+        };
+        if self.scan_keyword("plus") {
+            self.scan_dimen(mu, true, false);
+            spec.stretch = self.cur_val.int();
+            spec.stretch_order = self.cur_order;
+        }
+        if self.scan_keyword("minus") {
+            self.scan_dimen(mu, true, false);
+            spec.shrink = self.cur_val.int();
+            spec.shrink_order = self.cur_order;
+        }
+        self.cur_val = if mu {
+            ScannedValue::MuGlue(spec)
+        } else {
+            ScannedValue::Glue(spec)
+        };
+        spec
+    }
+
     fn mu_error(&mut self) {
         self.print_err("Incompatible glue units");
         self.help(&["I'm going to assume that 1mu=1pt when they're mixed."]);
@@ -776,6 +914,7 @@ impl Vm {
         let mut arith_error = false;
         self.cur_order = 0;
         let mut negative = false;
+        let mut val: i32 = self.cur_val.int();
         if !shortcut {
             loop {
                 loop {
@@ -794,23 +933,28 @@ impl Vm {
             }
             if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
                 if mu {
-                    self.scan_something_internal(MU_VAL, false);
-                    if self.cur_val_level >= GLUE_VAL {
-                        self.cur_val = 0; // glue width; no glue arena yet
+                    self.scan_something_internal(ValueLevel::MuGlue, false);
+                    match &self.cur_val {
+                        ScannedValue::MuGlue(spec) => {
+                            self.cur_val = ScannedValue::Dimen(spec.width);
+                            self.attach_sign(negative, arith_error);
+                            return;
+                        }
+                        ScannedValue::Glue(spec) => {
+                            self.cur_val = ScannedValue::Dimen(spec.width);
+                            self.mu_error();
+                        }
+                        ScannedValue::Dimen(_) => self.mu_error(),
+                        _ => {}
                     }
-                    if self.cur_val_level == MU_VAL {
-                        self.attach_sign(negative, arith_error);
-                        return;
-                    }
-                    if self.cur_val_level != INT_VAL {
-                        self.mu_error();
-                    }
+                    val = self.cur_val.int();
                 } else {
-                    self.scan_something_internal(DIMEN_VAL, false);
-                    if self.cur_val_level == DIMEN_VAL {
+                    self.scan_something_internal(ValueLevel::Dimen, false);
+                    if matches!(self.cur_val, ScannedValue::Dimen(_)) {
                         self.attach_sign(negative, arith_error);
                         return;
                     }
+                    val = self.cur_val.int();
                 }
             } else {
                 self.back_input();
@@ -819,9 +963,10 @@ impl Vm {
                 }
                 if !self.cur_tok.is_other(b'.') {
                     self.scan_int();
+                    val = self.cur_val.int();
                 } else {
                     self.radix = 10;
-                    self.cur_val = 0;
+                    val = 0;
                 }
                 if self.cur_tok.is_other(b',') {
                     self.cur_tok = Token::other(b'.');
@@ -831,9 +976,9 @@ impl Vm {
                 }
             }
         }
-        if self.cur_val < 0 {
+        if val < 0 {
             negative = !negative;
-            self.cur_val = -self.cur_val;
+            val = -val;
         }
 
         // §456: units.  First the infinite ones when allowed.
@@ -849,10 +994,11 @@ impl Vm {
                     self.cur_order += 1;
                 }
             }
+            self.cur_val = ScannedValue::Int(val);
             self.attach_fraction(&mut f, &mut arith_error);
         } else {
             // §457: an internal dimension may follow the number.
-            let save_cur_val = self.cur_val as i64;
+            let save_cur_val = val;
             loop {
                 self.get_x_token();
                 if self.cur_cmd != SPACER {
@@ -860,37 +1006,45 @@ impl Vm {
                 }
             }
             if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
-                if mu {
-                    self.scan_something_internal(MU_VAL, false);
-                    if self.cur_val_level >= GLUE_VAL {
-                        self.cur_val = 0;
-                    }
-                    if self.cur_val_level != MU_VAL {
-                        self.mu_error();
+                let v = if mu {
+                    self.scan_something_internal(ValueLevel::MuGlue, false);
+                    match &self.cur_val {
+                        ScannedValue::MuGlue(spec) => spec.width,
+                        ScannedValue::Glue(spec) => {
+                            let w = spec.width;
+                            self.mu_error();
+                            w
+                        }
+                        _ => {
+                            self.mu_error();
+                            self.cur_val.int()
+                        }
                     }
                 } else {
-                    self.scan_something_internal(DIMEN_VAL, false);
-                }
-                let v = self.cur_val as i64;
-                let frac = xn_over_d(v, f, 65536);
-                self.cur_val = (save_cur_val * v + frac) as i32;
+                    self.scan_something_internal(ValueLevel::Dimen, false);
+                    self.cur_val.int()
+                };
+                let frac = xn_over_d(v, f as i32, 65536, &mut arith_error);
+                let result = nx_plus_y(save_cur_val, v, frac.0, &mut arith_error);
+                self.cur_val = ScannedValue::Dimen(result);
                 self.attach_sign(negative, arith_error);
                 return;
             }
             self.back_input();
 
             // §458: em and ex.
-            let mut internal_v: Option<i64> = None;
+            let mut internal_v: Option<i32> = None;
             if !mu {
                 if self.scan_keyword("em") {
-                    internal_v = Some(self.quad() as i64);
+                    internal_v = Some(self.quad());
                 } else if self.scan_keyword("ex") {
-                    internal_v = Some(self.x_height() as i64);
+                    internal_v = Some(self.x_height());
                 }
             }
             if let Some(v) = internal_v {
-                let frac = xn_over_d(v, f, 65536);
-                self.cur_val = (save_cur_val * v + frac) as i32;
+                let frac = xn_over_d(v, f as i32, 65536, &mut arith_error);
+                let result = nx_plus_y(save_cur_val, v, frac.0, &mut arith_error);
+                self.cur_val = ScannedValue::Dimen(result);
                 self.scan_optional_space();
                 self.attach_sign(negative, arith_error);
                 return;
@@ -899,6 +1053,7 @@ impl Vm {
             // §459: mu units.
             if mu {
                 if self.scan_keyword("mu") {
+                    self.cur_val = ScannedValue::Int(val);
                     self.attach_fraction(&mut f, &mut arith_error);
                 } else {
                     self.print_err("Illegal unit of measure (");
@@ -910,14 +1065,18 @@ impl Vm {
                         "two letters. (See Chapter 27 of The TeXbook.)",
                     ]);
                     self.error();
+                    self.cur_val = ScannedValue::Int(val);
                     self.attach_fraction(&mut f, &mut arith_error);
                 }
             } else {
                 // §460: true and the ordinary units.
                 if self.scan_keyword("true") {
-                    self.prepare_mag(&mut f);
+                    self.cur_val = ScannedValue::Int(val);
+                    self.prepare_mag(&mut f, &mut arith_error);
+                    val = self.cur_val.int();
                 }
                 if self.scan_keyword("pt") {
+                    self.cur_val = ScannedValue::Int(val);
                     self.attach_fraction(&mut f, &mut arith_error);
                 } else {
                     let mut num: i64 = 1;
@@ -966,14 +1125,15 @@ impl Vm {
                     }
                     if sp {
                         // scaled points: the fraction is discarded (§461).
+                        self.cur_val = ScannedValue::Int(val);
                     } else {
-                        let (q, rem) = xn_over_d_pair(self.cur_val as i64, num, denom);
-                        self.cur_val = q;
-                        let big = num * f + 65536 * rem;
-                        let mut f2 = big / denom;
-                        self.cur_val += (f2 / 65536) as i32;
+                        let (q, rem) = xn_over_d(val, num as i32, denom as i32, &mut arith_error);
+                        val = q;
+                        let mut f2 = (num * f + 65536 * rem as i64) / denom;
+                        val += (f2 / 65536) as i32;
                         f2 %= 65536;
                         f = f2;
+                        self.cur_val = ScannedValue::Int(val);
                         self.attach_fraction(&mut f, &mut arith_error);
                     }
                 }
@@ -984,37 +1144,39 @@ impl Vm {
     }
 
     fn attach_fraction(&mut self, f: &mut i64, arith_error: &mut bool) {
-        if self.cur_val >= 0x40000 {
+        let v = self.cur_val.int();
+        if v >= 0x40000 {
             *arith_error = true;
         } else {
-            self.cur_val = (self.cur_val as i64 * 65536 + *f) as i32;
+            self.cur_val = ScannedValue::Dimen((v as i64 * 65536 + *f) as i32);
         }
     }
 
     fn attach_sign(&mut self, negative: bool, arith_error: bool) {
-        if arith_error || self.cur_val.unsigned_abs() >= 0x4000_0000 {
+        let mut v = self.cur_val.int();
+        if arith_error || v.unsigned_abs() >= 0x4000_0000 {
             self.print_err("Dimension too large");
             self.help(&[
                 "I can't work with sizes bigger than about 19 feet.",
                 "Continue and I'll use the largest value I can.",
             ]);
             self.error();
-            self.cur_val = 0x3FFF_FFFF;
+            v = 0x3FFF_FFFF;
         }
         if negative {
-            self.cur_val = -self.cur_val;
+            v = -v;
         }
-        self.cur_val_level = DIMEN_VAL;
+        self.cur_val = ScannedValue::Dimen(v);
     }
 
-    fn prepare_mag(&mut self, f: &mut i64) {
+    fn prepare_mag(&mut self, f: &mut i64, arith_error: &mut bool) {
         let mag = self.eqtb.int_par(MAG_CODE);
-        if mag != 1000 && mag != 0 {
-            let (q, rem) = xn_over_d_pair(self.cur_val as i64, 1000, mag as i64);
-            self.cur_val = q;
-            let big = 1000 * *f + 65536 * rem;
-            let mut f2 = big / mag as i64;
-            self.cur_val += (f2 / 65536) as i32;
+        if mag != 1000 && mag > 0 {
+            let (q, rem) = xn_over_d(self.cur_val.int(), 1000, mag, arith_error);
+            self.cur_val = ScannedValue::Int(q);
+            let mut f2 = (1000 * *f + 65536 * rem as i64) / mag as i64;
+            let q2 = self.cur_val.int() + (f2 / 65536) as i32;
+            self.cur_val = ScannedValue::Int(q2);
             f2 %= 65536;
             *f = f2;
         }
@@ -1043,21 +1205,80 @@ impl Vm {
     }
 }
 
-fn xn_over_d(x: i64, y: i64, z: i64) -> i64 {
-    if z == 0 {
-        return i32::MAX as i64;
-    }
-    x * y / z
-}
-
-fn xn_over_d_pair(x: i64, y: i64, z: i64) -> (i32, i64) {
-    if z == 0 {
-        return (i32::MAX, 0);
-    }
-    let q = x * y / z;
-    let r = x * y % z;
-    (q as i32, r)
-}
-
 /// Scanners are called by the command handlers; they register no primitives.
 pub fn register(_r: &mut crate::registry::Registry) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Vm;
+    use crate::cmd::BATCH_MODE;
+
+    fn vm_with_input(tokens: Vec<Token>) -> Vm {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.begin_token_list(TokenList::new(tokens), 0);
+        vm
+    }
+
+    /// A test-only expandable command whose handler starts a nested
+    /// `scan_toks` on the following braced text.  If `scan_toks` used shared
+    /// state, the inner scan would clobber the outer list.
+    fn nested_scan_handler(vm: &mut Vm) {
+        let inner = vm.scan_toks(false, false);
+        assert_eq!(inner, vec![Token::other(b'i')]);
+    }
+
+    #[test]
+    fn scan_toks_nested_scans_keep_their_own_list() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.primitive("nested", crate::cmd::TOP_BOT_MARK, 0);
+        let cs = vm.id_lookup(b"nested");
+        {
+            let mut r = crate::registry::Registry::new(&mut vm.state.eqtb, &mut vm.handlers);
+            r.expand_handler(crate::cmd::TOP_BOT_MARK, nested_scan_handler);
+        }
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::other(b'a'),
+                Token::cs(cs),
+                Token::left_brace(),
+                Token::other(b'i'),
+                Token::right_brace(),
+                Token::other(b'b'),
+                Token::right_brace(),
+            ]),
+            0,
+        );
+        let outer = vm.scan_toks(false, true);
+        assert_eq!(outer, vec![Token::other(b'a'), Token::other(b'b')]);
+    }
+
+    /// `scan_toks` keeps its result in a local vector.  Two scans therefore
+    /// own independent lists.
+    #[test]
+    fn scan_toks_returns_owned_lists() {
+        let mut vm = vm_with_input(vec![
+            Token::left_brace(),
+            Token::other(b'a'),
+            Token::other(b'b'),
+            Token::right_brace(),
+        ]);
+        let first = vm.scan_toks(false, false);
+        assert_eq!(first.len(), 2);
+        assert_eq!(first[0], Token::other(b'a'));
+
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::other(b'c'),
+                Token::right_brace(),
+            ]),
+            0,
+        );
+        let second = vm.scan_toks(false, false);
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0], Token::other(b'c'));
+        assert_eq!(first[1], Token::other(b'b'));
+    }
+}

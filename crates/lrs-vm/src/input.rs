@@ -713,6 +713,17 @@ fn hex_value(c: u8, cc: u8) -> u8 {
 }
 
 /// Register the input/lexer primitives this module implements.
+/// §366: `\input` / `\endinput` as an expandable handler.
+pub fn expand_input(vm: &mut Vm) {
+    if vm.cur_chr > 0 {
+        vm.force_eof = true;
+    } else if vm.name_in_progress {
+        vm.insert_relax();
+    } else {
+        vm.start_input();
+    }
+}
+
 pub fn register(r: &mut Registry) {
     r.primitive(" ", EX_SPACE, 0);
     r.primitive("input", INPUT, 0);
@@ -720,4 +731,5 @@ pub fn register(r: &mut Registry) {
     r.primitive("ignorespaces", IGNORE_SPACES, 0);
     r.primitive("par", PAR_END, 256);
     r.primitive("end", STOP, 0);
+    r.expand_handler(INPUT, expand_input);
 }

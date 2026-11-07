@@ -1,0 +1,53 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**16-assign-reassign-levels.tex
+(./16-assign-reassign-levels.tex (./prelude.tex){into \tracingassigns=1}
+{changing \a=undefined}
+{into \a=macro:->a}
+{changing \a=macro:->a}
+{into \a=macro:->a}
+{changing \a=macro:->a}
+{into \a=macro:->b}
+{globally changing \a=macro:->b}
+{into \a=macro:->b}
+
+> \a=macro:
+->b.
+l.7 \show\a
+           
+
+{changing \count0=0}
+{into \count0=1}
+{reassigning \count0=1}
+{changing \count0=1}
+{into \count0=2}
+{globally changing \count0=2}
+{into \count0=2}
+> 2.
+l.11 \showthe\count0
+                    
+
+{changing \dimen0=0.0pt}
+{into \dimen0=1.0pt}
+{reassigning \dimen0=1.0pt}
+{changing \dimen0=1.0pt}
+{into \dimen0=2.0pt}
+{globally changing \dimen0=2.0pt}
+{into \dimen0=2.0pt}
+> 2.0pt.
+l.15 \showthe\dimen0
+                    
+
+{changing \catcode64=12}
+{into \catcode64=11}
+{changing \catcode64=11}
+{into \catcode64=12}
+{globally changing \catcode64=12}
+{into \catcode64=12}
+> 12.
+l.18 \showthe\catcode`\@
+                        
+
+ )
+No pages of output.

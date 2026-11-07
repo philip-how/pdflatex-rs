@@ -1,0 +1,19 @@
+\input prelude
+\tracingassigns=1
+\def\a{a}
+\def\a{a}
+{\def\a{b}
+ \gdef\a{b}}
+\show\a
+\count0=1
+\count0=1
+{\count0=2 \global\count0=2}
+\showthe\count0
+\dimen0=1pt
+\dimen0=1pt
+{\dimen0=2pt \global\dimen0=2pt}
+\showthe\dimen0
+\catcode`\@=11
+{\catcode`\@=12 \global\catcode`\@=12}
+\showthe\catcode`\@
+\end

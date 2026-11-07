@@ -21,6 +21,19 @@ impl Vm {
                 }
                 self.print_meaning();
             }
+            1 => {
+                self.scan_eight_bit_int();
+                let n = self.cur_val.int();
+                self.begin_diagnostic();
+                self.print_nl("> \\box");
+                self.print_int(n);
+                self.print_char(b'=' as i32);
+                match self.eqtb.box_regs.get(n as u16) {
+                    None => self.print_str("void"),
+                    Some(b) => self.show_box(b),
+                }
+                long_form = true;
+            }
             2 => {
                 let list = self.the_toks();
                 self.print_nl("> ");
@@ -67,6 +80,7 @@ impl Vm {
 /// Register implemented diagnostics.
 pub fn register(r: &mut Registry) {
     r.primitive("show", XRAY, 0);
+    r.primitive("showbox", XRAY, 1);
     r.primitive("showthe", XRAY, 2);
     r.primitive("showgroups", XRAY, 4);
 }

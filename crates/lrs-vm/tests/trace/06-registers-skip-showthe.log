@@ -1,0 +1,62 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-skip-showthe.tex
+(./06-registers-skip-showthe.tex (./prelude.tex)
+> 1.0pt plus 2.0fil minus 3.0fill.
+l.4 \showthe\skip0
+                  
+
+> 1.5pt plus -2.0pt minus 0.00005pt.
+l.6 \showthe\skip0
+                  
+
+> 2.0mu plus 1.0fil minus 3.0mu.
+l.8 \showthe\muskip0
+                    
+
+> 3.0pt plus 4.0pt minus 5.0pt.
+l.10 \showthe\parskip
+                     
+
+> 3.0mu.
+l.12 \showthe\thinmuskip
+                        
+
+> 1.5pt plus -2.0pt minus 0.00005pt.
+l.14 \showthe\skip1
+                   
+
+> 1.0pt plus 2.0fil minus 3.0fill.
+<to be read again> 
+                   }
+l.16  \showthe\skip0}
+                     
+
+> 1.5pt plus -2.0pt minus 0.00005pt.
+l.17 \showthe\skip0
+                   
+
+> 1.0pt plus 2.0fil minus 3.0fill.
+l.19 \showthe\skip0
+                   
+
+> -1.0pt plus -2.0fil minus -3.0fill.
+l.21 \showthe\skip2
+                   
+
+> 1.0pt.
+l.23 \showthe\dimen0
+                    
+
+! Incompatible glue units.
+l.24 \skip3=\thinmuskip
+                       
+I'm going to assume that 1mu=1pt when they're mixed.
+
+> 3.0pt.
+l.25 \showthe\skip3
+                   
+
+ )
+No pages of output.

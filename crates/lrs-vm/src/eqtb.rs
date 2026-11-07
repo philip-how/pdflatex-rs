@@ -124,7 +124,25 @@ pub const V_OFFSET_CODE: usize = 19;
 pub const EMERGENCY_STRETCH_CODE: usize = 20;
 pub const DIMEN_PARS: usize = 21;
 
-// Glue parameters (the last three are math glue).
+// Glue parameters (§232; the last three are math glue).
+pub const LINE_SKIP_CODE: usize = 0;
+pub const BASELINE_SKIP_CODE: usize = 1;
+pub const PAR_SKIP_CODE: usize = 2;
+pub const ABOVE_DISPLAY_SKIP_CODE: usize = 3;
+pub const BELOW_DISPLAY_SKIP_CODE: usize = 4;
+pub const ABOVE_DISPLAY_SHORT_SKIP_CODE: usize = 5;
+pub const BELOW_DISPLAY_SHORT_SKIP_CODE: usize = 6;
+pub const LEFT_SKIP_CODE: usize = 7;
+pub const RIGHT_SKIP_CODE: usize = 8;
+pub const TOP_SKIP_CODE: usize = 9;
+pub const SPLIT_TOP_SKIP_CODE: usize = 10;
+pub const TAB_SKIP_CODE: usize = 11;
+pub const SPACE_SKIP_CODE: usize = 12;
+pub const XSPACE_SKIP_CODE: usize = 13;
+pub const PAR_FILL_SKIP_CODE: usize = 14;
+pub const THIN_MU_SKIP_CODE: usize = 15;
+pub const MED_MU_SKIP_CODE: usize = 16;
+pub const THICK_MU_SKIP_CODE: usize = 17;
 pub const GLUE_PARS: usize = 18;
 
 // Token-list parameters (§224).
@@ -265,7 +283,7 @@ pub enum Payload {
     Code(CodeKind),
     MathFont(FontSub),
     Font(FontId),
-    Node(NodeId),
+    Node(Option<NodeId>),
 }
 
 impl Payload {
@@ -332,7 +350,7 @@ impl Payload {
             Payload::Code(k) => k.base(),
             Payload::MathFont(s) => s.base(),
             Payload::Font(f) => f.0 as i32,
-            Payload::Node(n) => n.0 as i32,
+            Payload::Node(n) => n.map(|n| n.0 as i32).unwrap_or(0),
         }
     }
 
@@ -347,6 +365,15 @@ impl Payload {
         match self {
             Payload::Font(f) => Some(*f),
             _ => None,
+        }
+    }
+
+    /// `equiv(p)=e` in `etex.ch` §19.277.  Macro bodies compare by pointer
+    /// identity (as TeX compares `def_ref`); every other payload by value.
+    pub fn equiv(&self, other: &Payload) -> bool {
+        match (self, other) {
+            (Payload::Macro(a), Payload::Macro(b)) => a.ptr_eq(b),
+            _ => self == other,
         }
     }
 }
@@ -409,7 +436,7 @@ pub enum OldValue {
     Meaning(Meaning),
     Glue(GlueSpec),
     TokenList(TokenList),
-    Node(NodeId),
+    Node(Option<NodeId>),
     Font(FontId),
 }
 
@@ -565,7 +592,7 @@ pub struct Eqtb {
     pub glue_regs: RegFile<GlueSpec>,
     pub mu_glue_regs: RegFile<GlueSpec>,
     pub toks_regs: RegFile<TokenList>,
-    pub box_regs: RegFile<NodeId>,
+    pub box_regs: RegFile<Option<NodeId>>,
 }
 
 impl Eqtb {
@@ -596,7 +623,7 @@ impl Eqtb {
             glue_regs: RegFile::new(GlueSpec::default()),
             mu_glue_regs: RegFile::new(GlueSpec::default()),
             toks_regs: RegFile::new(TokenList::default()),
-            box_regs: RegFile::new(NodeId(0)),
+            box_regs: RegFile::new(None),
         };
         eqtb.init_defaults();
         eqtb
@@ -680,6 +707,12 @@ impl Eqtb {
     #[inline]
     pub fn payload(&self, cs: CsId) -> &Payload {
         &self.meanings[cs.0 as usize].payload
+    }
+
+    /// `eq_type(p)=t and equiv(p)=e` (`etex.ch` §19.277).
+    pub fn meaning_equiv(&self, cs: CsId, meaning: &Meaning) -> bool {
+        let old = &self.meanings[cs.0 as usize];
+        old.cmd == meaning.cmd && old.payload.equiv(&meaning.payload)
     }
 
     #[inline]
@@ -899,6 +932,34 @@ impl Eqtb {
             let old = self.glue_regs.get(index);
             self.save_reg(Location::GlueReg(index), level, OldValue::Glue(old));
             self.glue_regs.set(index, v, self.cur_level);
+        }
+    }
+
+    pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.glue_pars[code] = v;
+            self.glue_par_levels[code] = Level::ONE;
+            return;
+        }
+        if self.glue_par_levels[code] != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::GlueParam(code as u16),
+                old: OldValue::Glue(self.glue_pars[code]),
+                level: self.glue_par_levels[code],
+            });
+        }
+        self.glue_pars[code] = v;
+        self.glue_par_levels[code] = self.cur_level;
+    }
+
+    pub fn assign_box_reg(&mut self, index: u16, node: Option<NodeId>, global: bool) {
+        if global {
+            self.box_regs.set(index, node, Level::ONE);
+        } else {
+            let level = self.box_regs.level(index);
+            let old = self.box_regs.get(index);
+            self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
+            self.box_regs.set(index, node, self.cur_level);
         }
     }
 
