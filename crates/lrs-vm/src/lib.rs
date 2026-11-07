@@ -9,6 +9,7 @@
 pub mod cmd;
 pub mod control;
 pub mod eqtb;
+pub mod host;
 pub mod ids;
 pub mod error;
 pub mod input;
@@ -16,11 +17,10 @@ pub mod print;
 pub mod scan;
 pub mod token;
 
-use std::fs::File;
-use std::io::Write;
 
 use cmd::*;
 use eqtb::*;
+use host::Host;
 use ids::*;
 use token::*;
 
@@ -41,7 +41,7 @@ pub const ALIGNING: u8 = 4;
 pub const ABSORBING: u8 = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum State {
+pub enum LexState {
     MidLine,
     SkipBlanks,
     NewLine,
@@ -57,7 +57,7 @@ pub enum InputName {
 
 #[derive(Clone, Debug)]
 pub struct InputState {
-    pub state: State,
+    pub state: LexState,
     /// File index (`in_open`) for file levels; token-list type otherwise.
     pub index: u32,
     pub start: usize,
@@ -89,7 +89,7 @@ impl FileName {
     }
 }
 
-pub struct Vm {
+pub struct State {
     pub eqtb: Eqtb,
     pub param_stack: Vec<TokenList>,
 
@@ -149,8 +149,6 @@ pub struct Vm {
     pub first_count: usize,
     pub string_buf: Vec<u8>,
     pub context_l: usize,
-    pub term_out: std::io::Stdout,
-    pub log_file: Option<File>,
     pub log_name: String,
     pub log_opened: bool,
     pub job_name: String,
@@ -167,13 +165,33 @@ pub struct Vm {
     pub output_active: bool,
 }
 
+/// The interpreter: serializable `State` plus the host services that must
+/// never go into a format snapshot.
+pub struct Vm {
+    pub state: State,
+    pub host: Host,
+}
+
+impl std::ops::Deref for Vm {
+    type Target = State;
+    fn deref(&self) -> &State {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for Vm {
+    fn deref_mut(&mut self) -> &mut State {
+        &mut self.state
+    }
+}
+
 impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
-        let mut vm = Vm {
+        let state = State {
             eqtb: Eqtb::new(),
             param_stack: Vec::new(),
             input_stack: vec![InputState {
-                state: State::NewLine,
+                state: LexState::NewLine,
                 index: 0,
                 start: 1,
                 loc: 1,
@@ -232,8 +250,6 @@ impl Vm {
             first_count: 0,
             string_buf: Vec::new(),
             context_l: 0,
-            term_out: std::io::stdout(),
-            log_file: None,
             log_name: String::new(),
             log_opened: false,
             job_name: String::new(),
@@ -245,60 +261,24 @@ impl Vm {
             total_pages: 0,
             output_active: false,
         };
+        let host = Host::new();
+        let mut vm = Vm { state, host };
+        if let Some(n) = vm.host.max_print_line {
+            vm.max_print_line = n;
+        }
+        let (year, month, day, time) = (
+            vm.host.year,
+            vm.host.month,
+            vm.host.day,
+            vm.host.time,
+        );
+        vm.eqtb.set_int_par(YEAR_CODE, year);
+        vm.eqtb.set_int_par(MONTH_CODE, month);
+        vm.eqtb.set_int_par(DAY_CODE, day);
+        vm.eqtb.set_int_par(TIME_CODE, time);
         vm.init_primitives();
         vm.history = FATAL_ERROR_STOP;
-        vm.configure_from_kpathsea();
         vm
-    }
-
-    /// TeX Live's `texmf.cnf` may override `max_print_line`; pdfTeX honours
-    /// it, so the log oracle does too.  Defaults remain the `tex.ini` values.
-    fn configure_from_kpathsea(&mut self) {
-        if let Ok(out) = std::process::Command::new("date")
-            .arg("+%Y %m %d %H %M")
-            .output()
-        {
-            if out.status.success() {
-                if let Ok(s) = String::from_utf8(out.stdout) {
-                    let parts: Vec<i32> = s
-                        .split_whitespace()
-                        .filter_map(|x| x.parse().ok())
-                        .collect();
-                    if parts.len() == 5 {
-                        self.eqtb
-                            .set_int_par(crate::eqtb::YEAR_CODE, parts[0]);
-                        self.eqtb
-                            .set_int_par(crate::eqtb::MONTH_CODE, parts[1]);
-                        self.eqtb.set_int_par(crate::eqtb::DAY_CODE, parts[2]);
-                        self.eqtb.set_int_par(
-                            crate::eqtb::TIME_CODE,
-                            parts[3] * 60 + parts[4],
-                        );
-                    }
-                }
-            }
-        }
-        if let Ok(out) = std::process::Command::new("kpsewhich")
-            .arg("--var-value=max_print_line")
-            .output()
-        {
-            if out.status.success() {
-                if let Ok(s) = String::from_utf8(out.stdout) {
-                    if let Ok(n) = s.trim().parse::<usize>() {
-                        if n > 0 {
-                            self.max_print_line = n;
-                        }
-                    }
-                }
-            }
-        }
-        if let Ok(s) = std::env::var("LRS_MAX_PRINT_LINE") {
-            if let Ok(n) = s.trim().parse::<usize>() {
-                if n > 0 {
-                    self.max_print_line = n;
-                }
-            }
-        }
     }
 
     // ---------------------------------------------------------------
@@ -604,7 +584,7 @@ impl Vm {
             let lvl = self.input_stack.first_mut().unwrap();
             lvl.start = 1;
             lvl.loc = 1;
-            lvl.state = State::NewLine;
+            lvl.state = LexState::NewLine;
             lvl.limit = limit;
             lvl.line = 0;
         }
@@ -643,13 +623,12 @@ impl Vm {
         };
         // Terminal banner (§57).  The log banner is written when the log is
         // opened, so that the `**file` line follows it.
-        let mut out = std::io::stdout();
-        let _ = writeln!(out, "{banner}");
-        let _ = writeln!(out, " restricted \\write18 enabled.");
+        self.host.write_term(format!("{banner}\n").as_bytes());
+        self.host
+            .write_term(b" restricted \\write18 enabled.\n");
         if self.etex {
-            let _ = writeln!(out, "entering extended mode");
+            self.host.write_term(b"entering extended mode\n");
         }
-        let _ = out.flush();
     }
 
     pub fn open_log_file(&mut self) {
@@ -660,10 +639,8 @@ impl Vm {
             self.job_name = "texput".to_string();
         }
         let name = format!("{}.log", self.job_name);
-        let file = File::create(&name);
-        match file {
-            Ok(f) => {
-                self.log_file = Some(f);
+        match self.host.open_log(&name) {
+            Ok(()) => {
                 self.log_name = name;
                 self.log_opened = true;
                 self.selector = if self.interaction == BATCH_MODE {
@@ -679,9 +656,7 @@ impl Vm {
                     self.write_log_line(" restricted \\write18 enabled.");
                     self.write_log_line(" %&-line parsing enabled.");
                 }
-                if let Some(f) = self.log_file.as_mut() {
-                    let _ = f.write_all(b"**");
-                }
+                self.host.write_log(b"**");
                 self.file_offset = 2;
                 // Append the first input line.
                 let line = self.first_input_line.clone();
@@ -703,10 +678,8 @@ impl Vm {
     /// Write one physical line directly to the log, without selector
     /// bookkeeping (§537).
     fn write_log_line(&mut self, s: &str) {
-        if let Some(f) = self.log_file.as_mut() {
-            let _ = f.write_all(s.as_bytes());
-            let _ = f.write_all(b"\n");
-        }
+        self.host.write_log(s.as_bytes());
+        self.host.write_log(b"\n");
         self.file_offset = 0;
     }
 
@@ -729,9 +702,7 @@ impl Vm {
             self.print_str("No pages of output.");
             self.print_ln();
         }
-        if let Some(f) = self.log_file.as_mut() {
-            let _ = f.flush();
-        }
+        self.host.flush_log();
         if self.log_opened {
             self.selector = self.selector.saturating_sub(2);
             if self.selector == TERM_ONLY {
@@ -742,6 +713,6 @@ impl Vm {
                 self.print_char(b'.' as i32);
             }
         }
-        let _ = std::io::stdout().flush();
+        self.host.flush_term();
     }
 }

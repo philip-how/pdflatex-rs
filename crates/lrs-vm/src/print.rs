@@ -1,6 +1,5 @@
 //! Printing, diagnostics and log output (`tex.web` §54-71, §262-266, §292-299).
 
-use std::io::Write;
 
 use crate::cmd::*;
 use crate::eqtb::*;
@@ -15,25 +14,17 @@ impl Vm {
     pub fn print_ln(&mut self) {
         match self.selector {
             TERM_AND_LOG => {
-                let mut out = std::io::stdout();
-                let _ = out.write_all(b"\n");
-                let _ = out.flush();
-                if let Some(f) = self.log_file.as_mut() {
-                    let _ = f.write_all(b"\n");
-                }
+                self.host.write_term(b"\n");
+                self.host.write_log(b"\n");
                 self.term_offset = 0;
                 self.file_offset = 0;
             }
             LOG_ONLY => {
-                if let Some(f) = self.log_file.as_mut() {
-                    let _ = f.write_all(b"\n");
-                }
+                self.host.write_log(b"\n");
                 self.file_offset = 0;
             }
             TERM_ONLY => {
-                let mut out = std::io::stdout();
-                let _ = out.write_all(b"\n");
-                let _ = out.flush();
+                self.host.write_term(b"\n");
                 self.term_offset = 0;
             }
             NO_PRINT | PSEUDO | NEW_STRING => {}
@@ -57,44 +48,32 @@ impl Vm {
         let b = s as u8;
         match self.selector {
             TERM_AND_LOG => {
-                let mut out = std::io::stdout();
-                let _ = out.write_all(&[b]);
-                if let Some(f) = self.log_file.as_mut() {
-                    let _ = f.write_all(&[b]);
-                }
+                self.host.write_term(&[b]);
+                self.host.write_log(&[b]);
                 self.term_offset += 1;
                 self.file_offset += 1;
                 if self.term_offset == self.max_print_line {
-                    let _ = out.write_all(b"\n");
-                    let _ = out.flush();
+                    self.host.write_term(b"\n");
                     self.term_offset = 0;
                 }
                 if self.file_offset == self.max_print_line {
-                    if let Some(f) = self.log_file.as_mut() {
-                        let _ = f.write_all(b"\n");
-                    }
+                    self.host.write_log(b"\n");
                     self.file_offset = 0;
                 }
             }
             LOG_ONLY => {
-                if let Some(f) = self.log_file.as_mut() {
-                    let _ = f.write_all(&[b]);
-                }
+                self.host.write_log(&[b]);
                 self.file_offset += 1;
                 if self.file_offset == self.max_print_line {
-                    if let Some(f) = self.log_file.as_mut() {
-                        let _ = f.write_all(b"\n");
-                    }
+                    self.host.write_log(b"\n");
                     self.file_offset = 0;
                 }
             }
             TERM_ONLY => {
-                let mut out = std::io::stdout();
-                let _ = out.write_all(&[b]);
+                self.host.write_term(&[b]);
                 self.term_offset += 1;
                 if self.term_offset == self.max_print_line {
-                    let _ = out.write_all(b"\n");
-                    let _ = out.flush();
+                    self.host.write_term(b"\n");
                     self.term_offset = 0;
                 }
             }

@@ -1,14 +1,12 @@
 //! The input stacks and `get_next` (`tex.web` §300-399).
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 use crate::cmd::*;
+use crate::host::Host;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
 use crate::{
-    FileData, FileName, InputName, State, Vm, ABSORBING, ALIGNING, BACKED_UP, DEFINING,
+    FileData, FileName, InputName, LexState, Vm, ABSORBING, ALIGNING, BACKED_UP, DEFINING,
     INSERTED, MACRO, MATCHING, NORMAL, PARAMETER, V_TEMPLATE,
 };
 
@@ -29,7 +27,7 @@ impl Vm {
         self.in_open += 1;
         let start = self.first;
         let mut lvl = self.cur_input().clone();
-        lvl.state = State::MidLine;
+        lvl.state = LexState::MidLine;
         lvl.index = self.in_open as u32;
         lvl.start = start;
         lvl.list = TokenList::default();
@@ -91,52 +89,6 @@ impl Vm {
         true
     }
 
-    // §315-320: file lookup.  The native TEXMF lookup will replace the
-    // `kpsewhich` subprocess later; it is behind this one function.
-    pub fn find_file(name: &str) -> Option<(PathBuf, String)> {
-        let p = Path::new(name);
-        if p.is_file() {
-            let display = if p.components().count() == 1 {
-                format!("./{name}")
-            } else {
-                name.to_string()
-            };
-            return Some((p.to_path_buf(), display));
-        }
-        if let Ok(out) = Command::new("kpsewhich").arg(name).output() {
-            if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if !s.is_empty() && Path::new(&s).is_file() {
-                    return Some((PathBuf::from(s.clone()), s));
-                }
-            }
-        }
-        None
-    }
-
-    fn read_file_lines(path: &Path) -> Vec<Vec<u8>> {
-        let data = std::fs::read(path).unwrap_or_default();
-        let mut lines = Vec::new();
-        let mut cur = Vec::new();
-        for &b in &data {
-            if b == b'\n' {
-                if cur.last() == Some(&b'\r') {
-                    cur.pop();
-                }
-                lines.push(std::mem::take(&mut cur));
-            } else {
-                cur.push(b);
-            }
-        }
-        if !cur.is_empty() {
-            lines.push(cur);
-        }
-        if lines.is_empty() {
-            lines.push(Vec::new());
-        }
-        lines
-    }
-
     // §309: start_input.
     pub fn start_input(&mut self) {
         let fname = self.scan_file_name();
@@ -145,7 +97,7 @@ impl Vm {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
-        let Some((path, display)) = Self::find_file(&full) else {
+        let Some((path, display)) = Host::find_file(&full) else {
             self.print_err("I can't find file `");
             self.print_str(&full);
             self.print_str("'.");
@@ -160,7 +112,7 @@ impl Vm {
             self.job_name = fname.name.clone();
             self.open_log_file();
         }
-        let lines = Self::read_file_lines(&path);
+        let lines = Host::read_file_lines(&path);
         let file = self.files.len();
         self.files.push(FileData {
             name: fname.name.clone(),
@@ -180,7 +132,7 @@ impl Vm {
         self.open_parens += 1;
         let disp = display.clone();
         self.slow_print(&disp);
-        self.cur_input_mut().state = State::NewLine;
+        self.cur_input_mut().state = LexState::NewLine;
         if !self.read_next_line() {
             // An empty file is treated as a single blank line.
             let idx = self.input_stack.len() - 1;
@@ -204,7 +156,7 @@ impl Vm {
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = self.cur_input().state;
-            if state != State::TokenList {
+            if state != LexState::TokenList {
                 'switch: loop {
                     let loc = self.cur_input().loc;
                     let limit = self.cur_input().limit;
@@ -220,7 +172,7 @@ impl Vm {
                             if cat == IGNORE {
                                 continue 'switch;
                             }
-                            if (state == State::SkipBlanks || state == State::NewLine)
+                            if (state == LexState::SkipBlanks || state == LexState::NewLine)
                                 && cat == SPACER
                             {
                                 continue 'switch;
@@ -234,7 +186,7 @@ impl Vm {
                                 self.cur_cs = cs;
                                 self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
                                 self.cur_chr = self.eqtb.equiv(cs.0 as usize);
-                                self.cur_input_mut().state = State::MidLine;
+                                self.cur_input_mut().state = LexState::MidLine;
                                 if self.cur_cmd >= OUTER_CALL {
                                     self.check_outer_validity();
                                 }
@@ -266,7 +218,7 @@ impl Vm {
                                         continue 'reswitch;
                                     }
                                 }
-                                self.cur_input_mut().state = State::MidLine;
+                                self.cur_input_mut().state = LexState::MidLine;
                                 break 'switch;
                             }
                             if cat == INVALID_CHAR {
@@ -281,24 +233,24 @@ impl Vm {
                                 continue 'restart;
                             }
                             // §335: spaces, braces and changes of state.
-                            if state == State::MidLine && cat == SPACER {
-                                self.cur_input_mut().state = State::SkipBlanks;
+                            if state == LexState::MidLine && cat == SPACER {
+                                self.cur_input_mut().state = LexState::SkipBlanks;
                                 self.cur_chr = b' ' as i32;
                                 break 'switch;
                             }
-                            if state == State::MidLine && cat == CAR_RET {
+                            if state == LexState::MidLine && cat == CAR_RET {
                                 let limit = self.cur_input().limit;
                                 self.cur_input_mut().loc = limit + 1;
                                 self.cur_cmd = SPACER;
                                 self.cur_chr = b' ' as i32;
                                 break 'switch;
                             }
-                            if (state == State::SkipBlanks && cat == CAR_RET) || cat == COMMENT {
+                            if (state == LexState::SkipBlanks && cat == CAR_RET) || cat == COMMENT {
                                 let limit = self.cur_input().limit;
                                 self.cur_input_mut().loc = limit + 1;
                                 continue 'switch;
                             }
-                            if state == State::NewLine && cat == CAR_RET {
+                            if state == LexState::NewLine && cat == CAR_RET {
                                 let limit = self.cur_input().limit;
                                 self.cur_input_mut().loc = limit + 1;
                                 let par = self.par_loc.0 as usize;
@@ -311,20 +263,20 @@ impl Vm {
                                 break 'switch;
                             }
                             if cat == LEFT_BRACE {
-                                if state != State::MidLine {
-                                    self.cur_input_mut().state = State::MidLine;
+                                if state != LexState::MidLine {
+                                    self.cur_input_mut().state = LexState::MidLine;
                                 }
                                 self.align_state += 1;
                                 break 'switch;
                             }
                             if cat == RIGHT_BRACE {
-                                if state != State::MidLine {
-                                    self.cur_input_mut().state = State::MidLine;
+                                if state != LexState::MidLine {
+                                    self.cur_input_mut().state = LexState::MidLine;
                                 }
                                 self.align_state -= 1;
                                 break 'switch;
                             }
-                            if (state == State::SkipBlanks || state == State::NewLine)
+                            if (state == LexState::SkipBlanks || state == LexState::NewLine)
                                 && matches!(
                                     cat,
                                     MATH_SHIFT
@@ -335,14 +287,14 @@ impl Vm {
                                         | OTHER_CHAR
                                 )
                             {
-                                self.cur_input_mut().state = State::MidLine;
+                                self.cur_input_mut().state = LexState::MidLine;
                                 break 'switch;
                             }
                             break 'switch;
                         }
                     } else {
                         // §336: move to the next line of the file.
-                        self.cur_input_mut().state = State::NewLine;
+                        self.cur_input_mut().state = LexState::NewLine;
                         let is_file = matches!(self.cur_input().name, InputName::File(_));
                         if is_file {
                             if !self.force_eof && self.read_next_line() {
@@ -452,9 +404,9 @@ impl Vm {
                 self.cur_chr = cur_chr as i32;
                 k += 1;
                 let new_state = if cat == LETTER || cat == SPACER {
-                    State::SkipBlanks
+                    LexState::SkipBlanks
                 } else {
-                    State::MidLine
+                    LexState::MidLine
                 };
                 self.cur_input_mut().state = new_state;
                 if cat == LETTER && k <= limit {
@@ -531,7 +483,7 @@ impl Vm {
 
     // §325: back_input.
     pub fn back_input(&mut self) {
-        while self.cur_input().state == State::TokenList
+        while self.cur_input().state == LexState::TokenList
             && self.cur_input().loc >= self.cur_input().list.len()
             && self.cur_input().index != V_TEMPLATE
         {
@@ -549,7 +501,7 @@ impl Vm {
         self.push_input();
         let idx = self.input_stack.len() - 1;
         let level = &mut self.input_stack[idx];
-        level.state = State::TokenList;
+        level.state = LexState::TokenList;
         level.start = 0;
         level.list = list;
         level.index = BACKED_UP;
@@ -566,7 +518,7 @@ impl Vm {
         let param_ptr = self.param_stack.len();
         let idx = self.input_stack.len() - 1;
         let level = &mut self.input_stack[idx];
-        level.state = State::TokenList;
+        level.state = LexState::TokenList;
         level.start = 0;
         level.list = p;
         level.index = t;
@@ -788,7 +740,7 @@ impl Vm {
         self.back_input();
         self.cur_tok = Token::cs(CsId(FROZEN_RELAX as u32));
         self.back_input();
-        if self.cur_input().state == State::TokenList {
+        if self.cur_input().state == LexState::TokenList {
             self.cur_input_mut().index = INSERTED;
         }
     }
@@ -1003,7 +955,8 @@ impl Vm {
                             // §394: contribute an entire group.
                             unbalance = 1;
                             loop {
-                                self.temp_head.push(self.cur_tok);
+                                let tok = self.cur_tok;
+                                self.temp_head.push(tok);
                                 self.get_token();
                                 if self.done {
                                     return;
@@ -1038,7 +991,8 @@ impl Vm {
                                     }
                                 }
                             }
-                            self.temp_head.push(self.cur_tok);
+                            let tok = self.cur_tok;
+                                self.temp_head.push(tok);
                         } else {
                             // §393: report an extra right brace.
                             self.back_input();
@@ -1064,7 +1018,8 @@ impl Vm {
                     {
                         continue 'param;
                     } else {
-                        self.temp_head.push(self.cur_tok);
+                        let tok = self.cur_tok;
+                                self.temp_head.push(tok);
                     }
                     m += 1;
                     let t = at(r);
@@ -1107,7 +1062,7 @@ impl Vm {
             }
         }
         // §398: feed the macro body and parameters to the scanner.
-        while self.cur_input().state == State::TokenList
+        while self.cur_input().state == LexState::TokenList
             && self.cur_input().loc >= self.cur_input().list.len()
             && self.cur_input().index != V_TEMPLATE
         {

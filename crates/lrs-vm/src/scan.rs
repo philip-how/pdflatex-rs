@@ -569,7 +569,8 @@ impl Vm {
                     self.get_token();
                     if self.cur_tok.is_left_brace() {
                         hash_brace = Some(self.cur_tok);
-                        self.def_ref.push(self.cur_tok);
+                        let tok = self.cur_tok;
+                        self.def_ref.push(tok);
                         self.def_ref.push(Token::end_match());
                         break;
                     }

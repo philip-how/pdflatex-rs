@@ -80,7 +80,7 @@ impl Vm {
                 if let Some(tok) = self.after_token.take() {
                     self.cur_tok = tok;
                     self.back_input();
-                    if self.cur_input().state == crate::State::TokenList {
+                    if self.cur_input().state == crate::LexState::TokenList {
                         self.cur_input_mut().index = INSERTED;
                     }
                 }
@@ -695,7 +695,7 @@ impl Vm {
             self.open_log_file();
         }
         while self.input_stack.len() > 1 {
-            if self.cur_input().state == crate::State::TokenList {
+            if self.cur_input().state == crate::LexState::TokenList {
                 self.end_token_list();
             } else {
                 self.end_file_reading();

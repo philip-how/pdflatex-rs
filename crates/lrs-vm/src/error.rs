@@ -4,7 +4,7 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
 use crate::{
-    InputName, InputState, State, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE,
+    InputName, InputState, LexState, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE,
     MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY,
 };
 
@@ -95,7 +95,7 @@ impl Vm {
 
     pub fn ins_error(&mut self) {
         self.back_input();
-        if self.cur_input().state == State::TokenList {
+        if self.cur_input().state == LexState::TokenList {
             self.cur_input_mut().index = INSERTED;
         }
         self.error();
@@ -175,7 +175,7 @@ impl Vm {
         let mut base_ptr = input_ptr;
         loop {
             let level = self.input_stack[base_ptr].clone();
-            if level.state != State::TokenList {
+            if level.state != LexState::TokenList {
                 if matches!(level.name, InputName::File(_)) || base_ptr == 0 {
                     bottom_line = true;
                 }
@@ -200,7 +200,7 @@ impl Vm {
     fn display_context(&mut self, level: &InputState, current: bool) -> bool {
         // §313: omit backed-up token lists that have already been read.
         if !(current
-            || level.state != State::TokenList
+            || level.state != LexState::TokenList
             || level.index != BACKED_UP
             || level.loc < level.list.len())
         {
@@ -208,7 +208,7 @@ impl Vm {
         }
         self.tally = 0;
         let old_setting = self.selector;
-        if level.state != State::TokenList {
+        if level.state != LexState::TokenList {
             self.print_location(level);
             self.pseudoprint_line(level);
         } else {
