@@ -13,11 +13,10 @@
 //! matters for TeX's `trie_size` capacity behaviour; hyphenation decisions
 //! are checked against pdfTeX on the real English patterns.
 
-
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::registry::Registry;
-use crate::Vm;
 
 /// `trie_size` from the pinned TinyTeX `texmf.cnf` (texmf-dist/web2c:
 /// `trie_size = 1100000`), the runtime replacement for tex.web's 8000.
@@ -370,11 +369,7 @@ impl HyphState {
         // `hc[0]=cur_lang`, then the pattern characters.
         let mut q = 0u32;
         for i in 0..=k {
-            let c = if i == 0 {
-                self.cur_lang
-            } else {
-                chars[i - 1]
-            };
+            let c = if i == 0 { self.cur_lang } else { chars[i - 1] };
             let mut p = self.build.l[q as usize];
             let mut first_child = true;
             while p > 0 && c > self.build.c[p as usize] {
@@ -1100,12 +1095,8 @@ mod tests {
     fn duplicate_pattern_is_reported() {
         let mut state = HyphState::new();
         state.cur_lang = 0;
-        assert!(!state
-            .insert_pattern(b"abc", &[0, 0, 1, 0])
-            .unwrap());
-        assert!(state
-            .insert_pattern(b"abc", &[0, 0, 2, 0])
-            .unwrap());
+        assert!(!state.insert_pattern(b"abc", &[0, 0, 1, 0]).unwrap());
+        assert!(state.insert_pattern(b"abc", &[0, 0, 2, 0]).unwrap());
     }
 
     #[test]
@@ -1319,11 +1310,7 @@ mod tests {
             if b.is_ascii_digit() {
                 levels[chars.len()] = b - b'0';
             } else {
-                let c = if b == b'.' {
-                    0
-                } else {
-                    b.to_ascii_lowercase()
-                };
+                let c = if b == b'.' { 0 } else { b.to_ascii_lowercase() };
                 chars.push(c);
                 levels.push(0);
             }
