@@ -1,0 +1,10 @@
+\input prelude
+\input "aux/spaced name"
+\input aux/two.dots
+\input ./aux/noext
+\openin0="aux/spaced name"
+\read0 to \l
+\show\l
+\closein0
+\message{LINENO=\the\inputlineno}
+\end

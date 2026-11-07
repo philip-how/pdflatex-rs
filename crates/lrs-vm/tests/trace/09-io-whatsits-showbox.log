@@ -1,0 +1,30 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-whatsits-showbox.tex
+(./09-io-whatsits-showbox.tex (./prelude.tex)
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\openout3=whatsit.txt
+.\write3{hello}
+.\write-{neg}
+.\write*{big}
+.\closeout3
+
+
+! OK.
+l.4 \showbox0
+             
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\openout1="spaced out.txt"
+.\write1{a b}
+.\closeout1
+
+! OK.
+l.6 \showbox0
+             
+
+ )
+No pages of output.

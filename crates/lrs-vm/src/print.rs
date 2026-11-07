@@ -9,6 +9,10 @@ use crate::{LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY, Vm}
 impl Vm {
     // §59: print_ln.
     pub fn print_ln(&mut self) {
+        if self.selector < 16 {
+            self.host.write_out(self.selector, b"\n");
+            return;
+        }
         match self.selector {
             TERM_AND_LOG => {
                 self.host.write_term(b"\n");
@@ -43,6 +47,11 @@ impl Vm {
             return;
         }
         let b = s as u8;
+        if self.selector < 16 {
+            self.host.write_out(self.selector, &[b]);
+            self.tally += 1;
+            return;
+        }
         match self.selector {
             TERM_AND_LOG => {
                 self.host.write_term(&[b]);
@@ -871,6 +880,7 @@ impl Vm {
                         PDF_PAGE_ATTR_LOC => "pdfpageattr",
                         PDF_PAGE_RESOURCES_LOC => "pdfpageresources",
                         PDF_PK_MODE_LOC => "pdfpkmode",
+                        EVERY_EOF_LOC => "everyeof",
                         _ => "everyeof",
                     };
                     self.print_esc(name);

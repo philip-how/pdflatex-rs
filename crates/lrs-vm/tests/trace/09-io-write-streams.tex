@@ -1,0 +1,16 @@
+\input prelude
+\immediate\write16{to-terminal}
+\immediate\write-1{to-log}
+\immediate\write5{unopened}
+\immediate\write-2{neg-log}
+\immediate\openout4=streams.txt
+\immediate\write4{line one}
+\immediate\write4{line two}
+\immediate\closeout4
+\openin4=streams.txt
+\readline4 to \a
+\readline4 to \b
+\show\a
+\show\b
+\closein4
+\end

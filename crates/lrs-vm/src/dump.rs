@@ -1,0 +1,228 @@
+//! Format snapshots (`tex.web` §1299-1329, pdfTeX §1300).
+//!
+//! A `.lfmt` is a versioned bincode serialization of the whole `State`.
+//! `State` is derived, so every field added by any track is covered without
+//! maintaining a field list here.  Runtime-only data (host streams, the
+//! input stack, selectors and the job name) is reinitialized after loading,
+//! exactly the fields `store_fmt_file`/`load_fmt_file` do not dump.
+
+use std::path::PathBuf;
+
+use crate::cmd::{BATCH_MODE, ERROR_STOP_MODE, SPOTLESS};
+use crate::eqtb::*;
+use crate::host::Host;
+use crate::ids::*;
+use crate::nodes::SemanticNest;
+use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
+
+const MAGIC: &[u8; 8] = b"LRSFMT01";
+const VERSION: u32 = 1;
+
+/// The format extension used by this engine (`tex.web`'s `.fmt`).
+pub const FORMAT_EXTENSION: &str = ".lfmt";
+
+impl Vm {
+    /// §1300 `store_fmt_file`.  Called from `final_cleanup` for `\dump`.
+    pub fn store_fmt_file(&mut self) {
+        // §1301: dumping is not allowed while a group is open.
+        if !self.eqtb.save_stack.is_empty() || self.eqtb.cur_level > Level::ONE {
+            self.print_err("You can't dump inside a group");
+            self.help(&["`{...\\dump}' is a no-no."]);
+            self.succumb();
+            return;
+        }
+        // §1300: create the format ident and announce the dump.
+        let job = if self.job_name.is_empty() {
+            self.open_log_file();
+            self.job_name.clone()
+        } else {
+            self.job_name.clone()
+        };
+        let year = self.eqtb.int_par(YEAR_CODE);
+        let month = self.eqtb.int_par(MONTH_CODE);
+        let day = self.eqtb.int_par(DAY_CODE);
+        self.format_ident = format!(" (preloaded format={job} {year}.{month}.{day})");
+        let name = format!("{job}{FORMAT_EXTENSION}");
+        self.print_nl("Beginning to dump on file ");
+        self.slow_print(&name);
+        self.print_nl("");
+        let ident = self.format_ident.clone();
+        self.slow_print(&ident);
+        self.dump_font_lines();
+        let bytes = match bincode::serialize(&self.state) {
+            Ok(b) => b,
+            Err(e) => {
+                self.fatal_error(&format!("*** (cannot serialize format: {e})"));
+                return;
+            }
+        };
+        let mut out = Vec::with_capacity(12 + bytes.len());
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&VERSION.to_le_bytes());
+        out.extend_from_slice(&bytes);
+        if let Err(e) = self.host.write_binary(&name, &out) {
+            self.print_err("I can't write on file `");
+            self.print_str(&name);
+            self.print_str("'.");
+            self.fatal_error(&format!("*** (format write failed: {e})"));
+        }
+    }
+
+    /// pdfTeX prints one `\font` line per preloaded font while dumping.
+    /// Memory statistics and the hyphenation trie are the parts this port
+    /// does not reproduce (track E owns the trie; the counters would be
+    /// invented).
+    fn dump_font_lines(&mut self) {
+        for k in 0..self.fonts.len() {
+            let fi = self.fonts[k].clone();
+            if k == 0 {
+                self.print_nl("\\font");
+                self.print_esc("nullfont");
+                self.print_str("=nullfont");
+                continue;
+            }
+            self.print_nl("\\font");
+            self.print_esc(&fi.id_text);
+            self.print_str("=");
+            self.print_str(&fi.area);
+            self.print_str(&fi.name);
+            if fi.size != fi.design_size {
+                self.print_str(" at ");
+                self.print_scaled(fi.size);
+                self.print_str("pt");
+            }
+        }
+    }
+
+    /// §1300 `load_fmt_file`: restore the serialized state.  The handler
+    /// tables are fn pointers and are rebuilt from a fresh `Vm`.
+    pub fn load_format(&mut self, name: &str) -> Result<(), String> {
+        let path = find_format_file(name)
+            .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?;
+        let data = self
+            .host
+            .read_binary(&path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        if data.len() < 12 || &data[..8] != MAGIC {
+            return Err(format!("{} is not an lrs-vm format", path.display()));
+        }
+        let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
+        if version != VERSION {
+            return Err(format!(
+                "{} has format version {version}, expected {VERSION}",
+                path.display()
+            ));
+        }
+        let mut state: State = bincode::deserialize(&data[12..])
+            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+        let max_print_line = self.host.max_print_line.unwrap_or(79);
+        scrub_loaded_state(&mut state, max_print_line);
+        let interaction = state.interaction;
+        let etex = state.etex;
+        self.state = state;
+        // A format dumps meanings, not Rust fn pointers; rebuild handlers
+        // without touching the restored eqtb.
+        let scratch = Vm::new(interaction, etex);
+        self.handlers = scratch.handlers;
+        Ok(())
+    }
+}
+
+/// Resolve `-fmt=NAME` the way pdfTeX's `open_fmt_file` does: a direct
+/// name first, then name + `.lfmt`, then name + `.fmt`, then kpathsea.
+/// All resolution happens through `Host::find_file`.
+fn find_format_file(name: &str) -> Option<PathBuf> {
+    for candidate in [
+        name.to_string(),
+        format!("{name}{FORMAT_EXTENSION}"),
+        format!("{name}.fmt"),
+    ] {
+        if let Some((path, _)) = Host::find_file(&candidate, lrs_kpse::Format::Fmt) {
+            return Some(path);
+        }
+    }
+    None
+}
+
+/// Fields that `store_fmt_file` does not dump in TeX: the input stack,
+/// open files, job/transcript names, selectors and transient diagnostics.
+/// Everything else comes back verbatim from the snapshot.
+fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
+    state.input_stack = vec![InputState {
+        state: LexState::NewLine,
+        index: 0,
+        start: 1,
+        loc: 1,
+        limit: 0,
+        list: TokenList::default(),
+        name: InputName::Terminal,
+        line: 0,
+        eof_seen: false,
+    }];
+    state.buffer = vec![0];
+    state.first = 1;
+    state.in_open = 0;
+    state.files = Vec::<FileData>::new();
+    state.pseudo_files.clear();
+    state.read_open = [READ_CLOSED; 17];
+    state.param_stack.clear();
+    state.pstack.clear();
+    state.open_parens = 0;
+    state.force_eof = false;
+    state.name_in_progress = false;
+    state.nest.clear();
+    state.cur_list = SemanticNest::new();
+    state.box_specs.clear();
+    state.box_contexts.clear();
+    state.if_stack.clear();
+    state.after_token = None;
+    state.job_name.clear();
+    state.log_name.clear();
+    state.log_opened = false;
+    state.first_input_line.clear();
+    state.selector = TERM_ONLY;
+    state.old_setting = TERM_ONLY;
+    state.term_offset = 0;
+    state.file_offset = 0;
+    state.tally = 0;
+    state.max_print_line = max_print_line;
+    state.error_line = 79;
+    state.half_error_line = 50;
+    state.trick_buf = vec![0; 79];
+    state.trick_count = 0;
+    state.first_count = 0;
+    state.context_l = 0;
+    state.string_buf.clear();
+    state.help_line = Default::default();
+    state.help_ptr = 0;
+    state.use_err_help = false;
+    state.error_count = 0;
+    state.history = SPOTLESS;
+    state.done = false;
+    state.fatal = false;
+    state.deletions_allowed = true;
+    state.scanner_status = crate::NORMAL;
+    state.align_state = 1_000_000;
+    state.cur_cmd = 0;
+    state.cur_chr = 0;
+    state.cur_cs = CsId::NONE;
+    state.cur_tok = crate::token::Token::none();
+    state.cur_val = crate::scan::ScannedValue::Int(0);
+    state.cur_order = 0;
+    state.radix = 0;
+    state.warning_index = CsId::NONE;
+    state.long_state = crate::cmd::CALL;
+    state.depth_threshold = 0;
+    state.breadth_max = 5;
+    state.display_prefix.clear();
+    state.font_in_short_display = FontId::NULL;
+    state.mode = crate::cmd::VMODE;
+    state.startup_done = false;
+    state.dead_cycles = 0;
+    state.total_pages = 0;
+    state.output_active = false;
+    if state.interaction == BATCH_MODE {
+        state.selector = crate::NO_PRINT;
+    }
+    debug_assert!(state.interaction <= ERROR_STOP_MODE);
+}

@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-input-quoted.tex
+(./09-io-input-quoted.tex (./prelude.tex) (./aux/spaced name.tex SPACED) (./aux/two.dots TWODOTS) (./aux/noext.tex NOEXT)
+> \l=macro:
+->\message {SPACED} .
+l.7 \show\l
+           
+
+LINENO=9 )
+No pages of output.

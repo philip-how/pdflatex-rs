@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-openout-default-ext.tex
+(./09-io-openout-default-ext.tex (./prelude.tex)
+\openout0 = `noextout.tex'.
+
+
+> \l=macro:
+->hello file^^M.
+l.7 \show\l
+           
+
+ )
+No pages of output.

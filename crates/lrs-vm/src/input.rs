@@ -8,7 +8,7 @@ use crate::registry::Registry;
 use crate::token::*;
 use crate::{
     ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, LexState,
-    MACRO, MATCHING, NORMAL, PARAMETER, V_TEMPLATE, Vm,
+    MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, V_TEMPLATE, Vm,
 };
 
 impl Vm {
@@ -25,6 +25,12 @@ impl Vm {
     // follow.
 
     pub fn begin_file_reading(&mut self, file: usize) -> usize {
+        self.begin_named_reading(InputName::File(file))
+    }
+
+    /// §300/§1253: a new input level for a non-file source (`\read` or a
+    /// pseudo file).  `end_file_reading` pops it symmetrically.
+    pub fn begin_named_reading(&mut self, name: InputName) -> usize {
         self.in_open += 1;
         let start = self.first;
         let mut lvl = self.cur_input().clone();
@@ -32,8 +38,9 @@ impl Vm {
         lvl.index = self.in_open as u32;
         lvl.start = start;
         lvl.list = TokenList::default();
-        lvl.name = InputName::File(file);
+        lvl.name = name;
         lvl.line = 0;
+        lvl.eof_seen = false;
         self.input_stack.push(lvl);
         self.input_stack.len() - 1
     }
@@ -67,13 +74,21 @@ impl Vm {
             return false;
         }
         self.input_stack[idx].line += 1;
+        self.store_line(&bytes);
+        true
+    }
+
+    /// Copy one physical line into the buffer at the current level's
+    /// `start`, appending `\endlinechar` (§31, §309).
+    pub fn store_line(&mut self, bytes: &[u8]) {
+        let idx = self.input_stack.len() - 1;
         let start = self.input_stack[idx].start;
         self.first = start;
         let need = start + bytes.len() + 3;
         if self.buffer.len() < need {
             self.buffer.resize(need, 0);
         }
-        self.buffer[start..start + bytes.len()].copy_from_slice(&bytes);
+        self.buffer[start..start + bytes.len()].copy_from_slice(bytes);
         let last = start + bytes.len();
         let limit;
         if self.end_line_char_active() {
@@ -87,25 +102,55 @@ impl Vm {
         let level = &mut self.input_stack[idx];
         level.limit = limit;
         level.loc = start;
+    }
+
+    /// `etex.ch` §24.362 `pseudo_input`: read the next line of the top
+    /// pseudo file into the buffer.
+    fn pseudo_read_line(&mut self) -> bool {
+        let Some(file) = self.pseudo_files.last_mut() else {
+            return false;
+        };
+        if file.is_empty() {
+            return false;
+        }
+        let line = file.remove(0);
+        let idx = self.input_stack.len() - 1;
+        self.input_stack[idx].line += 1;
+        self.store_line(&line);
+        true
+    }
+
+    /// `etex.ch` §24.362: the first time a file level reaches EOF, fake an
+    /// empty line and insert `\everyeof` as a token list.
+    fn maybe_every_eof(&mut self) -> bool {
+        let list = self.eqtb.toks_par(EVERY_EOF_LOC);
+        if list.is_empty() || self.cur_input().eof_seen {
+            return false;
+        }
+        self.cur_input_mut().eof_seen = true;
+        self.cur_input_mut().limit = self.first.saturating_sub(1);
+        self.begin_token_list(list, crate::token::EVERY_EOF_TEXT);
         true
     }
 
     // §309: start_input.
     pub fn start_input(&mut self) {
         let fname = self.scan_file_name();
+        let scanned = fname.clone();
         let mut fname = fname;
         if fname.ext.is_empty() {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
         let Some((path, display)) = Host::find_file(&full, lrs_kpse::Format::Tex) else {
+            // §537 `prompt_file_name`: the attempted name (without the
+            // default .tex), the current line, then the batch-mode abort.
             self.print_err("I can't find file `");
-            self.print_str(&full);
+            self.print_str(&scanned.display());
             self.print_str("'.");
-            self.help(&[
-                "I can't find the file you asked for.",
-                "Please type another input file name.",
-            ]);
+            self.show_context();
+            self.print_nl("(Press Enter to retry, or Control-D to exit)");
+            self.print_nl("Please type another input file name");
             self.fatal_error("*** (job aborted, file error in nonstop mode)");
             return;
         };
@@ -298,24 +343,57 @@ impl Vm {
                     } else {
                         // §336: move to the next line of the file.
                         self.cur_input_mut().state = LexState::NewLine;
-                        let is_file = matches!(self.cur_input().name, InputName::File(_));
-                        if is_file {
-                            if !self.force_eof && self.read_next_line() {
-                                continue 'switch;
+                        match self.cur_input().name {
+                            InputName::File(_) => {
+                                if !self.force_eof && self.read_next_line() {
+                                    continue 'switch;
+                                }
+                                if !self.force_eof && self.maybe_every_eof() {
+                                    continue 'restart;
+                                }
+                                self.force_eof = false;
+                                // File ended: `goto restart` after cleanup.
+                                self.print_char(b')' as i32);
+                                self.open_parens = self.open_parens.saturating_sub(1);
+                                self.end_file_reading();
+                                self.check_outer_validity();
+                                if self.done {
+                                    return;
+                                }
+                                continue 'restart;
                             }
-                            self.force_eof = false;
-                            // File ended: `goto restart` after cleanup.
-                            self.print_char(b')' as i32);
-                            self.open_parens = self.open_parens.saturating_sub(1);
-                            self.end_file_reading();
-                            self.check_outer_validity();
-                            if self.done {
+                            InputName::Pseudo(traced) => {
+                                if !self.force_eof && self.pseudo_read_line() {
+                                    continue 'switch;
+                                }
+                                if !self.force_eof && self.maybe_every_eof() {
+                                    continue 'restart;
+                                }
+                                self.force_eof = false;
+                                self.pseudo_files.pop();
+                                if traced {
+                                    self.print_char(b')' as i32);
+                                    self.open_parens = self.open_parens.saturating_sub(1);
+                                }
+                                self.end_file_reading();
+                                self.check_outer_validity();
+                                if self.done {
+                                    return;
+                                }
+                                continue 'restart;
+                            }
+                            InputName::Read(_) => {
+                                // §336: a `\read` line has ended; `get_token`
+                                // returns the zero token, and `read_toks`
+                                // closes the level.
+                                self.cur_cmd = 0;
+                                self.cur_chr = 0;
                                 return;
                             }
-                            continue 'restart;
-                        } else {
-                            self.fatal_error("*** (job aborted, no legal \\end found)");
-                            return;
+                            _ => {
+                                self.fatal_error("*** (job aborted, no legal \\end found)");
+                                return;
+                            }
                         }
                     }
                 }
@@ -662,7 +740,152 @@ impl Vm {
         };
     }
 
-    // §328: \input file-name scanning.
+    // `etex.ch` §24.358: \scantokens creates a pseudo file from the text of
+    // the balanced token list, split at \newlinechar.
+    pub fn pseudo_start(&mut self) {
+        let list = self.scan_toks(false, false);
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        self.token_show(TokenList::new(list));
+        self.selector = old;
+        let bytes = std::mem::take(&mut self.string_buf);
+        let nl = self.eqtb.int_par(NEW_LINE_CHAR_CODE);
+        let mut lines: Vec<Vec<u8>> = Vec::new();
+        if (0..=255).contains(&nl) {
+            let mut cur = Vec::new();
+            for &b in &bytes {
+                if b as i32 == nl {
+                    lines.push(std::mem::take(&mut cur));
+                } else {
+                    cur.push(b);
+                }
+            }
+            if !cur.is_empty() {
+                lines.push(cur);
+            }
+        } else if !bytes.is_empty() {
+            lines.push(bytes);
+        }
+        self.pseudo_files.push(lines);
+        let traced = self.eqtb.int_par(TRACING_SCAN_TOKENS_CODE) > 0;
+        self.begin_named_reading(InputName::Pseudo(traced));
+        let idx = self.input_stack.len() - 1;
+        let start = self.input_stack[idx].start;
+        let level = &mut self.input_stack[idx];
+        level.line = 0;
+        level.limit = start;
+        level.loc = start + 1;
+        level.state = LexState::NewLine;
+        if traced {
+            if self.term_offset > self.max_print_line - 3 {
+                self.print_ln();
+            } else if self.term_offset > 0 || self.file_offset > 0 {
+                self.print_char(b' ' as i32);
+            }
+            self.print_char(b'(' as i32);
+            self.print_char(b' ' as i32);
+            self.open_parens += 1;
+        }
+    }
+
+    // §482-486: read_toks.  `readline` (e-TeX \readline) stores the line's
+    // characters verbatim instead of tokenizing them.
+    pub fn read_toks(&mut self, n: i32, r: CsId, readline: bool) -> TokenList {
+        let m = if (0..=15).contains(&n) { n as u8 } else { 16 };
+        let saved_status = self.scanner_status;
+        let saved_warning = self.warning_index;
+        let saved_align = self.align_state;
+        self.scanner_status = DEFINING;
+        self.warning_index = r;
+        self.align_state = 1_000_000;
+        let mut tokens: Vec<Token> = vec![Token::end_match()];
+        loop {
+            self.begin_named_reading(InputName::Read(m));
+            let idx = self.input_stack.len() - 1;
+            let start = self.input_stack[idx].start;
+            let status = self.read_open[m as usize];
+            let line = if status == READ_CLOSED {
+                if self.interaction > crate::cmd::NONSTOP_MODE {
+                    self.read_terminal_line()
+                } else {
+                    self.fatal_error("*** (cannot \\read from terminal in nonstop modes)");
+                    Vec::new()
+                }
+            } else if let Some(line) = self.host.next_in_line(m) {
+                self.read_open[m as usize] = READ_NORMAL;
+                line
+            } else {
+                self.host.close_in(m);
+                self.read_open[m as usize] = READ_CLOSED;
+                Vec::new()
+            };
+            {
+                let level = &mut self.input_stack[idx];
+                level.state = LexState::NewLine;
+                level.line = 1;
+                level.start = start;
+            }
+            self.store_line(&line);
+            self.cur_input_mut().state = LexState::NewLine;
+            if readline {
+                loop {
+                    let (loc, limit) = (self.cur_input().loc, self.cur_input().limit);
+                    if loc > limit {
+                        break;
+                    }
+                    let b = self.buffer.get(loc).copied().unwrap_or(0);
+                    self.cur_input_mut().loc += 1;
+                    tokens.push(if b == b' ' {
+                        Token::space()
+                    } else {
+                        Token::other(b)
+                    });
+                }
+            } else {
+                loop {
+                    self.get_token();
+                    if self.cur_tok == Token::none() {
+                        break;
+                    }
+                    if self.align_state < 1_000_000 {
+                        loop {
+                            self.get_token();
+                            if self.cur_tok == Token::none() {
+                                break;
+                            }
+                        }
+                        self.align_state = 1_000_000;
+                        break;
+                    }
+                    tokens.push(self.cur_tok);
+                }
+            }
+            self.end_file_reading();
+            if self.align_state == 1_000_000 {
+                break;
+            }
+        }
+        self.scanner_status = saved_status;
+        self.warning_index = saved_warning;
+        self.align_state = saved_align;
+        TokenList::new(tokens)
+    }
+
+    fn read_terminal_line(&mut self) -> Vec<u8> {
+        use std::io::BufRead;
+        self.print_ln();
+        let mut line = String::new();
+        let _ = std::io::stdin().lock().read_line(&mut line);
+        while line.ends_with('\n') || line.ends_with('\r') {
+            line.pop();
+        }
+        line.into_bytes()
+    }
+
+    // double quote toggles TeX's quoted state and is not part of the name;
+    // spaces end the name only outside quotes.  The area ends at the last
+    // directory separator and the extension starts at the last dot.
     pub fn scan_file_name(&mut self) -> FileName {
         self.name_in_progress = true;
         loop {
@@ -671,31 +894,111 @@ impl Vm {
                 break;
             }
         }
+        // `tex.ch` §29.526: a left brace begins a balanced, expanded token
+        // list whose text is the file name (spaces allowed).
+        if self.cur_cmd == LEFT_BRACE {
+            self.back_input();
+            let saved_status = self.scanner_status;
+            let saved_warning = self.warning_index;
+            let list = self.scan_toks(false, true);
+            self.scanner_status = saved_status;
+            self.warning_index = saved_warning;
+            let old = self.selector;
+            self.selector = crate::NEW_STRING;
+            self.string_buf.clear();
+            self.token_show(TokenList::new(list));
+            self.selector = old;
+            let chars = std::mem::take(&mut self.string_buf);
+            self.name_in_progress = false;
+            return compose_file_name(&chars, false);
+        }
         let mut bytes = Vec::new();
+        let mut quoted = false;
+        let mut area_delimiter = 0usize;
+        let mut ext_delimiter = 0usize;
         loop {
             if self.cur_cmd > OTHER_CHAR || self.cur_chr > 255 {
                 self.back_input();
                 break;
             }
             let c = self.cur_chr as u8;
-            if c == b' ' {
+            if c == b' ' && !quoted {
                 break;
             }
-            bytes.push(c);
+            if c == b'"' {
+                quoted = !quoted;
+            } else {
+                bytes.push(c);
+                let len = bytes.len();
+                if c == b'/' {
+                    area_delimiter = len;
+                    ext_delimiter = 0;
+                } else if c == b'.' {
+                    ext_delimiter = len;
+                }
+            }
             self.get_x_token();
         }
         self.name_in_progress = false;
         let s = String::from_utf8_lossy(&bytes).into_owned();
-        let (area, rest) = match s.rfind(|c| c == '>' || c == ':') {
-            Some(i) => (s[..=i].to_string(), s[i + 1..].to_string()),
-            None => (String::new(), s),
-        };
-        let (name, ext) = match rest.find('.') {
-            Some(i) => (rest[..i].to_string(), rest[i..].to_string()),
-            None => (rest, String::new()),
+        let (area, name, ext) = if ext_delimiter == 0 {
+            (
+                s[..area_delimiter].to_string(),
+                s[area_delimiter..].to_string(),
+                String::new(),
+            )
+        } else {
+            (
+                s[..area_delimiter].to_string(),
+                s[area_delimiter..ext_delimiter - 1].to_string(),
+                s[ext_delimiter - 1..].to_string(),
+            )
         };
         FileName { area, name, ext }
     }
+}
+
+/// Build one `FileName` from scanned characters (`more_name`/`end_name`,
+/// `tex.ch` §29.516-517).  Quotes toggle the quoted state and are dropped;
+/// spaces end the name when `stop_at_space` is set; the area ends at the last
+/// `/` and the extension starts at the last dot after it.
+fn compose_file_name(chars: &[u8], stop_at_space: bool) -> FileName {
+    let mut bytes = Vec::new();
+    let mut quoted = false;
+    let mut area_delimiter = 0usize;
+    let mut ext_delimiter = 0usize;
+    for &c in chars {
+        if c == b' ' && stop_at_space && !quoted {
+            break;
+        }
+        if c == b'"' {
+            quoted = !quoted;
+            continue;
+        }
+        bytes.push(c);
+        let len = bytes.len();
+        if c == b'/' {
+            area_delimiter = len;
+            ext_delimiter = 0;
+        } else if c == b'.' {
+            ext_delimiter = len;
+        }
+    }
+    let s = String::from_utf8_lossy(&bytes).into_owned();
+    let (area, name, ext) = if ext_delimiter == 0 {
+        (
+            s[..area_delimiter].to_string(),
+            s[area_delimiter..].to_string(),
+            String::new(),
+        )
+    } else {
+        (
+            s[..area_delimiter].to_string(),
+            s[area_delimiter..ext_delimiter - 1].to_string(),
+            s[ext_delimiter - 1..].to_string(),
+        )
+    };
+    FileName { area, name, ext }
 }
 
 fn is_hex(c: u8) -> bool {
@@ -715,12 +1018,16 @@ fn hex_value(c: u8, cc: u8) -> u8 {
 /// Register the input/lexer primitives this module implements.
 /// §366: `\input` / `\endinput` as an expandable handler.
 pub fn expand_input(vm: &mut Vm) {
-    if vm.cur_chr > 0 {
-        vm.force_eof = true;
-    } else if vm.name_in_progress {
-        vm.insert_relax();
-    } else {
-        vm.start_input();
+    match vm.cur_chr {
+        1 => vm.force_eof = true,
+        2 => vm.pseudo_start(),
+        _ => {
+            if vm.name_in_progress {
+                vm.insert_relax();
+            } else {
+                vm.start_input();
+            }
+        }
     }
 }
 
@@ -728,8 +1035,10 @@ pub fn register(r: &mut Registry) {
     r.primitive(" ", EX_SPACE, 0);
     r.primitive("input", INPUT, 0);
     r.primitive("endinput", INPUT, 1);
+    r.primitive("scantokens", INPUT, 2);
     r.primitive("ignorespaces", IGNORE_SPACES, 0);
     r.primitive("par", PAR_END, 256);
     r.primitive("end", STOP, 0);
+    r.primitive("dump", STOP, 1);
     r.expand_handler(INPUT, expand_input);
 }

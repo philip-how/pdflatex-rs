@@ -16,4 +16,6 @@ name = "lrs-vm"
 path = "src/main.rs"
 
 [dependencies]
+bincode = "1"
 lrs-kpse = { path = "../lrs-kpse" }
+serde = { version = "1.0.229", features = ["derive", "rc"] }

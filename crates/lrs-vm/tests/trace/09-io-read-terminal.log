@@ -1,0 +1,13 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-read-terminal.tex
+(./09-io-read-terminal.tex (./prelude.tex)
+! Emergency stop.
+<read 0> 
+         
+l.2 \read0 to \l
+                
+*** (cannot \read from terminal in nonstop modes)
+
+No pages of output.

@@ -13,11 +13,10 @@
 //! matters for TeX's `trie_size` capacity behaviour; hyphenation decisions
 //! are checked against pdfTeX on the real English patterns.
 
-
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::registry::Registry;
-use crate::Vm;
 
 /// `trie_size` from the pinned TinyTeX `texmf.cnf` (texmf-dist/web2c:
 /// `trie_size = 1100000`), the runtime replacement for tex.web's 8000.
@@ -49,7 +48,7 @@ fn pattern_memory() -> HyphOverflow {
 /// The linked trie and auxiliary arrays used while patterns are being read
 /// (§929-958).  Kept in `State` so a dump taken before `init_trie` is still
 /// complete; after `init_trie` the linked data is dead but harmless.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LinkedTrie {
     /// `trie_c`: characters to match (node 0 is the sentinel).
     pub c: Vec<u8>,
@@ -113,7 +112,7 @@ impl LinkedTrie {
 }
 
 /// The packed trie (`tex.web` §926-928, §958-962).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct PackedTrie {
     /// `trie_link`.
     pub link: Vec<u32>,
@@ -148,7 +147,7 @@ impl PackedTrie {
 }
 
 /// `hyf_distance`, `hyf_num`, `hyf_next` and `op_start` (§928).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct OpTables {
     pub distance: Vec<u8>,
     pub num: Vec<u8>,
@@ -176,7 +175,7 @@ impl OpTables {
 /// map.  `hyph_count` still counts *every* scanned exception, duplicates
 /// included, so the capacity error matches TeX's (`hyph_count=hyph_size`
 /// before an insertion overflows even if the word is already present).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Exceptions {
     pub words: std::collections::BTreeMap<Vec<u8>, Vec<u8>>,
     /// `hyph_count` (§923).
@@ -206,7 +205,7 @@ impl Exceptions {
 }
 
 /// All hyphenation state (`tex.web` §922-966).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct HyphState {
     pub build: LinkedTrie,
     pub ops: OpTables,
@@ -370,11 +369,7 @@ impl HyphState {
         // `hc[0]=cur_lang`, then the pattern characters.
         let mut q = 0u32;
         for i in 0..=k {
-            let c = if i == 0 {
-                self.cur_lang
-            } else {
-                chars[i - 1]
-            };
+            let c = if i == 0 { self.cur_lang } else { chars[i - 1] };
             let mut p = self.build.l[q as usize];
             let mut first_child = true;
             while p > 0 && c > self.build.c[p as usize] {
@@ -1100,12 +1095,8 @@ mod tests {
     fn duplicate_pattern_is_reported() {
         let mut state = HyphState::new();
         state.cur_lang = 0;
-        assert!(!state
-            .insert_pattern(b"abc", &[0, 0, 1, 0])
-            .unwrap());
-        assert!(state
-            .insert_pattern(b"abc", &[0, 0, 2, 0])
-            .unwrap());
+        assert!(!state.insert_pattern(b"abc", &[0, 0, 1, 0]).unwrap());
+        assert!(state.insert_pattern(b"abc", &[0, 0, 2, 0]).unwrap());
     }
 
     #[test]
@@ -1319,11 +1310,7 @@ mod tests {
             if b.is_ascii_digit() {
                 levels[chars.len()] = b - b'0';
             } else {
-                let c = if b == b'.' {
-                    0
-                } else {
-                    b.to_ascii_lowercase()
-                };
+                let c = if b == b'.' { 0 } else { b.to_ascii_lowercase() };
                 chars.push(c);
                 levels.push(0);
             }

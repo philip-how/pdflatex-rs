@@ -27,7 +27,7 @@ pub const LIST_TAG: u8 = 2;
 pub const EXT_TAG: u8 = 3;
 
 /// One `char_info_word` (§571): three table indices and the tag/remainder.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharInfo {
     pub width_index: u8,
     pub height_index: u8,
@@ -46,7 +46,7 @@ impl CharInfo {
 }
 
 /// One four-byte ligature/kern instruction (§571).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LigKern {
     pub skip_byte: u8,
     pub next_char: u8,
@@ -55,7 +55,7 @@ pub struct LigKern {
 }
 
 /// One extensible-character recipe (§571).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Exten {
     pub top: u8,
     pub middle: u8,
@@ -64,7 +64,7 @@ pub struct Exten {
 }
 
 /// All metric data for one internal font (`tex.web` §552-575).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FontInfo {
     /// `font_name`: the file name as scanned (without area or extension).
     pub name: String,

@@ -37,7 +37,7 @@ pub const STRETCHING: u8 = 1;
 pub const SHRINKING: u8 = 2;
 
 /// A box's common fields (`tex.web` §133-134, §140).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BoxNode {
     pub width: i32,
     pub height: i32,
@@ -67,7 +67,7 @@ impl BoxNode {
 }
 
 /// An unset box (`tex.web` §141): alignment entries before shifting.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnsetNode {
     pub width: i32,
     pub height: i32,
@@ -83,7 +83,7 @@ pub struct UnsetNode {
 /// A whatsit (`tex.web` §135).  The pdfTeX variants leave room for the
 /// backend's literals, destinations and friends without changing the node
 /// layout assumptions of the core.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Whatsit {
     Open {
         stream: i32,
@@ -106,7 +106,7 @@ pub enum Whatsit {
     Pdf(PdfWhatsit),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum PdfWhatsit {
     Literal { immediate: bool, tokens: TokenList },
     Destination { name: String },
@@ -115,7 +115,7 @@ pub enum PdfWhatsit {
 
 /// Every node type of `tex.web` §133-160 that the core needs (noads and
 /// style nodes belong to the math track).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Node {
     Char {
         font: FontId,
@@ -176,7 +176,7 @@ impl Node {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NodeSlot {
     pub link: Option<NodeId>,
     pub node: Node,
@@ -184,6 +184,7 @@ pub struct NodeSlot {
 
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
 /// node; links use `Option<NodeId>` instead.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct NodeArena {
     slots: Vec<Option<NodeSlot>>,
     free: Vec<NodeId>,
@@ -349,7 +350,7 @@ impl NodeArena {
 
 /// §211-219: one semantic-nest level.  `head`/`tail` replace TeX's sentinel
 /// node with an optional list; both are `None` for an empty list.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SemanticNest {
     pub mode: i32,
     pub head: Option<NodeId>,
@@ -927,7 +928,7 @@ impl Vm {
     }
 
     /// §174: `show_node_list`.
-    fn show_node_list(&mut self, list: Option<NodeId>) {
+    pub(crate) fn show_node_list(&mut self, list: Option<NodeId>) {
         if self.display_prefix.len() as i32 > self.depth_threshold {
             if list.is_some() {
                 self.print_str(" []");
@@ -1205,11 +1206,22 @@ impl Vm {
         }
     }
 
+    fn print_write_stream(&mut self, stream: i32) {
+        // §1356 `print_write_whatsit`: * for >15 and - for negative.
+        if stream < 16 {
+            self.print_int(stream);
+        } else if stream == 16 {
+            self.print_char(b'*' as i32);
+        } else {
+            self.print_char(b'-' as i32);
+        }
+    }
+
     fn show_whatsit(&mut self, w: &Whatsit) {
         match w {
             Whatsit::Open { stream, name } => {
                 self.print_esc("openout");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
                 self.print_char(b'=' as i32);
                 self.print_str(name);
             }
@@ -1219,7 +1231,7 @@ impl Vm {
                 tokens,
             } => {
                 self.print_esc("write");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
                 if *expansion {
                     self.print_str("(expanded)");
                 }
@@ -1230,7 +1242,7 @@ impl Vm {
             }
             Whatsit::Close { stream } => {
                 self.print_esc("closeout");
-                self.print_int(*stream);
+                self.print_write_stream(*stream);
             }
             Whatsit::Special { tokens } => {
                 self.print_esc("special");
@@ -1287,7 +1299,7 @@ pub fn register(r: &mut crate::registry::Registry) {
 }
 
 /// The context of a box construction (`tex.web` §640).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BoxContext {
     /// `\setbox<n>=...` (the global flag is decided by the prefix).
     Register { index: u16, global: bool },

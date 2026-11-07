@@ -394,9 +394,87 @@ pub const GLUE_PARAM_NAMES: [&str; GLUE_PARS] = [
     "thickmuskip",
 ];
 
+/// Serde helpers for TeX tables larger than serde's built-in array limit.
+/// A flat array is stored as a sequence; a rectangular table is flattened
+/// in row-major order.  This keeps the format generic when tables grow.
+pub(crate) mod serde_arrays {
+    use serde::de::Error;
+    use serde::ser::SerializeSeq;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer, T: Serialize, const N: usize>(
+        value: &[T; N],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(N))?;
+        for item in value {
+            seq.serialize_element(item)?;
+        }
+        seq.end()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+        deserializer: D,
+    ) -> Result<[T; N], D::Error> {
+        let items: Vec<T> = Vec::deserialize(deserializer)?;
+        if items.len() != N {
+            return Err(D::Error::custom(format!(
+                "expected {N} table entries, found {}",
+                items.len()
+            )));
+        }
+        let mut it = items.into_iter();
+        Ok(std::array::from_fn(|_| it.next().expect("length checked")))
+    }
+
+    pub mod matrix {
+        use serde::de::Error;
+        use serde::ser::SerializeSeq;
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        pub fn serialize<S: Serializer, T: Serialize, const M: usize, const N: usize>(
+            value: &[[T; N]; M],
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            let mut seq = serializer.serialize_seq(Some(M * N))?;
+            for row in value {
+                for item in row {
+                    seq.serialize_element(item)?;
+                }
+            }
+            seq.end()
+        }
+
+        pub fn deserialize<
+            'de,
+            D: Deserializer<'de>,
+            T: Deserialize<'de>,
+            const M: usize,
+            const N: usize,
+        >(
+            deserializer: D,
+        ) -> Result<[[T; N]; M], D::Error> {
+            let items: Vec<T> = Vec::deserialize(deserializer)?;
+            if items.len() != M * N {
+                return Err(D::Error::custom(format!(
+                    "expected {} table entries, found {}",
+                    M * N,
+                    items.len()
+                )));
+            }
+            let mut it = items.into_iter();
+            Ok(std::array::from_fn(|_| {
+                std::array::from_fn(|_| it.next().expect("length checked"))
+            }))
+        }
+    }
+}
+
 /// A checked grouping level (`tex.web` §274).  Levels are quarterwords;
 /// overflowing is TeX's "grouping levels" capacity error, never a truncation.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(
+    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize,
+)]
 pub struct Level(u16);
 
 impl Level {
@@ -431,7 +509,7 @@ impl Level {
 }
 
 /// Character-code tables.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum CodeKind {
     Cat = 0,
     Lc = 1,
@@ -463,7 +541,7 @@ impl CodeKind {
 }
 
 /// Register families.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum RegKind {
     Int,
     Dimen,
@@ -473,7 +551,7 @@ pub enum RegKind {
 
 /// Font family slots for `\textfont`, `\scriptfont`, `\scriptscriptfont`
 /// (§e-TeX extends `small_fam` to 255).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum FontSub {
     Text = 0,
     Script = 1,
@@ -488,7 +566,7 @@ impl FontSub {
 
 /// A glue specification (§150).  Kept by value in parameters/registers; the
 /// future node list will use `GlueSpecId` for shared specs.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct GlueSpec {
     pub width: i32,
     pub stretch: i32,
@@ -499,7 +577,7 @@ pub struct GlueSpec {
 
 /// The typed payload of a meaning.  The command code chooses which variant
 /// is valid; `as_value` exists only for printing and legacy command codes.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Payload {
     None,
     Int(i32),
@@ -616,7 +694,7 @@ impl Payload {
 }
 
 /// A meaning: command code plus a typed payload and the level that owns it.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Meaning {
     pub cmd: u16,
     pub payload: Payload,
@@ -646,7 +724,7 @@ impl Meaning {
 }
 
 /// A typed save-stack location.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Location {
     Meaning(CsId),
     IntParam(u16),
@@ -667,7 +745,7 @@ pub enum Location {
 }
 
 /// The old value stored with a save-stack entry.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum OldValue {
     None,
     Int(i32),
@@ -680,7 +758,7 @@ pub enum OldValue {
 }
 
 /// One item on the save stack (§268).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum SaveEntry {
     /// Bottom marker for a group, holding the previous group state.
     LevelBoundary {
@@ -699,6 +777,7 @@ pub enum SaveEntry {
 }
 
 /// Interned control-sequence names, separate from their meanings.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct CsTable {
     names: Vec<Option<Vec<u8>>>,
     hash: HashMap<Vec<u8>, CsId>,
@@ -751,9 +830,11 @@ impl CsTable {
 }
 
 /// A register file: dense 0..255, sparse above, with a level per slot.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct RegFile<T: Clone> {
     default: T,
     dense: Vec<T>,
+    #[serde(with = "serde_arrays")]
     dense_levels: [Level; 256],
     sparse: BTreeMap<u16, (T, Level)>,
 }
@@ -802,6 +883,7 @@ impl<T: Clone> RegFile<T> {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
@@ -814,9 +896,13 @@ pub struct Eqtb {
     pub cur_group: u8,
     pub cur_boundary: usize,
 
+    #[serde(with = "serde_arrays")]
     int_pars: [i32; INT_PARS],
+    #[serde(with = "serde_arrays")]
     int_par_levels: [Level; INT_PARS],
+    #[serde(with = "serde_arrays")]
     dimen_pars: [i32; DIMEN_PARS],
+    #[serde(with = "serde_arrays")]
     dimen_par_levels: [Level; DIMEN_PARS],
     glue_pars: [GlueSpec; GLUE_PARS],
     glue_par_levels: [Level; GLUE_PARS],
@@ -824,10 +910,14 @@ pub struct Eqtb {
     toks_par_levels: [Level; TOKS_PARS],
     cur_font: FontId,
     cur_font_level: Level,
+    #[serde(with = "serde_arrays::matrix")]
     math_fonts: [[FontId; 256]; 3],
+    #[serde(with = "serde_arrays::matrix")]
     math_font_levels: [[Level; 256]; 3],
 
+    #[serde(with = "serde_arrays::matrix")]
     codes: [[i32; 256]; 6],
+    #[serde(with = "serde_arrays::matrix")]
     code_levels: [[Level; 256]; 6],
 
     pub int_regs: RegFile<i32>,
@@ -912,6 +1002,9 @@ impl Eqtb {
         self.set_int_par(MAX_DEAD_CYCLES_CODE, 25);
         self.set_int_par(ESCAPE_CHAR_CODE, b'\\' as i32);
         self.set_int_par(END_LINE_CHAR_CODE, 13);
+        // TeX initializes all integer parameters to zero (§232); the
+        // newline character is therefore 0 until \\newlinechar is set.
+        self.set_int_par(NEW_LINE_CHAR_CODE, 0);
         // §pdftex §32a: pdfTeX's own defaults.
         self.set_int_par(PDF_COMPRESS_LEVEL_CODE, 9);
         self.set_int_par(PDF_DECIMAL_DIGITS_CODE, 3);

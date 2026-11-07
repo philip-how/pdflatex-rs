@@ -11,6 +11,7 @@ pub mod assign;
 pub mod cmd;
 pub mod cond;
 pub mod dispatch;
+pub mod dump;
 pub mod eqtb;
 pub mod error;
 pub mod expand;
@@ -42,6 +43,11 @@ pub const TERM_AND_LOG: u8 = 19;
 pub const PSEUDO: u8 = 20;
 pub const NEW_STRING: u8 = 21;
 
+// §1275: state of one `\read` stream.
+pub const READ_NORMAL: u8 = 0;
+pub const READ_JUST_OPEN: u8 = 1;
+pub const READ_CLOSED: u8 = 2;
+
 // §301: scanner status.
 pub const NORMAL: u8 = 0;
 pub const SKIPPING: u8 = 1;
@@ -50,7 +56,7 @@ pub const MATCHING: u8 = 3;
 pub const ALIGNING: u8 = 4;
 pub const ABSORBING: u8 = 5;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum LexState {
     MidLine,
     SkipBlanks,
@@ -58,14 +64,18 @@ pub enum LexState {
     TokenList,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum InputName {
     Terminal,
     Macro(CsId),
     File(usize),
+    /// A line read by `\read` from stream 0..=16 (`etex.ch` name 1..17).
+    Read(u8),
+    /// A pseudo file created by `\scantokens`; `true` is name 19 (traced).
+    Pseudo(bool),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct InputState {
     pub state: LexState,
     /// File index (`in_open`) for file levels; token-list type otherwise.
@@ -77,8 +87,11 @@ pub struct InputState {
     pub list: TokenList,
     pub name: InputName,
     pub line: i32,
+    /// `etex.ch` §24.362: `\everyeof` has been inserted for this level.
+    pub eof_seen: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct FileData {
     pub name: String,
     pub display: String,
@@ -86,7 +99,7 @@ pub struct FileData {
     pub next: usize,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct FileName {
     pub area: String,
     pub name: String,
@@ -99,6 +112,7 @@ impl FileName {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub eqtb: Eqtb,
     /// §125: the node arena (all lists and boxes).
@@ -127,6 +141,13 @@ pub struct State {
     pub first: usize,
     pub in_open: usize,
     pub files: Vec<FileData>,
+    /// Pseudo files created by `\scantokens` (`etex.ch` §24.358).  Top of
+    /// stack last; each entry is a list of lines.
+    pub pseudo_files: Vec<Vec<Vec<u8>>>,
+    /// §1275: state of the 17 `\read` streams (0/1/2 = normal/just_open/closed).
+    pub read_open: [u8; 17],
+    /// §487-510: active conditionals.
+    pub if_stack: Vec<crate::cond::CondFrame>,
     pub open_parens: usize,
     pub force_eof: bool,
     pub par_loc: CsId,
@@ -180,6 +201,8 @@ pub struct State {
     pub log_name: String,
     pub log_opened: bool,
     pub job_name: String,
+    /// §1300: ` (INITEX)` or ` (preloaded format=name yyyy.m.d)`.
+    pub format_ident: String,
     pub first_input_line: Vec<u8>,
     pub etex: bool,
     pub startup_done: bool,
@@ -209,6 +232,8 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// `-ini`: \dump is enabled (§1300).
+    pub ini: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -249,11 +274,15 @@ impl Vm {
                 list: TokenList::default(),
                 name: InputName::Terminal,
                 line: 0,
+                eof_seen: false,
             }],
             buffer: vec![0],
             first: 1,
             in_open: 0,
             files: Vec::new(),
+            pseudo_files: Vec::new(),
+            read_open: [READ_CLOSED; 17],
+            if_stack: Vec::new(),
             open_parens: 0,
             force_eof: false,
             par_loc: CsId::NONE,
@@ -302,6 +331,7 @@ impl Vm {
             log_name: String::new(),
             log_opened: false,
             job_name: String::new(),
+            format_ident: " (INITEX)".to_string(),
             first_input_line: Vec::new(),
             etex,
             startup_done: false,
@@ -322,6 +352,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            ini: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -738,9 +769,24 @@ impl Vm {
     // ---------------------------------------------------------------
 
     pub fn run(&mut self, file_arg: &str) {
+        // §1308/pdfTeX `open_fmt_file`: `&name file` selects a format on the
+        // first line of input.
+        let mut file_name = file_arg.to_string();
+        if let Some(spec) = file_name.strip_prefix('&') {
+            let (format_name, rest) = match spec.split_once(' ') {
+                Some((name, rest)) => (name, rest),
+                None => (spec, ""),
+            };
+            if let Err(e) = self.load_format(format_name) {
+                eprintln!("{e}");
+                self.fatal = true;
+                return;
+            }
+            file_name = rest.trim_start().to_string();
+        }
         self.print_startup();
         // §1308: the command-line file name is the first line of input.
-        let bytes = file_arg.as_bytes().to_vec();
+        let bytes = file_name.as_bytes().to_vec();
         self.first_input_line = bytes.clone();
         if self.buffer.len() < bytes.len() + 2 {
             self.buffer.resize(bytes.len() + 2, 0);
@@ -784,11 +830,7 @@ impl Vm {
     }
 
     fn print_startup(&mut self) {
-        let banner = if self.etex {
-            "This is lrs-vm, Version 0.1.0 (INITEX)"
-        } else {
-            "This is lrs-vm, Version 0.1.0 (INITEX)"
-        };
+        let banner = format!("This is lrs-vm, Version 0.1.0{}", self.format_ident);
         // Terminal banner (§57).  The log banner is written when the log is
         // opened, so that the `**file` line follows it.
         self.host.write_term(format!("{banner}\n").as_bytes());
@@ -815,9 +857,9 @@ impl Vm {
                 } else {
                     TERM_AND_LOG
                 };
-                // §537: banner line.
-                let banner = "This is lrs-vm, Version 0.1.0 (INITEX)";
-                self.write_log_line(banner);
+                // §537: banner line, including the preloaded format.
+                let banner = format!("This is lrs-vm, Version 0.1.0{}", self.format_ident);
+                self.write_log_line(&banner);
                 if self.etex {
                     self.write_log_line("entering extended mode");
                     self.write_log_line(" restricted \\write18 enabled.");

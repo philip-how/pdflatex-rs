@@ -22,7 +22,7 @@ const END_MATCH: u32 = 14 << 8;
 const PARAM_BASE: u32 = 5 << 8;
 
 /// A TeX token.  Compact (one `u32`) but opaque.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Token(u32);
 
 /// The interpretation of a token's bits.
@@ -251,5 +251,6 @@ pub const EVERY_JOB_TEXT: u32 = 12;
 pub const EVERY_CR_TEXT: u32 = 13;
 pub const MARK_TEXT: u32 = 14;
 pub const WRITE_TEXT: u32 = 15;
+pub const EVERY_EOF_TEXT: u32 = 16;
 
 pub const NO_EXPAND_FLAG: i32 = 257;

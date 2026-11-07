@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-openout-quoted.tex
+(./09-io-openout-quoted.tex (./prelude.tex)
+\openout2 = `"out with space.txt"'.
+
+
+> \l=macro:
+->quoted name^^M.
+l.7 \show\l
+           
+
+ )
+No pages of output.

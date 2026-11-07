@@ -384,3 +384,134 @@ fn trace_logs() {
         gated_failures.join("\n")
     );
 }
+
+/// §1299-1329: a format is a snapshot of the whole interpreter state.  Build
+/// one from the shared prelude plus definitions, registers, fonts and
+/// catcodes, then run every gated trace twice (INITEX vs. loaded format) and
+/// demand identical normalized logs.
+#[test]
+fn format_reload_equivalence() {
+    use std::time::Instant;
+
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let trace_dir = manifest.join("tests").join("trace");
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let passing = read_passing(&trace_dir);
+    let root = std::env::temp_dir().join(format!("lrs-vm-format-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).expect("create format dir");
+    fs::copy(trace_dir.join("prelude.tex"), root.join("prelude.tex")).expect("copy prelude");
+    fs::write(
+        root.join("prelude-fmt.tex"),
+        "\\input prelude\n\
+         \\font\\fmtfont=cmr10\n\
+         \\def\\fmtmacro{FORMAT-STATE}\n\
+         \\count30001=7 \\dimen30001=3pt \\skip30001=1pt plus 2pt \\toks30001={T}\n\
+         \\patterns{qz1x}\n\
+         \\hyphenation{fmt-ex}\n\
+         \\dump\n",
+    )
+    .expect("write format build file");
+
+    let started = Instant::now();
+    let build = Command::new(bin)
+        .current_dir(&root)
+        .args([
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "prelude-fmt.tex",
+        ])
+        .output()
+        .expect("run format build");
+    let build_time = started.elapsed();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}",
+        String::from_utf8_lossy(&build.stdout)
+    );
+    let format = root.join("prelude-fmt.lfmt");
+    let size = fs::metadata(&format).expect("format file").len();
+
+    let plain_dir = root.join("plain");
+    let loaded_dir = root.join("loaded");
+    fs::create_dir_all(&plain_dir).expect("plain dir");
+    fs::create_dir_all(&loaded_dir).expect("loaded dir");
+    for dir in [&plain_dir, &loaded_dir] {
+        fs::copy(trace_dir.join("prelude.tex"), dir.join("prelude.tex")).expect("prelude");
+        fs::copy(&format, dir.join("prelude-fmt.lfmt")).expect("format copy");
+    }
+
+    let mut names: Vec<String> = passing.iter().cloned().collect();
+    names.sort();
+    let mut failures = Vec::new();
+    let mut load_time = std::time::Duration::ZERO;
+    for stem in &names {
+        let tex = trace_dir.join(format!("{stem}.tex"));
+        if !tex.is_file() || !trace_dir.join(format!("{stem}.log")).is_file() {
+            continue;
+        }
+        copy_trace_inputs(&trace_dir, &plain_dir);
+        copy_trace_inputs(&trace_dir, &loaded_dir);
+
+        let run = |dir: &Path, ini: bool| {
+            let mut cmd = Command::new(bin);
+            cmd.current_dir(dir).env(
+                "LRS_MAX_PRINT_LINE",
+                max_print_line(&trace_dir.join(format!("{stem}.tex"))),
+            );
+            if ini {
+                cmd.arg("-ini");
+            } else {
+                cmd.arg("-fmt=prelude-fmt");
+            }
+            cmd.args(["-etex", "-interaction=nonstopmode", &format!("{stem}.tex")])
+                .output()
+                .expect("run lrs-vm")
+        };
+        let _ = run(&plain_dir, true);
+        let load_started = Instant::now();
+        let _ = run(&loaded_dir, false);
+        let elapsed = load_started.elapsed();
+        if stem == &names[0] {
+            load_time = elapsed;
+        }
+
+        let read = |dir: &Path| {
+            fs::read_to_string(dir.join(format!("{stem}.log")))
+                .map(|s| normalize(&s))
+                .unwrap_or_default()
+        };
+        let plain = read(&plain_dir);
+        let loaded = read(&loaded_dir);
+        if plain != loaded {
+            let a: Vec<&str> = plain.split('\n').collect();
+            let b: Vec<&str> = loaded.split('\n').collect();
+            let mut detail = String::new();
+            for i in 0..a.len().max(b.len()) {
+                let ea = a.get(i).copied().unwrap_or("<missing>");
+                let eb = b.get(i).copied().unwrap_or("<missing>");
+                if ea != eb {
+                    detail.push_str(&format!(
+                        "  line {}:\n    plain:  {ea:?}\n    loaded: {eb:?}\n",
+                        i + 1
+                    ));
+                }
+            }
+            failures.push(format!("{stem}:\n{detail}"));
+        }
+    }
+    let _ = fs::remove_dir_all(&root);
+    println!(
+        "format dump: {:.1} ms, {} bytes; format load: {:.1} ms",
+        build_time.as_secs_f64() * 1000.0,
+        size,
+        load_time.as_secs_f64() * 1000.0
+    );
+    assert!(
+        failures.is_empty(),
+        "{} format reload test(s) differ:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
