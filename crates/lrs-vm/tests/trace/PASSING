@@ -64,6 +64,7 @@
 08-etex-scantokens
 09-io-endinput
 09-io-everyeof-input
+09-io-input-braced
 09-io-input-linebreak
 09-io-input-missing
 09-io-input-nested

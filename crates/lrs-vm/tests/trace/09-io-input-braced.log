@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-input-braced.tex
+(./09-io-input-braced.tex (./prelude.tex) (./aux/spaced name.tex SPACED)
+> \l=macro:
+->\message {NOEXT} .
+l.5 \show\l
+           
+
+BRACED-DONE )
+No pages of output.

@@ -894,6 +894,24 @@ impl Vm {
                 break;
             }
         }
+        // `tex.ch` §29.526: a left brace begins a balanced, expanded token
+        // list whose text is the file name (spaces allowed).
+        if self.cur_cmd == LEFT_BRACE {
+            self.back_input();
+            let saved_status = self.scanner_status;
+            let saved_warning = self.warning_index;
+            let list = self.scan_toks(false, true);
+            self.scanner_status = saved_status;
+            self.warning_index = saved_warning;
+            let old = self.selector;
+            self.selector = crate::NEW_STRING;
+            self.string_buf.clear();
+            self.token_show(TokenList::new(list));
+            self.selector = old;
+            let chars = std::mem::take(&mut self.string_buf);
+            self.name_in_progress = false;
+            return compose_file_name(&chars, false);
+        }
         let mut bytes = Vec::new();
         let mut quoted = false;
         let mut area_delimiter = 0usize;
@@ -938,6 +956,49 @@ impl Vm {
         };
         FileName { area, name, ext }
     }
+}
+
+/// Build one `FileName` from scanned characters (`more_name`/`end_name`,
+/// `tex.ch` §29.516-517).  Quotes toggle the quoted state and are dropped;
+/// spaces end the name when `stop_at_space` is set; the area ends at the last
+/// `/` and the extension starts at the last dot after it.
+fn compose_file_name(chars: &[u8], stop_at_space: bool) -> FileName {
+    let mut bytes = Vec::new();
+    let mut quoted = false;
+    let mut area_delimiter = 0usize;
+    let mut ext_delimiter = 0usize;
+    for &c in chars {
+        if c == b' ' && stop_at_space && !quoted {
+            break;
+        }
+        if c == b'"' {
+            quoted = !quoted;
+            continue;
+        }
+        bytes.push(c);
+        let len = bytes.len();
+        if c == b'/' {
+            area_delimiter = len;
+            ext_delimiter = 0;
+        } else if c == b'.' {
+            ext_delimiter = len;
+        }
+    }
+    let s = String::from_utf8_lossy(&bytes).into_owned();
+    let (area, name, ext) = if ext_delimiter == 0 {
+        (
+            s[..area_delimiter].to_string(),
+            s[area_delimiter..].to_string(),
+            String::new(),
+        )
+    } else {
+        (
+            s[..area_delimiter].to_string(),
+            s[area_delimiter..ext_delimiter - 1].to_string(),
+            s[ext_delimiter - 1..].to_string(),
+        )
+    };
+    FileName { area, name, ext }
 }
 
 fn is_hex(c: u8) -> bool {
