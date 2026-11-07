@@ -1,0 +1,20 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-incomplete-skip.tex
+(./04-conditionals-incomplete-skip.tex (./prelude.tex))
+! Incomplete \iffalse; all text was ignored after line 2.
+<inserted text> 
+                \fi 
+<*> 04-conditionals-incomplete-skip.tex
+                                       
+The file ended while I was skipping conditional text.
+This kind of error happens when you say `\if...' and forget
+the matching `\fi'. I've inserted a `\fi'; this might work.
+
+! Emergency stop.
+<*> 04-conditionals-incomplete-skip.tex
+                                       
+*** (job aborted, no legal \end found)
+
+No pages of output.
