@@ -1123,4 +1123,240 @@ mod tests {
         assert_eq!(HyphState::new().lc_code(b'Z', 0, |_| 90), 90);
     }
 
+    fn strip_comments(text: &str) -> String {
+        text.lines()
+            .map(|line| match line.find('%') {
+                Some(i) => &line[..i],
+                None => line,
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn brace_body<'a>(text: &'a str, command: &str) -> Option<&'a str> {
+        let start = text.find(command)? + command.len();
+        let open = text[start..].find('{')? + start;
+        let mut depth = 0usize;
+        for (i, b) in text[open..].bytes().enumerate() {
+            match b {
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(&text[open + 1..open + i]);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn parse_pattern(text: &str) -> (Vec<u8>, Vec<u8>) {
+        let mut chars = Vec::new();
+        let mut levels = vec![0u8];
+        for b in text.bytes() {
+            if b.is_ascii_digit() {
+                levels[chars.len()] = b - b'0';
+            } else {
+                let c = if b == b'.' {
+                    0
+                } else {
+                    b.to_ascii_lowercase()
+                };
+                chars.push(c);
+                levels.push(0);
+            }
+        }
+        (chars, levels)
+    }
+
+    fn parse_exception(text: &str) -> (Vec<u8>, Vec<u8>) {
+        let mut key = Vec::new();
+        let mut positions = Vec::new();
+        for b in text.bytes() {
+            if b == b'-' {
+                positions.push(key.len() as u8);
+            } else if b.is_ascii_alphabetic() {
+                key.push(b.to_ascii_lowercase());
+            }
+        }
+        (key, positions)
+    }
+
+    fn load_english() -> Option<HyphState> {
+        let (path, _) = crate::host::Host::find_file("hyph-en-us.tex", lrs_kpse::Format::Tex)?;
+        let text = std::fs::read_to_string(path).ok()?;
+        let text = strip_comments(&text);
+        let mut state = HyphState::new();
+        state.cur_lang = 0;
+        let patterns = brace_body(&text, "\\patterns")?;
+        for word in patterns.split_whitespace() {
+            let (chars, levels) = parse_pattern(word);
+            if !chars.is_empty() {
+                state.insert_pattern(&chars, &levels).unwrap();
+            }
+        }
+        let exceptions = brace_body(&text, "\\hyphenation")?;
+        for word in exceptions.split_whitespace() {
+            let (mut key, positions) = parse_exception(word);
+            if key.len() > 1 {
+                key.push(0);
+                state.exceptions.insert(key, positions).unwrap();
+            }
+        }
+        state.init_trie().unwrap();
+        Some(state)
+    }
+
+    #[test]
+    fn english_patterns_match_pdftex() {
+        if lrs_kpse::default_selfdir().is_none() {
+            return;
+        }
+        let started = std::time::Instant::now();
+        let Some(state) = load_english() else {
+            return;
+        };
+        eprintln!(
+            "loaded hyph-en-us patterns ({} trie cells, {} ops) in {:?}",
+            state.packed.max,
+            state.build.op_ptr,
+            started.elapsed()
+        );
+        // pdfTeX's own dump of this file reports these numbers
+        // (`Hyphenation trie of length 7283 has 377 ops out of 35111`).
+        assert_eq!(state.packed.max, 7283);
+        assert_eq!(state.build.op_ptr, 377);
+        let tsv = include_str!("../tests/hyphenation-en-us.tsv");
+        let mut total = 0usize;
+        let mut failures = Vec::new();
+        for line in tsv.lines() {
+            if line.starts_with('#') || line.is_empty() {
+                continue;
+            }
+            let mut fields = line.split('\t');
+            let word = fields.next().unwrap();
+            let _shown = fields.next().unwrap();
+            let expected = fields.next().unwrap();
+            let want: Vec<usize> = expected
+                .split(',')
+                .filter(|p| !p.is_empty())
+                .map(|p| p.parse().unwrap())
+                .collect();
+            let got = state.hyphenate_positions(word.as_bytes(), 0, 2, 3);
+            total += 1;
+            if got != want {
+                failures.push(format!("{word}: got {got:?}, want {want:?}"));
+            }
+        }
+        assert_eq!(total, 200, "oracle TSV word count");
+        assert!(
+            failures.is_empty(),
+            "{} of {total} words differ:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+
+    fn pattern_tokens(body: &str) -> crate::ids::TokenList {
+        use crate::cmd::OTHER_CHAR;
+        use crate::ids::TokenList;
+        use crate::token::Token;
+        let mut tokens = vec![Token::left_brace()];
+        for word in body.split_whitespace() {
+            for b in word.bytes() {
+                if b.is_ascii_digit() || b == b'.' {
+                    tokens.push(Token::char(OTHER_CHAR, b));
+                } else {
+                    tokens.push(Token::letter(b.to_ascii_lowercase()));
+                }
+            }
+            tokens.push(Token::space());
+        }
+        tokens.push(Token::right_brace());
+        TokenList::new(tokens)
+    }
+
+    fn exception_tokens(body: &str) -> crate::ids::TokenList {
+        use crate::cmd::OTHER_CHAR;
+        use crate::ids::TokenList;
+        use crate::token::Token;
+        let mut tokens = vec![Token::left_brace()];
+        for word in body.split_whitespace() {
+            for b in word.bytes() {
+                if b == b'-' {
+                    tokens.push(Token::char(OTHER_CHAR, b));
+                } else {
+                    tokens.push(Token::letter(b.to_ascii_lowercase()));
+                }
+            }
+            tokens.push(Token::space());
+        }
+        tokens.push(Token::right_brace());
+        TokenList::new(tokens)
+    }
+
+    #[test]
+    fn vm_path_loads_real_english_patterns() {
+        use crate::cmd::{BATCH_MODE, HYPH_DATA};
+        if lrs_kpse::default_selfdir().is_none() {
+            return;
+        }
+        let Some((path, _)) = crate::host::Host::find_file("hyph-en-us.tex", lrs_kpse::Format::Tex)
+        else {
+            return;
+        };
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let text = strip_comments(&text);
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(crate::eqtb::LEFT_HYPHEN_MIN_CODE, 2);
+        vm.eqtb.set_int_par(crate::eqtb::RIGHT_HYPHEN_MIN_CODE, 3);
+
+        let patterns = brace_body(&text, "\\patterns").unwrap();
+        vm.begin_token_list(pattern_tokens(patterns), crate::INSERTED);
+        vm.cur_cmd = HYPH_DATA;
+        vm.cur_chr = 1;
+        vm.assign_hyph_data(0, false);
+
+        let exceptions = brace_body(&text, "\\hyphenation").unwrap();
+        vm.begin_token_list(exception_tokens(exceptions), crate::INSERTED);
+        vm.cur_cmd = HYPH_DATA;
+        vm.cur_chr = 0;
+        vm.assign_hyph_data(0, false);
+
+        vm.ensure_trie();
+        assert_eq!(vm.hyph.packed.max, 7283);
+        assert_eq!(vm.hyph.build.op_ptr, 377);
+        assert_eq!(vm.hyph.exceptions.words.len(), 14);
+        let tsv = include_str!("../tests/hyphenation-en-us.tsv");
+        let mut total = 0usize;
+        for line in tsv.lines() {
+            if line.starts_with('#') || line.is_empty() {
+                continue;
+            }
+            let mut fields = line.split('\t');
+            let word = fields.next().unwrap();
+            let _shown = fields.next().unwrap();
+            let expected = fields.next().unwrap();
+            let want: Vec<usize> = expected
+                .split(',')
+                .filter(|p| !p.is_empty())
+                .map(|p| p.parse().unwrap())
+                .collect();
+            let hyf = vm.hyphenate_codes(word.as_bytes(), 0);
+            let got: Vec<usize> = hyf
+                .iter()
+                .enumerate()
+                .filter(|&(_, &v)| v % 2 == 1)
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(got, want, "{word}");
+            total += 1;
+        }
+        assert_eq!(total, 200);
+    }
 }
