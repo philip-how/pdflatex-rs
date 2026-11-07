@@ -514,11 +514,6 @@ impl Vm {
                 self.string_buf.clear();
                 self.print_meaning();
             }
-            4 => {
-                // fontname: fonts are not implemented yet.
-                self.selector = old;
-                return;
-            }
             _ => {
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
@@ -832,3 +827,6 @@ impl Vm {
         self.cur_val_level = DIMEN_VAL;
     }
 }
+
+/// Scanners are called by the command handlers; they register no primitives.
+pub fn register(_r: &mut crate::registry::Registry) {}

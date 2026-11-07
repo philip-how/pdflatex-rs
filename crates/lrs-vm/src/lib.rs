@@ -6,16 +6,23 @@
 //! plain data (vecs, integers, handles) so that the whole interpreter state
 //! can be serialized into a format file later.
 
+pub mod assign;
 pub mod cmd;
-pub mod control;
+pub mod cond;
+pub mod dispatch;
 pub mod eqtb;
+pub mod expand;
+pub mod fonts;
 pub mod host;
 pub mod ids;
 pub mod error;
 pub mod input;
+pub mod io;
 pub mod print;
+pub mod registry;
 pub mod scan;
 pub mod token;
+pub mod tracing;
 
 
 use cmd::*;
