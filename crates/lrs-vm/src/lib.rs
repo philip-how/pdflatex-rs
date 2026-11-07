@@ -97,6 +97,8 @@ impl FileName {
 
 pub struct State {
     pub eqtb: Eqtb,
+    /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
+    pub fonts: Vec<crate::fonts::FontInfo>,
     pub param_stack: Vec<TokenList>,
 
     // §301-310: input stacks.
@@ -196,6 +198,7 @@ impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
         let state = State {
             eqtb: Eqtb::new(),
+            fonts: vec![crate::fonts::FontInfo::null()],
             param_stack: Vec::new(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,

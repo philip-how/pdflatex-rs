@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-em-ex.tex
+(./10-fonts-em-ex.tex (./prelude.tex)
+> 15.00002pt.
+l.3 \dimen0=1.5em \showthe\dimen0
+                                 
+
+> 2.15277pt.
+l.4 \dimen0=0.5ex \showthe\dimen0
+                                 
+
+> -20.00003pt.
+l.5 \dimen0=-2em \showthe\dimen0
+                                
+
+> 20.00003pt.
+l.6 \dimen0=2em \showthe\dimen0
+                               
+
+> 5.0pt.
+l.9 \dimen0=0.25em \showthe\dimen0
+                                  
+
+> 10.76387pt.
+l.10 \dimen0=1.25ex \showthe\dimen0
+                                   
+
+ )
+No pages of output.

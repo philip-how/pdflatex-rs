@@ -31,7 +31,8 @@ the WEB section (`// tex §366`).  Every state field is plain data so the whole
   `\lowercase`/`\uppercase` (§1208-1280).
 - `io.rs` - `\message`, `\errmessage`; `\write`/`\openout` stay undefined until
   whatsit nodes exist.
-- `fonts.rs` - frozen `\nullfont`; TFM loading is a later milestone.
+- `fonts.rs` - TFM loading (`read_font_info`), typed `FontInfo` records in
+  `State::fonts`, and the font primitives (`\font`, `\fontdimen`, ...).
 - `print.rs`, `error.rs` - byte printing, `^^` escaping, diagnostics, context.
 - `tracing.rs` - `\show`, `\showthe`, `\showgroups`, assignment/group tracing.
 - `dispatch.rs` - `main_control` and the small central command dispatcher.

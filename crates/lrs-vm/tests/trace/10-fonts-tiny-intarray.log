@@ -1,0 +1,62 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-tiny-intarray.tex
+(./10-fonts-tiny-intarray.tex (./prelude.tex)
+> 0.00188pt.
+<recently read> \inta 
+                      
+l.30 \showthe\fontdimen8\inta
+                             
+
+> 0.0pt.
+<recently read> \intb 
+                      
+l.31 \showthe\fontdimen8\intb
+                             
+
+[cmr10 at 0.00002pt][cmr10 at 0.00003pt][cmr10 at 0.00005pt]
+! Font \intb has only 8 fontdimen parameters.
+<recently read> \intb 
+                      
+l.33 \fontdimen9\intb
+                     =2pt
+To increase the number of font parameters, you must
+use \fontdimen immediately after the \font is loaded.
+
+! Font \intb has only 8 fontdimen parameters.
+<recently read> \intb 
+                      
+l.34 \showthe\fontdimen9\intb
+                             
+To increase the number of font parameters, you must
+use \fontdimen immediately after the \font is loaded.
+
+> 0.0pt.
+<recently read> \intb 
+                      
+l.34 \showthe\fontdimen9\intb
+                             
+
+> 0.01204pt.
+<recently read> \intc 
+                      
+l.36 \showthe\fontdimen9\intc
+                             
+
+! Font \intb has only 8 fontdimen parameters.
+<recently read> \intb 
+                      
+l.37 \showthe\fontdimen9\intb
+                             
+To increase the number of font parameters, you must
+use \fontdimen immediately after the \font is loaded.
+
+> 0.0pt.
+<recently read> \intb 
+                      
+l.37 \showthe\fontdimen9\intb
+                             
+
+ )
+No pages of output.

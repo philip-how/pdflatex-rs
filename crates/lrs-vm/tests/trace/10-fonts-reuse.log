@@ -1,0 +1,44 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-reuse.tex
+(./10-fonts-reuse.tex (./prelude.tex)
+> 3.0pt.
+<recently read> \b 
+                   
+l.5 \showthe\fontdimen2\b
+                         
+
+> 3.0pt.
+<recently read> \c 
+                   
+l.7 \showthe\fontdimen2\c
+                         
+
+> 4.0pt.
+<recently read> \d 
+                   
+l.9 \showthe\fontdimen2\d
+                         
+
+> 7.0pt.
+<recently read> \e 
+                   
+l.12 \showthe\fontdimen2\e
+                          
+
+> 7.0pt.
+<recently read> \f 
+                   
+l.14 \showthe\fontdimen2\f
+                          
+
+[cmr10][cmr10][cmr10][cmr10 at 12.0pt][cmr10 at 12.0pt][cmr10 at 12.0pt]
+> 12.00003pt.
+<recently read> \f 
+                   
+l.16 \showthe\fontdimen6\f
+                          
+
+ )
+No pages of output.

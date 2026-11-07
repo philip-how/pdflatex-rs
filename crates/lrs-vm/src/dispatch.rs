@@ -71,10 +71,10 @@ impl Vm {
             XRAY => self.show_whatever(),
             CASE_SHIFT => self.shift_case(),
             PREFIX | DEF | LET | SHORTHAND_DEF | DEF_CODE | ASSIGN_INT | ASSIGN_DIMEN
-            | ASSIGN_GLUE | ASSIGN_MU_GLUE | REGISTER | ADVANCE | MULTIPLY | DIVIDE
-            | SET_INTERACTION | TOKS_REGISTER | ASSIGN_TOKS | READ_TO_CS | SET_BOX | HYPH_DATA
-            | DEF_FAMILY | SET_FONT | DEF_FONT | SET_AUX | SET_PREV_GRAF | SET_PAGE_DIMEN
-            | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
+            | ASSIGN_GLUE | ASSIGN_MU_GLUE | ASSIGN_FONT_DIMEN | ASSIGN_FONT_INT | REGISTER
+            | ADVANCE | MULTIPLY | DIVIDE | SET_INTERACTION | TOKS_REGISTER | ASSIGN_TOKS
+            | READ_TO_CS | SET_BOX | HYPH_DATA | DEF_FAMILY | SET_FONT | DEF_FONT | SET_AUX
+            | SET_PREV_GRAF | SET_PAGE_DIMEN | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
                 self.prefixed_command();
                 if let Some(tok) = self.after_token.take() {
                     self.cur_tok = tok;

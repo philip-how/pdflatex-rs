@@ -1,0 +1,65 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-errors.tex
+(./10-fonts-errors.tex (./prelude.tex)
+> \nullfont .
+<recently read> \font 
+                      
+l.2 \showthe\font
+                 
+
+! Font \a=nonexistent not loadable: Metric (TFM) file not found.
+<to be read again> 
+                   \showthe 
+l.4 \showthe
+            \font
+I wasn't able to read the size data for this font,
+so I will ignore the font specification.
+[Wizards can fix TFM files using TFtoPL/PLtoTF.]
+You might try inserting a different font spec;
+e.g., type `I\font<same font id>=<substitute font name>'.
+
+> \a .
+<recently read> \font 
+                      
+l.4 \showthe\font
+                 
+
+! Font \b=aux/bad not loadable: Bad metric (TFM) file.
+<to be read again> 
+                   \showthe 
+l.6 \showthe
+            \font
+I wasn't able to read the size data for this font,
+so I will ignore the font specification.
+[Wizards can fix TFM files using TFtoPL/PLtoTF.]
+You might try inserting a different font spec;
+e.g., type `I\font<same font id>=<substitute font name>'.
+
+> \b .
+<recently read> \font 
+                      
+l.6 \showthe\font
+                 
+
+! Font \c=aux/badhdr not loadable: Bad metric (TFM) file.
+<to be read again> 
+                   \message 
+l.8 \message
+            {[\fontname\a][\fontname\b][\fontname\c]}
+I wasn't able to read the size data for this font,
+so I will ignore the font specification.
+[Wizards can fix TFM files using TFtoPL/PLtoTF.]
+You might try inserting a different font spec;
+e.g., type `I\font<same font id>=<substitute font name>'.
+
+[nullfont][nullfont][nullfont]
+> \c .
+<recently read> \font 
+                      
+l.9 \showthe\font
+                 
+
+ )
+No pages of output.
