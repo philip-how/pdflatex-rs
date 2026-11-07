@@ -5,6 +5,7 @@
 01-lexer-catcode-ignore
 01-lexer-catcode-invalid
 01-lexer-control-symbols
+01-lexer-endlinechar
 01-lexer-spaces
 01-lexer-tab-catcode
 02-macros-argument-spaces
@@ -92,6 +93,8 @@
 08-pdftex-random
 08-pdftex-timer
 08-pdftex-versions
+09-io-endinput
+09-io-input-nested
 10-fonts-at-scaled
 10-fonts-at-scaled-edge
 10-fonts-em-ex
