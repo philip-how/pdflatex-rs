@@ -123,86 +123,126 @@ l.13 ...\tracingassigns \showthe\tracingscantokens
 l.13 ...the\tracingscantokens \showthe\TeXXeTstate
                                                   
 
+> 0.
+l.14 \showthe\predisplaydirection
+                                  \showthe\lastlinefit \showthe\savingvdiscards
+
+> 0.
+l.14 ...e\predisplaydirection \showthe\lastlinefit
+                                                   \showthe\savingvdiscards
+
+> 0.
+l.14 ...owthe\lastlinefit \showthe\savingvdiscards
+                                                  
+
+> 0.
+l.15 \showthe\savinghyphcodes
+                              \showthe\ignoreprimitiveerror
+
+> 0.
+l.15 ...inghyphcodes \showthe\ignoreprimitiveerror
+                                                  
+
+> 0.
+l.16 \showthe\pdfptexuseunderscore
+                                   \showthe\pdfsuppresswarningdupdest
+
+> 0.
+l.16 ...erscore \showthe\pdfsuppresswarningdupdest
+                                                  
+
+> 0.
+l.17 \showthe\pdfomitcharset
+                             \showthe\pdfomitinfodict \showthe\pdfomitprocset
+
+> 0.
+l.17 ...he\pdfomitcharset \showthe\pdfomitinfodict
+                                                   \showthe\pdfomitprocset
+
+> 0.
+l.17 ...he\pdfomitinfodict \showthe\pdfomitprocset
+                                                  
+
 > \pdfoptionpdfminorversion=\pdfminorversion.
-l.14 \show\pdfoptionpdfminorversion
+l.18 \show\pdfoptionpdfminorversion
                                    
 
 > \everyeof=\everyeof.
-l.15 \show\everyeof
+l.19 \show\everyeof
                    
 
 > 4.
-l.16 \showthe\pdfoptionpdfminorversion
+l.20 \showthe\pdfoptionpdfminorversion
                                       
 
 > 7.
-l.17 ...pdfminorversion=7 \showthe\pdfminorversion
+l.21 ...pdfminorversion=7 \showthe\pdfminorversion
                                                   
 
 > 0.0pt.
-l.18 \showthe\pdfpagewidth
+l.22 \showthe\pdfpagewidth
                            \showthe\pdfpageheight
 
 > 0.0pt.
-l.18 \showthe\pdfpagewidth \showthe\pdfpageheight
+l.22 \showthe\pdfpagewidth \showthe\pdfpageheight
                                                  
 
 > 10.0pt.
-l.19 \pdfpagewidth=10pt \showthe\pdfpagewidth
+l.23 \pdfpagewidth=10pt \showthe\pdfpagewidth
                                              
 
 > \x .
-l.20 \everyeof={\x} \showthe\everyeof
+l.24 \everyeof={\x} \showthe\everyeof
                                      
 
 > 1234.
-l.21 \tolerance=1234 \showthe\tolerance
+l.25 \tolerance=1234 \showthe\tolerance
                                         \show\mag
 
 > \mag=\mag.
-l.21 \tolerance=1234 \showthe\tolerance \show\mag
+l.25 \tolerance=1234 \showthe\tolerance \show\mag
                                                  
 
 > 1.00374pt.
-l.22 \dimen0=1truebp \showthe\dimen0
+l.26 \dimen0=1truebp \showthe\dimen0
                                     
 
 ! Incompatible magnification (2000);
  the previous value will be retained (1000).
-l.24 \dimen1=1true
+l.28 \dimen1=1true
                   bp \showthe\dimen1
 I can handle only one magnification ratio per job. So I've
 reverted to the magnification you used earlier on this run.
 
 > 1.00374pt.
-l.24 \dimen1=1truebp \showthe\dimen1
+l.28 \dimen1=1truebp \showthe\dimen1
                                     
 
 MAG=500
 ! Incompatible magnification (500);
  the previous value will be retained (1000).
-l.27 \dimen2=1true
+l.31 \dimen2=1true
                   bp \showthe\dimen2
 I can handle only one magnification ratio per job. So I've
 reverted to the magnification you used earlier on this run.
 
 > 1.00374pt.
-l.27 \dimen2=1truebp \showthe\dimen2
+l.31 \dimen2=1truebp \showthe\dimen2
                                     
 
 ! Incompatible magnification (0);
  the previous value will be retained (1000).
-l.29 \dimen3=1true
+l.33 \dimen3=1true
                   bp \showthe\dimen3 \showthe\mag
 I can handle only one magnification ratio per job. So I've
 reverted to the magnification you used earlier on this run.
 
 > 1.00374pt.
-l.29 \dimen3=1truebp \showthe\dimen3 
+l.33 \dimen3=1truebp \showthe\dimen3 
                                      \showthe\mag
 
 > 1000.
-l.29 \dimen3=1truebp \showthe\dimen3 \showthe\mag
+l.33 \dimen3=1truebp \showthe\dimen3 \showthe\mag
                                                  
 
  )
