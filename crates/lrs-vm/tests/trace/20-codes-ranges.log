@@ -1,0 +1,114 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**20-codes-ranges.tex
+(./20-codes-ranges.tex (./prelude.tex)
+> 11.
+<to be read again> 
+                   \catcode 
+l.4 \catcode
+            `\@=12 \showthe\catcode`\@
+
+> 12.
+l.4 \catcode`\@=12 \showthe\catcode`\@
+                                      
+
+! Invalid code (16), should be in the range 0..15.
+l.5 \catcode`\@=16 
+                   \showthe\catcode`\@
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+l.5 \catcode`\@=16 \showthe\catcode`\@
+                                      
+
+> 97.
+<to be read again> 
+                   \uccode 
+l.7 \uccode
+           `\a=65 \showthe\uccode`\a
+
+> 65.
+<to be read again> 
+                   \lccode 
+l.8 \lccode
+           `\A=256 \showthe\lccode`\A
+
+! Invalid code (256), should be in the range 0..255.
+l.8 \lccode`\A=256 
+                   \showthe\lccode`\A
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+<to be read again> 
+                   \uccode 
+l.9 \uccode
+           `\a=300 \showthe\uccode`\a
+
+! Invalid code (300), should be in the range 0..255.
+l.9 \uccode`\a=300 
+                   \showthe\uccode`\a
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+<to be read again> 
+                   \sfcode 
+l.10 \sfcode
+            `\A=500 \showthe\sfcode`\A
+
+> 500.
+<to be read again> 
+                   \sfcode 
+l.11 \sfcode
+            `\A=32768 \showthe\sfcode`\A
+
+! Invalid code (32768), should be in the range 0..32767.
+l.11 \sfcode`\A=32768 
+                      \showthe\sfcode`\A
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+<to be read again> 
+                   \mathcode 
+l.12 \mathcode
+              `\A="1234 \showthe\mathcode`\A
+
+> 4660.
+<to be read again> 
+                   \mathcode 
+l.13 \mathcode
+              `\A=32769 \showthe\mathcode`\A
+
+! Invalid code (32769), should be in the range 0..32768.
+l.13 \mathcode`\A=32769 
+                        \showthe\mathcode`\A
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+<to be read again> 
+                   \delcode 
+l.14 \delcode
+             `\(="12345678 \showthe\delcode`\(
+
+! Invalid code (305419896), should be at most 16777215.
+l.14 \delcode`\(="12345678 
+                           \showthe\delcode`\(
+I'm going to use 0 instead of that illegal code value.
+
+> 0.
+l.14 \delcode`\(="12345678 \showthe\delcode`\(
+                                              
+
+> -1.
+l.15 \delcode`\(=-1 \showthe\delcode`\(
+                                       
+
+MEAN=\catcode
+> 97.
+<to be read again> 
+                   \end 
+l.18 \end
+         
+
+ )
+No pages of output.

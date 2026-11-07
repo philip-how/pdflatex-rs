@@ -1,0 +1,34 @@
+\input prelude
+% §230-247 and pdftex §32a: INITEX values and parameter meanings.
+\showthe\tolerance \showthe\pretolerance \showthe\mag
+\showthe\maxdeadcycles \showthe\hangafter \showthe\escapechar
+\showthe\endlinechar \showthe\newlinechar \showthe\parindent
+\showthe\baselineskip \showthe\thinmuskip
+\showthe\pdfoutput \showthe\pdfcompresslevel \showthe\pdfobjcompresslevel
+\showthe\pdfdecimaldigits \showthe\pdfimageresolution \showthe\pdfpkresolution
+\showthe\pdfmajorversion \showthe\pdfminorversion \showthe\pdfgamma
+\showthe\pdfimagegamma \showthe\pdfimagehicolor
+\showthe\pdfhorigin \showthe\pdfvorigin \showthe\pdfpxdimen
+\showthe\pdffirstlineheight \showthe\pdfignoreddimen
+\showthe\tracingassigns \showthe\tracingscantokens \showthe\TeXXeTstate
+\showthe\predisplaydirection \showthe\lastlinefit \showthe\savingvdiscards
+\showthe\savinghyphcodes \showthe\ignoreprimitiveerror
+\showthe\pdfptexuseunderscore \showthe\pdfsuppresswarningdupdest
+\showthe\pdfomitcharset \showthe\pdfomitinfodict \showthe\pdfomitprocset
+\show\pdfoptionpdfminorversion
+\show\everyeof
+\showthe\pdfoptionpdfminorversion
+\pdfoptionpdfminorversion=7 \showthe\pdfminorversion
+\showthe\pdfpagewidth \showthe\pdfpageheight
+\pdfpagewidth=10pt \showthe\pdfpagewidth
+\everyeof={\x} \showthe\everyeof
+\tolerance=1234 \showthe\tolerance \show\mag
+\dimen0=1truebp \showthe\dimen0
+\mag=2000
+\dimen1=1truebp \showthe\dimen1
+\mag=500
+\message{MAG=\the\mag}
+\dimen2=1truebp \showthe\dimen2
+\mag=0
+\dimen3=1truebp \showthe\dimen3 \showthe\mag
+\end

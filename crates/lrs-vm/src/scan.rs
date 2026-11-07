@@ -10,6 +10,28 @@ use crate::{ABSORBING, DEFINING, Vm};
 
 pub const INFINITY: i32 = 0x7FFF_FFFF;
 
+// §209/etex.ch/pdftex.web: `last_item` modifier codes.  The values are
+// shared with `print_cmd_chr` for `\show`/`\meaning`.
+pub const LAST_PENALTY_CODE: i32 = 0;
+pub const LAST_KERN_CODE: i32 = 1;
+pub const LAST_SKIP_CODE: i32 = 2;
+pub const LAST_NODE_TYPE_CODE: i32 = 6;
+pub const INPUT_LINE_NO_CODE: i32 = 7;
+pub const BADNESS_CODE: i32 = 8;
+pub const ETEX_VERSION_CODE: i32 = 23;
+pub const CURRENT_GROUP_LEVEL_CODE: i32 = 24;
+pub const CURRENT_GROUP_TYPE_CODE: i32 = 25;
+pub const FONT_CHAR_WD_CODE: i32 = 31;
+pub const FONT_CHAR_HT_CODE: i32 = 32;
+pub const FONT_CHAR_DP_CODE: i32 = 33;
+pub const FONT_CHAR_IC_CODE: i32 = 34;
+pub const PAR_SHAPE_LENGTH_CODE: i32 = 35;
+pub const PAR_SHAPE_INDENT_CODE: i32 = 36;
+pub const PAR_SHAPE_DIMEN_CODE: i32 = 37;
+/// `end_M_code` (§1177): the math node subtype skipped by
+/// `find_effective_tail`.
+const END_M_CODE: u8 = 3;
+
 /// The six kinds of value `scan_something_internal` can produce
 /// (`tex.web` §413).  The order is TeX's `int_val..tok_val` order, so
 /// coercion is a monotone lowering.
@@ -478,21 +500,40 @@ impl Vm {
                 };
             }
             SET_AUX => {
-                self.cur_val = if self.cur_chr == 0 {
-                    ScannedValue::Int(1000)
+                // §1244: \spacefactor in hmode, \prevdepth in vmode.  The
+                // modifier is 0 for \spacefactor and 1 for \prevdepth.
+                let want = if self.cur_chr == 0 { HMODE } else { VMODE };
+                if self.mode.abs() != want {
+                    self.print_err("Improper ");
+                    self.print_cmd_chr(SET_AUX, self.cur_chr);
+                    self.help(&[
+                        "You can refer to \\spacefactor only in horizontal mode;",
+                        "you can refer to \\prevdepth only in vertical mode; and",
+                        "neither of these is meaningful inside \\write. So",
+                        "I'm forgetting what you said and using zero instead.",
+                    ]);
+                    self.error();
+                    self.cur_val = if level != ValueLevel::Toks {
+                        ScannedValue::Dimen(0)
+                    } else {
+                        ScannedValue::Int(0)
+                    };
+                } else if want == VMODE {
+                    self.cur_val = ScannedValue::Dimen(self.cur_list.prev_depth);
                 } else {
-                    ScannedValue::Dimen(-65536000)
-                };
+                    self.cur_val = ScannedValue::Int(self.cur_list.space_factor);
+                }
             }
-            LAST_ITEM => {
+            LAST_ITEM => self.scan_last_item(),
+            SET_PREV_GRAF => {
+                self.cur_val = ScannedValue::Int(self.current_prev_graf());
+            }
+            SET_PAGE_INT => {
                 self.cur_val = ScannedValue::Int(match self.cur_chr {
-                    1 => self.eqtb.cur_level.get() as i32 - 1,
-                    2 => self.eqtb.cur_group as i32,
-                    _ => 0,
+                    0 => self.dead_cycles,
+                    1 => self.insert_penalties,
+                    _ => self.interaction as i32,
                 });
-            }
-            SET_PREV_GRAF | SET_PAGE_INT => {
-                self.cur_val = ScannedValue::Int(0);
             }
             ASSIGN_FONT_DIMEN => {
                 // §575: find_font_dimen, then fetch the parameter.
@@ -516,6 +557,22 @@ impl Vm {
             }
             SET_PAGE_DIMEN => {
                 self.cur_val = ScannedValue::Dimen(0);
+            }
+            SET_BOX_DIMEN => {
+                // Save the field: scanning the register number reads one
+                // token ahead and overwrites cur_chr (§413).
+                let which = self.cur_chr;
+                self.scan_register_num();
+                let n = self.cur_val.int() as u16;
+                let value = match self.eqtb.box_regs.get(n) {
+                    None => 0,
+                    Some(id) => self.box_dimension(id, which),
+                };
+                self.cur_val = ScannedValue::Dimen(value);
+            }
+            SET_SHAPE => {
+                let count = self.eqtb.par_shape().map(|s| s.len()).unwrap_or(0);
+                self.cur_val = ScannedValue::Int(count as i32);
             }
             _ => {
                 self.print_err("You can't use `");
@@ -550,6 +607,199 @@ impl Vm {
         // §429: negate the scanned value.
         if negative {
             self.cur_val.negate();
+        }
+    }
+
+    /// §413/etex.ch: the `last_item` family, including the current list tail
+    /// and the e-TeX additions.
+    fn scan_last_item(&mut self) {
+        let m = self.cur_chr;
+        match m {
+            LAST_PENALTY_CODE | LAST_KERN_CODE | LAST_SKIP_CODE | LAST_NODE_TYPE_CODE => {
+                let tail = self.effective_tail();
+                if m == LAST_NODE_TYPE_CODE {
+                    self.cur_val = ScannedValue::Int(match tail {
+                        None if self.mode != 0 => -1,
+                        None => -1,
+                        Some(id) => match self.nodes.get(id) {
+                            // etex.ch renumbered the node types: mark=4,
+                            // adjust=5, ligature=6, disc=7, whatsit=8,
+                            // math=9, glue=10, kern=11, penalty=12,
+                            // unset=13, and everything else reports
+                            // unset_node+2 (15).
+                            Some(crate::nodes::Node::Char { .. }) => 0,
+                            Some(crate::nodes::Node::HList(_)) => 1,
+                            Some(crate::nodes::Node::VList(_)) => 2,
+                            Some(crate::nodes::Node::Rule { .. }) => 3,
+                            Some(crate::nodes::Node::Ins { .. }) => 4,
+                            Some(crate::nodes::Node::Mark(_)) => 5,
+                            Some(crate::nodes::Node::Adjust(_)) => 6,
+                            Some(crate::nodes::Node::Ligature { .. }) => 7,
+                            Some(crate::nodes::Node::Disc { .. }) => 8,
+                            Some(crate::nodes::Node::Whatsit(_)) => 9,
+                            Some(crate::nodes::Node::Math { .. }) => 10,
+                            Some(crate::nodes::Node::Glue { .. }) => 11,
+                            Some(crate::nodes::Node::Kern { .. }) => 12,
+                            Some(crate::nodes::Node::Penalty { .. }) => 13,
+                            Some(crate::nodes::Node::Unset(_)) => 14,
+                            None => -1,
+                        },
+                    });
+                    return;
+                }
+                // §413 starts glue at zero_glue, everything else at zero,
+                // so \the\lastskip prints a glue spec even when the list
+                // has no trailing glue.
+                let mut value = match m {
+                    LAST_KERN_CODE => ScannedValue::Dimen(0),
+                    LAST_SKIP_CODE => ScannedValue::Glue(GlueSpec::default()),
+                    _ => ScannedValue::Int(0),
+                };
+                match tail {
+                    Some(id) if self.mode != 0 => match (self.nodes.get(id), m) {
+                        (Some(crate::nodes::Node::Penalty { penalty }), LAST_PENALTY_CODE) => {
+                            value = ScannedValue::Int(*penalty)
+                        }
+                        (Some(crate::nodes::Node::Kern { width, .. }), LAST_KERN_CODE) => {
+                            value = ScannedValue::Dimen(*width)
+                        }
+                        (Some(crate::nodes::Node::Glue { spec, subtype, .. }), LAST_SKIP_CODE) => {
+                            value = if *subtype == crate::nodes::MU_GLUE {
+                                ScannedValue::MuGlue(*spec)
+                            } else {
+                                ScannedValue::Glue(*spec)
+                            }
+                        }
+                        _ => {}
+                    },
+                    None if self.mode == VMODE => match m {
+                        LAST_PENALTY_CODE => value = ScannedValue::Int(self.last_penalty),
+                        LAST_KERN_CODE => value = ScannedValue::Dimen(self.last_kern),
+                        LAST_SKIP_CODE => {
+                            if let Some(spec) = self.last_glue {
+                                value = ScannedValue::Glue(spec);
+                            }
+                        }
+                        _ => {}
+                    },
+                    _ => {}
+                }
+                self.cur_val = value;
+            }
+            INPUT_LINE_NO_CODE => {
+                let line = self.current_line();
+                self.cur_val = ScannedValue::Int(line);
+            }
+            BADNESS_CODE => self.cur_val = ScannedValue::Int(self.last_badness),
+            ETEX_VERSION_CODE => self.cur_val = ScannedValue::Int(2),
+            CURRENT_GROUP_LEVEL_CODE => {
+                self.cur_val = ScannedValue::Int(self.eqtb.cur_level.get() as i32 - 1)
+            }
+            CURRENT_GROUP_TYPE_CODE => self.cur_val = ScannedValue::Int(self.eqtb.cur_group as i32),
+            FONT_CHAR_WD_CODE | FONT_CHAR_HT_CODE | FONT_CHAR_DP_CODE | FONT_CHAR_IC_CODE => {
+                self.scan_font_ident();
+                let font = self.cur_val.font().unwrap_or(FontId::NULL);
+                self.scan_char_num();
+                let c = self.cur_val.int();
+                let info = self.font(font);
+                let v = if info.bc as i32 <= c && c <= info.ec as i32 {
+                    let c = c as u8;
+                    match m {
+                        FONT_CHAR_WD_CODE => info.char_width(c),
+                        FONT_CHAR_HT_CODE => info.char_height(c),
+                        FONT_CHAR_DP_CODE => info.char_depth(c),
+                        _ => info.char_italic(c),
+                    }
+                } else {
+                    0
+                };
+                self.cur_val = ScannedValue::Dimen(v);
+            }
+            PAR_SHAPE_LENGTH_CODE | PAR_SHAPE_INDENT_CODE | PAR_SHAPE_DIMEN_CODE => {
+                self.scan_int();
+                let mut n = self.cur_val.int();
+                let shape = self.eqtb.par_shape().unwrap_or_default();
+                if n <= 0 || shape.is_empty() {
+                    self.cur_val = ScannedValue::Dimen(0);
+                    return;
+                }
+                let q = m - PAR_SHAPE_LENGTH_CODE;
+                let (line, indent) = if q == 0 {
+                    (n, false)
+                } else if q == 1 {
+                    (n, true)
+                } else if n % 2 == 1 {
+                    n = (n + 1) / 2;
+                    (n, true)
+                } else {
+                    n /= 2;
+                    (n, false)
+                };
+                let line = line.min(shape.len() as i32);
+                if line <= 0 {
+                    self.cur_val = ScannedValue::Dimen(0);
+                } else {
+                    let (ind, wid) = shape[(line - 1) as usize];
+                    self.cur_val = ScannedValue::Dimen(if indent { ind } else { wid });
+                }
+            }
+            _ => self.cur_val = ScannedValue::Int(0),
+        }
+    }
+
+    /// §413 `find_effective_tail`: the tail, skipping a trailing end-of-math
+    /// marker so `\lastpenalty` sees the math atom's true predecessor.
+    fn effective_tail(&self) -> Option<NodeId> {
+        let tail = self.cur_list.tail?;
+        if let Some(crate::nodes::Node::Math { subtype, .. }) = self.nodes.get(tail) {
+            if *subtype == END_M_CODE {
+                let mut prev = None;
+                let mut p = self.cur_list.head;
+                while let Some(q) = p {
+                    if q == tail {
+                        return prev;
+                    }
+                    prev = Some(q);
+                    p = self.nodes.link(q);
+                }
+            }
+        }
+        Some(tail)
+    }
+
+    /// §413: `\prevgraf` comes from the nearest vertical-mode nest level.
+    fn current_prev_graf(&self) -> i32 {
+        if self.mode == 0 {
+            return 0;
+        }
+        if self.cur_list.mode.abs() == VMODE {
+            self.cur_list.prev_graf
+        } else {
+            self.nest
+                .iter()
+                .rev()
+                .find(|n| n.mode.abs() == VMODE)
+                .map(|n| n.prev_graf)
+                .unwrap_or(0)
+        }
+    }
+
+    /// §1244: one of the three dimensions of a box register's node.
+    fn box_dimension(&self, id: NodeId, which: i32) -> i32 {
+        match self.nodes.get(id) {
+            Some(crate::nodes::Node::HList(b)) | Some(crate::nodes::Node::VList(b)) => {
+                match which {
+                    0 => b.width,
+                    1 => b.height,
+                    _ => b.depth,
+                }
+            }
+            Some(crate::nodes::Node::Unset(b)) => match which {
+                0 => b.width,
+                1 => b.height,
+                _ => b.depth,
+            },
+            _ => 0,
         }
     }
 
@@ -1170,8 +1420,31 @@ impl Vm {
     }
 
     fn prepare_mag(&mut self, f: &mut i64, arith_error: &mut bool) {
+        // §618: the magnification is frozen the first time it is actually
+        // used; later \mag assignments are not honoured.
+        if self.mag_set > 0 && self.eqtb.int_par(MAG_CODE) != self.mag_set {
+            self.print_err("Incompatible magnification (");
+            self.print_int(self.eqtb.int_par(MAG_CODE));
+            self.print_str(");");
+            self.print_nl(" the previous value will be retained");
+            self.help(&[
+                "I can handle only one magnification ratio per job. So I've",
+                "reverted to the magnification you used earlier on this run.",
+            ]);
+            let mag_set = self.mag_set;
+            self.int_error(mag_set);
+            self.assign_int_par(MAG_CODE, mag_set, true);
+        }
         let mag = self.eqtb.int_par(MAG_CODE);
-        if mag != 1000 && mag > 0 {
+        if mag <= 0 || mag > 32768 {
+            self.print_err("Illegal magnification has been changed to 1000");
+            self.help(&["The magnification ratio must be between 1 and 32768."]);
+            self.int_error(mag);
+            self.assign_int_par(MAG_CODE, 1000, true);
+        }
+        let mag = self.eqtb.int_par(MAG_CODE);
+        self.mag_set = mag;
+        if mag != 1000 {
             let (q, rem) = xn_over_d(self.cur_val.int(), 1000, mag, arith_error);
             self.cur_val = ScannedValue::Int(q);
             let mut f2 = (1000 * *f + 65536 * rem as i64) / mag as i64;

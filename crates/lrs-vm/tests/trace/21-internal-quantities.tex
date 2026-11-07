@@ -1,0 +1,40 @@
+\input prelude
+% §413-427 and etex.ch: internal quantities.
+\setbox0=\hbox{abc}
+\showthe\wd0 \showthe\ht0 \showthe\dp0
+\wd0=5pt \showthe\wd0
+\ht0=7pt \showthe\ht0
+\dp0=2pt \showthe\dp0
+\setbox1=\vbox{\hrule height 3pt}
+\showthe\wd1 \showthe\ht1 \showthe\dp1
+\setbox2=\hbox{x}\showthe\lastnodetype
+\setbox6=\vbox{%
+\showthe\lastpenalty \showthe\lastkern \showthe\lastskip
+\penalty 50 \showthe\lastpenalty \showthe\lastnodetype
+\kern 2pt \showthe\lastkern \showthe\lastskip \showthe\lastnodetype
+\vskip 1pt plus 2fil \showthe\lastskip \showthe\lastnodetype
+\hbox{x}\showthe\lastnodetype}
+\showthe\eTeXversion \showthe\inputlineno \showthe\badness
+\showthe\deadcycles \deadcycles=3 \showthe\deadcycles \deadcycles=0
+\showthe\insertpenalties \insertpenalties=2 \showthe\insertpenalties
+\showthe\prevgraf \prevgraf=2 \showthe\prevgraf
+\showthe\spacefactor
+\parshape 2 10pt 60pt 20pt 40pt
+\showthe\parshape
+\showthe\parshapelength1 \showthe\parshapeindent1
+\showthe\parshapelength2 \showthe\parshapeindent2
+\showthe\parshapedimen1 \showthe\parshapedimen2 \showthe\parshapedimen3 \showthe\parshapedimen4
+{\parshape 1 5pt 30pt \showthe\parshape \showthe\parshapelength1}
+\showthe\parshape
+\parshape=0 \showthe\parshape \showthe\parshapelength1
+\setbox3=\hbox{\spacefactor=500 \showthe\spacefactor \showthe\prevgraf}
+\setbox4=\hbox{\showthe\prevdepth}
+\setbox5=\hbox{\prevdepth=1pt}
+\font\tenrm=cmr10 \tenrm
+\showthe\fontcharwd\tenrm`A \showthe\fontcharht\tenrm`A
+\showthe\fontchardp\tenrm`g \showthe\fontcharic\tenrm`A
+\show\lastpenalty \show\lastkern \show\lastskip \show\lastnodetype
+\show\fontcharwd \show\parshapedimen \show\interactionmode
+\show\deadcycles \show\wd \show\spacefactor
+\showthe\interactionmode
+\end

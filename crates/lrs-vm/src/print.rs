@@ -440,7 +440,9 @@ impl Vm {
         } else {
             Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
         };
-        self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        if !self.print_register_meaning(&meaning.payload) {
+            self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        }
         if meaning.cmd >= CALL {
             self.print_char(b':' as i32);
             self.print_ln();
@@ -451,6 +453,40 @@ impl Vm {
             self.print_char(b':' as i32);
             self.print_ln();
         }
+    }
+
+    /// Print the register form of a `\countdef`-style meaning (`\count300`,
+    /// `\toks3`, ...), which is not a parameter name and therefore is not
+    /// encoded as a bare parameter code (§1225).
+    fn print_register_meaning(&mut self, payload: &Payload) -> bool {
+        match payload {
+            Payload::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(*index as i32);
+            }
+            Payload::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(*index as i32);
+            }
+            Payload::GlueReg(index) => {
+                self.print_esc("skip");
+                self.print_int(*index as i32);
+            }
+            Payload::MuGlueReg(index) => {
+                self.print_esc("muskip");
+                self.print_int(*index as i32);
+            }
+            Payload::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(*index as i32);
+            }
+            Payload::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(*index as i32);
+            }
+            _ => return false,
+        }
+        true
     }
 
     // §221: show_eqtb / typed location display.
@@ -476,13 +512,15 @@ impl Vm {
                 self.print_esc("skip");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_regs.get(*index);
+                self.print_spec(&spec, "pt");
             }
             Payload::MuGlueReg(index) => {
                 self.print_esc("muskip");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.mu_glue_regs.get(*index);
+                self.print_spec(&spec, "mu");
             }
             Payload::ToksReg(index) => {
                 self.print_esc("toks");
@@ -530,12 +568,14 @@ impl Vm {
             Location::GlueParam(code) => {
                 self.print_skip_param(code as usize);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_par(code as usize);
+                self.print_spec(&spec, "pt");
             }
             Location::MuGlueParam(code) => {
                 self.print_skip_param(15 + code as usize);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.glue_par(15 + code as usize);
+                self.print_spec(&spec, "mu");
             }
             Location::ToksParam(code) => {
                 self.print_cmd_chr(ASSIGN_TOKS, code as i32);
@@ -572,13 +612,15 @@ impl Vm {
                 self.print_esc("skip");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_regs.get(index);
+                self.print_spec(&spec, "pt");
             }
             Location::MuGlueReg(index) => {
                 self.print_esc("muskip");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.mu_glue_regs.get(index);
+                self.print_spec(&spec, "mu");
             }
             Location::ToksReg(index) => {
                 self.print_esc("toks");
@@ -603,135 +645,34 @@ impl Vm {
                 self.print_char(b'=' as i32);
                 self.print_int(self.eqtb.code(kind, index));
             }
+            Location::ParShape => {
+                self.print_esc("parshape");
+                self.print_char(b'=' as i32);
+                let count = self.eqtb.par_shape().map(|s| s.len()).unwrap_or(0);
+                self.print_int(count as i32);
+            }
         }
     }
 
     pub fn print_param(&mut self, n: usize) {
-        let name = match n {
-            PRETOLERANCE_CODE => "pretolerance",
-            TOLERANCE_CODE => "tolerance",
-            LINE_PENALTY_CODE => "linepenalty",
-            HYPHEN_PENALTY_CODE => "hyphenpenalty",
-            EX_HYPHEN_PENALTY_CODE => "exhyphenpenalty",
-            CLUB_PENALTY_CODE => "clubpenalty",
-            WIDOW_PENALTY_CODE => "widowpenalty",
-            DISPLAY_WIDOW_PENALTY_CODE => "displaywidowpenalty",
-            BROKEN_PENALTY_CODE => "brokenpenalty",
-            BIN_OP_PENALTY_CODE => "binoppenalty",
-            REL_PENALTY_CODE => "relpenalty",
-            PRE_DISPLAY_PENALTY_CODE => "predisplaypenalty",
-            POST_DISPLAY_PENALTY_CODE => "postdisplaypenalty",
-            INTER_LINE_PENALTY_CODE => "interlinepenalty",
-            DOUBLE_HYPHEN_DEMERITS_CODE => "doublehyphendemerits",
-            FINAL_HYPHEN_DEMERITS_CODE => "finalhyphendemerits",
-            ADJ_DEMERITS_CODE => "adjdemerits",
-            MAG_CODE => "mag",
-            DELIMITER_FACTOR_CODE => "delimiterfactor",
-            LOOSENESS_CODE => "looseness",
-            TIME_CODE => "time",
-            DAY_CODE => "day",
-            MONTH_CODE => "month",
-            YEAR_CODE => "year",
-            SHOW_BOX_BREADTH_CODE => "showboxbreadth",
-            SHOW_BOX_DEPTH_CODE => "showboxdepth",
-            HBADNESS_CODE => "hbadness",
-            VBADNESS_CODE => "vbadness",
-            PAUSING_CODE => "pausing",
-            TRACING_ONLINE_CODE => "tracingonline",
-            TRACING_MACROS_CODE => "tracingmacros",
-            TRACING_STATS_CODE => "tracingstats",
-            TRACING_PARAGRAPHS_CODE => "tracingparagraphs",
-            TRACING_PAGES_CODE => "tracingpages",
-            TRACING_OUTPUT_CODE => "tracingoutput",
-            TRACING_LOST_CHARS_CODE => "tracinglostchars",
-            TRACING_COMMANDS_CODE => "tracingcommands",
-            TRACING_RESTORES_CODE => "tracingrestores",
-            UC_HYPH_CODE => "uchyph",
-            OUTPUT_PENALTY_CODE => "outputpenalty",
-            MAX_DEAD_CYCLES_CODE => "maxdeadcycles",
-            HANG_AFTER_CODE => "hangafter",
-            FLOATING_PENALTY_CODE => "floatingpenalty",
-            GLOBAL_DEFS_CODE => "globaldefs",
-            CUR_FAM_CODE => "fam",
-            ESCAPE_CHAR_CODE => "escapechar",
-            DEFAULT_HYPHEN_CHAR_CODE => "defaulthyphenchar",
-            DEFAULT_SKEW_CHAR_CODE => "defaultskewchar",
-            END_LINE_CHAR_CODE => "endlinechar",
-            NEW_LINE_CHAR_CODE => "newlinechar",
-            LANGUAGE_CODE => "language",
-            LEFT_HYPHEN_MIN_CODE => "lefthyphenmin",
-            RIGHT_HYPHEN_MIN_CODE => "righthyphenmin",
-            HOLDING_INSERTS_CODE => "holdinginserts",
-            ERROR_CONTEXT_LINES_CODE => "errorcontextlines",
-            TRACING_GROUPS_CODE => "tracinggroups",
-            TRACING_IFS_CODE => "tracingifs",
-            TRACING_NESTING_CODE => "tracingnesting",
-            TRACING_ASSIGNS_CODE => "tracingassigns",
-            _ => {
-                self.print_str("[unknown integer parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match INT_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown integer parameter!]"),
+        }
     }
 
     pub fn print_length_param(&mut self, n: usize) {
-        let name = match n {
-            PAR_INDENT_CODE => "parindent",
-            MATH_SURROUND_CODE => "mathsurround",
-            LINE_SKIP_LIMIT_CODE => "lineskiplimit",
-            HSIZE_CODE => "hsize",
-            VSIZE_CODE => "vsize",
-            MAX_DEPTH_CODE => "maxdepth",
-            SPLIT_MAX_DEPTH_CODE => "splitmaxdepth",
-            BOX_MAX_DEPTH_CODE => "boxmaxdepth",
-            HFUZZ_CODE => "hfuzz",
-            VFUZZ_CODE => "vfuzz",
-            DELIMITER_SHORTFALL_CODE => "delimitershortfall",
-            NULL_DELIMITER_SPACE_CODE => "nulldelimiterspace",
-            SCRIPT_SPACE_CODE => "scriptspace",
-            PRE_DISPLAY_SIZE_CODE => "predisplaysize",
-            DISPLAY_WIDTH_CODE => "displaywidth",
-            DISPLAY_INDENT_CODE => "displayindent",
-            OVERFULL_RULE_CODE => "overfullrule",
-            HANG_INDENT_CODE => "hangindent",
-            H_OFFSET_CODE => "hoffset",
-            V_OFFSET_CODE => "voffset",
-            EMERGENCY_STRETCH_CODE => "emergencystretch",
-            _ => {
-                self.print_str("[unknown dimen parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match DIMEN_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown dimen parameter!]"),
+        }
     }
 
     pub fn print_skip_param(&mut self, n: usize) {
-        let name = match n {
-            0 => "lineskip",
-            1 => "baselineskip",
-            2 => "parskip",
-            3 => "abovedisplayskip",
-            4 => "belowdisplayskip",
-            5 => "abovedisplayshortskip",
-            6 => "belowdisplayshortskip",
-            7 => "leftskip",
-            8 => "rightskip",
-            9 => "topskip",
-            10 => "splittopskip",
-            11 => "tabskip",
-            12 => "spaceskip",
-            13 => "xspaceskip",
-            14 => "parfillskip",
-            15 => "thinmuskip",
-            16 => "medmuskip",
-            17 => "thickmuskip",
-            _ => {
-                self.print_str("[unknown glue parameter!]");
-                return;
-            }
-        };
-        self.print_esc(name);
+        match GLUE_PARAM_NAMES.get(n) {
+            Some(name) => self.print_esc(name),
+            None => self.print_str("[unknown glue parameter!]"),
+        }
     }
 
     // §227: print_cmd_chr.
@@ -895,10 +836,22 @@ impl Vm {
             RADICAL => self.print_esc("radical"),
             END_CS_NAME => self.print_esc("endcsname"),
             LAST_ITEM => self.print_esc(match chr_code {
-                0 => "lastpenalty",
-                1 => "currentgrouplevel",
-                2 => "currentgrouptype",
-                3 => "lastskip",
+                crate::scan::LAST_PENALTY_CODE => "lastpenalty",
+                crate::scan::LAST_KERN_CODE => "lastkern",
+                crate::scan::LAST_SKIP_CODE => "lastskip",
+                crate::scan::LAST_NODE_TYPE_CODE => "lastnodetype",
+                crate::scan::INPUT_LINE_NO_CODE => "inputlineno",
+                crate::scan::BADNESS_CODE => "badness",
+                crate::scan::ETEX_VERSION_CODE => "eTeXversion",
+                crate::scan::CURRENT_GROUP_LEVEL_CODE => "currentgrouplevel",
+                crate::scan::CURRENT_GROUP_TYPE_CODE => "currentgrouptype",
+                crate::scan::FONT_CHAR_WD_CODE => "fontcharwd",
+                crate::scan::FONT_CHAR_HT_CODE => "fontcharht",
+                crate::scan::FONT_CHAR_DP_CODE => "fontchardp",
+                crate::scan::FONT_CHAR_IC_CODE => "fontcharic",
+                crate::scan::PAR_SHAPE_LENGTH_CODE => "parshapelength",
+                crate::scan::PAR_SHAPE_INDENT_CODE => "parshapeindent",
+                crate::scan::PAR_SHAPE_DIMEN_CODE => "parshapedimen",
                 _ => "lastitem",
             }),
             TOKS_REGISTER => self.print_esc("toks"),
@@ -913,7 +866,12 @@ impl Vm {
                         EVERY_VBOX_LOC => "everyvbox",
                         EVERY_JOB_LOC => "everyjob",
                         EVERY_CR_LOC => "everycr",
-                        _ => "errhelp",
+                        ERR_HELP_LOC => "errhelp",
+                        PDF_PAGES_ATTR_LOC => "pdfpagesattr",
+                        PDF_PAGE_ATTR_LOC => "pdfpageattr",
+                        PDF_PAGE_RESOURCES_LOC => "pdfpageresources",
+                        PDF_PK_MODE_LOC => "pdfpkmode",
+                        _ => "everyeof",
                     };
                     self.print_esc(name);
                 } else {
@@ -970,10 +928,10 @@ impl Vm {
                 6 => "pageshrink",
                 _ => "pagedepth",
             }),
-            SET_PAGE_INT => self.print_esc(if chr_code == 0 {
-                "deadcycles"
-            } else {
-                "insertpenalties"
+            SET_PAGE_INT => self.print_esc(match chr_code {
+                0 => "deadcycles",
+                1 => "insertpenalties",
+                _ => "interactionmode",
             }),
             SET_BOX_DIMEN => self.print_esc(if chr_code == 0 {
                 "wd"

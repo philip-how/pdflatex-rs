@@ -1,0 +1,23 @@
+\input prelude
+% §1236-1240: \advance, \multiply and \divide on ints, dimens and glue.
+\count0=10
+\advance\count0 5
+\showthe\count0
+\advance\count0 \relax
+\showthe\count0
+\skip0=1pt plus 2fil minus 1pt
+\advance\skip0 by 2pt plus 1fill minus 2pt
+\showthe\skip0
+\advance\skip0 by 1pt plus -3fil
+\showthe\skip0
+\multiply\skip0 by 2 \showthe\skip0
+\divide\skip0 by 4 \showthe\skip0
+\muskip0=1mu plus 2mu minus 3mu
+\multiply\muskip0 by -2 \showthe\muskip0
+\advance\parskip by 1pt \showthe\parskip
+\multiply\hsize by 2 \showthe\hsize
+\dimendef\dd=1 \dd=3pt \advance\dd by -1pt \showthe\dd
+\countdef\cc=2 \cc=7 \multiply\cc by 3 \showthe\cc
+\skipdef\ss=2 \ss=1pt plus 1fil \advance\ss by 1pt plus 1fill \showthe\ss
+\advance\count0 by \count1 \showthe\count0
+\end

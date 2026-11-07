@@ -1,0 +1,25 @@
+\input prelude
+% §71, §1296: interaction modes, \message, \errmessage and \errhelp.
+\show\batchmode \show\nonstopmode \show\scrollmode \show\errorstopmode
+\message{START}
+\showthe\interactionmode
+\batchmode
+\showthe\interactionmode
+\message{IN-BATCH}
+\nonstopmode
+\showthe\interactionmode
+\errhelp={Use \string\foo\space next time}
+\errmessage{boom}
+\errmessage{boom2}
+\errhelp={\relax}
+\errmessage{boom3}
+\errhelp={}
+\errmessage{boom4}
+\showthe\errhelp
+\scrollmode
+\showthe\interactionmode
+\errorstopmode
+\message{ES=\the\interactionmode}
+\nonstopmode
+\showthe\interactionmode
+\end
