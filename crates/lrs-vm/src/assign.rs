@@ -90,11 +90,19 @@ impl Vm {
                         }
                     }
                 } else {
+                    // \futurelet: save the token's complete meaning while
+                    // looking one token ahead (§1217).
                     self.get_token();
-                    let q = self.cur_tok;
+                    let q_tok = self.cur_tok;
+                    let q_cs = self.cur_cs;
+                    let q_cmd = self.cur_cmd;
+                    let q_chr = self.cur_chr;
                     self.get_token();
                     self.back_input();
-                    self.cur_tok = q;
+                    self.cur_tok = q_tok;
+                    self.cur_cs = q_cs;
+                    self.cur_cmd = q_cmd;
+                    self.cur_chr = q_chr;
                     self.back_input();
                 }
                 let meaning = if self.cur_cs != CsId::NONE {
