@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 pub struct Host {
     pub term: Vec<u8>,
@@ -109,8 +110,8 @@ impl Host {
         let _ = out.flush();
     }
 
-    // §315-320: file lookup.  The native TEXMF lookup will replace the
-    // `kpsewhich` subprocess later; it is behind this one function.
+    // §315-320: file lookup.  TeX searches the current directory first,
+    // then the kpathsea tree; the latter is resolved in-process.
     pub fn find_file(name: &str) -> Option<(PathBuf, String)> {
         let p = Path::new(name);
         if p.is_file() {
@@ -121,15 +122,9 @@ impl Host {
             };
             return Some((p.to_path_buf(), display));
         }
-        if let Ok(out) = Command::new("kpsewhich").arg(name).output() {
-            if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if !s.is_empty() && Path::new(&s).is_file() {
-                    return Some((PathBuf::from(s.clone()), s));
-                }
-            }
-        }
-        None
+        let found = kpse()?.find(name, lrs_kpse::Format::Tex)?;
+        let display = found.to_string_lossy().into_owned();
+        Some((found, display))
     }
 
     pub fn read_file_lines(path: &Path) -> Vec<Vec<u8>> {
@@ -159,5 +154,33 @@ impl Host {
             }
         }
         lines
+    }
+}
+
+fn kpse() -> Option<&'static lrs_kpse::Kpse> {
+    static KPSE: OnceLock<Option<lrs_kpse::Kpse>> = OnceLock::new();
+    KPSE.get_or_init(|| {
+        let selfdir = std::env::var_os("LRS_TINYTEX_BIN")
+            .map(PathBuf::from)
+            .or_else(lrs_kpse::default_selfdir)?;
+        lrs_kpse::Kpse::new("pdftex", selfdir).ok()
+    })
+    .as_ref()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Host;
+
+    #[test]
+    fn finds_files_through_the_native_resolver() {
+        if lrs_kpse::default_selfdir().is_none() {
+            return;
+        }
+        let (path, display) = Host::find_file("latex.ltx").expect("latex.ltx in the TeX tree");
+        assert!(path.ends_with("latex.ltx"));
+        assert!(display.ends_with("latex.ltx"));
+        let (_, display) = Host::find_file("article.cls").expect("article.cls");
+        assert!(display.ends_with("article.cls"));
     }
 }

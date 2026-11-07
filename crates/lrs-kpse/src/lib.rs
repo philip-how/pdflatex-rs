@@ -39,7 +39,6 @@ pub struct Kpse {
     pub(crate) try_std_extension_first: bool,
     pub(crate) casefold: bool,
     pub(crate) elements_cache: Mutex<HashMap<Format, Arc<Vec<String>>>>,
-    pub(crate) db_scan_cache: Mutex<HashMap<(usize, String), Arc<Vec<String>>>>,
     pub(crate) disk_scan_cache: Mutex<HashMap<String, Arc<Vec<PathBuf>>>>,
     pub(crate) listings: Mutex<HashMap<PathBuf, Arc<Vec<DiskEntry>>>>,
 }
@@ -97,7 +96,6 @@ impl Kpse {
             try_std_extension_first,
             casefold,
             elements_cache: Mutex::new(HashMap::new()),
-            db_scan_cache: Mutex::new(HashMap::new()),
             disk_scan_cache: Mutex::new(HashMap::new()),
             listings: Mutex::new(HashMap::new()),
         })

@@ -8,14 +8,20 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Debug)]
+pub(crate) struct Candidate {
+    pub full: String,
+}
+
 #[derive(Debug)]
 pub(crate) struct Db {
     root: PathBuf,
     dirs: HashSet<String>,
     children: HashMap<String, Vec<String>>,
     files: HashSet<String>,
-    lower_files: HashMap<String, String>,
     aliases: HashMap<String, String>,
+    ranks: HashMap<String, usize>,
+    by_name: HashMap<String, Vec<Candidate>>,
 }
 
 impl Db {
@@ -29,8 +35,9 @@ impl Db {
             dirs: HashSet::new(),
             children: HashMap::new(),
             files: HashSet::new(),
-            lower_files: HashMap::new(),
             aliases: HashMap::new(),
+            ranks: HashMap::new(),
+            by_name: HashMap::new(),
         };
         db.dirs.insert(String::new());
 
@@ -86,6 +93,19 @@ impl Db {
             }
         }
 
+        // Rank directories in breadth-first order.  Restricting this order
+        // to any subtree gives that subtree's own BFS order, which is what
+        // kpathsea uses when expanding `//`.
+        let mut queue = VecDeque::from([String::new()]);
+        while let Some(dir) = queue.pop_front() {
+            db.ranks.insert(dir.clone(), db.ranks.len());
+            if let Some(children) = db.children.get(&dir) {
+                for child in children {
+                    queue.push_back(child.clone());
+                }
+            }
+        }
+
         for (dir, name) in entries {
             if !db.dirs.contains(&dir) {
                 continue;
@@ -95,9 +115,8 @@ impl Db {
                 continue; // a directory entry, not a file
             }
             if db.files.insert(full.clone()) {
-                db.lower_files
-                    .entry(full.to_lowercase())
-                    .or_insert(full.clone());
+                let base = name.rsplit('/').next().unwrap_or(&name).to_string();
+                db.by_name.entry(base).or_default().push(Candidate { full });
             }
         }
 
@@ -127,8 +146,17 @@ impl Db {
         &self.root
     }
 
+    pub fn candidates(&self, name: &str) -> &[Candidate] {
+        self.by_name.get(name).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    pub fn rank(&self, dir: &str) -> Option<usize> {
+        self.ranks.get(dir).copied()
+    }
+
     /// All directories at or below `base`, breadth-first.  The root itself
     /// is first, then its direct subdirectories, then their children.
+    #[cfg(test)]
     pub fn dirs_under(&self, base: &str) -> Vec<String> {
         if !base.is_empty() && !self.dirs.contains(base) {
             return Vec::new();
@@ -147,10 +175,10 @@ impl Db {
         out
     }
 
-    /// Look up `name` relative to `dir` in this database.  With
-    /// `casefold`, an inexact case-insensitive match is accepted.  Returns
-    /// the *actual* relative path (the file name may differ in case).
-    pub fn find_in_dir(&self, dir: &str, name: &str, casefold: bool) -> Option<String> {
+    /// Look up `name` relative to `dir` in this database.  Returns the
+    /// *actual* relative path (aliases point at the real file).
+    #[cfg(test)]
+    pub fn find_in_dir(&self, dir: &str, name: &str, _casefold: bool) -> Option<String> {
         let full = join_rel(dir, name);
         if self.files.contains(&full) {
             return Some(full);
@@ -161,15 +189,10 @@ impl Db {
                 return Some(aliased);
             }
         }
-        if casefold {
-            if let Some(actual) = self.lower_files.get(&full.to_lowercase()) {
-                return Some(actual.clone());
-            }
-        }
         None
     }
 
-    fn alias_target(&self, name: &str) -> Option<String> {
+    pub(crate) fn alias_target(&self, name: &str) -> Option<String> {
         let (prefix, base) = match name.rsplit_once('/') {
             Some((prefix, base)) => (Some(prefix), base),
             None => (None, name),
@@ -207,7 +230,7 @@ fn hidden_path(rel: &str) -> bool {
     rel.split('/').any(|part| part.starts_with('.'))
 }
 
-fn join_rel(dir: &str, name: &str) -> String {
+pub(crate) fn join_rel(dir: &str, name: &str) -> String {
     if dir.is_empty() {
         name.to_string()
     } else if name.is_empty() {
@@ -254,10 +277,8 @@ mod tests {
             db.find_in_dir("tex/latex/base", "article.sty", false),
             Some("tex/latex/base/article.cls".to_string())
         );
-        assert_eq!(
-            db.find_in_dir("tex/latex/base", "LATEX.LTX", true),
-            Some("tex/latex/base/latex.ltx".to_string())
-        );
+        // kpathsea's casefolding fallback does not apply to ls-R entries.
+        assert_eq!(db.find_in_dir("tex/latex/base", "LATEX.LTX", true), None);
         assert_eq!(db.find_in_dir("", "tex", false), None);
         assert_eq!(db.dirs_under("").len(), 4);
         assert_eq!(db.dirs_under("tex").len(), 3);

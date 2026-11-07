@@ -142,36 +142,39 @@ impl Kpse {
         base_rel: &str,
         tokens: &[Token],
         variants: &[String],
-        casefold: bool,
+        _casefold: bool,
     ) -> Option<PathBuf> {
-        let dirs = if tokens.is_empty() {
-            vec![base_rel.to_string()]
-        } else {
-            self.database_dirs(db_index, base_rel).as_ref().clone()
-        };
-        for dir in dirs.iter() {
-            if !tokens.is_empty() && !glob_match(relative_subdir(base_rel, dir), tokens) {
-                continue;
+        let db = &self.dbs[db_index];
+        // Candidate files are indexed by basename, so a missing name costs
+        // one hash lookup per path element instead of a walk of the tree.
+        // Pick by (directory BFS rank, variant index) to preserve kpathsea's
+        // directory-major search order.
+        let mut best: Option<(usize, usize, String)> = None;
+        for (variant_index, variant) in variants.iter().enumerate() {
+            let base_name = variant.rsplit('/').next().unwrap_or(variant);
+            for candidate in db.candidates(base_name) {
+                let Some(search_dir) = search_dir_for(&candidate.full, variant) else {
+                    continue;
+                };
+                if !dir_matches(search_dir, base_rel, tokens) {
+                    continue;
+                }
+                consider(db, search_dir, &candidate.full, variant_index, &mut best);
             }
-            for variant in variants {
-                if let Some(actual) =
-                    self.dbs[db_index].find_in_dir(dir, variant, false && casefold)
-                {
-                    return Some(self.dbs[db_index].root().join(actual));
+            if let Some(real) = db.alias_target(variant) {
+                let real_base = real.rsplit('/').next().unwrap_or(&real);
+                for candidate in db.candidates(real_base) {
+                    let Some(search_dir) = search_dir_for(&candidate.full, &real) else {
+                        continue;
+                    };
+                    if !dir_matches(search_dir, base_rel, tokens) {
+                        continue;
+                    }
+                    consider(db, search_dir, &candidate.full, variant_index, &mut best);
                 }
             }
         }
-        None
-    }
-
-    fn database_dirs(&self, db_index: usize, base_rel: &str) -> Arc<Vec<String>> {
-        let key = (db_index, base_rel.to_string());
-        if let Some(found) = self.db_scan_cache.lock().unwrap().get(&key) {
-            return found.clone();
-        }
-        let dirs = Arc::new(self.dbs[db_index].dirs_under(base_rel));
-        self.db_scan_cache.lock().unwrap().insert(key, dirs.clone());
-        dirs
+        best.map(|(_, _, full)| db.root().join(full))
     }
 
     fn search_disk(
@@ -356,6 +359,46 @@ fn relative_subdir<'a>(base: &str, dir: &'a str) -> &'a str {
     dir.strip_prefix(base)
         .and_then(|r| r.strip_prefix('/'))
         .unwrap_or(dir)
+}
+
+fn search_dir_for<'a>(full: &'a str, variant: &str) -> Option<&'a str> {
+    let prefix = full.strip_suffix(variant)?;
+    Some(prefix.strip_suffix('/').unwrap_or(prefix))
+}
+
+fn consider(
+    db: &crate::db::Db,
+    dir: &str,
+    full: &str,
+    variant_index: usize,
+    best: &mut Option<(usize, usize, String)>,
+) {
+    let rank = db.rank(dir).unwrap_or(usize::MAX);
+    let better = match best {
+        None => true,
+        Some((best_rank, best_variant, _)) => (rank, variant_index) < (*best_rank, *best_variant),
+    };
+    if better {
+        *best = Some((rank, variant_index, full.to_string()));
+    }
+}
+
+fn dir_matches(dir: &str, base: &str, tokens: &[Token]) -> bool {
+    if tokens.is_empty() {
+        return dir == base;
+    }
+    if dir == base {
+        return glob_match("", tokens);
+    }
+    let rel = if base.is_empty() {
+        Some(dir)
+    } else {
+        dir.strip_prefix(base).and_then(|r| r.strip_prefix('/'))
+    };
+    match rel {
+        Some(rel) => glob_match(rel, tokens),
+        None => false,
+    }
 }
 
 fn glob_match(rel: &str, tokens: &[Token]) -> bool {
