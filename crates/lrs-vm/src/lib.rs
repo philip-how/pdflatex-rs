@@ -9,6 +9,7 @@
 pub mod cmd;
 pub mod control;
 pub mod eqtb;
+pub mod ids;
 pub mod error;
 pub mod input;
 pub mod print;
@@ -21,6 +22,7 @@ use std::io::Write;
 
 use cmd::*;
 use eqtb::*;
+use ids::*;
 use token::*;
 
 // §54: selectors.
@@ -50,7 +52,7 @@ pub enum State {
 #[derive(Clone, Debug)]
 pub enum InputName {
     Terminal,
-    Macro(Cs),
+    Macro(CsId),
     File(usize),
 }
 
@@ -92,7 +94,7 @@ pub struct Vm {
     pub eqtb: Eqtb,
     /// Multiletter control-sequence names, indexed by eqtb location.  Names
     /// are byte strings: TeX input is bytes, not UTF-8 (§31, §256).
-    pub hash: HashMap<Vec<u8>, Cs>,
+    pub hash: HashMap<Vec<u8>, CsId>,
     pub texts: Vec<Option<Vec<u8>>>,
     pub token_lists: Vec<Vec<Token>>,
     pub param_stack: Vec<TokenListId>,
@@ -105,7 +107,7 @@ pub struct Vm {
     pub files: Vec<FileData>,
     pub open_parens: usize,
     pub force_eof: bool,
-    pub par_loc: Cs,
+    pub par_loc: CsId,
     pub temp_head: Vec<Token>,
     pub def_ref: Vec<Token>,
     pub pstack: Vec<Vec<Token>>,
@@ -114,14 +116,14 @@ pub struct Vm {
     pub cur_order: u8,
     pub align_state: i32,
     pub scanner_status: u8,
-    pub warning_index: Cs,
+    pub warning_index: CsId,
     pub long_state: u16,
     pub name_in_progress: bool,
 
     // §297: current token.
     pub cur_cmd: u16,
     pub cur_chr: i32,
-    pub cur_cs: Cs,
+    pub cur_cs: CsId,
     pub cur_tok: Token,
 
     // §211: semantic mode.  Only vertical mode is used before typesetting.
@@ -194,7 +196,7 @@ impl Vm {
             files: Vec::new(),
             open_parens: 0,
             force_eof: false,
-            par_loc: 0,
+            par_loc: CsId::NONE,
             temp_head: Vec::new(),
             def_ref: Vec::new(),
             pstack: Vec::new(),
@@ -203,13 +205,13 @@ impl Vm {
             cur_order: 0,
             align_state: 1_000_000,
             scanner_status: NORMAL,
-            warning_index: 0,
+            warning_index: CsId::NONE,
             long_state: CALL,
             name_in_progress: false,
             cur_cmd: 0,
             cur_chr: 0,
-            cur_cs: 0,
-            cur_tok: Token(0),
+            cur_cs: CsId::NONE,
+            cur_tok: Token::none(),
             mode: VMODE,
             interaction,
             history: FATAL_ERROR_STOP,
@@ -310,39 +312,39 @@ impl Vm {
     // Hash table (§256-260).
     // ---------------------------------------------------------------
 
-    pub fn id_lookup(&mut self, name: &[u8]) -> Cs {
+    pub fn id_lookup(&mut self, name: &[u8]) -> CsId {
         if name.len() == 1 {
-            return (SINGLE_BASE + name[0] as usize) as Cs;
+            return CsId((SINGLE_BASE + name[0] as usize) as u32);
         }
         if name.is_empty() {
-            return NULL_CS as Cs;
+            return CsId(NULL_CS as u32);
         }
         if let Some(&cs) = self.hash.get(name) {
             return cs;
         }
         if self.hash.len() >= HASH_SIZE {
             self.overflow("hash size", HASH_SIZE as i32);
-            return UNDEFINED_CONTROL_SEQUENCE as Cs;
+            return CsId(UNDEFINED_CONTROL_SEQUENCE as u32);
         }
-        let cs = (HASH_BASE + self.hash.len()) as Cs;
+        let cs = CsId((HASH_BASE + self.hash.len()) as u32);
         self.hash.insert(name.to_vec(), cs);
-        if (cs as usize) < self.texts.len() {
-            self.texts[cs as usize] = Some(name.to_vec());
+        if (cs.0 as usize) < self.texts.len() {
+            self.texts[cs.0 as usize] = Some(name.to_vec());
         }
         cs
     }
 
     pub fn primitive(&mut self, name: &str, ty: u16, equiv: i32) {
         let cs = self.id_lookup(name.as_bytes());
-        self.eqtb.entries[cs as usize] = EqEntry {
+        self.eqtb.entries[cs.0 as usize] = EqEntry {
             level: 1,
             ty,
             equiv,
         };
     }
 
-    pub fn cs_display_name(&self, cs: Cs) -> Vec<u8> {
-        let p = cs as usize;
+    pub fn cs_display_name(&self, cs: CsId) -> Vec<u8> {
+        let p = cs.0 as usize;
         if p < SINGLE_BASE {
             if p < ACTIVE_BASE {
                 Vec::new()

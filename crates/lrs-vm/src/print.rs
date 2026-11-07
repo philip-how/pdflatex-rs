@@ -4,6 +4,7 @@ use std::io::Write;
 
 use crate::cmd::*;
 use crate::eqtb::*;
+use crate::ids::*;
 use crate::token::*;
 use crate::{
     Vm, LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY,
@@ -203,8 +204,8 @@ impl Vm {
     }
 
     // §262: print_cs.
-    pub fn print_cs(&mut self, p: Cs) {
-        let p = p as usize;
+    pub fn print_cs(&mut self, p: CsId) {
+        let p = p.0 as usize;
         if p < HASH_BASE {
             if p >= SINGLE_BASE {
                 if p == NULL_CS {
@@ -233,8 +234,8 @@ impl Vm {
     }
 
     // §262: sprint_cs.
-    pub fn sprint_cs(&mut self, p: Cs) {
-        let p = p as usize;
+    pub fn sprint_cs(&mut self, p: CsId) {
+        let p = p.0 as usize;
         if p < HASH_BASE {
             if p < SINGLE_BASE {
                 self.print_byte((p - ACTIVE_BASE) as i32);
@@ -374,39 +375,39 @@ impl Vm {
     }
 
     fn display_token(&mut self, tok: Token, match_chr: &mut u8, n: &mut u8) -> bool {
-        if tok.0 >= CS_TOKEN_FLAG {
-            self.print_cs(tok.cs());
-            return true;
-        }
-        let m = tok.cmd();
-        let c = tok.chr();
-        match m {
-            LEFT_BRACE | RIGHT_BRACE | MATH_SHIFT | TAB_MARK | SUP_MARK | SUB_MARK | SPACER
-            | LETTER | OTHER_CHAR => self.print_byte(c as i32),
-            MAC_PARAM => {
-                self.print_char(c as i32);
-                self.print_char(c as i32);
+        match tok.kind() {
+            TokenKind::Cs(cs) => {
+                self.print_cs(cs);
+                return true;
             }
-            OUT_PARAM => {
+            TokenKind::Param(param) => {
                 self.print_char(*match_chr as i32);
-                if c <= 9 {
-                    self.print_char(b'0' as i32 + c as i32);
+                if param <= 9 {
+                    self.print_char(b'0' as i32 + param as i32);
                 } else {
                     self.print_char(b'!' as i32);
                     return false;
                 }
             }
-            MATCH => {
-                *match_chr = c;
-                self.print_char(c as i32);
+            TokenKind::Match(byte) => {
+                *match_chr = byte;
+                self.print_char(byte as i32);
                 *n += 1;
                 self.print_char(*n as i32);
                 if *n > b'9' {
                     return false;
                 }
             }
-            END_MATCH => self.print_str("->"),
-            _ => self.print_esc("BAD."),
+            TokenKind::EndMatch => self.print_str("->"),
+            TokenKind::Char(cat, byte) => match cat {
+                LEFT_BRACE | RIGHT_BRACE | MATH_SHIFT | TAB_MARK | SUP_MARK | SUB_MARK | SPACER
+                | LETTER | OTHER_CHAR => self.print_byte(byte as i32),
+                MAC_PARAM => {
+                    self.print_char(byte as i32);
+                    self.print_char(byte as i32);
+                }
+                _ => self.print_esc("BAD."),
+            },
         }
         true
     }
@@ -437,7 +438,7 @@ impl Vm {
         if n < ACTIVE_BASE {
             self.print_char(b'?' as i32);
         } else if n < GLUE_BASE {
-            self.sprint_cs(n as Cs);
+            self.sprint_cs(CsId(n as u32));
             self.print_char(b'=' as i32);
             let ty = self.eqtb.eq_type(n);
             let eq = self.eqtb.equiv(n);

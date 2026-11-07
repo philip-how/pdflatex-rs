@@ -2,6 +2,7 @@
 
 use crate::cmd::*;
 use crate::eqtb::*;
+use crate::ids::*;
 use crate::token::*;
 use crate::token::BACKED_UP;
 use crate::{Vm, ABSORBING, DEFINING};
@@ -13,13 +14,31 @@ pub const MU_VAL: u8 = 3;
 pub const IDENT_VAL: u8 = 4;
 pub const TOK_VAL: u8 = 5;
 
-pub const ZERO_TOKEN: u32 = OTHER_TOKEN + b'0' as u32;
-pub const OCTAL_TOKEN: u32 = OTHER_TOKEN + b'\'' as u32;
-pub const HEX_TOKEN: u32 = OTHER_TOKEN + b'"' as u32;
-pub const ALPHA_TOKEN: u32 = OTHER_TOKEN + b'`' as u32;
-pub const POINT_TOKEN: u32 = OTHER_TOKEN + b'.' as u32;
-pub const CONTINENTAL_POINT_TOKEN: u32 = OTHER_TOKEN + b',' as u32;
 pub const INFINITY: i32 = 0x7FFF_FFFF;
+
+fn token_digit(t: Token, radix: i32) -> Option<i32> {
+    if let Some(b) = t.other_byte() {
+        if b.is_ascii_digit() {
+            let d = (b - b'0') as i32;
+            if d < radix {
+                return Some(d);
+            }
+        }
+        if radix == 16 {
+            if (b'a'..=b'f').contains(&b) {
+                return Some((b - b'a') as i32 + 10);
+            }
+        }
+    }
+    if radix == 16 {
+        if let Some((cat, b)) = t.as_char() {
+            if cat == LETTER && (b'A'..=b'F').contains(&b) {
+                return Some((b - b'A') as i32 + 10);
+            }
+        }
+    }
+    None
+}
 
 impl Vm {
     pub fn scan_left_brace(&mut self) {
@@ -38,7 +57,7 @@ impl Vm {
                 "(If you're confused by all this, try typing `I}' now.)",
             ]);
             self.back_error();
-            self.cur_tok = Token::char_token(LEFT_BRACE, b'{');
+            self.cur_tok = Token::left_brace();
             self.cur_cmd = LEFT_BRACE;
             self.cur_chr = b'{' as i32;
             self.align_state += 1;
@@ -52,7 +71,7 @@ impl Vm {
                 break;
             }
         }
-        if self.cur_tok.0 != OTHER_TOKEN + b'=' as u32 {
+        if !self.cur_tok.is_other(b'=') {
             self.back_input();
         }
     }
@@ -61,7 +80,7 @@ impl Vm {
         let mut p: Vec<Token> = Vec::new();
         for &b in s.as_bytes() {
             self.get_x_token();
-            if self.cur_cs == 0
+            if self.cur_cs == CsId::NONE
                 && (self.cur_chr == b as i32 || self.cur_chr == (b - b'a' + b'A') as i32)
             {
                 p.push(self.cur_tok);
@@ -93,15 +112,15 @@ impl Vm {
                     break;
                 }
             }
-            if self.cur_tok.0 == OTHER_TOKEN + b'-' as u32 {
+            if self.cur_tok.is_other(b'-') {
                 negative = !negative;
-                self.cur_tok = Token(OTHER_TOKEN + b'+' as u32);
+                self.cur_tok = Token::other(b'+');
             }
-            if self.cur_tok.0 != OTHER_TOKEN + b'+' as u32 {
+            if !self.cur_tok.is_other(b'+') {
                 break;
             }
         }
-        if self.cur_tok.0 == ALPHA_TOKEN {
+        if self.cur_tok.is_other(b'`') {
             self.scan_alpha_constant();
         } else if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
             self.scan_something_internal(INT_VAL, false);
@@ -109,11 +128,11 @@ impl Vm {
             // §404: scan a numeric constant.
             radix = 10;
             let mut m: i32 = 214_748_364;
-            if self.cur_tok.0 == OCTAL_TOKEN {
+            if self.cur_tok.is_other(b'\'') {
                 radix = 8;
                 m = 268_435_456;
                 self.get_x_token();
-            } else if self.cur_tok.0 == HEX_TOKEN {
+            } else if self.cur_tok.is_other(b'"') {
                 radix = 16;
                 m = 134_217_728;
                 self.get_x_token();
@@ -121,22 +140,9 @@ impl Vm {
             let mut vacuous = true;
             self.cur_val = 0;
             loop {
-                let tok = self.cur_tok.0;
-                let mut d: i32 = -1;
-                if tok < ZERO_TOKEN + radix as u32 && tok >= ZERO_TOKEN && tok <= ZERO_TOKEN + 9 {
-                    d = (tok - ZERO_TOKEN) as i32;
-                } else if radix == 16 {
-                    let at = LETTER_TOKEN + b'A' as u32;
-                    let ot = OTHER_TOKEN + b'A' as u32;
-                    if tok <= at + 5 && tok >= at {
-                        d = (tok - at) as i32 + 10;
-                    } else if tok <= ot + 5 && tok >= ot {
-                        d = (tok - ot) as i32 + 10;
-                    }
-                }
-                if d < 0 {
+                let Some(d) = token_digit(self.cur_tok, radix) else {
                     break;
-                }
+                };
                 vacuous = false;
                 if self.cur_val >= m && (self.cur_val > m || d > 7 || radix != 10) {
                     if ok_so_far {
@@ -174,7 +180,13 @@ impl Vm {
 
     fn scan_alpha_constant(&mut self) {
         self.get_token();
-        let val = if self.cur_tok.0 < CS_TOKEN_FLAG {
+        let val = if let Some(cs) = self.cur_tok.cs_id() {
+            if (cs.0 as usize) < SINGLE_BASE {
+                cs.0 as i32 - ACTIVE_BASE as i32
+            } else {
+                cs.0 as i32 - SINGLE_BASE as i32
+            }
+        } else {
             let v = self.cur_chr;
             if self.cur_cmd <= RIGHT_BRACE {
                 if self.cur_cmd == RIGHT_BRACE {
@@ -184,10 +196,6 @@ impl Vm {
                 }
             }
             v
-        } else if self.cur_tok.0 < CS_TOKEN_FLAG + SINGLE_BASE as u32 {
-            (self.cur_tok.0 - CS_TOKEN_FLAG) as i32 - ACTIVE_BASE as i32
-        } else {
-            (self.cur_tok.0 - CS_TOKEN_FLAG) as i32 - SINGLE_BASE as i32
         };
         self.cur_val = val;
         if self.cur_val > 255 {
@@ -428,9 +436,9 @@ impl Vm {
             .into_iter()
             .map(|b| {
                 if b == b' ' {
-                    Token(SPACE_TOKEN)
+                    Token::space()
                 } else {
-                    Token(OTHER_TOKEN + b as u32)
+                    Token::other(b)
                 }
             })
             .collect()
@@ -465,7 +473,7 @@ impl Vm {
                 self.scanner_status = save;
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
-                if self.cur_cs != 0 {
+                if self.cur_cs != CsId::NONE {
                     self.sprint_cs(self.cur_cs);
                 } else {
                     self.print_char(self.cur_chr);
@@ -507,16 +515,16 @@ impl Vm {
         self.warning_index = self.cur_cs;
         self.def_ref.clear();
         let mut hash_brace: Option<Token> = None;
-        let mut t: u32 = ZERO_TOKEN;
+        let mut t: u8 = 0;
         if macro_def {
             loop {
                 self.get_token();
                 if self.done {
                     return Vec::new();
                 }
-                if self.cur_tok.0 < RIGHT_BRACE_LIMIT {
+                if self.cur_tok.is_brace() {
                     let brace_tok = self.cur_tok;
-                    self.def_ref.push(Token(END_MATCH_TOKEN));
+                    self.def_ref.push(Token::end_match());
                     if self.cur_cmd == RIGHT_BRACE {
                         self.print_err("Missing { inserted");
                         self.align_state += 1;
@@ -531,15 +539,15 @@ impl Vm {
                     break;
                 }
                 if self.cur_cmd == MAC_PARAM {
-                    let s = Token(MATCH_TOKEN + self.cur_chr as u32);
+                    let s = Token::match_marker(self.cur_chr as u8);
                     self.get_token();
-                    if self.cur_tok.0 < LEFT_BRACE_LIMIT {
+                    if self.cur_tok.is_left_brace() {
                         hash_brace = Some(self.cur_tok);
                         self.def_ref.push(self.cur_tok);
-                        self.def_ref.push(Token(END_MATCH_TOKEN));
+                        self.def_ref.push(Token::end_match());
                         break;
                     }
-                    if t == ZERO_TOKEN + 9 {
+                    if t == 9 {
                         self.print_err("You already have nine parameters");
                         self.help(&[
                             "I'm going to ignore the # sign you just used,",
@@ -549,7 +557,7 @@ impl Vm {
                         continue;
                     } else {
                         t += 1;
-                        if self.cur_tok.0 != t {
+                        if self.cur_tok != Token::other(b'0' + t) {
                             self.print_err("Parameters must be numbered consecutively");
                             self.help(&[
                                 "I've inserted the digit you should have used after the #.",
@@ -598,7 +606,7 @@ impl Vm {
                     return Vec::new();
                 }
             }
-            if self.cur_tok.0 < RIGHT_BRACE_LIMIT {
+            if self.cur_tok.is_brace() {
                 if self.cur_cmd < RIGHT_BRACE {
                     unbalance += 1;
                 } else {
@@ -615,7 +623,8 @@ impl Vm {
                     self.get_token();
                 }
                 if self.cur_cmd != MAC_PARAM {
-                    if self.cur_tok.0 <= ZERO_TOKEN || self.cur_tok.0 > t {
+                    let d = self.cur_tok.other_byte();
+                    if d.is_none() || d == Some(b'0') || d.unwrap() > b'0' + t {
                         self.print_err("Illegal parameter number in definition of ");
                         self.sprint_cs(self.warning_index);
                         self.help(&[
@@ -626,7 +635,7 @@ impl Vm {
                         self.back_error();
                         self.cur_tok = s;
                     } else {
-                        self.cur_tok = Token(OUT_PARAM_TOKEN - b'0' as u32 + self.cur_chr as u32);
+                        self.cur_tok = Token::param((self.cur_chr - b'0' as i32) as u8);
                     }
                 }
             }
@@ -645,11 +654,11 @@ impl Vm {
         loop {
             loop {
                 self.get_token();
-                if self.cur_tok.0 != SPACE_TOKEN {
+                if !self.cur_tok.is_space() {
                     break;
                 }
             }
-            if self.cur_cs == 0 || self.cur_cs as usize > FROZEN_CONTROL_SEQUENCE {
+            if self.cur_cs == CsId::NONE || self.cur_cs.0 as usize > FROZEN_CONTROL_SEQUENCE {
                 self.print_err("Missing control sequence inserted");
                 self.help(&[
                     "Please don't say `\\def cs{...}', say `\\def\\cs{...}'.",
@@ -658,10 +667,10 @@ impl Vm {
                     "You can recover graciously from this error, if you're",
                     "careful; see exercise 27.2 in The TeXbook.",
                 ]);
-                if self.cur_cs == 0 {
+                if self.cur_cs == CsId::NONE {
                     self.back_input();
                 }
-                self.cur_tok = Token::cs_token(FROZEN_PROTECTION as u32);
+                self.cur_tok = Token::cs(CsId(FROZEN_PROTECTION as u32));
                 self.ins_error();
                 continue;
             }
@@ -680,10 +689,10 @@ impl Vm {
                 break;
             }
         }
-        if self.cur_tok.0 == OTHER_TOKEN + b'-' as u32 {
+        if self.cur_tok.is_other(b'-') {
             negative = true;
             self.get_x_token();
-        } else if self.cur_tok.0 == OTHER_TOKEN + b'+' as u32 {
+        } else if self.cur_tok.is_other(b'+') {
             self.get_x_token();
         }
         if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
@@ -697,17 +706,17 @@ impl Vm {
         self.scan_int();
         let mut val = self.cur_val;
         let mut frac = 0i64;
-        if self.cur_tok.0 == POINT_TOKEN {
+        if self.cur_tok.is_other(b'.') {
             // Read the fraction digits.
             let mut digits: Vec<i32> = Vec::new();
             self.get_token(); // discard the decimal point
             loop {
                 self.get_x_token();
-                if self.cur_tok.0 > ZERO_TOKEN + 9 || self.cur_tok.0 < ZERO_TOKEN {
+                let Some(d) = token_digit(self.cur_tok, 10) else {
                     break;
-                }
+                };
                 if digits.len() < 17 {
-                    digits.push((self.cur_tok.0 - ZERO_TOKEN) as i32);
+                    digits.push(d);
                 }
             }
             let mut a: i64 = 0;

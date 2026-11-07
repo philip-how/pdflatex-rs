@@ -4,6 +4,7 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::scan::*;
+use crate::ids::*;
 use crate::token::*;
 use crate::{
     Vm, INSERTED, LOG_ONLY, NEW_STRING, TERM_AND_LOG, TERM_ONLY, WRITE_TEXT,
@@ -170,15 +171,15 @@ impl Vm {
             let tok = match self.eqtb.cur_group {
                 SEMI_SIMPLE_GROUP => {
                     self.print_esc("endgroup");
-                    Token::cs_token(FROZEN_END_GROUP as u32)
+                    Token::cs(CsId(FROZEN_END_GROUP as u32))
                 }
                 MATH_SHIFT_GROUP => {
                     self.print_char(b'$' as i32);
-                    Token::char_token(MATH_SHIFT, b'$')
+                    Token::math_shift()
                 }
                 _ => {
                     self.print_char(b'}' as i32);
-                    Token::char_token(RIGHT_BRACE, b'}')
+                    Token::right_brace()
                 }
             };
             self.print_str(" inserted");
@@ -250,7 +251,7 @@ impl Vm {
                 }
                 let expand = self.cur_chr >= 2;
                 self.get_r_token();
-                let p = self.cur_cs as usize;
+                let p = self.cur_cs.0 as usize;
                 let list = self.scan_toks(true, expand);
                 let id = self.new_token_list(list);
                 let ty = CALL + (a % 4) as u16;
@@ -263,7 +264,7 @@ impl Vm {
             LET => {
                 let n = self.cur_chr;
                 self.get_r_token();
-                let p = self.cur_cs as usize;
+                let p = self.cur_cs.0 as usize;
                 if n == 0 {
                     loop {
                         self.get_token();
@@ -271,7 +272,7 @@ impl Vm {
                             break;
                         }
                     }
-                    if self.cur_tok.0 == OTHER_TOKEN + b'=' as u32 {
+                    if self.cur_tok.is_other(b'=') {
                         self.get_token();
                         if self.cur_cmd == SPACER {
                             self.get_token();
@@ -296,7 +297,7 @@ impl Vm {
             SHORTHAND_DEF => {
                 let n = self.cur_chr;
                 self.get_r_token();
-                let p = self.cur_cs as usize;
+                let p = self.cur_cs.0 as usize;
                 if global {
                     self.geq_define(p, RELAX, 256);
                 } else {
@@ -538,11 +539,10 @@ impl Vm {
         let list = self.scan_toks(false, false);
         let mut out = Vec::with_capacity(list.len());
         for t in list {
-            if t.0 < CS_TOKEN_FLAG + SINGLE_BASE as u32 {
-                let c = t.chr();
+            if let Some((cat, c)) = t.as_char() {
                 let eq = self.eqtb.entries[b + c as usize].equiv;
                 if eq != 0 {
-                    out.push(Token(t.0 - c as u32 + eq as u32));
+                    out.push(Token::char(cat, eq as u8));
                 } else {
                     out.push(t);
                 }
@@ -598,17 +598,17 @@ impl Vm {
     fn write_out(&mut self, list: Vec<Token>, stream: i32) {
         // Build `{ <tokens> } \endwrite` and expand it.
         let mut combined = Vec::with_capacity(list.len() + 4);
-        combined.push(Token::char_token(LEFT_BRACE, b'{'));
+        combined.push(Token::left_brace());
         combined.extend(list);
-        combined.push(Token::char_token(RIGHT_BRACE, b'}'));
-        combined.push(Token::cs_token(END_WRITE as u32));
+        combined.push(Token::right_brace());
+        combined.push(Token::cs(CsId(END_WRITE as u32)));
         let id = self.new_token_list(combined);
         self.begin_token_list(id, WRITE_TEXT);
         let old_mode = self.mode;
         self.mode = 0;
         let expanded = self.scan_toks(false, true);
         self.get_token();
-        if self.cur_tok.0 != CS_TOKEN_FLAG + END_WRITE as u32 {
+        if self.cur_tok != Token::cs(CsId(END_WRITE as u32)) {
             self.print_err("Unbalanced write command");
             self.help(&[
                 "On this page there's a \\write with fewer real {'s than }'s.",
@@ -637,7 +637,7 @@ impl Vm {
             0 => {
                 self.get_token();
                 self.print_nl("> ");
-                if self.cur_cs != 0 {
+                if self.cur_cs != CsId::NONE {
                     self.sprint_cs(self.cur_cs);
                     self.print_char(b'=' as i32);
                 }
