@@ -930,21 +930,23 @@ def render() -> None:
         f"`\\closein` {o('closein')}.  This probes the current-directory syntax via `texsys.aux`."
     )
     out.append(
-        f"- **latex.ltx:307-340, 485-557** (128-{o('csname')}): the catcode block at 307, "
-        f"the register allocation block at 330 (`\\count` {o('count')}, `\\dimen` {o('dimen')} from "
-        f"`\\newdimen` at 485, `\\skip` {o('skip')}, `\\toks` {o('toks')}), then the parameter "
+        f"- **latex.ltx:307-340, 484-557** (128-{o('csname')}): the catcode block at 307, "
+        f"the register allocation block at 330 (`\\count` first at {o('count')}, `\\dimen` "
+        f"{o('dimen')} from `\\newdimen` at 484, `\\skip` {o('skip')}, `\\toks` {o('toks')}), "
+        f"then the parameter "
         "assignments at 491 (`\\pretolerance` onward) and `\\parfillskip` at 544.  Assignment only; "
         "no box is built."
     )
     out.append(
-        f"- **latex.ltx:580-1148** ({o('protected')}-{o('xdef')}): `\\protected` "
+        f"- **latex.ltx:580-1148** ({o('protected')}-{o('csname')}): `\\protected` "
         f"{o('protected')} (580), `\\sfcode` {o('sfcode')} (695), `\\everyjob` {o('everyjob')} "
-        f"(727), `\\detokenize` {o('detokenize')}, `\\expanded` {o('expanded')} (19035), "
-        f"`\\romannumeral` {o('romannumeral')} (10399), `\\xdef` {o('xdef')} (1227), and the first "
-        f"`\\csname`/`\\ifdefined` at {o('csname')}/{o('ifdefined')}."
+        f"(727), the first `\\ifdefined` {o('ifdefined')} (509) and the first `\\csname` "
+        f"{o('csname')}.  `\\input expl3.ltx` (line 1146) follows; inside the L3 kernel "
+        f"`\\detokenize` {o('detokenize')}, `\\expanded` {o('expanded')}, `\\romannumeral` "
+        f"{o('romannumeral')} and `\\xdef` {o('xdef')} run."
     )
     out.append(
-        f"- **latex.ltx:1146 / expl3-code.tex**: `\\input expl3.ltx`; the L3 kernel dominates the "
+        f"- **expl3-code.tex** (loaded at latex.ltx:1146): the L3 kernel dominates the "
         f"build.  `\\pdfstrcmp` {o('pdfstrcmp')}, `\\showstream` {o('showstream')}, "
         f"`\\pdffilesize` {o('pdffilesize')}, `\\font` {o('font')}, `\\ifpdfabsnum` "
         f"{o('ifpdfabsnum')}, `\\hyphenchar` {o('hyphenchar')}."
