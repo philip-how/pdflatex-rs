@@ -243,6 +243,7 @@ def run(cases: list[dict], engine: list[str] | None, output: Path, *, dpi: int =
             base.mkdir(parents=True)
             phase = "preparation"
             result["preparation"] = prepare(case, base / "prepared", timeout=timeout, variant=variant)
+            result["variant"] = result["preparation"]["variant"]
             source = base / "prepared"
 
             # 1. Reference: determine the pass count and external-tool outputs.

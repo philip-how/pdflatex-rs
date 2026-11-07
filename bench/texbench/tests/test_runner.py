@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from texbench.build import BuildError, REFERENCE, build, command, execute
@@ -125,15 +126,61 @@ class RunnerTests(unittest.TestCase):
     def test_unmodified_variant_does_not_apply_preparation_edits(self):
         source = self.root / "source"
         source.mkdir()
-        (source / "adversarial.tex").write_text("unexpected upstream content")
         (source / "main.tex").write_text("\\documentclass{article}\n\\begin{document}x\\end{document}")
-        info = prepare({"id": "gan", "main": "main.tex", "source": source},
+        info = prepare({"id": "attention", "main": "main.tex", "source": source},
                        self.root / "prepared", timeout=5)
         self.assertEqual(info["variant"], "unmodified")
+        self.assertEqual(info["compile_fixes"], [])
         self.assertFalse(info["latin_modern_injected"])
+        (source / "adversarial.tex").write_text("unexpected upstream content")
         with self.assertRaisesRegex(Exception, "exactly once"):
             prepare({"id": "gan", "main": "main.tex", "source": source},
                     self.root / "prepared2", timeout=5, variant="prepared")
+
+    def test_unmodified_compile_fix_is_applied_and_labelled(self):
+        source = self.root / "source"
+        source.mkdir()
+        before = "\\newcommand{\\theHalgorithm}{\\arabic{algorithm}}\n"
+        (source / "adversarial.tex").write_text(before)
+        (source / "main.tex").write_text("\\documentclass{article}\n\\begin{document}x\\end{document}")
+        info = prepare({"id": "gan", "main": "main.tex", "source": source},
+                       self.root / "fixed", timeout=5)
+        self.assertEqual(info["variant"], "unmodified+compile-fix")
+        self.assertFalse(info["latin_modern_injected"])
+        self.assertEqual([fix["file"] for fix in info["compile_fixes"]], ["adversarial.tex"])
+        self.assertEqual((self.root / "fixed/adversarial.tex").read_text(),
+                         before.replace("\\newcommand", "\\providecommand"))
+        # The pristine corpus tree is never modified; the copy is.
+        self.assertEqual((source / "adversarial.tex").read_text(), before)
+
+    def test_compile_fix_requires_exactly_one_match(self):
+        source = self.root / "source"
+        source.mkdir()
+        (source / "adversarial.tex").write_text("no matching command")
+        (source / "main.tex").write_text("\\documentclass{article}\n\\begin{document}x\\end{document}")
+        with self.assertRaisesRegex(Exception, "compile fix did not match exactly once"):
+            prepare({"id": "gan", "main": "main.tex", "source": source},
+                    self.root / "fixed", timeout=5)
+
+    def test_higgs_compile_fix_removes_grouped_graphicx_and_stages_eps(self):
+        source = self.root / "source"
+        source.mkdir()
+        (source / "preprintcover.sty").write_text("header\n\t\\RequirePackage{graphicx}\nfooter\n")
+        (source / "AC_atlaslogo.eps").write_bytes(b"%!PS-Adobe-3.0 EPSF-3.0\n")
+        (source / "main.tex").write_text("\\documentclass{article}\n\\begin{document}x\\end{document}")
+
+        def fake_execute(argv, cwd, log, timeout):
+            self.assertEqual(argv[0], "epstopdf")
+            Path(argv[1].removeprefix("--outfile=")).write_bytes(b"%PDF-1.4\n")
+
+        with patch("texbench.prepare.execute", side_effect=fake_execute):
+            info = prepare({"id": "higgs", "main": "main.tex", "source": source},
+                           self.root / "fixed", timeout=5)
+        self.assertEqual(info["variant"], "unmodified+compile-fix")
+        self.assertEqual(info["converted_eps"], ["AC_atlaslogo.eps"])
+        self.assertNotIn("RequirePackage", (self.root / "fixed/preprintcover.sty").read_text())
+        self.assertTrue((self.root / "fixed/AC_atlaslogo.pdf").is_file())
+        self.assertTrue((self.root / "fixed/AC_atlaslogo-eps-converted-to.pdf").is_file())
 
     def test_prepared_variant_injects_lmodern_and_is_labelled(self):
         source = self.root / "source"

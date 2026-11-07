@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "papers": {
+    "gan": {
+      "edits": [
+        {
+          "file": "adversarial.tex",
+          "before": "\\newcommand{\\theHalgorithm}{\\arabic{algorithm}}",
+          "after": "\\providecommand{\\theHalgorithm}{\\arabic{algorithm}}",
+          "reason": "Current algorithm.sty/float already defines \\theHalgorithm, so the source's unconditional \\newcommand aborts.  \\providecommand keeps the package definition when present and preserves the source's fallback otherwise."
+        }
+      ]
+    },
+    "higgs": {
+      "edits": [
+        {
+          "file": "preprintcover.sty",
+          "before": "\t\\RequirePackage{graphicx}\n",
+          "after": "",
+          "reason": "\\PreprintCoverHeader runs inside a group at \\begin{document}; modern LaTeX rejects loading graphicx there.  The main file already loads graphicx, so the redundant in-group load is removed."
+        }
+      ],
+      "convert_eps": true,
+      "convert_reason": "The pinned reference runs with -no-shell-escape, so epstopdf cannot convert the paper's 15 EPS figures.  Stage the PDFs epstopdf would produce, identically for both engines."
+    }
+  }
+}
