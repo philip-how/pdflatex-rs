@@ -229,6 +229,19 @@ impl Vm {
                 self.print_nl("l.");
                 self.print_int(level.line);
             }
+            InputName::Read(m) => {
+                self.print_nl("<read ");
+                if *m == 16 {
+                    self.print_char(b'*' as i32);
+                } else {
+                    self.print_int(*m as i32);
+                }
+                self.print_char(b'>' as i32);
+            }
+            InputName::Pseudo(_) => {
+                self.print_nl("l.");
+                self.print_int(level.line);
+            }
             InputName::Macro(_) => {}
         }
         self.print_char(b' ' as i32);
@@ -262,6 +275,7 @@ impl Vm {
             EVERY_CR_TEXT => self.print_nl("<everycr> "),
             MARK_TEXT => self.print_nl("<mark> "),
             WRITE_TEXT => self.print_nl("<write> "),
+            crate::token::EVERY_EOF_TEXT => self.print_nl("<everyeof> "),
             _ => self.print_nl("?"),
         }
     }

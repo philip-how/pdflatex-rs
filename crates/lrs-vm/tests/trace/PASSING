@@ -52,6 +52,17 @@
 07-edef-expand
 07-edef-the
 07-edef-toks
+08-etex-everyeof
+08-etex-readline
+08-etex-scantokens
+09-io-endinput
+09-io-everyeof-input
+09-io-input-nested
+09-io-input-quoted
+09-io-openin-missing
+09-io-read-ifeof
+09-io-read-terminal
+09-io-scantokens-tracing
 10-fonts-at-scaled
 10-fonts-at-scaled-edge
 10-fonts-em-ex

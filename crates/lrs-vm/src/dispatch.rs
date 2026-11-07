@@ -79,6 +79,8 @@ impl Vm {
                 return self.dispatch();
             }
             MESSAGE => self.issue_message(),
+            EXTENSION => self.do_extension(false),
+            IN_STREAM => self.open_or_close_in(),
             XRAY => self.show_whatever(),
             CASE_SHIFT => self.shift_case(),
             PREFIX | DEF | LET | SHORTHAND_DEF | DEF_CODE | ASSIGN_INT | ASSIGN_DIMEN
@@ -145,7 +147,7 @@ impl Vm {
             | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
             | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
             | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
-            | VCENTER | IN_STREAM => {
+            | VCENTER => {
                 self.print_err("lrs-vm: command not implemented in this milestone");
                 self.help(&["This part of TeX belongs to a later milestone."]);
                 self.error();

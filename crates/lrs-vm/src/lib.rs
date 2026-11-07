@@ -40,6 +40,11 @@ pub const TERM_AND_LOG: u8 = 19;
 pub const PSEUDO: u8 = 20;
 pub const NEW_STRING: u8 = 21;
 
+// §1275: state of one `\read` stream.
+pub const READ_NORMAL: u8 = 0;
+pub const READ_JUST_OPEN: u8 = 1;
+pub const READ_CLOSED: u8 = 2;
+
 // §301: scanner status.
 pub const NORMAL: u8 = 0;
 pub const SKIPPING: u8 = 1;
@@ -61,6 +66,10 @@ pub enum InputName {
     Terminal,
     Macro(CsId),
     File(usize),
+    /// A line read by `\read` from stream 0..=16 (`etex.ch` name 1..17).
+    Read(u8),
+    /// A pseudo file created by `\scantokens`; `true` is name 19 (traced).
+    Pseudo(bool),
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +84,8 @@ pub struct InputState {
     pub list: TokenList,
     pub name: InputName,
     pub line: i32,
+    /// `etex.ch` §24.362: `\everyeof` has been inserted for this level.
+    pub eof_seen: bool,
 }
 
 pub struct FileData {
@@ -123,6 +134,13 @@ pub struct State {
     pub first: usize,
     pub in_open: usize,
     pub files: Vec<FileData>,
+    /// Pseudo files created by `\scantokens` (`etex.ch` §24.358).  Top of
+    /// stack last; each entry is a list of lines.
+    pub pseudo_files: Vec<Vec<Vec<u8>>>,
+    /// §1275: state of the 17 `\read` streams (0/1/2 = normal/just_open/closed).
+    pub read_open: [u8; 17],
+    /// §487-510: active conditionals.
+    pub if_stack: Vec<crate::cond::CondFrame>,
     pub open_parens: usize,
     pub force_eof: bool,
     pub par_loc: CsId,
@@ -234,11 +252,15 @@ impl Vm {
                 list: TokenList::default(),
                 name: InputName::Terminal,
                 line: 0,
+                eof_seen: false,
             }],
             buffer: vec![0],
             first: 1,
             in_open: 0,
             files: Vec::new(),
+            pseudo_files: Vec::new(),
+            read_open: [READ_CLOSED; 17],
+            if_stack: Vec::new(),
             open_parens: 0,
             force_eof: false,
             par_loc: CsId::NONE,

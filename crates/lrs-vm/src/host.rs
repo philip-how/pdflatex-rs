@@ -11,14 +11,19 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub struct ReadStream {
+    pub lines: Vec<Vec<u8>>,
+    pub next: usize,
+}
+
 pub struct Host {
     pub term: Vec<u8>,
     pub log: Vec<u8>,
     pub log_file: Option<File>,
     /// Output streams opened with `\openout` (stream numbers 0..=17).
     pub open_out: HashMap<u8, File>,
-    /// Buffered input streams opened with `\openin`.
-    pub open_in: HashMap<u8, Vec<u8>>,
+    /// Input streams opened with `\openin`.
+    pub open_in: HashMap<u8, ReadStream>,
     pub year: i32,
     pub month: i32,
     pub day: i32,
@@ -103,52 +108,138 @@ impl Host {
         let _ = out.flush();
     }
 
+    /// `\openin` (§1275): read the whole file now and feed it line by line.
+    pub fn open_in_file(&mut self, stream: u8, path: &Path) -> bool {
+        let Ok(data) = std::fs::read(path) else {
+            return false;
+        };
+        let lines = split_lines(&data, false);
+        self.open_in.insert(
+            stream,
+            ReadStream {
+                lines,
+                next: 0,
+            },
+        );
+        true
+    }
+
+    /// One line for `\read`, without TeX's synthetic empty line at EOF.
+    pub fn next_in_line(&mut self, stream: u8) -> Option<Vec<u8>> {
+        let entry = self.open_in.get_mut(&stream)?;
+        if entry.next < entry.lines.len() {
+            let line = entry.lines[entry.next].clone();
+            entry.next += 1;
+            Some(line)
+        } else {
+            None
+        }
+    }
+
+    pub fn close_in(&mut self, stream: u8) {
+        self.open_in.remove(&stream);
+    }
+
+    /// `\openout` (§1370-1374): create a text output stream.
+    pub fn open_out_file(&mut self, stream: u8, name: &str) -> std::io::Result<()> {
+        let file = File::create(name)?;
+        self.open_out.insert(stream, file);
+        Ok(())
+    }
+
+    pub fn write_out(&mut self, stream: u8, bytes: &[u8]) {
+        if let Some(f) = self.open_out.get_mut(&stream) {
+            let _ = f.write_all(bytes);
+        }
+    }
+
+    pub fn is_out_open(&self, stream: u8) -> bool {
+        self.open_out.contains_key(&stream)
+    }
+
+    pub fn close_out(&mut self, stream: u8) {
+        if let Some(mut f) = self.open_out.remove(&stream) {
+            let _ = f.flush();
+        }
+    }
+
+    pub fn flush_out(&mut self) {
+        for file in self.open_out.values_mut() {
+            let _ = file.flush();
+        }
+    }
+
+    /// Format snapshots are host files too, so `dump.rs` goes through here.
+    pub fn create_binary(&self, name: &str) -> std::io::Result<Vec<u8>> {
+        let _ = std::fs::File::create(name)?;
+        Ok(Vec::new())
+    }
+
+    pub fn write_binary(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+        std::fs::write(name, bytes)
+    }
+
+    pub fn read_binary(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        std::fs::read(path)
+    }
+
     // §315-320: file lookup.  TeX searches the current directory first,
     // then the kpathsea tree; the latter is resolved in-process, with the
     // format deciding the search path and default suffixes.
     pub fn find_file(name: &str, format: lrs_kpse::Format) -> Option<(PathBuf, String)> {
         let p = Path::new(name);
         if p.is_file() {
-            let display = if p.components().count() == 1 {
-                format!("./{name}")
-            } else {
-                name.to_string()
-            };
+            let display = local_display(name);
             return Some((p.to_path_buf(), display));
         }
         let found = kpse()?.find(name, format)?;
-        let display = found.to_string_lossy().into_owned();
+        let display = local_display(&found.to_string_lossy());
         Some((found, display))
     }
 
     pub fn read_file_lines(path: &Path) -> Vec<Vec<u8>> {
         let data = std::fs::read(path).unwrap_or_default();
-        let mut lines = Vec::new();
-        let mut cur = Vec::new();
-        for &b in &data {
-            if b == b'\n' {
-                if cur.last() == Some(&b'\r') {
-                    cur.pop();
-                }
-                lines.push(std::mem::take(&mut cur));
-            } else {
-                cur.push(b);
-            }
-        }
-        if !cur.is_empty() {
-            lines.push(cur);
-        }
-        if lines.is_empty() {
-            lines.push(Vec::new());
-        }
-        // §31: trailing blanks are not part of an input line.
-        for line in &mut lines {
-            while line.last() == Some(&b' ') {
-                line.pop();
-            }
-        }
-        lines
+        split_lines(&data, true)
     }
+}
+
+/// `a_make_name_string`/`pack_file_name` display convention: a relative
+/// path found in the current directory is shown as `./name`.
+fn local_display(name: &str) -> String {
+    if name.starts_with('/') || name.starts_with("../") || name.starts_with("..\\") {
+        return name.to_string();
+    }
+    let trimmed = name.strip_prefix("./").unwrap_or(name);
+    format!("./{trimmed}")
+}
+
+/// Split a file into lines the way `input_ln` sees it.  CR before LF is
+/// dropped and trailing blanks are not part of a line (§31).
+fn split_lines(data: &[u8], empty_file_is_blank: bool) -> Vec<Vec<u8>> {
+    let mut lines = Vec::new();
+    let mut cur = Vec::new();
+    for &b in data {
+        if b == b'\n' {
+            if cur.last() == Some(&b'\r') {
+                cur.pop();
+            }
+            lines.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(b);
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    if lines.is_empty() && empty_file_is_blank {
+        lines.push(Vec::new());
+    }
+    for line in &mut lines {
+        while line.last() == Some(&b' ') {
+            line.pop();
+        }
+    }
+    lines
 }
 
 /// Days since 1970-01-01 to a proleptic Gregorian (year, month, day)

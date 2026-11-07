@@ -98,7 +98,9 @@ pub const TRACING_GROUPS_CODE: usize = 55;
 pub const TRACING_IFS_CODE: usize = 56;
 pub const TRACING_NESTING_CODE: usize = 57;
 pub const TRACING_ASSIGNS_CODE: usize = 58;
-pub const INT_PARS: usize = 59;
+/// `etex.ch` §17.230: \tracingscantokens.
+pub const TRACING_SCAN_TOKENS_CODE: usize = 59;
+pub const INT_PARS: usize = 60;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;
@@ -155,7 +157,10 @@ pub const EVERY_VBOX_LOC: u16 = 5;
 pub const EVERY_JOB_LOC: u16 = 6;
 pub const EVERY_CR_LOC: u16 = 7;
 pub const ERR_HELP_LOC: u16 = 8;
-pub const TOKS_PARS: usize = 9;
+/// `etex.ch` §17.230: \everyeof precedes the ordinary token-list parameters
+/// in e-TeX's enlarged table.
+pub const EVERY_EOF_LOC: u16 = 9;
+pub const TOKS_PARS: usize = 10;
 
 /// A checked grouping level (`tex.web` §274).  Levels are quarterwords;
 /// overflowing is TeX's "grouping levels" capacity error, never a truncation.

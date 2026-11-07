@@ -1,8 +1,20 @@
-//! Messages and other terminal I/O primitives (`tex.web` §1296).
+//! Messages, files and deferred writes (`tex.web` §1296, §1341-1378).
 
 use crate::cmd::*;
+use crate::eqtb::*;
+use crate::ids::*;
+use crate::nodes::{Node, Whatsit};
 use crate::registry::Registry;
-use crate::{NEW_STRING, Vm};
+use crate::token::*;
+use crate::{
+    FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm, WRITE_TEXT,
+};
+
+// §1341: extension subtypes.
+pub const OPEN_NODE: i32 = 0;
+pub const WRITE_NODE: i32 = 1;
+pub const CLOSE_NODE: i32 = 2;
+pub const IMMEDIATE_CODE: i32 = 4;
 
 impl Vm {
     // §1296: \message and \errmessage.
@@ -35,12 +47,284 @@ impl Vm {
             self.error();
         }
     }
+
+    // §1275: \openin and \closein.
+    pub fn open_or_close_in(&mut self) {
+        let c = self.cur_chr;
+        self.scan_four_bit_int();
+        let n = self.cur_val.int() as u8;
+        if self.read_open[n as usize] != READ_CLOSED {
+            self.host.close_in(n);
+            self.read_open[n as usize] = READ_CLOSED;
+        }
+        if c == 0 {
+            return;
+        }
+        self.scan_optional_equals();
+        let mut fname = self.scan_file_name();
+        if fname.ext.is_empty() {
+            fname.ext = ".tex".to_string();
+        }
+        let full = fname.full();
+        match crate::host::Host::find_file(&full, lrs_kpse::Format::Tex) {
+            Some((path, _)) if self.host.open_in_file(n, &path) => {
+                self.read_open[n as usize] = READ_JUST_OPEN;
+            }
+            _ => self.read_open[n as usize] = READ_CLOSED,
+        }
+    }
+
+    // §1341: `do_extension`, the common path for \openout, \write,
+    // \closeout and their \immediate variants.
+    pub fn do_extension(&mut self, immediate: bool) {
+        match self.cur_chr {
+            OPEN_NODE => self.do_openout(immediate),
+            WRITE_NODE => self.do_write(immediate),
+            CLOSE_NODE => self.do_closeout(immediate),
+            IMMEDIATE_CODE => self.do_immediate(),
+            _ => self.unimplemented("\\extension"),
+        }
+    }
+
+    // §1341: `\immediate` descends one level when followed by one of the
+    // three file extensions.
+    pub fn do_immediate(&mut self) {
+        self.get_x_token();
+        if self.cur_cmd == EXTENSION && self.cur_chr <= CLOSE_NODE {
+            self.do_extension(true);
+        } else {
+            self.back_input();
+        }
+    }
+
+    fn append_whatsit(&mut self, w: Whatsit) {
+        let id = self.nodes.alloc(Node::Whatsit(w));
+        self.tail_append(id);
+    }
+
+    fn do_openout(&mut self, immediate: bool) {
+        self.scan_four_bit_int();
+        let stream = self.cur_val.int() as u8;
+        self.scan_optional_equals();
+        let mut fname = self.scan_file_name();
+        if fname.ext.is_empty() {
+            fname.ext = ".tex".to_string();
+        }
+        if immediate {
+            self.execute_openout(stream, &fname);
+        } else {
+            self.append_whatsit(Whatsit::Open {
+                stream: stream as i32,
+                name: fname.display(),
+            });
+        }
+    }
+
+    fn execute_openout(&mut self, stream: u8, fname: &FileName) {
+        let name = fname.full();
+        if self.host.open_out_file(stream, &name).is_err() {
+            self.print_err("I can't write on file `");
+            self.print_str(&fname.display());
+            self.print_str("'.");
+            self.help(&[
+                "I can't find the file you asked for.",
+                "Please type another output file name.",
+            ]);
+            self.fatal_error("*** (job aborted, file error in nonstop mode)");
+            return;
+        }
+        // `tex.ch` §53.1374: web2c logs successful \openout operations.
+        if self.log_opened && log_openout_enabled() {
+            let old = self.selector;
+            if self.eqtb.int_par(TRACING_ONLINE_CODE) <= 0 {
+                self.selector = crate::LOG_ONLY;
+            } else {
+                self.selector = TERM_AND_LOG;
+            }
+            self.print_nl("\\openout");
+            self.print_int(stream as i32);
+            self.print_str(" = `");
+            self.print_str(&fname.display());
+            self.print_str("'.");
+            self.print_nl("");
+            self.print_ln();
+            self.selector = old;
+        }
+    }
+
+    fn do_write(&mut self, immediate: bool) {
+        self.scan_int();
+        let n = self.cur_val.int();
+        let stream = if n < 0 {
+            17
+        } else if n > 15 {
+            16
+        } else {
+            n as u8
+        };
+        let tokens = self.scan_toks(false, false);
+        if immediate {
+            self.write_out_tokens(stream as i32, &TokenList::new(tokens));
+        } else {
+            self.append_whatsit(Whatsit::Write {
+                stream: stream as i32,
+                expansion: false,
+                tokens: TokenList::new(tokens),
+            });
+        }
+    }
+
+    fn do_closeout(&mut self, immediate: bool) {
+        self.scan_four_bit_int();
+        let stream = self.cur_val.int() as u8;
+        if immediate {
+            self.host.close_out(stream);
+        } else {
+            self.append_whatsit(Whatsit::Close {
+                stream: stream as i32,
+            });
+        }
+    }
+
+    // §1370-1374: expand a \write token list and send it to its stream.
+    pub fn write_out_tokens(&mut self, stream: i32, tokens: &TokenList) {
+        let expanded = self.expand_write_list(tokens);
+        let old = self.selector;
+        let j = stream;
+        if (0..16).contains(&j) && self.host.is_out_open(j as u8) {
+            self.selector = j as u8;
+        } else {
+            if j == 17 && self.selector == TERM_AND_LOG {
+                self.selector = crate::LOG_ONLY;
+            }
+            self.print_nl("");
+        }
+        self.token_show(expanded);
+        self.print_ln();
+        self.selector = old;
+    }
+
+    /// `write_out`'s `scan_toks(false,true)` over `{tokens}`; the braces
+    /// make the expansion balanced and keep it inside the token list.
+    fn expand_write_list(&mut self, tokens: &TokenList) -> TokenList {
+        let mut list = Vec::with_capacity(tokens.len() + 2);
+        list.push(Token::left_brace());
+        list.extend_from_slice(tokens.as_slice());
+        list.push(Token::right_brace());
+        self.begin_token_list(TokenList::new(list), WRITE_TEXT);
+        let old_mode = self.mode;
+        self.mode = 0;
+        let out = self.scan_toks(false, true);
+        self.mode = old_mode;
+        if self.cur_input().index == WRITE_TEXT {
+            self.end_token_list();
+        }
+        TokenList::new(out)
+    }
+
+    /// `out_what` for the file whatsits.  The future shipout path calls this
+    /// for each whatsit it encounters; `\immediate` calls it now.
+    pub fn out_what(&mut self, node: NodeId) {
+        let w = match self.nodes.get(node) {
+            Some(Node::Whatsit(w)) => w.clone(),
+            _ => return,
+        };
+        match w {
+            Whatsit::Open { stream, name } => {
+                let fname = FileName::from_display(&name);
+                self.execute_openout(stream as u8, &fname);
+            }
+            Whatsit::Write { stream, tokens, .. } => {
+                self.write_out_tokens(stream, &tokens);
+            }
+            Whatsit::Close { stream } => {
+                if (0..16).contains(&stream) {
+                    self.host.close_out(stream as u8);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // §1275: read a line into a macro (`\read` and `\readline`).
+    fn assign_read(&mut self, _a: i32, _global: bool) {
+        let readline = self.cur_chr == 1;
+        self.scan_int();
+        let n = self.cur_val.int();
+        if !self.scan_keyword("to") {
+            self.print_err("Missing `to' inserted");
+            self.help(&[
+                "You should have said `\\read<number> to \\cs'.",
+                "I'm going to look for the \\cs now.",
+            ]);
+            self.error();
+        }
+        self.get_r_token();
+        let p = self.cur_cs;
+        let list = self.read_toks(n, p, readline);
+        self.eq_define(
+            p,
+            Meaning {
+                cmd: CALL,
+                payload: Payload::Macro(list),
+                level: Level::ONE,
+            },
+        );
+    }
 }
 
-/// Register implemented I/O primitives.  `\write`/`\openout` stay
-/// undefined until the whatsit/shipout path exists rather than discarding
-/// content.
+impl FileName {
+    /// `print_file_name`: quote the whole name when any component contains
+    /// a space, omitting the quote characters themselves.
+    pub fn display(&self) -> String {
+        let has_space = self.area.contains(' ')
+            || self.name.contains(' ')
+            || self.ext.contains(' ');
+        if has_space {
+            format!("\"{}{}{}\"", self.area, self.name, self.ext)
+        } else {
+            self.full()
+        }
+    }
+
+    /// Recover the three components from a display string (used by
+    /// deferred \openout whatsits, whose node stores TeX's printed form).
+    pub fn from_display(s: &str) -> FileName {
+        let raw = s.trim_matches('"');
+        let (area, rest) = match raw.rfind('/') {
+            Some(i) => (raw[..=i].to_string(), raw[i + 1..].to_string()),
+            None => (String::new(), raw.to_string()),
+        };
+        let (name, ext) = match rest.rfind('.') {
+            Some(i) => (rest[..i].to_string(), rest[i..].to_string()),
+            None => (rest, String::new()),
+        };
+        FileName { area, name, ext }
+    }
+}
+
+fn log_openout_enabled() -> bool {
+    // `texmf.cnf`'s log_openout defaults to true in TeX Live.  The trace
+    // oracle runs with that default; allow it to be turned off explicitly.
+    std::env::var("LRS_LOG_OPENOUT")
+        .map(|v| !(v == "0" || v.eq_ignore_ascii_case("false")))
+        .unwrap_or(true)
+}
+
+/// Register implemented I/O primitives and handlers.
 pub fn register(r: &mut Registry) {
     r.primitive("message", MESSAGE, 0);
     r.primitive("errmessage", MESSAGE, 1);
+    r.primitive("openin", IN_STREAM, 1);
+    r.primitive("closein", IN_STREAM, 0);
+    r.primitive("read", READ_TO_CS, 0);
+    r.primitive("readline", READ_TO_CS, 1);
+    r.primitive("inputlineno", LAST_ITEM, 12);
+    r.primitive("everyeof", ASSIGN_TOKS, EVERY_EOF_LOC as i32);
+    r.primitive("tracingscantokens", ASSIGN_INT, TRACING_SCAN_TOKENS_CODE as i32);
+    r.primitive("openout", EXTENSION, OPEN_NODE);
+    r.primitive("write", EXTENSION, WRITE_NODE);
+    r.primitive("closeout", EXTENSION, CLOSE_NODE);
+    r.primitive("immediate", EXTENSION, IMMEDIATE_CODE);
+    r.assign_handler(READ_TO_CS, Vm::assign_read);
 }

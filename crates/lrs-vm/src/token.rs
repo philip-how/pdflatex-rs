@@ -251,5 +251,6 @@ pub const EVERY_JOB_TEXT: u32 = 12;
 pub const EVERY_CR_TEXT: u32 = 13;
 pub const MARK_TEXT: u32 = 14;
 pub const WRITE_TEXT: u32 = 15;
+pub const EVERY_EOF_TEXT: u32 = 16;
 
 pub const NO_EXPAND_FLAG: i32 = 257;

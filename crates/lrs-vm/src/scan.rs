@@ -488,6 +488,9 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(match self.cur_chr {
                     1 => self.eqtb.cur_level.get() as i32 - 1,
                     2 => self.eqtb.cur_group as i32,
+                    // \inputlineno (§510, e-TeX).  Track D uses a private
+                    // last_item code so a later \lastskip does not clash.
+                    12 => self.current_line(),
                     _ => 0,
                 });
             }
