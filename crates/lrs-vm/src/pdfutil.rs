@@ -166,29 +166,27 @@ pub fn md5_hex(input: &[u8]) -> Vec<u8> {
 // Dates (`makepdftime` in lib/texmfmp.c).
 // ---------------------------------------------------------------------
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-/// `makepdftime`: `D:YYYYmmddHHMMSS` plus a timezone suffix.  With no
-/// timezone database available we use UTC; `SOURCE_DATE_EPOCH` runs are
-/// explicitly UTC in pdfTeX, which is the reproducible path.
+/// `makepdftime` (`lib/texmfmp.c`): `D:YYYYmmddHHMMSS` plus the local or
+/// UTC timezone suffix.  `localtime_r`/`gmtime_r` are used exactly like the
+/// C routine so DST and half-hour zones come out identically.
 pub fn pdf_date(epoch: i64, utc: bool) -> String {
-    let days = epoch.div_euclid(86_400);
-    let secs = epoch.rem_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
-    let hour = secs / 3600;
-    let minute = (secs % 3600) / 60;
-    let mut second = secs % 60;
+    let t = epoch as libc::time_t;
+    let mut lt: libc::tm = unsafe { std::mem::zeroed() };
+    let mut gt: libc::tm = unsafe { std::mem::zeroed() };
+    unsafe {
+        if utc {
+            libc::gmtime_r(&t, &mut lt);
+        } else {
+            libc::localtime_r(&t, &mut lt);
+        }
+        libc::gmtime_r(&t, &mut gt);
+    }
+    let year = lt.tm_year + 1900;
+    let month = lt.tm_mon + 1;
+    let day = lt.tm_mday;
+    let hour = lt.tm_hour;
+    let minute = lt.tm_min;
+    let mut second = lt.tm_sec;
     if second >= 60 {
         second = 59;
     }
@@ -196,8 +194,19 @@ pub fn pdf_date(epoch: i64, utc: bool) -> String {
         "D:{:04}{:02}{:02}{:02}{:02}{:02}",
         year, month, day, hour, minute, second
     );
-    let _ = utc;
-    s.push('Z');
+    let mut off = 60 * (lt.tm_hour - gt.tm_hour) + lt.tm_min - gt.tm_min;
+    if lt.tm_year != gt.tm_year {
+        off += if lt.tm_year > gt.tm_year { 1440 } else { -1440 };
+    } else if lt.tm_yday != gt.tm_yday {
+        off += if lt.tm_yday > gt.tm_yday { 1440 } else { -1440 };
+    }
+    if off == 0 {
+        s.push('Z');
+    } else {
+        let off_hours = off / 60;
+        let off_mins = (off - off_hours * 60).abs();
+        s.push_str(&format!("{:+03}'{:02}'", off_hours, off_mins));
+    }
     s
 }
 

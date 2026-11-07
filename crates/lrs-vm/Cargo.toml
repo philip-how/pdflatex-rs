@@ -17,3 +17,4 @@ path = "src/main.rs"
 
 [dependencies]
 lrs-kpse = { path = "../lrs-kpse" }
+libc = "0.2"
