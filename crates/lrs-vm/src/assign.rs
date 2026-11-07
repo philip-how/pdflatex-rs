@@ -171,7 +171,7 @@ impl Vm {
             CodeKind::Cat => MAX_CHAR_CODE as i32,
             CodeKind::Math => 0x8000,
             CodeKind::Sf => 0x7FFF,
-            CodeKind::Del => 0x7FFF_FFFF,
+            CodeKind::Del => 0xFF_FFFF,
             _ => 255,
         };
         self.scan_char_num();
@@ -239,38 +239,388 @@ impl Vm {
             _ => self.unimplemented("glue assignment"),
         }
     }
-    /// §1208-1280 handler for `REGISTER`.
-    fn assign_register(&mut self, _a: i32, global: bool) {
-        let kind = match self.eqtb.payload(self.cur_cs) {
-            Payload::Register(k) => *k,
-            _ => RegKind::Int,
-        };
-        self.scan_register_num();
-        let n = self.cur_val.int() as u16;
-        self.scan_optional_equals();
-        match kind {
-            RegKind::Int => {
-                self.scan_int();
-                let v = self.cur_val.int();
-                self.assign_int_reg(n, v, global);
-            }
-            RegKind::Dimen => {
-                self.scan_normal_dimen();
-                let v = self.cur_val.int();
-                self.assign_dimen_reg(n, v, global);
-            }
-            RegKind::Glue | RegKind::MuGlue => {
-                let mu = kind == RegKind::MuGlue;
-                let level = if mu {
-                    crate::scan::ValueLevel::MuGlue
-                } else {
-                    crate::scan::ValueLevel::Glue
+    /// §1236-1240: `do_register_command` for `\register`, `\advance`,
+    /// `\multiply` and `\divide`.
+    fn assign_register_command(&mut self, _a: i32, global: bool) {
+        enum Target {
+            IntPar(usize),
+            DimenPar(usize),
+            GluePar(usize),
+            MuGluePar(usize),
+            IntReg(u16),
+            DimenReg(u16),
+            GlueReg(u16),
+            MuGlueReg(u16),
+        }
+
+        let q = self.cur_cmd;
+        let target = if q != REGISTER {
+            self.get_x_token();
+            if (ASSIGN_INT..=ASSIGN_MU_GLUE).contains(&self.cur_cmd) {
+                let payload = self.eqtb.payload(self.cur_cs).clone();
+                Some(match (self.cur_cmd, payload) {
+                    (ASSIGN_INT, Payload::IntParam(c)) => Target::IntPar(c as usize),
+                    (ASSIGN_INT, Payload::IntReg(i)) => Target::IntReg(i),
+                    (ASSIGN_DIMEN, Payload::DimenParam(c)) => Target::DimenPar(c as usize),
+                    (ASSIGN_DIMEN, Payload::DimenReg(i)) => Target::DimenReg(i),
+                    (ASSIGN_GLUE, Payload::GlueParam(c)) => Target::GluePar(c as usize),
+                    (ASSIGN_GLUE, Payload::GlueReg(i)) => Target::GlueReg(i),
+                    (ASSIGN_MU_GLUE, Payload::MuGlueParam(c)) => Target::MuGluePar(c as usize),
+                    (ASSIGN_MU_GLUE, Payload::MuGlueReg(i)) => Target::MuGlueReg(i),
+                    _ => {
+                        self.unimplemented("this register assignment");
+                        return;
+                    }
+                })
+            } else if self.cur_cmd == REGISTER {
+                let kind = match self.eqtb.payload(self.cur_cs) {
+                    Payload::Register(k) => *k,
+                    _ => RegKind::Int,
                 };
-                let spec = self.scan_glue(level);
-                self.assign_glue_reg(n, spec, global, mu);
+                self.scan_register_num();
+                let n = self.cur_val.int() as u16;
+                Some(match kind {
+                    RegKind::Int => Target::IntReg(n),
+                    RegKind::Dimen => Target::DimenReg(n),
+                    RegKind::Glue => Target::GlueReg(n),
+                    RegKind::MuGlue => Target::MuGlueReg(n),
+                })
+            } else {
+                self.print_err("You can't use `");
+                self.print_cmd_chr(self.cur_cmd, self.cur_chr);
+                self.print_str("' after ");
+                self.print_cmd_chr(q, 0);
+                self.help(&["I'm forgetting what you said and not changing anything."]);
+                self.error();
+                return;
+            }
+        } else {
+            let kind = match self.eqtb.payload(self.cur_cs) {
+                Payload::Register(k) => *k,
+                _ => RegKind::Int,
+            };
+            self.scan_register_num();
+            let n = self.cur_val.int() as u16;
+            Some(match kind {
+                RegKind::Int => Target::IntReg(n),
+                RegKind::Dimen => Target::DimenReg(n),
+                RegKind::Glue => Target::GlueReg(n),
+                RegKind::MuGlue => Target::MuGlueReg(n),
+            })
+        };
+        let Some(target) = target else { return };
+
+        if q == REGISTER {
+            self.scan_optional_equals();
+        } else {
+            // §1237: an optional `by' separates the operand.
+            self.scan_keyword("by");
+        }
+
+        let mut arith_error = false;
+        match target {
+            Target::IntPar(code) => {
+                let result =
+                    self.register_int_operand(self.eqtb.int_par(code), q, &mut arith_error);
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_int_par(code, result, global);
+                }
+            }
+            Target::IntReg(index) => {
+                let result =
+                    self.register_int_operand(self.eqtb.int_regs.get(index), q, &mut arith_error);
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_int_reg(index, result, global);
+                }
+            }
+            Target::DimenPar(code) => {
+                let result =
+                    self.register_dimen_operand(self.eqtb.dimen_par(code), q, &mut arith_error);
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_dimen_par(code, result, global);
+                }
+            }
+            Target::DimenReg(index) => {
+                let result = self.register_dimen_operand(
+                    self.eqtb.dimen_regs.get(index),
+                    q,
+                    &mut arith_error,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_dimen_reg(index, result, global);
+                }
+            }
+            Target::GluePar(code) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.glue_par(code),
+                    q,
+                    &mut arith_error,
+                    false,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_par(code, trap_zero_glue(result), global, false);
+                }
+            }
+            Target::MuGluePar(code) => {
+                let result =
+                    self.register_glue_operand(self.eqtb.glue_par(code), q, &mut arith_error, true);
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_par(code, trap_zero_glue(result), global, true);
+                }
+            }
+            Target::GlueReg(index) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.glue_regs.get(index),
+                    q,
+                    &mut arith_error,
+                    false,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_reg(index, trap_zero_glue(result), global, false);
+                }
+            }
+            Target::MuGlueReg(index) => {
+                let result = self.register_glue_operand(
+                    self.eqtb.mu_glue_regs.get(index),
+                    q,
+                    &mut arith_error,
+                    true,
+                );
+                if arith_error {
+                    self.arithmetic_overflow();
+                } else {
+                    self.assign_glue_reg(index, trap_zero_glue(result), global, true);
+                }
             }
         }
     }
+
+    /// §1238: the scalar half of `do_register_command`.  Integer `\advance`
+    /// is plain word arithmetic (it wraps), while `\multiply`/`\divide`
+    /// report `arith_error`.
+    fn register_int_operand(&mut self, old: i32, q: u16, arith_error: &mut bool) -> i32 {
+        if q == ADVANCE {
+            self.scan_int();
+            return old.wrapping_add(self.cur_val.int());
+        }
+        self.scan_int();
+        if q == REGISTER {
+            return self.cur_val.int();
+        }
+        let n = self.cur_val.int();
+        if q == MULTIPLY {
+            crate::arith::mult_and_add(old, n, 0, 0x7FFF_FFFF, arith_error)
+        } else {
+            crate::arith::x_over_n(old, n, arith_error).0
+        }
+    }
+
+    /// §1239: `\advance`, `\multiply` and `\divide` on a dimension.
+    fn register_dimen_operand(&mut self, old: i32, q: u16, arith_error: &mut bool) -> i32 {
+        if q == ADVANCE {
+            self.scan_normal_dimen();
+            return old.wrapping_add(self.cur_val.int());
+        }
+        if q == REGISTER {
+            self.scan_normal_dimen();
+            return self.cur_val.int();
+        }
+        self.scan_int();
+        let n = self.cur_val.int();
+        if q == MULTIPLY {
+            crate::arith::nx_plus_y(old, n, 0, arith_error)
+        } else {
+            crate::arith::x_over_n(old, n, arith_error).0
+        }
+    }
+
+    /// §1239-1240: arithmetic on glue keeps the order of infinity; an
+    /// `\advance` sum drops an order whose component becomes zero.
+    fn register_glue_operand(
+        &mut self,
+        old: GlueSpec,
+        q: u16,
+        arith_error: &mut bool,
+        mu: bool,
+    ) -> GlueSpec {
+        let level = if mu {
+            crate::scan::ValueLevel::MuGlue
+        } else {
+            crate::scan::ValueLevel::Glue
+        };
+        if q == REGISTER || q == ADVANCE {
+            let scanned = self.scan_glue(level);
+            if q == REGISTER {
+                return scanned;
+            }
+            return add_glue(old, scanned);
+        }
+        self.scan_int();
+        let n = self.cur_val.int();
+        let mut spec = GlueSpec {
+            stretch_order: old.stretch_order,
+            shrink_order: old.shrink_order,
+            ..GlueSpec::default()
+        };
+        if q == MULTIPLY {
+            spec.width = crate::arith::nx_plus_y(old.width, n, 0, arith_error);
+            spec.stretch = crate::arith::nx_plus_y(old.stretch, n, 0, arith_error);
+            spec.shrink = crate::arith::nx_plus_y(old.shrink, n, 0, arith_error);
+        } else {
+            spec.width = crate::arith::x_over_n(old.width, n, arith_error).0;
+            spec.stretch = crate::arith::x_over_n(old.stretch, n, arith_error).0;
+            spec.shrink = crate::arith::x_over_n(old.shrink, n, arith_error).0;
+        }
+        spec
+    }
+
+    fn arithmetic_overflow(&mut self) {
+        self.print_err("Arithmetic overflow");
+        self.help(&[
+            "I can't carry out that multiplication or division,",
+            "since the result is out of range.",
+        ]);
+        self.error();
+    }
+
+    /// §1208-1280 handler for `SET_AUX` (`\spacefactor` or `\prevdepth`).
+    fn assign_set_aux(&mut self, _a: i32, _global: bool) {
+        let want = if self.cur_chr == 0 { HMODE } else { VMODE };
+        if want != self.mode.abs() {
+            self.print_err("You can't use `");
+            self.print_cmd_chr(SET_AUX, self.cur_chr);
+            self.print_str("' in ");
+            self.print_mode(self.mode);
+            self.help(&[
+                "Sorry, but I'm not programmed to handle this case;",
+                "I'll just pretend that you didn't ask for it.",
+                "If you're in the wrong mode, you might be able to",
+                "return to the right one by typing `I}' or `I$' or `I\\par'.",
+            ]);
+            self.error();
+            return;
+        }
+        self.scan_optional_equals();
+        if want == VMODE {
+            self.scan_normal_dimen();
+            self.cur_list.prev_depth = self.cur_val.int();
+        } else {
+            self.scan_int();
+            let v = self.cur_val.int();
+            if v <= 0 || v > 32767 {
+                self.print_err("Bad space factor");
+                self.help(&["I allow only values in the range 1..32767 here."]);
+                self.int_error(v);
+            } else {
+                self.cur_list.space_factor = v;
+            }
+        }
+    }
+
+    /// §1208-1280 handler for `SET_PREV_GRAF`.
+    fn assign_set_prev_graf(&mut self, _a: i32, _global: bool) {
+        self.scan_optional_equals();
+        self.scan_int();
+        let v = self.cur_val.int();
+        if v < 0 {
+            self.print_err("Bad ");
+            self.print_esc("prevgraf");
+            self.help(&["I allow only nonnegative values here."]);
+            self.int_error(v);
+        } else if self.cur_list.mode.abs() == VMODE {
+            self.cur_list.prev_graf = v;
+        } else if let Some(n) = self.nest.iter_mut().rev().find(|n| n.mode.abs() == VMODE) {
+            n.prev_graf = v;
+        }
+    }
+
+    /// §1208-1280 handler for `SET_PAGE_INT` (`\deadcycles`,
+    /// `\insertpenalties` and e-TeX's `\interactionmode`).
+    fn assign_set_page_int(&mut self, _a: i32, _global: bool) {
+        let c = self.cur_chr;
+        self.scan_optional_equals();
+        self.scan_int();
+        let v = self.cur_val.int();
+        match c {
+            0 => self.dead_cycles = v,
+            1 => self.insert_penalties = v,
+            _ => {
+                // etex.ch: new_interaction.
+                self.print_ln();
+                self.interaction = v as u8;
+                self.selector = if self.interaction == BATCH_MODE {
+                    crate::NO_PRINT
+                } else {
+                    TERM_ONLY
+                };
+                if self.log_opened {
+                    self.selector += 2;
+                }
+            }
+        }
+    }
+
+    /// §1208-1280 handler for `SET_BOX_DIMEN` (`\wd`, `\ht`, `\dp`).
+    fn assign_set_box_dimen(&mut self, _a: i32, _global: bool) {
+        let which = self.cur_chr;
+        self.scan_register_num();
+        let n = self.cur_val.int() as u16;
+        self.scan_optional_equals();
+        self.scan_normal_dimen();
+        let v = self.cur_val.int();
+        let Some(id) = self.eqtb.box_regs.get(n) else {
+            return;
+        };
+        match self.nodes.get_mut(id) {
+            Some(crate::nodes::Node::HList(b)) | Some(crate::nodes::Node::VList(b)) => {
+                match which {
+                    0 => b.width = v,
+                    1 => b.height = v,
+                    _ => b.depth = v,
+                }
+            }
+            Some(crate::nodes::Node::Unset(b)) => match which {
+                0 => b.width = v,
+                1 => b.height = v,
+                _ => b.depth = v,
+            },
+            _ => {}
+        }
+    }
+
+    /// §1208-1280 handler for `SET_SHAPE` (`\parshape`).
+    fn assign_set_shape(&mut self, _a: i32, global: bool) {
+        self.scan_optional_equals();
+        self.scan_int();
+        let n = self.cur_val.int();
+        let mut shape = Vec::new();
+        if n > 0 {
+            for _ in 0..n {
+                self.scan_normal_dimen();
+                let indent = self.cur_val.int();
+                self.scan_normal_dimen();
+                let width = self.cur_val.int();
+                shape.push((indent, width));
+            }
+        }
+        let value = if n <= 0 { None } else { Some(shape) };
+        self.eqtb.assign_par_shape(value, global);
+    }
+
     /// §1208-1280 handler for `TOKS_REGISTER | ASSIGN_TOKS`.
     fn assign_assign_toks(&mut self, _a: i32, global: bool) {
         let q_cs = self.cur_cs;
@@ -423,6 +773,47 @@ impl Vm {
     }
 }
 
+/// §1240: the sum of two glue specs.  A component that becomes zero loses
+/// its order of infinity; a larger order replaces a smaller one.
+fn add_glue(a: GlueSpec, b: GlueSpec) -> GlueSpec {
+    let mut out = GlueSpec {
+        width: a.width.wrapping_add(b.width),
+        stretch: a.stretch,
+        stretch_order: a.stretch_order,
+        shrink: a.shrink,
+        shrink_order: a.shrink_order,
+    };
+    if out.stretch == 0 {
+        out.stretch_order = 0;
+    }
+    if out.stretch_order == b.stretch_order {
+        out.stretch = out.stretch.wrapping_add(b.stretch);
+    } else if out.stretch_order < b.stretch_order && b.stretch != 0 {
+        out.stretch = b.stretch;
+        out.stretch_order = b.stretch_order;
+    }
+    if out.shrink == 0 {
+        out.shrink_order = 0;
+    }
+    if out.shrink_order == b.shrink_order {
+        out.shrink = out.shrink.wrapping_add(b.shrink);
+    } else if out.shrink_order < b.shrink_order && b.shrink != 0 {
+        out.shrink = b.shrink;
+        out.shrink_order = b.shrink_order;
+    }
+    out
+}
+
+/// §1241 `trap_zero_glue`: an all-zero specification reverts to `zero_glue`
+/// so its order fields are normal.
+fn trap_zero_glue(spec: GlueSpec) -> GlueSpec {
+    if spec.width == 0 && spec.stretch == 0 && spec.shrink == 0 {
+        GlueSpec::default()
+    } else {
+        spec
+    }
+}
+
 /// Register the assignment primitives this module implements (§1208-1280).
 pub fn register(r: &mut Registry) {
     // §1208-1280: one handler per assignment command code.
@@ -434,10 +825,18 @@ pub fn register(r: &mut Registry) {
     r.assign_handler(ASSIGN_DIMEN, Vm::assign_assign_dimen);
     r.assign_handler(ASSIGN_GLUE, Vm::assign_assign_glue);
     r.assign_handler(ASSIGN_MU_GLUE, Vm::assign_assign_glue);
-    r.assign_handler(REGISTER, Vm::assign_register);
+    r.assign_handler(REGISTER, Vm::assign_register_command);
+    r.assign_handler(ADVANCE, Vm::assign_register_command);
+    r.assign_handler(MULTIPLY, Vm::assign_register_command);
+    r.assign_handler(DIVIDE, Vm::assign_register_command);
     r.assign_handler(TOKS_REGISTER, Vm::assign_assign_toks);
     r.assign_handler(ASSIGN_TOKS, Vm::assign_assign_toks);
     r.assign_handler(SET_INTERACTION, Vm::assign_set_interaction);
+    r.assign_handler(SET_AUX, Vm::assign_set_aux);
+    r.assign_handler(SET_PREV_GRAF, Vm::assign_set_prev_graf);
+    r.assign_handler(SET_PAGE_INT, Vm::assign_set_page_int);
+    r.assign_handler(SET_BOX_DIMEN, Vm::assign_set_box_dimen);
+    r.assign_handler(SET_SHAPE, Vm::assign_set_shape);
     r.assign_handler(SET_FONT, Vm::assign_set_font);
     r.assign_handler(DEF_FONT, Vm::assign_def_font);
     r.assign_handler(DEF_FAMILY, Vm::assign_def_family);
@@ -479,126 +878,84 @@ pub fn register(r: &mut Registry) {
     r.primitive("dimen", REGISTER, RegKind::Dimen as i32);
     r.primitive("skip", REGISTER, RegKind::Glue as i32);
     r.primitive("muskip", REGISTER, RegKind::MuGlue as i32);
+    r.primitive("advance", ADVANCE, 0);
+    r.primitive("multiply", MULTIPLY, 0);
+    r.primitive("divide", DIVIDE, 0);
     r.primitive("toks", TOKS_REGISTER, 0);
     r.primitive("skipdef", SHORTHAND_DEF, 4);
     r.primitive("muskipdef", SHORTHAND_DEF, 5);
-    r.primitive("currentgrouplevel", LAST_ITEM, 1);
-    r.primitive("currentgrouptype", LAST_ITEM, 2);
+    r.primitive("batchmode", SET_INTERACTION, BATCH_MODE as i32);
+    r.primitive("nonstopmode", SET_INTERACTION, NONSTOP_MODE as i32);
+    r.primitive("scrollmode", SET_INTERACTION, SCROLL_MODE as i32);
+    r.primitive("errorstopmode", SET_INTERACTION, ERROR_STOP_MODE as i32);
+    r.primitive(
+        "currentgrouplevel",
+        LAST_ITEM,
+        crate::scan::CURRENT_GROUP_LEVEL_CODE,
+    );
+    r.primitive(
+        "currentgrouptype",
+        LAST_ITEM,
+        crate::scan::CURRENT_GROUP_TYPE_CODE,
+    );
+    r.primitive("lastpenalty", LAST_ITEM, crate::scan::LAST_PENALTY_CODE);
+    r.primitive("lastkern", LAST_ITEM, crate::scan::LAST_KERN_CODE);
+    r.primitive("lastskip", LAST_ITEM, crate::scan::LAST_SKIP_CODE);
+    r.primitive("lastnodetype", LAST_ITEM, crate::scan::LAST_NODE_TYPE_CODE);
+    r.primitive("inputlineno", LAST_ITEM, crate::scan::INPUT_LINE_NO_CODE);
+    r.primitive("badness", LAST_ITEM, crate::scan::BADNESS_CODE);
+    r.primitive("eTeXversion", LAST_ITEM, crate::scan::ETEX_VERSION_CODE);
+    r.primitive("fontcharwd", LAST_ITEM, crate::scan::FONT_CHAR_WD_CODE);
+    r.primitive("fontcharht", LAST_ITEM, crate::scan::FONT_CHAR_HT_CODE);
+    r.primitive("fontchardp", LAST_ITEM, crate::scan::FONT_CHAR_DP_CODE);
+    r.primitive("fontcharic", LAST_ITEM, crate::scan::FONT_CHAR_IC_CODE);
+    r.primitive(
+        "parshapelength",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_LENGTH_CODE,
+    );
+    r.primitive(
+        "parshapeindent",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_INDENT_CODE,
+    );
+    r.primitive(
+        "parshapedimen",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_DIMEN_CODE,
+    );
+    r.primitive("spacefactor", SET_AUX, 0);
+    r.primitive("prevdepth", SET_AUX, 1);
+    r.primitive("prevgraf", SET_PREV_GRAF, 0);
+    r.primitive("deadcycles", SET_PAGE_INT, 0);
+    r.primitive("insertpenalties", SET_PAGE_INT, 1);
+    r.primitive("interactionmode", SET_PAGE_INT, 2);
+    r.primitive("wd", SET_BOX_DIMEN, 0);
+    r.primitive("ht", SET_BOX_DIMEN, 1);
+    r.primitive("dp", SET_BOX_DIMEN, 2);
+    r.primitive("parshape", SET_SHAPE, 0);
     r.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
     r.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
 
-    let int_names = [
-        "pretolerance",
-        "tolerance",
-        "linepenalty",
-        "hyphenpenalty",
-        "exhyphenpenalty",
-        "clubpenalty",
-        "widowpenalty",
-        "displaywidowpenalty",
-        "brokenpenalty",
-        "binoppenalty",
-        "relpenalty",
-        "predisplaypenalty",
-        "postdisplaypenalty",
-        "interlinepenalty",
-        "doublehyphendemerits",
-        "finalhyphendemerits",
-        "adjdemerits",
-        "mag",
-        "delimiterfactor",
-        "looseness",
-        "time",
-        "day",
-        "month",
-        "year",
-        "showboxbreadth",
-        "showboxdepth",
-        "hbadness",
-        "vbadness",
-        "pausing",
-        "tracingonline",
-        "tracingmacros",
-        "tracingstats",
-        "tracingparagraphs",
-        "tracingpages",
-        "tracingoutput",
-        "tracinglostchars",
-        "tracingcommands",
-        "tracingrestores",
-        "uchyph",
-        "outputpenalty",
-        "maxdeadcycles",
-        "hangafter",
-        "floatingpenalty",
-        "globaldefs",
-        "fam",
-        "escapechar",
-        "defaulthyphenchar",
-        "defaultskewchar",
-        "endlinechar",
-        "newlinechar",
-        "language",
-        "lefthyphenmin",
-        "righthyphenmin",
-        "holdinginserts",
-        "errorcontextlines",
-        "tracinggroups",
-        "tracingifs",
-        "tracingnesting",
-        "tracingassigns",
-    ];
-    for (i, name) in int_names.iter().enumerate() {
+    for (i, name) in INT_PARAM_NAMES.iter().enumerate() {
         r.primitive(name, ASSIGN_INT, i as i32);
     }
-    let dimen_names = [
-        "parindent",
-        "mathsurround",
-        "lineskiplimit",
-        "hsize",
-        "vsize",
-        "maxdepth",
-        "splitmaxdepth",
-        "boxmaxdepth",
-        "hfuzz",
-        "vfuzz",
-        "delimitershortfall",
-        "nulldelimiterspace",
-        "scriptspace",
-        "predisplaysize",
-        "displaywidth",
-        "displayindent",
-        "overfullrule",
-        "hangindent",
-        "hoffset",
-        "voffset",
-        "emergencystretch",
-    ];
-    for (i, name) in dimen_names.iter().enumerate() {
+    // pdfTeX keeps its old spelling as a second primitive on the same
+    // integer (§pdftex: \pdfoptionpdfminorversion).
+    r.primitive(
+        "pdfoptionpdfminorversion",
+        ASSIGN_INT,
+        PDF_MINOR_VERSION_CODE as i32,
+    );
+    for (i, name) in DIMEN_PARAM_NAMES.iter().enumerate() {
         r.primitive(name, ASSIGN_DIMEN, i as i32);
     }
-    let glue_names = [
-        "lineskip",
-        "baselineskip",
-        "parskip",
-        "abovedisplayskip",
-        "belowdisplayskip",
-        "abovedisplayshortskip",
-        "belowdisplayshortskip",
-        "leftskip",
-        "rightskip",
-        "topskip",
-        "splittopskip",
-        "tabskip",
-        "spaceskip",
-        "xspaceskip",
-        "parfillskip",
-    ];
-    for (i, name) in glue_names.iter().enumerate() {
+    // The first fifteen glue parameters are ordinary glue, the last three
+    // are muglue (§232).
+    for (i, name) in GLUE_PARAM_NAMES.iter().take(15).enumerate() {
         r.primitive(name, ASSIGN_GLUE, i as i32);
     }
-    let mu_glue_names = ["thinmuskip", "medmuskip", "thickmuskip"];
-    for (i, name) in mu_glue_names.iter().enumerate() {
+    for (i, name) in GLUE_PARAM_NAMES.iter().skip(15).enumerate() {
         r.primitive(name, ASSIGN_MU_GLUE, (15 + i) as i32);
     }
     r.primitive("output", ASSIGN_TOKS, OUTPUT_ROUTINE_LOC as i32);
@@ -610,4 +967,13 @@ pub fn register(r: &mut Registry) {
     r.primitive("everyjob", ASSIGN_TOKS, EVERY_JOB_LOC as i32);
     r.primitive("everycr", ASSIGN_TOKS, EVERY_CR_LOC as i32);
     r.primitive("errhelp", ASSIGN_TOKS, ERR_HELP_LOC as i32);
+    r.primitive("pdfpagesattr", ASSIGN_TOKS, PDF_PAGES_ATTR_LOC as i32);
+    r.primitive("pdfpageattr", ASSIGN_TOKS, PDF_PAGE_ATTR_LOC as i32);
+    r.primitive(
+        "pdfpageresources",
+        ASSIGN_TOKS,
+        PDF_PAGE_RESOURCES_LOC as i32,
+    );
+    r.primitive("pdfpkmode", ASSIGN_TOKS, PDF_PK_MODE_LOC as i32);
+    r.primitive("everyeof", ASSIGN_TOKS, EVERY_EOF_LOC as i32);
 }

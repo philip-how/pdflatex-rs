@@ -883,7 +883,6 @@ impl Vm {
         line.into_bytes()
     }
 
-
     // double quote toggles TeX's quoted state and is not part of the name;
     // spaces end the name only outside quotes.  The area ends at the last
     // directory separator and the extension starts at the last dot.
@@ -925,7 +924,11 @@ impl Vm {
         self.name_in_progress = false;
         let s = String::from_utf8_lossy(&bytes).into_owned();
         let (area, name, ext) = if ext_delimiter == 0 {
-            (s[..area_delimiter].to_string(), s[area_delimiter..].to_string(), String::new())
+            (
+                s[..area_delimiter].to_string(),
+                s[area_delimiter..].to_string(),
+                String::new(),
+            )
         } else {
             (
                 s[..area_delimiter].to_string(),

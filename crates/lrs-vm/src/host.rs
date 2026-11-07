@@ -114,13 +114,7 @@ impl Host {
             return false;
         };
         let lines = split_lines(&data, false);
-        self.open_in.insert(
-            stream,
-            ReadStream {
-                lines,
-                next: 0,
-            },
-        );
+        self.open_in.insert(stream, ReadStream { lines, next: 0 });
         true
     }
 

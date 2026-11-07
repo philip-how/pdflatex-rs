@@ -1,0 +1,31 @@
+\input prelude
+% §1224-1226: \toks registers, \toksdef and the token-list parameters.
+\toks0={ab cd}
+\toks1=\toks0
+\showthe\toks1
+\toks2=\toks1
+\toks2={\x\y}
+\showthe\toks2
+\toksdef\mytoks=3
+\mytoks={q}
+\show\mytoks
+\showthe\mytoks
+\everypar=\toks0
+\showthe\everypar
+\show\everypar
+\everypar={\p}
+\showthe\everypar
+\toksdef\ta=30000
+\ta={sparse toks}
+\showthe\ta
+\show\ta
+\countdef\c=300 \c=7 \show\c \showthe\c
+\dimendef\d=32767 \d=1pt \show\d
+\skipdef\s=255 \s=1pt plus 2fil \show\s
+\muskipdef\m=254 \m=3mu \show\m
+\chardef\ch=65 \show\ch \showthe\ch
+\mathchardef\mc="1234 \show\mc \showthe\mc
+\message{MEAN=\meaning\c}
+\message{TMEAN=\meaning\mytoks}
+\message{SM=\meaning\s MM=\meaning\m}
+\end

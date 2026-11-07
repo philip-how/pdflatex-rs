@@ -400,11 +400,7 @@ fn format_reload_equivalence() {
     let root = std::env::temp_dir().join(format!("lrs-vm-format-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("create format dir");
-    fs::copy(
-        trace_dir.join("prelude.tex"),
-        root.join("prelude.tex"),
-    )
-    .expect("copy prelude");
+    fs::copy(trace_dir.join("prelude.tex"), root.join("prelude.tex")).expect("copy prelude");
     fs::write(
         root.join("prelude-fmt.tex"),
         "\\input prelude\n\
@@ -467,13 +463,9 @@ fn format_reload_equivalence() {
             } else {
                 cmd.arg("-fmt=prelude-fmt");
             }
-            cmd.args([
-                "-etex",
-                "-interaction=nonstopmode",
-                &format!("{stem}.tex"),
-            ])
-            .output()
-            .expect("run lrs-vm")
+            cmd.args(["-etex", "-interaction=nonstopmode", &format!("{stem}.tex")])
+                .output()
+                .expect("run lrs-vm")
         };
         let _ = run(&plain_dir, true);
         let load_started = Instant::now();

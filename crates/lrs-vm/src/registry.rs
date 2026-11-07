@@ -112,11 +112,12 @@ mod tests {
             REGISTER,
             TOKS_REGISTER,
             SET_BOX,
+            ADVANCE,
+            MULTIPLY,
+            DIVIDE,
         ] {
             assert!(vm.handlers.assign(cmd).is_some(), "assign {cmd}");
         }
-        // \advance belongs to a later track and is not registered.
-        assert!(vm.handlers.assign(ADVANCE).is_none());
         for cmd in [
             EXPAND_AFTER,
             NO_EXPAND,

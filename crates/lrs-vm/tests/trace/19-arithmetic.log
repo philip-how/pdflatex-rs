@@ -1,0 +1,68 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**19-arithmetic.tex
+(./19-arithmetic.tex (./prelude.tex)
+> 15.
+l.5 \showthe\count0
+                   
+
+! Missing number, treated as zero.
+<to be read again> 
+                   \relax 
+l.6 \advance\count0 \relax
+                          
+A number should have been here; I inserted `0'.
+(If you can't figure out why I needed to see a number,
+look up `weird error' in the index to The TeXbook.)
+
+> 15.
+l.7 \showthe\count0
+                   
+
+> 3.0pt plus 1.0fill minus 3.0pt.
+l.10 \showthe\skip0
+                   
+
+> 4.0pt plus 1.0fill minus 3.0pt.
+l.12 \showthe\skip0
+                   
+
+> 8.0pt plus 2.0fill minus 6.0pt.
+l.13 \multiply\skip0 by 2 \showthe\skip0
+                                        
+
+> 2.0pt plus 0.5fill minus 1.5pt.
+l.14 \divide\skip0 by 4 \showthe\skip0
+                                      
+
+> -2.0mu plus -4.0mu minus -6.0mu.
+l.16 \multiply\muskip0 by -2 \showthe\muskip0
+                                             
+
+> 1.0pt.
+l.17 \advance\parskip by 1pt \showthe\parskip
+                                             
+
+> 0.0pt.
+l.18 \multiply\hsize by 2 \showthe\hsize
+                                        
+
+> 2.0pt.
+l.19 ...=1 \dd=3pt \advance\dd by -1pt \showthe\dd
+                                                  
+
+> 21.
+l.20 ...f\cc=2 \cc=7 \multiply\cc by 3 \showthe\cc
+                                                  
+
+> 2.0pt plus 1.0fill.
+l.21 ... \advance\ss by 1pt plus 1fill \showthe\ss
+                                                  
+
+> 15.
+l.22 \advance\count0 by \count1 \showthe\count0
+                                               
+
+ )
+No pages of output.

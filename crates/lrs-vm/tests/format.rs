@@ -10,10 +10,7 @@ fn bin() -> &'static str {
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "lrs-vm-format-{tag}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("lrs-vm-format-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("temp dir");
     dir
@@ -47,12 +44,7 @@ fn build_small_format(dir: &Path) -> String {
     .expect("build source");
     let out = run(
         dir,
-        &[
-            "-ini",
-            "-etex",
-            "-interaction=nonstopmode",
-            "fmtbuild.tex",
-        ],
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
     );
     assert!(out.status.success(), "format build failed");
     fs::read_to_string(dir.join("fmtbuild.log")).expect("build log")
@@ -119,17 +111,17 @@ fn ampersand_first_line_selects_the_format() {
     fs::write(dir.join("use.tex"), "\\message{\\hello}\\end\n").expect("use source");
     let out = run(
         &dir,
-        &[
-            "-etex",
-            "-interaction=nonstopmode",
-            "&fmtbuild",
-            "use.tex",
-        ],
+        &["-etex", "-interaction=nonstopmode", "&fmtbuild", "use.tex"],
     );
     assert!(out.status.success(), "&name run failed");
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(log.contains("Hello"));
-    assert!(log.lines().next().unwrap_or("").contains("preloaded format=fmtbuild"));
+    assert!(
+        log.lines()
+            .next()
+            .unwrap_or("")
+            .contains("preloaded format=fmtbuild")
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

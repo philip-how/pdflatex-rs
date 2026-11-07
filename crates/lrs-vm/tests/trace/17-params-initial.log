@@ -1,0 +1,249 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-params-initial.tex
+(./17-params-initial.tex (./prelude.tex)
+> 10000.
+l.3 \showthe\tolerance
+                       \showthe\pretolerance \showthe\mag
+
+> 0.
+l.3 \showthe\tolerance \showthe\pretolerance
+                                             \showthe\mag
+
+> 1000.
+l.3 ...olerance \showthe\pretolerance \showthe\mag
+                                                  
+
+> 25.
+l.4 \showthe\maxdeadcycles
+                           \showthe\hangafter \showthe\escapechar
+
+> 1.
+l.4 \showthe\maxdeadcycles \showthe\hangafter
+                                              \showthe\escapechar
+
+> 92.
+l.4 ...cles \showthe\hangafter \showthe\escapechar
+                                                  
+
+> 13.
+l.5 \showthe\endlinechar
+                         \showthe\newlinechar \showthe\parindent
+
+> 0.
+l.5 \showthe\endlinechar \showthe\newlinechar
+                                              \showthe\parindent
+
+> 0.0pt.
+l.5 ...har \showthe\newlinechar \showthe\parindent
+                                                  
+
+> 0.0pt.
+l.6 \showthe\baselineskip
+                          \showthe\thinmuskip
+
+> 0.0mu.
+l.6 \showthe\baselineskip \showthe\thinmuskip
+                                             
+
+> 0.
+l.7 \showthe\pdfoutput
+                       \showthe\pdfcompresslevel \showthe\pdfobjcompresslevel
+
+> 9.
+l.7 \showthe\pdfoutput \showthe\pdfcompresslevel
+                                                 \showthe\pdfobjcompresslevel
+
+> 0.
+l.7 ...fcompresslevel \showthe\pdfobjcompresslevel
+                                                  
+
+> 3.
+l.8 \showthe\pdfdecimaldigits
+                              \showthe\pdfimageresolution \showthe\pdfpkreso...
+
+> 72.
+l.8 ...dfdecimaldigits \showthe\pdfimageresolution
+                                                   \showthe\pdfpkresolution
+
+> 0.
+l.8 ...pdfimageresolution \showthe\pdfpkresolution
+                                                  
+
+> 1.
+l.9 \showthe\pdfmajorversion
+                             \showthe\pdfminorversion \showthe\pdfgamma
+
+> 4.
+l.9 ...he\pdfmajorversion \showthe\pdfminorversion
+                                                   \showthe\pdfgamma
+
+> 1000.
+l.9 ... \showthe\pdfminorversion \showthe\pdfgamma
+                                                  
+
+> 2200.
+l.10 \showthe\pdfimagegamma
+                            \showthe\pdfimagehicolor
+
+> 1.
+l.10 ...the\pdfimagegamma \showthe\pdfimagehicolor
+                                                  
+
+> 72.27pt.
+l.11 \showthe\pdfhorigin
+                         \showthe\pdfvorigin \showthe\pdfpxdimen
+
+> 72.27pt.
+l.11 \showthe\pdfhorigin \showthe\pdfvorigin
+                                             \showthe\pdfpxdimen
+
+> 1.00375pt.
+l.11 ...in \showthe\pdfvorigin \showthe\pdfpxdimen
+                                                  
+
+> -1000.0pt.
+l.12 \showthe\pdffirstlineheight
+                                 \showthe\pdfignoreddimen
+
+> -1000.0pt.
+l.12 ...dffirstlineheight \showthe\pdfignoreddimen
+                                                  
+
+> 0.
+l.13 \showthe\tracingassigns
+                             \showthe\tracingscantokens \showthe\TeXXeTstate
+
+> 0.
+l.13 ...\tracingassigns \showthe\tracingscantokens
+                                                   \showthe\TeXXeTstate
+
+> 0.
+l.13 ...the\tracingscantokens \showthe\TeXXeTstate
+                                                  
+
+> 0.
+l.14 \showthe\predisplaydirection
+                                  \showthe\lastlinefit \showthe\savingvdiscards
+
+> 0.
+l.14 ...e\predisplaydirection \showthe\lastlinefit
+                                                   \showthe\savingvdiscards
+
+> 0.
+l.14 ...owthe\lastlinefit \showthe\savingvdiscards
+                                                  
+
+> 0.
+l.15 \showthe\savinghyphcodes
+                              \showthe\ignoreprimitiveerror
+
+> 0.
+l.15 ...inghyphcodes \showthe\ignoreprimitiveerror
+                                                  
+
+> 0.
+l.16 \showthe\pdfptexuseunderscore
+                                   \showthe\pdfsuppresswarningdupdest
+
+> 0.
+l.16 ...erscore \showthe\pdfsuppresswarningdupdest
+                                                  
+
+> 0.
+l.17 \showthe\pdfomitcharset
+                             \showthe\pdfomitinfodict \showthe\pdfomitprocset
+
+> 0.
+l.17 ...he\pdfomitcharset \showthe\pdfomitinfodict
+                                                   \showthe\pdfomitprocset
+
+> 0.
+l.17 ...he\pdfomitinfodict \showthe\pdfomitprocset
+                                                  
+
+> \pdfoptionpdfminorversion=\pdfminorversion.
+l.18 \show\pdfoptionpdfminorversion
+                                   
+
+> \everyeof=\everyeof.
+l.19 \show\everyeof
+                   
+
+> 4.
+l.20 \showthe\pdfoptionpdfminorversion
+                                      
+
+> 7.
+l.21 ...pdfminorversion=7 \showthe\pdfminorversion
+                                                  
+
+> 0.0pt.
+l.22 \showthe\pdfpagewidth
+                           \showthe\pdfpageheight
+
+> 0.0pt.
+l.22 \showthe\pdfpagewidth \showthe\pdfpageheight
+                                                 
+
+> 10.0pt.
+l.23 \pdfpagewidth=10pt \showthe\pdfpagewidth
+                                             
+
+> \x .
+l.24 \everyeof={\x} \showthe\everyeof
+                                     
+
+> 1234.
+l.25 \tolerance=1234 \showthe\tolerance
+                                        \show\mag
+
+> \mag=\mag.
+l.25 \tolerance=1234 \showthe\tolerance \show\mag
+                                                 
+
+> 1.00374pt.
+l.26 \dimen0=1truebp \showthe\dimen0
+                                    
+
+! Incompatible magnification (2000);
+ the previous value will be retained (1000).
+l.28 \dimen1=1true
+                  bp \showthe\dimen1
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.28 \dimen1=1truebp \showthe\dimen1
+                                    
+
+MAG=500
+! Incompatible magnification (500);
+ the previous value will be retained (1000).
+l.31 \dimen2=1true
+                  bp \showthe\dimen2
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.31 \dimen2=1truebp \showthe\dimen2
+                                    
+
+! Incompatible magnification (0);
+ the previous value will be retained (1000).
+l.33 \dimen3=1true
+                  bp \showthe\dimen3 \showthe\mag
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.33 \dimen3=1truebp \showthe\dimen3 
+                                     \showthe\mag
+
+> 1000.
+l.33 \dimen3=1truebp \showthe\dimen3 \showthe\mag
+                                                 
+
+ )
+No pages of output.

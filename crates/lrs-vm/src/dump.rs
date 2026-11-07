@@ -13,9 +13,7 @@ use crate::eqtb::*;
 use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
-use crate::{
-    FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY,
-};
+use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
 const VERSION: u32 = 1;
@@ -106,10 +104,7 @@ impl Vm {
             .read_binary(&path)
             .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         if data.len() < 12 || &data[..8] != MAGIC {
-            return Err(format!(
-                "{} is not an lrs-vm format",
-                path.display()
-            ));
+            return Err(format!("{} is not an lrs-vm format", path.display()));
         }
         let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
         if version != VERSION {
