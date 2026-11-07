@@ -171,7 +171,7 @@ impl Vm {
             CodeKind::Cat => MAX_CHAR_CODE as i32,
             CodeKind::Math => 0x8000,
             CodeKind::Sf => 0x7FFF,
-            CodeKind::Del => 0x7FFF_FFFF,
+            CodeKind::Del => 0xFF_FFFF,
             _ => 255,
         };
         self.scan_char_num();

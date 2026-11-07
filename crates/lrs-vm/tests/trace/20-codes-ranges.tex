@@ -1,0 +1,18 @@
+\input prelude
+% §1232: code tables and their legal ranges.
+\catcode`\@=11 \showthe\catcode`\@
+\catcode`\@=12 \showthe\catcode`\@
+\catcode`\@=16 \showthe\catcode`\@
+\lccode`\A=97 \showthe\lccode`\A
+\uccode`\a=65 \showthe\uccode`\a
+\lccode`\A=256 \showthe\lccode`\A
+\uccode`\a=300 \showthe\uccode`\a
+\sfcode`\A=500 \showthe\sfcode`\A
+\sfcode`\A=32768 \showthe\sfcode`\A
+\mathcode`\A="1234 \showthe\mathcode`\A
+\mathcode`\A=32769 \showthe\mathcode`\A
+\delcode`\(="12345678 \showthe\delcode`\(
+\delcode`\(=-1 \showthe\delcode`\(
+\message{MEAN=\meaning\catcode}
+\uppercase{\lccode`\a=97 }\showthe\lccode`\a
+\end
