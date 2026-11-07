@@ -170,11 +170,6 @@ impl Host {
     }
 
     /// Format snapshots are host files too, so `dump.rs` goes through here.
-    pub fn create_binary(&self, name: &str) -> std::io::Result<Vec<u8>> {
-        let _ = std::fs::File::create(name)?;
-        Ok(Vec::new())
-    }
-
     pub fn write_binary(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
         std::fs::write(name, bytes)
     }

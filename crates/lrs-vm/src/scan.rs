@@ -13,7 +13,7 @@ pub const INFINITY: i32 = 0x7FFF_FFFF;
 /// The six kinds of value `scan_something_internal` can produce
 /// (`tex.web` §413).  The order is TeX's `int_val..tok_val` order, so
 /// coercion is a monotone lowering.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
 pub enum ValueLevel {
     Int = 0,
     Dimen = 1,
@@ -25,7 +25,7 @@ pub enum ValueLevel {
 
 /// A scanned internal value.  Glue specifications are owned by value
 /// (`tex.web` §150); token lists are shared handles.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ScannedValue {
     Int(i32),
     Dimen(i32),

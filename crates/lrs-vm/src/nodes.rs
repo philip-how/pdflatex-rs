@@ -37,7 +37,7 @@ pub const STRETCHING: u8 = 1;
 pub const SHRINKING: u8 = 2;
 
 /// A box's common fields (`tex.web` §133-134, §140).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BoxNode {
     pub width: i32,
     pub height: i32,
@@ -67,7 +67,7 @@ impl BoxNode {
 }
 
 /// An unset box (`tex.web` §141): alignment entries before shifting.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnsetNode {
     pub width: i32,
     pub height: i32,
@@ -83,7 +83,7 @@ pub struct UnsetNode {
 /// A whatsit (`tex.web` §135).  The pdfTeX variants leave room for the
 /// backend's literals, destinations and friends without changing the node
 /// layout assumptions of the core.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Whatsit {
     Open {
         stream: i32,
@@ -106,7 +106,7 @@ pub enum Whatsit {
     Pdf(PdfWhatsit),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum PdfWhatsit {
     Literal { immediate: bool, tokens: TokenList },
     Destination { name: String },
@@ -115,7 +115,7 @@ pub enum PdfWhatsit {
 
 /// Every node type of `tex.web` §133-160 that the core needs (noads and
 /// style nodes belong to the math track).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Node {
     Char {
         font: FontId,
@@ -177,6 +177,7 @@ impl Node {
 }
 
 #[derive(Clone, Debug)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct NodeSlot {
     pub link: Option<NodeId>,
     pub node: Node,
@@ -184,6 +185,7 @@ pub struct NodeSlot {
 
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
 /// node; links use `Option<NodeId>` instead.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct NodeArena {
     slots: Vec<Option<NodeSlot>>,
     free: Vec<NodeId>,
@@ -349,7 +351,7 @@ impl NodeArena {
 
 /// §211-219: one semantic-nest level.  `head`/`tail` replace TeX's sentinel
 /// node with an optional list; both are `None` for an empty list.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SemanticNest {
     pub mode: i32,
     pub head: Option<NodeId>,
@@ -1298,7 +1300,7 @@ pub fn register(r: &mut crate::registry::Registry) {
 }
 
 /// The context of a box construction (`tex.web` §640).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BoxContext {
     /// `\setbox<n>=...` (the global flag is decided by the prefix).
     Register { index: u16, global: bool },

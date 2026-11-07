@@ -246,7 +246,10 @@ impl Vm {
 
     // §1335: final_cleanup.
     pub fn final_cleanup(&mut self) {
-        self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        let c = self.cur_chr;
+        if c != 1 {
+            self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        }
         if self.job_name.is_empty() {
             self.open_log_file();
         }
@@ -271,6 +274,17 @@ impl Vm {
                 self.show_save_groups();
             }
         }
+        while let Some(frame) = self.if_stack.pop() {
+            self.print_nl("(");
+            self.print_esc("end occurred ");
+            self.print_str("when ");
+            self.print_cmd_chr(IF_TEST, frame.code);
+            if frame.line != 0 {
+                self.print_str(" on line ");
+                self.print_int(frame.line);
+            }
+            self.print_str(" was incomplete)");
+        }
         if self.history != SPOTLESS
             && (self.history == crate::cmd::WARNING_ISSUED || self.interaction < ERROR_STOP_MODE)
             && self.selector == TERM_AND_LOG
@@ -280,6 +294,13 @@ impl Vm {
             self.selector = TERM_AND_LOG;
         }
         self.help_ptr = 0;
+        if c == 1 {
+            if self.ini {
+                self.store_fmt_file();
+            } else {
+                self.print_nl("(\\dump is performed only by INITEX)");
+            }
+        }
     }
 
     // §1280: initialize all primitives.  Each owner module registers what it

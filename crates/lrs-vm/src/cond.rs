@@ -15,7 +15,7 @@ pub const ELSE_CODE: u8 = 3;
 pub const OR_CODE: u8 = 4;
 
 /// One level of the conditional stack (`if_node_size` in §510).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CondFrame {
     /// Upper bound on the `\fi`/`\else`/`\or` code that belongs here.
     pub limit: u8,
