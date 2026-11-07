@@ -10,6 +10,9 @@ use std::path::Path;
 
 mod config;
 mod db;
+mod format;
+
+pub use format::Format;
 
 #[derive(Debug)]
 pub enum Error {
