@@ -279,7 +279,7 @@ impl Vm {
     // §1280: initialize all primitives.  Each owner module registers what it
     // implements; nothing here is a stub.
     pub fn init_primitives(&mut self) {
-        let mut r = Registry::new(&mut self.eqtb);
+        let mut r = Registry::new(&mut self.state.eqtb, &mut self.handlers);
         crate::input::register(&mut r);
         crate::expand::register(&mut r);
         crate::cond::register(&mut r);

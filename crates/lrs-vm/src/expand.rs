@@ -32,58 +32,12 @@ impl Vm {
             return;
         }
         if self.cur_cmd < CALL {
-            match self.cur_cmd {
-                TOP_BOT_MARK => {
-                    self.unimplemented("\\topmark");
-                }
-                EXPAND_AFTER => {
-                    self.get_token();
-                    let t = self.cur_tok;
-                    self.get_token();
-                    if self.cur_cmd > MAX_COMMAND {
-                        self.expand();
-                    } else {
-                        self.back_input();
-                    }
-                    self.cur_tok = t;
-                    self.back_input();
-                }
-                NO_EXPAND => {
-                    let save = self.scanner_status;
-                    self.scanner_status = NORMAL;
-                    self.get_token();
-                    self.scanner_status = save;
-                    let t = self.cur_tok;
-                    self.back_input();
-                    if t.is_cs() {
-                        let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
-                        let list = TokenList::new(vec![marker, t]);
-                        let idx = self.input_stack.len() - 1;
-                        let level = &mut self.input_stack[idx];
-                        level.list = list;
-                        level.start = 0;
-                        level.loc = 0;
-                    }
-                }
-                CS_NAME => self.do_cs_name(),
-                CONVERT => self.conv_toks(),
-                THE => self.ins_the_toks(),
-                IF_TEST => {
-                    self.unimplemented("\\if...");
-                }
-                FI_OR_ELSE => {
-                    self.unimplemented("\\fi/\\else");
-                }
-                INPUT => {
-                    if self.cur_chr > 0 {
-                        self.force_eof = true;
-                    } else if self.name_in_progress {
-                        self.insert_relax();
-                    } else {
-                        self.start_input();
-                    }
-                }
-                _ => {
+            // §366: the expandable commands are table-driven, so the
+            // conditional and input modules can register theirs without
+            // editing this dispatcher.
+            match self.handlers.expand(self.cur_cmd) {
+                Some(handler) => handler(self),
+                None => {
                     self.print_err("Undefined control sequence");
                     self.help(&[
                         "The control sequence at the end of the top line",
@@ -98,7 +52,7 @@ impl Vm {
         }
     }
 
-    fn insert_relax(&mut self) {
+    pub(crate) fn insert_relax(&mut self) {
         let tok = Token::cs(self.cur_cs);
         self.cur_tok = tok;
         self.back_input();
@@ -432,6 +386,51 @@ impl Vm {
     }
 }
 
+// §366-368: expandable non-macro handlers.
+
+fn expand_after(vm: &mut Vm) {
+    vm.get_token();
+    let t = vm.cur_tok;
+    vm.get_token();
+    if vm.cur_cmd > MAX_COMMAND {
+        vm.expand();
+    } else {
+        vm.back_input();
+    }
+    vm.cur_tok = t;
+    vm.back_input();
+}
+
+fn expand_no_expand(vm: &mut Vm) {
+    let save = vm.scanner_status;
+    vm.scanner_status = NORMAL;
+    vm.get_token();
+    vm.scanner_status = save;
+    let t = vm.cur_tok;
+    vm.back_input();
+    if t.is_cs() {
+        let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
+        let list = TokenList::new(vec![marker, t]);
+        let idx = vm.input_stack.len() - 1;
+        let level = &mut vm.input_stack[idx];
+        level.list = list;
+        level.start = 0;
+        level.loc = 0;
+    }
+}
+
+fn expand_cs_name(vm: &mut Vm) {
+    vm.do_cs_name();
+}
+
+fn expand_convert(vm: &mut Vm) {
+    vm.conv_toks();
+}
+
+fn expand_the(vm: &mut Vm) {
+    vm.ins_the_toks();
+}
+
 /// Register the expansion primitives this module implements.
 pub fn register(r: &mut Registry) {
     r.frozen(FROZEN_RELAX, "relax", RELAX, 256);
@@ -449,4 +448,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("string", CONVERT, 2);
     r.primitive("meaning", CONVERT, 3);
     r.primitive("jobname", CONVERT, 5);
+    r.expand_handler(EXPAND_AFTER, expand_after);
+    r.expand_handler(NO_EXPAND, expand_no_expand);
+    r.expand_handler(CS_NAME, expand_cs_name);
+    r.expand_handler(CONVERT, expand_convert);
+    r.expand_handler(THE, expand_the);
 }

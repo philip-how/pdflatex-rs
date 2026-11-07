@@ -192,6 +192,8 @@ pub struct State {
 /// never go into a format snapshot.
 pub struct Vm {
     pub state: State,
+    /// Command handlers, rebuilt from the owner modules after a format load.
+    pub handlers: crate::registry::Handlers,
     pub host: Host,
 }
 
@@ -293,7 +295,11 @@ impl Vm {
             output_active: false,
         };
         let host = Host::new();
-        let mut vm = Vm { state, host };
+        let mut vm = Vm {
+            state,
+            handlers: crate::registry::Handlers::new(),
+            host,
+        };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
         }
