@@ -6,9 +6,9 @@
 //! truth.  Modules also register the command handlers for their area, so a
 //! new assignment or expansion never edits another module's dispatcher.
 
+use crate::Vm;
 use crate::eqtb::{Eqtb, Level, Meaning, Payload};
 use crate::ids::CsId;
-use crate::Vm;
 
 /// One assignment handler: prefix bits `a` and the resolved global flag.
 pub type AssignHandler = fn(&mut Vm, i32, bool);

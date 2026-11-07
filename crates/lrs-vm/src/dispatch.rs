@@ -128,20 +128,24 @@ impl Vm {
                 if self.mode == -HMODE || self.mode == MMODE {
                     let font = self.eqtb.cur_font();
                     let character = self.cur_chr as u8;
-                    let n = self.nodes.alloc(crate::nodes::Node::Char { font, character });
+                    let n = self
+                        .nodes
+                        .alloc(crate::nodes::Node::Char { font, character });
                     self.tail_append(n);
                 } else {
-                    self.print_err("lrs-vm: typesetting characters not implemented in this milestone");
+                    self.print_err(
+                        "lrs-vm: typesetting characters not implemented in this milestone",
+                    );
                     self.help(&["The interpreter core is complete; box building comes next."]);
                     self.error();
                 }
             }
             // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | HMOVE | VMOVE | UN_HBOX | UN_VBOX
-            | REMOVE_ITEM | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN
-            | INSERT | VADJUST | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT
-            | DISCRETIONARY | EQ_NO | LEFT_RIGHT | MATH_COMP | LIMIT_SWITCH | ABOVE
-            | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER | IN_STREAM => {
+            CHAR_NUM | MATH_CHAR_NUM | MARK | HMOVE | VMOVE | UN_HBOX | UN_VBOX | REMOVE_ITEM
+            | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
+            | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
+            | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
+            | VCENTER | IN_STREAM => {
                 self.print_err("lrs-vm: command not implemented in this milestone");
                 self.help(&["This part of TeX belongs to a later milestone."]);
                 self.error();

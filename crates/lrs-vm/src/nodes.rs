@@ -6,10 +6,10 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
-use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -85,11 +85,24 @@ pub struct UnsetNode {
 /// layout assumptions of the core.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Whatsit {
-    Open { stream: i32, name: String },
-    Write { stream: i32, expansion: bool, tokens: TokenList },
-    Close { stream: i32 },
-    Special { tokens: TokenList },
-    Language { number: i32 },
+    Open {
+        stream: i32,
+        name: String,
+    },
+    Write {
+        stream: i32,
+        expansion: bool,
+        tokens: TokenList,
+    },
+    Close {
+        stream: i32,
+    },
+    Special {
+        tokens: TokenList,
+    },
+    Language {
+        number: i32,
+    },
     Pdf(PdfWhatsit),
 }
 
@@ -104,10 +117,17 @@ pub enum PdfWhatsit {
 /// style nodes belong to the math track).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
-    Char { font: FontId, character: u8 },
+    Char {
+        font: FontId,
+        character: u8,
+    },
     HList(BoxNode),
     VList(BoxNode),
-    Rule { width: i32, height: i32, depth: i32 },
+    Rule {
+        width: i32,
+        height: i32,
+        depth: i32,
+    },
     Ins {
         subtype: u16,
         float_cost: i32,
@@ -130,14 +150,22 @@ pub enum Node {
         post_break: Option<NodeId>,
     },
     Whatsit(Whatsit),
-    Math { subtype: u8, width: i32 },
+    Math {
+        subtype: u8,
+        width: i32,
+    },
     Glue {
         spec: GlueSpec,
         subtype: u8,
         leader: Option<NodeId>,
     },
-    Kern { width: i32, subtype: u8 },
-    Penalty { penalty: i32 },
+    Kern {
+        width: i32,
+        subtype: u8,
+    },
+    Penalty {
+        penalty: i32,
+    },
     Unset(UnsetNode),
 }
 
@@ -691,7 +719,11 @@ impl Vm {
                     d = u.depth;
                     w = w.max(u.width);
                 }
-                Some(Node::Rule { width, height, depth }) => {
+                Some(Node::Rule {
+                    width,
+                    height,
+                    depth,
+                }) => {
                     x += d + *height;
                     d = *depth;
                     w = w.max(*width);
@@ -1209,7 +1241,11 @@ impl Vm {
             }
             Whatsit::Pdf(p) => match p {
                 PdfWhatsit::Literal { immediate, tokens } => {
-                    self.print_esc(if *immediate { "pdfliteral" } else { "pdfliteral" });
+                    self.print_esc(if *immediate {
+                        "pdfliteral"
+                    } else {
+                        "pdfliteral"
+                    });
                     let list = tokens.as_slice().to_vec();
                     self.print_char(b'{' as i32);
                     self.show_token_list(&list, 0, None, self.error_line);

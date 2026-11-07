@@ -6,8 +6,8 @@
 //! plain data (vecs, integers, handles) so that the whole interpreter state
 //! can be serialized into a format file later.
 
-pub mod assign;
 pub mod arith;
+pub mod assign;
 pub mod cmd;
 pub mod cond;
 pub mod dispatch;
@@ -420,7 +420,13 @@ impl Vm {
     }
 
     /// `etex.ch` §19.278 `eq_word_define`.
-    pub fn eq_word_define(&mut self, loc: Location, v: i32, current: i32, assign: impl FnOnce(&mut Self)) {
+    pub fn eq_word_define(
+        &mut self,
+        loc: Location,
+        v: i32,
+        current: i32,
+        assign: impl FnOnce(&mut Self),
+    ) {
         if current == v {
             if self.tracing_assigns() > 0 {
                 self.trace_assign(loc, "reassigning");
@@ -454,9 +460,7 @@ impl Vm {
         if global {
             self.geq_word_define(loc, |vm| vm.eqtb.assign_int_par(code, v, true));
         } else {
-            self.eq_word_define(loc, v, current, |vm| {
-                vm.eqtb.assign_int_par(code, v, false)
-            });
+            self.eq_word_define(loc, v, current, |vm| vm.eqtb.assign_int_par(code, v, false));
         }
     }
 
@@ -476,9 +480,7 @@ impl Vm {
         let loc = Location::Code(kind, index);
         let current = self.eqtb.code(kind, index);
         if global {
-            self.geq_word_define(loc, |vm| {
-                vm.eqtb.assign_code(kind, index, v, true)
-            });
+            self.geq_word_define(loc, |vm| vm.eqtb.assign_code(kind, index, v, true));
         } else {
             self.eq_word_define(loc, v, current, |vm| {
                 vm.eqtb.assign_code(kind, index, v, false)
@@ -496,7 +498,14 @@ impl Vm {
             return;
         }
         if self.tracing_assigns() > 0 {
-            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+            self.trace_assign(
+                loc,
+                if global {
+                    "globally changing"
+                } else {
+                    "changing"
+                },
+            );
         }
         self.eqtb.assign_box_reg(index, node, global);
         if self.tracing_assigns() > 0 {
@@ -522,7 +531,14 @@ impl Vm {
             return;
         }
         if self.tracing_assigns() > 0 {
-            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+            self.trace_assign(
+                loc,
+                if global {
+                    "globally changing"
+                } else {
+                    "changing"
+                },
+            );
         }
         self.eqtb.assign_glue_reg(index, v, global, mu);
         if self.tracing_assigns() > 0 {
@@ -544,7 +560,14 @@ impl Vm {
             return;
         }
         if self.tracing_assigns() > 0 {
-            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+            self.trace_assign(
+                loc,
+                if global {
+                    "globally changing"
+                } else {
+                    "changing"
+                },
+            );
         }
         self.eqtb.assign_glue_par(code, v, global);
         if self.tracing_assigns() > 0 {
@@ -568,9 +591,7 @@ impl Vm {
         let loc = Location::DimenReg(index);
         let current = self.eqtb.dimen_regs.get(index);
         if global {
-            self.geq_word_define(loc, |vm| {
-                vm.eqtb.assign_dimen_reg(index, v, true)
-            });
+            self.geq_word_define(loc, |vm| vm.eqtb.assign_dimen_reg(index, v, true));
         } else {
             self.eq_word_define(loc, v, current, |vm| {
                 vm.eqtb.assign_dimen_reg(index, v, false)

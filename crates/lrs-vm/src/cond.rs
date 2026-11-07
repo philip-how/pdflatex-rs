@@ -4,9 +4,9 @@
 //! land, the dispatcher entries report the same error as before rather than
 //! pretending a condition was evaluated.
 
+use crate::Vm;
 use crate::cmd::{FI_OR_ELSE, IF_TEST};
 use crate::registry::Registry;
-use crate::Vm;
 
 pub fn expand_if(vm: &mut Vm) {
     vm.unimplemented("\\if...");

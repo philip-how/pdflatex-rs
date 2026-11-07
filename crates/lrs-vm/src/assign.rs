@@ -396,10 +396,7 @@ impl Vm {
         self.scan_eight_bit_int();
         let n = self.cur_val.int() as u16;
         self.scan_optional_equals();
-        self.scan_box(BoxContext::Register {
-            index: n,
-            global,
-        });
+        self.scan_box(BoxContext::Register { index: n, global });
     }
 
     // §1296: \uppercase / \lowercase.

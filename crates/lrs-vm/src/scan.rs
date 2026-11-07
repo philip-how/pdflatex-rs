@@ -1127,8 +1127,7 @@ impl Vm {
                         // scaled points: the fraction is discarded (§461).
                         self.cur_val = ScannedValue::Int(val);
                     } else {
-                        let (q, rem) =
-                            xn_over_d(val, num as i32, denom as i32, &mut arith_error);
+                        let (q, rem) = xn_over_d(val, num as i32, denom as i32, &mut arith_error);
                         val = q;
                         let mut f2 = (num * f + 65536 * rem as i64) / denom;
                         val += (f2 / 65536) as i32;
@@ -1212,8 +1211,8 @@ pub fn register(_r: &mut crate::registry::Registry) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmd::BATCH_MODE;
     use crate::Vm;
+    use crate::cmd::BATCH_MODE;
 
     fn vm_with_input(tokens: Vec<Token>) -> Vm {
         let mut vm = Vm::new(BATCH_MODE, true);
