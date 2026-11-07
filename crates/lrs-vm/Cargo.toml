@@ -3,7 +3,7 @@ name = "lrs-vm"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "GPL-2.0-or-later"
 repository.workspace = true
 description = "A faithful TeX82 + e-TeX interpreter"
 
