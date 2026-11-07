@@ -1,0 +1,6 @@
+\input prelude
+% intentional error: call does not match the parameter text
+\def\x abc{OK}
+\setbox0=\hbox{\x abX}
+\message{AFTER-MISMATCH}
+\end

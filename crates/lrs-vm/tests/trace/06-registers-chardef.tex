@@ -1,0 +1,13 @@
+\input prelude
+\chardef\c=65
+\show\c
+\message{\c}
+\mathchardef\mc="1234
+\show\mc
+\countdef\mycount=0 \mycount=9 \showthe\mycount
+\dimendef\mydim=1 \mydim=2pt \showthe\mydim
+\skipdef\myskip=2 \myskip=3pt plus 1fil \showthe\myskip
+\muskipdef\mymu=3 \mymu=4mu \showthe\mymu
+\toksdef\mytoks=1 \mytoks={abc} \showthe\mytoks
+\let\alias=\mycount \alias=12 \showthe\mycount
+\end

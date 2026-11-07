@@ -4,6 +4,7 @@
 *.pdf
 *.aux
 *.log
+!crates/lrs-vm/tests/trace/*.log
 *.toc
 *.out
 *.synctex.gz

@@ -1,0 +1,9 @@
+\input prelude
+\ifcase2 \message{zero}\or \message{one}\or \message{two}\or \message{three}\else \message{other}\fi
+\ifcase0 \message{zero}\or \message{one}\else \message{other}\fi
+\ifcase-1 \message{zero}\or \message{one}\else \message{other}\fi
+\ifcase5 \message{zero}\or \message{one}\else \message{other}\fi
+\count0=1
+\ifcase\count0 \message{zero}\or \message{one}\or \message{two}\else \message{other}\fi
+\ifcase2 \message{zero}\or \message{one}\or \message{two}\or \message{three}\or \message{four}\fi
+\end

@@ -1,0 +1,14 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-tracingifs.tex
+(./04-conditionals-tracingifs.tex (./prelude.tex)
+{vertical mode: \ifnum: (level 1) entered on line 3}
+{\ifdim: (level 2) entered on line 4}
+ BOTH
+{\else: \ifdim (level 2) entered on line 4}
+{\fi: \ifdim (level 2) entered on line 4}
+{\else: \ifnum (level 1) entered on line 3}
+{\fi: \ifnum (level 1) entered on line 3}
+ DONE )
+No pages of output.

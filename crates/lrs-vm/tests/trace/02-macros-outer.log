@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-outer.tex
+(./02-macros-outer.tex (./prelude.tex) OUTER
+> \O=\outer macro:
+->\message {OUTER}.
+l.4 \show\O
+           
+
+P:x
+> \P=\outer macro:
+#1->\message {P:#1}.
+l.7 \show\P
+           
+
+ )
+No pages of output.

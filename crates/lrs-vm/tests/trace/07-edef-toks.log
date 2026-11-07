@@ -1,0 +1,25 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-toks.tex
+(./07-edef-toks.tex (./prelude.tex)
+> abc.
+l.4 \showthe\toks0
+                  
+
+> \a \b .
+l.5 \showthe\toks1
+                  
+
+> \x=macro:
+->abc.
+l.7 \show\x
+           
+
+def
+> def.
+l.11 \showthe\toks2
+                   
+
+ )
+No pages of output.

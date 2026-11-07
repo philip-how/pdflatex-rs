@@ -1,0 +1,19 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-tab-catcode.tex
+(./01-lexer-tab-catcode.tex (./prelude.tex) A B A[TAB]B
+> ^^I=macro:
+->[TAB].
+l.6 \show^^I
+            
+
+A B
+> 10.
+<to be read again> 
+                   \end 
+l.10 \end
+         
+
+ )
+No pages of output.

@@ -1,0 +1,8 @@
+\input prelude
+\long\def\L#1{\message{LONG}}
+\L{a\par b}
+\long\def\M#1#2{\message{M}}
+\M{a\par b}{c}
+\show\L
+\show\M
+\end

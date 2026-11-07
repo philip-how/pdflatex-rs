@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-gdef-xdef.tex
+(./02-macros-gdef-xdef.tex (./prelude.tex)
+> \g=macro:
+->G.
+l.6 \show\g
+           
+
+> \x=macro:
+->GL.
+l.7 \show\x
+           
+
+> \g=macro:
+->G.
+l.9 \show\g
+           
+
+> \x=macro:
+->GL.
+l.10 \show\x
+            
+
+> \l=undefined.
+l.11 \show\l
+            
+
+GGL )
+No pages of output.

@@ -1,0 +1,8 @@
+\input prelude
+\count0=42 \dimen0=1.5pt \skip0=2pt plus 1fil \muskip0=3mu
+\edef\x{\the\count0/\the\dimen0/\the\skip0/\the\muskip0}
+\show\x
+\toks0={ABC}
+\edef\y{\the\toks0-\the\count0}
+\show\y
+\end

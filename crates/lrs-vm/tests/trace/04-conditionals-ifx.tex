@@ -1,0 +1,17 @@
+\input prelude
+\def\a{A}
+\def\b{A}
+\def\c{B}
+\let\d=\a
+\chardef\e=65 \chardef\f=65
+\count0=1 \count1=1
+\let\g=\relax \let\h=\relax
+\def\i{A } \def\j{A}
+\ifx\a\b \message{ab=T}\else\message{ab=F}\fi
+\ifx\a\c \message{ac=T}\else\message{ac=F}\fi
+\ifx\a\d \message{ad=T}\else\message{ad=F}\fi
+\ifx\e\f \message{ef=T}\else\message{ef=F}\fi
+\ifx\count0\count1 \message{c01=T}\else\message{c01=F}\fi
+\ifx\g\h \message{gh=T}\else\message{gh=F}\fi
+\ifx\i\j \message{ij=T}\else\message{ij=F}\fi
+\end

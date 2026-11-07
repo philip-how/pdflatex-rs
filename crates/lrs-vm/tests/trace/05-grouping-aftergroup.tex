@@ -1,0 +1,14 @@
+\input prelude
+\def\A{\message{A}}
+\def\B{\message{B}}
+\begingroup
+\aftergroup\A
+\aftergroup\B
+\endgroup
+\message{AFTER}
+\begingroup
+\aftergroup\B
+\aftergroup\A
+\endgroup
+\message{END}
+\end

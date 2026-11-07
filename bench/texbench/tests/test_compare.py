@@ -1,0 +1,255 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import pikepdf
+import pymupdf as fitz
+from PIL import Image
+
+from texbench.compare import (canonical_content, compare_pdfs, first_byte_difference,
+                              raster_diff)
+
+
+class ComparisonTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def pdf(self, name, *, text="Office AV math x=1", x=30, y=40, fontsize=12,
+            color=(0, 0, 0), pages=1, width=240, height=140, metadata=None,
+            rule=False, uri=None, blank=False, fontname="helv", rotation=0,
+            toc=None):
+        doc = fitz.open()
+        for _ in range(pages):
+            page = doc.new_page(width=width, height=height)
+            if not blank:
+                page.insert_text((x, y), text, fontsize=fontsize, color=color, fontname=fontname)
+            if rule:
+                page.draw_line((20, 80), (180, 80), width=0.1)
+            if uri:
+                page.insert_link({"kind": fitz.LINK_URI, "from": fitz.Rect(20, 20, 180, 50), "uri": uri})
+            page.set_rotation(rotation)
+        if metadata:
+            doc.set_metadata(metadata)
+        if toc:
+            doc.set_toc(toc)
+        path = self.root / name
+        doc.save(path, no_new_id=True)
+        doc.close()
+        return path
+
+    def compare(self, a, b, **kwargs):
+        return compare_pdfs(a, b, self.root / "diff", **kwargs)
+
+    def test_identical_valid_pdf_passes_both_levels(self):
+        a = self.pdf("a.pdf")
+        result = self.compare(a, a)
+        self.assertTrue(result["gate_passed"])
+        self.assertTrue(result["target_passed"])
+        self.assertTrue(result["near_passed"])
+        self.assertTrue(result["byte_equal"])
+        self.assertTrue(result["visual_exact"])
+        self.assertTrue(result["structure_exact"])
+        self.assertIsNone(result["first_different_byte"])
+
+    def test_one_output_quantum_is_allowed_but_larger_shift_fails(self):
+        # pdfTeX's default \pdfdecimaldigits is 3: one quantum is 0.001 bp.
+        allowed = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", x=30.0004))
+        self.assertTrue(allowed["gate_passed"])
+        rejected = self.compare(self.pdf("a.pdf"), self.pdf("c.pdf", x=30.01))
+        self.assertFalse(rejected["gate_passed"])
+        self.assertGreater(rejected["pages"][0]["counts"]["glyph_position"], 0)
+        self.assertAlmostEqual(rejected["pages"][0]["details"][0]["displacement_points"][0], 0.01, places=3)
+
+    def test_small_shift_has_coordinates_and_artifacts(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", x=30.5))
+        self.assertFalse(result["gate_passed"])
+        page = result["pages"][0]
+        self.assertGreater(page["counts"]["glyph_position"], 0)
+        self.assertTrue(page["raster"]["bbox_points"])
+        for path in page["raster"]["artifacts"].values():
+            self.assertTrue(Path(path).is_file())
+
+    def test_changed_glyph_is_identified(self):
+        result = self.compare(self.pdf("a.pdf", text="x+y"), self.pdf("b.pdf", text="x-y"))
+        detail = next(d for d in result["pages"][0]["details"] if d["kind"] == "text")
+        self.assertEqual((detail["reference"], detail["candidate"]), ("+", "-"))
+        self.assertFalse(result["target_passed"])
+
+    def test_font_substitution_detected(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", fontname="cour"))
+        self.assertGreater(result["pages"][0]["counts"]["fonts"], 0)
+        self.assertGreater(result["pages"][0]["counts"]["glyph_style"], 0)
+        self.assertFalse(result["gate_passed"])
+
+    def test_color_change_detected(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", color=(0, 0, 1 / 255)))
+        self.assertFalse(result["gate_passed"])
+        self.assertGreater(result["pages"][0]["counts"]["glyph_style"], 0)
+
+    def test_font_size_change_detected(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", fontsize=12.01))
+        self.assertGreater(result["pages"][0]["counts"]["glyph_style"], 0)
+
+    def test_missing_and_extra_pages_fail(self):
+        a, b = self.pdf("a.pdf"), self.pdf("b.pdf", pages=2)
+        for reference, candidate, side in [(a, b, "reference"), (b, a, "candidate")]:
+            result = self.compare(reference, candidate)
+            self.assertFalse(result["gate_passed"])
+            self.assertEqual(result["pages"][1]["missing_from"], side)
+
+    def test_missing_page_size_even_when_blank_fails(self):
+        result = self.compare(self.pdf("a.pdf", blank=True), self.pdf("b.pdf", blank=True, width=241))
+        self.assertFalse(result["gate_passed"])
+        self.assertIn("geometry", result["pages"][0]["counts"])
+
+    def test_rotation_is_diagnosed(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", rotation=90))
+        self.assertIn("geometry", result["pages"][0]["counts"])
+
+    def test_meaningful_metadata_is_gated(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", metadata={"title": "Changed"}))
+        self.assertTrue(result["visual_exact"])
+        self.assertFalse(result["gate_passed"])
+        self.assertIn("document_semantics", [i["kind"] for i in result["issues"]])
+
+    def test_producer_creator_and_ptex_banner_are_informational(self):
+        candidate = self.pdf("b.pdf", metadata={"producer": "Rust Engine", "creator": "Other"})
+        result = self.compare(self.pdf("a.pdf"), candidate)
+        self.assertFalse(result["byte_equal"])
+        self.assertTrue(result["gate_passed"])
+        with pikepdf.open(self.pdf("c.pdf")) as doc:
+            doc.docinfo["/PTEX.Fullbanner"] = "different banner"
+            doc.save(self.root / "banner.pdf")
+        banner = self.compare(self.pdf("a.pdf"), self.root / "banner.pdf")
+        self.assertTrue(banner["gate_passed"])
+
+    def test_creation_date_is_gated(self):
+        result = self.compare(self.pdf("a.pdf", metadata={"creationDate": "D:20260101000000Z"}),
+                              self.pdf("b.pdf", metadata={"creationDate": "D:20260202000000Z"}))
+        self.assertFalse(result["gate_passed"])
+
+    def test_invisible_link_change_fails(self):
+        result = self.compare(self.pdf("a.pdf", uri="https://example.com/a"),
+                              self.pdf("b.pdf", uri="https://example.com/b"))
+        self.assertTrue(result["visual_exact"])
+        self.assertIn("links", result["pages"][0]["counts"])
+        self.assertFalse(result["gate_passed"])
+        # Links are annotations, not page content.
+        self.assertTrue(result["target_passed"])
+
+    def test_annotation_change_fails(self):
+        a = self.pdf("a.pdf")
+        b = self.pdf("b.pdf")
+        with fitz.open(b) as doc:
+            doc[0].add_text_annot((20, 60), "note")
+            doc.save(self.root / "annotated.pdf", no_new_id=True)
+        result = self.compare(a, self.root / "annotated.pdf")
+        self.assertFalse(result["gate_passed"])
+        self.assertGreater(result["pages"][0]["counts"]["annotations"] + result["pages"][0]["counts"]["pdf_envelope"], 0)
+
+    def test_outline_is_gated_but_not_page_content(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", toc=[[1, "Section", 1]]))
+        self.assertFalse(result["gate_passed"])
+        self.assertTrue(result["target_passed"])
+        self.assertIn("document_semantics", [i["kind"] for i in result["issues"]])
+
+    def test_vector_rule_is_identified(self):
+        result = self.compare(self.pdf("a.pdf"), self.pdf("b.pdf", rule=True))
+        self.assertIn("paths", result["pages"][0]["counts"])
+        self.assertIn("raster", result["pages"][0]["counts"])
+
+    def test_one_channel_one_level_one_pixel_fails_gate_but_is_near(self):
+        paths = []
+        for name, pixel in [("a.pdf", (255, 255, 255)), ("b.pdf", (255, 255, 254))]:
+            image = Image.new("RGB", (10, 10), "white")
+            image.putpixel((5, 5), pixel)
+            image_path = self.root / (name + ".png")
+            image.save(image_path)
+            doc = fitz.open()
+            page = doc.new_page(width=10, height=10)
+            page.insert_image(page.rect, filename=str(image_path))
+            path = self.root / name
+            doc.save(path, no_new_id=True)
+            doc.close()
+            paths.append(path)
+        result = self.compare(*paths, dpi=144)
+        self.assertFalse(result["gate_passed"])
+        self.assertTrue(result["pages"][0]["raster"]["near"])
+        self.assertGreater(result["pages"][0]["raster"]["changed_pixels"], 0)
+        self.assertIn("images", result["pages"][0]["counts"])
+
+    def test_serialization_only_difference_passes_gate_and_target(self):
+        a = self.pdf("a.pdf")
+        b = self.root / "b.pdf"
+        b.write_bytes(a.read_bytes() + b"\n% harmless trailing comment\n")
+        result = self.compare(a, b)
+        self.assertTrue(result["gate_passed"])
+        self.assertTrue(result["target_passed"])
+        self.assertFalse(result["byte_equal"])
+
+    def test_content_stream_whitespace_is_normalised_for_target(self):
+        a = self.pdf("a.pdf")
+        b = self.root / "b.pdf"
+        with fitz.open(a) as doc:
+            page = doc[0]
+            stream = doc.xref_stream(page.get_contents()[0])
+            doc.update_stream(page.get_contents()[0], b"  \n\t" + stream.replace(b" ", b"   ") + b" \n")
+            doc.save(b, no_new_id=True)
+        result = self.compare(a, b)
+        self.assertTrue(result["gate_passed"])
+        self.assertTrue(result["target_passed"])
+        self.assertFalse(result["byte_equal"])
+
+    def test_changed_content_stream_fails_target(self):
+        a = self.pdf("a.pdf")
+        b = self.root / "b.pdf"
+        with fitz.open(a) as doc:
+            page = doc[0]
+            xref = page.get_contents()[0]
+            stream = doc.xref_stream(xref)
+            self.assertIn(b"30 100 Tm", stream.replace(b"\n", b" "))
+            doc.update_stream(xref, stream.replace(b"30 100 Tm", b"30 100.0001 Tm"))
+            doc.save(b, no_new_id=True)
+        result = self.compare(a, b)
+        self.assertTrue(result["gate_passed"])
+        self.assertFalse(result["target_passed"])
+
+    def test_canonical_content_preserves_strings_and_normalises_spacing(self):
+        self.assertEqual(canonical_content(b"BT\n /F1  12 Tf\n(a  b) Tj\nET"),
+                         canonical_content(b"BT /F1 12 Tf (a  b) Tj ET"))
+        self.assertNotEqual(canonical_content(b"(a b) Tj"), canonical_content(b"(a  b) Tj"))
+        self.assertEqual(canonical_content(b"% comment\n(a) Tj"), canonical_content(b"(a) Tj"))
+
+    def test_malformed_identical_input_cannot_pass(self):
+        path = self.root / "broken.pdf"
+        path.write_bytes(b"not a pdf")
+        with self.assertRaises(Exception):
+            self.compare(path, path)
+
+    def test_encrypted_pdf_cannot_pass(self):
+        a = self.pdf("a.pdf")
+        encrypted = self.root / "encrypted.pdf"
+        with fitz.open(a) as doc:
+            doc.save(encrypted, encryption=fitz.PDF_ENCRYPT_AES_256, user_pw="secret")
+        with self.assertRaisesRegex(ValueError, "encrypted"):
+            self.compare(encrypted, encrypted)
+
+    def test_resource_guard_and_invalid_dpi(self):
+        path = self.pdf("a.pdf", width=10000, height=10000, blank=True)
+        with self.assertRaisesRegex(ValueError, "pixels"):
+            self.compare(path, path)
+        with self.assertRaisesRegex(ValueError, "DPI"):
+            self.compare(path, path, dpi=0)
+
+    def test_first_byte_offset_at_chunk_boundary_and_prefix(self):
+        a = b"a" * 70000
+        self.assertEqual(first_byte_difference(a, a[:65536] + b"b" + a[65537:]), 65536)
+        self.assertEqual(first_byte_difference(a, a + b"b"), 70000)
+        self.assertIsNone(first_byte_difference(a, a))
+
+
+if __name__ == "__main__":
+    unittest.main()

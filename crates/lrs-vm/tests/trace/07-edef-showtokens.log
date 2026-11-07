@@ -1,0 +1,19 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-showtokens.tex
+(./07-edef-showtokens.tex (./prelude.tex)
+> \a \b .
+l.3 \showtokens{\a\b}
+                     
+
+> abc ##1.
+l.4 \showtokens{abc #1}
+                       
+
+> \a \b \c .
+l.5 \showtokens{\a\b\c}
+                       
+
+ )
+No pages of output.

@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-csname.tex
+(./03-expansion-csname.tex (./prelude.tex) <FOO> <BAR>
+> \x=macro:
+->\baz .
+l.7 \show\x
+           
+
+<SPACE> )
+No pages of output.

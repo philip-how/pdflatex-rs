@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-openin-missing.tex
+(./09-io-openin-missing.tex (./prelude.tex) MISSING-EOF EMPTY-NO
+> \line=macro:
+->\par .
+l.8 \show\line
+              
+
+EMPTY-AFTER )
+No pages of output.

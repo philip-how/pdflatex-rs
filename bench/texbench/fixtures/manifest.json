@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "fixtures": [
+    {"id": "text", "main": "text.tex", "features": ["ligatures", "kerning", "hyphenation", "justification", "fonts"]},
+    {"id": "math", "main": "math.tex", "features": ["fractions", "radicals", "delimiters", "matrices", "aligned equations"]},
+    {"id": "layout", "main": "layout.tex", "features": ["floats", "tables", "footnotes", "cross references", "page breaks", "two columns"]},
+    {"id": "graphics", "main": "graphics.tex", "features": ["vector paths", "color", "rules", "links", "rotation"]},
+    {"id": "bibliography", "main": "bibliography.tex", "features": ["BibTeX", "citations", "bibliography convergence"]}
+  ]
+}

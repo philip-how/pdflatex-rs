@@ -1,0 +1,40 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-chardef.tex
+(./06-registers-chardef.tex (./prelude.tex)
+> \c=\char"41.
+l.3 \show\c
+           
+
+\c 
+> \mc=\mathchar"1234.
+l.6 \show\mc
+            
+
+> 9.
+l.7 ...ntdef\mycount=0 \mycount=9 \showthe\mycount
+                                                  
+
+> 2.0pt.
+l.8 \dimendef\mydim=1 \mydim=2pt \showthe\mydim
+                                               
+
+> 3.0pt plus 1.0fil.
+l.9 ...kip=2 \myskip=3pt plus 1fil \showthe\myskip
+                                                  
+
+> 4.0mu.
+l.10 \muskipdef\mymu=3 \mymu=4mu \showthe\mymu
+                                              
+
+> abc.
+l.11 ...def\mytoks=1 \mytoks={abc} \showthe\mytoks
+                                                  
+
+> 12.
+l.12 ...\alias=\mycount \alias=12 \showthe\mycount
+                                                  
+
+ )
+No pages of output.

@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-count-overflow.tex
+(./06-registers-count-overflow.tex (./prelude.tex)
+! Arithmetic overflow.
+l.4 \multiply\count0 by 4
+                         
+I can't carry out that multiplication or division,
+since the result is out of range.
+
+> 1073741824.
+l.5 \showthe\count0
+                   
+
+! Arithmetic overflow.
+l.7 \divide\count0 by 0
+                       
+I can't carry out that multiplication or division,
+since the result is out of range.
+
+> 1.
+l.8 \showthe\count0
+                   
+
+> -2147483648.
+l.11 \showthe\count0
+                    
+
+ )
+No pages of output.

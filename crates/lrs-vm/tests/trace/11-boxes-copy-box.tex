@@ -1,0 +1,14 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=2 \showboxbreadth=20
+\setbox0=\hbox{abc}
+\setbox1=\copy0
+\setbox2=\box0
+\ifvoid0 \message{V0}\fi
+\ifvoid1 \message{V1}\else\message{NV1}\fi
+\showbox1
+\showthe\wd2
+\setbox0=\hbox{A}
+\setbox0=\box0
+\ifvoid0 \message{V0-AGAIN}\fi
+\end

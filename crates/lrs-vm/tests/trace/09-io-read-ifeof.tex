@@ -1,0 +1,14 @@
+\input prelude
+\openin0=aux/loop.txt
+\read0 to \line
+\show\line
+\read0 to \line
+\show\line
+\read0 to \line
+\show\line
+\ifeof0 \message{EOF-YES}\else\message{EOF-NO}\fi
+\read0 to \line
+\show\line
+\ifeof0 \message{EOF-AFTER}\else\message{NOT-EOF-AFTER}\fi
+\closein0
+\end

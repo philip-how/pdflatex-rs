@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-newlinechar.tex
+(./09-io-newlinechar.tex (./prelude.tex)
+> 10.
+l.3 \showthe\newlinechar
+                        
+
+\openout1 = `newline-test.txt'.
+
+> \line=macro:
+->one^^M.
+l.9 \show\line
+              
+
+> \line=macro:
+->two^^M.
+l.11 \show\line
+               
+
+ )
+No pages of output.

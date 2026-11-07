@@ -1,0 +1,28 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-read-ifeof.tex
+(./09-io-read-ifeof.tex (./prelude.tex)
+> \line=macro:
+->alpha .
+l.4 \show\line
+              
+
+> \line=macro:
+->beta .
+l.6 \show\line
+              
+
+> \line=macro:
+->gamma .
+l.8 \show\line
+              
+
+EOF-NO
+> \line=macro:
+->\par .
+l.11 \show\line
+               
+
+EOF-AFTER )
+No pages of output.

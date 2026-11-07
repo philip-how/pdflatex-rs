@@ -1,0 +1,10 @@
+\input prelude
+\def\a{A}
+\def\b{B}
+\edef\x{\unexpanded{\a\b}}
+\show\x
+\edef\y{\unexpanded\expandafter{\a}\b}
+\show\y
+\edef\z{\unexpanded{A#1}}
+\show\z
+\end

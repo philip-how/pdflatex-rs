@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-true-units.tex
+(./06-registers-true-units.tex (./prelude.tex)
+> 72.26999pt.
+l.2 \dimen0=1truein \showthe\dimen0
+                                   
+
+> 28.45274pt.
+l.3 \dimen0=1truecm \showthe\dimen0
+                                   
+
+> 1.0pt.
+l.4 \dimen0=1truept \showthe\dimen0
+                                   
+
+> 1.00374pt.
+l.5 \dimen0=1truebp \showthe\dimen0
+                                   
+
+> 12.0pt.
+l.6 \dimen0=1truepc \showthe\dimen0
+                                   
+
+> 2.84526pt.
+l.7 \dimen0=1truemm \showthe\dimen0
+                                   
+
+> 1.07pt.
+l.8 \dimen0=1truedd \showthe\dimen0
+                                   
+
+> 12.8401pt.
+l.9 \dimen0=1truecc \showthe\dimen0
+                                   
+
+ )
+No pages of output.

@@ -1,0 +1,12 @@
+\input prelude
+\uppercase{\message{abc}}
+\lowercase{\message{ABC}}
+\uppercase{\message{lmn opq}}
+\lowercase{\message{XYZ UVW}}
+\uccode`\a=`\z
+\lccode`\Z=`\q
+\uppercase{\message{abc}}
+\lowercase{\message{ZZZ}}
+\showthe\uccode`\a
+\showthe\lccode`\Z
+\end

@@ -1,0 +1,30 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-load.tex
+(./10-fonts-load.tex (./prelude.tex)
+> \nullfont .
+<recently read> \font 
+                      
+l.2 \showthe\font
+                 
+
+> \nullfont .
+<recently read> \font 
+                      
+l.4 \showthe\font
+                 
+
+[cmr10]
+> \tenrm .
+<recently read> \font 
+                      
+l.7 \showthe\font
+                 
+
+> \tenrm=select font cmr10.
+l.8 \show\tenrm
+               
+
+[select font cmr10] )
+No pages of output.

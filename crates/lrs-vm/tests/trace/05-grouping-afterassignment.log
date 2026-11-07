@@ -1,0 +1,26 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**05-grouping-afterassignment.tex
+(./05-grouping-afterassignment.tex (./prelude.tex) AFTER-COUNT
+> 7.
+l.4 \showthe\count0
+                   
+
+AFTER-DIMEN
+> 2.0pt.
+l.7 \showthe\dimen0
+                   
+
+AFTER-TOKS
+> xyz.
+l.10 \showthe\toks0
+                   
+
+AFTER-ASSIGN
+> qqq.
+l.14 \showthe\toks0
+                   
+
+ )
+No pages of output.

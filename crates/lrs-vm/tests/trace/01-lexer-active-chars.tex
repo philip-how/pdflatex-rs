@@ -1,0 +1,12 @@
+\input prelude
+\showthe\catcode`\~
+\def~{TIE}
+\message{A~B}
+\show~
+\catcode`\@=13
+\def@{AT}
+\message{X@Y}
+\show@
+\catcode`\@=12
+\showthe\catcode`\@
+\end

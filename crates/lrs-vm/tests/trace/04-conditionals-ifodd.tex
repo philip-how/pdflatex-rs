@@ -1,0 +1,10 @@
+\input prelude
+\ifodd1 \message{one}\fi
+\ifodd-1 \message{minusone}\fi
+\ifodd2 \message{two}\else\message{nottwo}\fi
+\ifodd0 \message{zero}\else\message{notzero}\fi
+\count0=3
+\ifodd\count0 \message{count3}\fi
+\count0=4
+\ifodd\count0 \message{count4}\else\message{notcount4}\fi
+\end

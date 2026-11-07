@@ -1,0 +1,12 @@
+\input prelude
+\def\maker#1{\def\made##1{[#1:##1]}}
+\maker{x}
+\show\made
+\message{\made y}
+\def\literal{##}
+\show\literal
+\message{\literal}
+\def\hash#1{#1##}
+\show\hash
+\message{\hash{a}}
+\end

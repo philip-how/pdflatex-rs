@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-parameters.tex
+(./02-macros-parameters.tex (./prelude.tex) (A,B) (A,B) (A,B C) cba []
+> \pair=macro:
+#1#2->(#1,#2).
+l.10 \show\pair
+               
+
+> \three=macro:
+#1#2#3->#3#2#1.
+l.11 \show\three
+                
+
+ )
+No pages of output.
