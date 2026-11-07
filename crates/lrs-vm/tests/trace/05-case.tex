@@ -1,0 +1,9 @@
+\input prelude
+\uccode`\q=`\Q
+\uppercase{\message{abc \relax q}}
+\lowercase{\message{ABC \relax Q}}
+\def\a{xyz}
+\uppercase{\message{\noexpand\a ABC}}
+\uppercase{\def\a{ABC}}
+\message{\a}
+\end

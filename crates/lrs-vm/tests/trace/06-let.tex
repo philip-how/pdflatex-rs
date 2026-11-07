@@ -1,0 +1,18 @@
+\input prelude
+\def\a{AB}
+\def\empty{}
+\let\x=\a
+\message{[\x]}
+\let\y\relax
+\message{[\meaning\y]}
+\futurelet\f\empty\relax
+\message{[\meaning\f]}
+\chardef\c=65
+\countdef\n=3
+\toksdef\t=1
+\message{[\the\c][\the\count3]}
+\toks1={hi \relax}
+\message{[\the\t]}
+\let\ch=x
+\message{[\meaning\ch]}
+\end
