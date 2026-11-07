@@ -82,7 +82,9 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   no global `mem` array of words, no packed-field encodings, no global
   mutable state, no goto-shaped control flow.  Data structures are
   idiomatic Rust; control flow and arithmetic follow the source routine by
-  routine.  Arithmetic:
+  routine.  Compact encodings are welcome for speed (e.g. a `u32` token)
+  but only behind a typed newtype API; no code outside that type's module
+  does arithmetic on the raw bits.  Arithmetic:
   `scaled` is i32 sp with TeX's `xn_over_d`, `x_over_n`, `nx_plus_y`,
   `badness`, `round_decimals`, `print_scaled` and TFM fix_word scaling
   (§571-575).  `glue_ratio` is `f64`, as in web2c, and is used exactly
