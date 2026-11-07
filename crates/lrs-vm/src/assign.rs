@@ -320,11 +320,8 @@ impl Vm {
         let mut arith_error = false;
         match target {
             Target::IntPar(code) => {
-                let result = self.register_int_operand(
-                    self.eqtb.int_par(code),
-                    q,
-                    &mut arith_error,
-                );
+                let result =
+                    self.register_int_operand(self.eqtb.int_par(code), q, &mut arith_error);
                 if arith_error {
                     self.arithmetic_overflow();
                 } else {
@@ -332,11 +329,8 @@ impl Vm {
                 }
             }
             Target::IntReg(index) => {
-                let result = self.register_int_operand(
-                    self.eqtb.int_regs.get(index),
-                    q,
-                    &mut arith_error,
-                );
+                let result =
+                    self.register_int_operand(self.eqtb.int_regs.get(index), q, &mut arith_error);
                 if arith_error {
                     self.arithmetic_overflow();
                 } else {
@@ -344,11 +338,8 @@ impl Vm {
                 }
             }
             Target::DimenPar(code) => {
-                let result = self.register_dimen_operand(
-                    self.eqtb.dimen_par(code),
-                    q,
-                    &mut arith_error,
-                );
+                let result =
+                    self.register_dimen_operand(self.eqtb.dimen_par(code), q, &mut arith_error);
                 if arith_error {
                     self.arithmetic_overflow();
                 } else {
@@ -381,12 +372,8 @@ impl Vm {
                 }
             }
             Target::MuGluePar(code) => {
-                let result = self.register_glue_operand(
-                    self.eqtb.glue_par(code),
-                    q,
-                    &mut arith_error,
-                    true,
-                );
+                let result =
+                    self.register_glue_operand(self.eqtb.glue_par(code), q, &mut arith_error, true);
                 if arith_error {
                     self.arithmetic_overflow();
                 } else {
@@ -556,12 +543,7 @@ impl Vm {
             self.int_error(v);
         } else if self.cur_list.mode.abs() == VMODE {
             self.cur_list.prev_graf = v;
-        } else if let Some(n) = self
-            .nest
-            .iter_mut()
-            .rev()
-            .find(|n| n.mode.abs() == VMODE)
-        {
+        } else if let Some(n) = self.nest.iter_mut().rev().find(|n| n.mode.abs() == VMODE) {
             n.prev_graf = v;
         }
     }
@@ -906,8 +888,16 @@ pub fn register(r: &mut Registry) {
     r.primitive("nonstopmode", SET_INTERACTION, NONSTOP_MODE as i32);
     r.primitive("scrollmode", SET_INTERACTION, SCROLL_MODE as i32);
     r.primitive("errorstopmode", SET_INTERACTION, ERROR_STOP_MODE as i32);
-    r.primitive("currentgrouplevel", LAST_ITEM, crate::scan::CURRENT_GROUP_LEVEL_CODE);
-    r.primitive("currentgrouptype", LAST_ITEM, crate::scan::CURRENT_GROUP_TYPE_CODE);
+    r.primitive(
+        "currentgrouplevel",
+        LAST_ITEM,
+        crate::scan::CURRENT_GROUP_LEVEL_CODE,
+    );
+    r.primitive(
+        "currentgrouptype",
+        LAST_ITEM,
+        crate::scan::CURRENT_GROUP_TYPE_CODE,
+    );
     r.primitive("lastpenalty", LAST_ITEM, crate::scan::LAST_PENALTY_CODE);
     r.primitive("lastkern", LAST_ITEM, crate::scan::LAST_KERN_CODE);
     r.primitive("lastskip", LAST_ITEM, crate::scan::LAST_SKIP_CODE);
@@ -919,9 +909,21 @@ pub fn register(r: &mut Registry) {
     r.primitive("fontcharht", LAST_ITEM, crate::scan::FONT_CHAR_HT_CODE);
     r.primitive("fontchardp", LAST_ITEM, crate::scan::FONT_CHAR_DP_CODE);
     r.primitive("fontcharic", LAST_ITEM, crate::scan::FONT_CHAR_IC_CODE);
-    r.primitive("parshapelength", LAST_ITEM, crate::scan::PAR_SHAPE_LENGTH_CODE);
-    r.primitive("parshapeindent", LAST_ITEM, crate::scan::PAR_SHAPE_INDENT_CODE);
-    r.primitive("parshapedimen", LAST_ITEM, crate::scan::PAR_SHAPE_DIMEN_CODE);
+    r.primitive(
+        "parshapelength",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_LENGTH_CODE,
+    );
+    r.primitive(
+        "parshapeindent",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_INDENT_CODE,
+    );
+    r.primitive(
+        "parshapedimen",
+        LAST_ITEM,
+        crate::scan::PAR_SHAPE_DIMEN_CODE,
+    );
     r.primitive("spacefactor", SET_AUX, 0);
     r.primitive("prevdepth", SET_AUX, 1);
     r.primitive("prevgraf", SET_PREV_GRAF, 0);

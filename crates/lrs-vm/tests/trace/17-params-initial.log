@@ -163,5 +163,47 @@ l.21 \tolerance=1234 \showthe\tolerance
 l.21 \tolerance=1234 \showthe\tolerance \show\mag
                                                  
 
+> 1.00374pt.
+l.22 \dimen0=1truebp \showthe\dimen0
+                                    
+
+! Incompatible magnification (2000);
+ the previous value will be retained (1000).
+l.24 \dimen1=1true
+                  bp \showthe\dimen1
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.24 \dimen1=1truebp \showthe\dimen1
+                                    
+
+MAG=500
+! Incompatible magnification (500);
+ the previous value will be retained (1000).
+l.27 \dimen2=1true
+                  bp \showthe\dimen2
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.27 \dimen2=1truebp \showthe\dimen2
+                                    
+
+! Incompatible magnification (0);
+ the previous value will be retained (1000).
+l.29 \dimen3=1true
+                  bp \showthe\dimen3 \showthe\mag
+I can handle only one magnification ratio per job. So I've
+reverted to the magnification you used earlier on this run.
+
+> 1.00374pt.
+l.29 \dimen3=1truebp \showthe\dimen3 
+                                     \showthe\mag
+
+> 1000.
+l.29 \dimen3=1truebp \showthe\dimen3 \showthe\mag
+                                                 
+
  )
 No pages of output.

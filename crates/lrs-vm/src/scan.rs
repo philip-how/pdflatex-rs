@@ -615,10 +615,7 @@ impl Vm {
     fn scan_last_item(&mut self) {
         let m = self.cur_chr;
         match m {
-            LAST_PENALTY_CODE
-            | LAST_KERN_CODE
-            | LAST_SKIP_CODE
-            | LAST_NODE_TYPE_CODE => {
+            LAST_PENALTY_CODE | LAST_KERN_CODE | LAST_SKIP_CODE | LAST_NODE_TYPE_CODE => {
                 let tail = self.effective_tail();
                 if m == LAST_NODE_TYPE_CODE {
                     self.cur_val = ScannedValue::Int(match tail {
