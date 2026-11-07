@@ -52,7 +52,9 @@ impl Format {
         static TEX: FormatSpec = FormatSpec {
             vars: &["TEXINPUTS"],
             suffixes: &[".tex"],
-            known: &[".tex", ".sty", ".cls", ".fd", ".aux", ".bbl", ".def", ".clo", ".ldf"],
+            known: &[
+                ".tex", ".sty", ".cls", ".fd", ".aux", ".bbl", ".def", ".clo", ".ldf",
+            ],
             search_only_with_suffix: false,
         };
         static TFM: FormatSpec = FormatSpec {
@@ -68,7 +70,13 @@ impl Format {
             search_only_with_suffix: true,
         };
         static TYPE1: FormatSpec = FormatSpec {
-            vars: &["T1FONTS", "T1INPUTS", "TEXFONTS", "TEXPSHEADERS", "PSHEADERS"],
+            vars: &[
+                "T1FONTS",
+                "T1INPUTS",
+                "TEXFONTS",
+                "TEXPSHEADERS",
+                "PSHEADERS",
+            ],
             suffixes: &[".pfa", ".pfb"],
             known: &[".pfa", ".pfb"],
             search_only_with_suffix: false,
@@ -238,11 +246,7 @@ impl Format {
 fn suffix_of(name: &str) -> Option<&str> {
     let base = name.rsplit('/').next().unwrap_or(name);
     let dot = base.rfind('.')?;
-    if dot == 0 {
-        None
-    } else {
-        Some(&base[dot..])
-    }
+    if dot == 0 { None } else { Some(&base[dot..]) }
 }
 
 impl FromStr for Format {
@@ -337,7 +341,10 @@ mod tests {
     fn type1_and_as_is_formats() {
         assert_eq!(v(Format::Type1, "a"), ["a.pfa", "a.pfb", "a"]);
         assert_eq!(v(Format::Type1, "a.pfa"), ["a.pfa"]);
-        assert_eq!(v(Format::Type1, "a.tfm"), ["a.tfm.pfa", "a.tfm.pfb", "a.tfm"]);
+        assert_eq!(
+            v(Format::Type1, "a.tfm"),
+            ["a.tfm.pfa", "a.tfm.pfb", "a.tfm"]
+        );
         assert_eq!(v(Format::Bst, "a"), ["a.bst", "a"]);
         assert_eq!(v(Format::Map, "a.zzz"), ["a.zzz.map", "a.zzz"]);
     }

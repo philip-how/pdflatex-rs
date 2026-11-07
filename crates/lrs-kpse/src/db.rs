@@ -196,7 +196,9 @@ fn directory_header(line: &str, root: &Path) -> Option<Option<String>> {
     if without_colon.starts_with('/') {
         let path = Path::new(without_colon);
         let rel = path.strip_prefix(root).ok()?;
-        return Some(Some(rel.to_string_lossy().trim_end_matches('/').to_string()));
+        return Some(Some(
+            rel.to_string_lossy().trim_end_matches('/').to_string(),
+        ));
     }
     None
 }

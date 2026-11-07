@@ -24,13 +24,20 @@ pub(crate) struct SelfAuto {
 impl SelfAuto {
     fn from_selfdir(selfdir: &Path) -> SelfAuto {
         fn up(p: &Path) -> PathBuf {
-            p.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("/"))
+            p.parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("/"))
         }
         let loc = normalize_dir(selfdir);
         let dir = up(&loc);
         let parent = up(&dir);
         let grandparent = up(&parent);
-        SelfAuto { loc, dir, parent, grandparent }
+        SelfAuto {
+            loc,
+            dir,
+            parent,
+            grandparent,
+        }
     }
 }
 
@@ -65,7 +72,9 @@ pub(crate) fn compile_default(var: &str) -> Option<&'static str> {
         "TEXMFHOME" => "~/texmf",
         "TEXMFVAR" => "~/.texlive2026/texmf-var",
         "TEXMFCONFIG" => "~/.texlive2026/texmf-config",
-        "TEXMF" => "{$TEXMFCONFIG,$TEXMFVAR,$TEXMFHOME,!!$TEXMFLOCAL,!!$TEXMFSYSCONFIG,!!$TEXMFSYSVAR,!!$TEXMFDIST}",
+        "TEXMF" => {
+            "{$TEXMFCONFIG,$TEXMFVAR,$TEXMFHOME,!!$TEXMFLOCAL,!!$TEXMFSYSCONFIG,!!$TEXMFSYSVAR,!!$TEXMFDIST}"
+        }
         "TEXMFDBS" => "{!!$TEXMFLOCAL,!!$TEXMFSYSCONFIG,!!$TEXMFSYSVAR,!!$TEXMFDIST}",
         "TEXMFDOTDIR" => ".",
         "VARTEXFONTS" => "$TEXMFVAR/fonts",
@@ -150,7 +159,10 @@ impl Config {
     }
 
     fn env_get(&self, key: &str) -> Option<&str> {
-        self.env.get(key).map(String::as_str).filter(|v| !v.is_empty())
+        self.env
+            .get(key)
+            .map(String::as_str)
+            .filter(|v| !v.is_empty())
     }
 
     fn builtin(&self, name: &str) -> Option<String> {
@@ -196,6 +208,34 @@ impl Config {
     pub fn var_value(&self, name: &str) -> Option<String> {
         let raw = self.lookup_raw(name, true)?;
         Some(self.expand_vars(&raw, 0))
+    }
+
+    /// The priority chain for a search-path variable: environment with the
+    /// program suffix, plain environment, qualified texmf.cnf, plain
+    /// texmf.cnf, then (optionally) the compile-time default.  Empty values
+    /// are treated as undefined, as kpathsea does for empty environment
+    /// variables.
+    pub fn var_chain(&self, name: &str, include_default: bool) -> Vec<String> {
+        let mut out = Vec::new();
+        let env_name = format!("{name}_{}", self.progname);
+        let mut push = |v: Option<&String>| {
+            if let Some(v) = v {
+                if !v.is_empty() {
+                    out.push(v.clone());
+                }
+            }
+        };
+        push(self.env.get(&env_name));
+        push(self.env.get(name));
+        let key = format!("{name}.{}", self.progname);
+        push(self.cnf.get(&key));
+        push(self.cnf.get(name));
+        if include_default {
+            if let Some(default) = compile_default(name) {
+                out.push(default.to_string());
+            }
+        }
+        out
     }
 
     pub fn expand_vars(&self, s: &str, depth: usize) -> String {
