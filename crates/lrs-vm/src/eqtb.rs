@@ -663,6 +663,7 @@ pub enum Location {
     ToksReg(u16),
     BoxReg(u16),
     Code(CodeKind, u8),
+    ParShape,
 }
 
 /// The old value stored with a save-stack entry.
@@ -675,6 +676,7 @@ pub enum OldValue {
     TokenList(TokenList),
     Node(Option<NodeId>),
     Font(FontId),
+    ParShape(Option<Vec<(i32, i32)>>),
 }
 
 /// One item on the save stack (§268).
@@ -830,6 +832,8 @@ pub struct Eqtb {
     pub mu_glue_regs: RegFile<GlueSpec>,
     pub toks_regs: RegFile<TokenList>,
     pub box_regs: RegFile<Option<NodeId>>,
+    pub par_shape: Option<Vec<(i32, i32)>>,
+    pub par_shape_level: Level,
 }
 
 impl Eqtb {
@@ -861,6 +865,8 @@ impl Eqtb {
             mu_glue_regs: RegFile::new(GlueSpec::default()),
             toks_regs: RegFile::new(TokenList::default()),
             box_regs: RegFile::new(None),
+            par_shape: None,
+            par_shape_level: Level::ONE,
         };
         eqtb.init_defaults();
         eqtb
@@ -1249,6 +1255,27 @@ impl Eqtb {
         self.toks_par_levels[i] = self.cur_level;
     }
 
+    pub fn par_shape(&self) -> Option<Vec<(i32, i32)>> {
+        self.par_shape.clone()
+    }
+
+    pub fn assign_par_shape(&mut self, shape: Option<Vec<(i32, i32)>>, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.par_shape = shape;
+            self.par_shape_level = Level::ONE;
+            return;
+        }
+        if self.par_shape_level != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::ParShape,
+                old: OldValue::ParShape(self.par_shape.clone()),
+                level: self.par_shape_level,
+            });
+        }
+        self.par_shape = shape;
+        self.par_shape_level = self.cur_level;
+    }
+
     pub fn assign_cur_font(&mut self, font: FontId, global: bool) {
         if global {
             self.cur_font = font;
@@ -1303,6 +1330,7 @@ impl Eqtb {
             Location::ToksReg(i) => self.toks_regs.level(i),
             Location::BoxReg(i) => self.box_regs.level(i),
             Location::Code(k, i) => self.code_levels[k as usize][i as usize],
+            Location::ParShape => self.par_shape_level,
             Location::MuGlueParam(_) => Level::ONE,
         }
     }
@@ -1362,6 +1390,10 @@ impl Eqtb {
             (Location::Code(k, i), OldValue::Int(v)) => {
                 self.codes[k as usize][i as usize] = v;
                 self.code_levels[k as usize][i as usize] = old_level;
+            }
+            (Location::ParShape, OldValue::ParShape(s)) => {
+                self.par_shape = s;
+                self.par_shape_level = old_level;
             }
             _ => return false,
         }

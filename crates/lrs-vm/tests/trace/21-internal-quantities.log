@@ -1,0 +1,285 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**21-internal-quantities.tex
+(./21-internal-quantities.tex (./prelude.tex)
+> 0.0pt.
+l.4 \showthe\wd0 
+                 \showthe\ht0 \showthe\dp0
+
+> 0.0pt.
+l.4 \showthe\wd0 \showthe\ht0 
+                              \showthe\dp0
+
+> 0.0pt.
+l.4 \showthe\wd0 \showthe\ht0 \showthe\dp0
+                                          
+
+> 5.0pt.
+l.5 \wd0=5pt \showthe\wd0
+                         
+
+> 7.0pt.
+l.6 \ht0=7pt \showthe\ht0
+                         
+
+> 2.0pt.
+l.7 \dp0=2pt \showthe\dp0
+                         
+
+> 0.0pt.
+l.9 \showthe\wd1 
+                 \showthe\ht1 \showthe\dp1
+
+> 3.0pt.
+l.9 \showthe\wd1 \showthe\ht1 
+                              \showthe\dp1
+
+> 0.0pt.
+l.9 \showthe\wd1 \showthe\ht1 \showthe\dp1
+                                          
+
+> -1.
+l.10 \setbox2=\hbox{x}\showthe\lastnodetype
+                                           
+
+> 0.
+l.12 \showthe\lastpenalty
+                          \showthe\lastkern \showthe\lastskip
+
+> 0.0pt.
+l.12 \showthe\lastpenalty \showthe\lastkern
+                                            \showthe\lastskip
+
+> 0.0pt.
+l.12 ...enalty \showthe\lastkern \showthe\lastskip
+                                                  
+
+> 50.
+l.13 \penalty 50 \showthe\lastpenalty
+                                      \showthe\lastnodetype
+
+> 13.
+l.13 ...\showthe\lastpenalty \showthe\lastnodetype
+                                                  
+
+> 2.0pt.
+l.14 \kern 2pt \showthe\lastkern
+                                 \showthe\lastskip \showthe\lastnodetype
+
+> 0.0pt.
+l.14 \kern 2pt \showthe\lastkern \showthe\lastskip
+                                                   \showthe\lastnodetype
+
+> 12.
+l.14 ...rn \showthe\lastskip \showthe\lastnodetype
+                                                  
+
+> 1.0pt plus 2.0fil.
+l.15 \vskip 1pt plus 2fil \showthe\lastskip
+                                            \showthe\lastnodetype
+
+> 11.
+l.15 ...il \showthe\lastskip \showthe\lastnodetype
+                                                  
+
+> 1.
+l.16 \hbox{x}\showthe\lastnodetype
+                                  }
+
+> 2.
+l.17 \showthe\eTeXversion
+                          \showthe\inputlineno \showthe\badness
+
+> 17.
+l.17 \showthe\eTeXversion \showthe\inputlineno
+                                               \showthe\badness
+
+> 0.
+l.17 ...sion \showthe\inputlineno \showthe\badness
+                                                  
+
+> 0.
+l.18 \showthe\deadcycles
+                         \deadcycles=3 \showthe\deadcycles \deadcycles=0
+
+> 3.
+l.18 ...adcycles \deadcycles=3 \showthe\deadcycles
+                                                   \deadcycles=0
+
+> 0.
+l.19 \showthe\insertpenalties
+                              \insertpenalties=2 \showthe\insertpenalties
+
+> 2.
+l.19 ...insertpenalties=2 \showthe\insertpenalties
+                                                  
+
+> 0.
+l.20 \showthe\prevgraf
+                       \prevgraf=2 \showthe\prevgraf
+
+> 2.
+l.20 ...the\prevgraf \prevgraf=2 \showthe\prevgraf
+                                                  
+
+! Improper \spacefactor.
+l.21 \showthe\spacefactor
+                         
+You can refer to \spacefactor only in horizontal mode;
+you can refer to \prevdepth only in vertical mode; and
+neither of these is meaningful inside \write. So
+I'm forgetting what you said and using zero instead.
+
+> 0.
+l.21 \showthe\spacefactor
+                         
+
+> 2.
+l.23 \showthe\parshape
+                      
+
+> 60.0pt.
+l.24 \showthe\parshapelength1 
+                              \showthe\parshapeindent1
+
+> 10.0pt.
+l.24 ...e\parshapelength1 \showthe\parshapeindent1
+                                                  
+
+> 40.0pt.
+l.25 \showthe\parshapelength2 
+                              \showthe\parshapeindent2
+
+> 20.0pt.
+l.25 ...e\parshapelength2 \showthe\parshapeindent2
+                                                  
+
+> 10.0pt.
+l.26 \showthe\parshapedimen1 
+                             \showthe\parshapedimen2 \showthe\parshapedimen3...
+
+> 60.0pt.
+l.26 ...he\parshapedimen1 \showthe\parshapedimen2 
+                                                  \showthe\parshapedimen3 \s...
+
+> 20.0pt.
+l.26 ...he\parshapedimen2 \showthe\parshapedimen3 
+                                                  \showthe\parshapedimen4
+
+> 40.0pt.
+l.26 ...the\parshapedimen3 \showthe\parshapedimen4
+                                                  
+
+> 1.
+l.27 {\parshape 1 5pt 30pt \showthe\parshape
+                                             \showthe\parshapelength1}
+
+> 30.0pt.
+<to be read again> 
+                   }
+l.27 ...showthe\parshape \showthe\parshapelength1}
+                                                  
+
+> 2.
+l.28 \showthe\parshape
+                      
+
+> 0.
+l.29 \parshape=0 \showthe\parshape
+                                   \showthe\parshapelength1
+
+> 0.0pt.
+l.29 ...\showthe\parshape \showthe\parshapelength1
+                                                  
+
+> 500.
+l.30 ...hbox{\spacefactor=500 \showthe\spacefactor
+                                                   \showthe\prevgraf}
+
+> 2.
+l.30 ...500 \showthe\spacefactor \showthe\prevgraf
+                                                  }
+
+! Improper \prevdepth.
+l.31 \setbox4=\hbox{\showthe\prevdepth
+                                      }
+You can refer to \spacefactor only in horizontal mode;
+you can refer to \prevdepth only in vertical mode; and
+neither of these is meaningful inside \write. So
+I'm forgetting what you said and using zero instead.
+
+> 0.
+l.31 \setbox4=\hbox{\showthe\prevdepth
+                                      }
+
+! You can't use `\prevdepth' in restricted horizontal mode.
+l.32 \setbox5=\hbox{\prevdepth
+                              =1pt}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+> 7.50002pt.
+l.34 \showthe\fontcharwd\tenrm`A 
+                                 \showthe\fontcharht\tenrm`A
+
+> 6.83331pt.
+l.34 ...charwd\tenrm`A \showthe\fontcharht\tenrm`A
+                                                  
+
+> 1.94444pt.
+l.35 \showthe\fontchardp\tenrm`g 
+                                 \showthe\fontcharic\tenrm`A
+
+> 0.0pt.
+l.35 ...chardp\tenrm`g \showthe\fontcharic\tenrm`A
+                                                  
+
+> \lastpenalty=\lastpenalty.
+l.36 \show\lastpenalty
+                       \show\lastkern \show\lastskip \show\lastnodetype
+
+> \lastkern=\lastkern.
+l.36 \show\lastpenalty \show\lastkern
+                                      \show\lastskip \show\lastnodetype
+
+> \lastskip=\lastskip.
+l.36 ...\lastpenalty \show\lastkern \show\lastskip
+                                                   \show\lastnodetype
+
+> \lastnodetype=\lastnodetype.
+l.36 ...lastkern \show\lastskip \show\lastnodetype
+                                                  
+
+> \fontcharwd=\fontcharwd.
+l.37 \show\fontcharwd
+                      \show\parshapedimen \show\interactionmode
+
+> \parshapedimen=\parshapedimen.
+l.37 \show\fontcharwd \show\parshapedimen
+                                          \show\interactionmode
+
+> \interactionmode=\interactionmode.
+l.37 ... \show\parshapedimen \show\interactionmode
+                                                  
+
+> \deadcycles=\deadcycles.
+l.38 \show\deadcycles
+                      \show\wd \show\spacefactor
+
+> \wd=\wd.
+l.38 \show\deadcycles \show\wd
+                               \show\spacefactor
+
+> \spacefactor=\spacefactor.
+l.38 \show\deadcycles \show\wd \show\spacefactor
+                                                
+
+> 1.
+l.39 \showthe\interactionmode
+                             
+
+ )
+No pages of output.

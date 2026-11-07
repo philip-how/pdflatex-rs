@@ -512,13 +512,15 @@ impl Vm {
                 self.print_esc("skip");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_regs.get(*index);
+                self.print_spec(&spec, "pt");
             }
             Payload::MuGlueReg(index) => {
                 self.print_esc("muskip");
                 self.print_int(*index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.mu_glue_regs.get(*index);
+                self.print_spec(&spec, "mu");
             }
             Payload::ToksReg(index) => {
                 self.print_esc("toks");
@@ -566,12 +568,14 @@ impl Vm {
             Location::GlueParam(code) => {
                 self.print_skip_param(code as usize);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_par(code as usize);
+                self.print_spec(&spec, "pt");
             }
             Location::MuGlueParam(code) => {
                 self.print_skip_param(15 + code as usize);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.glue_par(15 + code as usize);
+                self.print_spec(&spec, "mu");
             }
             Location::ToksParam(code) => {
                 self.print_cmd_chr(ASSIGN_TOKS, code as i32);
@@ -608,13 +612,15 @@ impl Vm {
                 self.print_esc("skip");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0pt");
+                let spec = self.eqtb.glue_regs.get(index);
+                self.print_spec(&spec, "pt");
             }
             Location::MuGlueReg(index) => {
                 self.print_esc("muskip");
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
-                self.print_str("0.0mu");
+                let spec = self.eqtb.mu_glue_regs.get(index);
+                self.print_spec(&spec, "mu");
             }
             Location::ToksReg(index) => {
                 self.print_esc("toks");
@@ -638,6 +644,12 @@ impl Vm {
                 self.print_int(index as i32);
                 self.print_char(b'=' as i32);
                 self.print_int(self.eqtb.code(kind, index));
+            }
+            Location::ParShape => {
+                self.print_esc("parshape");
+                self.print_char(b'=' as i32);
+                let count = self.eqtb.par_shape().map(|s| s.len()).unwrap_or(0);
+                self.print_int(count as i32);
             }
         }
     }
@@ -824,10 +836,22 @@ impl Vm {
             RADICAL => self.print_esc("radical"),
             END_CS_NAME => self.print_esc("endcsname"),
             LAST_ITEM => self.print_esc(match chr_code {
-                0 => "lastpenalty",
-                1 => "currentgrouplevel",
-                2 => "currentgrouptype",
-                3 => "lastskip",
+                crate::scan::LAST_PENALTY_CODE => "lastpenalty",
+                crate::scan::LAST_KERN_CODE => "lastkern",
+                crate::scan::LAST_SKIP_CODE => "lastskip",
+                crate::scan::LAST_NODE_TYPE_CODE => "lastnodetype",
+                crate::scan::INPUT_LINE_NO_CODE => "inputlineno",
+                crate::scan::BADNESS_CODE => "badness",
+                crate::scan::ETEX_VERSION_CODE => "eTeXversion",
+                crate::scan::CURRENT_GROUP_LEVEL_CODE => "currentgrouplevel",
+                crate::scan::CURRENT_GROUP_TYPE_CODE => "currentgrouptype",
+                crate::scan::FONT_CHAR_WD_CODE => "fontcharwd",
+                crate::scan::FONT_CHAR_HT_CODE => "fontcharht",
+                crate::scan::FONT_CHAR_DP_CODE => "fontchardp",
+                crate::scan::FONT_CHAR_IC_CODE => "fontcharic",
+                crate::scan::PAR_SHAPE_LENGTH_CODE => "parshapelength",
+                crate::scan::PAR_SHAPE_INDENT_CODE => "parshapeindent",
+                crate::scan::PAR_SHAPE_DIMEN_CODE => "parshapedimen",
                 _ => "lastitem",
             }),
             TOKS_REGISTER => self.print_esc("toks"),
@@ -904,10 +928,10 @@ impl Vm {
                 6 => "pageshrink",
                 _ => "pagedepth",
             }),
-            SET_PAGE_INT => self.print_esc(if chr_code == 0 {
-                "deadcycles"
-            } else {
-                "insertpenalties"
+            SET_PAGE_INT => self.print_esc(match chr_code {
+                0 => "deadcycles",
+                1 => "insertpenalties",
+                _ => "interactionmode",
             }),
             SET_BOX_DIMEN => self.print_esc(if chr_code == 0 {
                 "wd"

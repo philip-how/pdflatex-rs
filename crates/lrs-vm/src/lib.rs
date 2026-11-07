@@ -186,6 +186,15 @@ pub struct State {
     pub dead_cycles: i32,
     pub total_pages: i32,
     pub output_active: bool,
+    // §220/§1296: values behind \lastpenalty, \lastkern, \lastskip,
+    // \lastnodetype and \badness, and the \mag freeze (§618).
+    pub last_penalty: i32,
+    pub last_kern: i32,
+    pub last_glue: Option<GlueSpec>,
+    pub last_node_type: i32,
+    pub last_badness: i32,
+    pub insert_penalties: i32,
+    pub mag_set: i32,
 }
 
 /// The interpreter: serializable `State` plus the host services that must
@@ -293,6 +302,13 @@ impl Vm {
             dead_cycles: 0,
             total_pages: 0,
             output_active: false,
+            last_penalty: 0,
+            last_kern: 0,
+            last_glue: None,
+            last_node_type: -1,
+            last_badness: 0,
+            insert_penalties: 0,
+            mag_set: 0,
         };
         let host = Host::new();
         let mut vm = Vm {

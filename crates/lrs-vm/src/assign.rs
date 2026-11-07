@@ -510,6 +510,135 @@ impl Vm {
         self.error();
     }
 
+    /// §1208-1280 handler for `SET_AUX` (`\spacefactor` or `\prevdepth`).
+    fn assign_set_aux(&mut self, _a: i32, _global: bool) {
+        let want = if self.cur_chr == 0 { HMODE } else { VMODE };
+        if want != self.mode.abs() {
+            self.print_err("You can't use `");
+            self.print_cmd_chr(SET_AUX, self.cur_chr);
+            self.print_str("' in ");
+            self.print_mode(self.mode);
+            self.help(&[
+                "Sorry, but I'm not programmed to handle this case;",
+                "I'll just pretend that you didn't ask for it.",
+                "If you're in the wrong mode, you might be able to",
+                "return to the right one by typing `I}' or `I$' or `I\\par'.",
+            ]);
+            self.error();
+            return;
+        }
+        self.scan_optional_equals();
+        if want == VMODE {
+            self.scan_normal_dimen();
+            self.cur_list.prev_depth = self.cur_val.int();
+        } else {
+            self.scan_int();
+            let v = self.cur_val.int();
+            if v <= 0 || v > 32767 {
+                self.print_err("Bad space factor");
+                self.help(&["I allow only values in the range 1..32767 here."]);
+                self.int_error(v);
+            } else {
+                self.cur_list.space_factor = v;
+            }
+        }
+    }
+
+    /// §1208-1280 handler for `SET_PREV_GRAF`.
+    fn assign_set_prev_graf(&mut self, _a: i32, _global: bool) {
+        self.scan_optional_equals();
+        self.scan_int();
+        let v = self.cur_val.int();
+        if v < 0 {
+            self.print_err("Bad ");
+            self.print_esc("prevgraf");
+            self.help(&["I allow only nonnegative values here."]);
+            self.int_error(v);
+        } else if self.cur_list.mode.abs() == VMODE {
+            self.cur_list.prev_graf = v;
+        } else if let Some(n) = self
+            .nest
+            .iter_mut()
+            .rev()
+            .find(|n| n.mode.abs() == VMODE)
+        {
+            n.prev_graf = v;
+        }
+    }
+
+    /// §1208-1280 handler for `SET_PAGE_INT` (`\deadcycles`,
+    /// `\insertpenalties` and e-TeX's `\interactionmode`).
+    fn assign_set_page_int(&mut self, _a: i32, _global: bool) {
+        let c = self.cur_chr;
+        self.scan_optional_equals();
+        self.scan_int();
+        let v = self.cur_val.int();
+        match c {
+            0 => self.dead_cycles = v,
+            1 => self.insert_penalties = v,
+            _ => {
+                // etex.ch: new_interaction.
+                self.print_ln();
+                self.interaction = v as u8;
+                self.selector = if self.interaction == BATCH_MODE {
+                    crate::NO_PRINT
+                } else {
+                    TERM_ONLY
+                };
+                if self.log_opened {
+                    self.selector += 2;
+                }
+            }
+        }
+    }
+
+    /// §1208-1280 handler for `SET_BOX_DIMEN` (`\wd`, `\ht`, `\dp`).
+    fn assign_set_box_dimen(&mut self, _a: i32, _global: bool) {
+        let which = self.cur_chr;
+        self.scan_register_num();
+        let n = self.cur_val.int() as u16;
+        self.scan_optional_equals();
+        self.scan_normal_dimen();
+        let v = self.cur_val.int();
+        let Some(id) = self.eqtb.box_regs.get(n) else {
+            return;
+        };
+        match self.nodes.get_mut(id) {
+            Some(crate::nodes::Node::HList(b)) | Some(crate::nodes::Node::VList(b)) => {
+                match which {
+                    0 => b.width = v,
+                    1 => b.height = v,
+                    _ => b.depth = v,
+                }
+            }
+            Some(crate::nodes::Node::Unset(b)) => match which {
+                0 => b.width = v,
+                1 => b.height = v,
+                _ => b.depth = v,
+            },
+            _ => {}
+        }
+    }
+
+    /// §1208-1280 handler for `SET_SHAPE` (`\parshape`).
+    fn assign_set_shape(&mut self, _a: i32, global: bool) {
+        self.scan_optional_equals();
+        self.scan_int();
+        let n = self.cur_val.int();
+        let mut shape = Vec::new();
+        if n > 0 {
+            for _ in 0..n {
+                self.scan_normal_dimen();
+                let indent = self.cur_val.int();
+                self.scan_normal_dimen();
+                let width = self.cur_val.int();
+                shape.push((indent, width));
+            }
+        }
+        let value = if n <= 0 { None } else { Some(shape) };
+        self.eqtb.assign_par_shape(value, global);
+    }
+
     /// §1208-1280 handler for `TOKS_REGISTER | ASSIGN_TOKS`.
     fn assign_assign_toks(&mut self, _a: i32, global: bool) {
         let q_cs = self.cur_cs;
@@ -721,6 +850,11 @@ pub fn register(r: &mut Registry) {
     r.assign_handler(TOKS_REGISTER, Vm::assign_assign_toks);
     r.assign_handler(ASSIGN_TOKS, Vm::assign_assign_toks);
     r.assign_handler(SET_INTERACTION, Vm::assign_set_interaction);
+    r.assign_handler(SET_AUX, Vm::assign_set_aux);
+    r.assign_handler(SET_PREV_GRAF, Vm::assign_set_prev_graf);
+    r.assign_handler(SET_PAGE_INT, Vm::assign_set_page_int);
+    r.assign_handler(SET_BOX_DIMEN, Vm::assign_set_box_dimen);
+    r.assign_handler(SET_SHAPE, Vm::assign_set_shape);
     r.assign_handler(SET_FONT, Vm::assign_set_font);
     r.assign_handler(DEF_FONT, Vm::assign_def_font);
     r.assign_handler(DEF_FAMILY, Vm::assign_def_family);
@@ -768,8 +902,32 @@ pub fn register(r: &mut Registry) {
     r.primitive("toks", TOKS_REGISTER, 0);
     r.primitive("skipdef", SHORTHAND_DEF, 4);
     r.primitive("muskipdef", SHORTHAND_DEF, 5);
-    r.primitive("currentgrouplevel", LAST_ITEM, 1);
-    r.primitive("currentgrouptype", LAST_ITEM, 2);
+    r.primitive("currentgrouplevel", LAST_ITEM, crate::scan::CURRENT_GROUP_LEVEL_CODE);
+    r.primitive("currentgrouptype", LAST_ITEM, crate::scan::CURRENT_GROUP_TYPE_CODE);
+    r.primitive("lastpenalty", LAST_ITEM, crate::scan::LAST_PENALTY_CODE);
+    r.primitive("lastkern", LAST_ITEM, crate::scan::LAST_KERN_CODE);
+    r.primitive("lastskip", LAST_ITEM, crate::scan::LAST_SKIP_CODE);
+    r.primitive("lastnodetype", LAST_ITEM, crate::scan::LAST_NODE_TYPE_CODE);
+    r.primitive("inputlineno", LAST_ITEM, crate::scan::INPUT_LINE_NO_CODE);
+    r.primitive("badness", LAST_ITEM, crate::scan::BADNESS_CODE);
+    r.primitive("eTeXversion", LAST_ITEM, crate::scan::ETEX_VERSION_CODE);
+    r.primitive("fontcharwd", LAST_ITEM, crate::scan::FONT_CHAR_WD_CODE);
+    r.primitive("fontcharht", LAST_ITEM, crate::scan::FONT_CHAR_HT_CODE);
+    r.primitive("fontchardp", LAST_ITEM, crate::scan::FONT_CHAR_DP_CODE);
+    r.primitive("fontcharic", LAST_ITEM, crate::scan::FONT_CHAR_IC_CODE);
+    r.primitive("parshapelength", LAST_ITEM, crate::scan::PAR_SHAPE_LENGTH_CODE);
+    r.primitive("parshapeindent", LAST_ITEM, crate::scan::PAR_SHAPE_INDENT_CODE);
+    r.primitive("parshapedimen", LAST_ITEM, crate::scan::PAR_SHAPE_DIMEN_CODE);
+    r.primitive("spacefactor", SET_AUX, 0);
+    r.primitive("prevdepth", SET_AUX, 1);
+    r.primitive("prevgraf", SET_PREV_GRAF, 0);
+    r.primitive("deadcycles", SET_PAGE_INT, 0);
+    r.primitive("insertpenalties", SET_PAGE_INT, 1);
+    r.primitive("interactionmode", SET_PAGE_INT, 2);
+    r.primitive("wd", SET_BOX_DIMEN, 0);
+    r.primitive("ht", SET_BOX_DIMEN, 1);
+    r.primitive("dp", SET_BOX_DIMEN, 2);
+    r.primitive("parshape", SET_SHAPE, 0);
     r.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
     r.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
 
