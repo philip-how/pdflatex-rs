@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-tracingnesting.tex
+(./04-conditionals-tracingnesting.tex (./prelude.tex) (./aux/ifopen.tex OPEN-IF
+Warning: end of file when \iftrue entered on line 2 is incomplete
+) AFTER-IF (./aux/groupopen.tex OPEN-GROUP
+Warning: end of file when semi simple group (level 1) entered at line 2 is incomplete
+) AFTER-GROUP )
+No pages of output.

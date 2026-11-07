@@ -14,6 +14,7 @@ pub mod dispatch;
 pub mod eqtb;
 pub mod error;
 pub mod expand;
+pub mod expr;
 pub mod fonts;
 pub mod host;
 pub mod hyph;
@@ -21,7 +22,11 @@ pub mod ids;
 pub mod input;
 pub mod io;
 pub mod list_primitives;
+pub mod mathmode;
 pub mod nodes;
+pub mod pdfext;
+pub mod pdfstate;
+pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
@@ -120,6 +125,14 @@ pub struct State {
     /// §922-966: patterns, packed trie, exception dictionary and `cur_lang`.
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenList>,
+    /// §510: condition stack and its per-file bookkeeping.
+    pub cond: crate::cond::CondStack,
+    /// The mode last shown by `show_cur_cmd_chr` (§510).
+    pub shown_mode: i32,
+    /// pdfTeX `is_in_csname`, used by `\ifincsname`.
+    pub is_in_csname: bool,
+    /// pdfTeX random-number and timer state.
+    pub pdf: crate::pdfstate::PdfState,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -209,6 +222,8 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// Transient flag while scanning an e-TeX expression (not saved).
+    pub(crate) expr_had_error: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -240,6 +255,10 @@ impl Vm {
             fonts: vec![crate::fonts::FontInfo::null()],
             hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
+            cond: crate::cond::CondStack::default(),
+            shown_mode: 0,
+            is_in_csname: false,
+            pdf: crate::pdfstate::PdfState::new(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,
@@ -322,6 +341,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            expr_had_error: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -357,6 +377,9 @@ impl Vm {
             payload,
             level: Level::ONE,
         };
+        self.eqtb
+            .primitives
+            .insert(name.as_bytes().to_vec(), (ty, value));
     }
 
     pub fn cs_display_name(&self, cs: CsId) -> Vec<u8> {
@@ -392,7 +415,8 @@ impl Vm {
             self.print_char(b'}' as i32);
             self.end_diagnostic(false);
         }
-        if !self.eqtb.begin_group(group, line) {
+        let file = self.in_open;
+        if !self.eqtb.begin_group(group, line, file) {
             self.overflow("grouping levels", Level::MAX as i32);
         }
     }
@@ -653,7 +677,17 @@ impl Vm {
                     group,
                     boundary,
                     line,
+                    file,
                 } => {
+                    // etex.ch §28: a group entered in one file and ended in
+                    // another is reported under \tracingnesting.
+                    if file < self.in_open {
+                        // Entered in an outer file, ended in a nested one.
+                        // The reverse case was already reported by
+                        // file_warning when the inner file ended.
+                        let ending_group = self.eqtb.cur_group;
+                        self.group_warning(ending_group, line);
+                    }
                     if self.tracing_groups() > 0 {
                         let level = self.eqtb.cur_level;
                         self.begin_diagnostic();

@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-expanded.tex
+(./08-etex-expanded.tex (./prelude.tex) [AB]
+> \x=macro:
+->AB.
+l.5 \edef\x{\expanded{\b}}\show\x
+                                 
+
+> \y=macro:
+->A.
+l.6 \edef\y{\expanded{\unexpanded{\a}}}\show\y
+                                              
+
+[A]
+> \z=macro:
+->\expanded {\b }.
+l.9 \show\z
+           
+
+ )
+No pages of output.

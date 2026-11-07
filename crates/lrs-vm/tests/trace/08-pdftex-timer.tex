@@ -1,0 +1,5 @@
+\input prelude
+\pdfresettimer
+\ifnum\pdfelapsedtime<0 \message{NEG}\else\message{NONNEG}\fi
+\ifnum\pdfelapsedtime<100000000 \message{SMALL}\else\message{LARGE}\fi
+\end

@@ -420,6 +420,7 @@ dependencies = [
 name = "lrs-vm"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "lrs-kpse",
 ]
 

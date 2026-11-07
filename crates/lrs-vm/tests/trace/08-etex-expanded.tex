@@ -1,0 +1,10 @@
+\input prelude
+\def\a{A}
+\def\b{\a B}
+\message{[\expanded{\b}]}
+\edef\x{\expanded{\b}}\show\x
+\edef\y{\expanded{\unexpanded{\a}}}\show\y
+\message{[\expanded{\unexpanded{\a}}]}
+\expandafter\def\csname z\endcsname{\expanded{\b}}
+\show\z
+\end

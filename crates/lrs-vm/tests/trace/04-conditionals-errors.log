@@ -1,0 +1,24 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-errors.tex
+(./04-conditionals-errors.tex (./prelude.tex)
+! Missing = inserted for \ifnum.
+<to be read again> 
+                   2
+l.2 \ifnum1 2
+              \message{aftermissing}\fi
+I was expecting to see `<', `=', or `>'. Didn't.
+
+! Extra \or.
+l.4 \iftrue\or
+              \fi
+I'm ignoring this; it doesn't match any \if.
+
+! Extra \fi.
+l.5 \iffalse\fi\fi
+                  
+I'm ignoring this; it doesn't match any \if.
+
+ )
+No pages of output.

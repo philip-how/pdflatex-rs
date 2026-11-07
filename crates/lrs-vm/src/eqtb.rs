@@ -32,7 +32,9 @@ pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
 pub const FROZEN_NULL_FONT: usize = FROZEN_CONTROL_SEQUENCE + 10;
-pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 11;
+/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).
+pub const FROZEN_PRIMITIVE: usize = FROZEN_CONTROL_SEQUENCE + 11;
+pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 12;
 /// First dynamically allocated multiletter control sequence.
 pub const HASH_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
 
@@ -505,6 +507,8 @@ pub enum Payload {
     Int(i32),
     Char(i32),
     Macro(TokenList),
+    /// An e-TeX `\protected` macro body (same text, different flags).
+    ProtectedMacro(TokenList),
     IntParam(u16),
     DimenParam(u16),
     GlueParam(u16),
@@ -571,7 +575,7 @@ impl Payload {
         match self {
             Payload::None => 0,
             Payload::Int(v) | Payload::Char(v) => *v,
-            Payload::Macro(_) => 0,
+            Payload::Macro(_) | Payload::ProtectedMacro(_) => 0,
             Payload::IntParam(i)
             | Payload::DimenParam(i)
             | Payload::GlueParam(i)
@@ -593,9 +597,14 @@ impl Payload {
 
     pub fn macro_list(&self) -> Option<TokenList> {
         match self {
-            Payload::Macro(list) => Some(list.clone()),
+            Payload::Macro(list) | Payload::ProtectedMacro(list) => Some(list.clone()),
             _ => None,
         }
+    }
+
+    /// True for `\protected` macro bodies.
+    pub fn is_protected(&self) -> bool {
+        matches!(self, Payload::ProtectedMacro(_))
     }
 
     pub fn font(&self) -> Option<FontId> {
@@ -609,7 +618,8 @@ impl Payload {
     /// identity (as TeX compares `def_ref`); every other payload by value.
     pub fn equiv(&self, other: &Payload) -> bool {
         match (self, other) {
-            (Payload::Macro(a), Payload::Macro(b)) => a.ptr_eq(b),
+            (Payload::Macro(a), Payload::Macro(b))
+            | (Payload::ProtectedMacro(a), Payload::ProtectedMacro(b)) => a.ptr_eq(b),
             _ => self == other,
         }
     }
@@ -687,6 +697,8 @@ pub enum SaveEntry {
         group: u8,
         boundary: usize,
         line: i32,
+        /// Input-file level (eTeX `grp_stack` bookkeeping).
+        file: usize,
     },
     /// Restore one typed location (§274-284).
     Restore {
@@ -719,6 +731,7 @@ impl CsTable {
             (END_WRITE, "endwrite"),
             (FROZEN_DONT_EXPAND, "notexpanded:"),
             (FROZEN_NULL_FONT, "nullfont"),
+            (FROZEN_PRIMITIVE, "pdfprimitive"),
         ] {
             names[i] = Some(name.as_bytes().to_vec());
         }
@@ -730,6 +743,17 @@ impl CsTable {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
+    }
+
+    /// Look up an already-interned name without inserting it.
+    fn lookup(&self, name: &[u8]) -> Option<CsId> {
+        if name.len() == 1 {
+            return Some(CsId((SINGLE_BASE + name[0] as usize) as u32));
+        }
+        if name.is_empty() {
+            return Some(CsId(NULL_CS as u32));
+        }
+        self.hash.get(name).copied()
     }
 
     /// Intern a name, growing the table without a fixed ceiling.
@@ -809,6 +833,9 @@ pub struct Eqtb {
     /// Kept as plain data so `lrs-vm --list-primitives` reports exactly what
     /// the engine registered (undefined names and frozen ids do not count).
     pub primitive_names: BTreeSet<Vec<u8>>,
+    /// pdfTeX's `prim_lookup` table: primitive names and their permanent
+    /// meaning, unaffected by later `\def`/`\let`.
+    pub primitives: HashMap<Vec<u8>, (u16, i32)>,
     pub save_stack: Vec<SaveEntry>,
     pub cur_level: Level,
     pub cur_group: u8,
@@ -846,6 +873,7 @@ impl Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
             primitive_names: BTreeSet::new(),
+            primitives: HashMap::new(),
             save_stack: Vec::new(),
             cur_level: Level::ONE,
             cur_group: cmd::BOTTOM_LEVEL,
@@ -951,6 +979,11 @@ impl Eqtb {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.cs.name(cs)
+    }
+
+    /// Look up a name without creating a control sequence.
+    pub fn lookup(&self, name: &[u8]) -> Option<CsId> {
+        self.cs.lookup(name)
     }
 
     /// Compatibility accessors used by the scanner; indices are CsIds.
@@ -1405,7 +1438,7 @@ impl Eqtb {
         true
     }
 
-    pub fn begin_group(&mut self, group: u8, line: i32) -> bool {
+    pub fn begin_group(&mut self, group: u8, line: i32, file: usize) -> bool {
         let Some(next) = self.cur_level.next() else {
             return false;
         };
@@ -1413,6 +1446,7 @@ impl Eqtb {
             group: self.cur_group,
             boundary: self.cur_boundary,
             line,
+            file,
         });
         self.cur_boundary = self.save_stack.len() - 1;
         self.cur_group = group;

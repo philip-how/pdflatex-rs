@@ -1,0 +1,16 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-pdftex-escapes.tex
+(./08-pdftex-escapes.tex (./prelude.tex)
+! Undefined control sequence.
+l.2 \message{[\pdfescapestring{a(b)c\\
+                                      d\pdfescapehex{x}}]}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+[a\(b\)cd78] [a#20b#28c#29#23#23d#2Fe] [616263] [abc] [ABC@] [AB] eq lt gt short space empty-eq )
+No pages of output.
