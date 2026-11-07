@@ -349,6 +349,15 @@ impl Payload {
             _ => None,
         }
     }
+
+    /// `equiv(p)=e` in `etex.ch` §19.277.  Macro bodies compare by pointer
+    /// identity (as TeX compares `def_ref`); every other payload by value.
+    pub fn equiv(&self, other: &Payload) -> bool {
+        match (self, other) {
+            (Payload::Macro(a), Payload::Macro(b)) => a.ptr_eq(b),
+            _ => self == other,
+        }
+    }
 }
 
 /// A meaning: command code plus a typed payload and the level that owns it.
@@ -680,6 +689,12 @@ impl Eqtb {
     #[inline]
     pub fn payload(&self, cs: CsId) -> &Payload {
         &self.meanings[cs.0 as usize].payload
+    }
+
+    /// `eq_type(p)=t and equiv(p)=e` (`etex.ch` §19.277).
+    pub fn meaning_equiv(&self, cs: CsId, meaning: &Meaning) -> bool {
+        let old = &self.meanings[cs.0 as usize];
+        old.cmd == meaning.cmd && old.payload.equiv(&meaning.payload)
     }
 
     #[inline]

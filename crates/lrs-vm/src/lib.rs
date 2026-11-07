@@ -353,26 +353,36 @@ impl Vm {
         }
     }
 
+    /// `define` with the caller's global flag (`tex.web` §1213):
+    /// `geq_define` for a global assignment, `eq_define` otherwise.
     pub fn assign_meaning(&mut self, cs: CsId, meaning: Meaning, global: bool) {
-        let old = self.eqtb.meaning(cs).clone();
-        if self.tracing_assigns() > 0 {
-            if old.cmd == meaning.cmd && old.payload == meaning.payload {
+        if global {
+            self.geq_define(cs, meaning);
+        } else {
+            self.eq_define(cs, meaning);
+        }
+    }
+
+    /// `etex.ch` §19.277: an equal meaning is a reassignment with no level
+    /// change; otherwise save the old entry and update its level.
+    pub fn eq_define(&mut self, cs: CsId, meaning: Meaning) {
+        if self.eqtb.meaning_equiv(cs, &meaning) {
+            if self.tracing_assigns() > 0 {
                 self.trace_assign(Location::Meaning(cs), "reassigning");
-                return;
             }
+            return;
+        }
+        if self.tracing_assigns() > 0 {
             self.trace_assign(Location::Meaning(cs), "changing");
         }
-        let global_now = global || self.eqtb.cur_level == Level::ONE;
-        self.eqtb.assign_meaning(cs, meaning, global_now);
+        self.eqtb.assign_meaning(cs, meaning, false);
         if self.tracing_assigns() > 0 {
             self.trace_assign(Location::Meaning(cs), "into");
         }
     }
 
-    pub fn eq_define(&mut self, cs: CsId, meaning: Meaning) {
-        self.assign_meaning(cs, meaning, false);
-    }
-
+    /// `etex.ch` §19.279: `geq_define` never takes the reassigning shortcut,
+    /// so a global definition always acquires level one.
     pub fn geq_define(&mut self, cs: CsId, meaning: Meaning) {
         if self.tracing_assigns() > 0 {
             self.trace_assign(Location::Meaning(cs), "globally changing");
@@ -383,69 +393,96 @@ impl Vm {
         }
     }
 
-    pub fn assign_int_par(&mut self, code: usize, v: i32, global: bool) {
-        if self.tracing_assigns() > 0 {
-            if self.eqtb.int_par(code) == v {
-                self.trace_assign(Location::IntParam(code as u16), "reassigning");
-                return;
+    /// `etex.ch` §19.278 `eq_word_define`.
+    pub fn eq_word_define(&mut self, loc: Location, v: i32, current: i32, assign: impl FnOnce(&mut Self)) {
+        if current == v {
+            if self.tracing_assigns() > 0 {
+                self.trace_assign(loc, "reassigning");
             }
-            self.trace_assign(Location::IntParam(code as u16), "changing");
+            return;
         }
-        self.eqtb.assign_int_par(code, v, global);
         if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::IntParam(code as u16), "into");
+            self.trace_assign(loc, "changing");
+        }
+        assign(self);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "into");
+        }
+    }
+
+    /// `etex.ch` §19.279 `geq_word_define`: always assigns and makes the
+    /// entry global, even when the value does not change.
+    pub fn geq_word_define(&mut self, loc: Location, assign: impl FnOnce(&mut Self)) {
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "globally changing");
+        }
+        assign(self);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "into");
+        }
+    }
+
+    pub fn assign_int_par(&mut self, code: usize, v: i32, global: bool) {
+        let loc = Location::IntParam(code as u16);
+        let current = self.eqtb.int_par(code);
+        if global {
+            self.geq_word_define(loc, |vm| vm.eqtb.assign_int_par(code, v, true));
+        } else {
+            self.eq_word_define(loc, v, current, |vm| {
+                vm.eqtb.assign_int_par(code, v, false)
+            });
         }
     }
 
     pub fn assign_dimen_par(&mut self, code: usize, v: i32, global: bool) {
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::DimenParam(code as u16), "changing");
-        }
-        self.eqtb.assign_dimen_par(code, v, global);
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::DimenParam(code as u16), "into");
+        let loc = Location::DimenParam(code as u16);
+        let current = self.eqtb.dimen_par(code);
+        if global {
+            self.geq_word_define(loc, |vm| vm.eqtb.assign_dimen_par(code, v, true));
+        } else {
+            self.eq_word_define(loc, v, current, |vm| {
+                vm.eqtb.assign_dimen_par(code, v, false)
+            });
         }
     }
 
     pub fn assign_code(&mut self, kind: CodeKind, index: u8, v: i32, global: bool) {
-        if self.tracing_assigns() > 0 {
-            if self.eqtb.code(kind, index) == v {
-                self.trace_assign(Location::Code(kind, index), "reassigning");
-                return;
-            }
-            self.trace_assign(Location::Code(kind, index), "changing");
-        }
-        self.eqtb.assign_code(kind, index, v, global);
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::Code(kind, index), "into");
+        let loc = Location::Code(kind, index);
+        let current = self.eqtb.code(kind, index);
+        if global {
+            self.geq_word_define(loc, |vm| {
+                vm.eqtb.assign_code(kind, index, v, true)
+            });
+        } else {
+            self.eq_word_define(loc, v, current, |vm| {
+                vm.eqtb.assign_code(kind, index, v, false)
+            });
         }
     }
 
     pub fn assign_int_reg(&mut self, index: u16, v: i32, global: bool) {
-        if self.tracing_assigns() > 0 {
-            if self.eqtb.int_regs.get(index) == v {
-                self.trace_assign(Location::IntReg(index), "reassigning");
-                return;
-            }
-            self.trace_assign(Location::IntReg(index), "changing");
-        }
-        self.eqtb.assign_int_reg(index, v, global);
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::IntReg(index), "into");
+        let loc = Location::IntReg(index);
+        let current = self.eqtb.int_regs.get(index);
+        if global {
+            self.geq_word_define(loc, |vm| vm.eqtb.assign_int_reg(index, v, true));
+        } else {
+            self.eq_word_define(loc, v, current, |vm| {
+                vm.eqtb.assign_int_reg(index, v, false)
+            });
         }
     }
 
     pub fn assign_dimen_reg(&mut self, index: u16, v: i32, global: bool) {
-        if self.tracing_assigns() > 0 {
-            if self.eqtb.dimen_regs.get(index) == v {
-                self.trace_assign(Location::DimenReg(index), "reassigning");
-                return;
-            }
-            self.trace_assign(Location::DimenReg(index), "changing");
-        }
-        self.eqtb.assign_dimen_reg(index, v, global);
-        if self.tracing_assigns() > 0 {
-            self.trace_assign(Location::DimenReg(index), "into");
+        let loc = Location::DimenReg(index);
+        let current = self.eqtb.dimen_regs.get(index);
+        if global {
+            self.geq_word_define(loc, |vm| {
+                vm.eqtb.assign_dimen_reg(index, v, true)
+            });
+        } else {
+            self.eq_word_define(loc, v, current, |vm| {
+                vm.eqtb.assign_dimen_reg(index, v, false)
+            });
         }
     }
 
