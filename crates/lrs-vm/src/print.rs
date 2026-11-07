@@ -440,7 +440,9 @@ impl Vm {
         } else {
             Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
         };
-        self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        if !self.print_register_meaning(&meaning.payload) {
+            self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        }
         if meaning.cmd >= CALL {
             self.print_char(b':' as i32);
             self.print_ln();
@@ -451,6 +453,40 @@ impl Vm {
             self.print_char(b':' as i32);
             self.print_ln();
         }
+    }
+
+    /// Print the register form of a `\countdef`-style meaning (`\count300`,
+    /// `\toks3`, ...), which is not a parameter name and therefore is not
+    /// encoded as a bare parameter code (§1225).
+    fn print_register_meaning(&mut self, payload: &Payload) -> bool {
+        match payload {
+            Payload::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(*index as i32);
+            }
+            Payload::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(*index as i32);
+            }
+            Payload::GlueReg(index) => {
+                self.print_esc("skip");
+                self.print_int(*index as i32);
+            }
+            Payload::MuGlueReg(index) => {
+                self.print_esc("muskip");
+                self.print_int(*index as i32);
+            }
+            Payload::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(*index as i32);
+            }
+            Payload::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(*index as i32);
+            }
+            _ => return false,
+        }
+        true
     }
 
     // §221: show_eqtb / typed location display.

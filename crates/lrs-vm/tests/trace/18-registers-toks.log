@@ -1,0 +1,79 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**18-registers-toks.tex
+(./18-registers-toks.tex (./prelude.tex)
+> ab cd.
+l.5 \showthe\toks1
+                  
+
+> \x \y .
+l.8 \showthe\toks2
+                  
+
+> \mytoks=\toks3.
+l.11 \show\mytoks
+                 
+
+> q.
+l.12 \showthe\mytoks
+                    
+
+> ab cd.
+l.14 \showthe\everypar
+                      
+
+> \everypar=\everypar.
+l.15 \show\everypar
+                   
+
+> \p .
+l.17 \showthe\everypar
+                      
+
+> sparse toks.
+l.20 \showthe\ta
+                
+
+> \ta=\toks30000.
+l.21 \show\ta
+             
+
+> \c=\count300.
+l.22 \countdef\c=300 \c=7 \show\c
+                                  \showthe\c
+
+> 7.
+l.22 \countdef\c=300 \c=7 \show\c \showthe\c
+                                            
+
+> \d=\dimen32767.
+l.23 \dimendef\d=32767 \d=1pt \show\d
+                                     
+
+> \s=\skip255.
+l.24 \skipdef\s=255 \s=1pt plus 2fil \show\s
+                                            
+
+> \m=\muskip254.
+l.25 \muskipdef\m=254 \m=3mu \show\m
+                                    
+
+> \ch=\char"41.
+l.26 \chardef\ch=65 \show\ch
+                             \showthe\ch
+
+> 65.
+l.26 \chardef\ch=65 \show\ch \showthe\ch
+                                        
+
+> \mc=\mathchar"1234.
+l.27 \mathchardef\mc="1234 \show\mc
+                                    \showthe\mc
+
+> 4660.
+l.27 \mathchardef\mc="1234 \show\mc \showthe\mc
+                                               
+
+MEAN=\count300 TMEAN=\toks3 SM=\skip255MM=\muskip254 )
+No pages of output.
