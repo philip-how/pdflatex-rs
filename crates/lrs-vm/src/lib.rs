@@ -391,7 +391,8 @@ impl Vm {
             self.print_char(b'}' as i32);
             self.end_diagnostic(false);
         }
-        if !self.eqtb.begin_group(group, line) {
+        let file = self.in_open;
+        if !self.eqtb.begin_group(group, line, file) {
             self.overflow("grouping levels", Level::MAX as i32);
         }
     }
@@ -652,7 +653,17 @@ impl Vm {
                     group,
                     boundary,
                     line,
+                    file,
                 } => {
+                    // etex.ch §28: a group entered in one file and ended in
+                    // another is reported under \tracingnesting.
+                    if file < self.in_open {
+                        // Entered in an outer file, ended in a nested one.
+                        // The reverse case was already reported by
+                        // file_warning when the inner file ended.
+                        let ending_group = self.eqtb.cur_group;
+                        self.group_warning(ending_group, line);
+                    }
                     if self.tracing_groups() > 0 {
                         let level = self.eqtb.cur_level;
                         self.begin_diagnostic();

@@ -742,7 +742,7 @@ impl Vm {
             self.cond.if_stack[i] = depth.saturating_sub(1);
             i -= 1;
         }
-        if warned {
+        if warned && self.eqtb.int_par(TRACING_NESTING_CODE) > 0 {
             self.print_nl("Warning: end of ");
             self.print_cmd_chr(IF_TEST, self.cond.cur_if);
             if self.cond.line != 0 {
@@ -757,6 +757,26 @@ impl Vm {
             if self.history == SPOTLESS {
                 self.history = WARNING_ISSUED;
             }
+        }
+    }
+
+    /// etex.ch §28 `group_warning`: a group entered in one file ended in
+    /// another.  Only reported when `\tracingnesting>0`.
+    pub fn group_warning(&mut self, group: u8, line: i32) {
+        let tracing = self.eqtb.int_par(TRACING_NESTING_CODE);
+        if tracing <= 0 {
+            return;
+        }
+        let level = self.eqtb.cur_level.get();
+        self.print_nl("Warning: end of ");
+        self.print_group(group, level, line, true);
+        self.print_str(" of a different file");
+        self.print_ln();
+        if tracing > 1 {
+            self.show_context();
+        }
+        if self.history == SPOTLESS {
+            self.history = WARNING_ISSUED;
         }
     }
 

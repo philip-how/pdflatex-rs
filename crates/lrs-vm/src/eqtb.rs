@@ -459,6 +459,8 @@ pub enum SaveEntry {
         group: u8,
         boundary: usize,
         line: i32,
+        /// Input-file level (eTeX `grp_stack` bookkeeping).
+        file: usize,
     },
     /// Restore one typed location (§274-284).
     Restore {
@@ -1143,7 +1145,7 @@ impl Eqtb {
         true
     }
 
-    pub fn begin_group(&mut self, group: u8, line: i32) -> bool {
+    pub fn begin_group(&mut self, group: u8, line: i32, file: usize) -> bool {
         let Some(next) = self.cur_level.next() else {
             return false;
         };
@@ -1151,6 +1153,7 @@ impl Eqtb {
             group: self.cur_group,
             boundary: self.cur_boundary,
             line,
+            file,
         });
         self.cur_boundary = self.save_stack.len() - 1;
         self.cur_group = group;

@@ -54,8 +54,8 @@ impl Vm {
     pub fn maybe_file_warning(&mut self) {
         if self.eqtb.int_par(TRACING_NESTING_CODE) > 0
             && self.in_open < self.cond.grp_stack.len()
-            && (self.cond.grp_stack[self.in_open] != self.eqtb.save_stack.len()
-                || self.cond.if_stack[self.in_open] != self.cond.depth())
+            && (self.eqtb.save_stack.len() > self.cond.grp_stack[self.in_open]
+                || self.cond.depth() > self.cond.if_stack[self.in_open])
         {
             self.file_warning();
         }
