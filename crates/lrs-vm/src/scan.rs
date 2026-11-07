@@ -1220,8 +1220,42 @@ mod tests {
         vm
     }
 
-    /// `scan_toks` keeps its result in a local vector.  Two scans (and, by
-    /// construction, a nested scan) therefore own independent lists.
+    /// A test-only expandable command whose handler starts a nested
+    /// `scan_toks` on the following braced text.  If `scan_toks` used shared
+    /// state, the inner scan would clobber the outer list.
+    fn nested_scan_handler(vm: &mut Vm) {
+        let inner = vm.scan_toks(false, false);
+        assert_eq!(inner, vec![Token::other(b'i')]);
+    }
+
+    #[test]
+    fn scan_toks_nested_scans_keep_their_own_list() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.primitive("nested", crate::cmd::TOP_BOT_MARK, 0);
+        let cs = vm.id_lookup(b"nested");
+        {
+            let mut r = crate::registry::Registry::new(&mut vm.state.eqtb, &mut vm.handlers);
+            r.expand_handler(crate::cmd::TOP_BOT_MARK, nested_scan_handler);
+        }
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::other(b'a'),
+                Token::cs(cs),
+                Token::left_brace(),
+                Token::other(b'i'),
+                Token::right_brace(),
+                Token::other(b'b'),
+                Token::right_brace(),
+            ]),
+            0,
+        );
+        let outer = vm.scan_toks(false, true);
+        assert_eq!(outer, vec![Token::other(b'a'), Token::other(b'b')]);
+    }
+
+    /// `scan_toks` keeps its result in a local vector.  Two scans therefore
+    /// own independent lists.
     #[test]
     fn scan_toks_returns_owned_lists() {
         let mut vm = vm_with_input(vec![

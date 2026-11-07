@@ -546,7 +546,7 @@ impl Vm {
         }
     }
 
-    pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool, mu: bool) {
+    pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool, _mu: bool) {
         // Ordinary and math glue parameters share the same 18-entry table
         // (§232); `mu` only selects the scanned unit.
         let loc = Location::GlueParam(code as u16);
