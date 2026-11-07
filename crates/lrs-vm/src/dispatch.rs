@@ -48,6 +48,7 @@ impl Vm {
                 }
             }
             PAR_END => {}
+            MATH_SHIFT => self.math_shift(),
             LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
             RIGHT_BRACE => self.handle_right_brace(),
             BEGIN_GROUP => self.new_save_level(SEMI_SIMPLE_GROUP),
@@ -269,6 +270,8 @@ impl Vm {
                 self.show_save_groups();
             }
         }
+        // §1335: report every conditional still open at \end.
+        self.final_cleanup_conditionals();
         if self.history != SPOTLESS
             && (self.history == crate::cmd::WARNING_ISSUED || self.interaction < ERROR_STOP_MODE)
             && self.selector == TERM_AND_LOG

@@ -1,0 +1,8 @@
+\input prelude
+\edef\x{\csname a\ifincsname Y\else N\fi\endcsname}
+\show\x
+\message{\ifincsname OUTSIDE\else outside\fi}
+\def\scan{\ifincsname IN\else out\fi}
+\edef\y{\csname b\scan\endcsname}
+\show\y
+\end

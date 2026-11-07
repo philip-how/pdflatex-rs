@@ -72,6 +72,10 @@ impl<'a> Registry<'a> {
             payload: Payload::for_command(cmd, value),
             level: Level::ONE,
         };
+        // pdfTeX `prim_lookup`: the permanent primitive meaning.
+        self.eqtb
+            .primitives
+            .insert(name.as_bytes().to_vec(), (cmd, value));
     }
 
     /// Fill one of the reserved frozen control-sequence ids (§226).
@@ -80,6 +84,9 @@ impl<'a> Registry<'a> {
         debug_assert_eq!(self.eqtb.name(cs), Some(name.as_bytes()));
         self.eqtb
             .set_frozen(index, cmd, Payload::for_command(cmd, value));
+        self.eqtb
+            .primitives
+            .insert(name.as_bytes().to_vec(), (cmd, value));
     }
 
     /// Register the handler for one assignment command code (§1208).

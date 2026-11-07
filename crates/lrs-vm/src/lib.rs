@@ -19,6 +19,7 @@ pub mod host;
 pub mod ids;
 pub mod input;
 pub mod io;
+pub mod mathmode;
 pub mod nodes;
 pub mod print;
 pub mod registry;
@@ -116,6 +117,12 @@ pub struct State {
     /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
     pub fonts: Vec<crate::fonts::FontInfo>,
     pub param_stack: Vec<TokenList>,
+    /// §510: condition stack and its per-file bookkeeping.
+    pub cond: crate::cond::CondStack,
+    /// The mode last shown by `show_cur_cmd_chr` (§510).
+    pub shown_mode: i32,
+    /// pdfTeX `is_in_csname`, used by `\ifincsname`.
+    pub is_in_csname: bool,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -225,6 +232,9 @@ impl Vm {
             font_in_short_display: FontId::NULL,
             fonts: vec![crate::fonts::FontInfo::null()],
             param_stack: Vec::new(),
+            cond: crate::cond::CondStack::default(),
+            shown_mode: 0,
+            is_in_csname: false,
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,
@@ -333,6 +343,9 @@ impl Vm {
             payload,
             level: Level::ONE,
         };
+        self.eqtb
+            .primitives
+            .insert(name.as_bytes().to_vec(), (ty, value));
     }
 
     pub fn cs_display_name(&self, cs: CsId) -> Vec<u8> {

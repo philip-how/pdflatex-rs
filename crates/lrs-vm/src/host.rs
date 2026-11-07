@@ -109,10 +109,10 @@ impl Host {
     pub fn find_file(name: &str, format: lrs_kpse::Format) -> Option<(PathBuf, String)> {
         let p = Path::new(name);
         if p.is_file() {
-            let display = if p.components().count() == 1 {
-                format!("./{name}")
-            } else {
+            let display = if name.starts_with("./") || p.is_absolute() {
                 name.to_string()
+            } else {
+                format!("./{name}")
             };
             return Some((p.to_path_buf(), display));
         }

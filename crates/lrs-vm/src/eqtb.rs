@@ -268,6 +268,8 @@ pub enum Payload {
     Int(i32),
     Char(i32),
     Macro(TokenList),
+    /// An e-TeX `\protected` macro body (same text, different flags).
+    ProtectedMacro(TokenList),
     IntParam(u16),
     DimenParam(u16),
     GlueParam(u16),
@@ -334,7 +336,7 @@ impl Payload {
         match self {
             Payload::None => 0,
             Payload::Int(v) | Payload::Char(v) => *v,
-            Payload::Macro(_) => 0,
+            Payload::Macro(_) | Payload::ProtectedMacro(_) => 0,
             Payload::IntParam(i)
             | Payload::DimenParam(i)
             | Payload::GlueParam(i)
@@ -356,9 +358,14 @@ impl Payload {
 
     pub fn macro_list(&self) -> Option<TokenList> {
         match self {
-            Payload::Macro(list) => Some(list.clone()),
+            Payload::Macro(list) | Payload::ProtectedMacro(list) => Some(list.clone()),
             _ => None,
         }
+    }
+
+    /// True for `\protected` macro bodies.
+    pub fn is_protected(&self) -> bool {
+        matches!(self, Payload::ProtectedMacro(_))
     }
 
     pub fn font(&self) -> Option<FontId> {
@@ -372,7 +379,8 @@ impl Payload {
     /// identity (as TeX compares `def_ref`); every other payload by value.
     pub fn equiv(&self, other: &Payload) -> bool {
         match (self, other) {
-            (Payload::Macro(a), Payload::Macro(b)) => a.ptr_eq(b),
+            (Payload::Macro(a), Payload::Macro(b))
+            | (Payload::ProtectedMacro(a), Payload::ProtectedMacro(b)) => a.ptr_eq(b),
             _ => self == other,
         }
     }
@@ -493,6 +501,17 @@ impl CsTable {
         self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
     }
 
+    /// Look up an already-interned name without inserting it.
+    fn lookup(&self, name: &[u8]) -> Option<CsId> {
+        if name.len() == 1 {
+            return Some(CsId((SINGLE_BASE + name[0] as usize) as u32));
+        }
+        if name.is_empty() {
+            return Some(CsId(NULL_CS as u32));
+        }
+        self.hash.get(name).copied()
+    }
+
     /// Intern a name, growing the table without a fixed ceiling.
     fn lookup_or_insert(&mut self, name: &[u8]) -> CsId {
         if name.len() == 1 {
@@ -566,6 +585,9 @@ impl<T: Clone> RegFile<T> {
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
+    /// pdfTeX's `prim_lookup` table: primitive names and their permanent
+    /// meaning, unaffected by later `\def`/`\let`.
+    pub primitives: HashMap<Vec<u8>, (u16, i32)>,
     pub save_stack: Vec<SaveEntry>,
     pub cur_level: Level,
     pub cur_group: u8,
@@ -600,6 +622,7 @@ impl Eqtb {
         let mut eqtb = Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
+            primitives: HashMap::new(),
             save_stack: Vec::new(),
             cur_level: Level::ONE,
             cur_group: cmd::BOTTOM_LEVEL,
@@ -683,6 +706,11 @@ impl Eqtb {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.cs.name(cs)
+    }
+
+    /// Look up a name without creating a control sequence.
+    pub fn lookup(&self, name: &[u8]) -> Option<CsId> {
+        self.cs.lookup(name)
     }
 
     /// Compatibility accessors used by the scanner; indices are CsIds.

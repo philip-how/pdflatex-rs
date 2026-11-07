@@ -20,6 +20,12 @@ impl Vm {
         self.radix = ra;
     }
 
+    /// Re-enter the expansion dispatcher at its `reswitch` label
+    /// (`etex.ch` §25.366).
+    pub(crate) fn expand_reswitch(&mut self) {
+        self.expand_inner();
+    }
+
     fn expand_inner(&mut self) {
         if self.cur_cmd >= CALL && self.cur_cmd < END_TEMPLATE {
             self.macro_call();
@@ -66,6 +72,8 @@ impl Vm {
     // §368: \csname.
     fn do_cs_name(&mut self) {
         let mut chars: Vec<Token> = Vec::new();
+        let saved_in_csname = self.is_in_csname;
+        self.is_in_csname = true;
         loop {
             self.get_x_token();
             if self.cur_cs != CsId::NONE {
@@ -73,6 +81,7 @@ impl Vm {
             }
             chars.push(self.cur_tok);
         }
+        self.is_in_csname = saved_in_csname;
         if self.cur_cmd != END_CS_NAME {
             self.print_err("Missing ");
             self.print_esc("endcsname");
@@ -401,6 +410,16 @@ fn expand_after(vm: &mut Vm) {
     vm.back_input();
 }
 
+/// §366 / etex.ch §25.367: `\expandafter` and the `\unless` prefix share
+/// one command code; `chr_code` selects the behaviour.
+pub(crate) fn expand_after_dispatch(vm: &mut Vm) {
+    if vm.cur_chr == 0 {
+        expand_after(vm);
+    } else {
+        vm.do_unless();
+    }
+}
+
 fn expand_no_expand(vm: &mut Vm) {
     let save = vm.scanner_status;
     vm.scanner_status = NORMAL;
@@ -448,7 +467,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("string", CONVERT, 2);
     r.primitive("meaning", CONVERT, 3);
     r.primitive("jobname", CONVERT, 5);
-    r.expand_handler(EXPAND_AFTER, expand_after);
+    r.expand_handler(EXPAND_AFTER, expand_after_dispatch);
     r.expand_handler(NO_EXPAND, expand_no_expand);
     r.expand_handler(CS_NAME, expand_cs_name);
     r.expand_handler(CONVERT, expand_convert);

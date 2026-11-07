@@ -440,14 +440,60 @@ impl Vm {
         } else {
             Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
         };
-        self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
-        if meaning.cmd >= CALL {
+        if meaning.cmd >= CALL && meaning.cmd < END_TEMPLATE {
+            // etex.ch §49.1295: the protected/long/outer prefix.
+            let mut n = meaning.cmd - CALL;
+            if meaning.payload.is_protected() {
+                n += 4;
+            }
+            if (n / 4) % 2 == 1 {
+                self.print_esc("protected");
+            }
+            if n % 2 == 1 {
+                self.print_esc("long");
+            }
+            if (n / 2) % 2 == 1 {
+                self.print_esc("outer");
+            }
+            if n > 0 {
+                self.print_char(b' ' as i32);
+            }
+            self.print_str("macro");
             self.print_char(b':' as i32);
             self.print_ln();
             if let Some(list) = meaning.payload.macro_list() {
                 self.token_show(list);
             }
-        } else if meaning.cmd == TOP_BOT_MARK {
+            return;
+        }
+        match &meaning.payload {
+            Payload::IntReg(i) => {
+                self.print_esc("count");
+                self.print_int(*i as i32);
+            }
+            Payload::DimenReg(i) => {
+                self.print_esc("dimen");
+                self.print_int(*i as i32);
+            }
+            Payload::GlueReg(i) => {
+                self.print_esc("skip");
+                self.print_int(*i as i32);
+            }
+            Payload::MuGlueReg(i) => {
+                self.print_esc("muskip");
+                self.print_int(*i as i32);
+            }
+            Payload::ToksReg(i) => {
+                self.print_esc("toks");
+                self.print_int(*i as i32);
+            }
+            Payload::BoxReg(i) => {
+                self.print_esc("box");
+                self.print_int(*i as i32);
+            }
+            _ => self.print_cmd_chr(meaning.cmd, meaning.payload.as_value()),
+        }
+        if meaning.cmd == TOP_BOT_MARK {
             self.print_char(b':' as i32);
             self.print_ln();
         }
@@ -769,6 +815,7 @@ impl Vm {
                 3 => self.print_esc("showlists"),
                 4 => self.print_esc("showgroups"),
                 5 => self.print_esc("showtokens"),
+                6 => self.print_esc("showifs"),
                 _ => self.print_esc("show"),
             },
             MAKE_BOX => self.print_esc(match chr_code {
@@ -896,9 +943,29 @@ impl Vm {
             END_CS_NAME => self.print_esc("endcsname"),
             LAST_ITEM => self.print_esc(match chr_code {
                 0 => "lastpenalty",
-                1 => "currentgrouplevel",
-                2 => "currentgrouptype",
-                3 => "lastskip",
+                1 | 21 => "currentgrouplevel",
+                2 | 22 => "currentgrouptype",
+                3 => "lastnodetype",
+                4 => "inputlineno",
+                5 => "badness",
+                20 => "eTeXversion",
+                23 => "currentiflevel",
+                24 => "currentiftype",
+                25 => "currentifbranch",
+                26 => "gluestretchorder",
+                27 => "glueshrinkorder",
+                28 => "fontcharwd",
+                29 => "fontcharht",
+                30 => "fontchardp",
+                31 => "fontcharic",
+                35 => "gluestretch",
+                36 => "glueshrink",
+                37 => "mutoglue",
+                38 => "gluetomu",
+                39 => "numexpr",
+                40 => "dimexpr",
+                41 => "glueexpr",
+                42 => "muexpr",
                 _ => "lastitem",
             }),
             TOKS_REGISTER => self.print_esc("toks"),
@@ -1053,8 +1120,19 @@ impl Vm {
             EXPAND_AFTER => self.print_esc("expandafter"),
             NO_EXPAND => self.print_esc("noexpand"),
             INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
-            IF_TEST => self.print_esc("if"),
-            FI_OR_ELSE => self.print_esc(if chr_code == 0 { "fi" } else { "else" }),
+            IF_TEST => {
+                if chr_code >= crate::cond::UNLESS_CODE {
+                    self.print_esc("unless");
+                }
+                let name = crate::cond::if_test_name(chr_code);
+                self.print_esc(name);
+            }
+            FI_OR_ELSE => self.print_esc(match chr_code {
+                2 => "fi",
+                3 => "else",
+                4 => "or",
+                _ => "fi",
+            }),
             CS_NAME => self.print_esc("csname"),
             CONVERT => self.print_esc(match chr_code {
                 0 => "number",

@@ -44,6 +44,11 @@ impl Vm {
                 self.show_save_groups();
                 long_form = true;
             }
+            6 => {
+                self.begin_diagnostic();
+                self.show_ifs();
+                long_form = true;
+            }
             _ => {}
         }
         if long_form {
@@ -83,4 +88,5 @@ pub fn register(r: &mut Registry) {
     r.primitive("showbox", XRAY, 1);
     r.primitive("showthe", XRAY, 2);
     r.primitive("showgroups", XRAY, 4);
+    r.primitive("showifs", XRAY, 6);
 }

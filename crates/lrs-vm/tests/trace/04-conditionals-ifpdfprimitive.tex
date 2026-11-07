@@ -1,0 +1,9 @@
+\input prelude
+\ifpdfprimitive\relax \message{relaxY}\else\message{relaxN}\fi
+\ifpdfprimitive\ifnum \message{ifnumY}\else\message{ifnumN}\fi
+\ifpdfprimitive\foo \message{fooY}\else\message{fooN}\fi
+\def\relax{R}
+\ifpdfprimitive\relax \message{redefY}\else\message{redefN}\fi
+\let\ifnum=\relax
+\ifpdfprimitive\ifnum \message{letY}\else\message{letN}\fi
+\end
