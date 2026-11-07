@@ -1,0 +1,795 @@
+//! Basic scanners (`tex.web` §403-486).
+
+use crate::cmd::*;
+use crate::eqtb::*;
+use crate::token::*;
+use crate::token::BACKED_UP;
+use crate::{Vm, ABSORBING, DEFINING};
+
+pub const INT_VAL: u8 = 0;
+pub const DIMEN_VAL: u8 = 1;
+pub const GLUE_VAL: u8 = 2;
+pub const MU_VAL: u8 = 3;
+pub const IDENT_VAL: u8 = 4;
+pub const TOK_VAL: u8 = 5;
+
+pub const ZERO_TOKEN: u32 = OTHER_TOKEN + b'0' as u32;
+pub const OCTAL_TOKEN: u32 = OTHER_TOKEN + b'\'' as u32;
+pub const HEX_TOKEN: u32 = OTHER_TOKEN + b'"' as u32;
+pub const ALPHA_TOKEN: u32 = OTHER_TOKEN + b'`' as u32;
+pub const POINT_TOKEN: u32 = OTHER_TOKEN + b'.' as u32;
+pub const CONTINENTAL_POINT_TOKEN: u32 = OTHER_TOKEN + b',' as u32;
+pub const INFINITY: i32 = 0x7FFF_FFFF;
+
+impl Vm {
+    pub fn scan_left_brace(&mut self) {
+        loop {
+            self.get_x_token();
+            if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
+                break;
+            }
+        }
+        if self.cur_cmd != LEFT_BRACE {
+            self.print_err("Missing { inserted");
+            self.help(&[
+                "A left brace was mandatory here, so I've put one in.",
+                "You might want to delete and/or insert some corrections",
+                "so that I will find a matching right brace soon.",
+                "(If you're confused by all this, try typing `I}' now.)",
+            ]);
+            self.back_error();
+            self.cur_tok = Token::char_token(LEFT_BRACE, b'{');
+            self.cur_cmd = LEFT_BRACE;
+            self.cur_chr = b'{' as i32;
+            self.align_state += 1;
+        }
+    }
+
+    pub fn scan_optional_equals(&mut self) {
+        loop {
+            self.get_x_token();
+            if self.cur_cmd != SPACER {
+                break;
+            }
+        }
+        if self.cur_tok.0 != OTHER_TOKEN + b'=' as u32 {
+            self.back_input();
+        }
+    }
+
+    pub fn scan_keyword(&mut self, s: &str) -> bool {
+        let mut p: Vec<Token> = Vec::new();
+        for &b in s.as_bytes() {
+            self.get_x_token();
+            if self.cur_cs == 0
+                && (self.cur_chr == b as i32 || self.cur_chr == (b - b'a' + b'A') as i32)
+            {
+                p.push(self.cur_tok);
+            } else if self.cur_cmd != SPACER || !p.is_empty() {
+                self.back_input();
+                if !p.is_empty() {
+                    self.back_list(p);
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn back_list(&mut self, tokens: Vec<Token>) {
+        let id = self.new_token_list(tokens);
+        self.begin_token_list(id, BACKED_UP);
+    }
+
+    // §403: scan_int.
+    pub fn scan_int(&mut self) {
+        let mut radix;
+        let mut ok_so_far = true;
+        let mut negative = false;
+        loop {
+            loop {
+                self.get_x_token();
+                if self.cur_cmd != SPACER {
+                    break;
+                }
+            }
+            if self.cur_tok.0 == OTHER_TOKEN + b'-' as u32 {
+                negative = !negative;
+                self.cur_tok = Token(OTHER_TOKEN + b'+' as u32);
+            }
+            if self.cur_tok.0 != OTHER_TOKEN + b'+' as u32 {
+                break;
+            }
+        }
+        if self.cur_tok.0 == ALPHA_TOKEN {
+            self.scan_alpha_constant();
+        } else if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
+            self.scan_something_internal(INT_VAL, false);
+        } else {
+            // §404: scan a numeric constant.
+            radix = 10;
+            let mut m: i32 = 214_748_364;
+            if self.cur_tok.0 == OCTAL_TOKEN {
+                radix = 8;
+                m = 268_435_456;
+                self.get_x_token();
+            } else if self.cur_tok.0 == HEX_TOKEN {
+                radix = 16;
+                m = 134_217_728;
+                self.get_x_token();
+            }
+            let mut vacuous = true;
+            self.cur_val = 0;
+            loop {
+                let tok = self.cur_tok.0;
+                let mut d: i32 = -1;
+                if tok < ZERO_TOKEN + radix as u32 && tok >= ZERO_TOKEN && tok <= ZERO_TOKEN + 9 {
+                    d = (tok - ZERO_TOKEN) as i32;
+                } else if radix == 16 {
+                    let at = LETTER_TOKEN + b'A' as u32;
+                    let ot = OTHER_TOKEN + b'A' as u32;
+                    if tok <= at + 5 && tok >= at {
+                        d = (tok - at) as i32 + 10;
+                    } else if tok <= ot + 5 && tok >= ot {
+                        d = (tok - ot) as i32 + 10;
+                    }
+                }
+                if d < 0 {
+                    break;
+                }
+                vacuous = false;
+                if self.cur_val >= m && (self.cur_val > m || d > 7 || radix != 10) {
+                    if ok_so_far {
+                        self.print_err("Number too big");
+                        self.help(&[
+                            "I can only go up to 2147483647='17777777777=\"7FFFFFFF,",
+                            "so I'm using that number instead of yours.",
+                        ]);
+                        self.error();
+                        self.cur_val = INFINITY;
+                        ok_so_far = false;
+                    }
+                } else {
+                    self.cur_val = self.cur_val * radix + d;
+                }
+                self.get_x_token();
+            }
+            if vacuous {
+                self.print_err("Missing number, treated as zero");
+                self.help(&[
+                    "A number should have been here; I inserted `0'.",
+                    "(If you can't figure out why I needed to see a number,",
+                    "look up `weird error' in the index to The TeXbook.)",
+                ]);
+                self.back_error();
+            } else if self.cur_cmd != SPACER {
+                self.back_input();
+            }
+        }
+        if negative {
+            self.cur_val = -self.cur_val;
+        }
+        self.cur_val_level = INT_VAL;
+    }
+
+    fn scan_alpha_constant(&mut self) {
+        self.get_token();
+        let val = if self.cur_tok.0 < CS_TOKEN_FLAG {
+            let v = self.cur_chr;
+            if self.cur_cmd <= RIGHT_BRACE {
+                if self.cur_cmd == RIGHT_BRACE {
+                    self.align_state += 1;
+                } else {
+                    self.align_state -= 1;
+                }
+            }
+            v
+        } else if self.cur_tok.0 < CS_TOKEN_FLAG + SINGLE_BASE as u32 {
+            (self.cur_tok.0 - CS_TOKEN_FLAG) as i32 - ACTIVE_BASE as i32
+        } else {
+            (self.cur_tok.0 - CS_TOKEN_FLAG) as i32 - SINGLE_BASE as i32
+        };
+        self.cur_val = val;
+        if self.cur_val > 255 {
+            self.print_err("Improper alphabetic constant");
+            self.help(&[
+                "A one-character control sequence belongs after a ` mark.",
+                "So I'm essentially inserting \\0 here.",
+            ]);
+            self.cur_val = b'0' as i32;
+            self.back_error();
+        } else {
+            self.scan_optional_space();
+        }
+    }
+
+    pub fn scan_optional_space(&mut self) {
+        self.get_x_token();
+        if self.cur_cmd != SPACER {
+            self.back_input();
+        }
+    }
+
+    pub fn scan_char_num(&mut self) {
+        self.scan_int();
+        if self.cur_val < 0 || self.cur_val > 255 {
+            self.print_err("Bad character code");
+            self.help(&[
+                "A character number must be between 0 and 255.",
+                "I changed this one to zero.",
+            ]);
+            let v = self.cur_val;
+            self.int_error(v);
+            self.cur_val = 0;
+        }
+    }
+
+    pub fn scan_eight_bit_int(&mut self) {
+        self.scan_int();
+        if self.cur_val < 0 || self.cur_val > 255 {
+            self.print_err("Bad register code");
+            self.help(&[
+                "A register number must be between 0 and 255.",
+                "I changed this one to zero.",
+            ]);
+            let v = self.cur_val;
+            self.int_error(v);
+            self.cur_val = 0;
+        }
+    }
+
+    pub fn scan_four_bit_int(&mut self) {
+        self.scan_int();
+        if self.cur_val < 0 || self.cur_val > 15 {
+            self.print_err("Bad number");
+            self.help(&[
+                "Since I expected to read a number between 0 and 15,",
+                "I changed this one to zero.",
+            ]);
+            let v = self.cur_val;
+            self.int_error(v);
+            self.cur_val = 0;
+        }
+    }
+
+    pub fn scan_fifteen_bit_int(&mut self) {
+        self.scan_int();
+        if self.cur_val < 0 || self.cur_val > 0x7FFF {
+            self.print_err("Bad mathchar");
+            self.help(&[
+                "A mathchar number must be between 0 and 32767.",
+                "I changed this one to zero.",
+            ]);
+            let v = self.cur_val;
+            self.int_error(v);
+            self.cur_val = 0;
+        }
+    }
+
+    // §462: scan_something_internal.
+    pub fn scan_something_internal(&mut self, level: u8, negative: bool) {
+        let m = self.cur_chr as usize;
+        match self.cur_cmd {
+            DEF_CODE => {
+                self.scan_char_num();
+                let c = self.cur_val as usize;
+                let v = if m == MATH_CODE_BASE {
+                    self.eqtb.entries[m + c].equiv
+                } else if m < MATH_CODE_BASE {
+                    self.eqtb.entries[m + c].equiv
+                } else {
+                    self.eqtb.words[m + c]
+                };
+                self.cur_val = v;
+                self.cur_val_level = INT_VAL;
+            }
+            TOKS_REGISTER | ASSIGN_TOKS => {
+                if level != TOK_VAL {
+                    self.print_err("Missing number, treated as zero");
+                    self.help(&[
+                        "A number should have been here; I inserted `0'.",
+                        "(If you can't figure out why I needed to see a number,",
+                        "look up `weird error' in the index to The TeXbook.)",
+                    ]);
+                    self.back_error();
+                    self.cur_val = 0;
+                    self.cur_val_level = DIMEN_VAL;
+                } else if self.cur_cmd == TOKS_REGISTER {
+                    self.scan_eight_bit_int();
+                    let id = self.eqtb.equiv(TOKS_BASE + self.cur_val as usize);
+                    self.cur_val = id;
+                    self.cur_val_level = TOK_VAL;
+                } else {
+                    let id = self.eqtb.equiv(m);
+                    self.cur_val = id;
+                    self.cur_val_level = TOK_VAL;
+                }
+            }
+            ASSIGN_INT => {
+                self.cur_val = self.eqtb.words[m];
+                self.cur_val_level = INT_VAL;
+            }
+            ASSIGN_DIMEN => {
+                self.cur_val = self.eqtb.words[m];
+                self.cur_val_level = DIMEN_VAL;
+            }
+            ASSIGN_GLUE | ASSIGN_MU_GLUE => {
+                self.cur_val = 0;
+                self.cur_val_level = if self.cur_cmd == ASSIGN_MU_GLUE {
+                    MU_VAL
+                } else {
+                    GLUE_VAL
+                };
+            }
+            CHAR_GIVEN | MATH_GIVEN => {
+                self.cur_val = self.cur_chr;
+                self.cur_val_level = INT_VAL;
+            }
+            REGISTER => {
+                let ty = self.cur_chr;
+                self.scan_eight_bit_int();
+                let n = self.cur_val as usize;
+                match ty as u8 {
+                    INT_VAL => {
+                        self.cur_val = self.eqtb.words[COUNT_BASE + n];
+                        self.cur_val_level = INT_VAL;
+                    }
+                    DIMEN_VAL => {
+                        self.cur_val = self.eqtb.words[SCALED_BASE + n];
+                        self.cur_val_level = DIMEN_VAL;
+                    }
+                    GLUE_VAL => {
+                        self.cur_val = 0;
+                        self.cur_val_level = GLUE_VAL;
+                    }
+                    _ => {
+                        self.cur_val = 0;
+                        self.cur_val_level = MU_VAL;
+                    }
+                }
+            }
+            SET_AUX => {
+                self.cur_val = if self.cur_chr == 0 { 1000 } else { -65536000 };
+                self.cur_val_level = if self.cur_chr == 0 {
+                    INT_VAL
+                } else {
+                    DIMEN_VAL
+                };
+            }
+            SET_PREV_GRAF | SET_PAGE_INT => {
+                self.cur_val = 0;
+                self.cur_val_level = INT_VAL;
+            }
+            SET_PAGE_DIMEN => {
+                self.cur_val = 0;
+                self.cur_val_level = DIMEN_VAL;
+            }
+            _ => {
+                self.print_err("You can't use `");
+                self.print_cmd_chr(self.cur_cmd, self.cur_chr);
+                self.print_str("' after ");
+                self.print_esc("the");
+                self.help(&["I'm forgetting what you said and using zero instead."]);
+                self.error();
+                if level != TOK_VAL {
+                    self.cur_val = 0;
+                    self.cur_val_level = DIMEN_VAL;
+                } else {
+                    self.cur_val = 0;
+                    self.cur_val_level = INT_VAL;
+                }
+            }
+        }
+        while self.cur_val_level > level {
+            self.cur_val_level -= 1;
+        }
+        if negative {
+            self.cur_val = -self.cur_val;
+        }
+    }
+
+    // §466: the_toks.
+    pub fn the_toks(&mut self) -> Vec<Token> {
+        self.get_x_token();
+        self.scan_something_internal(TOK_VAL, false);
+        if self.cur_val_level >= IDENT_VAL {
+            if self.cur_val_level == TOK_VAL {
+                if self.cur_val != 0 {
+                    let list = self.token_lists[self.cur_val as usize].clone();
+                    return list;
+                }
+            }
+            return Vec::new();
+        }
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        match self.cur_val_level {
+            INT_VAL => self.print_int(self.cur_val),
+            DIMEN_VAL => {
+                self.print_scaled(self.cur_val);
+                self.print_str("pt");
+            }
+            GLUE_VAL => {
+                self.print_str("0.0pt");
+            }
+            MU_VAL => {
+                self.print_str("0.0mu");
+            }
+            _ => {}
+        }
+        self.selector = old;
+        self.str_toks()
+    }
+
+    fn str_toks(&mut self) -> Vec<Token> {
+        let bytes = std::mem::take(&mut self.string_buf);
+        bytes
+            .into_iter()
+            .map(|b| {
+                if b == b' ' {
+                    Token(SPACE_TOKEN)
+                } else {
+                    Token(OTHER_TOKEN + b as u32)
+                }
+            })
+            .collect()
+    }
+
+    pub fn ins_the_toks(&mut self) {
+        let toks = self.the_toks();
+        self.back_list(toks);
+    }
+
+    // §466: conv_toks.
+    pub fn conv_toks(&mut self) {
+        let c = self.cur_chr;
+        let old = self.selector;
+        match c {
+            0 => {
+                self.scan_int();
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                self.print_int(self.cur_val);
+            }
+            1 => {
+                self.scan_int();
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                self.print_roman_int(self.cur_val);
+            }
+            2 => {
+                let save = self.scanner_status;
+                self.scanner_status = crate::NORMAL;
+                self.get_token();
+                self.scanner_status = save;
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                if self.cur_cs != 0 {
+                    self.sprint_cs(self.cur_cs);
+                } else {
+                    self.print_char(self.cur_chr);
+                }
+            }
+            3 => {
+                let save = self.scanner_status;
+                self.scanner_status = crate::NORMAL;
+                self.get_token();
+                self.scanner_status = save;
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                self.print_meaning();
+            }
+            4 => {
+                // fontname: fonts are not implemented yet.
+                self.selector = old;
+                return;
+            }
+            _ => {
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                let name = self.job_name.clone();
+                self.print_str(&name);
+            }
+        }
+        self.selector = old;
+        let toks = self.str_toks();
+        self.back_list(toks);
+    }
+
+    // §473: scan_toks.
+    pub fn scan_toks(&mut self, macro_def: bool, xpand: bool) -> Vec<Token> {
+        if macro_def {
+            self.scanner_status = DEFINING;
+        } else {
+            self.scanner_status = ABSORBING;
+        }
+        self.warning_index = self.cur_cs;
+        self.def_ref.clear();
+        let mut hash_brace: Option<Token> = None;
+        let mut t: u32 = ZERO_TOKEN;
+        if macro_def {
+            loop {
+                self.get_token();
+                if self.done {
+                    return Vec::new();
+                }
+                if self.cur_tok.0 < RIGHT_BRACE_LIMIT {
+                    let brace_tok = self.cur_tok;
+                    self.def_ref.push(Token(END_MATCH_TOKEN));
+                    if self.cur_cmd == RIGHT_BRACE {
+                        self.print_err("Missing { inserted");
+                        self.align_state += 1;
+                        self.help(&[
+                            "Where was the left brace? You said something like `\\def\\a}',",
+                            "which I'm going to interpret as `\\def\\a{}'.",
+                        ]);
+                        self.error();
+                        return self.def_ref.clone();
+                    }
+                    let _ = brace_tok;
+                    break;
+                }
+                if self.cur_cmd == MAC_PARAM {
+                    let s = Token(MATCH_TOKEN + self.cur_chr as u32);
+                    self.get_token();
+                    if self.cur_tok.0 < LEFT_BRACE_LIMIT {
+                        hash_brace = Some(self.cur_tok);
+                        self.def_ref.push(self.cur_tok);
+                        self.def_ref.push(Token(END_MATCH_TOKEN));
+                        break;
+                    }
+                    if t == ZERO_TOKEN + 9 {
+                        self.print_err("You already have nine parameters");
+                        self.help(&[
+                            "I'm going to ignore the # sign you just used,",
+                            "as well as the token that followed it.",
+                        ]);
+                        self.error();
+                        continue;
+                    } else {
+                        t += 1;
+                        if self.cur_tok.0 != t {
+                            self.print_err("Parameters must be numbered consecutively");
+                            self.help(&[
+                                "I've inserted the digit you should have used after the #.",
+                                "Type `1' to delete what you did use.",
+                            ]);
+                            self.back_error();
+                        }
+                        self.cur_tok = s;
+                    }
+                }
+                let tok = self.cur_tok;
+                self.def_ref.push(tok);
+            }
+            if hash_brace.is_some() {
+                // The left brace was already pushed, followed by end_match.
+            }
+        } else {
+            self.scan_left_brace();
+        }
+        // §474: scan and build the body.
+        let mut unbalance: i32 = 1;
+        loop {
+            if xpand {
+                loop {
+                    self.get_next();
+                    if self.done {
+                        return Vec::new();
+                    }
+                    if self.cur_cmd <= MAX_COMMAND {
+                        self.x_token();
+                        break;
+                    }
+                    if self.cur_cmd != THE {
+                        self.expand();
+                        if self.done {
+                            return Vec::new();
+                        }
+                    } else {
+                        let toks = self.the_toks();
+                        self.def_ref.extend(toks);
+                    }
+                }
+            } else {
+                self.get_token();
+                if self.done {
+                    return Vec::new();
+                }
+            }
+            if self.cur_tok.0 < RIGHT_BRACE_LIMIT {
+                if self.cur_cmd < RIGHT_BRACE {
+                    unbalance += 1;
+                } else {
+                    unbalance -= 1;
+                    if unbalance == 0 {
+                        break;
+                    }
+                }
+            } else if self.cur_cmd == MAC_PARAM && macro_def {
+                let s = self.cur_tok;
+                if xpand {
+                    self.get_x_token();
+                } else {
+                    self.get_token();
+                }
+                if self.cur_cmd != MAC_PARAM {
+                    if self.cur_tok.0 <= ZERO_TOKEN || self.cur_tok.0 > t {
+                        self.print_err("Illegal parameter number in definition of ");
+                        self.sprint_cs(self.warning_index);
+                        self.help(&[
+                            "You meant to type ## instead of #, right?",
+                            "Or maybe a } was forgotten somewhere earlier, and things",
+                            "are all screwed up? I'm going to assume that you meant ##.",
+                        ]);
+                        self.back_error();
+                        self.cur_tok = s;
+                    } else {
+                        self.cur_tok = Token(OUT_PARAM_TOKEN - b'0' as u32 + self.cur_chr as u32);
+                    }
+                }
+            }
+            let tok = self.cur_tok;
+            self.def_ref.push(tok);
+        }
+        self.scanner_status = crate::NORMAL;
+        if let Some(h) = hash_brace {
+            self.def_ref.push(h);
+        }
+        self.def_ref.clone()
+    }
+
+    // §510: get_r_token.
+    pub fn get_r_token(&mut self) {
+        loop {
+            loop {
+                self.get_token();
+                if self.cur_tok.0 != SPACE_TOKEN {
+                    break;
+                }
+            }
+            if self.cur_cs == 0 || self.cur_cs as usize > FROZEN_CONTROL_SEQUENCE {
+                self.print_err("Missing control sequence inserted");
+                self.help(&[
+                    "Please don't say `\\def cs{...}', say `\\def\\cs{...}'.",
+                    "I've inserted an inaccessible control sequence so that your",
+                    "definition will be completed without mixing me up too badly.",
+                    "You can recover graciously from this error, if you're",
+                    "careful; see exercise 27.2 in The TeXbook.",
+                ]);
+                if self.cur_cs == 0 {
+                    self.back_input();
+                }
+                self.cur_tok = Token::cs_token(FROZEN_PROTECTION as u32);
+                self.ins_error();
+                continue;
+            }
+            return;
+        }
+    }
+
+    pub fn scan_normal_dimen(&mut self) {
+        // Minimal dimension scanner: internal dimensions, integers with an
+        // explicit unit, and decimal fractions.  Typesetting will extend this
+        // to the full §447 routine.
+        let mut negative = false;
+        loop {
+            self.get_x_token();
+            if self.cur_cmd != SPACER {
+                break;
+            }
+        }
+        if self.cur_tok.0 == OTHER_TOKEN + b'-' as u32 {
+            negative = true;
+            self.get_x_token();
+        } else if self.cur_tok.0 == OTHER_TOKEN + b'+' as u32 {
+            self.get_x_token();
+        }
+        if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
+            self.scan_something_internal(DIMEN_VAL, false);
+            let v = self.cur_val;
+            self.cur_val = if negative { -v } else { v };
+            self.cur_val_level = DIMEN_VAL;
+            return;
+        }
+        self.back_input();
+        self.scan_int();
+        let mut val = self.cur_val;
+        let mut frac = 0i64;
+        if self.cur_tok.0 == POINT_TOKEN {
+            // Read the fraction digits.
+            let mut digits: Vec<i32> = Vec::new();
+            self.get_token(); // discard the decimal point
+            loop {
+                self.get_x_token();
+                if self.cur_tok.0 > ZERO_TOKEN + 9 || self.cur_tok.0 < ZERO_TOKEN {
+                    break;
+                }
+                if digits.len() < 17 {
+                    digits.push((self.cur_tok.0 - ZERO_TOKEN) as i32);
+                }
+            }
+            let mut a: i64 = 0;
+            for d in digits.iter().rev() {
+                a = (a + (*d as i64) * 131072) / 10;
+            }
+            frac = (a + 1) / 2;
+            if self.cur_cmd != SPACER {
+                self.back_input();
+            }
+        }
+        let mut num: i64 = 1;
+        let mut denom: i64 = 1;
+        let mut is_sp = false;
+        if self.scan_keyword("true") {
+            // magnification is fixed at 1000 in this skeleton
+        }
+        if self.scan_keyword("pt") {
+            // easy case
+        } else if self.scan_keyword("sp") {
+            is_sp = true;
+        } else if self.scan_keyword("in") {
+            num = 7227;
+            denom = 100;
+        } else if self.scan_keyword("pc") {
+            num = 12;
+        } else if self.scan_keyword("cm") {
+            num = 7227;
+            denom = 254;
+        } else if self.scan_keyword("mm") {
+            num = 7227;
+            denom = 2540;
+        } else if self.scan_keyword("bp") {
+            num = 7227;
+            denom = 7200;
+        } else if self.scan_keyword("dd") {
+            num = 1238;
+            denom = 1157;
+        } else if self.scan_keyword("cc") {
+            num = 14856;
+            denom = 1157;
+        } else {
+            self.print_err("Illegal unit of measure (");
+            self.print_str("pt inserted)");
+            self.help(&[
+                "Dimensions can be in units of em, ex, in, pt, pc,",
+                "cm, mm, dd, cc, bp, or sp; but yours is a new one!",
+                "I'll assume that you meant to say pt, for printer's points.",
+                "To recover gracefully from this error, it's best to",
+                "delete the erroneous units; e.g., type `2' to delete",
+                "two letters. (See Chapter 27 of The TeXbook.)",
+            ]);
+            self.error();
+        }
+        self.scan_optional_space();
+        if !is_sp && (num != 1 || denom != 1) {
+            let mut v = val as i64 * num;
+            let rem = v % denom;
+            v /= denom;
+            let f = (num * frac + 65536 * rem) / denom;
+            v += f / 65536;
+            val = v as i32;
+            frac = f % 65536;
+        }
+        let mut result = if is_sp {
+            val
+        } else {
+            val.saturating_mul(65536).saturating_add(frac as i32)
+        };
+        if negative {
+            result = -result;
+        }
+        if result.abs() >= 0x4000_0000 {
+            self.print_err("Dimension too large");
+            self.help(&[
+                "I can't work with sizes bigger than about 19 feet.",
+                "Continue and I'll use the largest value I can.",
+            ]);
+            self.error();
+            result = 0x3FFF_FFFF;
+        }
+        self.cur_val = result;
+        self.cur_val_level = DIMEN_VAL;
+    }
+}

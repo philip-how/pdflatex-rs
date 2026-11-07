@@ -1,0 +1,18 @@
+[package]
+name = "lrs-vm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A faithful TeX82 + e-TeX interpreter"
+
+[lib]
+name = "lrs_vm"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lrs-vm"
+path = "src/main.rs"
+
+[dependencies]
