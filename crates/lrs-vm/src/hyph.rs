@@ -1,9 +1,11 @@
 //! Hyphenation: patterns, the packed trie and the exception dictionary.
 //!
 //! Ported from `tex.web` §923-966 (Liang's algorithm, `new_hyph_exceptions`,
-//! `new_patterns`, `init_trie`) and the `etex.ch` hyphenation-code changes
-//! (§19.279? `savinghyphcodes`, `set_lc_code`).  The packed trie and the
-//! exception table live in `State`, so a format dump carries them along.
+//! `new_patterns`, `init_trie`) and the `etex.ch` changes for
+//! `\savinghyphcodes` (`hyph_root`, `set_hyph_index`, `set_lc_code`, and the
+//! extra packing in `init_trie`; `etex.ch` §42-43 and 6230-6295).  The packed
+//! trie and the exception table live in `State` as plain data, so a format
+//! dump carries them along.
 //!
 //! The pattern trie is built in the linked form TeX uses while `\patterns`
 //! is being read, compressed by identifying equal subtries, and only then
@@ -67,8 +69,9 @@ pub struct LinkedTrie {
 
     /// `trie_hash`/`trie_ref`.  The Pascal array is indexed by node id or
     /// hash slot; a map keeps the same logical probing without allocating
-    /// `trie_size` words per `State`.
-    hash: std::collections::HashMap<u32, u32>,
+    /// `trie_size` words per `State`.  `BTreeMap` (not `HashMap`) so that a
+    /// serialized format snapshot is deterministic; nothing iterates it.
+    hash: std::collections::BTreeMap<u32, u32>,
     /// `trie_taken`, indexed by packed location.
     taken: Vec<bool>,
     /// `trie_back`, the backward links in holes (packing only).
@@ -93,7 +96,7 @@ impl LinkedTrie {
             op_val: vec![0; TRIE_OP_SIZE + 1],
             op_ptr: 0,
             used: vec![0; 256],
-            hash: std::collections::HashMap::new(),
+            hash: std::collections::BTreeMap::new(),
             taken: vec![false; 1],
             back: vec![0; 1],
             min: (0..256).map(|p| p as u32 + 1).collect(),
@@ -164,22 +167,25 @@ impl OpTables {
     }
 }
 
-/// The exception dictionary built by `\hyphenation`.
+/// The exception dictionary built by `\hyphenation` (`tex.web` §923,
+/// §934-939).
 ///
 /// Keys are the lowercase character codes followed by the language byte.
 /// Web2c replaced Knuth's ordered linear probing with a hash chain and
 /// replaces a repeated exception; the observable decisions are those of a
-/// map, and the capacity error still counts slots against `hyph_size`.
+/// map.  `hyph_count` still counts *every* scanned exception, duplicates
+/// included, so the capacity error matches TeX's (`hyph_count=hyph_size`
+/// before an insertion overflows even if the word is already present).
 #[derive(Clone, Debug, Default)]
 pub struct Exceptions {
     pub words: std::collections::BTreeMap<Vec<u8>, Vec<u8>>,
+    /// `hyph_count` (§923).
+    pub count: usize,
 }
 
 impl Exceptions {
     fn new() -> Exceptions {
-        Exceptions {
-            words: std::collections::BTreeMap::new(),
-        }
+        Exceptions::default()
     }
 
     fn lookup(&self, key: &[u8]) -> Option<&Vec<u8>> {
@@ -187,12 +193,13 @@ impl Exceptions {
     }
 
     fn insert(&mut self, key: Vec<u8>, positions: Vec<u8>) -> Result<(), HyphOverflow> {
-        if !self.words.contains_key(&key) && self.words.len() == HYPH_SIZE {
+        if self.count == HYPH_SIZE {
             return Err(HyphOverflow {
                 what: "exception dictionary",
                 size: HYPH_SIZE as i32,
             });
         }
+        self.count += 1;
         self.words.insert(key, positions);
         Ok(())
     }
@@ -1121,6 +1128,137 @@ mod tests {
         assert_eq!(state.lc_code(b'Z', 0, |_| 0), 0);
         // Without saved codes the ordinary \lccode is used.
         assert_eq!(HyphState::new().lc_code(b'Z', 0, |_| 90), 90);
+    }
+
+    #[test]
+    fn duplicate_exceptions_count_against_hyph_size() {
+        // tex.web §939 counts every scanned exception, so repeating one
+        // word still fills the dictionary.
+        let mut state = HyphState::new();
+        let key = vec![b'a', b'b', 0];
+        for _ in 0..HYPH_SIZE {
+            state.exceptions.insert(key.clone(), vec![1]).unwrap();
+        }
+        assert_eq!(state.exceptions.words.len(), 1);
+        assert_eq!(state.exceptions.count, HYPH_SIZE);
+        assert!(state.exceptions.insert(key, vec![2]).is_err());
+    }
+
+    fn feed(vm: &mut Vm, cmd: u16, chr: i32, list: crate::ids::TokenList) {
+        vm.begin_token_list(list, crate::INSERTED);
+        vm.cur_cmd = cmd;
+        vm.cur_chr = chr;
+        vm.assign_hyph_data(0, false);
+    }
+
+    fn feed_patterns(vm: &mut Vm, body: &str) {
+        use crate::cmd::HYPH_DATA;
+        feed(vm, HYPH_DATA, 1, pattern_tokens(body));
+    }
+
+    fn feed_exception(vm: &mut Vm, body: &str) {
+        use crate::cmd::HYPH_DATA;
+        feed(vm, HYPH_DATA, 0, exception_tokens(body));
+    }
+
+    #[test]
+    fn patterns_are_selected_by_language() {
+        use crate::cmd::BATCH_MODE;
+        use crate::eqtb::{LANGUAGE_CODE, LEFT_HYPHEN_MIN_CODE, RIGHT_HYPHEN_MIN_CODE};
+
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(LEFT_HYPHEN_MIN_CODE, 1);
+        vm.eqtb.set_int_par(RIGHT_HYPHEN_MIN_CODE, 1);
+
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 0);
+        feed_patterns(&mut vm, "ab1c");
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 1);
+        feed_patterns(&mut vm, "xy1z");
+        vm.ensure_trie();
+
+        assert_eq!(vm.hyphenate_codes(b"abc", 0)[2], 1);
+        assert_eq!(vm.hyphenate_codes(b"xyz", 1)[2], 1);
+        // Language 0 has no patterns for xyz, language 1 none for abc.
+        assert_eq!(vm.hyphenate_codes(b"xyz", 0)[2], 0);
+        assert_eq!(vm.hyphenate_codes(b"abc", 1)[2], 0);
+    }
+
+    #[test]
+    fn exceptions_are_keyed_by_language() {
+        use crate::cmd::BATCH_MODE;
+        use crate::eqtb::{LANGUAGE_CODE, LEFT_HYPHEN_MIN_CODE, RIGHT_HYPHEN_MIN_CODE};
+
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(LEFT_HYPHEN_MIN_CODE, 1);
+        vm.eqtb.set_int_par(RIGHT_HYPHEN_MIN_CODE, 1);
+
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 0);
+        feed_exception(&mut vm, "ab-cd");
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 1);
+        feed_exception(&mut vm, "a-bcd");
+        vm.ensure_trie();
+
+        assert_eq!(vm.hyphenate_codes(b"abcd", 0)[2], 1);
+        assert_eq!(vm.hyphenate_codes(b"abcd", 0)[1], 0);
+        assert_eq!(vm.hyphenate_codes(b"abcd", 1)[1], 1);
+        assert_eq!(vm.hyphenate_codes(b"abcd", 1)[2], 0);
+    }
+
+    #[test]
+    fn savinghyphcodes_controls_hyphenation_letters() {
+        use crate::cmd::{BATCH_MODE, ERROR_MESSAGE_ISSUED, HYPH_DATA};
+        use crate::eqtb::{CodeKind, SAVING_HYPH_CODES_CODE};
+        use crate::ids::TokenList;
+        use crate::token::Token;
+
+        // \savinghyphcodes=1: \hyphenation uses the \lccode values saved
+        // with the patterns, not the current ones.
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(SAVING_HYPH_CODES_CODE, 1);
+        vm.eqtb.set_code(CodeKind::Lc, b'A', 0);
+        feed_patterns(&mut vm, "ab1c");
+        vm.ensure_trie();
+        vm.eqtb.set_code(CodeKind::Lc, b'A', b'a' as i32);
+        vm.history = crate::cmd::SPOTLESS;
+        feed(
+            &mut vm,
+            HYPH_DATA,
+            0,
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::letter(b'A'),
+                Token::letter(b'x'),
+                Token::right_brace(),
+            ]),
+        );
+        assert_eq!(vm.history, ERROR_MESSAGE_ISSUED);
+        assert!(vm.hyph.exceptions.words.is_empty());
+
+        // Without \savinghyphcodes the current \lccode is used.
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(SAVING_HYPH_CODES_CODE, 0);
+        vm.eqtb.set_code(CodeKind::Lc, b'A', 0);
+        feed_patterns(&mut vm, "ab1c");
+        vm.ensure_trie();
+        vm.eqtb.set_code(CodeKind::Lc, b'A', b'a' as i32);
+        vm.history = crate::cmd::SPOTLESS;
+        feed(
+            &mut vm,
+            HYPH_DATA,
+            0,
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::letter(b'A'),
+                Token::letter(b'x'),
+                Token::right_brace(),
+            ]),
+        );
+        assert_eq!(vm.history, crate::cmd::SPOTLESS);
+        assert_eq!(vm.hyph.exceptions.words.len(), 1);
     }
 
     fn strip_comments(text: &str) -> String {

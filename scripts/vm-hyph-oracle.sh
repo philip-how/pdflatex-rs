@@ -2,9 +2,10 @@
 # Regenerate crates/lrs-vm/tests/hyphenation-en-us.tsv from pdfTeX.
 #
 # The oracle loads the hyph-utf8 American English pattern file the way
-# LaTeX's hyphen.cfg/language.dat does for `usenglishmax' (via kpsewhich),
-# sets LaTeX's \lefthyphenmin=2 \righthyphenmin=3, and asks \showhyphens
-# for each word in tests/hyphenation-words.txt.  The TSV records the word,
+# LaTeX's hyphen.cfg/language.dat does for `usenglishmax': language.dat
+# names `loadhyph-en-us.tex', which \inputs `hyph-en-us.tex'.  It sets
+# LaTeX's \lefthyphenmin=2 \righthyphenmin=3, and asks \showhyphens for
+# each word in tests/hyphenation-words.txt.  The TSV records the word,
 # pdfTeX's hyphenated form and the hyphen positions (the number of letters
 # before each hyphen, 1-based).
 #
@@ -24,10 +25,13 @@ command -v kpsewhich >/dev/null || { echo "error: kpsewhich not found (TinyTeX?)
 
 patterns=$(kpsewhich hyph-en-us.tex)
 [ -n "$patterns" ] || { echo "error: hyph-en-us.tex not found" >&2; exit 1; }
+loader=$(kpsewhich loadhyph-en-us.tex)
+[ -n "$loader" ] || { echo "error: loadhyph-en-us.tex not found" >&2; exit 1; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-hyph.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cp "$patterns" "$tmp/hyph-en-us.tex"
+cp "$loader" "$tmp/loadhyph-en-us.tex"
 cp "$WORDS" "$tmp/words.txt"
 
 {
@@ -39,7 +43,7 @@ cp "$WORDS" "$tmp/words.txt"
   \pretolerance=-1 \tolerance=-1 \hbadness=0 \showboxdepth=0\ #1}}
 \showboxbreadth=1000 \showboxdepth=1000
 \lefthyphenmin=2 \righthyphenmin=3
-\input hyph-en-us.tex
+\input loadhyph-en-us.tex
 EOF
     n=0
     while IFS= read -r word; do
