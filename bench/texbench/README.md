@@ -15,8 +15,10 @@ Two patches in the old `benchmarks/` directory were applied to that working
 copy before it was vendored:
 
 - `benchmarks/compare-tolerances.patch` was already applied in the transfer
-  bundle.  Applying it to the bundle's pre-patch `compare.py` reproduces the
-  vendored file exactly (verified during the move).
+  bundle.  Applying it to the bundle's pre-patch `compare.py` reproduced the
+  snapshot at vendoring time (verified during the move).  The final
+  `compare.py` then replaced those tolerances with the stricter two-level
+  contract below, as required by the plan.
 - `benchmarks/v2-provenance.patch` targets `texbench/semantics.py` from the
   later v2 harness tree (revision `6ccc2dab...`), which is not part of the
   transfer bundle.  The post-patch `semantics.py` was vendored from that tree;
@@ -48,6 +50,8 @@ Pass requires all of:
   document Info except `/Producer`, `/Creator`, `/ID` and `/PTEX.*`;
 - identical RGB rasters at 144 dpi: same pixel dimensions and zero changed
   pixels (maximum channel difference, so a one-level blue-only change fails).
+  The gate always renders at 144 dpi; `--dpi` is retained as a requested
+  diagnostic value and cannot weaken the gate.
 
 **Position tolerance.** The pinned pdfTeX is 3.141592653-2.6-1.40.29, whose
 default `\pdfdecimaldigits` is **3** (measured with
