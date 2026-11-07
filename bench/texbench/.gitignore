@@ -1,0 +1,14 @@
+.venv/
+results*/
+__pycache__/
+*.egg-info/
+*.pyc
+
+# The transfer bundle's pinned sources are part of the harness.  Re-include
+# TeX artifacts that the repository root ignores for build output.
+!.cache/**
+!*.pdf
+!*.aux
+!*.out
+!*.toc
+!*.log

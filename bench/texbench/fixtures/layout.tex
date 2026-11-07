@@ -1,0 +1,20 @@
+\documentclass[twocolumn]{article}
+\usepackage{amsmath}
+\begin{document}
+\title{Floats, References, and Pagination}\author{TeX Benchmark}\maketitle
+\section{First section}\label{sec:first}
+Text before a float.\footnote{A footnote with inline math $a^2+b^2=c^2$.}
+\begin{figure}[t]\centering\rule{100pt}{30pt}\caption{A solid figure.}\label{fig:solid}\end{figure}
+\begin{table}[b]\centering
+\begin{tabular}{l|rr}Method&Value&Error\\\hline A&1.25&0.02\\B&12.5&0.2\end{tabular}
+\caption{Aligned columns.}\label{tab:values}\end{table}
+See Section~\ref{sec:first}, Figure~\ref{fig:solid}, and Table~\ref{tab:values}.
+\begin{enumerate}\item First item.\item Second item with a longer line that wraps within the column.\end{enumerate}
+\newpage
+\section{Explicit column break}
+This begins a new column. \par\vspace{20pt}Vertical glue follows a paragraph.
+\clearpage
+\onecolumn
+\section{Full width page}
+The previous floats must be flushed before this page.
+\end{document}
