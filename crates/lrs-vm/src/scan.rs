@@ -645,7 +645,6 @@ impl Vm {
                             Some(crate::nodes::Node::Kern { .. }) => 12,
                             Some(crate::nodes::Node::Penalty { .. }) => 13,
                             Some(crate::nodes::Node::Unset(_)) => 14,
-                            Some(_) => 15,
                             None => -1,
                         },
                     });

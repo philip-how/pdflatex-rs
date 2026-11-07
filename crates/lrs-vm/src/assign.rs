@@ -902,6 +902,10 @@ pub fn register(r: &mut Registry) {
     r.primitive("toks", TOKS_REGISTER, 0);
     r.primitive("skipdef", SHORTHAND_DEF, 4);
     r.primitive("muskipdef", SHORTHAND_DEF, 5);
+    r.primitive("batchmode", SET_INTERACTION, BATCH_MODE as i32);
+    r.primitive("nonstopmode", SET_INTERACTION, NONSTOP_MODE as i32);
+    r.primitive("scrollmode", SET_INTERACTION, SCROLL_MODE as i32);
+    r.primitive("errorstopmode", SET_INTERACTION, ERROR_STOP_MODE as i32);
     r.primitive("currentgrouplevel", LAST_ITEM, crate::scan::CURRENT_GROUP_LEVEL_CODE);
     r.primitive("currentgrouptype", LAST_ITEM, crate::scan::CURRENT_GROUP_TYPE_CODE);
     r.primitive("lastpenalty", LAST_ITEM, crate::scan::LAST_PENALTY_CODE);
