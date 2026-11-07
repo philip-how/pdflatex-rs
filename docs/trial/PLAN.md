@@ -19,8 +19,8 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   `pdftex.map`.  We behave as that exact pdfTeX would.
 - "Same PDF" means, in order of strictness:
   1. **Gate:** same page count and media boxes; the same glyphs from the
-     same fonts at the same positions (compared in scaled points after
-     undoing pdfTeX's decimal rounding), same rules/paths, images, links,
+     same fonts at the same positions (to pdfTeX's output precision,
+     0.001 bp at `\pdfdecimaldigits=3`), same rules/paths, images, links,
      annotations, outlines and document info except Producer/Creator/IDs;
      rasters identical at 144 dpi.
   2. **Target:** page content streams identical after decompression and
@@ -107,7 +107,10 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   mode differences.  Not a pass-rate.
 - `bench/texbench/`: the full-document harness (moved from `/tmp`),
   comparing **unmodified** sources by default.  Prepared variants (e.g.
-  `lmodern` injection) are kept only as labelled extra cases.
+  `lmodern` injection) are kept only as labelled extra cases.  A corpus
+  document that does not compile under the pinned pdfLaTeX gets the
+  smallest source fix that makes it compile there, recorded in the case
+  and applied identically to both engines.
 - From the first shipped page on, every milestone is also gated by PDF and
   auxiliary-file comparison, not only traces.
 - Speed tracking from milestone 1: time to process `latex.ltx` (which
