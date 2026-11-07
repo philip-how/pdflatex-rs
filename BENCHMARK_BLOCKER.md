@@ -1027,3 +1027,11 @@ line breaks match the reference, and cut BERT text differences by ~150.
     (9.5 at 8pt) and the top-float \textfloatsep.  Without those, the
     second table is better left unimplemented than shipped at a worse
     total.
+57. The Table 3.1 experiment also tried the missing vertical pieces:
+    forcing the 8pt cells to the \footnotesize 9.5pt leading and
+    scaling the row strut from 12 to 9.6.  With the one remaining
+    tabular the score worsens 51,915 -> 57,613 (28 pages); the row
+    heights move but the caption/top-float offset and the absent second
+    table still dominate.  Both changes are reverted; the table work
+    needs the side-by-side group plus exact \textfloatsep/caption
+    anchoring together.
