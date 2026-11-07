@@ -668,21 +668,23 @@ impl Vm {
         if excess > 0 {
             let o = Self::stretch_order(&total_stretch);
             b.glue_order = o;
-            b.glue_sign = STRETCHING;
-            b.glue_set = if total_stretch[o as usize] != 0 {
-                excess as f64 / total_stretch[o as usize] as f64
+            if total_stretch[o as usize] != 0 {
+                b.glue_sign = STRETCHING;
+                b.glue_set = excess as f64 / total_stretch[o as usize] as f64;
             } else {
-                0.0
+                b.glue_sign = NORMAL;
+                b.glue_set = 0.0;
             };
         } else if excess < 0 {
             let o = Self::stretch_order(&total_shrink);
             b.glue_order = o;
-            b.glue_sign = SHRINKING;
             let shrink = total_shrink[o as usize];
-            b.glue_set = if shrink != 0 {
-                (-excess) as f64 / shrink as f64
+            if shrink != 0 {
+                b.glue_sign = SHRINKING;
+                b.glue_set = (-excess) as f64 / shrink as f64;
             } else {
-                0.0
+                b.glue_sign = NORMAL;
+                b.glue_set = 0.0;
             };
             if shrink < -excess && o == 0 {
                 b.glue_set = 1.0;
@@ -766,21 +768,23 @@ impl Vm {
         if excess > 0 {
             let o = Self::stretch_order(&total_stretch);
             b.glue_order = o;
-            b.glue_sign = STRETCHING;
-            b.glue_set = if total_stretch[o as usize] != 0 {
-                excess as f64 / total_stretch[o as usize] as f64
+            if total_stretch[o as usize] != 0 {
+                b.glue_sign = STRETCHING;
+                b.glue_set = excess as f64 / total_stretch[o as usize] as f64;
             } else {
-                0.0
+                b.glue_sign = NORMAL;
+                b.glue_set = 0.0;
             };
         } else if excess < 0 {
             let o = Self::stretch_order(&total_shrink);
             b.glue_order = o;
-            b.glue_sign = SHRINKING;
             let shrink = total_shrink[o as usize];
-            b.glue_set = if shrink != 0 {
-                (-excess) as f64 / shrink as f64
+            if shrink != 0 {
+                b.glue_sign = SHRINKING;
+                b.glue_set = (-excess) as f64 / shrink as f64;
             } else {
-                0.0
+                b.glue_sign = NORMAL;
+                b.glue_set = 0.0;
             };
             if shrink < -excess && o == 0 {
                 b.glue_set = 1.0;

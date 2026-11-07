@@ -547,11 +547,9 @@ impl Vm {
     }
 
     pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool, mu: bool) {
-        let loc = if mu {
-            Location::MuGlueParam(code as u16)
-        } else {
-            Location::GlueParam(code as u16)
-        };
+        // Ordinary and math glue parameters share the same 18-entry table
+        // (§232); `mu` only selects the scanned unit.
+        let loc = Location::GlueParam(code as u16);
         let current = self.eqtb.glue_par(code);
         if !global && current == v {
             if self.tracing_assigns() > 0 {
