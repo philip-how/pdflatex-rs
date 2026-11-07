@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Compare pdfTeX's log with lrs-vm's log for one trace test.
+#
+#   scripts/vm-diff.sh file.tex
+#
+# Both engines run in separate temporary directories containing the test,
+# prelude.tex and aux/.  The two logs are normalized and diffed; the exit
+# status is 0 iff they are identical.  LRS_VM can point at another binary.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+TRACE="$ROOT/crates/lrs-vm/tests/trace"
+NORMALIZE="$ROOT/scripts/vm-normalize.py"
+LRS_VM=${LRS_VM:-"$ROOT/target/debug/lrs-vm"}
+
+export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
+
+if [ $# -ne 1 ]; then
+    echo "usage: $0 file.tex" >&2
+    exit 2
+fi
+tex=$1
+[ -f "$tex" ] || { echo "error: no such file: $tex" >&2; exit 2; }
+command -v pdftex >/dev/null || { echo "error: pdftex not found (TinyTeX?)" >&2; exit 2; }
+[ -x "$LRS_VM" ] || { echo "error: lrs-vm binary not found: $LRS_VM" >&2; exit 2; }
+
+if [ "$(head -n 1 "$tex")" = "%!format=latex" ]; then
+    echo "skip: $tex needs the LaTeX format (runner skips it for now)" >&2
+    exit 2
+fi
+
+base=$(basename "$tex")
+name=${base%.tex}
+
+prepare() {
+    dir=$1
+    cp "$tex" "$dir/$base"
+    if [ -f "$TRACE/prelude.tex" ]; then
+        cp "$TRACE/prelude.tex" "$dir/prelude.tex"
+    fi
+    if [ -d "$TRACE/aux" ]; then
+        cp -R "$TRACE/aux" "$dir/aux"
+    fi
+}
+
+pdf_tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-diff-pdf.XXXXXX")
+vm_tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-diff-vm.XXXXXX")
+trap 'rm -rf "$pdf_tmp" "$vm_tmp"' EXIT
+prepare "$pdf_tmp"
+prepare "$vm_tmp"
+
+set +e
+(cd "$pdf_tmp" && pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1)
+(cd "$vm_tmp" && "$LRS_VM" -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1)
+set -e
+
+if [ ! -f "$pdf_tmp/$name.log" ]; then
+    echo "error: pdftex produced no log for $base" >&2
+    exit 2
+fi
+if [ ! -f "$vm_tmp/$name.log" ]; then
+    echo "error: lrs-vm produced no log for $base" >&2
+    exit 2
+fi
+
+python3 "$NORMALIZE" <"$pdf_tmp/$name.log" >"$pdf_tmp/expected.log"
+python3 "$NORMALIZE" <"$vm_tmp/$name.log" >"$vm_tmp/actual.log"
+
+if diff -u --label "pdftex/$name.log" --label "lrs-vm/$name.log" \
+        "$pdf_tmp/expected.log" "$vm_tmp/actual.log"; then
+    exit 0
+else
+    exit 1
+fi
