@@ -8,8 +8,10 @@ First baseline run of the vendored harness on branch `vm-texbench`,
   -file-line-error -recorder -synctex=1 {main}`
 - Candidate: `--candidate old`, i.e. `target/release/lrs build {main} -o {pdf}`
   built with `cargo build --release -p lrs-cli`
-- Variant: `unmodified` (default; no lmodern injection, no source edits, no EPS
-  conversion)
+- Variant: `unmodified` (default; no lmodern injection).  Papers whose pristine
+  sources cannot compile under the pinned pdfLaTeX get the recorded compile
+  fixes from `corpus/compile-fixes.json` and are labelled
+  `unmodified+compile-fix`; see below.
 - Passes: reference-driven, stabilise at most 4; candidate forced to the
   reference count
 - Gate raster: 144 dpi; position tolerance 0.001 bp (one `\pdfdecimaldigits=3`
@@ -29,9 +31,9 @@ First baseline run of the vendored harness on branch `vm-texbench`,
 | attention | papers | 2 | 15 | fail | fail | fail | fail | no | different |
 | resnet | papers | 3 | 12 | fail | fail | fail | fail | no | different |
 | adam | papers | 2 | 15 | fail | fail | pass | fail | no | different |
-| gan | papers | - | - | fail | fail | fail | fail | no | reference_error |
+| gan | papers | 2 | 9 | fail | fail | fail | fail | no | different |
 | bert | papers | 3 | 16 | fail | fail | fail | fail | no | different |
-| higgs | papers | - | - | fail | fail | fail | fail | no | reference_error |
+| higgs | papers | 3 | 45 | fail | fail | fail | fail | no | different |
 | shor | papers | 3 | 28 | fail | fail | fail | fail | no | different |
 | ricci | papers | 2 | 39 | fail | fail | fail | fail | no | different |
 
@@ -45,25 +47,39 @@ near-identical at the 3/255 mean-error, 5 % changed-pixel level; the other
 papers are not. The old engine does not emit `.aux`/`.toc`/`.out` files at all,
 so the auxiliary gate fails on every case by construction.
 
-## Reference errors in unmodified mode
+## Compile fixes for source incompatibilities
 
 Two papers cannot be compiled by the pinned pdfLaTeX from their pristine
 sources because the current TeX Live packages conflict with the 2014-era
-source:
+source.  Each gets the smallest recorded source fix that makes it compile,
+applied identically to the reference and candidate trees and recorded in the
+case result as `variant: unmodified+compile-fix` with the edit under
+`preparation.compile_fixes`:
 
 - **gan**: `adversarial.tex` unconditionally `\newcommand`s `\theHalgorithm`,
-  which current `algorithm.sty` already defines.
+  which current `algorithm.sty` already defines.  The fix changes it to
+  `\providecommand` so the package definition is kept.
 - **higgs**: `preprintcover.sty` loads `graphicx` inside a group, which current
-  LaTeX rejects.
+  LaTeX rejects.  The fix removes that redundant line; the main file already
+  loads `graphicx`.
+- **higgs assets**: the reference runs with `-no-shell-escape`, so `epstopdf`
+  cannot convert the paper's 15 EPS figures.  The compile fix also stages the
+  PDFs `epstopdf` would produce, identically for both engines.
 
-Both are exactly the compatibility edits that the labelled `--prepared` variant
-applies. In unmodified mode they remain `reference_error` in the denominator,
-as required by the plan's default-unmodified rule.
+Neither fix injects Latin Modern or changes the paper otherwise.  With them the
+reference builds (gan 2 passes/9 pages, higgs 3 passes/45 pages); the old
+candidate still fails the gate, as expected.  The old candidate baseline rows
+for these two cases changed from `reference_error` to `different`.
+
+A follow-up run produced these two rows, with the same candidate and settings:
+
+`./run.sh run --candidate old --suite papers --cases gan higgs
+--output results/compile-fix-old`
 
 ## Supplementary prepared-variant run
 
-To show that the `--prepared` path works and that the two reference errors are
-source-staging issues rather than oracle failures:
+To show that the separate `--prepared` path still works independently of the
+compile-fix mechanism:
 
 `./run.sh run --candidate old --prepared --suite papers --cases gan higgs
 --output results/baseline-prepared-old`

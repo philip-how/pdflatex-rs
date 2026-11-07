@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from texbench.corpus import CorpusError, digest, extract_source, fetch, find_main, read_manifest, tree_digest
+from texbench.corpus import ROOT, CorpusError, digest, extract_source, fetch, find_main, read_manifest, tree_digest
 
 
 TEX = b"\\documentclass{article}\n\\begin{document}Hello\\end{document}\n"
@@ -106,6 +106,20 @@ class CorpusTests(unittest.TestCase):
             for data in [gzip.compress(TEX), self.archive([("x.tex", tarfile.REGTYPE, TEX)])]:
                 with self.assertRaises(CorpusError):
                     extract_source(data, self.root / "source")
+
+    def test_compile_fix_edits_match_the_pinned_sources(self):
+        sources = ROOT / ".cache/sources"
+        if not sources.is_dir():
+            self.skipTest("vendored corpus sources are not present")
+        specs = json.loads((ROOT / "corpus/compile-fixes.json").read_text())["papers"]
+        for case_id, spec in specs.items():
+            source = sources / case_id
+            if not source.is_dir():
+                self.skipTest(f"pinned source for {case_id} is not present")
+            for edit in spec.get("edits", []):
+                text = (source / edit["file"]).read_text()
+                self.assertEqual(text.count(edit["before"]), 1,
+                                 f"{case_id}: compile fix for {edit['file']} must match exactly once")
 
 
 if __name__ == "__main__":

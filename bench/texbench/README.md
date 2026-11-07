@@ -92,11 +92,21 @@ for each differing pass is written under `results/<case>/aux-diff/`.
 ## Source variants
 
 The default is **unmodified**: the pinned source tree is copied and compiled
-as-is.  `--prepared` is an explicitly labelled old recipe that applies the
-edits in `corpus/preparations.json`, injects `\usepackage{lmodern}`, and
-converts EPS figures with `epstopdf`.  Every case and report records
-`variant: unmodified|prepared`, and `run.sh` passes the flag through.  Results
-from different variants are never combined.
+as-is, after applying only the per-paper compile fixes recorded in
+`corpus/compile-fixes.json`.  A compile fix is the smallest source edit that
+makes a pristine paper compile under the pinned pdfLaTeX (for example
+`\newcommand` to `\providecommand` for an already-defined hyperlink counter);
+it may also stage the EPS-to-PDF conversions that pdfLaTeX cannot perform with
+`-no-shell-escape`.  The staged tree is compiled identically by both engines,
+and affected cases record `variant: unmodified+compile-fix` together with the
+applied edits in `preparation.compile_fixes`, so they are never confused with
+pristine `unmodified` cases or with the `--prepared` variant.
+
+`--prepared` is an explicitly labelled old recipe that applies the edits in
+`corpus/preparations.json`, injects `\usepackage{lmodern}`, and converts EPS
+figures with `epstopdf`.  Every case and report records its variant, and
+`run.sh` passes the flag through.  Results from different variants are never
+combined.
 
 ## Pass and external-tool policy
 
