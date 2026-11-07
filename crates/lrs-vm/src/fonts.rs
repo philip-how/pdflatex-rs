@@ -1,10 +1,563 @@
-//! Fonts (`tex.web` §572-592).  TFM loading belongs to the typesetting
-//! milestone; only the frozen `\nullfont` selector exists here.
+//! Fonts (`tex.web` §552-592, §1253-1258).
+//!
+//! The TFM reader is a direct port of `read_font_info` and its subroutines:
+//! the size-field consistency checks, the four `store_scaled` tables, the
+//! ligature/kern program validation and the final boundary-character
+//! adjustment all follow `tex.web` §560-575.  Fonts are plain data so that a
+//! format snapshot carries them unchanged.
 
 use crate::cmd::*;
 use crate::eqtb::*;
+use crate::host::Host;
 use crate::ids::FontId;
 use crate::registry::Registry;
+
+/// `non_char`: a character code that cannot match a real character (§575).
+pub const NON_CHAR: u16 = 256;
+
+/// `font_max` (§406) and `font_mem_size` (§406), as in pdfTeX 1.40.29.
+/// The null font occupies slot 0.
+pub const FONT_MAX: usize = 75;
+pub const FONT_MEM_SIZE: usize = 20_000;
+
+/// `no_tag` .. `ext_tag` in a character's `char_info_word` (§571).
+pub const NO_TAG: u8 = 0;
+pub const LIG_TAG: u8 = 1;
+pub const LIST_TAG: u8 = 2;
+pub const EXT_TAG: u8 = 3;
+
+/// One `char_info_word` (§571): three table indices and the tag/remainder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CharInfo {
+    pub width_index: u8,
+    pub height_index: u8,
+    pub depth_index: u8,
+    pub italic_index: u8,
+    pub tag: u8,
+    pub remainder: u8,
+}
+
+impl CharInfo {
+    /// `char_exists` (§571): a character exists iff its width index is nonzero.
+    #[inline]
+    pub fn exists(&self) -> bool {
+        self.width_index != 0
+    }
+}
+
+/// One four-byte ligature/kern instruction (§571).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LigKern {
+    pub skip_byte: u8,
+    pub next_char: u8,
+    pub op_byte: u8,
+    pub remainder: u8,
+}
+
+/// One extensible-character recipe (§571).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Exten {
+    pub top: u8,
+    pub middle: u8,
+    pub bottom: u8,
+    pub repeat: u8,
+}
+
+/// All metric data for one internal font (`tex.web` §552-575).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontInfo {
+    /// `font_name`: the file name as scanned (without area or extension).
+    pub name: String,
+    /// `font_area`: the area part as scanned.
+    pub area: String,
+    /// `font_id_text`: the user identifier most recently used for this font.
+    pub id_text: String,
+    /// `font_check`.
+    pub check_sum: u32,
+    /// `font_size`: the `at` size in scaled points.
+    pub size: i32,
+    /// `font_dsize`: the design size in scaled points.
+    pub design_size: i32,
+    /// `font_bc` and `font_ec`.
+    pub bc: u8,
+    pub ec: u8,
+    pub widths: Vec<i32>,
+    pub heights: Vec<i32>,
+    pub depths: Vec<i32>,
+    pub italics: Vec<i32>,
+    /// `char_info` indexed by character code.
+    pub char_info: Vec<CharInfo>,
+    /// `lig_kern`: `nl` four-byte instructions.
+    pub lig_kern: Vec<LigKern>,
+    /// The `kern` table of scaled values.
+    pub kern: Vec<i32>,
+    /// `exten`: `ne` extensible-character recipes.
+    pub exten: Vec<Exten>,
+    /// `font_params`: at least seven entries (§573).
+    pub params: Vec<i32>,
+    pub hyphen_char: i32,
+    pub skew_char: i32,
+    /// `font_bchar` (`NON_CHAR` when there is none).
+    pub bchar: u16,
+    /// `font_false_bchar`: `bchar` if it does not exist, else `NON_CHAR`.
+    pub false_bchar: u16,
+    /// `bchar_label`, an index into `lig_kern`.
+    pub bchar_label: Option<usize>,
+    /// Words this font occupies in TeX's `font_info` (§564), for the
+    /// `Not enough room left` check.
+    pub words: usize,
+}
+
+impl FontInfo {
+    /// The null font (§552): no characters, seven zero parameters.
+    pub fn null() -> FontInfo {
+        FontInfo {
+            name: "nullfont".to_string(),
+            area: String::new(),
+            id_text: "nullfont".to_string(),
+            check_sum: 0,
+            size: 0,
+            design_size: 0,
+            bc: 1,
+            ec: 0,
+            widths: Vec::new(),
+            heights: Vec::new(),
+            depths: Vec::new(),
+            italics: Vec::new(),
+            char_info: vec![CharInfo::default(); 256],
+            lig_kern: Vec::new(),
+            kern: Vec::new(),
+            exten: Vec::new(),
+            params: vec![0; 7],
+            hyphen_char: b'-' as i32,
+            skew_char: -1,
+            bchar: NON_CHAR,
+            false_bchar: NON_CHAR,
+            bchar_label: None,
+            words: 7,
+        }
+    }
+
+    #[inline]
+    pub fn char_info(&self, c: u8) -> CharInfo {
+        self.char_info[c as usize]
+    }
+
+    /// `char_exists`: within `[bc, ec]` and with a nonzero width index.
+    #[inline]
+    pub fn char_exists(&self, c: u8) -> bool {
+        self.bc <= c && c <= self.ec && self.char_info(c).exists()
+    }
+
+    /// The width of character `c`, or 0 when it does not exist.
+    pub fn char_width(&self, c: u8) -> i32 {
+        if self.char_exists(c) {
+            self.widths[self.char_info(c).width_index as usize]
+        } else {
+            0
+        }
+    }
+
+    pub fn char_height(&self, c: u8) -> i32 {
+        if self.char_exists(c) {
+            self.heights[self.char_info(c).height_index as usize]
+        } else {
+            0
+        }
+    }
+
+    pub fn char_depth(&self, c: u8) -> i32 {
+        if self.char_exists(c) {
+            self.depths[self.char_info(c).depth_index as usize]
+        } else {
+            0
+        }
+    }
+
+    pub fn char_italic(&self, c: u8) -> i32 {
+        if self.char_exists(c) {
+            self.italics[self.char_info(c).italic_index as usize]
+        } else {
+            0
+        }
+    }
+}
+
+/// Why `read_font_info` could not produce a font.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TfmError {
+    /// The file could not be opened (`file_opened` false).
+    NotFound,
+    /// The file opened but failed a consistency check.
+    BadMetric,
+}
+
+impl TfmError {
+    pub fn message(self) -> &'static str {
+        match self {
+            TfmError::NotFound => " not loadable: Metric (TFM) file not found",
+            TfmError::BadMetric => " not loadable: Bad metric (TFM) file",
+        }
+    }
+}
+
+struct Reader<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn new(data: &'a [u8]) -> Reader<'a> {
+        Reader { data, pos: 0 }
+    }
+
+    fn byte(&mut self) -> Option<u8> {
+        let b = *self.data.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
+
+    /// `read_sixteen` (§568): the first byte must be at most 127.
+    fn sixteen(&mut self) -> Option<u16> {
+        let a = self.byte()?;
+        if a > 127 {
+            return None;
+        }
+        let b = self.byte()?;
+        Some((a as u16) << 8 | b as u16)
+    }
+
+    fn word(&mut self) -> Option<[u8; 4]> {
+        let p = self.pos;
+        let bytes = self.data.get(p..p + 4)?;
+        self.pos += 4;
+        Some([bytes[0], bytes[1], bytes[2], bytes[3]])
+    }
+
+    fn skip_words(&mut self, n: usize) -> Option<()> {
+        let p = self.pos;
+        self.data.get(p..p + 4 * n)?;
+        self.pos += 4 * n;
+        Some(())
+    }
+}
+
+/// `xn_over_d` (§107): the scaled-size ratio used by `read_font_info`.
+fn xn_over_d(x: i64, y: i64, z: i64) -> i64 {
+    if z == 0 {
+        return i32::MAX as i64;
+    }
+    x * y / z
+}
+
+/// `store_scaled` (§571): multiply a TFM fix_word by the scaled size `z`.
+fn store_scaled(bytes: [u8; 4], z: i32) -> Option<i32> {
+    let [a, b, c, d] = bytes;
+    let mut zz = z as i64;
+    let mut alpha: i64 = 16;
+    while zz >= 0x4000_0000 {
+        zz /= 2;
+        alpha += alpha;
+    }
+    let beta = 256 / alpha;
+    let sw = ((((d as i64 * zz) / 256 + c as i64 * zz) / 256 + b as i64 * zz) / beta) as i32;
+    match a {
+        0 => Some(sw),
+        255 => Some(sw - (alpha * zz) as i32),
+        _ => None,
+    }
+}
+
+/// Read one fix_word (§571) into a scaled value.
+fn read_scaled(r: &mut Reader, z: i32) -> Option<i32> {
+    store_scaled(r.word()?, z)
+}
+
+fn read_table(r: &mut Reader, z: i32, n: usize) -> Result<Vec<i32>, TfmError> {
+    let mut v = Vec::with_capacity(n);
+    for _ in 0..n {
+        v.push(read_scaled(r, z).ok_or(TfmError::BadMetric)?);
+    }
+    Ok(v)
+}
+
+/// `read_font_info` (§560-575) for an already opened file's bytes.
+///
+/// `s` follows TeX's convention: nonnegative is an explicit `at` size,
+/// negative is the negative of a `scaled` magnification (`-1000` = normal).
+pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmError> {
+    let bad = TfmError::BadMetric;
+    let mut r = Reader::new(data);
+
+    // §563: size fields.
+    let lf = r.sixteen().ok_or(bad)? as usize;
+    let lh = r.sixteen().ok_or(bad)? as usize;
+    let mut bc = r.sixteen().ok_or(bad)?;
+    let mut ec = r.sixteen().ok_or(bad)?;
+    if bc > ec + 1 || ec > 255 {
+        return Err(bad);
+    }
+    if bc > 255 {
+        // bc=256, ec=255: a font with no characters.
+        bc = 1;
+        ec = 0;
+    }
+    let nw = r.sixteen().ok_or(bad)? as usize;
+    let nh = r.sixteen().ok_or(bad)? as usize;
+    let nd = r.sixteen().ok_or(bad)? as usize;
+    let ni = r.sixteen().ok_or(bad)? as usize;
+    let nl = r.sixteen().ok_or(bad)? as usize;
+    let nk = r.sixteen().ok_or(bad)? as usize;
+    let ne = r.sixteen().ok_or(bad)? as usize;
+    let np = r.sixteen().ok_or(bad)? as usize;
+    let expected = 6 + lh + (ec as usize - bc as usize + 1) + nw + nh + nd + ni + nl + nk + ne + np;
+    if lf != expected {
+        return Err(bad);
+    }
+    if nw == 0 || nh == 0 || nd == 0 || ni == 0 {
+        return Err(bad);
+    }
+    if data.len() < lf * 4 {
+        return Err(bad);
+    }
+
+    // §565: header.  `read_sixteen` rejects a negative design size.
+    if lh < 2 {
+        return Err(bad);
+    }
+    let check_word = r.word().ok_or(bad)?;
+    let check_sum = u32::from_be_bytes(check_word);
+    let design_raw = r.word().ok_or(bad)?;
+    if design_raw[0] > 127 {
+        return Err(bad);
+    }
+    let design_size = (u32::from_be_bytes(design_raw) >> 4) as i32;
+    if design_size < 65536 {
+        return Err(bad);
+    }
+    r.skip_words(lh - 2).ok_or(bad)?;
+
+    // §566-567: character data, including the charlist cycle check.
+    let mut char_info = vec![CharInfo::default(); 256];
+    let bc_u = bc as u8;
+    let ec_u = ec as u8;
+    for c in bc_u..=ec_u {
+        let word = r.word().ok_or(bad)?;
+        let [a, b, cbyte, d] = word;
+        let height = b >> 4;
+        let depth = b & 15;
+        let italic = cbyte >> 2;
+        let tag = cbyte & 3;
+        if a as usize >= nw
+            || height as usize >= nh
+            || depth as usize >= nd
+            || italic as usize >= ni
+        {
+            return Err(bad);
+        }
+        match tag {
+            LIG_TAG => {
+                if d as usize >= nl {
+                    return Err(bad);
+                }
+            }
+            EXT_TAG => {
+                if d as usize >= ne {
+                    return Err(bad);
+                }
+            }
+            LIST_TAG => {
+                // §567: detect a cycle when processing its largest code.
+                let mut q = d;
+                if q < bc_u || q > ec_u {
+                    return Err(bad);
+                }
+                while q < c {
+                    let next = char_info[q as usize];
+                    if next.tag != LIST_TAG {
+                        break;
+                    }
+                    q = next.remainder;
+                    if q < bc_u || q > ec_u {
+                        return Err(bad);
+                    }
+                }
+                if q == c {
+                    return Err(bad);
+                }
+            }
+            _ => {}
+        }
+        char_info[c as usize] = CharInfo {
+            width_index: a,
+            height_index: height,
+            depth_index: depth,
+            italic_index: italic,
+            tag,
+            remainder: d,
+        };
+    }
+
+    // §568-570: box dimensions, scaled by `z`.
+    let mut z = design_size;
+    if s != -1000 {
+        z = if s >= 0 {
+            s
+        } else {
+            xn_over_d(design_size as i64, -s as i64, 1000) as i32
+        };
+    }
+    let widths = read_table(&mut r, z, nw)?;
+    let heights = read_table(&mut r, z, nh)?;
+    let depths = read_table(&mut r, z, nd)?;
+    let italics = read_table(&mut r, z, ni)?;
+    if widths[0] != 0 || heights[0] != 0 || depths[0] != 0 || italics[0] != 0 {
+        return Err(bad);
+    }
+
+    // §571: ligature/kern program.
+    let mut lig_kern = Vec::with_capacity(nl);
+    let mut bchar: u16 = NON_CHAR;
+    let mut bch_label: Option<usize> = None;
+    let mut last_skip = 0u8;
+    let mut last_op = 0u8;
+    let mut last_rem = 0u8;
+    for k in 0..nl {
+        let [a, b, c, d] = r.word().ok_or(bad)?;
+        last_skip = a;
+        last_op = c;
+        last_rem = d;
+        if a > 128 {
+            if 256 * c as usize + d as usize >= nl {
+                return Err(bad);
+            }
+            if a == 255 && k == 0 {
+                bchar = b as u16;
+            }
+        } else {
+            if b as u16 != bchar {
+                check_existence(&char_info, bc_u, ec_u, b)?;
+            }
+            if c < 128 {
+                check_existence(&char_info, bc_u, ec_u, d)?;
+            } else if 256 * (c as usize - 128) + d as usize >= nk {
+                return Err(bad);
+            }
+            if a < 128 && k + a as usize + 1 >= nl {
+                return Err(bad);
+            }
+        }
+        lig_kern.push(LigKern {
+            skip_byte: a,
+            next_char: b,
+            op_byte: c,
+            remainder: d,
+        });
+    }
+    if nl > 0 && last_skip == 255 {
+        bch_label = Some(256 * last_op as usize + last_rem as usize);
+    }
+    let kern = read_table(&mut r, z, nk)?;
+
+    // §572: extensible character recipes.
+    let mut exten = Vec::with_capacity(ne);
+    for _ in 0..ne {
+        let [a, b, c, d] = r.word().ok_or(bad)?;
+        if a != 0 {
+            check_existence(&char_info, bc_u, ec_u, a)?;
+        }
+        if b != 0 {
+            check_existence(&char_info, bc_u, ec_u, b)?;
+        }
+        if c != 0 {
+            check_existence(&char_info, bc_u, ec_u, c)?;
+        }
+        check_existence(&char_info, bc_u, ec_u, d)?;
+        exten.push(Exten {
+            top: a,
+            middle: b,
+            bottom: c,
+            repeat: d,
+        });
+    }
+
+    // §573: font parameters.  The slant is a pure number; the rest are
+    // fix_words scaled by the size.
+    let mut params = Vec::with_capacity(np.max(7));
+    for k in 0..np {
+        if k == 0 {
+            let raw = r.word().ok_or(bad)?;
+            params.push((i32::from_be_bytes(raw)) >> 4);
+        } else {
+            params.push(read_scaled(&mut r, z).ok_or(bad)?);
+        }
+    }
+    while params.len() < 7 {
+        params.push(0);
+    }
+    if r.pos > data.len() {
+        return Err(bad);
+    }
+
+    // §575: final adjustments.
+    let false_bchar = if bchar <= ec_u as u16 && bchar >= bc_u as u16 {
+        if char_info[bchar as usize].exists() {
+            NON_CHAR
+        } else {
+            bchar
+        }
+    } else {
+        bchar
+    };
+    let bchar_label = bch_label.filter(|&label| label < nl);
+
+    Ok(FontInfo {
+        name: nom.to_string(),
+        area: aire.to_string(),
+        id_text: nom.to_string(),
+        check_sum,
+        size: z,
+        design_size,
+        bc: bc_u,
+        ec: ec_u,
+        widths,
+        heights,
+        depths,
+        italics,
+        char_info,
+        lig_kern,
+        kern,
+        exten,
+        params,
+        hyphen_char: 0,
+        skew_char: 0,
+        bchar,
+        false_bchar,
+        bchar_label,
+        words: lf,
+    })
+}
+
+fn check_existence(char_info: &[CharInfo], bc: u8, ec: u8, c: u8) -> Result<(), TfmError> {
+    if c < bc || c > ec || !char_info[c as usize].exists() {
+        return Err(TfmError::BadMetric);
+    }
+    Ok(())
+}
+
+/// `read_font_info` (§560): open §568's `.tfm` through the host lookup and
+/// parse it.
+pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmError> {
+    let mut full = String::with_capacity(aire.len() + nom.len() + 4);
+    full.push_str(aire);
+    full.push_str(nom);
+    full.push_str(".tfm");
+    let Some((path, _display)) = Host::find_file(&full) else {
+        return Err(TfmError::NotFound);
+    };
+    let data = std::fs::read(path).map_err(|_| TfmError::NotFound)?;
+    parse_tfm(&data, nom, aire, s)
+}
 
 pub fn register(r: &mut Registry) {
     r.frozen(
@@ -13,4 +566,72 @@ pub fn register(r: &mut Registry) {
         SET_FONT,
         FontId::NULL.0 as i32,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn size_word(value: u32) -> [u8; 4] {
+        value.to_be_bytes()
+    }
+
+    /// A minimal TFM with one real character: lf=21 words.
+    fn minimal_tfm() -> Vec<u8> {
+        let lf: u16 = 6 + 2 + 1 + 2 + 1 + 1 + 1 + 0 + 0 + 0 + 7;
+        let mut v = Vec::new();
+        for n in [lf, 2, 1, 1, 2, 1, 1, 1, 0, 0, 0, 7] {
+            v.extend_from_slice(&n.to_be_bytes());
+        }
+        v.extend_from_slice(&[0x12, 0x34, 0x56, 0x78]); // check sum
+        v.extend_from_slice(&size_word(10 * 65536 << 4)); // design size
+        // char 1: width index 1, no height/depth/italic.
+        v.extend_from_slice(&[1, 0, 0, 0]);
+        v.extend_from_slice(&size_word(0)); // width[0]
+        v.extend_from_slice(&size_word(0x100000)); // width[1] = 1.0
+        v.extend_from_slice(&size_word(0)); // height[0]
+        v.extend_from_slice(&size_word(0)); // depth[0]
+        v.extend_from_slice(&size_word(0)); // italic[0]
+        v.extend_from_slice(&size_word(0)); // slant
+        for _ in 1..7 {
+            v.extend_from_slice(&size_word(0));
+        }
+        assert_eq!(v.len(), lf as usize * 4);
+        v
+    }
+
+    #[test]
+    fn parses_minimal_tfm_and_scales() {
+        let f = parse_tfm(&minimal_tfm(), "test", "", -1000).unwrap();
+        assert_eq!(f.design_size, 10 * 65536);
+        assert_eq!(f.size, 10 * 65536);
+        assert!(f.char_exists(1));
+        assert!(!f.char_exists(0));
+        assert_eq!(f.char_width(1), 10 * 65536);
+        assert_eq!(f.params.len(), 7);
+        assert_eq!(f.bchar, NON_CHAR);
+    }
+
+    #[test]
+    fn scales_to_at_size() {
+        let f = parse_tfm(&minimal_tfm(), "test", "", 12 * 65536).unwrap();
+        assert_eq!(f.size, 12 * 65536);
+        assert_eq!(f.char_width(1), 12 * 65536);
+    }
+
+    #[test]
+    fn rejects_truncated_and_inconsistent_files() {
+        let mut data = minimal_tfm();
+        data.pop();
+        assert_eq!(
+            parse_tfm(&data, "test", "", -1000),
+            Err(TfmError::BadMetric)
+        );
+        let mut data = minimal_tfm();
+        data[0] = 1;
+        assert_eq!(
+            parse_tfm(&data, "test", "", -1000),
+            Err(TfmError::BadMetric)
+        );
+    }
 }
