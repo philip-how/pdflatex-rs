@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-count.tex
+(./06-registers-count.tex (./prelude.tex)
+> 4.
+l.6 \showthe\count0
+                   
+
+> -2.
+l.8 \showthe\count0
+                   
+
+> -2.
+l.10 \showthe\count0
+                    
+
+> 20.
+l.13 \showthe\count0
+                    
+
+ )
+No pages of output.

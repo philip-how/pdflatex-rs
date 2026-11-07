@@ -1,0 +1,15 @@
+\input prelude
+\def\A{\message{AFTER-COUNT}}
+\afterassignment\A \count0=7
+\showthe\count0
+\def\B{\message{AFTER-DIMEN}}
+\afterassignment\B \dimen0=2pt
+\showthe\dimen0
+\def\C{\message{AFTER-TOKS}}
+\afterassignment\C \toks0={xyz}
+\showthe\toks0
+\toks0={zzz}
+\def\D{\message{AFTER-ASSIGN}}
+\afterassignment\D \toks0={qqq}
+\showthe\toks0
+\end

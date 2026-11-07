@@ -1,0 +1,9 @@
+\input prelude
+\if aa \message{ifaa}\else\message{ifab}\fi
+\if ab \message{ifab}\else\message{ifaa2}\fi
+\iftrue \message{true}\fi
+\iffalse \message{false}\else\message{notfalse}\fi
+\unless\iftrue \message{bad}\else\message{unless-true}\fi
+\unless\iffalse \message{unless-false}\else\message{bad2}\fi
+\unless\ifnum1>2 \message{unless-num}\fi
+\end

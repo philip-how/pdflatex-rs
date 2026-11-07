@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-mismatch.tex
+(./02-macros-mismatch.tex (./prelude.tex)
+! Use of \x doesn't match its definition.
+l.4 \setbox0=\hbox{\x abX
+                         }
+If you say, e.g., `\def\a1{...}', then you must always
+put `1' after `\a', since control sequence names are
+made up of letters only. The macro here has not been
+followed by the required stuff, so I'm ignoring it.
+
+AFTER-MISMATCH )
+No pages of output.

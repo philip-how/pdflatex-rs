@@ -1,0 +1,48 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-overfull.tex
+(./11-boxes-overfull.tex (./prelude.tex)
+Overfull \hbox (10.27782pt too wide) detected at line 4
+\tenrm abc
+
+\hbox(6.94444+0.0)x5.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+> \box0=
+\hbox(6.94444+0.0)x5.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+! OK.
+l.5 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 6
+\tenrm abc
+
+\hbox(6.94444+0.0)x20.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+> \box0=
+\hbox(6.94444+0.0)x20.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+! OK.
+l.7 \showbox0
+             
+
+ )
+No pages of output.

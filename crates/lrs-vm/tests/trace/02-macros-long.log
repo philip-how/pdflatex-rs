@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-long.tex
+(./02-macros-long.tex (./prelude.tex) LONG M
+> \L=\long macro:
+#1->\message {LONG}.
+l.6 \show\L
+           
+
+> \M=\long macro:
+#1#2->\message {M}.
+l.7 \show\M
+           
+
+ )
+No pages of output.

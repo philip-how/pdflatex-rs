@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-detokenize.tex
+(./07-edef-detokenize.tex (./prelude.tex)
+> \x=macro:
+->\a ##1 $x$.
+l.4 \show\x
+           
+
+\a ##1 $x$
+> \y=macro:
+->a b.
+l.7 \show\y
+           
+
+ )
+No pages of output.

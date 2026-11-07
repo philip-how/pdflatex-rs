@@ -1,0 +1,13 @@
+\input prelude
+\newlinechar=`\^^J
+\showthe\newlinechar
+\immediate\openout1=newline-test.txt
+\immediate\write1{one^^Jtwo}
+\immediate\closeout1
+\openin1=newline-test.txt
+\readline1 to \line
+\show\line
+\readline1 to \line
+\show\line
+\closein1
+\end

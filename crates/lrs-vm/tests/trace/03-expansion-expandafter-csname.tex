@@ -1,0 +1,9 @@
+\input prelude
+\expandafter\def\csname foo\endcsname{FOO}
+\expandafter\message\expandafter{\csname foo\endcsname}
+\def\name{bar}
+\expandafter\def\csname\name\endcsname{BAR}
+\message{<\csname bar\endcsname>}
+\edef\x{\csname foo\endcsname}
+\show\x
+\end

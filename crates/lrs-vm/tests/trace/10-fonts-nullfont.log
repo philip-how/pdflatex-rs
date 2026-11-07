@@ -1,0 +1,28 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-nullfont.tex
+(./10-fonts-nullfont.tex (./prelude.tex)
+> \nullfont .
+<recently read> \font 
+                      
+l.2 \showthe\font
+                 
+
+[nullfont]
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+
+! OK.
+l.6 \showbox0
+             
+
+> \nullfont .
+<recently read> \font 
+                      
+l.8 \showthe\font
+                 
+
+ )
+No pages of output.

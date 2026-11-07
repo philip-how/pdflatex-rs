@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-argument-spaces.tex
+(./02-macros-argument-spaces.tex (./prelude.tex) [X] [] <A|B> <A|B> <|> [spaced ]
+> \a=macro:
+#1->[#1].
+l.11 \show\a
+            
+
+> \b=macro:
+#1#2-><#1|#2>.
+l.12 \show\b
+            
+
+ )
+No pages of output.

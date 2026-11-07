@@ -1,0 +1,27 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-active-chars.tex
+(./01-lexer-active-chars.tex (./prelude.tex)
+> 13.
+l.2 \showthe\catcode`\~
+                       
+
+ATIEB
+> ~=macro:
+->TIE.
+l.5 \show~
+          
+
+XATY
+> @=macro:
+->AT.
+l.9 \show@
+          
+
+> 12.
+l.11 \showthe\catcode`\@
+                        
+
+ )
+No pages of output.

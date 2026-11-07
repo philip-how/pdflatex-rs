@@ -1,0 +1,8 @@
+\input prelude
+\def\a{A}
+\edef\x{\detokenize{\a #1 $x$}}
+\show\x
+\message{\detokenize{\a #1 $x$}}
+\edef\y{\detokenize{a  b}}
+\show\y
+\end

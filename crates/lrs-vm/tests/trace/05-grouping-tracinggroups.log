@@ -1,0 +1,21 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**05-grouping-tracinggroups.tex
+(./05-grouping-tracinggroups.tex (./prelude.tex){entering semi simple group (level 1) at line 3}
+
+### semi simple group (level 1) entered at line 3 (\begingroup)
+### bottom level
+
+
+! OK.
+l.4 \showgroups
+               
+
+LEVEL=1{leaving semi simple group (level 1) entered at line 3}
+{entering semi simple group (level 1) at line 7}
+{entering semi simple group (level 2) at line 8}
+ LEVEL2=2{leaving semi simple group (level 2) entered at line 8}
+{leaving semi simple group (level 1) entered at line 7}
+ )
+No pages of output.

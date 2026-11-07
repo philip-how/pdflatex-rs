@@ -1,0 +1,10 @@
+\input prelude
+\def\until#1.{[#1]}
+\message{\until abc.}
+\message{\until a b c.}
+\def\pair#1,#2;{(#1|#2)}
+\message{\pair a,b;}
+\message{\pair {a b},{c d};}
+\show\until
+\show\pair
+\end

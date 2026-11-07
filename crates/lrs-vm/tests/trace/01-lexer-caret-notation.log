@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-caret-notation.tex
+(./01-lexer-caret-notation.tex (./prelude.tex) <ABC> <jkl> <123> [ ]
+> 11.
+<to be read again> 
+                   \showthe 
+l.7 \showthe
+            \catcode`\^^31
+
+> 12.
+l.7 \showthe\catcode`\1
+                       
+
+> \A=macro:
+->AA.
+l.9 \show\A
+           
+
+<AA> )
+No pages of output.

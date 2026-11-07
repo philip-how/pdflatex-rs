@@ -1,0 +1,11 @@
+\input prelude
+\openin0=aux/nonexistent.txt
+\ifeof0 \message{MISSING-EOF}\else\message{MISSING-NO}\fi
+\closein0
+\openin0=aux/empty.txt
+\ifeof0 \message{EMPTY-EOF}\else\message{EMPTY-NO}\fi
+\read0 to \line
+\show\line
+\ifeof0 \message{EMPTY-AFTER}\else\message{NOT-EMPTY-AFTER}\fi
+\closein0
+\end

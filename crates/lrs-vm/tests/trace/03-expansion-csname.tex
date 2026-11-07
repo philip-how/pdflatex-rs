@@ -1,0 +1,10 @@
+\input prelude
+\def\foo{FOO}
+\message{<\csname foo\endcsname>}
+\expandafter\def\csname bar\endcsname{BAR}
+\message{<\csname bar\endcsname>}
+\edef\x{\csname baz\endcsname}
+\show\x
+\expandafter\def\csname a b\endcsname{SPACE}
+\message{<\csname a b\endcsname>}
+\end

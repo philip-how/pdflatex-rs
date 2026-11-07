@@ -1,0 +1,27 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-skip.tex
+(./06-registers-skip.tex (./prelude.tex)
+> 1.0pt plus 2.0pt minus 3.0pt.
+l.3 \showthe\skip0
+                  
+
+> 3.0pt plus 3.0pt minus 4.0pt.
+l.5 \showthe\skip0
+                  
+
+> 6.0pt plus 6.0pt minus 8.0pt.
+l.7 \showthe\skip0
+                  
+
+> 3.0pt plus 3.0pt minus 4.0pt.
+l.9 \showthe\skip0
+                  
+
+> 4.0pt plus 1.0fil minus 4.0pt.
+l.12 \showthe\skip0
+                   
+
+ )
+No pages of output.

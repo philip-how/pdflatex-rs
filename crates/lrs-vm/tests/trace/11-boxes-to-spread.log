@@ -1,0 +1,51 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-to-spread.tex
+(./11-boxes-to-spread.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.0)x50.0, glue set 17.49998fil
+.\tenrm a
+.\glue 0.0 plus 1.0fil
+.\tenrm b
+.\glue 0.0 plus 1.0fil
+.\tenrm c
+
+
+! OK.
+l.5 \showbox0
+             
+
+> \box0=
+\hbox(6.94444+0.0)x10.0, glue set - 0.55559fil
+.\tenrm a
+.\glue 0.0 plus 1.0fil minus 1.0fil
+.\tenrm b
+
+! OK.
+l.7 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 8
+\tenrm abc
+
+\hbox(6.94444+0.0)x25.27782
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+> \box0=
+\hbox(6.94444+0.0)x25.27782
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.

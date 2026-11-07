@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-control-symbols.tex
+(./01-lexer-control-symbols.tex (./prelude.tex)
+> \%=undefined.
+l.2 \show\%
+           
+
+> \{=undefined.
+l.3 \show\{
+           
+
+> \?=undefined.
+l.4 \show\?
+           
+
+> \\=undefined.
+l.5 \show\\
+           
+
+> \A=undefined.
+l.6 \show\A
+           
+
+> \^^M=undefined.
+l.7 \show\^^M
+             
+
+[\ ] )
+No pages of output.

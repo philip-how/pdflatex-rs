@@ -1,0 +1,12 @@
+\input prelude
+\message{TYPE0=\the\currentgrouptype}
+\begingroup
+\message{LEVEL1=\the\currentgrouplevel TYPE=\the\currentgrouptype}
+\begingroup
+\message{LEVEL2=\the\currentgrouplevel TYPE=\the\currentgrouptype}
+\endgroup
+\endgroup
+\setbox0=\hbox{\message{HTYPE=\the\currentgrouptype}}
+\setbox0=\vbox{\message{VTYPE=\the\currentgrouptype}}
+\message{TYPE-END=\the\currentgrouptype}
+\end

@@ -1,0 +1,20 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-write-read.tex
+(./09-io-write-read.tex (./prelude.tex)
+\openout1 = `write-test.txt'.
+
+
+> \line=macro:
+->line one .
+l.8 \show\line
+              
+
+> \line=macro:
+->line two .
+l.10 \show\line
+               
+
+ )
+No pages of output.

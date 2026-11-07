@@ -1,0 +1,25 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display.tex
+(./13-math-display.tex (./prelude.tex)
+> \box0=
+\vbox(7.77777+0.0)x64.73036
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(6.94444+0.83333)x29.46071, shifted 35.26965, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+
+! OK.
+l.10 \showbox0
+              
+
+ )
+No pages of output.

@@ -1,0 +1,10 @@
+\input prelude
+\def\a{A}
+\def\b{B}
+\edef\x{\a\noexpand\b}
+\show\x
+\edef\y{\expandafter\a\b}
+\show\y
+\edef\z{\csname foo\endcsname}
+\show\z
+\end

@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=2 \showboxbreadth=20
+\setbox0=\vbox{\hbox{abc}\hbox{def}}
+\showthe\wd0 \showthe\ht0 \showthe\dp0
+\showbox0
+\setbox0=\vtop{\hbox{abc}\hbox{def}}
+\showthe\wd0 \showthe\ht0 \showthe\dp0
+\showbox0
+\end

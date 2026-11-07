@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-delimited.tex
+(./02-macros-delimited.tex (./prelude.tex) [abc] [a b c] (a|b) (a b|c d)
+> \until=macro:
+#1.->[#1].
+l.8 \show\until
+               
+
+> \pair=macro:
+#1,#2;->(#1|#2).
+l.9 \show\pair
+              
+
+ )
+No pages of output.

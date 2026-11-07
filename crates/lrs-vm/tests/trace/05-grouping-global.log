@@ -1,0 +1,25 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**05-grouping-global.tex
+(./05-grouping-global.tex (./prelude.tex)
+> \a=macro:
+->global.
+l.7 \show\a
+           
+
+> 0.
+l.9 \showthe\count0 
+                    \showthe\count1
+
+> 11.
+l.9 \showthe\count0 \showthe\count1
+                                   
+
+> \a=macro:
+->global.
+l.10 \show\a
+            
+
+global )
+No pages of output.

@@ -1,0 +1,7 @@
+\input prelude
+\ifcsname bar\endcsname \message{barY}\else\message{barN}\fi
+\expandafter\def\csname bar\endcsname{B}
+\ifcsname bar\endcsname \message{barY2}\else\message{barN2}\fi
+\ifcsname baz\endcsname \message{bazY}\else\message{bazN}\fi
+\ifcsname a b\endcsname \message{spaceY}\else\message{spaceN}\fi
+\end

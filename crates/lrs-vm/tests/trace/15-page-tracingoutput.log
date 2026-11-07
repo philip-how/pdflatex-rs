@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-tracingoutput.tex
+(./15-page-tracingoutput.tex (./prelude.tex)
+
+Completed box being shipped out [0]
+\vbox(20.0+0.0)x15.27782, glue set 13.05556fil
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x15.27782
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+.\glue 0.0 plus 1.0fil
+
+ )
+Output written on 15-page-tracingoutput.dvi (1 page, 184 bytes).

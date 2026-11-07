@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-meaning.tex
+(./03-expansion-meaning.tex (./prelude.tex) [macro:#1->A#1] [\char"41] [\count0] [\relax] [select font cmr10] [undefined] [\count]
+> \a=macro:
+#1->A#1.
+l.14 \show\a
+            
+
+ )
+No pages of output.

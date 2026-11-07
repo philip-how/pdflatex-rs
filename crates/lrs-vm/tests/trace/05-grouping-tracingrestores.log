@@ -1,0 +1,28 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**05-grouping-tracingrestores.tex
+(./05-grouping-tracingrestores.tex (./prelude.tex)
+> \a=macro:
+->B.
+l.6 \show\a
+           
+
+{restoring \a=macro:->A}
+{restoring \dimen0=2.0pt}
+{restoring \count0=1}
+> 1.
+l.9 \showthe\count0 
+                    \showthe\dimen0
+
+> 2.0pt.
+l.9 \showthe\count0 \showthe\dimen0
+                                   
+
+> \a=macro:
+->A.
+l.10 \show\a
+            
+
+ )
+No pages of output.

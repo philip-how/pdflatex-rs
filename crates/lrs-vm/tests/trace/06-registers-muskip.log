@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-muskip.tex
+(./06-registers-muskip.tex (./prelude.tex)
+> 1.0mu plus 2.0mu minus 3.0mu.
+l.3 \showthe\muskip0
+                    
+
+> 3.0mu plus 2.0mu minus 3.0mu.
+l.5 \showthe\muskip0
+                    
+
+> 9.0mu plus 6.0mu minus 9.0mu.
+l.7 \showthe\muskip0
+                    
+
+> 4.5mu plus 3.0mu minus 4.5mu.
+l.9 \showthe\muskip0
+                    
+
+4.5mu plus 3.0mu minus 4.5mu )
+No pages of output.

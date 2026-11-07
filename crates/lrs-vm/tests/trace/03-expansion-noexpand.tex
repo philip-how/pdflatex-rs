@@ -1,0 +1,10 @@
+\input prelude
+\def\A{A}
+\edef\B{\noexpand\A\A}
+\show\B
+\edef\C{\noexpand\A}
+\show\C
+\def\D{\noexpand\A}
+\show\D
+\message{\D}
+\end
