@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-delimiter-fallback.tex
+(./02-macros-delimiter-fallback.tex (./prelude.tex) [abx] (a|xb)
+> \until=macro:
+#1abc->[#1].
+l.6 \show\until
+               
+
+ )
+No pages of output.

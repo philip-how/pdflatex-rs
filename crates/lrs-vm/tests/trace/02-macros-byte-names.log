@@ -1,0 +1,21 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-byte-names.tex
+(./02-macros-byte-names.tex (./prelude.tex) [EIGHTY][EIGHTYONE]
+> \^^80foo=macro:
+->EIGHTY.
+<recently read> \^^80foo 
+                         
+l.7 \expandafter\show\csname ^^80foo\endcsname
+                                              
+
+> \^^81foo=macro:
+->EIGHTYONE.
+<recently read> \^^81foo 
+                         
+l.8 \expandafter\show\csname ^^81foo\endcsname
+                                              
+
+EIGHTYEIGHTYONE )
+No pages of output.

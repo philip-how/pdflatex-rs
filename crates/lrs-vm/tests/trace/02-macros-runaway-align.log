@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-runaway-align.tex
+(./02-macros-runaway-align.tex (./prelude.tex)
+Runaway argument?
+{unclosed 
+! Paragraph ended before \grab was complete.
+<to be read again> 
+                   \par 
+l.5 \par
+        
+I suspect you've forgotten a `}', causing me to apply this
+control sequence to too much text. How can we recover?
+My plan is to forget the whole thing and hope for the best.
+
+after )
+No pages of output.

@@ -6,6 +6,7 @@ members = [
     "crates/lrs-pdf",
     "crates/lrs-engine",
     "crates/lrs-cli",
+    "crates/lrs-vm",
 ]
 
 [workspace.package]

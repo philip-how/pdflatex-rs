@@ -1,0 +1,1057 @@
+//! Printing, diagnostics and log output (`tex.web` §54-71, §262-266, §292-299).
+
+use crate::cmd::*;
+use crate::eqtb::*;
+use crate::ids::*;
+use crate::token::*;
+use crate::{LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY, Vm};
+
+impl Vm {
+    // §59: print_ln.
+    pub fn print_ln(&mut self) {
+        match self.selector {
+            TERM_AND_LOG => {
+                self.host.write_term(b"\n");
+                self.host.write_log(b"\n");
+                self.term_offset = 0;
+                self.file_offset = 0;
+            }
+            LOG_ONLY => {
+                self.host.write_log(b"\n");
+                self.file_offset = 0;
+            }
+            TERM_ONLY => {
+                self.host.write_term(b"\n");
+                self.term_offset = 0;
+            }
+            NO_PRINT | PSEUDO | NEW_STRING => {}
+            _ => {}
+        }
+    }
+
+    pub fn new_line_char(&self) -> i32 {
+        self.eqtb.int_par(NEW_LINE_CHAR_CODE)
+    }
+
+    // §58: print_char.
+    pub fn print_char(&mut self, s: i32) {
+        if s < 0 || s > 255 {
+            return;
+        }
+        if s == self.new_line_char() && self.selector < PSEUDO {
+            self.print_ln();
+            return;
+        }
+        let b = s as u8;
+        match self.selector {
+            TERM_AND_LOG => {
+                self.host.write_term(&[b]);
+                self.host.write_log(&[b]);
+                self.term_offset += 1;
+                self.file_offset += 1;
+                if self.term_offset == self.max_print_line {
+                    self.host.write_term(b"\n");
+                    self.term_offset = 0;
+                }
+                if self.file_offset == self.max_print_line {
+                    self.host.write_log(b"\n");
+                    self.file_offset = 0;
+                }
+            }
+            LOG_ONLY => {
+                self.host.write_log(&[b]);
+                self.file_offset += 1;
+                if self.file_offset == self.max_print_line {
+                    self.host.write_log(b"\n");
+                    self.file_offset = 0;
+                }
+            }
+            TERM_ONLY => {
+                self.host.write_term(&[b]);
+                self.term_offset += 1;
+                if self.term_offset == self.max_print_line {
+                    self.host.write_term(b"\n");
+                    self.term_offset = 0;
+                }
+            }
+            NO_PRINT => {}
+            PSEUDO => {
+                if self.tally < self.trick_count {
+                    let idx = self.tally % self.error_line;
+                    self.trick_buf[idx] = b;
+                }
+            }
+            NEW_STRING => {
+                self.string_buf.push(b);
+            }
+            _ => {}
+        }
+        self.tally += 1;
+    }
+
+    // §60: print/slow_print.  Characters are printed through their
+    // preloaded one-character strings (§38), so unprintable codes appear as
+    // `^^X` or `^^xx` in diagnostics unless a new-string is being built.
+    fn print_byte(&mut self, s: i32) {
+        if self.selector > PSEUDO {
+            self.print_char(s);
+            return;
+        }
+        if s == self.new_line_char() && self.selector < PSEUDO {
+            self.print_ln();
+            return;
+        }
+        let nl = self.new_line_char();
+        self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, -1);
+        if (32..=126).contains(&s) {
+            self.print_char(s);
+        } else if s >= 0 && s < 256 {
+            let c = s as u8;
+            self.print_char(b'^' as i32);
+            self.print_char(b'^' as i32);
+            if c < 128 {
+                if c < 64 {
+                    self.print_char(c as i32 + 64);
+                } else {
+                    self.print_char(c as i32 - 64);
+                }
+            } else {
+                let hi = c >> 4;
+                let lo = c & 15;
+                self.print_char(if hi < 10 {
+                    b'0' as i32 + hi as i32
+                } else {
+                    b'a' as i32 + hi as i32 - 10
+                });
+                self.print_char(if lo < 10 {
+                    b'0' as i32 + lo as i32
+                } else {
+                    b'a' as i32 + lo as i32 - 10
+                });
+            }
+        }
+        self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, nl);
+    }
+
+    pub fn print_str(&mut self, s: &str) {
+        for b in s.bytes() {
+            self.print_byte(b as i32);
+        }
+    }
+
+    /// Print a TeX byte string through the `^^` convention (§60).
+    pub fn print_bytes(&mut self, s: &[u8]) {
+        for &b in s {
+            self.print_byte(b as i32);
+        }
+    }
+
+    pub fn slow_print(&mut self, s: &str) {
+        self.print_str(s);
+    }
+
+    pub fn print_byte_public(&mut self, s: i32) {
+        self.print_byte(s);
+    }
+
+    pub fn print_esc_char(&mut self, c: u8) {
+        let e = self.eqtb.int_par(ESCAPE_CHAR_CODE);
+        if (0..256).contains(&e) {
+            self.print_char(e);
+        }
+        self.print_byte(c as i32);
+    }
+
+    pub fn print_nl(&mut self, s: &str) {
+        if ((self.term_offset > 0) && (self.selector & 1 != 0))
+            || ((self.file_offset > 0) && self.selector >= LOG_ONLY)
+        {
+            self.print_ln();
+        }
+        self.print_str(s);
+    }
+
+    pub fn print_esc(&mut self, s: &str) {
+        let c = self.eqtb.int_par(ESCAPE_CHAR_CODE);
+        if (0..256).contains(&c) {
+            self.print_char(c);
+        }
+        self.slow_print(s);
+    }
+
+    pub fn print_esc_bytes(&mut self, s: &[u8]) {
+        let c = self.eqtb.int_par(ESCAPE_CHAR_CODE);
+        if (0..256).contains(&c) {
+            self.print_char(c);
+        }
+        self.print_bytes(s);
+    }
+
+    // §262: print_cs.
+    pub fn print_cs(&mut self, p: CsId) {
+        let pi = p.0 as usize;
+        if pi < ACTIVE_BASE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if pi < SINGLE_BASE {
+            self.print_byte((pi - ACTIVE_BASE) as i32);
+        } else if pi < NULL_CS {
+            let c = (pi - SINGLE_BASE) as u8;
+            self.print_esc_char(c);
+            if self.eqtb.cat_code(c) == LETTER {
+                self.print_char(b' ' as i32);
+            }
+        } else if pi == NULL_CS {
+            self.print_esc("csname");
+            self.print_esc("endcsname");
+            self.print_char(b' ' as i32);
+        } else if pi == UNDEFINED_CONTROL_SEQUENCE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if let Some(name) = self.eqtb.name(p).map(|n| n.to_vec()) {
+            self.print_esc_bytes(&name);
+            self.print_char(b' ' as i32);
+        } else {
+            self.print_esc("IMPOSSIBLE.");
+        }
+    }
+
+    // §262: sprint_cs.
+    pub fn sprint_cs(&mut self, p: CsId) {
+        let pi = p.0 as usize;
+        if pi < ACTIVE_BASE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if pi < SINGLE_BASE {
+            self.print_byte((pi - ACTIVE_BASE) as i32);
+        } else if pi < NULL_CS {
+            self.print_esc_char((pi - SINGLE_BASE) as u8);
+        } else if pi == NULL_CS {
+            self.print_esc("csname");
+            self.print_esc("endcsname");
+        } else if pi == UNDEFINED_CONTROL_SEQUENCE {
+            self.print_esc("IMPOSSIBLE.");
+        } else if let Some(name) = self.eqtb.name(p).map(|n| n.to_vec()) {
+            self.print_esc_bytes(&name);
+        } else {
+            self.print_esc("IMPOSSIBLE.");
+        }
+    }
+
+    // §56: print_int.
+    pub fn print_int(&mut self, n: i32) {
+        let s = n.to_string();
+        self.print_str(&s);
+    }
+
+    pub fn print_two(&mut self, n: i32) {
+        let n = n.abs() % 100;
+        self.print_char(b'0' as i32 + n / 10);
+        self.print_char(b'0' as i32 + n % 10);
+    }
+
+    // §56: print_hex.
+    pub fn print_hex(&mut self, n: i32) {
+        let s = format!("\"{:X}", n);
+        self.print_str(&s);
+    }
+
+    // §56: print_roman_int.
+    pub fn print_roman_int(&mut self, mut n: i32) {
+        const M: &[(i32, &str)] = &[
+            (1000, "m"),
+            (900, "cm"),
+            (500, "d"),
+            (400, "cd"),
+            (100, "c"),
+            (90, "xc"),
+            (50, "l"),
+            (40, "xl"),
+            (10, "x"),
+            (9, "ix"),
+            (5, "v"),
+            (4, "iv"),
+            (1, "i"),
+        ];
+        if n <= 0 {
+            return;
+        }
+        for &(v, s) in M {
+            while n >= v {
+                self.print_str(s);
+                n -= v;
+            }
+        }
+    }
+
+    // §103: print_scaled.
+    pub fn print_scaled(&mut self, s: i32) {
+        let mut s = s;
+        if s < 0 {
+            self.print_char(b'-' as i32);
+            s = -s;
+        }
+        self.print_int(s / 65536);
+        self.print_char(b'.' as i32);
+        let mut s = 10 * (s % 65536) + 5;
+        let mut delta = 10i64;
+        loop {
+            if delta > 65536 {
+                // §103: @'100000-50000 = 32768-50000 (decimal 50000).
+                s += 32768 - 50000;
+            }
+            self.print_char(b'0' as i32 + s / 65536);
+            s = 10 * (s % 65536);
+            delta *= 10;
+            if (s as i64) <= delta {
+                break;
+            }
+        }
+    }
+
+    // §58: print_nl with an empty string is the usual way to ensure a fresh
+    // line; the callers use it directly.
+
+    // §271: begin_diagnostic / end_diagnostic.
+    pub fn begin_diagnostic(&mut self) {
+        self.old_setting = self.selector;
+        if self.eqtb.int_par(TRACING_ONLINE_CODE) <= 0 && self.selector == TERM_AND_LOG {
+            self.selector -= 1;
+            if self.history == crate::cmd::SPOTLESS {
+                self.history = crate::cmd::WARNING_ISSUED;
+            }
+        }
+    }
+
+    pub fn end_diagnostic(&mut self, blank_line: bool) {
+        self.print_nl("");
+        if blank_line {
+            self.print_ln();
+        }
+        self.selector = self.old_setting;
+    }
+
+    // §299: set_trick_count.
+    pub fn set_trick_count(&mut self) {
+        self.first_count = self.tally;
+        self.trick_count = self.tally + 1 + self.error_line - self.half_error_line;
+        if self.trick_count < self.error_line {
+            self.trick_count = self.error_line;
+        }
+    }
+
+    // §292: show_token_list.
+    pub fn show_token_list(&mut self, list: &[Token], from: usize, q: Option<usize>, l: usize) {
+        let mut match_chr = b'#';
+        let mut n = b'0';
+        self.tally = 0;
+        let mut p = from;
+        while p < list.len() && self.tally < l {
+            if Some(p) == q {
+                self.set_trick_count();
+            }
+            let tok = list[p];
+            if !self.display_token(tok, &mut match_chr, &mut n) {
+                return;
+            }
+            p += 1;
+        }
+        if p < list.len() {
+            self.print_esc("ETC.");
+        }
+    }
+
+    fn display_token(&mut self, tok: Token, match_chr: &mut u8, n: &mut u8) -> bool {
+        match tok.kind() {
+            TokenKind::Cs(cs) => {
+                self.print_cs(cs);
+                return true;
+            }
+            TokenKind::Param(param) => {
+                self.print_char(*match_chr as i32);
+                if param <= 9 {
+                    self.print_char(b'0' as i32 + param as i32);
+                } else {
+                    self.print_char(b'!' as i32);
+                    return false;
+                }
+            }
+            TokenKind::Match(byte) => {
+                *match_chr = byte;
+                self.print_char(byte as i32);
+                *n += 1;
+                self.print_char(*n as i32);
+                if *n > b'9' {
+                    return false;
+                }
+            }
+            TokenKind::EndMatch => self.print_str("->"),
+            TokenKind::Char(cat, byte) => match cat {
+                LEFT_BRACE | RIGHT_BRACE | MATH_SHIFT | TAB_MARK | SUP_MARK | SUB_MARK | SPACER
+                | LETTER | OTHER_CHAR => self.print_byte(byte as i32),
+                MAC_PARAM => {
+                    self.print_char(byte as i32);
+                    self.print_char(byte as i32);
+                }
+                _ => self.print_esc("BAD."),
+            },
+        }
+        true
+    }
+
+    pub fn token_show(&mut self, list: TokenList) {
+        self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+    }
+
+    // §297: print_meaning.
+    pub fn print_meaning(&mut self) {
+        let meaning = if self.cur_cs != CsId::NONE {
+            self.eqtb.meaning(self.cur_cs).clone()
+        } else {
+            Meaning::new(self.cur_cmd, Payload::Int(self.cur_chr))
+        };
+        self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+        if meaning.cmd >= CALL {
+            self.print_char(b':' as i32);
+            self.print_ln();
+            if let Some(list) = meaning.payload.macro_list() {
+                self.token_show(list);
+            }
+        } else if meaning.cmd == TOP_BOT_MARK {
+            self.print_char(b':' as i32);
+            self.print_ln();
+        }
+    }
+
+    // §221: show_eqtb / typed location display.
+    pub fn show_meaning(&mut self, cs: CsId) {
+        self.sprint_cs(cs);
+        self.print_char(b'=' as i32);
+        let meaning = self.eqtb.meaning(cs).clone();
+        match &meaning.payload {
+            Payload::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.int_regs.get(*index));
+            }
+            Payload::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_regs.get(*index));
+                self.print_str("pt");
+            }
+            Payload::GlueReg(index) => {
+                self.print_esc("skip");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0pt");
+            }
+            Payload::MuGlueReg(index) => {
+                self.print_esc("muskip");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0mu");
+            }
+            Payload::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                let list = self.eqtb.toks_regs.get(*index);
+                if !list.is_empty() {
+                    self.token_show(list);
+                }
+            }
+            Payload::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(*index as i32);
+                self.print_char(b'=' as i32);
+                if self.eqtb.box_regs.get(*index) == NodeId(0) {
+                    self.print_str("void");
+                }
+            }
+            _ => {
+                self.print_cmd_chr(meaning.cmd, meaning.payload.as_value());
+                if meaning.cmd >= CALL {
+                    self.print_char(b':' as i32);
+                    if let Some(list) = meaning.payload.macro_list() {
+                        self.token_show(list);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn show_location(&mut self, loc: &Location) {
+        match *loc {
+            Location::Meaning(cs) => self.show_meaning(cs),
+            Location::IntParam(code) => {
+                self.print_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.int_par(code as usize));
+            }
+            Location::DimenParam(code) => {
+                self.print_length_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_par(code as usize));
+                self.print_str("pt");
+            }
+            Location::GlueParam(code) => {
+                self.print_skip_param(code as usize);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0pt");
+            }
+            Location::MuGlueParam(code) => {
+                self.print_skip_param(15 + code as usize);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0mu");
+            }
+            Location::ToksParam(code) => {
+                self.print_cmd_chr(ASSIGN_TOKS, code as i32);
+                self.print_char(b'=' as i32);
+                let list = self.eqtb.toks_par(code);
+                if !list.is_empty() {
+                    self.token_show(list);
+                }
+            }
+            Location::CurFont => {
+                self.print_str("current font=");
+                self.print_esc("nullfont");
+            }
+            Location::MathFont { sub, family } => {
+                self.print_cmd_chr(DEF_FAMILY, sub.base());
+                self.print_int(family as i32);
+                self.print_char(b'=' as i32);
+                self.print_esc("nullfont");
+            }
+            Location::IntReg(index) => {
+                self.print_esc("count");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.int_regs.get(index));
+            }
+            Location::DimenReg(index) => {
+                self.print_esc("dimen");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_scaled(self.eqtb.dimen_regs.get(index));
+                self.print_str("pt");
+            }
+            Location::GlueReg(index) => {
+                self.print_esc("skip");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0pt");
+            }
+            Location::MuGlueReg(index) => {
+                self.print_esc("muskip");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_str("0.0mu");
+            }
+            Location::ToksReg(index) => {
+                self.print_esc("toks");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                let list = self.eqtb.toks_regs.get(index);
+                if !list.is_empty() {
+                    self.token_show(list);
+                }
+            }
+            Location::BoxReg(index) => {
+                self.print_esc("box");
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                if self.eqtb.box_regs.get(index) == NodeId(0) {
+                    self.print_str("void");
+                }
+            }
+            Location::Code(kind, index) => {
+                self.print_cmd_chr(DEF_CODE, kind.base());
+                self.print_int(index as i32);
+                self.print_char(b'=' as i32);
+                self.print_int(self.eqtb.code(kind, index));
+            }
+        }
+    }
+
+    pub fn print_param(&mut self, n: usize) {
+        let name = match n {
+            PRETOLERANCE_CODE => "pretolerance",
+            TOLERANCE_CODE => "tolerance",
+            LINE_PENALTY_CODE => "linepenalty",
+            HYPHEN_PENALTY_CODE => "hyphenpenalty",
+            EX_HYPHEN_PENALTY_CODE => "exhyphenpenalty",
+            CLUB_PENALTY_CODE => "clubpenalty",
+            WIDOW_PENALTY_CODE => "widowpenalty",
+            DISPLAY_WIDOW_PENALTY_CODE => "displaywidowpenalty",
+            BROKEN_PENALTY_CODE => "brokenpenalty",
+            BIN_OP_PENALTY_CODE => "binoppenalty",
+            REL_PENALTY_CODE => "relpenalty",
+            PRE_DISPLAY_PENALTY_CODE => "predisplaypenalty",
+            POST_DISPLAY_PENALTY_CODE => "postdisplaypenalty",
+            INTER_LINE_PENALTY_CODE => "interlinepenalty",
+            DOUBLE_HYPHEN_DEMERITS_CODE => "doublehyphendemerits",
+            FINAL_HYPHEN_DEMERITS_CODE => "finalhyphendemerits",
+            ADJ_DEMERITS_CODE => "adjdemerits",
+            MAG_CODE => "mag",
+            DELIMITER_FACTOR_CODE => "delimiterfactor",
+            LOOSENESS_CODE => "looseness",
+            TIME_CODE => "time",
+            DAY_CODE => "day",
+            MONTH_CODE => "month",
+            YEAR_CODE => "year",
+            SHOW_BOX_BREADTH_CODE => "showboxbreadth",
+            SHOW_BOX_DEPTH_CODE => "showboxdepth",
+            HBADNESS_CODE => "hbadness",
+            VBADNESS_CODE => "vbadness",
+            PAUSING_CODE => "pausing",
+            TRACING_ONLINE_CODE => "tracingonline",
+            TRACING_MACROS_CODE => "tracingmacros",
+            TRACING_STATS_CODE => "tracingstats",
+            TRACING_PARAGRAPHS_CODE => "tracingparagraphs",
+            TRACING_PAGES_CODE => "tracingpages",
+            TRACING_OUTPUT_CODE => "tracingoutput",
+            TRACING_LOST_CHARS_CODE => "tracinglostchars",
+            TRACING_COMMANDS_CODE => "tracingcommands",
+            TRACING_RESTORES_CODE => "tracingrestores",
+            UC_HYPH_CODE => "uchyph",
+            OUTPUT_PENALTY_CODE => "outputpenalty",
+            MAX_DEAD_CYCLES_CODE => "maxdeadcycles",
+            HANG_AFTER_CODE => "hangafter",
+            FLOATING_PENALTY_CODE => "floatingpenalty",
+            GLOBAL_DEFS_CODE => "globaldefs",
+            CUR_FAM_CODE => "fam",
+            ESCAPE_CHAR_CODE => "escapechar",
+            DEFAULT_HYPHEN_CHAR_CODE => "defaulthyphenchar",
+            DEFAULT_SKEW_CHAR_CODE => "defaultskewchar",
+            END_LINE_CHAR_CODE => "endlinechar",
+            NEW_LINE_CHAR_CODE => "newlinechar",
+            LANGUAGE_CODE => "language",
+            LEFT_HYPHEN_MIN_CODE => "lefthyphenmin",
+            RIGHT_HYPHEN_MIN_CODE => "righthyphenmin",
+            HOLDING_INSERTS_CODE => "holdinginserts",
+            ERROR_CONTEXT_LINES_CODE => "errorcontextlines",
+            TRACING_GROUPS_CODE => "tracinggroups",
+            TRACING_IFS_CODE => "tracingifs",
+            TRACING_NESTING_CODE => "tracingnesting",
+            TRACING_ASSIGNS_CODE => "tracingassigns",
+            _ => {
+                self.print_str("[unknown integer parameter!]");
+                return;
+            }
+        };
+        self.print_esc(name);
+    }
+
+    pub fn print_length_param(&mut self, n: usize) {
+        let name = match n {
+            PAR_INDENT_CODE => "parindent",
+            MATH_SURROUND_CODE => "mathsurround",
+            LINE_SKIP_LIMIT_CODE => "lineskiplimit",
+            HSIZE_CODE => "hsize",
+            VSIZE_CODE => "vsize",
+            MAX_DEPTH_CODE => "maxdepth",
+            SPLIT_MAX_DEPTH_CODE => "splitmaxdepth",
+            BOX_MAX_DEPTH_CODE => "boxmaxdepth",
+            HFUZZ_CODE => "hfuzz",
+            VFUZZ_CODE => "vfuzz",
+            DELIMITER_SHORTFALL_CODE => "delimitershortfall",
+            NULL_DELIMITER_SPACE_CODE => "nulldelimiterspace",
+            SCRIPT_SPACE_CODE => "scriptspace",
+            PRE_DISPLAY_SIZE_CODE => "predisplaysize",
+            DISPLAY_WIDTH_CODE => "displaywidth",
+            DISPLAY_INDENT_CODE => "displayindent",
+            OVERFULL_RULE_CODE => "overfullrule",
+            HANG_INDENT_CODE => "hangindent",
+            H_OFFSET_CODE => "hoffset",
+            V_OFFSET_CODE => "voffset",
+            EMERGENCY_STRETCH_CODE => "emergencystretch",
+            _ => {
+                self.print_str("[unknown dimen parameter!]");
+                return;
+            }
+        };
+        self.print_esc(name);
+    }
+
+    pub fn print_skip_param(&mut self, n: usize) {
+        let name = match n {
+            0 => "lineskip",
+            1 => "baselineskip",
+            2 => "parskip",
+            3 => "abovedisplayskip",
+            4 => "belowdisplayskip",
+            5 => "abovedisplayshortskip",
+            6 => "belowdisplayshortskip",
+            7 => "leftskip",
+            8 => "rightskip",
+            9 => "topskip",
+            10 => "splittopskip",
+            11 => "tabskip",
+            12 => "spaceskip",
+            13 => "xspaceskip",
+            14 => "parfillskip",
+            15 => "thinmuskip",
+            16 => "medmuskip",
+            17 => "thickmuskip",
+            _ => {
+                self.print_str("[unknown glue parameter!]");
+                return;
+            }
+        };
+        self.print_esc(name);
+    }
+
+    // §227: print_cmd_chr.
+    pub fn print_cmd_chr(&mut self, cmd: u16, chr_code: i32) {
+        let chr = chr_code as usize;
+        match cmd {
+            LEFT_BRACE => self.chr_cmd("begin-group character ", chr_code),
+            RIGHT_BRACE => self.chr_cmd("end-group character ", chr_code),
+            MATH_SHIFT => self.chr_cmd("math shift character ", chr_code),
+            MAC_PARAM => self.chr_cmd("macro parameter character ", chr_code),
+            SUP_MARK => self.chr_cmd("superscript character ", chr_code),
+            SUB_MARK => self.chr_cmd("subscript character ", chr_code),
+            ENDV => self.print_str("end of alignment template"),
+            SPACER => self.chr_cmd("blank space ", chr_code),
+            LETTER => self.chr_cmd("the letter ", chr_code),
+            OTHER_CHAR => self.chr_cmd("the character ", chr_code),
+            RELAX => self.print_esc("relax"),
+            LEFT_BRACE..=OTHER_CHAR => {}
+            CHAR_GIVEN => {
+                self.print_esc("char");
+                self.print_hex(chr_code);
+            }
+            MATH_GIVEN => {
+                self.print_esc("mathchar");
+                self.print_hex(chr_code);
+            }
+            CHAR_NUM => self.print_esc("char"),
+            MATH_CHAR_NUM => self.print_esc("mathchar"),
+            DELIM_NUM => self.print_esc("delimiter"),
+            MARK => self.print_esc("mark"),
+            XRAY => match chr_code {
+                0 => self.print_esc("show"),
+                1 => self.print_esc("showbox"),
+                2 => self.print_esc("showthe"),
+                3 => self.print_esc("showlists"),
+                4 => self.print_esc("showgroups"),
+                5 => self.print_esc("showtokens"),
+                _ => self.print_esc("show"),
+            },
+            MAKE_BOX => self.print_esc(match chr_code {
+                0 => "box",
+                1 => "copy",
+                2 => "lastbox",
+                3 => "vsplit",
+                4 => "vtop",
+                6 => "vbox",
+                7 => "hbox",
+                _ => "box",
+            }),
+            HMOVE => self.print_esc(if chr_code == 1 {
+                "moveleft"
+            } else {
+                "moveright"
+            }),
+            VMOVE => self.print_esc(if chr_code == 1 { "raise" } else { "lower" }),
+            UN_HBOX => self.print_esc(if chr_code == 0 { "unhbox" } else { "unhcopy" }),
+            UN_VBOX => self.print_esc(if chr_code == 0 { "unvbox" } else { "unvcopy" }),
+            REMOVE_ITEM => self.print_esc(match chr_code {
+                0 => "unskip",
+                1 => "unkern",
+                3 => "unpenalty",
+                _ => "unskip",
+            }),
+            HSKIP => self.print_esc(match chr_code {
+                0 => "hfil",
+                1 => "hfill",
+                2 => "hss",
+                3 => "hfilneg",
+                _ => "hskip",
+            }),
+            VSKIP => self.print_esc(match chr_code {
+                0 => "vfil",
+                1 => "vfill",
+                2 => "vss",
+                3 => "vfilneg",
+                _ => "vskip",
+            }),
+            MSKIP => self.print_esc("mskip"),
+            KERN => self.print_esc("kern"),
+            MKERN => self.print_esc("mkern"),
+            LEADER_SHIP => self.print_esc(match chr_code {
+                0 => "shipout",
+                1 => "leaders",
+                2 => "cleaders",
+                3 => "xleaders",
+                _ => "leaders",
+            }),
+            HALIGN => self.print_esc("halign"),
+            VALIGN => self.print_esc("valign"),
+            NO_ALIGN => self.print_esc("noalign"),
+            VRULE => self.print_esc("vrule"),
+            HRULE => self.print_esc("hrule"),
+            INSERT => self.print_esc("insert"),
+            VADJUST => self.print_esc("vadjust"),
+            IGNORE_SPACES => self.print_esc("ignorespaces"),
+            AFTER_ASSIGNMENT => self.print_esc("afterassignment"),
+            AFTER_GROUP => self.print_esc("aftergroup"),
+            BREAK_PENALTY => self.print_esc("penalty"),
+            START_PAR => self.print_esc(if chr_code == 0 { "indent" } else { "noindent" }),
+            ITAL_CORR => self.print_esc("/"),
+            ACCENT => self.print_esc("accent"),
+            MATH_ACCENT => self.print_esc("mathaccent"),
+            DISCRETIONARY => self.print_esc(if chr_code == 0 { "-" } else { "discretionary" }),
+            EQ_NO => self.print_esc(if chr_code == 0 { "eqno" } else { "leqno" }),
+            LEFT_RIGHT => self.print_esc(if chr_code == 0 { "left" } else { "right" }),
+            MATH_COMP => self.print_esc(match chr_code {
+                0 => "mathord",
+                1 => "mathop",
+                2 => "mathbin",
+                3 => "mathrel",
+                4 => "mathopen",
+                5 => "mathclose",
+                6 => "mathpunct",
+                _ => "mathinner",
+            }),
+            LIMIT_SWITCH => self.print_esc(match chr_code {
+                0 => "displaylimits",
+                1 => "limits",
+                _ => "nolimits",
+            }),
+            ABOVE => self.print_esc(match chr_code {
+                0 => "above",
+                1 => "over",
+                2 => "atop",
+                _ => "above",
+            }),
+            MATH_STYLE => self.print_esc(match chr_code {
+                0 => "displaystyle",
+                1 => "textstyle",
+                2 => "scriptstyle",
+                _ => "scriptscriptstyle",
+            }),
+            MATH_CHOICE => self.print_esc("mathchoice"),
+            NON_SCRIPT => self.print_esc("nonscript"),
+            VCENTER => self.print_esc("vcenter"),
+            CASE_SHIFT => self.print_esc(if chr_code == CodeKind::Lc.base() {
+                "lowercase"
+            } else {
+                "uppercase"
+            }),
+            MESSAGE => self.print_esc(if chr_code == 0 {
+                "message"
+            } else {
+                "errmessage"
+            }),
+            EXTENSION => self.print_esc(match chr_code {
+                0 => "openout",
+                1 => "write",
+                2 => "closeout",
+                3 => "special",
+                4 => "immediate",
+                5 => "setlanguage",
+                _ => "extension",
+            }),
+            IN_STREAM => self.print_esc(if chr_code == 0 { "closein" } else { "openin" }),
+            BEGIN_GROUP => self.print_esc("begingroup"),
+            END_GROUP => self.print_esc("endgroup"),
+            OMIT => self.print_esc("omit"),
+            EX_SPACE => self.print_esc(" "),
+            NO_BOUNDARY => self.print_esc("noboundary"),
+            RADICAL => self.print_esc("radical"),
+            END_CS_NAME => self.print_esc("endcsname"),
+            LAST_ITEM => self.print_esc(match chr_code {
+                0 => "lastpenalty",
+                1 => "currentgrouplevel",
+                2 => "currentgrouptype",
+                3 => "lastskip",
+                _ => "lastitem",
+            }),
+            TOKS_REGISTER => self.print_esc("toks"),
+            ASSIGN_TOKS => {
+                if chr < TOKS_PARS {
+                    let name = match chr_code as u16 {
+                        OUTPUT_ROUTINE_LOC => "output",
+                        EVERY_PAR_LOC => "everypar",
+                        EVERY_MATH_LOC => "everymath",
+                        EVERY_DISPLAY_LOC => "everydisplay",
+                        EVERY_HBOX_LOC => "everyhbox",
+                        EVERY_VBOX_LOC => "everyvbox",
+                        EVERY_JOB_LOC => "everyjob",
+                        EVERY_CR_LOC => "everycr",
+                        _ => "errhelp",
+                    };
+                    self.print_esc(name);
+                } else {
+                    self.print_esc("toks");
+                    self.print_int(chr as i32);
+                }
+            }
+            ASSIGN_INT => {
+                if chr < INT_PARS {
+                    self.print_param(chr);
+                } else {
+                    self.print_esc("count");
+                    self.print_int(chr as i32);
+                }
+            }
+            ASSIGN_DIMEN => {
+                if chr < DIMEN_PARS {
+                    self.print_length_param(chr);
+                } else {
+                    self.print_esc("dimen");
+                    self.print_int(chr as i32);
+                }
+            }
+            ASSIGN_GLUE | ASSIGN_MU_GLUE => {
+                if chr < GLUE_PARS {
+                    self.print_skip_param(chr);
+                } else if chr_code as u16 == chr as u16 && chr < 256 {
+                    self.print_esc("skip");
+                    self.print_int(chr as i32);
+                } else {
+                    self.print_esc("muskip");
+                    self.print_int(chr as i32);
+                }
+            }
+            ASSIGN_FONT_DIMEN => self.print_esc("fontdimen"),
+            ASSIGN_FONT_INT => self.print_esc(if chr_code == 0 {
+                "hyphenchar"
+            } else {
+                "skewchar"
+            }),
+            SET_AUX => self.print_esc(if chr_code == 0 {
+                "spacefactor"
+            } else {
+                "prevdepth"
+            }),
+            SET_PREV_GRAF => self.print_esc("prevgraf"),
+            SET_PAGE_DIMEN => self.print_esc(match chr_code {
+                0 => "pagegoal",
+                1 => "pagetotal",
+                2 => "pagestretch",
+                3 => "pagefilstretch",
+                4 => "pagefillstretch",
+                5 => "pagefilllstretch",
+                6 => "pageshrink",
+                _ => "pagedepth",
+            }),
+            SET_PAGE_INT => self.print_esc(if chr_code == 0 {
+                "deadcycles"
+            } else {
+                "insertpenalties"
+            }),
+            SET_BOX_DIMEN => self.print_esc(if chr_code == 0 {
+                "wd"
+            } else if chr_code == 1 {
+                "ht"
+            } else {
+                "dp"
+            }),
+            SET_SHAPE => self.print_esc("parshape"),
+            DEF_CODE => self.print_esc(match chr_code as usize {
+                x if x == CodeKind::Cat.base() as usize => "catcode",
+                x if x == CodeKind::Math.base() as usize => "mathcode",
+                x if x == CodeKind::Lc.base() as usize => "lccode",
+                x if x == CodeKind::Uc.base() as usize => "uccode",
+                x if x == CodeKind::Sf.base() as usize => "sfcode",
+                _ => "delcode",
+            }),
+            DEF_FAMILY => self.print_esc(match chr {
+                x if x < FontSub::Script.base() as usize => "textfont",
+                x if x < FontSub::ScriptScript.base() as usize => "scriptfont",
+                _ => "scriptscriptfont",
+            }),
+            SET_FONT => self.print_esc("font"),
+            DEF_FONT => self.print_esc("font"),
+            REGISTER => self.print_esc(match chr_code {
+                0 => "count",
+                1 => "dimen",
+                2 => "skip",
+                _ => "muskip",
+            }),
+            ADVANCE => self.print_esc("advance"),
+            MULTIPLY => self.print_esc("multiply"),
+            DIVIDE => self.print_esc("divide"),
+            PREFIX => self.print_esc(match chr_code {
+                1 => "long",
+                2 => "outer",
+                4 => "global",
+                _ => "prefix",
+            }),
+            LET => self.print_esc(if chr_code == 0 { "let" } else { "futurelet" }),
+            SHORTHAND_DEF => self.print_esc(match chr_code {
+                0 => "chardef",
+                1 => "mathchardef",
+                2 => "countdef",
+                3 => "dimendef",
+                4 => "skipdef",
+                5 => "muskipdef",
+                _ => "toksdef",
+            }),
+            READ_TO_CS => self.print_esc("read"),
+            DEF => self.print_esc(match chr_code {
+                0 => "def",
+                1 => "gdef",
+                2 => "edef",
+                3 => "xdef",
+                _ => "def",
+            }),
+            SET_BOX => self.print_esc("setbox"),
+            HYPH_DATA => self.print_esc(if chr_code == 0 {
+                "hyphenation"
+            } else {
+                "patterns"
+            }),
+            SET_INTERACTION => self.print_esc(match chr_code {
+                0 => "batchmode",
+                1 => "nonstopmode",
+                2 => "scrollmode",
+                3 => "errorstopmode",
+                _ => "interactionmode",
+            }),
+            UNDEFINED_CS => self.print_str("undefined"),
+            EXPAND_AFTER => self.print_esc("expandafter"),
+            NO_EXPAND => self.print_esc("noexpand"),
+            INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
+            IF_TEST => self.print_esc("if"),
+            FI_OR_ELSE => self.print_esc(if chr_code == 0 { "fi" } else { "else" }),
+            CS_NAME => self.print_esc("csname"),
+            CONVERT => self.print_esc(match chr_code {
+                0 => "number",
+                1 => "romannumeral",
+                2 => "string",
+                3 => "meaning",
+                4 => "fontname",
+                _ => "jobname",
+            }),
+            THE => self.print_esc("the"),
+            TOP_BOT_MARK => self.print_esc(match chr_code {
+                1 => "firstmark",
+                2 => "botmark",
+                3 => "splitfirstmark",
+                4 => "splitbotmark",
+                _ => "topmark",
+            }),
+            CALL => self.print_str("macro"),
+            LONG_CALL => self.print_esc("long macro"),
+            OUTER_CALL => self.print_esc("outer macro"),
+            LONG_OUTER_CALL => {
+                self.print_esc("long");
+                self.print_esc("outer macro");
+            }
+            END_TEMPLATE => self.print_esc("outer endtemplate"),
+            STOP => self.print_esc(if chr_code == 1 { "dump" } else { "end" }),
+            PAR_END => self.print_esc("par"),
+            _ => self.print_str("[unknown command code!]"),
+        }
+    }
+
+    fn chr_cmd(&mut self, s: &str, chr: i32) {
+        self.print_str(s);
+        if chr >= 0 && chr < 256 {
+            self.print_char(chr);
+        }
+    }
+}

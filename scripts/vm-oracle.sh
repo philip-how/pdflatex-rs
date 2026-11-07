@@ -47,9 +47,14 @@ for tex in "${files[@]}"; do
     name=${base%.tex}
     out="$dir/$name.log"
     format=initex
-    if [ "$(head -n 1 "$tex")" = "%!format=latex" ]; then
+    max_print=""
+    first_line=$(head -n 1 "$tex")
+    if [ "$first_line" = "%!format=latex" ]; then
         format=latex
     fi
+    case "$first_line" in
+        %!max-print-line=*) max_print=${first_line#%!max-print-line=} ;;
+    esac
 
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-oracle.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
@@ -61,11 +66,15 @@ for tex in "${files[@]}"; do
         cp -R "$TRACE/aux" "$tmp/aux"
     fi
 
+    if [ -n "$max_print" ]; then
+        export max_print_line="$max_print"
+    fi
     if [ "$format" = latex ]; then
         (cd "$tmp" && pdflatex -interaction=nonstopmode "$base" >/dev/null 2>&1) || true
     else
         (cd "$tmp" && pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1) || true
     fi
+    unset max_print_line
 
     log="$tmp/$name.log"
     if [ ! -f "$log" ]; then
