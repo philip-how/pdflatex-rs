@@ -207,6 +207,15 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.cur_chr = 0;
     state.cur_cs = CsId::NONE;
     state.cur_tok = crate::token::Token::none();
+    state.cur_val = crate::scan::ScannedValue::Int(0);
+    state.cur_order = 0;
+    state.radix = 0;
+    state.warning_index = CsId::NONE;
+    state.long_state = crate::cmd::CALL;
+    state.depth_threshold = 0;
+    state.breadth_max = 5;
+    state.display_prefix.clear();
+    state.font_in_short_display = FontId::NULL;
     state.mode = crate::cmd::VMODE;
     state.startup_done = false;
     state.dead_cycles = 0;
