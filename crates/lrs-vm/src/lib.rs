@@ -14,6 +14,7 @@ pub mod dispatch;
 pub mod eqtb;
 pub mod error;
 pub mod expand;
+pub mod expr;
 pub mod fonts;
 pub mod host;
 pub mod ids;
@@ -202,6 +203,8 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// Transient flag while scanning an e-TeX expression (not saved).
+    pub(crate) expr_had_error: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -309,6 +312,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            expr_had_error: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;

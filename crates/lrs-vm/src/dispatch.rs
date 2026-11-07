@@ -290,6 +290,7 @@ impl Vm {
         crate::input::register(&mut r);
         crate::expand::register(&mut r);
         crate::cond::register(&mut r);
+        crate::expr::register(&mut r);
         crate::scan::register(&mut r);
         crate::assign::register(&mut r);
         crate::io::register(&mut r);

@@ -35,28 +35,32 @@ impl Vm {
                 return;
             }
         }
-        if self.cur_cmd != DEF && a % 4 != 0 {
+        // etex.ch §49.1213: the `\protected` bit is 8, outside the
+        // long/outer/global mask.
+        let protected = a & 8 != 0;
+        if self.cur_cmd != DEF && ((a & 3) != 0 || protected) {
             self.print_err("You can't use `");
             self.print_esc("long");
             self.print_str("' or `");
             self.print_esc("outer");
+            if protected {
+                self.print_str("' or `");
+                self.print_esc("protected");
+            }
             self.print_str("' with `");
             self.print_cmd_chr(self.cur_cmd, self.cur_chr);
             self.print_char(b'\'' as i32);
-            self.help(&["I'll pretend you didn't say \\long or \\outer here."]);
+            self.help(&[
+                "I'll pretend you didn't say \\long or \\outer or \\global or \\protected.",
+            ]);
             self.error();
         }
         let global_defs = self.eqtb.int_par(GLOBAL_DEFS_CODE);
+        let mut global = a & 4 != 0;
         if global_defs != 0 {
-            if global_defs < 0 {
-                if a >= 4 {
-                    a -= 4;
-                }
-            } else if a < 4 {
-                a += 4;
-            }
+            global = global_defs > 0;
         }
-        let global = a >= 4;
+        a = (a & 3) | if global { 4 } else { 0 } | if protected { 8 } else { 0 };
         // §1208: dispatch by command code through the handler table; a
         // module adds an assignment by registering a handler, not by editing
         // this function.
@@ -70,6 +74,8 @@ impl Vm {
 
     /// §1208-1280 handler for `DEF`.
     fn assign_def(&mut self, mut a: i32, mut global: bool) {
+        let protected = a & 8 != 0;
+        a &= 7;
         if self.cur_chr % 2 == 1 && !global && self.eqtb.int_par(GLOBAL_DEFS_CODE) >= 0 {
             a += 4;
             // §1211: the definition itself may have made it global.
@@ -81,7 +87,12 @@ impl Vm {
         let list = self.scan_toks(true, expand);
         let body = TokenList::new(list);
         let ty = CALL + (a % 4) as u16;
-        let meaning = Meaning::new(ty, Payload::Macro(body));
+        let payload = if protected {
+            Payload::ProtectedMacro(body)
+        } else {
+            Payload::Macro(body)
+        };
+        let meaning = Meaning::new(ty, payload);
         self.assign_meaning(cs, meaning, global);
     }
     /// §1208-1280 handler for `LET`.
@@ -458,6 +469,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("long", PREFIX, 1);
     r.primitive("outer", PREFIX, 2);
     r.primitive("global", PREFIX, 4);
+    r.primitive("protected", PREFIX, 8);
     r.primitive("def", DEF, 0);
     r.primitive("gdef", DEF, 1);
     r.primitive("edef", DEF, 2);
@@ -547,6 +559,7 @@ pub fn register(r: &mut Registry) {
         "tracingifs",
         "tracingnesting",
         "tracingassigns",
+        "lastlinefit",
     ];
     for (i, name) in int_names.iter().enumerate() {
         r.primitive(name, ASSIGN_INT, i as i32);

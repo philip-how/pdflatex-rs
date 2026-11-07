@@ -485,11 +485,49 @@ impl Vm {
                 };
             }
             LAST_ITEM => {
-                self.cur_val = ScannedValue::Int(match self.cur_chr {
-                    1 => self.eqtb.cur_level.get() as i32 - 1,
-                    2 => self.eqtb.cur_group as i32,
-                    _ => 0,
-                });
+                use crate::expr::*;
+                let m = self.cur_chr;
+                if let Some(level) = expr_level(m) {
+                    self.scan_expr(level);
+                } else if m == E_TEX_VERSION_CODE {
+                    self.cur_val = ScannedValue::Int(2);
+                } else if m == CURRENT_GROUP_LEVEL_CODE {
+                    self.cur_val = ScannedValue::Int(self.eqtb.cur_level.get() as i32 - 1);
+                } else if m == CURRENT_GROUP_TYPE_CODE {
+                    self.cur_val = ScannedValue::Int(self.eqtb.cur_group as i32);
+                } else if m == CURRENT_IF_LEVEL_CODE {
+                    self.cur_val = ScannedValue::Int(crate::cond::current_if_level(self));
+                } else if m == CURRENT_IF_TYPE_CODE {
+                    self.cur_val = ScannedValue::Int(crate::cond::current_if_type(self));
+                } else if m == CURRENT_IF_BRANCH_CODE {
+                    self.cur_val = ScannedValue::Int(crate::cond::current_if_branch(self));
+                } else if m == MU_TO_GLUE_CODE {
+                    let spec = self.scan_glue(ValueLevel::MuGlue);
+                    self.cur_val = ScannedValue::Glue(spec);
+                } else if m == GLUE_TO_MU_CODE {
+                    let spec = self.scan_glue(ValueLevel::Glue);
+                    self.cur_val = ScannedValue::MuGlue(spec);
+                } else if m == GLUE_STRETCH_ORDER_CODE || m == GLUE_SHRINK_ORDER_CODE {
+                    let spec = self.scan_glue(ValueLevel::Glue);
+                    self.cur_val = ScannedValue::Int(if m == GLUE_STRETCH_ORDER_CODE {
+                        spec.stretch_order as i32
+                    } else {
+                        spec.shrink_order as i32
+                    });
+                } else if m == GLUE_STRETCH_CODE || m == GLUE_SHRINK_CODE {
+                    let spec = self.scan_glue(ValueLevel::Glue);
+                    self.cur_val = ScannedValue::Dimen(if m == GLUE_STRETCH_CODE {
+                        spec.stretch
+                    } else {
+                        spec.shrink
+                    });
+                } else {
+                    self.cur_val = ScannedValue::Int(match m {
+                        1 => self.eqtb.cur_level.get() as i32 - 1,
+                        2 => self.eqtb.cur_group as i32,
+                        _ => 0,
+                    });
+                }
             }
             SET_PREV_GRAF | SET_PAGE_INT => {
                 self.cur_val = ScannedValue::Int(0);
@@ -553,8 +591,23 @@ impl Vm {
         }
     }
 
-    // §466: the_toks.
+    // §466: the_toks.  etex.ch §27.465: `\unexpanded` (chr 1) and
+    // `\detokenize` (chr 5) are odd, and are handled before the ordinary
+    // internal-quantity scan.
     pub fn the_toks(&mut self) -> TokenList {
+        if self.cur_chr % 2 == 1 {
+            let c = self.cur_chr;
+            let list = self.scan_general_text();
+            if c == 1 {
+                return list;
+            }
+            let old = self.selector;
+            self.selector = crate::NEW_STRING;
+            self.string_buf.clear();
+            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+            self.selector = old;
+            return TokenList::new(self.str_toks());
+        }
         self.get_x_token();
         self.scan_something_internal(ValueLevel::Toks, false);
         match self.cur_val.clone() {
@@ -585,7 +638,7 @@ impl Vm {
         TokenList::new(self.str_toks())
     }
 
-    fn str_toks(&mut self) -> Vec<Token> {
+    pub(crate) fn str_toks(&mut self) -> Vec<Token> {
         let bytes = std::mem::take(&mut self.string_buf);
         bytes
             .into_iter()
@@ -604,58 +657,55 @@ impl Vm {
         self.back_list(toks.as_slice().to_vec());
     }
 
-    // §466: conv_toks.
+    // §466: conv_toks.  etex.ch §27.468 and pdftex.web §50 extend the
+    // command codes; codes not implemented here are never registered.
     pub fn conv_toks(&mut self) {
         let c = self.cur_chr;
-        let old = self.selector;
+        // `\expanded` inserts a fully expanded token list (`pdftex.web` §50).
+        if c == crate::expand::EXPANDED_CODE {
+            let list = self.scan_toks(false, true);
+            self.back_list(list);
+            return;
+        }
+        // Scan the argument before switching the selector, like the WEB code.
         match c {
-            0 => {
-                self.scan_int();
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_int(self.cur_val.int());
-            }
-            1 => {
-                self.scan_int();
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_roman_int(self.cur_val.int());
-            }
-            2 => {
+            0 | 1 => self.scan_int(),
+            2 | 3 => {
                 let save = self.scanner_status;
                 self.scanner_status = crate::NORMAL;
                 self.get_token();
                 self.scanner_status = save;
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
+            }
+            4 => self.scan_font_ident(),
+            _ => {}
+        }
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        match c {
+            0 => self.print_int(self.cur_val.int()),
+            1 => self.print_roman_int(self.cur_val.int()),
+            2 => {
                 if self.cur_cs != CsId::NONE {
                     self.sprint_cs(self.cur_cs);
                 } else {
                     self.print_char(self.cur_chr);
                 }
             }
-            3 => {
-                let save = self.scanner_status;
-                self.scanner_status = crate::NORMAL;
-                self.get_token();
-                self.scanner_status = save;
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
-                self.print_meaning();
-            }
+            3 => self.print_meaning(),
             4 => {
-                self.scan_font_ident();
                 let f = self.cur_val.font().unwrap_or(FontId::NULL);
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
                 self.print_font_name(f);
             }
-            _ => {
-                self.selector = crate::NEW_STRING;
-                self.string_buf.clear();
+            crate::expand::ETEX_REVISION_CODE => self.print_str(crate::expand::ETEX_REVISION),
+            crate::expand::JOB_NAME_CODE => {
+                if self.job_name.is_empty() {
+                    self.open_log_file();
+                }
                 let name = self.job_name.clone();
                 self.print_str(&name);
             }
+            _ => {}
         }
         self.selector = old;
         let toks = self.str_toks();
@@ -739,6 +789,15 @@ impl Vm {
                     self.get_next();
                     if self.done {
                         return Vec::new();
+                    }
+                    // etex.ch §27.478: protected macros are not expanded
+                    // when an expanded token list is built.
+                    if self.cur_cmd >= CALL
+                        && self.cur_cs != CsId::NONE
+                        && self.eqtb.meaning(self.cur_cs).payload.is_protected()
+                    {
+                        self.cur_cmd = RELAX;
+                        self.cur_chr = NO_EXPAND_FLAG;
                     }
                     if self.cur_cmd <= MAX_COMMAND {
                         self.x_token();

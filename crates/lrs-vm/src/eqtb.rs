@@ -98,7 +98,8 @@ pub const TRACING_GROUPS_CODE: usize = 55;
 pub const TRACING_IFS_CODE: usize = 56;
 pub const TRACING_NESTING_CODE: usize = 57;
 pub const TRACING_ASSIGNS_CODE: usize = 58;
-pub const INT_PARS: usize = 59;
+pub const LAST_LINE_FIT_CODE: usize = 59;
+pub const INT_PARS: usize = 60;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;

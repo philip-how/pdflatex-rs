@@ -34,7 +34,7 @@ impl Vm {
                 }
                 long_form = true;
             }
-            2 => {
+            2 | 5 => {
                 let list = self.the_toks();
                 self.print_nl("> ");
                 self.token_show(list);
