@@ -487,7 +487,6 @@ def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
         "ifcsname_count": counts.get("ifcsname", 0),
         "existence_only": existence_only,
         "log_bytes": log.stat().st_size,
-        "elapsed": elapsed,
         "rc": result.returncode,
     }
     (ART / "bootstrap.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
