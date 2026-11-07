@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::OnceLock;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct Host {
     pub term: Vec<u8>,
@@ -40,37 +40,30 @@ impl Host {
             time: 0,
             max_print_line: None,
         };
-        if let Ok(out) = Command::new("date").arg("+%Y %m %d %H %M").output() {
-            if out.status.success() {
-                if let Ok(s) = String::from_utf8(out.stdout) {
-                    let parts: Vec<i32> = s
-                        .split_whitespace()
-                        .filter_map(|x| x.parse().ok())
-                        .collect();
-                    if parts.len() == 5 {
-                        host.year = parts[0];
-                        host.month = parts[1];
-                        host.day = parts[2];
-                        host.time = parts[3] * 60 + parts[4];
-                    }
-                }
-            }
-        }
-        let mut max_print_line = None;
-        if let Ok(out) = Command::new("kpsewhich")
-            .arg("--var-value=max_print_line")
-            .output()
-        {
-            if out.status.success() {
-                if let Ok(s) = String::from_utf8(out.stdout) {
-                    if let Ok(n) = s.trim().parse::<usize>() {
-                        if n > 0 {
-                            max_print_line = Some(n);
-                        }
-                    }
-                }
-            }
-        }
+        // §134: `\year`, `\month`, `\day` and `\time` come from the start
+        // time.  Compute them in-process; SOURCE_DATE_EPOCH fixes the clock
+        // for reproducible runs, as the other crates do.
+        let secs = std::env::var("SOURCE_DATE_EPOCH")
+            .ok()
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or_else(|| {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0)
+            });
+        let days = secs.div_euclid(86_400);
+        let rem = secs.rem_euclid(86_400);
+        let (year, month, day) = civil_from_days(days);
+        host.year = year as i32;
+        host.month = month as i32;
+        host.day = day as i32;
+        host.time = (rem / 60) as i32;
+
+        let mut max_print_line = kpse()
+            .and_then(|k| k.var_value("max_print_line"))
+            .and_then(|s| s.trim().parse::<usize>().ok())
+            .filter(|&n| n > 0);
         if let Ok(s) = std::env::var("LRS_MAX_PRINT_LINE") {
             if let Ok(n) = s.trim().parse::<usize>() {
                 if n > 0 {
@@ -111,8 +104,9 @@ impl Host {
     }
 
     // §315-320: file lookup.  TeX searches the current directory first,
-    // then the kpathsea tree; the latter is resolved in-process.
-    pub fn find_file(name: &str) -> Option<(PathBuf, String)> {
+    // then the kpathsea tree; the latter is resolved in-process, with the
+    // format deciding the search path and default suffixes.
+    pub fn find_file(name: &str, format: lrs_kpse::Format) -> Option<(PathBuf, String)> {
         let p = Path::new(name);
         if p.is_file() {
             let display = if p.components().count() == 1 {
@@ -122,7 +116,7 @@ impl Host {
             };
             return Some((p.to_path_buf(), display));
         }
-        let found = kpse()?.find(name, lrs_kpse::Format::Tex)?;
+        let found = kpse()?.find(name, format)?;
         let display = found.to_string_lossy().into_owned();
         Some((found, display))
     }
@@ -157,6 +151,21 @@ impl Host {
     }
 }
 
+/// Days since 1970-01-01 to a proleptic Gregorian (year, month, day)
+/// (Howard Hinnant's `civil_from_days`).
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
 fn kpse() -> Option<&'static lrs_kpse::Kpse> {
     static KPSE: OnceLock<Option<lrs_kpse::Kpse>> = OnceLock::new();
     KPSE.get_or_init(|| {
@@ -177,10 +186,14 @@ mod tests {
         if lrs_kpse::default_selfdir().is_none() {
             return;
         }
-        let (path, display) = Host::find_file("latex.ltx").expect("latex.ltx in the TeX tree");
+        let (path, display) =
+            Host::find_file("latex.ltx", lrs_kpse::Format::Tex).expect("latex.ltx in the TeX tree");
         assert!(path.ends_with("latex.ltx"));
         assert!(display.ends_with("latex.ltx"));
-        let (_, display) = Host::find_file("article.cls").expect("article.cls");
+        let (_, display) =
+            Host::find_file("article.cls", lrs_kpse::Format::Tex).expect("article.cls");
         assert!(display.ends_with("article.cls"));
+        let (path, _) = Host::find_file("cmr10.tfm", lrs_kpse::Format::Tfm).expect("cmr10.tfm");
+        assert!(path.ends_with("cmr10.tfm"));
     }
 }

@@ -98,7 +98,7 @@ impl Vm {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
-        let Some((path, display)) = Host::find_file(&full) else {
+        let Some((path, display)) = Host::find_file(&full, lrs_kpse::Format::Tex) else {
             self.print_err("I can't find file `");
             self.print_str(&full);
             self.print_str("'.");
