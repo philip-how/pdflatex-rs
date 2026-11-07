@@ -667,6 +667,7 @@ impl Vm {
             TRACING_IFS_CODE => "tracingifs",
             TRACING_NESTING_CODE => "tracingnesting",
             TRACING_ASSIGNS_CODE => "tracingassigns",
+            SAVING_HYPH_CODES_CODE => "savinghyphcodes",
             _ => {
                 self.print_str("[unknown integer parameter!]");
                 return;
