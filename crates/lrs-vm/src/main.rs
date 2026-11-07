@@ -51,8 +51,17 @@ fn main() -> ExitCode {
     if format.is_none() && positional.first().is_some_and(|a| a.starts_with('&')) {
         let mut it = positional.into_iter();
         let spec = it.next().unwrap();
-        format = Some(spec[1..].to_string());
-        positional = it.collect();
+        let spec = &spec[1..];
+        if let Some((name, rest)) = spec.split_once(' ') {
+            format = Some(name.to_string());
+            positional = it.collect();
+            if !rest.trim().is_empty() {
+                positional.insert(0, rest.trim().to_string());
+            }
+        } else {
+            format = Some(spec.to_string());
+            positional = it.collect();
+        }
     }
     let Some(file) = positional.into_iter().next() else {
         eprintln!("Usage: lrs-vm [-ini] [-etex] [-fmt=NAME] [-interaction=...] FILE");
