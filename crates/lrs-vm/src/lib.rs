@@ -19,6 +19,7 @@ pub mod host;
 pub mod ids;
 pub mod input;
 pub mod io;
+pub mod list_primitives;
 pub mod nodes;
 pub mod print;
 pub mod registry;
@@ -322,6 +323,7 @@ impl Vm {
     }
 
     pub fn primitive(&mut self, name: &str, ty: u16, value: i32) {
+        self.eqtb.primitive_names.insert(name.as_bytes().to_vec());
         let cs = self.id_lookup(name.as_bytes());
         let payload = Payload::for_command(ty, value);
         let p = cs.0 as usize;

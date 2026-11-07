@@ -1,23 +1,40 @@
 #!/usr/bin/env bash
-# Regenerate docs/trial/PRIMITIVES.md from the pinned pdfTeX binary.
+# Regenerate docs/trial/PRIMITIVES.md.
 #
-# Prerequisites:
-#   - TeX Live 2026 / TinyTeX under ~/.TinyTeX
-#   - python3 and network access for missing .spec/ sources
-#   - the pinned corpus under bench/texbench/.cache/sources
+# The default mode is cheap and offline: it re-renders the table from the
+# committed measurement artifacts under docs/trial/primitives/ and fills the
+# `status` column from `lrs-vm --list-primitives`.  It never runs pdfTeX, so
+# it is safe to run after every primitive implementation:
 #
-# The bootstrap log is about 250 MB and the runtime logs about 100 MB; set
-# TMPDIR to a filesystem with room if /tmp is small.
+#   bash scripts/primitives/regenerate.sh          # render + status
 #
-# Stages can be run separately while iterating:
-#   python3 scripts/primitives/primitives.py probe
-#   python3 scripts/primitives/primitives.py bootstrap
-#   python3 scripts/primitives/primitives.py runtime --doc a
-#   python3 scripts/primitives/primitives.py render
+# The expensive measurement stages remain available (they rewrite the TSV/JSON
+# evidence and then render).  Set TMPDIR to a filesystem with room: the
+# bootstrap log is about 250 MB and the runtime logs about 100 MB.
+#
+#   bash scripts/primitives/regenerate.sh probe
+#   bash scripts/primitives/regenerate.sh bootstrap
+#   bash scripts/primitives/regenerate.sh runtime --doc a
+#   bash scripts/primitives/regenerate.sh all
+#
+# LRS_VM may point at another lrs-vm binary for the status column.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-export PATH="$HOME/.TinyTeX/bin/x86_64-linux:${PATH}"
+export PATH="$HOME/.cargo/bin:$HOME/.TinyTeX/bin/x86_64-linux:${PATH}"
 
-exec python3 scripts/primitives/primitives.py all "$@"
+mode=${1:-render}
+case "$mode" in
+    render|status)
+        cargo build --quiet -p lrs-vm
+        exec python3 scripts/primitives/primitives.py render
+        ;;
+    probe|bootstrap|runtime|all)
+        exec python3 scripts/primitives/primitives.py "$@"
+        ;;
+    *)
+        echo "usage: $0 [render|probe|bootstrap|runtime|all]" >&2
+        exit 2
+        ;;
+esac
