@@ -314,6 +314,7 @@ impl Vm {
         crate::assign::register(&mut r);
         crate::io::register(&mut r);
         crate::fonts::register(&mut r);
+        crate::hyph::register(&mut r);
         crate::nodes::register(&mut r);
         crate::tracing::register(&mut r);
         drop(r);

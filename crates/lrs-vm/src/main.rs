@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::process::ExitCode;
 
 use lrs_vm::Vm;
@@ -7,11 +8,14 @@ fn main() -> ExitCode {
     let mut interaction = ERROR_STOP_MODE;
     let mut etex = false;
     let mut ini = false;
+    let mut list_primitives = false;
     let mut format: Option<String> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        if arg == "-ini" {
+        if arg == "--list-primitives" {
+            list_primitives = true;
+        } else if arg == "-ini" {
             ini = true;
         } else if arg == "-etex" {
             etex = true;
@@ -32,6 +36,14 @@ fn main() -> ExitCode {
         } else {
             positional.push(arg);
         }
+    }
+    if list_primitives {
+        let out = lrs_vm::list_primitives::list();
+        let mut stdout = std::io::stdout().lock();
+        if stdout.write_all(&out).is_err() {
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
     }
     // pdfTeX's first-line convention: `lrs-vm '&name' file` loads NAME
     // before reading the file.

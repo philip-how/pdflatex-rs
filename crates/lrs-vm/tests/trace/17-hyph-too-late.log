@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-hyph-too-late.tex
+(./17-hyph-too-late.tex (./prelude.tex)
+! Too late for \patterns.
+l.9 \patterns
+             {ab2c}
+All patterns must be given before typesetting begins.
+
+ )
+No pages of output.

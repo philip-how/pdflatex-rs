@@ -17,9 +17,11 @@ pub mod error;
 pub mod expand;
 pub mod fonts;
 pub mod host;
+pub mod hyph;
 pub mod ids;
 pub mod input;
 pub mod io;
+pub mod list_primitives;
 pub mod nodes;
 pub mod print;
 pub mod registry;
@@ -129,6 +131,8 @@ pub struct State {
     pub font_in_short_display: FontId,
     /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
     pub fonts: Vec<crate::fonts::FontInfo>,
+    /// §922-966: patterns, packed trie, exception dictionary and `cur_lang`.
+    pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenList>,
 
     // §301-310: input stacks.
@@ -259,6 +263,7 @@ impl Vm {
             display_prefix: Vec::new(),
             font_in_short_display: FontId::NULL,
             fonts: vec![crate::fonts::FontInfo::null()],
+            hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
@@ -371,6 +376,7 @@ impl Vm {
     }
 
     pub fn primitive(&mut self, name: &str, ty: u16, value: i32) {
+        self.eqtb.primitive_names.insert(name.as_bytes().to_vec());
         let cs = self.id_lookup(name.as_bytes());
         let payload = Payload::for_command(ty, value);
         let p = cs.0 as usize;

@@ -1,0 +1,10 @@
+% 'Too late for \patterns' needs a packed trie, and the trie is packed by
+% the first hyphenating line_break (§929, e-TeX §963).  The interpreter has
+% no paragraph builder yet, so this trace is not in PASSING; the handler
+% path is covered by hyph::tests::patterns_after_trie_init_are_too_late.
+\input prelude
+\patterns{ab1c}
+\hbadness=10000 \hsize=100pt
+\setbox0=\vbox{xx ab\par}
+\patterns{ab2c}
+\end

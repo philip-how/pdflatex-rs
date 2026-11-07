@@ -759,8 +759,44 @@ def load_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def lrs_vm_binary() -> Path:
+    """The engine binary whose `--list-primitives` fills the status column."""
+    env = os.environ.get("LRS_VM")
+    return Path(env) if env else ROOT / "target" / "debug" / "lrs-vm"
+
+
+def implemented_primitives() -> set[str]:
+    """Registered primitive names, as reported by `lrs-vm --list-primitives`."""
+    binary = lrs_vm_binary()
+    if not binary.exists():
+        raise SystemExit(
+            f"{binary} not found; run `cargo build -p lrs-vm` first "
+            "(or set LRS_VM to the binary)"
+        )
+    result = subprocess.run(
+        [str(binary), "--list-primitives"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=120,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"{binary} --list-primitives failed: {result.stderr.strip()}"
+        )
+    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+
+
 def render() -> None:
     prims = load_primitives()
+    implemented = implemented_primitives()
+    unknown = implemented - set(prims)
+    if unknown:
+        print(
+            f"warning: {len(unknown)} registered name(s) are not pdfTeX primitives: "
+            + ", ".join(sorted(unknown)),
+            file=sys.stderr,
+        )
     boot = load_json(ART / "bootstrap.json")
     if boot is None:
         raise SystemExit("run `bootstrap` first")
@@ -801,11 +837,12 @@ def render() -> None:
         order = str(orders[name]) if name in orders else "-"
         if name in adjunct:
             order += "*"
+        status = "implemented" if name in implemented else "missing"
         rows.append(
             "| "
             + " | ".join(
                 [md_name(name), prims[name]["origin"], prims[name]["kind"], order,
-                 runtime_letters(name), "missing"]
+                 runtime_letters(name), status]
             )
             + " |"
         )
@@ -851,7 +888,8 @@ def render() -> None:
         f"and at least one runtime document: **{len(boot_used & runtime_used)}**."
     )
     out.append(
-        "- Status is `missing` for every primitive: this milestone only inventories them.\n"
+        f"- Status: **{len(implemented & set(prims))} implemented**, "
+        f"**{len(set(prims) - implemented)} missing** (from `lrs-vm --list-primitives`).\n"
     )
 
     out.append("## Measurement method\n")

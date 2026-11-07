@@ -1,0 +1,9 @@
+% \patterns errors: duplicate, nonletter and bad tokens (tex.web §962-964).
+\input prelude
+\patterns{ab1c}
+\patterns{ab2c}
+\patterns{ab!c}
+\patterns{ab\relax c}
+\patterns{.ab1c}
+\patterns{9}
+\end
