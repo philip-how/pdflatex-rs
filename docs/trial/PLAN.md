@@ -6,94 +6,136 @@ looks wrong, say so in your hand-off report instead of working around it.
 
 ## Goal
 
-Every LaTeX document produces the same PDF as pdfLaTeX (same pages, same
-glyph positions in scaled points, same rules, links and metadata), produced
-entirely by our own Rust code.  We never call `pdftex`/`pdflatex` at build
-time; they are only the test oracle.  Performance comes second, but nothing
-may close off: a fast format snapshot, incremental re-typesetting, and
-native Rust accelerators for hot packages.
+Every LaTeX document produces the same PDF as pdfLaTeX, produced entirely
+by our own Rust code.  We never call `pdftex`/`pdflatex`, `kpsewhich` or
+other TeX tools at build time; they are only the test oracle.  Performance
+comes second, but nothing may close off: a fast format snapshot,
+incremental re-typesetting, and native Rust accelerators for hot packages.
+
+### Compatibility profile (pinned)
+
+- Reference: TeX Live 2026 / TinyTeX at `~/.TinyTeX`, pdfTeX
+  3.141592653-2.6-1.40.29, its installed packages, fonts, `texmf.cnf` and
+  `pdftex.map`.  We behave as that exact pdfTeX would.
+- "Same PDF" means, in order of strictness:
+  1. **Gate:** same page count and media boxes; the same glyphs from the
+     same fonts at the same positions (compared in scaled points after
+     undoing pdfTeX's decimal rounding), same rules/paths, images, links,
+     annotations, outlines and document info except Producer/Creator/IDs;
+     rasters identical at 144 dpi.
+  2. **Target:** page content streams identical after decompression and
+     whitespace normalization.
+  3. Not a goal: byte-identical files (object numbering, subset tags,
+     trailer IDs, compression).
+- Auxiliary files (`.aux`, `.toc`, `.out`, `.bbl` input, ...) must match
+  pdfLaTeX's byte for byte on every pass.
+- External programs: the harness runs BibTeX/Biber/makeindex for both
+  engines and feeds the same outputs to both.  Native Rust replacements
+  are out of scope for this trial.
 
 ## Architecture
 
-- New crate `crates/lrs-vm`: a faithful implementation of TeX82 with the
-  e-TeX extensions and the pdfTeX primitives that LaTeX and common packages
-  use.  It executes the real `latex.ltx`, `.cls` and `.sty` files from the
-  TeX distribution.  It does not depend on `lrs-tex` or `lrs-engine`.
-- The old pipeline (`lrs-tex` -> `lrs-layout` -> `lrs-pdf`) stays untouched
-  and working until `lrs-vm` beats it on the corpus.  Do not delete or
-  refactor it.
-- `lrs-pdf` is reused as the PDF back end (Type1 embedding already exists).
-  `lrs-vm` ships pages as TeX boxes; an adapter turns them into `lrs-pdf`
-  input.  Other existing code may be reused only where it is exact TeX
-  arithmetic; do not reuse the old line breaker or page builder (they are
-  approximations with calibration constants).
+- New crate `crates/lrs-vm`: a faithful implementation of TeX82, e-TeX and
+  pdfTeX 1.40.29 as observed, including pdfTeX's changes to existing
+  algorithms (font expansion and character protrusion in the line breaker,
+  `\pdfadjustspacing`, `\pdfprotrudechars`, ...), not only its new
+  primitives.  It executes the real `latex.ltx`, `.cls` and `.sty` files.
+  It does not depend on `lrs-tex`, `lrs-layout` or `lrs-engine`.
+- The old pipeline stays untouched and working until `lrs-vm` beats it on
+  the corpus.  Do not delete or refactor it.
+- **Back end:** `lrs-vm` gets its own shipout/PDF writer that consumes TeX
+  boxes losslessly (whatsits, `\pdfliteral`, object reservation and
+  references, forms, annotations, color stack, exact shipout order).
+  Individual pieces of `lrs-pdf` (Type1 parsing/subsetting, image decoding,
+  compression) may be reused only after checking them for calibration code
+  and floating-point positioning.  Do not route through `lrs-pdf`'s
+  document model.
+- **Files:** a Rust kpathsea-compatible resolver (reads `texmf.cnf`,
+  `ls-R` databases, applies TeX's search order, default extensions and
+  local-file shadowing).  No subprocesses.
+- **No silent stubs.**  A primitive is either implemented to match pdfTeX
+  or left undefined (so `\ifdefined` and friends see the truth).  Never
+  fake a result: packages branch on these.  `docs/trial/PRIMITIVES.md` is
+  the feature matrix and must be kept current.
 - Behaviour that LaTeX code sets (fonts, parameters, page layout, float
   rules) comes from executing that code.  The engine core never matches on
   package, class or document names and never contains calibration
-  constants.  The only constants are TeX's own (`tex.web` defaults).
-- Native accelerators (milestone 5) are an explicit registry that replaces
-  specific macros with Rust built-ins and must produce state identical to
-  the interpreted macro.  They do not exist before milestone 5.
+  constants.  The only constants are TeX's and pdfTeX's own defaults.
+- **Accelerators** (milestone 5) are an explicit registry.  An accelerator
+  is guarded by the exact meaning of the macro it replaces and of every
+  helper it depends on; if any guard fails, or tracing is on, the macro is
+  interpreted instead.  It must leave state, diagnostics and side effects
+  identical to the interpreted macro.
 
-## Specification
+## Specification and licensing
 
-Run `scripts/fetch-spec.sh` to download into `.spec/` (gitignored):
-`tex.web`, `etex.ch`, `pdftex.web`, and the TRIP test files.  Semantics
-follow `tex.web` + `etex.ch`; pdfTeX primitives follow `pdftex.web` and the
-pdfTeX manual.  Cite `tex.web` section numbers (e.g. `// §366`) on ported
-routines so the code can be checked against the spec.
+`scripts/fetch-spec.sh` downloads into `.spec/` (gitignored).
 
-Port the semantics, not the Pascal: idiomatic Rust, no global `mem` array
-of words.  But keep TeX's exact integer arithmetic (`scaled` = i32 sp,
-`xn_over_d`, `x_over_n`, `nx_plus_y`, `badness`, glue rounding, TFM
-fix_word scaling §571-575).  Floating point must never decide a position.
-
-Design constraints that matter later:
-- Node lists live in an arena with `u32` handles (cheap copy, cheap
-  snapshot, `\showbox` traversal).
-- All interpreter state (eqtb, hash, save stack, fonts, registers,
-  arena) is plain data that can be serialized.  The format file is a
-  serialized snapshot (`.lfmt`), not a replay.
-- Diagnostics output (`\show`, `\showthe`, `\showbox`, `\showlists`,
-  `\tracing*`, error messages) is byte-identical to pdfTeX's log.  This is
-  our test oracle, so treat log format as a feature, not a nicety.
+- `tex.web` and `etex.ch`: port their semantics, citing section numbers
+  (`// §366`) on ported routines.  Keep Knuth's naming condition: we never
+  call our program TeX.
+- `pdftex.web` is **GPL**.  Do not translate it into Rust.  pdfTeX-specific
+  behaviour is implemented from the pdfTeX manual and black-box experiments
+  with the real `pdftex`; when the source must be read to understand a
+  behaviour, write the finding up as a prose behaviour note in
+  `docs/trial/notes/` first, then implement from the note.
+- Data structures are idiomatic Rust (no global `mem` array), but control
+  flow and arithmetic follow the spec routine by routine.  Arithmetic:
+  `scaled` is i32 sp with TeX's `xn_over_d`, `x_over_n`, `nx_plus_y`,
+  `badness`, `round_decimals`, `print_scaled` and TFM fix_word scaling
+  (§571-575).  `glue_ratio` is `f64`, as in web2c, and is used exactly
+  where tex.web uses it (glue setting in shipout, §625, §634).  Nowhere
+  else may floating point affect a dimension.
+- Node lists live in an arena with `u32` handles.  All interpreter state
+  is plain, serializable data.  The format file (`.lfmt`) is a serialized
+  snapshot taken under INITEX's dump rules; it is distinct from future
+  incremental checkpoints and must reload into a state that behaves
+  identically (tested by running the trace suite on a reloaded format).
+- Diagnostics (`\show*`, `\tracing*`, errors) are byte-identical to
+  pdfTeX's log.  They are our finest-grained oracle, not a nicety.
 
 ## Oracle and tests
 
-- `crates/lrs-vm/tests/trace/*.tex`: small self-contained inputs.  Each
-  runs under `pdftex -ini -etex` (or with the LaTeX format where noted) and
-  under `lrs-vm`; the normalized `.log` files must match.  Expected logs are
-  generated by `scripts/vm-oracle.sh` and committed, so tests run without
-  TeX installed.
-- `scripts/vm-diff.sh file.tex` runs both and prints a unified diff of the
-  logs.  This is the main debugging tool.
-- Normalization strips only: banner/date/time lines, absolute paths,
-  memory-usage statistics.  Nothing else.
-- Later milestones add the TRIP test and full-document PDF comparison
-  (`/tmp/texbench`, to be moved into `bench/texbench/`).
+- `crates/lrs-vm/tests/trace/*.tex` + committed expected `.log`:
+  normalized log equality with `pdftex -ini -etex`.
+  `scripts/vm-oracle.sh` regenerates them; `scripts/vm-diff.sh` diffs one.
+- Differential fuzzing: generated token soup, macro programs and box
+  programs run through both engines; any log difference is a bug.
+- TRIP and e-TRIP: complete applicable pass, with documented and justified
+  mode differences.  Not a pass-rate.
+- `bench/texbench/`: the full-document harness (moved from `/tmp`),
+  comparing **unmodified** sources by default.  Prepared variants (e.g.
+  `lmodern` injection) are kept only as labelled extra cases.
+- From the first shipped page on, every milestone is also gated by PDF and
+  auxiliary-file comparison, not only traces.
+- Speed tracking from milestone 1: time to process `latex.ltx` (which
+  loads the expl3 kernel) and to load the `.lfmt`, against pdfTeX.
 
 ## Milestones
 
-1. **Interpreter.**  Lexer with mutable catcodes, eqtb with grouping and
-   save stack, all expansion (macros with delimited parameters,
-   `\expandafter`, `\csname`, conditionals, `\the`, `\edef`, e-TeX
-   expansion primitives), registers and arithmetic, assignments, file
-   input and `\read`/`\write`, TFM loading and `\font`.  Accept: trace
-   suite green; `lrs-vm -ini -etex latex.ltx` completes with a log
-   identical to pdfTeX's and dumps an `.lfmt`.
-2. **Typesetting.**  hlist/vlist nodes, `\hbox`/`\vbox`/`\vtop`, packing
-   with badness, paragraph builder (§813-890) with `\patterns`
-   hyphenation, math (mlist_to_hlist §719-767), `\halign`/`\valign`, the
-   page builder, `\output`, inserts and marks.  Accept: `\showbox` and
-   `\showlists` traces identical; plain TeX `story.tex` box dumps
-   identical; TRIP test tracked as a pass-rate.
-3. **PDF.**  `\shipout` through `lrs-pdf`; pdfTeX primitives used by
-   `pdftex.def`, `graphicx`, `hyperref`, `color`.  Accept: the
-   `/tmp/texbench` smoke suite passes on `lrs-vm`.
-4. **Corpus parity.**  A broad in-repo corpus (many classes and packages,
-   not just the 8 papers).  Fix engine bugs, never documents.
+0. **Groundwork.**  Harness vendored in `bench/texbench/`;
+   `docs/trial/PRIMITIVES.md` lists every primitive pdfTeX defines, which
+   ones `latex.ltx` executes during format build (measured, in first-use
+   order), and which ones the corpus uses at run time.
+1. **Interpreter and format.**  Everything `latex.ltx` needs, driven by the
+   measured list (this includes some box and pdfTeX primitives).  Accept:
+   trace suite green; `lrs-vm -ini -etex latex.ltx` gives a log identical
+   to pdfTeX's and dumps an `.lfmt`; the trace suite passes again on the
+   reloaded format.
+2. **Typesetting.**  Nodes, packing, paragraph builder with hyphenation and
+   pdfTeX's expansion/protrusion, math, alignment, page builder, `\output`,
+   inserts, marks.  Accept: `\showbox`/`\showlists` traces identical;
+   TRIP/e-TRIP complete.
+3. **Fonts and PDF.**  `pdftex.map`, `.enc`, TFM/VF, Type1 embedding and
+   subsetting, `\pdfglyphtounicode`, shipout, the pdfTeX PDF primitives
+   used by `pdftex.def`, `graphicx`, `hyperref`, `color`.  Accept: the
+   texbench smoke suite passes at the gate level.
+4. **Corpus parity.**  Corpus of at least 100 documents across classes and
+   common packages (sources from arXiv and CTAN examples, unmodified).
+   Exit: 100% gate-level on the corpus.  Fix the engine, never documents.
 5. **Speed.**  Snapshot load time, incremental re-typesetting from
-   checkpoints, native accelerators, parallelism.
+   checkpoints (designed in a spike after milestone 2, before state
+   representation is frozen), guarded accelerators, parallelism.
 
 ## Rules for agents
 
