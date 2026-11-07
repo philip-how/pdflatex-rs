@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-gdef-global.tex
+(./02-macros-gdef-global.tex (./prelude.tex)
+> \ga=macro:
+->G.
+l.4 \show\ga
+            
+
+> \xa=macro:
+->X.
+l.5 \show\xa
+            
+
+[GX]
+> \gd=macro:
+->D.
+l.9 \show\gd
+            
+
+ )
+No pages of output.

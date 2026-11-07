@@ -77,14 +77,21 @@ impl Vm {
     }
 
     pub fn scan_keyword(&mut self, s: &str) -> bool {
+        let bytes = s.as_bytes();
         let mut p: Vec<Token> = Vec::new();
-        for &b in s.as_bytes() {
+        let mut k = 0usize;
+        while k < bytes.len() {
             self.get_x_token();
+            let b = bytes[k];
             if self.cur_cs == CsId::NONE
-                && (self.cur_chr == b as i32 || self.cur_chr == (b - b'a' + b'A') as i32)
+                && (self.cur_chr == b as i32
+                    || self.cur_chr == b.to_ascii_uppercase() as i32)
             {
                 p.push(self.cur_tok);
+                k += 1;
             } else if self.cur_cmd != SPACER || !p.is_empty() {
+                // §406: a failed match backs up everything read, including
+                // the already-matched prefix.  Leading blanks are consumed.
                 self.back_input();
                 if !p.is_empty() {
                     self.back_list(p);
@@ -103,6 +110,7 @@ impl Vm {
     // §403: scan_int.
     pub fn scan_int(&mut self) {
         let mut radix;
+        self.radix = 0;
         let mut ok_so_far = true;
         let mut negative = false;
         loop {
@@ -137,6 +145,7 @@ impl Vm {
                 m = 134_217_728;
                 self.get_x_token();
             }
+            self.radix = radix as u8;
             let mut vacuous = true;
             self.cur_val = 0;
             loop {
@@ -392,6 +401,14 @@ impl Vm {
                 } else {
                     DIMEN_VAL
                 };
+            }
+            LAST_ITEM => {
+                self.cur_val = match self.cur_chr {
+                    1 => self.eqtb.cur_level.get() as i32 - 1,
+                    2 => self.eqtb.cur_group as i32,
+                    _ => 0,
+                };
+                self.cur_val_level = INT_VAL;
             }
             SET_PREV_GRAF | SET_PAGE_INT => {
                 self.cur_val = 0;
@@ -704,128 +721,303 @@ impl Vm {
     }
 
     pub fn scan_normal_dimen(&mut self) {
-        // Minimal dimension scanner: internal dimensions, integers with an
-        // explicit unit, and decimal fractions.  Typesetting will extend this
-        // to the full §447 routine.
+        self.scan_dimen(false, false, false);
+    }
+
+    fn mu_error(&mut self) {
+        self.print_err("Incompatible glue units");
+        self.help(&["I'm going to assume that 1mu=1pt when they're mixed."]);
+        self.error();
+    }
+
+    /// §448-461: scan a dimension, optionally with mu units or infinite units.
+    pub fn scan_dimen(&mut self, mu: bool, inf: bool, shortcut: bool) {
+        let mut f: i64 = 0;
+        let mut arith_error = false;
+        self.cur_order = 0;
         let mut negative = false;
-        loop {
-            self.get_x_token();
-            if self.cur_cmd != SPACER {
-                break;
-            }
-        }
-        if self.cur_tok.is_other(b'-') {
-            negative = true;
-            self.get_x_token();
-        } else if self.cur_tok.is_other(b'+') {
-            self.get_x_token();
-        }
-        if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
-            self.scan_something_internal(DIMEN_VAL, false);
-            let v = self.cur_val;
-            self.cur_val = if negative { -v } else { v };
-            self.cur_val_level = DIMEN_VAL;
-            return;
-        }
-        self.back_input();
-        self.scan_int();
-        let mut val = self.cur_val;
-        let mut frac = 0i64;
-        if self.cur_tok.is_other(b'.') {
-            // Read the fraction digits.
-            let mut digits: Vec<i32> = Vec::new();
-            self.get_token(); // discard the decimal point
+        if !shortcut {
             loop {
-                self.get_x_token();
-                let Some(d) = token_digit(self.cur_tok, 10) else {
+                loop {
+                    self.get_x_token();
+                    if self.cur_cmd != SPACER {
+                        break;
+                    }
+                }
+                if self.cur_tok.is_other(b'-') {
+                    negative = !negative;
+                    self.cur_tok = Token::other(b'+');
+                }
+                if !self.cur_tok.is_other(b'+') {
                     break;
-                };
-                if digits.len() < 17 {
-                    digits.push(d);
                 }
             }
-            let mut a: i64 = 0;
-            for d in digits.iter().rev() {
-                a = (a + (*d as i64) * 131072) / 10;
-            }
-            frac = (a + 1) / 2;
-            if self.cur_cmd != SPACER {
+            if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
+                if mu {
+                    self.scan_something_internal(MU_VAL, false);
+                    if self.cur_val_level >= GLUE_VAL {
+                        self.cur_val = 0; // glue width; no glue arena yet
+                    }
+                    if self.cur_val_level == MU_VAL {
+                        self.attach_sign(negative, arith_error);
+                        return;
+                    }
+                    if self.cur_val_level != INT_VAL {
+                        self.mu_error();
+                    }
+                } else {
+                    self.scan_something_internal(DIMEN_VAL, false);
+                    if self.cur_val_level == DIMEN_VAL {
+                        self.attach_sign(negative, arith_error);
+                        return;
+                    }
+                }
+            } else {
                 self.back_input();
+                if self.cur_tok.is_other(b',') {
+                    self.cur_tok = Token::other(b'.');
+                }
+                if !self.cur_tok.is_other(b'.') {
+                    self.scan_int();
+                } else {
+                    self.radix = 10;
+                    self.cur_val = 0;
+                }
+                if self.cur_tok.is_other(b',') {
+                    self.cur_tok = Token::other(b'.');
+                }
+                if self.radix == 10 && self.cur_tok.is_other(b'.') {
+                    f = self.scan_decimal_fraction();
+                }
             }
         }
-        let mut num: i64 = 1;
-        let mut denom: i64 = 1;
-        let mut is_sp = false;
-        if self.scan_keyword("true") {
-            // magnification is fixed at 1000 in this skeleton
+        if self.cur_val < 0 {
+            negative = !negative;
+            self.cur_val = -self.cur_val;
         }
-        if self.scan_keyword("pt") {
-            // easy case
-        } else if self.scan_keyword("sp") {
-            is_sp = true;
-        } else if self.scan_keyword("in") {
-            num = 7227;
-            denom = 100;
-        } else if self.scan_keyword("pc") {
-            num = 12;
-        } else if self.scan_keyword("cm") {
-            num = 7227;
-            denom = 254;
-        } else if self.scan_keyword("mm") {
-            num = 7227;
-            denom = 2540;
-        } else if self.scan_keyword("bp") {
-            num = 7227;
-            denom = 7200;
-        } else if self.scan_keyword("dd") {
-            num = 1238;
-            denom = 1157;
-        } else if self.scan_keyword("cc") {
-            num = 14856;
-            denom = 1157;
+
+        // §456: units.  First the infinite ones when allowed.
+        if inf && self.scan_keyword("fil") {
+            self.cur_order = 1;
+            while self.scan_keyword("l") {
+                if self.cur_order == 3 {
+                    self.print_err("Illegal unit of measure (");
+                    self.print_str("replaced by filll)");
+                    self.help(&["I dddon't go any higher than filll."]);
+                    self.error();
+                } else {
+                    self.cur_order += 1;
+                }
+            }
+            self.attach_fraction(&mut f, &mut arith_error);
         } else {
-            self.print_err("Illegal unit of measure (");
-            self.print_str("pt inserted)");
-            self.help(&[
-                "Dimensions can be in units of em, ex, in, pt, pc,",
-                "cm, mm, dd, cc, bp, or sp; but yours is a new one!",
-                "I'll assume that you meant to say pt, for printer's points.",
-                "To recover gracefully from this error, it's best to",
-                "delete the erroneous units; e.g., type `2' to delete",
-                "two letters. (See Chapter 27 of The TeXbook.)",
-            ]);
-            self.error();
+            // §457: an internal dimension may follow the number.
+            let save_cur_val = self.cur_val as i64;
+            loop {
+                self.get_x_token();
+                if self.cur_cmd != SPACER {
+                    break;
+                }
+            }
+            if self.cur_cmd >= MIN_INTERNAL && self.cur_cmd <= MAX_INTERNAL {
+                if mu {
+                    self.scan_something_internal(MU_VAL, false);
+                    if self.cur_val_level >= GLUE_VAL {
+                        self.cur_val = 0;
+                    }
+                    if self.cur_val_level != MU_VAL {
+                        self.mu_error();
+                    }
+                } else {
+                    self.scan_something_internal(DIMEN_VAL, false);
+                }
+                let v = self.cur_val as i64;
+                let frac = xn_over_d(v, f, 65536);
+                self.cur_val = (save_cur_val * v + frac) as i32;
+                self.attach_sign(negative, arith_error);
+                return;
+            }
+            self.back_input();
+
+            // §458: em and ex.
+            let mut internal_v: Option<i64> = None;
+            if !mu {
+                if self.scan_keyword("em") {
+                    internal_v = Some(0);
+                } else if self.scan_keyword("ex") {
+                    internal_v = Some(0);
+                }
+            }
+            if let Some(v) = internal_v {
+                let frac = xn_over_d(v, f, 65536);
+                self.cur_val = (save_cur_val * v + frac) as i32;
+                self.scan_optional_space();
+                self.attach_sign(negative, arith_error);
+                return;
+            }
+
+            // §459: mu units.
+            if mu {
+                if self.scan_keyword("mu") {
+                    self.attach_fraction(&mut f, &mut arith_error);
+                } else {
+                    self.print_err("Illegal unit of measure (");
+                    self.print_str("mu inserted)");
+                    self.help(&[
+                        "The unit of measurement in math glue must be mu.",
+                        "To recover gracefully from this error, it's best to",
+                        "delete the erroneous units; e.g., type `2' to delete",
+                        "two letters. (See Chapter 27 of The TeXbook.)",
+                    ]);
+                    self.error();
+                    self.attach_fraction(&mut f, &mut arith_error);
+                }
+            } else {
+                // §460: true and the ordinary units.
+                if self.scan_keyword("true") {
+                    self.prepare_mag(&mut f);
+                }
+                if self.scan_keyword("pt") {
+                    self.attach_fraction(&mut f, &mut arith_error);
+                } else {
+                    let mut num: i64 = 1;
+                    let mut denom: i64 = 1;
+                    let mut sp = false;
+                    if self.scan_keyword("in") {
+                        num = 7227;
+                        denom = 100;
+                    } else if self.scan_keyword("pc") {
+                        num = 12;
+                    } else if self.scan_keyword("cm") {
+                        num = 7227;
+                        denom = 254;
+                    } else if self.scan_keyword("mm") {
+                        num = 7227;
+                        denom = 2540;
+                    } else if self.scan_keyword("bp") {
+                        num = 7227;
+                        denom = 7200;
+                    } else if self.scan_keyword("dd") {
+                        num = 1238;
+                        denom = 1157;
+                    } else if self.scan_keyword("cc") {
+                        num = 14856;
+                        denom = 1157;
+                    } else if self.scan_keyword("nd") {
+                        num = 685;
+                        denom = 642;
+                    } else if self.scan_keyword("nc") {
+                        num = 1370;
+                        denom = 107;
+                    } else if self.scan_keyword("sp") {
+                        sp = true;
+                    } else {
+                        self.print_err("Illegal unit of measure (");
+                        self.print_str("pt inserted)");
+                        self.help(&[
+                            "Dimensions can be in units of em, ex, in, pt, pc,",
+                            "cm, mm, dd, cc, nd, nc, bp, or sp; but yours is a new one!",
+                            "I'll assume that you meant to say pt, for printer's points.",
+                            "To recover gracefully from this error, it's best to",
+                            "delete the erroneous units; e.g., type `2' to delete",
+                            "two letters. (See Chapter 27 of The TeXbook.)",
+                        ]);
+                        self.error();
+                    }
+                    if sp {
+                        // scaled points: the fraction is discarded (§461).
+                    } else {
+                        let (q, rem) = xn_over_d_pair(self.cur_val as i64, num, denom);
+                        self.cur_val = q;
+                        let big = num * f + 65536 * rem;
+                        let mut f2 = big / denom;
+                        self.cur_val += (f2 / 65536) as i32;
+                        f2 %= 65536;
+                        f = f2;
+                        self.attach_fraction(&mut f, &mut arith_error);
+                    }
+                }
+                self.scan_optional_space();
+                self.attach_sign(negative, arith_error);
+            }
         }
-        self.scan_optional_space();
-        if !is_sp && (num != 1 || denom != 1) {
-            let mut v = val as i64 * num;
-            let rem = v % denom;
-            v /= denom;
-            let f = (num * frac + 65536 * rem) / denom;
-            v += f / 65536;
-            val = v as i32;
-            frac = f % 65536;
-        }
-        let mut result = if is_sp {
-            val
+    }
+
+    fn attach_fraction(&mut self, f: &mut i64, arith_error: &mut bool) {
+        if self.cur_val >= 0x40000 {
+            *arith_error = true;
         } else {
-            val.saturating_mul(65536).saturating_add(frac as i32)
-        };
-        if negative {
-            result = -result;
+            self.cur_val = (self.cur_val as i64 * 65536 + *f) as i32;
         }
-        if result.abs() >= 0x4000_0000 {
+    }
+
+    fn attach_sign(&mut self, negative: bool, arith_error: bool) {
+        if arith_error || self.cur_val.unsigned_abs() >= 0x4000_0000 {
             self.print_err("Dimension too large");
             self.help(&[
                 "I can't work with sizes bigger than about 19 feet.",
                 "Continue and I'll use the largest value I can.",
             ]);
             self.error();
-            result = 0x3FFF_FFFF;
+            self.cur_val = 0x3FFF_FFFF;
         }
-        self.cur_val = result;
+        if negative {
+            self.cur_val = -self.cur_val;
+        }
         self.cur_val_level = DIMEN_VAL;
     }
+
+    fn prepare_mag(&mut self, f: &mut i64) {
+        let mag = self.eqtb.int_par(MAG_CODE);
+        if mag != 1000 && mag != 0 {
+            let (q, rem) = xn_over_d_pair(self.cur_val as i64, 1000, mag as i64);
+            self.cur_val = q;
+            let big = 1000 * *f + 65536 * rem;
+            let mut f2 = big / mag as i64;
+            self.cur_val += (f2 / 65536) as i32;
+            f2 %= 65536;
+            *f = f2;
+        }
+    }
+
+    fn scan_decimal_fraction(&mut self) -> i64 {
+        self.get_token(); // discard the backed-up decimal point
+        let mut digits: Vec<i32> = Vec::new();
+        loop {
+            self.get_x_token();
+            let Some(d) = token_digit(self.cur_tok, 10) else {
+                break;
+            };
+            if digits.len() < 17 {
+                digits.push(d);
+            }
+        }
+        let mut a: i64 = 0;
+        for d in digits.iter().rev() {
+            a = (a + (*d as i64) * 131072) / 10;
+        }
+        if self.cur_cmd != SPACER {
+            self.back_input();
+        }
+        (a + 1) / 2
+    }
+
+}
+
+fn xn_over_d(x: i64, y: i64, z: i64) -> i64 {
+    if z == 0 {
+        return i32::MAX as i64;
+    }
+    x * y / z
+}
+
+fn xn_over_d_pair(x: i64, y: i64, z: i64) -> (i32, i64) {
+    if z == 0 {
+        return (i32::MAX, 0);
+    }
+    let q = x * y / z;
+    let r = x * y % z;
+    (q as i32, r)
 }
 
 /// Scanners are called by the command handlers; they register no primitives.

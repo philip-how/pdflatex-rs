@@ -850,8 +850,9 @@ impl Vm {
             END_CS_NAME => self.print_esc("endcsname"),
             LAST_ITEM => self.print_esc(match chr_code {
                 0 => "lastpenalty",
-                1 => "lastkern",
-                2 => "lastskip",
+                1 => "currentgrouplevel",
+                2 => "currentgrouptype",
+                3 => "lastskip",
                 _ => "lastitem",
             }),
             TOKS_REGISTER => self.print_esc("toks"),

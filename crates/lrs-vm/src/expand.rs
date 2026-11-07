@@ -8,8 +8,21 @@ use crate::token::*;
 use crate::{InputName, LexState, Vm, INSERTED, MACRO, MATCHING, NORMAL, V_TEMPLATE};
 
 impl Vm {
-    // §366: expand.
+    // §366: expand.  Save the quantities the basic scanners communicate
+    // through globals, so a nested expansion cannot clobber them.
     pub fn expand(&mut self) {
+        let cv = self.cur_val;
+        let cvl = self.cur_val_level;
+        let co = self.cur_order;
+        let ra = self.radix;
+        self.expand_inner();
+        self.cur_val = cv;
+        self.cur_val_level = cvl;
+        self.cur_order = co;
+        self.radix = ra;
+    }
+
+    fn expand_inner(&mut self) {
         if self.cur_cmd >= CALL && self.cur_cmd < END_TEMPLATE {
             self.macro_call();
             return;
@@ -235,26 +248,21 @@ impl Vm {
                                 m += 1;
                                 let mut u = t + 1;
                                 let mut v = sidx;
-                                let mut done = false;
                                 loop {
                                     if u == r {
-                                        if self.cur_tok != at(v) {
-                                            done = true;
-                                            break;
-                                        } else {
+                                        if self.cur_tok == at(v) {
                                             r = v + 1;
                                             continue_delim = true;
-                                            break;
                                         }
+                                        break;
                                     }
                                     if at(u) != at(v) {
-                                        done = true;
                                         break;
                                     }
                                     u += 1;
                                     v += 1;
                                 }
-                                if continue_delim || done {
+                                if continue_delim {
                                     break;
                                 }
                                 t += 1;
@@ -298,7 +306,7 @@ impl Vm {
                             ]);
                             self.back_error();
                         }
-                        let _ = unbalance;
+                        self.align_state -= unbalance;
                         self.scanner_status = save_status;
                         self.warning_index = save_warning;
                         return;
@@ -329,6 +337,7 @@ impl Vm {
                                         ]);
                                         self.back_error();
                                     }
+                                    self.align_state -= unbalance;
                                     self.scanner_status = save_status;
                                     self.warning_index = save_warning;
                                     return;

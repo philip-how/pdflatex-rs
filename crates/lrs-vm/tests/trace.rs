@@ -226,6 +226,21 @@ fn copy_dir(src: &Path, dst: &Path) {
     }
 }
 
+/// `%!max-print-line=N` lets one trace exercise the default 79-column
+/// wrapping instead of the suite's usual wide lines.
+fn max_print_line(tex: &Path) -> String {
+    if let Ok(s) = fs::read_to_string(tex) {
+        if let Some(line) = s.lines().next() {
+            if let Some(v) = line.strip_prefix("%!max-print-line=") {
+                if v.parse::<usize>().is_ok() {
+                    return v.to_string();
+                }
+            }
+        }
+    }
+    "10000".to_string()
+}
+
 fn skip_latex_format(tex: &Path) -> bool {
     match fs::read_to_string(tex) {
         Ok(s) => s.lines().next().map(str::trim_end) == Some("%!format=latex"),
@@ -290,7 +305,7 @@ fn trace_logs() {
 
         let output = Command::new(bin)
             .current_dir(&temp)
-            .env("LRS_MAX_PRINT_LINE", "10000")
+            .env("LRS_MAX_PRINT_LINE", max_print_line(&trace_dir.join(format!("{stem}.tex"))))
             .args([
                 "-ini",
                 "-etex",

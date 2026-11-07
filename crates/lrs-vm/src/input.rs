@@ -203,16 +203,20 @@ impl Vm {
                                     let c = self.buffer.get(loc2 + 1).copied().unwrap_or(0);
                                     let newloc = loc2 + 2;
                                     let mut expanded = None;
-                                    if is_hex(c) && newloc <= limit2 {
-                                        let cc = self.buffer.get(newloc).copied().unwrap_or(0);
-                                        if is_hex(cc) {
-                                            self.cur_input_mut().loc = newloc + 1;
-                                            expanded = Some(hex_value(c, cc));
+                                    if c < 128 {
+                                        if is_hex(c) && newloc <= limit2 {
+                                            let cc =
+                                                self.buffer.get(newloc).copied().unwrap_or(0);
+                                            if is_hex(cc) {
+                                                self.cur_input_mut().loc = newloc + 1;
+                                                expanded = Some(hex_value(c, cc));
+                                            }
                                         }
-                                    }
-                                    if expanded.is_none() {
-                                        self.cur_input_mut().loc = newloc;
-                                        expanded = Some(if c < 64 { c + 64 } else { c - 64 });
+                                        if expanded.is_none() {
+                                            self.cur_input_mut().loc = newloc;
+                                            expanded =
+                                                Some(if c < 64 { c + 64 } else { c - 64 });
+                                        }
                                     }
                                     if let Some(v) = expanded {
                                         chr = v;
@@ -392,13 +396,14 @@ impl Vm {
     // §356: scan a control sequence.
     fn scan_cs(&mut self) {
         let loc = self.cur_input().loc;
-        let limit = self.cur_input().limit;
-        if loc > limit {
+        let limit0 = self.cur_input().limit;
+        if loc > limit0 {
             self.cur_cs = CsId(NULL_CS as u32);
         } else {
             let loc = loc;
             loop {
-                // start_cs
+                // start_cs; the limit may have shrunk after a reduction.
+                let limit = self.cur_input().limit;
                 let mut k = loc;
                 let cur_chr = self.buffer[k];
                 let cat = self.eqtb.cat_code(cur_chr);
@@ -459,6 +464,9 @@ impl Vm {
             return false;
         }
         let c = self.buffer.get(k + 1).copied().unwrap_or(0);
+        if c >= 128 {
+            return false;
+        }
         let mut d = 2usize;
         let mut newch = if c < 64 { c + 64 } else { c - 64 };
         if is_hex(c) && k + 2 <= limit {

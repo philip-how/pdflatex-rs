@@ -55,11 +55,13 @@ impl Vm {
                 a += 4;
             }
         }
-        let global = a >= 4;
+        let mut global = a >= 4;
         match self.cur_cmd {
             DEF => {
                 if self.cur_chr % 2 == 1 && !global && global_defs >= 0 {
                     a += 4;
+                    // §1211: the definition itself may have made it global.
+                    global = a >= 4;
                 }
                 let expand = self.cur_chr >= 2;
                 self.get_r_token();
@@ -362,6 +364,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("count", REGISTER, RegKind::Int as i32);
     r.primitive("dimen", REGISTER, RegKind::Dimen as i32);
     r.primitive("toks", TOKS_REGISTER, 0);
+    r.primitive("currentgrouplevel", LAST_ITEM, 1);
+    r.primitive("currentgrouptype", LAST_ITEM, 2);
     r.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
     r.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
 

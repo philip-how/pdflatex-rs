@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-saves-value.tex
+(./03-expansion-saves-value.tex (./prelude.tex)
+> 123.
+l.3 \showthe\count0
+                   
+
+> 45.
+l.6 \showthe\count0
+                   
+
+ )
+No pages of output.

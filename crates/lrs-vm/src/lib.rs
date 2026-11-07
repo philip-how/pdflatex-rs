@@ -116,6 +116,7 @@ pub struct State {
     pub cur_val_level: u8,
     pub cur_val_toks: TokenList,
     pub cur_order: u8,
+    pub radix: u8,
     pub align_state: i32,
     pub scanner_status: u8,
     pub warning_index: CsId,
@@ -221,6 +222,7 @@ impl Vm {
             cur_val_level: 0,
             cur_val_toks: TokenList::default(),
             cur_order: 0,
+            radix: 0,
             align_state: 1_000_000,
             scanner_status: NORMAL,
             warning_index: CsId::NONE,
@@ -339,19 +341,12 @@ impl Vm {
             self.begin_diagnostic();
             self.print_char(b'{' as i32);
             self.print_str("entering ");
-            self.print_group(group, old_level.get(), line, true);
+            self.print_group(group, old_level.get(), line, false);
             self.print_char(b'}' as i32);
             self.end_diagnostic(false);
         }
         if !self.eqtb.begin_group(group, line) {
             self.overflow("grouping levels", Level::MAX as i32);
-        }
-    }
-
-    fn save_line(&self, boundary: usize) -> i32 {
-        match self.eqtb.save_stack.get(boundary) {
-            Some(SaveEntry::LevelBoundary { line, .. }) => *line,
-            _ => 0,
         }
     }
 
@@ -488,19 +483,14 @@ impl Vm {
                 SaveEntry::LevelBoundary {
                     group,
                     boundary,
-                    line: _,
+                    line,
                 } => {
                     if self.tracing_groups() > 0 {
                         let level = self.eqtb.cur_level;
                         self.begin_diagnostic();
                         self.print_char(b'{' as i32);
                         self.print_str("leaving ");
-                        self.print_group(
-                            self.eqtb.cur_group,
-                            level.get(),
-                            self.save_line(boundary),
-                            true,
-                        );
+                        self.print_group(self.eqtb.cur_group, level.get(), line, true);
                         self.print_char(b'}' as i32);
                         self.end_diagnostic(false);
                     }

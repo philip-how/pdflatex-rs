@@ -152,6 +152,12 @@ impl Host {
         if lines.is_empty() {
             lines.push(Vec::new());
         }
+        // §31: trailing blanks are not part of an input line.
+        for line in &mut lines {
+            while line.last() == Some(&b' ') {
+                line.pop();
+            }
+        }
         lines
     }
 }

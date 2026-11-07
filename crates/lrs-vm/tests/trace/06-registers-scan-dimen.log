@@ -1,0 +1,65 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-scan-dimen.tex
+(./06-registers-scan-dimen.tex (./prelude.tex)
+> 0.5pt.
+l.2 \dimen0=.5pt \showthe\dimen0
+                                
+
+> -90.3375pt.
+l.3 \dimen0=-1.25in \showthe\dimen0
+                                   
+
+> 3.0pt.
+l.4 \dimen0=+3.pt \showthe\dimen0
+                                 
+
+! Illegal unit of measure (pt inserted).
+<to be read again> 
+                   \showthe 
+l.5 \dimen0=. \showthe
+                      \dimen0
+Dimensions can be in units of em, ex, in, pt, pc,
+cm, mm, dd, cc, nd, nc, bp, or sp; but yours is a new one!
+I'll assume that you meant to say pt, for printer's points.
+To recover gracefully from this error, it's best to
+delete the erroneous units; e.g., type `2' to delete
+two letters. (See Chapter 27 of The TeXbook.)
+
+> 0.0pt.
+l.5 \dimen0=. \showthe\dimen0
+                             
+
+> 2.5pt.
+l.7 \dimen0=\dimen1 \showthe\dimen0
+                                   
+
+> 3.75pt.
+l.8 \dimen0=1.5\dimen1 \showthe\dimen0
+                                      
+
+> 1.00374pt.
+l.9 \dimen0=1truebp \showthe\dimen0
+                                   
+
+> 1.0pt.
+l.10 \dimen0=1  true   pt \showthe\dimen0
+                                         
+
+> 1.5pt.
+l.11 \dimen0=1,5pt \showthe\dimen0
+                                  
+
+! Dimension too large.
+l.12 \dimen0=16384pt 
+                     \showthe\dimen0
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+> 16383.99998pt.
+l.12 \dimen0=16384pt \showthe\dimen0
+                                    
+
+ )
+No pages of output.
