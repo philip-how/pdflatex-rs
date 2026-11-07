@@ -1,0 +1,61 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-scripts.tex
+(./13-math-scripts.tex (./prelude.tex)
+> \box0=
+\hbox(10.07336+4.56624)x33.75471
+.\mathon
+.\teni x
+.\vbox(14.6396+0.0)x5.00002, shifted 4.56624
+..\hbox(6.44444+0.0)x5.00002
+...\tenrm 2
+..\kern1.59991
+..\hbox(6.59525+0.0)x3.44513
+...\teni i
+.\tenrm +
+.\teni y
+.\vbox(14.4888+0.0)x10.35881, shifted 4.41544
+..\hbox(6.44444+0.0)x10.00003, shifted 0.35878
+...\tenrm 3
+...\tenrm 4
+..\kern1.59991
+..\hbox(6.44444+0.0)x10.00003
+...\tenrm 1
+...\tenrm 2
+.\mathoff
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \box0=
+\hbox(10.07336+4.56624)x37.49382
+.\mathon
+.\hbox(0.0+10.00012)x10.55559, shifted -7.50006
+..\tenex P
+.\vbox(12.5007+0.0)x16.22295, shifted 4.55618
+..\hbox(4.30554+0.0)x6.00235
+...\teni n
+..\kern1.59991
+..\hbox(6.59525+0.0)x16.22295
+...\teni i
+...\tenrm =
+...\tenrm 1
+.\glue(\thinmuskip) 0.0
+.\teni x
+.\vbox(14.6396+0.0)x5.00002, shifted 4.56624
+..\hbox(6.44444+0.0)x5.00002
+...\tenrm 2
+..\kern1.59991
+..\hbox(6.59525+0.0)x3.44513
+...\teni i
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

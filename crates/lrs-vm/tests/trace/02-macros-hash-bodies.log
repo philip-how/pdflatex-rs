@@ -1,0 +1,24 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-hash-bodies.tex
+(./02-macros-hash-bodies.tex (./prelude.tex)
+> \made=macro:
+#1->[x:#1].
+l.4 \show\made
+              
+
+[x:y]
+> \literal=macro:
+->##.
+l.7 \show\literal
+                 
+
+##
+> \hash=macro:
+#1->#1##.
+l.10 \show\hash
+               
+
+a## )
+No pages of output.

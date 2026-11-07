@@ -1,0 +1,65 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-vbox-vtop.tex
+(./11-boxes-vbox-vtop.tex (./prelude.tex)
+> 15.27782pt.
+l.5 \showthe\wd0 
+                 \showthe\ht0 \showthe\dp0
+
+> 13.88889pt.
+l.5 \showthe\wd0 \showthe\ht0 
+                              \showthe\dp0
+
+> 0.0pt.
+l.5 \showthe\wd0 \showthe\ht0 \showthe\dp0
+                                          
+
+> \box0=
+\vbox(13.88889+0.0)x15.27782
+.\hbox(6.94444+0.0)x15.27782
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x13.05559
+..\tenrm d
+..\tenrm e
+..\tenrm f
+
+! OK.
+l.6 \showbox0
+             
+
+> 15.27782pt.
+l.8 \showthe\wd0 
+                 \showthe\ht0 \showthe\dp0
+
+> 6.94444pt.
+l.8 \showthe\wd0 \showthe\ht0 
+                              \showthe\dp0
+
+> 6.94444pt.
+l.8 \showthe\wd0 \showthe\ht0 \showthe\dp0
+                                          
+
+> \box0=
+\vbox(6.94444+6.94444)x15.27782
+.\hbox(6.94444+0.0)x15.27782
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x13.05559
+..\tenrm d
+..\tenrm e
+..\tenrm f
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.

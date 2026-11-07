@@ -1,0 +1,35 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**06-registers-em-ex.tex
+(./06-registers-em-ex.tex (./prelude.tex)
+> 10.00002pt.
+l.3 \dimen0=1em \showthe\dimen0
+                               
+
+> 4.30554pt.
+l.4 \dimen0=1ex \showthe\dimen0
+                               
+
+> 20.00003pt.
+l.5 \dimen0=2em \showthe\dimen0
+                               
+
+> 8.61108pt.
+l.6 \dimen0=2ex \showthe\dimen0
+                               
+
+> 20.00005pt.
+l.9 \dimen0=1em \showthe\dimen0
+                               
+
+> 8.6111pt.
+l.10 \dimen0=1ex \showthe\dimen0
+                                
+
+> 10.00002pt.
+l.12 \dimen0=1em \showthe\dimen0
+                                
+
+ )
+No pages of output.

@@ -1,0 +1,61 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-fontdimen.tex
+(./10-fonts-fontdimen.tex (./prelude.tex)
+> 0.0pt.
+<recently read> \tenrm 
+                       
+l.3 \showthe\fontdimen1\tenrm
+                             
+
+> 3.33333pt.
+<recently read> \tenrm 
+                       
+l.4 \showthe\fontdimen2\tenrm
+                             
+
+> 1.66666pt.
+<recently read> \tenrm 
+                       
+l.5 \showthe\fontdimen3\tenrm
+                             
+
+> 1.11111pt.
+<recently read> \tenrm 
+                       
+l.6 \showthe\fontdimen4\tenrm
+                             
+
+> 4.30554pt.
+<recently read> \tenrm 
+                       
+l.7 \showthe\fontdimen5\tenrm
+                             
+
+> 10.00002pt.
+<recently read> \tenrm 
+                       
+l.8 \showthe\fontdimen6\tenrm
+                             
+
+> 1.11111pt.
+<recently read> \tenrm 
+                       
+l.9 \showthe\fontdimen7\tenrm
+                             
+
+> 3.0pt.
+<recently read> \tenrm 
+                       
+l.11 \showthe\fontdimen2\tenrm
+                              
+
+> 20.0pt.
+<recently read> \tenrm 
+                       
+l.13 \showthe\fontdimen6\tenrm
+                              
+
+ )
+No pages of output.

@@ -1,0 +1,21 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-everyeof.tex
+(./08-etex-everyeof.tex (./prelude.tex)
+> \noexpand .
+l.3 \showthe\everyeof
+                     
+
+> \a=macro:
+->A.
+l.5 \show\a
+           
+
+> \b=macro:
+->B.
+l.8 \show\b
+           
+
+ )
+No pages of output.

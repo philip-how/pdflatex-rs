@@ -19,8 +19,8 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   `pdftex.map`.  We behave as that exact pdfTeX would.
 - "Same PDF" means, in order of strictness:
   1. **Gate:** same page count and media boxes; the same glyphs from the
-     same fonts at the same positions (compared in scaled points after
-     undoing pdfTeX's decimal rounding), same rules/paths, images, links,
+     same fonts at the same positions (to pdfTeX's output precision,
+     0.001 bp at `\pdfdecimaldigits=3`), same rules/paths, images, links,
      annotations, outlines and document info except Producer/Creator/IDs;
      rasters identical at 144 dpi.
   2. **Target:** page content streams identical after decompression and
@@ -71,16 +71,20 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
 
 `scripts/fetch-spec.sh` downloads into `.spec/` (gitignored).
 
-- `tex.web` and `etex.ch`: port their semantics, citing section numbers
-  (`// §366`) on ported routines.  Keep Knuth's naming condition: we never
-  call our program TeX.
-- `pdftex.web` is **GPL**.  Do not translate it into Rust.  pdfTeX-specific
-  behaviour is implemented from the pdfTeX manual and black-box experiments
-  with the real `pdftex`; when the source must be read to understand a
-  behaviour, write the finding up as a prose behaviour note in
-  `docs/trial/notes/` first, then implement from the note.
-- Data structures are idiomatic Rust (no global `mem` array), but control
-  flow and arithmetic follow the spec routine by routine.  Arithmetic:
+- `lrs-vm` is licensed **GPL-2.0-or-later** (other crates keep
+  MIT/Apache).  This lets us port from `pdftex.web` and pdfTeX's C sources
+  (`texk/web2c/pdftexdir/*.c`, e.g. `writet1.c`, `writefont.c`,
+  `writeenc.c`, `tounicode.c`) as well as `tex.web` and `etex.ch`.
+- Cite the source on ported routines (`// tex §366`, `// pdftex §1502`,
+  `// writet1.c: t1_subset`) so the code can be checked against it.  Keep
+  Knuth's naming condition: we never call our program TeX.
+- Port algorithms, not architecture.  Never copy the Pascal/C memory model:
+  no global `mem` array of words, no packed-field encodings, no global
+  mutable state, no goto-shaped control flow.  Data structures are
+  idiomatic Rust; control flow and arithmetic follow the source routine by
+  routine.  Compact encodings are welcome for speed (e.g. a `u32` token)
+  but only behind a typed newtype API; no code outside that type's module
+  does arithmetic on the raw bits.  Arithmetic:
   `scaled` is i32 sp with TeX's `xn_over_d`, `x_over_n`, `nx_plus_y`,
   `badness`, `round_decimals`, `print_scaled` and TFM fix_word scaling
   (§571-575).  `glue_ratio` is `f64`, as in web2c, and is used exactly
@@ -105,7 +109,10 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   mode differences.  Not a pass-rate.
 - `bench/texbench/`: the full-document harness (moved from `/tmp`),
   comparing **unmodified** sources by default.  Prepared variants (e.g.
-  `lmodern` injection) are kept only as labelled extra cases.
+  `lmodern` injection) are kept only as labelled extra cases.  A corpus
+  document that does not compile under the pinned pdfLaTeX gets the
+  smallest source fix that makes it compile there, recorded in the case
+  and applied identically to both engines.
 - From the first shipped page on, every milestone is also gated by PDF and
   auxiliary-file comparison, not only traces.
 - Speed tracking from milestone 1: time to process `latex.ltx` (which

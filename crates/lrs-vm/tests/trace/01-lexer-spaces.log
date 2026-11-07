@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-spaces.tex
+(./01-lexer-spaces.tex (./prelude.tex) [A B] [1B] [1\ B] [ C ] A B [leading spaces ignored]
+> \sp=macro:
+->a b.
+l.11 \show\sp
+             
+
+> \spb=macro:
+->a\ b.
+l.13 \show\spb
+              
+
+ )
+No pages of output.

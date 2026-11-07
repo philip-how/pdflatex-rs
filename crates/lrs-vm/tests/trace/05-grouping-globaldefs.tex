@@ -1,0 +1,11 @@
+\input prelude
+\count0=0 \def\a{outer}
+\globaldefs=1
+\begingroup \count0=5 \def\a{inside} \endgroup
+\showthe\count0
+\show\a
+\globaldefs=0
+\begingroup \count0=6 \def\a{local} \endgroup
+\showthe\count0
+\show\a
+\end

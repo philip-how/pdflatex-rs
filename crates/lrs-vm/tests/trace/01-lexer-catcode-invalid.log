@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-catcode-invalid.tex
+(./01-lexer-catcode-invalid.tex (./prelude.tex)
+> 15.
+l.4 \showthe\catcode`\?
+                       
+
+BEFORE
+! Text line contains an invalid character.
+l.6 \message{A?
+               B}
+A funny symbol that I can't read has just been input.
+Continue, and I'll forget that it ever happened.
+
+AB AFTER )
+No pages of output.

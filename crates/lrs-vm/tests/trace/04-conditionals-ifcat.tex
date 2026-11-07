@@ -1,0 +1,10 @@
+\input prelude
+\def\a{A}
+\def\b{B}
+\ifcat ab \message{letters}\else\message{notletters}\fi
+\ifcat a1 \message{same}\else\message{diff}\fi
+\ifcat\a\b \message{cs}\else\message{notcs}\fi
+\ifcat{} \message{braces}\else\message{notbraces}\fi
+\ifcat$& \message{match}\else\message{nomatch}\fi
+\ifcat\noexpand~\noexpand~ \message{active}\else\message{notactive}\fi
+\end

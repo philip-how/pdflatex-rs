@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-noexpand.tex
+(./03-expansion-noexpand.tex (./prelude.tex)
+> \B=macro:
+->\A A.
+l.4 \show\B
+           
+
+> \C=macro:
+->\A .
+l.6 \show\C
+           
+
+> \D=macro:
+->\noexpand \A .
+l.8 \show\D
+           
+
+\A  )
+No pages of output.

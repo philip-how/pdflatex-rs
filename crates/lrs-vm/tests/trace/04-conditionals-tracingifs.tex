@@ -1,0 +1,14 @@
+\input prelude
+\tracingifs=1
+\ifnum1<2
+  \ifdim1pt<2pt
+    \message{BOTH}
+  \else
+    \message{OUTER}
+  \fi
+\else
+  \message{NEITHER}
+\fi
+\tracingifs=0
+\message{DONE}
+\end

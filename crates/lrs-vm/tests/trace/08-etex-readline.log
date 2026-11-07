@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-etex-readline.tex
+(./08-etex-readline.tex (./prelude.tex)
+> \line=macro:
+->first line^^M.
+l.4 \show\line
+              
+
+> \lineb=macro:
+->second line .
+l.6 \show\lineb
+               
+
+> \linec=macro:
+->% comment line^^M.
+l.8 \show\linec
+               
+
+ )
+No pages of output.

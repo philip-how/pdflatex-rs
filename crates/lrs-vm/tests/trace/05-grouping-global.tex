@@ -1,0 +1,12 @@
+\input prelude
+\count0=0 \def\a{outer}
+\begingroup
+\count0=1
+\global\count1=11
+\global\def\a{global}
+\show\a
+\endgroup
+\showthe\count0 \showthe\count1
+\show\a
+\message{\a}
+\end

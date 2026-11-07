@@ -1,0 +1,29 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-let-vs-def.tex
+(./02-macros-let-vs-def.tex (./prelude.tex) BA
+> \a=macro:
+->B.
+l.6 \show\a
+           
+
+> \b=macro:
+->A.
+l.7 \show\b
+           
+
+> \c=undefined.
+l.9 \show\c
+           
+
+> \d=\count.
+l.11 \show\d
+            
+
+> 3.
+l.13 \showthe\count0
+                    
+
+ )
+No pages of output.

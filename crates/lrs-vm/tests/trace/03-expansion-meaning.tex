@@ -1,0 +1,15 @@
+\input prelude
+\def\a#1{A#1}
+\chardef\c=65
+\countdef\mycount=0
+\let\relaxcopy=\relax
+\font\tenrm=cmr10
+\message{[\meaning\a]}
+\message{[\meaning\c]}
+\message{[\meaning\mycount]}
+\message{[\meaning\relaxcopy]}
+\message{[\meaning\tenrm]}
+\message{[\meaning\undefined]}
+\message{[\meaning\count]}
+\show\a
+\end

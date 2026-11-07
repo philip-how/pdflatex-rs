@@ -1,0 +1,61 @@
+{
+  "papers": {
+    "adam": {
+      "arxiv": "1412.6980v9",
+      "main": "arxiv.tex",
+      "sha256": "7d2362abfa27d56fd59b70d30b6d721311f78281009448318cb5147bf1cf7e0e",
+      "tree_sha256": "26dd6faf5d8ee1b39d0d313ce6605d5da53d0765fe10947d00ba70af2774dac5",
+      "url": "https://arxiv.org/src/1412.6980v9"
+    },
+    "attention": {
+      "arxiv": "1706.03762v7",
+      "main": "ms.tex",
+      "sha256": "2e7a7d9ee2520d22eb23dae0cb148e167be02a30d6cb3f11b1c67723194339c6",
+      "tree_sha256": "9a62777186a9e618d6062e8f9c87db5830923a3e180b0b648384094a8e5ed77b",
+      "url": "https://arxiv.org/src/1706.03762v7"
+    },
+    "bert": {
+      "arxiv": "1810.04805v2",
+      "main": "main.tex",
+      "sha256": "3b272da93640a021bf6f207a731e67ebe38c5963c691534311a5d6a2f2847158",
+      "tree_sha256": "da0df8f29d9f1487d870e5f4bbe9858c04a5c9cfb35f7a1467c0b9e775c615aa",
+      "url": "https://arxiv.org/src/1810.04805v2"
+    },
+    "gan": {
+      "arxiv": "1406.2661v1",
+      "main": "adversarial.tex",
+      "sha256": "5d12d1706715b53e70d624b2cad8628ec7b34db90344ec09c737ad36e3825d31",
+      "tree_sha256": "75a81ab9c219a42270d298f7c4164a26f1e05e46038e125ff727a6779cf5ef08",
+      "url": "https://arxiv.org/src/1406.2661v1"
+    },
+    "higgs": {
+      "arxiv": "1207.7214v2",
+      "main": "TheATLASJulyPaper.tex",
+      "sha256": "1aa366b1df2f8659d5b53b01acf72b973411d5b475af45871667291aced51366",
+      "tree_sha256": "a2e53051519163e3fbb31ac7417654525f7822e3352f5f969f7cef24d6a15b99",
+      "url": "https://arxiv.org/src/1207.7214v2"
+    },
+    "resnet": {
+      "arxiv": "1512.03385v1",
+      "main": "residual_v1_arxiv_release.tex",
+      "sha256": "a975e8b798fb4c447551bffd4e74a3abf169b151e4435390ab6d16bf88cef880",
+      "tree_sha256": "3d64278cc81f0eb403fd42e4f55fecf2764184cd2ec022e298f13dc7f77d02c9",
+      "url": "https://arxiv.org/src/1512.03385v1"
+    },
+    "ricci": {
+      "arxiv": "math/0211159v1",
+      "main": "main.tex",
+      "sha256": "ac542c14d04705902ad94a725da4ae6033d944b68b08872476e19e6d75baf519",
+      "tree_sha256": "81399ddf3a13dad1fbaecb0b62ef799460da649b0aa1d8263384f8e55ee12246",
+      "url": "https://arxiv.org/src/math/0211159v1"
+    },
+    "shor": {
+      "arxiv": "quant-ph/9508027v2",
+      "main": "main.tex",
+      "sha256": "9436b279050020b3a89ae71392771b22367030de4cc4ae265132a35843c0f0e5",
+      "tree_sha256": "9db3a95ff71fda579fb58d2dcda97e777b5286efdc060f57c8e5124247a8fbc1",
+      "url": "https://arxiv.org/src/quant-ph/9508027v2"
+    }
+  },
+  "schema_version": 1
+}

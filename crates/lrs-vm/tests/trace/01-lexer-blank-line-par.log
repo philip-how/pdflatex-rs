@@ -1,0 +1,33 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-blank-line-par.tex
+(./01-lexer-blank-line-par.tex (./prelude.tex)
+{vertical mode: \def}
+{blank space  }
+{\par}
+{\def}
+{blank space  }
+{\par}
+{\par}
+{\def}
+{blank space  }
+{\tracingcommands}
+
+> \a=macro:
+->A.
+l.10 \show\a
+             \show\b \show\c
+
+> \b=macro:
+->B.
+l.10 \show\a \show\b
+                     \show\c
+
+> \c=macro:
+->C.
+l.10 \show\a \show\b \show\c
+                            
+
+ )
+No pages of output.

@@ -1,0 +1,18 @@
+\input prelude
+\def\A{A}
+\def\B{B}
+\expandafter\def\expandafter\C\expandafter{\A\B}
+\show\C
+\def\first#1#2{[#1/#2]}
+\edef\F{\expandafter\first\expandafter{\A}{\B}}
+\show\F
+\edef\G{\expandafter\first\A\B}
+\show\G
+\def\a{\b}
+\def\b{\c}
+\def\c{C}
+\expandafter\def\expandafter\D\expandafter{\a}
+\show\D
+\expandafter\expandafter\expandafter\def\expandafter\expandafter\expandafter\E\expandafter\expandafter\expandafter{\a}
+\show\E
+\end

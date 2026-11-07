@@ -1,0 +1,12 @@
+\input prelude
+% intentional errors: multiplication overflow and division by zero
+\count0=1073741824
+\multiply\count0 by 4
+\showthe\count0
+\count0=1
+\divide\count0 by 0
+\showthe\count0
+\count0=2147483647
+\advance\count0 by 1
+\showthe\count0
+\end

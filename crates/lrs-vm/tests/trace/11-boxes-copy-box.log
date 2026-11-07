@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-copy-box.tex
+(./11-boxes-copy-box.tex (./prelude.tex) V0 NV1
+> \box1=
+\hbox(6.94444+0.0)x15.27782
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+
+
+! OK.
+l.9 \showbox1
+             
+
+> 15.27782pt.
+l.10 \showthe\wd2
+                 
+
+ )
+No pages of output.

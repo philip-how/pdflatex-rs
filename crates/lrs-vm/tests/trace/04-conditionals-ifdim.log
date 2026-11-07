@@ -1,0 +1,11 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**04-conditionals-ifdim.tex
+(./04-conditionals-ifdim.tex (./prelude.tex) 1pt<2pt not2pt<1pt equal neg inch zero
+> 1.5pt.
+l.9 \showthe\dimen0
+                   
+
+ )
+No pages of output.

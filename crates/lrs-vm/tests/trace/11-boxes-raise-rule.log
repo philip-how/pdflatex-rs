@@ -1,0 +1,30 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-raise-rule.tex
+(./11-boxes-raise-rule.tex (./prelude.tex)
+> \box0=
+\hbox(9.94444+2.0)x10.00002
+.\hbox(6.94444+0.0)x5.55557, shifted -3.0
+..\tenrm b
+.\hbox(4.30554+0.0)x4.44444, shifted 2.0
+..\tenrm c
+
+
+! OK.
+l.5 \showbox0
+             
+
+> \box0=
+\vbox(10.30554+0.0)x20.0
+.\rule(1.0+2.0)x20.0
+.\glue 3.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+
+! OK.
+l.7 \showbox0
+             
+
+ )
+No pages of output.

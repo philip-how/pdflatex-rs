@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**10-fonts-at-scaled.tex
+(./10-fonts-at-scaled.tex (./prelude.tex) [cmr10][cmr10 at 12.0pt][cmr10 at 15.0pt][cmr10 at 7.5pt]
+> 10.00002pt.
+<recently read> \tenrm 
+                       
+l.7 \showthe\fontdimen6\tenrm
+                             
+
+> 12.00003pt.
+<recently read> \b 
+                   
+l.8 \showthe\fontdimen6\b
+                         
+
+> 15.00003pt.
+<recently read> \c 
+                   
+l.9 \showthe\fontdimen6\c
+                         
+
+> 7.50002pt.
+<recently read> \d 
+                   
+l.10 \showthe\fontdimen6\d
+                          
+
+ )
+No pages of output.

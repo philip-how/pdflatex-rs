@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**07-edef-basic.tex
+(./07-edef-basic.tex (./prelude.tex)
+> \x=macro:
+->AB.
+l.5 \show\x
+           
+
+> \y=macro:
+->\a \b .
+l.7 \show\y
+           
+
+> \z=macro:
+->ABAB.
+l.9 \show\z
+           
+
+ )
+No pages of output.

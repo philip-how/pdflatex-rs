@@ -1,0 +1,14 @@
+\input prelude
+\def\a{A}
+\let\b=\a
+\def\a{B}
+\message{\a\b}
+\show\a
+\show\b
+\let\c=\undefinedcs
+\show\c
+\let\d=\count
+\show\d
+\d0=3
+\showthe\count0
+\end

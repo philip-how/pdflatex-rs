@@ -1,0 +1,12 @@
+\input prelude
+\toks0={abc}
+\toks1={\a\b}
+\showthe\toks0
+\showthe\toks1
+\edef\x{\the\toks0}
+\show\x
+\toks0={def}
+\message{\the\toks0}
+\toks2=\toks0
+\showthe\toks2
+\end

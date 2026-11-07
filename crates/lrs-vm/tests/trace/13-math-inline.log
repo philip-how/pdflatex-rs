@@ -1,0 +1,30 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-inline.tex
+(./13-math-inline.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.83333)x29.46071
+.\mathon
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+.\mathoff
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \tenrm .
+l.10 \showthe\textfont0
+                       
+
+> 43.
+l.11 \showthe\mathcode`\+
+                         
+
+ )
+No pages of output.

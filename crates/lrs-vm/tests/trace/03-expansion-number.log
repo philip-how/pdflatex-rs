@@ -1,0 +1,6 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-number.tex
+(./03-expansion-number.tex (./prelude.tex) 123 -45 7 255 511 65 2147483647 )
+No pages of output.

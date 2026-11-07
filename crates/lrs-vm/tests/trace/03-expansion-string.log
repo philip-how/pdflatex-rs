@@ -1,0 +1,6 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-string.tex
+(./03-expansion-string.tex (./prelude.tex) [\foo] [\ ] [A] [~] [foo] [@foo] [\foo] [\%] )
+No pages of output.
