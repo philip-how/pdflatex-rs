@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
-use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
 use lrs_vm::Vm;
+use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
 
 fn main() -> ExitCode {
     let mut interaction = ERROR_STOP_MODE;

@@ -5,7 +5,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{Vm, TERM_ONLY};
+use crate::{TERM_ONLY, Vm};
 
 impl Vm {
     // §1208: prefixed_command.
@@ -197,9 +197,7 @@ impl Vm {
                 let v = self.cur_val;
                 match payload {
                     Payload::DimenReg(index) => self.assign_dimen_reg(index, v, global),
-                    Payload::DimenParam(code) => {
-                        self.assign_dimen_par(code as usize, v, global)
-                    }
+                    Payload::DimenParam(code) => self.assign_dimen_par(code as usize, v, global),
                     _ => self.unimplemented("dimension assignment"),
                 }
             }
@@ -303,8 +301,8 @@ impl Vm {
                     self.unimplemented("font selection");
                 }
             }
-            READ_TO_CS | SET_BOX | HYPH_DATA | DEF_FAMILY | DEF_FONT | SET_AUX
-            | SET_PREV_GRAF | SET_PAGE_DIMEN | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
+            READ_TO_CS | SET_BOX | HYPH_DATA | DEF_FAMILY | DEF_FONT | SET_AUX | SET_PREV_GRAF
+            | SET_PAGE_DIMEN | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
                 self.unimplemented("this assignment");
             }
             _ => {
@@ -335,7 +333,6 @@ impl Vm {
         }
         self.back_list(out);
     }
-
 }
 
 /// Register the assignment primitives this module implements (§1208-1280).
@@ -378,31 +375,91 @@ pub fn register(r: &mut Registry) {
     r.primitive("uppercase", CASE_SHIFT, CodeKind::Uc.base());
 
     let int_names = [
-        "pretolerance", "tolerance", "linepenalty", "hyphenpenalty",
-        "exhyphenpenalty", "clubpenalty", "widowpenalty", "displaywidowpenalty",
-        "brokenpenalty", "binoppenalty", "relpenalty", "predisplaypenalty",
-        "postdisplaypenalty", "interlinepenalty", "doublehyphendemerits",
-        "finalhyphendemerits", "adjdemerits", "mag", "delimiterfactor",
-        "looseness", "time", "day", "month", "year", "showboxbreadth",
-        "showboxdepth", "hbadness", "vbadness", "pausing", "tracingonline",
-        "tracingmacros", "tracingstats", "tracingparagraphs", "tracingpages",
-        "tracingoutput", "tracinglostchars", "tracingcommands",
-        "tracingrestores", "uchyph", "outputpenalty", "maxdeadcycles",
-        "hangafter", "floatingpenalty", "globaldefs", "fam", "escapechar",
-        "defaulthyphenchar", "defaultskewchar", "endlinechar", "newlinechar",
-        "language", "lefthyphenmin", "righthyphenmin", "holdinginserts",
-        "errorcontextlines", "tracinggroups", "tracingifs", "tracingnesting",
+        "pretolerance",
+        "tolerance",
+        "linepenalty",
+        "hyphenpenalty",
+        "exhyphenpenalty",
+        "clubpenalty",
+        "widowpenalty",
+        "displaywidowpenalty",
+        "brokenpenalty",
+        "binoppenalty",
+        "relpenalty",
+        "predisplaypenalty",
+        "postdisplaypenalty",
+        "interlinepenalty",
+        "doublehyphendemerits",
+        "finalhyphendemerits",
+        "adjdemerits",
+        "mag",
+        "delimiterfactor",
+        "looseness",
+        "time",
+        "day",
+        "month",
+        "year",
+        "showboxbreadth",
+        "showboxdepth",
+        "hbadness",
+        "vbadness",
+        "pausing",
+        "tracingonline",
+        "tracingmacros",
+        "tracingstats",
+        "tracingparagraphs",
+        "tracingpages",
+        "tracingoutput",
+        "tracinglostchars",
+        "tracingcommands",
+        "tracingrestores",
+        "uchyph",
+        "outputpenalty",
+        "maxdeadcycles",
+        "hangafter",
+        "floatingpenalty",
+        "globaldefs",
+        "fam",
+        "escapechar",
+        "defaulthyphenchar",
+        "defaultskewchar",
+        "endlinechar",
+        "newlinechar",
+        "language",
+        "lefthyphenmin",
+        "righthyphenmin",
+        "holdinginserts",
+        "errorcontextlines",
+        "tracinggroups",
+        "tracingifs",
+        "tracingnesting",
         "tracingassigns",
     ];
     for (i, name) in int_names.iter().enumerate() {
         r.primitive(name, ASSIGN_INT, i as i32);
     }
     let dimen_names = [
-        "parindent", "mathsurround", "lineskiplimit", "hsize", "vsize",
-        "maxdepth", "splitmaxdepth", "boxmaxdepth", "hfuzz", "vfuzz",
-        "delimitershortfall", "nulldelimiterspace", "scriptspace",
-        "predisplaysize", "displaywidth", "displayindent", "overfullrule",
-        "hangindent", "hoffset", "voffset", "emergencystretch",
+        "parindent",
+        "mathsurround",
+        "lineskiplimit",
+        "hsize",
+        "vsize",
+        "maxdepth",
+        "splitmaxdepth",
+        "boxmaxdepth",
+        "hfuzz",
+        "vfuzz",
+        "delimitershortfall",
+        "nulldelimiterspace",
+        "scriptspace",
+        "predisplaysize",
+        "displaywidth",
+        "displayindent",
+        "overfullrule",
+        "hangindent",
+        "hoffset",
+        "voffset",
+        "emergencystretch",
     ];
     for (i, name) in dimen_names.iter().enumerate() {
         r.primitive(name, ASSIGN_DIMEN, i as i32);

@@ -5,7 +5,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{InputName, LexState, Vm, INSERTED, MACRO, MATCHING, NORMAL, V_TEMPLATE};
+use crate::{INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm};
 
 impl Vm {
     // §366: expand.  Save the quantities the basic scanners communicate
@@ -205,12 +205,7 @@ impl Vm {
                             // found
                             if s.is_some() {
                                 let mut param = self.temp_head.clone();
-                                if m == 1
-                                    && param
-                                        .last()
-                                        .map(|t| t.is_brace())
-                                        .unwrap_or(false)
-                                {
+                                if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
                                     if param.len() >= 2 {
                                         param = param[1..param.len() - 1].to_vec();
                                     } else {
@@ -291,9 +286,7 @@ impl Vm {
                         self.warning_index = save_warning;
                         return;
                     }
-                    if self.cur_tok == Token::cs(self.par_loc)
-                        && self.long_state != LONG_CALL
-                    {
+                    if self.cur_tok == Token::cs(self.par_loc) && self.long_state != LONG_CALL {
                         if self.long_state == CALL {
                             self.runaway();
                             self.print_err("Paragraph ended before ");
@@ -354,7 +347,7 @@ impl Vm {
                                 }
                             }
                             let tok = self.cur_tok;
-                                self.temp_head.push(tok);
+                            self.temp_head.push(tok);
                         } else {
                             // §393: report an extra right brace.
                             self.back_input();
@@ -381,7 +374,7 @@ impl Vm {
                         continue 'param;
                     } else {
                         let tok = self.cur_tok;
-                                self.temp_head.push(tok);
+                        self.temp_head.push(tok);
                     }
                     m += 1;
                     let t = at(r);
@@ -391,12 +384,7 @@ impl Vm {
                     // `found` reached with a delimiter for a non-empty `s`.
                     if s.is_some() {
                         let mut param = self.temp_head.clone();
-                        if m == 1
-                            && param
-                                .last()
-                                .map(|t| t.is_brace())
-                                .unwrap_or(false)
-                        {
+                        if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
                             if param.len() >= 2 {
                                 param = param[1..param.len() - 1].to_vec();
                             } else {
@@ -444,7 +432,6 @@ impl Vm {
         self.scanner_status = save_status;
         self.warning_index = save_warning;
     }
-
 }
 
 /// Register the expansion primitives this module implements.

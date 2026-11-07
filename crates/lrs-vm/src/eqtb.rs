@@ -519,7 +519,10 @@ impl<T: Clone> RegFile<T> {
         if index < 256 {
             self.dense_levels[index as usize]
         } else {
-            self.sparse.get(&index).map(|(_, l)| *l).unwrap_or(Level::ONE)
+            self.sparse
+                .get(&index)
+                .map(|(_, l)| *l)
+                .unwrap_or(Level::ONE)
         }
     }
 
@@ -945,13 +948,7 @@ impl Eqtb {
         }
     }
 
-    pub fn assign_math_font(
-        &mut self,
-        sub: FontSub,
-        family: u16,
-        font: FontId,
-        global: bool,
-    ) {
+    pub fn assign_math_font(&mut self, sub: FontSub, family: u16, font: FontId, global: bool) {
         let i = sub as usize;
         let f = family as usize;
         if global {

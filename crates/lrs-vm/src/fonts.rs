@@ -7,5 +7,10 @@ use crate::ids::FontId;
 use crate::registry::Registry;
 
 pub fn register(r: &mut Registry) {
-    r.frozen(FROZEN_NULL_FONT, "nullfont", SET_FONT, FontId::NULL.0 as i32);
+    r.frozen(
+        FROZEN_NULL_FONT,
+        "nullfont",
+        SET_FONT,
+        FontId::NULL.0 as i32,
+    );
 }

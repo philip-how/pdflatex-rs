@@ -3,9 +3,9 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
-use crate::token::*;
 use crate::token::BACKED_UP;
-use crate::{Vm, ABSORBING, DEFINING};
+use crate::token::*;
+use crate::{ABSORBING, DEFINING, Vm};
 
 pub const INT_VAL: u8 = 0;
 pub const DIMEN_VAL: u8 = 1;
@@ -84,8 +84,7 @@ impl Vm {
             self.get_x_token();
             let b = bytes[k];
             if self.cur_cs == CsId::NONE
-                && (self.cur_chr == b as i32
-                    || self.cur_chr == b.to_ascii_uppercase() as i32)
+                && (self.cur_chr == b as i32 || self.cur_chr == b.to_ascii_uppercase() as i32)
             {
                 p.push(self.cur_tok);
                 k += 1;
@@ -1001,7 +1000,6 @@ impl Vm {
         }
         (a + 1) / 2
     }
-
 }
 
 fn xn_over_d(x: i64, y: i64, z: i64) -> i64 {

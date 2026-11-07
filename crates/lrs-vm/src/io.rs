@@ -2,7 +2,7 @@
 
 use crate::cmd::*;
 use crate::registry::Registry;
-use crate::{Vm, NEW_STRING};
+use crate::{NEW_STRING, Vm};
 
 impl Vm {
     // §1296: \message and \errmessage.
@@ -35,7 +35,6 @@ impl Vm {
             self.error();
         }
     }
-
 }
 
 /// Register implemented I/O primitives.  `\write`/`\openout` stay

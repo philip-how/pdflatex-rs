@@ -8,7 +8,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{Vm, INSERTED, TERM_AND_LOG, TERM_ONLY};
+use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
 
 impl Vm {
     // §1029: main_control.
@@ -87,10 +87,10 @@ impl Vm {
             // Typesetting and other later-milestone areas.
             CHAR_NUM | MATH_CHAR_NUM | MARK | MAKE_BOX | HMOVE | VMOVE | UN_HBOX | UN_VBOX
             | REMOVE_ITEM | HSKIP | VSKIP | MSKIP | KERN | MKERN | LEADER_SHIP | HALIGN
-            | VALIGN | NO_ALIGN | VRULE | HRULE | INSERT | VADJUST | BREAK_PENALTY
-            | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO
-            | LEFT_RIGHT | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE
-            | NON_SCRIPT | VCENTER | IN_STREAM => {
+            | VALIGN | NO_ALIGN | VRULE | HRULE | INSERT | VADJUST | BREAK_PENALTY | START_PAR
+            | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT | MATH_COMP
+            | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER
+            | IN_STREAM => {
                 let mut s = String::new();
                 self.print_cmd_chr(self.cur_cmd, self.cur_chr);
                 s.clear();
@@ -232,7 +232,6 @@ impl Vm {
         }
         self.help_ptr = 0;
     }
-
 
     // §1280: initialize all primitives.  Each owner module registers what it
     // implements; nothing here is a stub.

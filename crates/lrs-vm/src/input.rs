@@ -1,14 +1,14 @@
 //! The input stacks and `get_next` (`tex.web` §300-399).
 
 use crate::cmd::*;
-use crate::host::Host;
 use crate::eqtb::*;
+use crate::host::Host;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{
-    FileData, FileName, InputName, LexState, Vm, ABSORBING, ALIGNING, BACKED_UP, DEFINING,
-    INSERTED, MACRO, MATCHING, NORMAL, PARAMETER, V_TEMPLATE,
+    ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, LexState,
+    MACRO, MATCHING, NORMAL, PARAMETER, V_TEMPLATE, Vm,
 };
 
 impl Vm {
@@ -205,8 +205,7 @@ impl Vm {
                                     let mut expanded = None;
                                     if c < 128 {
                                         if is_hex(c) && newloc <= limit2 {
-                                            let cc =
-                                                self.buffer.get(newloc).copied().unwrap_or(0);
+                                            let cc = self.buffer.get(newloc).copied().unwrap_or(0);
                                             if is_hex(cc) {
                                                 self.cur_input_mut().loc = newloc + 1;
                                                 expanded = Some(hex_value(c, cc));
@@ -214,8 +213,7 @@ impl Vm {
                                         }
                                         if expanded.is_none() {
                                             self.cur_input_mut().loc = newloc;
-                                            expanded =
-                                                Some(if c < 64 { c + 64 } else { c - 64 });
+                                            expanded = Some(if c < 64 { c + 64 } else { c - 64 });
                                         }
                                     }
                                     if let Some(v) = expanded {

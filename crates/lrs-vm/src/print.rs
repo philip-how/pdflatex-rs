@@ -1,13 +1,10 @@
 //! Printing, diagnostics and log output (`tex.web` §54-71, §262-266, §292-299).
 
-
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
-use crate::{
-    Vm, LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY,
-};
+use crate::{LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY, Vm};
 
 impl Vm {
     // §59: print_ln.
@@ -121,8 +118,16 @@ impl Vm {
             } else {
                 let hi = c >> 4;
                 let lo = c & 15;
-                self.print_char(if hi < 10 { b'0' as i32 + hi as i32 } else { b'a' as i32 + hi as i32 - 10 });
-                self.print_char(if lo < 10 { b'0' as i32 + lo as i32 } else { b'a' as i32 + lo as i32 - 10 });
+                self.print_char(if hi < 10 {
+                    b'0' as i32 + hi as i32
+                } else {
+                    b'a' as i32 + hi as i32 - 10
+                });
+                self.print_char(if lo < 10 {
+                    b'0' as i32 + lo as i32
+                } else {
+                    b'a' as i32 + lo as i32 - 10
+                });
             }
         }
         self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, nl);
@@ -743,7 +748,11 @@ impl Vm {
                 7 => "hbox",
                 _ => "box",
             }),
-            HMOVE => self.print_esc(if chr_code == 1 { "moveleft" } else { "moveright" }),
+            HMOVE => self.print_esc(if chr_code == 1 {
+                "moveleft"
+            } else {
+                "moveright"
+            }),
             VMOVE => self.print_esc(if chr_code == 1 { "raise" } else { "lower" }),
             UN_HBOX => self.print_esc(if chr_code == 0 { "unhbox" } else { "unhcopy" }),
             UN_VBOX => self.print_esc(if chr_code == 0 { "unvbox" } else { "unvcopy" }),
@@ -830,7 +839,11 @@ impl Vm {
             } else {
                 "uppercase"
             }),
-            MESSAGE => self.print_esc(if chr_code == 0 { "message" } else { "errmessage" }),
+            MESSAGE => self.print_esc(if chr_code == 0 {
+                "message"
+            } else {
+                "errmessage"
+            }),
             EXTENSION => self.print_esc(match chr_code {
                 0 => "openout",
                 1 => "write",
@@ -903,8 +916,16 @@ impl Vm {
                 }
             }
             ASSIGN_FONT_DIMEN => self.print_esc("fontdimen"),
-            ASSIGN_FONT_INT => self.print_esc(if chr_code == 0 { "hyphenchar" } else { "skewchar" }),
-            SET_AUX => self.print_esc(if chr_code == 0 { "spacefactor" } else { "prevdepth" }),
+            ASSIGN_FONT_INT => self.print_esc(if chr_code == 0 {
+                "hyphenchar"
+            } else {
+                "skewchar"
+            }),
+            SET_AUX => self.print_esc(if chr_code == 0 {
+                "spacefactor"
+            } else {
+                "prevdepth"
+            }),
             SET_PREV_GRAF => self.print_esc("prevgraf"),
             SET_PAGE_DIMEN => self.print_esc(match chr_code {
                 0 => "pagegoal",
@@ -978,7 +999,11 @@ impl Vm {
                 _ => "def",
             }),
             SET_BOX => self.print_esc("setbox"),
-            HYPH_DATA => self.print_esc(if chr_code == 0 { "hyphenation" } else { "patterns" }),
+            HYPH_DATA => self.print_esc(if chr_code == 0 {
+                "hyphenation"
+            } else {
+                "patterns"
+            }),
             SET_INTERACTION => self.print_esc(match chr_code {
                 0 => "batchmode",
                 1 => "nonstopmode",

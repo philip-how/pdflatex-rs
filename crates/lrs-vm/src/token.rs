@@ -253,4 +253,3 @@ pub const MARK_TEXT: u32 = 14;
 pub const WRITE_TEXT: u32 = 15;
 
 pub const NO_EXPAND_FLAG: i32 = 257;
-

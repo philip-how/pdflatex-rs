@@ -35,10 +35,7 @@ impl<'a> Registry<'a> {
     pub fn frozen(&mut self, index: usize, name: &str, cmd: u16, value: i32) {
         let cs = CsId(index as u32);
         debug_assert_eq!(self.eqtb.name(cs), Some(name.as_bytes()));
-        self.eqtb.set_frozen(
-            index,
-            cmd,
-            Payload::for_command(cmd, value),
-        );
+        self.eqtb
+            .set_frozen(index, cmd, Payload::for_command(cmd, value));
     }
 }

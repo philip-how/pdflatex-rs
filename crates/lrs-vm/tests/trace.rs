@@ -294,18 +294,18 @@ fn trace_logs() {
     let mut passed = 0usize;
 
     for stem in &names {
-        let temp = std::env::temp_dir().join(format!(
-            "lrs-vm-trace-{}-{}",
-            std::process::id(),
-            stem
-        ));
+        let temp =
+            std::env::temp_dir().join(format!("lrs-vm-trace-{}-{}", std::process::id(), stem));
         let _ = fs::remove_dir_all(&temp);
         fs::create_dir_all(&temp).expect("create temp dir");
         copy_trace_inputs(&trace_dir, &temp);
 
         let output = Command::new(bin)
             .current_dir(&temp)
-            .env("LRS_MAX_PRINT_LINE", max_print_line(&trace_dir.join(format!("{stem}.tex"))))
+            .env(
+                "LRS_MAX_PRINT_LINE",
+                max_print_line(&trace_dir.join(format!("{stem}.tex"))),
+            )
             .args([
                 "-ini",
                 "-etex",
@@ -375,10 +375,7 @@ fn trace_logs() {
 
     println!("{passed}/{} trace tests passing", names.len());
     if !unexpected_pass.is_empty() {
-        println!(
-            "add to PASSING: {}",
-            unexpected_pass.join(", ")
-        );
+        println!("add to PASSING: {}", unexpected_pass.join(", "));
     }
     assert!(
         gated_failures.is_empty(),

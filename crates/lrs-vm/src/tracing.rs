@@ -4,7 +4,7 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
-use crate::{Vm, TERM_AND_LOG, TERM_ONLY};
+use crate::{TERM_AND_LOG, TERM_ONLY, Vm};
 
 impl Vm {
     // §1296: \show and friends.
@@ -62,7 +62,6 @@ impl Vm {
         }
         self.error();
     }
-
 }
 
 /// Register implemented diagnostics.

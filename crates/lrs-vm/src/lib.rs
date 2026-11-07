@@ -11,11 +11,11 @@ pub mod cmd;
 pub mod cond;
 pub mod dispatch;
 pub mod eqtb;
+pub mod error;
 pub mod expand;
 pub mod fonts;
 pub mod host;
 pub mod ids;
-pub mod error;
 pub mod input;
 pub mod io;
 pub mod print;
@@ -23,7 +23,6 @@ pub mod registry;
 pub mod scan;
 pub mod token;
 pub mod tracing;
-
 
 use cmd::*;
 use eqtb::*;
@@ -275,12 +274,7 @@ impl Vm {
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
         }
-        let (year, month, day, time) = (
-            vm.host.year,
-            vm.host.month,
-            vm.host.day,
-            vm.host.time,
-        );
+        let (year, month, day, time) = (vm.host.year, vm.host.month, vm.host.day, vm.host.time);
         vm.eqtb.set_int_par(YEAR_CODE, year);
         vm.eqtb.set_int_par(MONTH_CODE, month);
         vm.eqtb.set_int_par(DAY_CODE, day);
@@ -537,7 +531,9 @@ impl Vm {
     }
 
     pub fn cur_input_mut(&mut self) -> &mut InputState {
-        self.input_stack.last_mut().expect("input stack never empty")
+        self.input_stack
+            .last_mut()
+            .expect("input stack never empty")
     }
 
     pub fn current_line(&self) -> i32 {
@@ -621,8 +617,7 @@ impl Vm {
         // Terminal banner (§57).  The log banner is written when the log is
         // opened, so that the `**file` line follows it.
         self.host.write_term(format!("{banner}\n").as_bytes());
-        self.host
-            .write_term(b" restricted \\write18 enabled.\n");
+        self.host.write_term(b" restricted \\write18 enabled.\n");
         if self.etex {
             self.host.write_term(b"entering extended mode\n");
         }
@@ -690,7 +685,9 @@ impl Vm {
             self.write_log_line(" 1 multiletter control sequence out of 10007");
             self.write_log_line(" 0 words of font info for 1 font, out of 1000 for 256");
             self.write_log_line(" 0 hyphenation exceptions out of 1000");
-            self.write_log_line(" 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s");
+            self.write_log_line(
+                " 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s",
+            );
         }
         // §1335: finish the DVI file.  No pages have been produced by the
         // interpreter skeleton.
