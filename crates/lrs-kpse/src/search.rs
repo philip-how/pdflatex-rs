@@ -106,6 +106,19 @@ impl Kpse {
         None
     }
 
+    /// Bitmap glyph lookup: `name.dpipk` then `dpidpi/name.pk` in the PK
+    /// search path.  kpsewhich applies this even when the requested name
+    /// already contains the resolution.
+    pub(crate) fn find_glyph(&self, name: &str) -> Option<PathBuf> {
+        let (font, dpi) = split_glyph(name);
+        for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
+            if let Some(found) = self.search(name, Format::Pk, &[candidate], false) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
     fn database_for(&self, base: &str) -> Option<(usize, String)> {
         let mut best: Option<(usize, String, usize)> = None;
         for (index, db) in self.dbs.iter().enumerate() {
@@ -131,13 +144,19 @@ impl Kpse {
         variants: &[String],
         casefold: bool,
     ) -> Option<PathBuf> {
-        let dirs = self.database_dirs(db_index, base_rel);
+        let dirs = if tokens.is_empty() {
+            vec![base_rel.to_string()]
+        } else {
+            self.database_dirs(db_index, base_rel).as_ref().clone()
+        };
         for dir in dirs.iter() {
             if !tokens.is_empty() && !glob_match(relative_subdir(base_rel, dir), tokens) {
                 continue;
             }
             for variant in variants {
-                if let Some(actual) = self.dbs[db_index].find_in_dir(dir, variant, casefold) {
+                if let Some(actual) =
+                    self.dbs[db_index].find_in_dir(dir, variant, false && casefold)
+                {
                     return Some(self.dbs[db_index].root().join(actual));
                 }
             }
@@ -257,6 +276,20 @@ impl Kpse {
         }
         None
     }
+}
+
+fn split_glyph(name: &str) -> (String, u32) {
+    if let Some((font, suffix)) = name.rsplit_once('.') {
+        let dpi = suffix
+            .strip_suffix("pk")
+            .or_else(|| suffix.strip_suffix("gf"));
+        if let Some(dpi) = dpi {
+            if let Ok(dpi) = dpi.parse::<u32>() {
+                return (font.to_string(), dpi);
+            }
+        }
+    }
+    (name.to_string(), 600)
 }
 
 fn parse_element(raw: &str) -> Option<Element> {

@@ -21,6 +21,13 @@ fn main() {
     let home = std::env::var("HOME").unwrap_or_default();
     let selfdir = PathBuf::from(home).join(".TinyTeX/bin/x86_64-linux");
     let kpse = lrs_kpse::Kpse::new("pdftex", selfdir).expect("resolver");
+    if let Some(fmt) = action.strip_prefix("--show-path=") {
+        let format = fmt.parse().expect("format");
+        for element in kpse.expand_path(format) {
+            println!("{}", element.display());
+        }
+        return;
+    }
     if let Some(var) = action.strip_prefix("--var-value=") {
         match kpse.var_value(var) {
             Some(v) => println!("{v}"),

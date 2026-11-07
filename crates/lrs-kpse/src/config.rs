@@ -288,13 +288,25 @@ impl Config {
     pub fn expand_path_string(&self, raw: &str, fallbacks: &[String]) -> Vec<String> {
         let defaulted = expand_default(raw, fallbacks);
         let expanded = self.expand_vars(&defaulted, 0);
-        let braced = brace_expand(&expanded);
-        braced
-            .split(':')
-            .filter(|e| !e.is_empty())
-            .map(|e| self.tilde_expand(e))
-            .map(|e| self.kpse_dot(e))
-            .collect()
+        let mut out = Vec::new();
+        // Split the path before brace expansion so a brace in a later
+        // element does not repeat earlier elements (`.:{a,b}` is `.`, `a`,
+        // `b`, not `.:a:.:b`).  Colons inside braces are alternative
+        // separators, so the split must respect nesting.
+        for element in split_path_elements(&expanded) {
+            if element.is_empty() {
+                continue;
+            }
+            let braced = brace_expand(element);
+            for alternative in braced.split(':') {
+                if alternative.is_empty() {
+                    continue;
+                }
+                let element = self.tilde_expand(alternative);
+                out.push(self.kpse_dot(element));
+            }
+        }
+        out
     }
 
     fn kpse_dot(&self, element: String) -> String {
@@ -471,6 +483,25 @@ pub(crate) fn brace_expand(s: &str) -> String {
         results.push(brace_expand(&replaced));
     }
     results.join(":")
+}
+
+fn split_path_elements(path: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut last = 0usize;
+    for (i, ch) in path.char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            ':' if depth == 0 => {
+                out.push(&path[last..i]);
+                last = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&path[last..]);
+    out
 }
 
 fn matching_brace(s: &str, from: usize) -> Option<usize> {

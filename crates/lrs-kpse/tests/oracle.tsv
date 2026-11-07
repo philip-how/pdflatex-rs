@@ -1,0 +1,616 @@
+# kind	format	name	expected
+format	tex	latex.ltx	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/latex.ltx
+format	tex	latex	
+format	tex	article.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+format	tex	article	
+format	tex	book.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/book.cls
+format	tex	report.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/report.cls
+format	tex	letter.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/letter.cls
+format	tex	minimal.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/minimal.cls
+format	tex	amsart.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls
+format	tex	amsbook.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsbook.cls
+format	tex	beamer.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/beamer/beamer.cls
+format	tex	memoir.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/memoir/memoir.cls
+format	tex	scrartcl.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/koma-script/scrartcl.cls
+format	tex	scrbook.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/koma-script/scrbook.cls
+format	tex	scrreprt.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/koma-script/scrreprt.cls
+format	tex	plain.tex	/home/philip/.TinyTeX/texmf-dist/tex/plain/base/plain.tex
+format	tex	story.tex	/home/philip/.TinyTeX/texmf-dist/tex/plain/knuth-lib/story.tex
+format	tex	sample2e.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/sample2e.tex
+format	tex	small2e.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/small2e.tex
+format	tex	amsmath.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty
+format	tex	amsmath	
+format	tex	amssymb.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty
+format	tex	amsthm.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty
+format	tex	hyperref.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+format	tex	graphicx.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+format	tex	graphics.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+format	tex	color.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty
+format	tex	xcolor.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty
+format	tex	geometry.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty
+format	tex	babel.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty
+format	tex	babel	
+format	tex	fontenc.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty
+format	tex	inputenc.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty
+format	tex	lmodern.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lm/lmodern.sty
+format	tex	textcomp.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/textcomp.sty
+format	tex	url.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty
+format	tex	natbib.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/natbib/natbib.sty
+format	tex	booktabs.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty
+format	tex	microtype.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.sty
+format	tex	siunitx.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/siunitx/siunitx.sty
+format	tex	tikz.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/frontendlayer/tikz.sty
+format	tex	pgf.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/basiclayer/pgf.sty
+format	tex	expl3.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/expl3.sty
+format	tex	xparse.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+format	tex	fontspec.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/fontspec/fontspec.sty
+format	tex	hyperref.cfg	
+format	tex	language.dat	/home/philip/.TinyTeX/texmf-var/tex/generic/config/language.dat
+format	tex	language.def	/home/philip/.TinyTeX/texmf-var/tex/generic/config/language.def
+format	tex	language.dat.lua	/home/philip/.TinyTeX/texmf-var/tex/generic/config/language.dat.lua
+format	tex	hyphen.cfg	/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/hyphen.cfg
+format	tex	no-such-file	
+format	tex	no-such.sty	
+format	tex	no-such.tex	
+format	tex	missing.cls	
+format	tex	totally.missing	
+format	tex	article.clss	
+format	tex	article.cls.tex	
+format	tex	plain.tex.tex	
+format	tex	latex.ltx.tex	
+format	tex	./definitely-not-here.sty	
+format	tex	../definitely-not-here.sty	
+format	tex	/nonexistent/definitely-not-here.tex	
+format	tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+format	tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/latex.ltx	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/latex.ltx
+format	tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article	
+format	tex	varsfromjobname.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/varsfromjobname/varsfromjobname.sty
+format	tex	moderncviconsletters.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsletters.sty
+format	tex	polyomino.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/polyomino/polyomino.sty
+format	tex	axessibility.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/axessibility/axessibility.sty
+format	tex	endofproofwd.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/endofproofwd/endofproofwd.sty
+format	tex	lwarp-jurabib.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lwarp/lwarp-jurabib.sty
+format	tex	istgame.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/istgame/istgame.sty
+format	tex	halloweenmath.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/halloweenmath/halloweenmath.sty
+format	tex	binarytree.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/binarytree/binarytree.sty
+format	tex	uebungsblatt.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/uebungsblatt/uebungsblatt.sty
+format	tex	lwarp-ifoddpage.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lwarp/lwarp-ifoddpage.sty
+format	tex	beamerthemecompatibility.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/beamer/beamerthemecompatibility.sty
+format	tex	engpron.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/engpron/engpron.sty
+format	tex	graph35-keys.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graph35/graph35-keys.sty
+format	tex	nomentbl.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/nomentbl/nomentbl.sty
+format	tex	bmpsize.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/oberdiek/bmpsize.sty
+format	tex	lwarp-CJK.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lwarp/lwarp-CJK.sty
+format	tex	formal-grammar.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/formal-grammar/formal-grammar.sty
+format	tex	lwarp-plextcolorbl.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lwarp/lwarp-plextcolorbl.sty
+format	tex	fcolumn.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/fcolumn/fcolumn.sty
+format	tex	trace.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/trace.sty
+format	tex	incgraph.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/incgraph/incgraph.sty
+format	tex	lwarp-biblatex.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/lwarp/lwarp-biblatex.sty
+format	tex	fixcmex.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/fixcmex/fixcmex.sty
+format	tex	pgfkeyx.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/pgfkeyx/pgfkeyx.sty
+format	tex	array-2023-11-01.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array-2023-11-01.sty
+format	tex	bodeplot.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/bodeplot/bodeplot.sty
+format	tex	tdclock.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/tdclock/tdclock.sty
+format	tex	textcomp-2018-08-11.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/textcomp-2018-08-11.sty
+format	tex	hypgotoe.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/oberdiek/hypgotoe.sty
+format	tex	inlinedef.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/inlinedef/inlinedef.sty
+format	tex	beamerthemePhnomPenh.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/beamertheme-phnompenh/beamerthemePhnomPenh.sty
+format	tex	pgflibraryplothandlers.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/compatibility/pgflibraryplothandlers.sty
+format	tex	textgreek.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/textgreek/textgreek.sty
+format	tex	beamerfontthemeArguelles.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/beamertheme-arguelles/beamerfontthemeArguelles.sty
+format	tex	probsoln.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/probsoln/probsoln.sty
+format	tex	tex-locale.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/tex-locale/tex-locale.sty
+format	tex	eolgrab.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/oberdiek/eolgrab.sty
+format	tex	doafter.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/mdwtools/doafter.sty
+format	tex	defoldfonts.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/defoldfonts/defoldfonts.sty
+format	tex	testidx-glossaries.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/testidx/testidx-glossaries.sty
+format	tex	bkltprnt.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/booklet/bkltprnt.sty
+format	tex	readprov.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/fileinfo/readprov.sty
+format	tex	pagepc.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/refman/pagepc.sty
+format	tex	tikz-mirror-lens.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/tikz-mirror-lens/tikz-mirror-lens.sty
+format	tex	cd.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/cd/cd.cls
+format	tex	skbarticle.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/skb/skbarticle.cls
+format	tex	flacards.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/flacards/flacards.cls
+format	tex	dinbrief.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/dinbrief/dinbrief.cls
+format	tex	beautynote.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/beautynote/beautynote.cls
+format	tex	slixte.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/slixte/slixte.cls
+format	tex	harnon-cv.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/harnon-cv/harnon-cv.cls
+format	tex	cnltx-doc.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/cnltx/cnltx-doc.cls
+format	tex	a0poster.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/a0poster/a0poster.cls
+format	tex	kerntest.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/kerntest/kerntest.cls
+format	tex	mycv.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/mycv/mycv.cls
+format	tex	ltxguidex.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/ltxguidex/ltxguidex.cls
+format	tex	nlctdoc.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/nlctdoc/nlctdoc.cls
+format	tex	skbbook.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/skb/skbbook.cls
+format	tex	akletter.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/akletter/akletter.cls
+format	tex	pbsheet.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/pbsheet/pbsheet.cls
+format	tex	lecturenotes.cls	/home/philip/.TinyTeX/texmf-dist/tex/lualatex/lecturenotes/lecturenotes.cls
+format	tex	RecipeBook.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/recipebook/RecipeBook.cls
+format	tex	LinLibertine_R.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/libertine/LinLibertine_R.tex
+format	tex	letter-example-09-de.tex	
+format	tex	doclicense-CC-zero-1.0-latex.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/doclicense/license-texts/doclicense-CC-zero-1.0-latex.tex
+format	tex	gtrlang.italian.code.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/genealogytree/gtrlang.italian.code.tex
+format	tex	calxxxx-yyyy.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/calxxxx-yyyy/calxxxx-yyyy.tex
+format	tex	tkz-tools-misc.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/tkz-base/tkz-tools-misc.tex
+format	tex	tikzlibraryshapes.arrows.code.tex	/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibraryshapes.arrows.code.tex
+format	tex	babel-spanish-mexico.tex	/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/es/babel-spanish-mexico.tex
+format	tex	listofitems.tex	/home/philip/.TinyTeX/texmf-dist/tex/generic/listofitems/listofitems.tex
+format	tex	gtrcore.parser.code.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/genealogytree/gtrcore.parser.code.tex
+format	tex	tkz-obj-eu-points-by.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/tkz-euclide/tkz-obj-eu-points-by.tex
+format	tex	AdobeExternalProfiles.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/pdfx/AdobeExternalProfiles.tex
+format	tex	babel-nyanja.tex	/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/ny/babel-nyanja.tex
+format	tex	authorpart-en.tex	
+format	tex	pgflibrarymatrix.skeleton.code.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/matrix-skeleton/pgflibrarymatrix.skeleton.code.tex
+format	tex	pgftree.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/tikz-qtree/pgftree.tex
+format	tex	macro-centaure.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/pas-cv/macro-centaure.tex
+format	tex	babel-german-germany.tex	/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/de/babel-german-germany.tex
+format	tex	tkz-draw-eu-protractor.tex	/home/philip/.TinyTeX/texmf-dist/tex/latex/tkz-euclide/tkz-draw-eu-protractor.tex
+format	tex	scrbookreportarticle-experts-de.tex	
+format	tex	emtex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/emtex.def
+format	tex	se-cp858.def	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/se-cp858.def
+format	tex	slides.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/slides.def
+format	tex	uni-193.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/ucs/data/uni-193.def
+format	tex	csv-camt.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/bankstatement/csv-camt.def
+format	tex	aidisclose-fr.ldf	/home/philip/.TinyTeX/texmf-dist/tex/latex/aidisclose/langdef/aidisclose-fr.ldf
+format	tex	doclicense-newzealand.ldf	/home/philip/.TinyTeX/texmf-dist/tex/latex/doclicense/doclicense-newzealand.ldf
+format	tex	gloss-nko.ldf	/home/philip/.TinyTeX/texmf-dist/tex/latex/polyglossia/gloss-nko.ldf
+format	tex	tikz-kalender-translation.clo	/home/philip/.TinyTeX/texmf-dist/tex/latex/tikz-kalender/tikz-kalender-translation.clo
+format	tex	nccart.clo	/home/philip/.TinyTeX/texmf-dist/tex/latex/ncclatex/nccart.clo
+format	tex	ts1mtx.clo	/home/philip/.TinyTeX/texmf-dist/tex/latex/kerntest/ts1mtx.clo
+format	tex	ullasy.fd	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ullasy.fd
+format	tex	tugfsneohellenic-math-sf.fd	/home/philip/.TinyTeX/texmf-dist/tex/lualatex/lua-unicode-math/tugfsneohellenic-math-sf.fd
+format	tex	uwasy.fd	/home/philip/.TinyTeX/texmf-dist/tex/latex/wasysym/uwasy.fd
+format	tex	report	
+format	tex	plain	/home/philip/.TinyTeX/texmf-dist/tex/plain/base/plain.tex
+format	tex	sample2e	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/sample2e.tex
+format	tex	small2e	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/small2e.tex
+format	tex	amssymb	
+format	tex	textcomp	
+format	tex	booktabs	
+format	tex	tikz	/home/philip/.TinyTeX/texmf-dist/tex/plain/pgf/frontendlayer/tikz.tex
+format	tex	fontspec	
+format	tex	axessibility	
+format	tex	endofproofwd	
+format	tex	binarytree	
+format	tex	lwarp-ifoddpage	
+format	tex	array-2023-11-01	
+format	tex	bodeplot	
+format	tex	tdclock	
+format	tex	hypgotoe	
+format	tex	inlinedef	
+format	tex	probsoln	
+format	tex	eolgrab	
+format	tex	defoldfonts	
+format	tex	cd	
+format	tex	slixte	
+format	tex	gtrlang.italian.code	/home/philip/.TinyTeX/texmf-dist/tex/latex/genealogytree/gtrlang.italian.code.tex
+format	tex	calxxxx-yyyy	/home/philip/.TinyTeX/texmf-dist/tex/latex/calxxxx-yyyy/calxxxx-yyyy.tex
+format	tex	tkz-obj-eu-points-by	/home/philip/.TinyTeX/texmf-dist/tex/latex/tkz-euclide/tkz-obj-eu-points-by.tex
+format	tex	pgftree	/home/philip/.TinyTeX/texmf-dist/tex/latex/tikz-qtree/pgftree.tex
+format	tex	uni-193	
+format	tex	csv-camt	
+format	tfm	cmr10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr10.tfm
+format	tfm	cmr10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr10.tfm
+format	tfm	cmbx10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx10.tfm
+format	tfm	cmmi10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi10.tfm
+format	tfm	cmsy10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy10.tfm
+format	tfm	cmex10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmex10.tfm
+format	tfm	cmti10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmti10.tfm
+format	tfm	cmss10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmss10.tfm
+format	tfm	cmtt10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmtt10.tfm
+format	tfm	ec-lmr10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/ec-lmr10.tfm
+format	tfm	ec-lmr10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/ec-lmr10.tfm
+format	tfm	lmr10	
+format	tfm	lmr10.tfm	
+format	tfm	lmss10	
+format	tfm	lmtt10	
+format	tfm	msam10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm
+format	tfm	msbm10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm
+format	tfm	eufm10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/euler/eufm10.tfm
+format	tfm	cmr10.600pk	
+format	tfm	cmr10.vf	
+format	tfm	article.cls	
+format	tfm	no-such	
+format	tfm	no-such.tfm	
+format	tfm	foo.bar	
+format	tfm	CMR10.TFM	
+format	tfm	cmr10.TFM	
+format	tfm	cmbsy9.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy9.tfm
+format	tfm	bchbc8t.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/bitstrea/charter/bchbc8t.tfm
+format	tfm	LinLibertineTZI-osf-ot1.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineTZI-osf-ot1.tfm
+format	tfm	ccmic9.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/concrete/ccmic9.tfm
+format	tfm	ly1-zi4r-4.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/inconsolata/ly1-zi4r-4.tfm
+format	tfm	tcbx0600.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/jknappen/ec/tcbx0600.tfm
+format	tfm	LinLibertineTBI-tlf-sc-ly1--base.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineTBI-tlf-sc-ly1--base.tfm
+format	tfm	LinLibertineTZ-tlf-sc-ot1--base.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineTZ-tlf-sc-ot1--base.tfm
+format	tfm	LinLibertineDisplayT-osf-ot1.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineDisplayT-osf-ot1.tfm
+format	tfm	rm-lmr5.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/rm-lmr5.tfm
+format	tfm	ec-lmro9.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/ec-lmro9.tfm
+format	tfm	cs-lmssqo8.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/cs-lmssqo8.tfm
+format	tfm	t5-qhvbi.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/t5-qhvbi.tfm
+format	tfm	cs-lmbo10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/cs-lmbo10.tfm
+format	tfm	rtxptmro.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/txfonts/rtxptmro.tfm
+format	tfm	cmtim.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cmextra/cmtim.tfm
+format	tfm	LinLibertineTZ-tosf-ly1.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineTZ-tosf-ly1.tfm
+format	tfm	phvbon.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/helvetic/phvbon.tfm
+format	tfm	txsssl.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/txfonts/txsssl.tfm
+format	tfm	ubkli8r.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/urw35vf/bookman/ubkli8r.tfm
+format	tfm	phvro.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/helvetic/phvro.tfm
+format	tfm	xipxbs10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tipa/xipxbs10.tfm
+format	tfm	pzcmi7t.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/zapfchan/pzcmi7t.tfm
+format	tfm	LinBiolinumTB-tosf-ly1.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinBiolinumTB-tosf-ly1.tfm
+format	tfm	qx-zi4nb-2.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/inconsolata/qx-zi4nb-2.tfm
+format	tfm	ts1-lmdunh10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/ts1-lmdunh10.tfm
+format	tfm	ecsx1095.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/jknappen/ec/ecsx1095.tfm
+format	tfm	ly1-zi4nr-6.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/inconsolata/ly1-zi4nr-6.tfm
+format	tfm	tcrm1728.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/jknappen/ec/tcrm1728.tfm
+format	tfm	logosl9.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/knuth-local/logosl9.tfm
+format	tfm	line10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/latex-fonts/line10.tfm
+format	tfm	folntx5.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/folarrow/folntx5.tfm
+format	tfm	eufm10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/euler/eufm10.tfm
+format	tfm	putr8r.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/utopia/putr8r.tfm
+format	tfm	uplbi8c.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/urw35vf/palatino/uplbi8c.tfm
+format	tfm	l7x-qagr-sc.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/l7x-qagr-sc.tfm
+format	tfm	LinBiolinumTB-tosf-ly1--base.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinBiolinumTB-tosf-ly1--base.tfm
+format	tfm	pncr8c.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/ncntrsbk/pncr8c.tfm
+format	tfm	cs-lmsso17.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/cs-lmsso17.tfm
+format	tfm	ecst1000.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/jknappen/ec/ecst1000.tfm
+format	tfm	rm-qplb-sc.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/rm-qplb-sc.tfm
+format	tfm	tipabx9.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tipa/tipabx9.tfm
+format	tfm	qx-zi4nr-6.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/inconsolata/qx-zi4nr-6.tfm
+format	tfm	feyml10.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/eurosym/feyml10.tfm
+format	tfm	texnansi-qtmbi.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/texnansi-qtmbi.tfm
+format	tfm	ot1-zi4nb-7.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/inconsolata/ot1-zi4nb-7.tfm
+format	tfm	ecci2488.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/jknappen/ec/ecci2488.tfm
+format	tfm	phvbo7t.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/helvetic/phvbo7t.tfm
+format	tfm	texnansi-qtmb.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/texnansi-qtmb.tfm
+format	tfm	qx-lmtt12.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/qx-lmtt12.tfm
+format	tfm	LinLibertineTBI-tosf-sc-ly1.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineTBI-tosf-sc-ly1.tfm
+format	tfm	pbkdc.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/bookman/pbkdc.tfm
+format	tfm	cmr17.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr17.tfm
+format	tfm	zplmb7y.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/mathpazo/zplmb7y.tfm
+format	tfm	texnansi-qplr-sc.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/texnansi-qplr-sc.tfm
+format	tfm	ccmic9	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/concrete/ccmic9.tfm
+format	tfm	LinLibertineDisplayT-osf-ot1	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinLibertineDisplayT-osf-ot1.tfm
+format	tfm	cs-lmssqo8	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/cs-lmssqo8.tfm
+format	tfm	t5-qhvbi	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/t5-qhvbi.tfm
+format	tfm	LinBiolinumTB-tosf-ly1	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/libertine/LinBiolinumTB-tosf-ly1.tfm
+format	tfm	ts1-lmdunh10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/ts1-lmdunh10.tfm
+format	tfm	logosl9	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/knuth-local/logosl9.tfm
+format	tfm	folntx5	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/folarrow/folntx5.tfm
+format	tfm	pncr8c	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/ncntrsbk/pncr8c.tfm
+format	tfm	feyml10	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/eurosym/feyml10.tfm
+format	tfm	texnansi-qtmbi	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/texnansi-qtmbi.tfm
+format	tfm	texnansi-qtmb	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/tex-gyre/texnansi-qtmb.tfm
+format	tfm	qx-lmtt12	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/lm/qx-lmtt12.tfm
+format	type1	lmb10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmb10.pfb
+format	type1	lmb10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmb10.pfb
+format	type1	lmb10.pfa	
+format	type1	lmri10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmri10.pfb
+format	type1	lmro10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmro10.pfb
+format	type1	lmss10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmss10.pfb
+format	type1	lmtt10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmtt10.pfb
+format	type1	cmr10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb
+format	type1	cmr10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb
+format	type1	ecrm1000	
+format	type1	ecrm1000.pfb	
+format	type1	ptmr8a	
+format	type1	ptmr8a.pfb	
+format	type1	phvr8a	
+format	type1	pcrr8a	/home/philip/.TinyTeX/texmf-dist/fonts/type1/adobe/courier/pcrr8a.pfb
+format	type1	lmroman10-regular	
+format	type1	lmroman10-regular.otf	
+format	type1	no-such	
+format	type1	no-such.pfb	
+format	type1	LMB10.PFB	
+format	type1	lmb10.PFB	
+format	type1	lmssdo10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmssdo10.pfb
+format	type1	tipab10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tipa/tipab10.pfb
+format	type1	LinLibertineTBI.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/libertine/LinLibertineTBI.pfb
+format	type1	stmary10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/stmaryrd/stmary10.pfb
+format	type1	sfbi2986.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfbi2986.pfb
+format	type1	sfrm3583.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfrm3583.pfb
+format	type1	sffb1095.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sffb1095.pfb
+format	type1	sfrb1095.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfrb1095.pfb
+format	type1	yhcmex.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/yhmath/yhcmex.pfb
+format	type1	cmmi12.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb
+format	type1	sfbi1000.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfbi1000.pfb
+format	type1	txbsy.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/txfonts/txbsy.pfb
+format	type1	sfti0500.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfti0500.pfb
+format	type1	tipabx8.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tipa/tipabx8.pfb
+format	type1	xipass10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tipa/xipass10.pfb
+format	type1	tipasb10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tipa/tipasb10.pfb
+format	type1	sfdh0800.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfdh0800.pfb
+format	type1	qtmr.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tex-gyre/qtmr.pfb
+format	type1	uzdr.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb
+format	type1	lmri12.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmri12.pfb
+format	type1	sfrm1095.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfrm1095.pfb
+format	type1	qbkr.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/tex-gyre/qbkr.pfb
+format	type1	folntxb.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/folarrow/folntxb.pfb
+format	type1	usyr.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/symbol/usyr.pfb
+format	type1	sfbso8.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfbso8.pfb
+format	type1	sfsc2074.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfsc2074.pfb
+format	type1	ubkli8a.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/bookman/ubkli8a.pfb
+format	type1	sfbl0700.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfbl0700.pfb
+format	type1	cmsl10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsl10.pfb
+format	type1	pcrb8a.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/adobe/courier/pcrb8a.pfb
+format	type1	sfoc0700.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfoc0700.pfb
+format	type1	sfff1000.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfff1000.pfb
+format	type1	lmvtt10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmvtt10.pfb
+format	type1	lmri10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmri10.pfb
+format	type1	knitmg.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/knitting/knitmg.pfb
+format	type1	lmssdo10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmssdo10.pfb
+format	type1	sfbi1000	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfbi1000.pfb
+format	type1	sfti0500	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfti0500.pfb
+format	type1	sfdh0800	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfdh0800.pfb
+format	type1	uzdr	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb
+format	type1	cmsl10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsl10.pfb
+format	type1	sfoc0700	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/cm-super/sfoc0700.pfb
+format	type1	lmvtt10	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/lm/lmvtt10.pfb
+format	enc	ec	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/ec.enc
+format	enc	ec.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/ec.enc
+format	enc	lm-ec	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc
+format	enc	lm-ec.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc
+format	enc	lm-texnansx	
+format	enc	lm-texnansx.enc	
+format	enc	cm-super-t1	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc
+format	enc	cm-super-t1.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc
+format	enc	t1.enc	
+format	enc	qx.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/qx.enc
+format	enc	ec.foo	
+format	enc	ec.enc.foo	
+format	enc	no-such	
+format	enc	no-such.enc	
+format	enc	EC.ENC	
+format	enc	lbtn_4gizrm.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_4gizrm.enc
+format	enc	tengwarDS.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/ucs/tengwarDS.enc
+format	enc	ansinew.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/ansinew.enc
+format	enc	lbtn_dylq3g.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_dylq3g.enc
+format	enc	i4-t1-2.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/inconsolata/i4-t1-2.enc
+format	enc	lbtn_j6rzs3.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_j6rzs3.enc
+format	enc	lbtn_coqhcm.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_coqhcm.enc
+format	enc	lbtn_f3437j.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_f3437j.enc
+format	enc	q-l7x-uni.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/q-l7x-uni.enc
+format	enc	lbtn_zp73k3.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_zp73k3.enc
+format	enc	lbtn_77vsbz.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_77vsbz.enc
+format	enc	lbtn_7gvbi7.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_7gvbi7.enc
+format	enc	lbtn_2lhpup.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_2lhpup.enc
+format	enc	lbtn_l4ygyh.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_l4ygyh.enc
+format	enc	lbtn_d5t6d3.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_d5t6d3.enc
+format	enc	stormex.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/stormex.enc
+format	enc	lbtn_jvhpxk.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_jvhpxk.enc
+format	enc	q-texnansi.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/tex-gyre/q-texnansi.enc
+format	enc	lbtn_iqbcqn.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_iqbcqn.enc
+format	enc	lbtn_v3uc42.enc	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_v3uc42.enc
+format	enc	ansinew	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/ansinew.enc
+format	enc	lbtn_f3437j	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_f3437j.enc
+format	enc	lbtn_77vsbz	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_77vsbz.enc
+format	enc	lbtn_d5t6d3	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/libertine/lbtn_d5t6d3.enc
+format	map	pdftex.map	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map
+format	map	pdftex	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map
+format	map	psfonts.map	/home/philip/.TinyTeX/texmf-var/fonts/map/dvips/updmap/psfonts.map
+format	map	ps2pk.map	/home/philip/.TinyTeX/texmf-var/fonts/map/dvips/updmap/ps2pk.map
+format	map	builtin35.map	/home/philip/.TinyTeX/texmf-var/fonts/map/dvips/updmap/builtin35.map
+format	map	download35.map	/home/philip/.TinyTeX/texmf-var/fonts/map/dvips/updmap/download35.map
+format	map	psfonts_t1.map	/home/philip/.TinyTeX/texmf-var/fonts/map/dvips/updmap/psfonts_t1.map
+format	map	dvipdfmx.map	
+format	map	lm.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/lm/lm.map
+format	map	no-such	
+format	map	no-such.map	
+format	map	pdftex.map.foo	
+format	map	PDFTEX.MAP	
+format	map	dummy-space.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/dummy-space/dummy-space.map
+format	map	lm-rep-cmtext.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/lm/lm-rep-cmtext.map
+format	map	lm-ts1.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/lm/lm-ts1.map
+format	map	qag-texnansi.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qag-texnansi.map
+format	map	qhv-texnansi.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qhv-texnansi.map
+format	map	qtm.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qtm.map
+format	map	folarrow.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/folarrow/folarrow.map
+format	map	qzc-ec.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qzc-ec.map
+format	map	qhv.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qhv.map
+format	map	devanagaridigits.map	
+format	map	qzc-texnansi.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qzc-texnansi.map
+format	map	lm-ec.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/lm/lm-ec.map
+format	map	qbk-ts1.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qbk-ts1.map
+format	map	pxr2.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/pxfonts/pxr2.map
+format	map	txr3.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/txfonts/txr3.map
+format	map	qag-ec.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qag-ec.map
+format	map	utm.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/times/utm.map
+format	map	qag.map	/home/philip/.TinyTeX/texmf-dist/fonts/map/dvips/tex-gyre/qag.map
+format	fmt	latex	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/latex.fmt
+format	fmt	latex.fmt	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/latex.fmt
+format	fmt	pdflatex	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+format	fmt	pdflatex.fmt	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+format	fmt	latex-dev	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/latex-dev.fmt
+format	fmt	latex-dev.fmt	/home/philip/.TinyTeX/texmf-var/web2c/pdftex/latex-dev.fmt
+format	fmt	xelatex.fmt	
+format	fmt	no-such	
+format	fmt	no-such.fmt	
+format	cnf	texmf.cnf	/home/philip/.TinyTeX/texmf.cnf
+format	cnf	fmtutil.cnf	/home/philip/.TinyTeX/texmf-dist/web2c/fmtutil.cnf
+format	cnf	fmtutil	/home/philip/.TinyTeX/bin/x86_64-linux/fmtutil
+format	cnf	mktex.cnf	/home/philip/.TinyTeX/texmf-dist/web2c/mktex.cnf
+format	cnf	updmap.cfg	/home/philip/.TinyTeX/texmf-dist/web2c/updmap.cfg
+format	cnf	texmf-dist/web2c/texmf.cnf	/home/philip/.TinyTeX/texmf-dist/web2c/texmf.cnf
+format	cnf	texmf.cnf.orig	
+format	cnf	no-such	
+format	cnf	no-such.cnf	
+format	cnf	fmtutil-hdr.cnf	/home/philip/.TinyTeX/texmf-dist/web2c/fmtutil-hdr.cnf
+format	cnf	luaotfload-blacklist.cnf	
+format	bib	xampl.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/base/xampl.bib
+format	bib	xampl	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/base/xampl.bib
+format	bib	btxdoc.bib	
+format	bib	btxdoc	
+format	bib	btxhak.bib	
+format	bib	plain.bib	
+format	bib	no-such	
+format	bib	no-such.bib	
+format	bib	xampl.bib.tex	
+format	bib	testidx-glossaries-nodiglyphs-utf8.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-nodiglyphs-utf8.bib
+format	bib	oberdiek-source.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/oberdiek/oberdiek-source.bib
+format	bib	example-glossaries-url.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-url.bib
+format	bib	example-glossaries-childmultipar.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-childmultipar.bib
+format	bib	testidx-glossaries-samples-ascii.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-samples-ascii.bib
+format	bib	testidx-glossaries-samples-utf8.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-samples-utf8.bib
+format	bib	example-glossaries-childnoname.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-childnoname.bib
+format	bib	example-glossaries-symbols.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-symbols.bib
+format	bib	example-glossaries-utf8.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-utf8.bib
+format	bib	example-glossaries-symbolnames.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-symbolnames.bib
+format	bib	example-glossaries-long.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-long.bib
+format	bib	example-glossaries-brief.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-brief.bib
+format	bib	biblatex-examples.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/biblatex/biblatex/biblatex-examples.bib
+format	bib	example-glossaries-parent.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-parent.bib
+format	bib	testidx-glossaries-markers.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-markers.bib
+format	bib	testidx-glossaries-diglyphs-utf8.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-diglyphs-utf8.bib
+format	bib	scrguide.bib	
+format	bib	testidx-glossaries-samples.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/testidx/testidx-glossaries-samples.bib
+format	bib	example-glossaries-constants.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-constants.bib
+format	bib	example-glossaries-longchild.bib	/home/philip/.TinyTeX/texmf-dist/bibtex/bib/glossaries-extra/example-glossaries-longchild.bib
+format	bst	plain.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/plain.bst
+format	bst	plain	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/plain.bst
+format	bst	unsrt.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/unsrt.bst
+format	bst	unsrt	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/unsrt.bst
+format	bst	alpha.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/alpha.bst
+format	bst	alpha	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/alpha.bst
+format	bst	abbrv.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/abbrv.bst
+format	bst	abbrv	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/abbrv.bst
+format	bst	acm.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/acm.bst
+format	bst	ieeetr.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/base/ieeetr.bst
+format	bst	no-such	
+format	bst	no-such.bst	
+format	bst	plain.bst.tex	
+format	bst	babplain-lf.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babplain-lf.bst
+format	bst	babunsrt-lf.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babunsrt-lf.bst
+format	bst	babunsrt.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babunsrt.bst
+format	bst	dcbib.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/dvdcoll/dcbib.bst
+format	bst	cc2.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/computational-complexity/cc2.bst
+format	bst	babunsrt-fl.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babunsrt-fl.bst
+format	bst	letter.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/directory/letter.bst
+format	bst	dlfltxbbibtex.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/dlfltxb/dlfltxbbibtex.bst
+format	bst	achicago.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/frankenstein/achicago.bst
+format	bst	unsrtnat.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/natbib/unsrtnat.bst
+format	bst	rusnat.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/shipunov/rusnat.bst
+format	bst	babplai3-fl.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babplai3-fl.bst
+format	bst	babplain-fl.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babplain-fl.bst
+format	bst	amsplain.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/amscls/amsplain.bst
+format	bst	adrbirthday.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/adrconv/adrbirthday.bst
+format	bst	hc-en.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/hc/hc-en.bst
+format	bst	bababbr3.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/bababbr3.bst
+format	bst	babalpha-fl.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babalpha-fl.bst
+format	bst	babalpha-lf.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/babelbib/babalpha-lf.bst
+format	bst	phone.bst	/home/philip/.TinyTeX/texmf-dist/bibtex/bst/directory/phone.bst
+format	opentype	lmroman10-regular	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmroman10-regular.otf
+format	opentype	lmroman10-regular.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmroman10-regular.otf
+format	opentype	lmroman10-bold.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmroman10-bold.otf
+format	opentype	lmsans10-regular.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmsans10-regular.otf
+format	opentype	lmmono10-regular.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmmono10-regular.otf
+format	opentype	latinmodern-math.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm-math/latinmodern-math.otf
+format	opentype	lmroman10-italic	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmroman10-italic.otf
+format	opentype	no-such	
+format	opentype	no-such.otf	
+format	opentype	LMROMAN10-REGULAR.OTF	
+format	opentype	lmmono12-regular.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmmono12-regular.otf
+format	opentype	folu-asm.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/folarrow/folu-asm.otf
+format	opentype	FontAwesome5Free-Solid-900.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/fontawesome5/FontAwesome5Free-Solid-900.otf
+format	opentype	folu-gnm.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/folarrow/folu-gnm.otf
+format	opentype	texgyreschola-bold.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/tex-gyre/texgyreschola-bold.otf
+format	opentype	lmromanunsl10-regular.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmromanunsl10-regular.otf
+format	opentype	LinLibertine_MO.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/libertine/LinLibertine_MO.otf
+format	opentype	Sparks-Dotline-Extrathin.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/spark-otf/Sparks-Dotline-Extrathin.otf
+format	opentype	folu-pnmxb.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/folarrow/folu-pnmxb.otf
+format	opentype	texgyrepagella-math.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/tex-gyre-math/texgyrepagella-math.otf
+format	opentype	LinLibertine_MBO.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/libertine/LinLibertine_MBO.otf
+format	opentype	lmmonolt10-oblique.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmmonolt10-oblique.otf
+format	opentype	lmmonoproplt10-boldoblique.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmmonoproplt10-boldoblique.otf
+format	opentype	Sparks-Dot-Small.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/spark-otf/Sparks-Dot-Small.otf
+format	opentype	Sparks-Dotline-Thin.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/spark-otf/Sparks-Dotline-Thin.otf
+format	opentype	folu-kmts.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/folarrow/folu-kmts.otf
+format	opentype	Sparks-Bar-Medium.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/spark-otf/Sparks-Bar-Medium.otf
+format	opentype	folu-lcm.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/folarrow/folu-lcm.otf
+format	opentype	Sparks-Dot-Large.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/spark-otf/Sparks-Dot-Large.otf
+format	opentype	lmroman5-bold.otf	/home/philip/.TinyTeX/texmf-dist/fonts/opentype/public/lm/lmroman5-bold.otf
+format	truetype	lmroman10-regular	
+format	truetype	lmroman10-regular.ttf	
+format	truetype	DejaVuSerif.ttf	
+format	truetype	no-such	
+format	truetype	no-such.ttf	
+format	truetype	academicons.ttf	/home/philip/.TinyTeX/texmf-dist/fonts/truetype/public/academicons/academicons.ttf
+format	truetype	emo-lingchi.ttf	/home/philip/.TinyTeX/texmf-dist/fonts/truetype/public/emo/emo-lingchi.ttf
+format	truetype	mytautwo.ttf	/home/philip/.TinyTeX/texmf-dist/fonts/truetype/public/mystyletau/mytautwo.ttf
+format	truetype	marvosym.ttf	/home/philip/.TinyTeX/texmf-dist/fonts/truetype/public/marvosym/marvosym.ttf
+format	vf	cmr10.vf	
+format	vf	cmr10	
+format	vf	plain.vf	
+format	vf	no-such	
+format	vf	no-such.vf	
+format	vf	LinLibertineTZI-tlf-sc-ot1.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/public/libertine/LinLibertineTZI-tlf-sc-ot1.vf
+format	vf	pxsc.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/public/pxfonts/pxsc.vf
+format	vf	t1xb.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/public/txfonts/t1xb.vf
+format	vf	pbklc7t.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/bookman/pbklc7t.vf
+format	vf	ptmbi7t.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmbi7t.vf
+format	vf	aebx8.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/public/ae/aebx8.vf
+format	vf	pcrb.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/courier/pcrb.vf
+format	vf	phvrc8t.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/helvetic/phvrc8t.vf
+format	vf	ubkdi7t.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/urw35vf/bookman/ubkdi7t.vf
+format	vf	pcrbc7t.vf	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/courier/pcrbc7t.vf
+format	pk	cmr10.600pk	/home/philip/.TinyTeX/texmf-dist/fonts/pk/ljfour/public/cm/dpi600/cmr10.pk
+format	pk	cmr10.600pk.pk	
+format	pk	cmr10	/home/philip/.TinyTeX/texmf-dist/fonts/pk/ljfour/public/cm/dpi600/cmr10.pk
+format	pk	no-such	
+format	pk	no-such.pk	
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			
+var			

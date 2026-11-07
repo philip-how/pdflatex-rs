@@ -111,6 +111,9 @@ impl Kpse {
         if name.is_empty() {
             return None;
         }
+        if format == Format::Pk {
+            return self.find_glyph(&name);
+        }
         let variants = format.variants(&name, self.try_std_extension_first);
         if is_explicit(&name) {
             for variant in &variants {
