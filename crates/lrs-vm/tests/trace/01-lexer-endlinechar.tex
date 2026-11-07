@@ -1,0 +1,16 @@
+\input prelude
+\showthe\endlinechar
+\def\x#1{\message{[\detokenize{#1}]}}
+\x{ab
+cd}
+\def\y#1{\message{<\detokenize{#1}>}}
+\y{ab% comment
+cd}
+\endlinechar=-1
+\def\z#1{\message{(\detokenize{#1})}}
+\z{ef
+gh}
+\showthe\endlinechar
+\endlinechar=13
+\showthe\endlinechar
+\end

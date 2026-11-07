@@ -1,0 +1,13 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-the.tex
+(./03-expansion-the.tex (./prelude.tex) 42 1.5pt 2.0pt plus 1.0fil 3.0mu abc \tenrm  11 43 97
+> \tenrm .
+<recently read> \font 
+                      
+l.14 \showthe\font
+                  
+
+ )
+No pages of output.

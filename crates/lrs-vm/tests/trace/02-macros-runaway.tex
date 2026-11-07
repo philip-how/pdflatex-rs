@@ -1,0 +1,7 @@
+\input prelude
+% intentional error: delimited argument runs into \par
+\def\x#1.{[#1]}
+\x abc
+
+\message{AFTER-RUNAWAY}
+\end

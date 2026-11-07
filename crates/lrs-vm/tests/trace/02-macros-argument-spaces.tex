@@ -1,0 +1,13 @@
+\input prelude
+\def\a#1{[#1]}
+\message{\a   X}
+\message{\a {}}
+\def\b#1#2{<#1|#2>}
+\message{\b {A} {B}}
+\message{\b AB}
+\message{\b {}{}}
+\def\c#1.{[#1]}
+\message{\c  spaced .}
+\show\a
+\show\b
+\end

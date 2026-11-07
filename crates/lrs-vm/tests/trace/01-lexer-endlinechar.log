@@ -1,0 +1,20 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-endlinechar.tex
+(./01-lexer-endlinechar.tex (./prelude.tex)
+> 13.
+l.2 \showthe\endlinechar
+                        
+
+[ab cd] <abcd> (efgh)
+> -1.
+l.13 \showthe\endlinechar
+                         
+
+> 13.
+l.15 \showthe\endlinechar
+                         
+
+ )
+No pages of output.

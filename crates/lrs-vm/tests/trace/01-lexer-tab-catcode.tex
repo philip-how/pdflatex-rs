@@ -1,0 +1,10 @@
+\input prelude
+\message{A	B}
+\catcode`\^^I=13
+\def^^I{[TAB]}
+\message{A^^IB}
+\show^^I
+\catcode`\^^I=10
+\message{A	B}
+\showthe\catcode`\^^I
+\end

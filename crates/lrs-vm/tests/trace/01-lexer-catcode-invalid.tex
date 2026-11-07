@@ -1,0 +1,8 @@
+\input prelude
+% intentional error: a catcode-15 character is invalid
+\catcode`\?=15
+\showthe\catcode`\?
+\message{BEFORE}
+\message{A?B}
+\message{AFTER}
+\end

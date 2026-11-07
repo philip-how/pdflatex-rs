@@ -1,0 +1,32 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-expandafter.tex
+(./03-expansion-expandafter.tex (./prelude.tex)
+> \C=macro:
+->A\B .
+l.5 \show\C
+           
+
+> \F=macro:
+->[A/B].
+l.8 \show\F
+           
+
+> \G=macro:
+->[A/B].
+l.10 \show\G
+            
+
+> \D=macro:
+->\b .
+l.15 \show\D
+            
+
+> \E=macro:
+->\c .
+l.17 \show\E
+            
+
+ )
+No pages of output.

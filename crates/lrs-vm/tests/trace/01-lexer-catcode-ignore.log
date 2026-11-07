@@ -1,0 +1,17 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-catcode-ignore.tex
+(./01-lexer-catcode-ignore.tex (./prelude.tex)
+> 9.
+l.3 \showthe\catcode`\@
+                       
+
+AB OK
+> \foo=macro:
+->OK.
+l.7 \show\foo
+             
+
+ )
+No pages of output.

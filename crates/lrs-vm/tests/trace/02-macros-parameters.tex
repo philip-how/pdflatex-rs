@@ -1,0 +1,12 @@
+\input prelude
+\def\pair#1#2{(#1,#2)}
+\message{\pair AB}
+\message{\pair{A}{B}}
+\message{\pair A {B C}}
+\def\three#1#2#3{#3#2#1}
+\message{\three abc}
+\def\empty#1{[#1]}
+\message{\empty{}}
+\show\pair
+\show\three
+\end

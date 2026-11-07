@@ -1,0 +1,16 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**01-lexer-catcode-comment.tex
+(./01-lexer-catcode-comment.tex (./prelude.tex)
+> 14.
+l.3 \showthe\catcode`\;
+                       
+
+AC DE F
+> 14.
+l.10 \showthe\catcode`\;
+                        
+
+ )
+No pages of output.
