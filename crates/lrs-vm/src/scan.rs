@@ -1,5 +1,6 @@
 //! Basic scanners (`tex.web` §403-486).
 
+use crate::arith::{nx_plus_y, xn_over_d};
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
@@ -852,7 +853,7 @@ impl Vm {
             self.attach_fraction(&mut f, &mut arith_error);
         } else {
             // §457: an internal dimension may follow the number.
-            let save_cur_val = self.cur_val as i64;
+            let save_cur_val = self.cur_val;
             loop {
                 self.get_x_token();
                 if self.cur_cmd != SPACER {
@@ -871,26 +872,26 @@ impl Vm {
                 } else {
                     self.scan_something_internal(DIMEN_VAL, false);
                 }
-                let v = self.cur_val as i64;
-                let frac = xn_over_d(v, f, 65536);
-                self.cur_val = (save_cur_val * v + frac) as i32;
+                let v = self.cur_val;
+                let frac = xn_over_d(v, f as i32, 65536, &mut arith_error);
+                self.cur_val = nx_plus_y(save_cur_val, v, frac.0, &mut arith_error);
                 self.attach_sign(negative, arith_error);
                 return;
             }
             self.back_input();
 
             // §458: em and ex.
-            let mut internal_v: Option<i64> = None;
+            let mut internal_v: Option<i32> = None;
             if !mu {
                 if self.scan_keyword("em") {
-                    internal_v = Some(self.quad() as i64);
+                    internal_v = Some(self.quad());
                 } else if self.scan_keyword("ex") {
-                    internal_v = Some(self.x_height() as i64);
+                    internal_v = Some(self.x_height());
                 }
             }
             if let Some(v) = internal_v {
-                let frac = xn_over_d(v, f, 65536);
-                self.cur_val = (save_cur_val * v + frac) as i32;
+                let frac = xn_over_d(v, f as i32, 65536, &mut arith_error);
+                self.cur_val = nx_plus_y(save_cur_val, v, frac.0, &mut arith_error);
                 self.scan_optional_space();
                 self.attach_sign(negative, arith_error);
                 return;
@@ -915,7 +916,7 @@ impl Vm {
             } else {
                 // §460: true and the ordinary units.
                 if self.scan_keyword("true") {
-                    self.prepare_mag(&mut f);
+                    self.prepare_mag(&mut f, &mut arith_error);
                 }
                 if self.scan_keyword("pt") {
                     self.attach_fraction(&mut f, &mut arith_error);
@@ -967,10 +968,10 @@ impl Vm {
                     if sp {
                         // scaled points: the fraction is discarded (§461).
                     } else {
-                        let (q, rem) = xn_over_d_pair(self.cur_val as i64, num, denom);
+                        let (q, rem) =
+                            xn_over_d(self.cur_val, num as i32, denom as i32, &mut arith_error);
                         self.cur_val = q;
-                        let big = num * f + 65536 * rem;
-                        let mut f2 = big / denom;
+                        let mut f2 = (num * f + 65536 * rem as i64) / denom;
                         self.cur_val += (f2 / 65536) as i32;
                         f2 %= 65536;
                         f = f2;
@@ -1007,13 +1008,12 @@ impl Vm {
         self.cur_val_level = DIMEN_VAL;
     }
 
-    fn prepare_mag(&mut self, f: &mut i64) {
+    fn prepare_mag(&mut self, f: &mut i64, arith_error: &mut bool) {
         let mag = self.eqtb.int_par(MAG_CODE);
-        if mag != 1000 && mag != 0 {
-            let (q, rem) = xn_over_d_pair(self.cur_val as i64, 1000, mag as i64);
+        if mag != 1000 && mag > 0 {
+            let (q, rem) = xn_over_d(self.cur_val, 1000, mag, arith_error);
             self.cur_val = q;
-            let big = 1000 * *f + 65536 * rem;
-            let mut f2 = big / mag as i64;
+            let mut f2 = (1000 * *f + 65536 * rem as i64) / mag as i64;
             self.cur_val += (f2 / 65536) as i32;
             f2 %= 65536;
             *f = f2;
@@ -1041,22 +1041,6 @@ impl Vm {
         }
         (a + 1) / 2
     }
-}
-
-fn xn_over_d(x: i64, y: i64, z: i64) -> i64 {
-    if z == 0 {
-        return i32::MAX as i64;
-    }
-    x * y / z
-}
-
-fn xn_over_d_pair(x: i64, y: i64, z: i64) -> (i32, i64) {
-    if z == 0 {
-        return (i32::MAX, 0);
-    }
-    let q = x * y / z;
-    let r = x * y % z;
-    (q as i32, r)
 }
 
 /// Scanners are called by the command handlers; they register no primitives.

@@ -7,6 +7,7 @@
 //! can be serialized into a format file later.
 
 pub mod assign;
+pub mod arith;
 pub mod cmd;
 pub mod cond;
 pub mod dispatch;
