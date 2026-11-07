@@ -384,6 +384,13 @@ impl Vm {
 
     // §462: scan_something_internal.
     pub fn scan_something_internal(&mut self, level: ValueLevel, negative: bool) {
+        // pdftex.web §51: the internalised `\pdfprimitive` marker makes the
+        // following token's primitive meaning visible to the scanner.
+        if self.cur_cmd == IGNORE_SPACES && self.cur_chr == 1 {
+            self.resolve_primitive_token();
+            self.scan_something_internal(level, negative);
+            return;
+        }
         let payload = self.eqtb.payload(self.cur_cs).clone();
         match self.cur_cmd {
             DEF_CODE => {
@@ -514,6 +521,15 @@ impl Vm {
                     } else {
                         spec.shrink_order as i32
                     });
+                } else if m == crate::pdfext::PDFTEX_VERSION_CODE {
+                    self.cur_val = ScannedValue::Int(crate::pdfutil::PDFTEX_VERSION);
+                } else if m == crate::pdfext::ELAPSED_TIME_CODE {
+                    self.cur_val = ScannedValue::Int(self.pdf.elapsed());
+                } else if m == crate::pdfext::PDF_SHELL_ESCAPE_CODE {
+                    // Pinned pdfTeX runs in restricted shell-escape mode.
+                    self.cur_val = ScannedValue::Int(2);
+                } else if m == crate::pdfext::RANDOM_SEED_CODE {
+                    self.cur_val = ScannedValue::Int(self.pdf.random_seed);
                 } else if m == GLUE_STRETCH_CODE || m == GLUE_SHRINK_CODE {
                     let spec = self.scan_glue(ValueLevel::Glue);
                     self.cur_val = ScannedValue::Dimen(if m == GLUE_STRETCH_CODE {
@@ -665,6 +681,12 @@ impl Vm {
         if c == crate::expand::EXPANDED_CODE {
             let list = self.scan_toks(false, true);
             self.back_list(list);
+            return;
+        }
+        if (7..=32).contains(&c) {
+            let bytes = self.pdf_convert_bytes(c);
+            let toks = Self::string_tokens(&bytes);
+            self.back_list(toks.as_slice().to_vec());
             return;
         }
         // Scan the argument before switching the selector, like the WEB code.

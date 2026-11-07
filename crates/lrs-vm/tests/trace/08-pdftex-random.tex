@@ -1,0 +1,15 @@
+\input prelude
+\pdfsetrandomseed 12345
+\showthe\pdfrandomseed
+\count0=\pdfuniformdeviate 1000 \showthe\count0
+\count0=\pdfuniformdeviate 1000 \showthe\count0
+\count0=\pdfuniformdeviate 1000 \showthe\count0
+\count0=\pdfuniformdeviate -1000 \showthe\count0
+\count1=\pdfnormaldeviate \showthe\count1
+\count1=\pdfnormaldeviate \showthe\count1
+\pdfsetrandomseed -77
+\showthe\pdfrandomseed
+\count0=\pdfuniformdeviate 1000000 \showthe\count0
+\pdfsetrandomseed 12345
+\count0=\pdfuniformdeviate 1000 \showthe\count0
+\end

@@ -84,6 +84,13 @@
 08-etex-ifcsname
 08-etex-ifdefined
 08-etex-unexpanded-message
+08-etex-version
+08-pdftex-escapes
+08-pdftex-files
+08-pdftex-primitive
+08-pdftex-random
+08-pdftex-timer
+08-pdftex-versions
 10-fonts-at-scaled
 10-fonts-at-scaled-edge
 10-fonts-em-ex

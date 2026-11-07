@@ -1,0 +1,16 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-pdftex-versions.tex
+(./08-pdftex-versions.tex (./prelude.tex)
+> 140.
+l.2 \showthe\pdftexversion
+                          
+
+[29] [This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2]
+> 2.
+l.5 \showthe\pdfshellescape
+                           
+
+[08-pdftex-versions] )
+No pages of output.

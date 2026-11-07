@@ -1,0 +1,12 @@
+\input prelude
+\message{[\pdfescapestring{a(b)c\\d\pdfescapehex{x}}]}
+\message{[\pdfescapename{a b(c)#d/e}]}
+\message{[\pdfescapehex{abc}]}
+\message{[\pdfunescapehex{616263}]}
+\message{[\pdfunescapehex{4142434}]}
+\message{[\pdfunescapehex{zz41zz42}]}
+\ifnum\pdfstrcmp{abc}{abc}=0 \message{eq}\fi
+\ifnum\pdfstrcmp{abc}{abd}<0 \message{lt}\fi
+\ifnum\pdfstrcmp{abd}{abc}>0 \message{gt}\fi
+\ifnum\pdfstrcmp{ab}{abc}<0 \message{short}\fi
+\end

@@ -481,6 +481,10 @@ pub(crate) fn expand_after_dispatch(vm: &mut Vm) {
 }
 
 fn expand_no_expand(vm: &mut Vm) {
+    if vm.cur_chr == 1 {
+        vm.do_pdfprimitive();
+        return;
+    }
     let save = vm.scanner_status;
     vm.scanner_status = NORMAL;
     vm.get_token();

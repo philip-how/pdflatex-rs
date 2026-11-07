@@ -86,7 +86,8 @@ impl<'a> Registry<'a> {
             .set_frozen(index, cmd, Payload::for_command(cmd, value));
         self.eqtb
             .primitives
-            .insert(name.as_bytes().to_vec(), (cmd, value));
+            .entry(name.as_bytes().to_vec())
+            .or_insert((cmd, value));
     }
 
     /// Register the handler for one assignment command code (§1208).

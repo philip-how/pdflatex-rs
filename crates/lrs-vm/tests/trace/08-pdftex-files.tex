@@ -1,0 +1,10 @@
+\input prelude
+\message{size=\pdffilesize{aux/data.txt}}
+\message{missing=[\pdffilesize{aux/nosuch.txt}]}
+\message{md5=[\pdfmdfivesum{abc}]}
+\message{filemd5=[\pdfmdfivesum file {aux/data.txt}]}
+\message{dump=[\pdffiledump offset 1 length 4 {aux/data.txt}]}
+\message{dump2=[\pdffiledump length 3 {aux/data.txt}]}
+\message{moddate=\ifnum\pdfstrcmp{\pdffilemoddate{aux/data.txt}}{}=0 EMPTY\else NONEMPTY\fi}
+\message{creation=\ifnum\pdfstrcmp{\pdfcreationdate}{}=0 EMPTY\else NONEMPTY\fi}
+\end

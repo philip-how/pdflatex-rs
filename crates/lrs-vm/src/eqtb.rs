@@ -32,7 +32,9 @@ pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
 pub const FROZEN_NULL_FONT: usize = FROZEN_CONTROL_SEQUENCE + 10;
-pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 11;
+/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).
+pub const FROZEN_PRIMITIVE: usize = FROZEN_CONTROL_SEQUENCE + 11;
+pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 12;
 /// First dynamically allocated multiletter control sequence.
 pub const HASH_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
 
@@ -489,6 +491,7 @@ impl CsTable {
             (END_WRITE, "endwrite"),
             (FROZEN_DONT_EXPAND, "notexpanded:"),
             (FROZEN_NULL_FONT, "nullfont"),
+            (FROZEN_PRIMITIVE, "pdfprimitive"),
         ] {
             names[i] = Some(name.as_bytes().to_vec());
         }

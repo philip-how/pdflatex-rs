@@ -22,6 +22,9 @@ pub mod input;
 pub mod io;
 pub mod mathmode;
 pub mod nodes;
+pub mod pdfext;
+pub mod pdfstate;
+pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
@@ -124,6 +127,8 @@ pub struct State {
     pub shown_mode: i32,
     /// pdfTeX `is_in_csname`, used by `\ifincsname`.
     pub is_in_csname: bool,
+    /// pdfTeX random-number and timer state.
+    pub pdf: crate::pdfstate::PdfState,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -238,6 +243,7 @@ impl Vm {
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
+            pdf: crate::pdfstate::PdfState::new(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,

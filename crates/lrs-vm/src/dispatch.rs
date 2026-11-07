@@ -68,6 +68,12 @@ impl Vm {
                 self.after_token = Some(self.cur_tok);
             }
             IGNORE_SPACES => {
+                if self.cur_chr == 1 {
+                    // pdftex.web §28: the internalised `\pdfprimitive`
+                    // marker substitutes the next primitive and re-dispatches.
+                    self.resolve_primitive_token();
+                    return self.dispatch();
+                }
                 loop {
                     self.get_x_token();
                     if self.cur_cmd != SPACER {
@@ -78,6 +84,14 @@ impl Vm {
                     return false;
                 }
                 return self.dispatch();
+            }
+            EXTENSION => {
+                let code = self.cur_chr;
+                if !self.do_pdf_extension(code) {
+                    self.print_err("lrs-vm: command not implemented in this milestone");
+                    self.help(&["This part of TeX belongs to a later milestone."]);
+                    self.error();
+                }
             }
             MESSAGE => self.issue_message(),
             XRAY => self.show_whatever(),
@@ -291,6 +305,7 @@ impl Vm {
         crate::expand::register(&mut r);
         crate::cond::register(&mut r);
         crate::expr::register(&mut r);
+        crate::pdfext::register(&mut r);
         crate::scan::register(&mut r);
         crate::assign::register(&mut r);
         crate::io::register(&mut r);
