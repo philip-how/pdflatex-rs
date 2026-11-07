@@ -12,3 +12,4 @@
 
 /.cmp-tmp
 /.spec
+__pycache__/
