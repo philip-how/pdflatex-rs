@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{graphicx,xcolor}
+\usepackage{hyperref}
+\begin{document}
+\section{Graphics and document semantics}\label{graphics}
+\textcolor{red}{Red text} \colorbox{blue!20}{Blue background}
+\fbox{Framed material} \rotatebox{25}{Rotated text}.
+\href{https://arxiv.org/abs/1706.03762}{A link to Attention Is All You Need}.
+\begin{picture}(180,90)
+\put(0,0){\line(1,0){170}}\put(0,0){\line(0,1){80}}
+\put(20,20){\circle{20}}\put(50,10){\vector(2,1){100}}
+\put(75,60){\makebox(50,15){Diagram}}
+\end{picture}
+\rule{0.25pt}{10pt}\hspace{10pt}\rule{100pt}{0.25pt}
+\end{document}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "papers": {
+    "gan": {
+      "replacements": [
+        {
+          "file": "adversarial.tex",
+          "before": "\\newcommand{\\theHalgorithm}{\\arabic{algorithm}}",
+          "after": "\\providecommand{\\theHalgorithm}{\\arabic{algorithm}}",
+          "reason": "Current algorithm.sty already defines this hyperlink counter. Preserve its definition."
+        }
+      ]
+    },
+    "higgs": {
+      "replacements": [
+        {
+          "file": "preprintcover.sty",
+          "before": "\t\\RequirePackage{graphicx}\n",
+          "after": "",
+          "reason": "The main document already loads graphicx. Modern LaTeX rejects this redundant package load inside the grouped cover header."
+        }
+      ],
+      "convert_eps": true
+    }
+  }
+}
