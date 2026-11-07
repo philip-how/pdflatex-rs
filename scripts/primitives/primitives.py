@@ -461,11 +461,15 @@ def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
     for name, info in adjunct.items():
         milestones[name] = info["order"]
 
+    traced_expandable = sorted(
+        name for name in first if name in prims and prims[name]["kind"] == "expandable"
+    )
     data = {
         "total_commands": sum(counts.values()),
         "traced": len(first),
         "adjunct": adjunct,
         "milestones": milestones,
+        "traced_expandable": traced_expandable,
         "fonts": {
             "assignments": len(font_lines),
             "nullfont": nullfont,
@@ -499,6 +503,11 @@ def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
     print(
         f"fonts: {data['fonts']['assignments']} assignments, "
         f"{len(tfms)} TFMs; setbox={data['setbox']} shipout={data['shipout']} par={data['par']}",
+        file=sys.stderr,
+    )
+    print(
+        f"expandable primitives traced: {len(traced_expandable)} "
+        f"({', '.join(traced_expandable[:10])}, ...)",
         file=sys.stderr,
     )
     print(
@@ -846,7 +855,10 @@ def render() -> None:
         "`\\tracingcommands=3`, `\\tracingonline=0`, `\\tracingmacros=0`, then inputs "
         "`latex.ltx`, which ends in `\\dump`.  The binary is run with the fmtutil options "
         "`-ini -etex -translate-file=cp227.tcx`.  `bootstrap.tsv` records the first-use "
-        "ordinal and count of every traced primitive."
+        "ordinal and count of every traced primitive.  The trace contains "
+        f"{len(boot['traced_expandable'])} expandable primitives "
+        f"({', '.join(boot['traced_expandable'][:6])}, ...), so `\\tracingcommands=3` does "
+        "expose expandable primitives executed in the main loop."
     )
     out.append(
         "4. Runtime: `pdflatex -no-shell-escape` with the same tracing, from `\\documentclass`. "

@@ -1,0 +1,357 @@
+{
+ "total_commands": 19491428,
+ "traced": 152,
+ "adjunct": {
+  "hbox": {
+   "order": 289459,
+   "note": "box type consumed after \\setbox (expl3-code.tex:35309)"
+  },
+  "endcsname": {
+   "order": 612,
+   "note": "terminates every \\csname"
+  },
+  "openout": {
+   "order": 75,
+   "note": "after first \\immediate (latex.ltx:176)"
+  },
+  "write": {
+   "order": 76,
+   "note": "after second \\immediate (latex.ltx:177)"
+  },
+  "closeout": {
+   "order": 77,
+   "note": "after third \\immediate (latex.ltx:178)"
+  },
+  "pdftexversion": {
+   "order": 19413121,
+   "note": "read by the scanner at latex.ltx:22502"
+  }
+ },
+ "milestones": {
+  "ifnum": 1,
+  "catcode": 2,
+  "ifx": 4,
+  "else": 5,
+  "chardef": 9,
+  "countdef": 11,
+  "let": 12,
+  "fi": 16,
+  "newlinechar": 22,
+  "def": 23,
+  "long": 33,
+  "input": 49,
+  "begingroup": 50,
+  "count": 51,
+  "divide": 52,
+  "multiply": 54,
+  "advance": 55,
+  "edef": 56,
+  "the": 58,
+  "number": 59,
+  "immediate": 75,
+  "endlinechar": 79,
+  "openin": 81,
+  "ifeof": 82,
+  "read": 83,
+  "gdef": 86,
+  "relax": 87,
+  "closein": 90,
+  "endgroup": 94,
+  "noexpand": 96,
+  "expandafter": 97,
+  "meaning": 98,
+  "string": 121,
+  "if": 122,
+  "message": 140,
+  "mathchardef": 148,
+  "dimendef": 170,
+  "skipdef": 173,
+  "toksdef": 174,
+  "global": 210,
+  "dimen": 251,
+  "skip": 263,
+  "pretolerance": 315,
+  "tolerance": 316,
+  "hbadness": 317,
+  "vbadness": 318,
+  "linepenalty": 319,
+  "hyphenpenalty": 320,
+  "exhyphenpenalty": 321,
+  "binoppenalty": 322,
+  "relpenalty": 323,
+  "clubpenalty": 324,
+  "widowpenalty": 325,
+  "displaywidowpenalty": 326,
+  "brokenpenalty": 327,
+  "predisplaypenalty": 328,
+  "doublehyphendemerits": 329,
+  "finalhyphendemerits": 330,
+  "adjdemerits": 331,
+  "tracinglostchars": 332,
+  "ifdefined": 333,
+  "uchyph": 336,
+  "defaulthyphenchar": 337,
+  "defaultskewchar": 338,
+  "delimiterfactor": 339,
+  "showboxbreadth": 340,
+  "showboxdepth": 341,
+  "errorcontextlines": 342,
+  "hfuzz": 343,
+  "vfuzz": 344,
+  "overfullrule": 345,
+  "maxdepth": 346,
+  "splitmaxdepth": 347,
+  "boxmaxdepth": 348,
+  "delimitershortfall": 349,
+  "nulldelimiterspace": 350,
+  "scriptspace": 351,
+  "parindent": 352,
+  "parskip": 353,
+  "abovedisplayskip": 354,
+  "abovedisplayshortskip": 355,
+  "belowdisplayskip": 356,
+  "belowdisplayshortskip": 357,
+  "topskip": 358,
+  "splittopskip": 359,
+  "parfillskip": 360,
+  "protected": 435,
+  "sfcode": 497,
+  "iffalse": 522,
+  "everyjob": 538,
+  "toks": 547,
+  "csname": 612,
+  "detokenize": 739,
+  "expanded": 2854,
+  "romannumeral": 2858,
+  "xdef": 3391,
+  "ifcsname": 5162,
+  "iftrue": 5163,
+  "ifcat": 5165,
+  "unexpanded": 5169,
+  "lccode": 47209,
+  "lowercase": 47211,
+  "pdfstrcmp": 48904,
+  "ifodd": 64898,
+  "pdftexrevision": 73038,
+  "ifcase": 96704,
+  "or": 96720,
+  "showstream": 144147,
+  "escapechar": 144285,
+  "pdffilesize": 150531,
+  "muskipdef": 156934,
+  "muskip": 156939,
+  "font": 171970,
+  "fontdimen": 171990,
+  "ifpdfabsnum": 177035,
+  "hyphenchar": 178547,
+  "setbox": 289459,
+  "unless": 292992,
+  "readline": 293094,
+  "par": 19213414,
+  "futurelet": 19213626,
+  "ifdim": 19238739,
+  "everypar": 19240161,
+  "ifhmode": 19244820,
+  "everydisplay": 19256564,
+  "everymath": 19256568,
+  "afterassignment": 19267022,
+  "endinput": 19267573,
+  "mathcode": 19291456,
+  "delcode": 19295695,
+  "thinmuskip": 19319981,
+  "medmuskip": 19319982,
+  "thickmuskip": 19319983,
+  "maxdeadcycles": 19377307,
+  "output": 19378953,
+  "tracingstats": 19396479,
+  "vsize": 19399547,
+  "uccode": 19399572,
+  "jobname": 19411782,
+  "language": 19412272,
+  "lefthyphenmin": 19412276,
+  "patterns": 19412287,
+  "hyphenation": 19412288,
+  "righthyphenmin": 19412305,
+  "ignorespaces": 19412313,
+  "pdfglyphtounicode": 19413137,
+  "pdfgentounicode": 19418792,
+  "uppercase": 19420169,
+  "partokencontext": 19450039,
+  "errhelp": 19450052,
+  "errorstopmode": 19491427,
+  "dump": 19491428,
+  "hbox": 289459,
+  "endcsname": 612,
+  "openout": 75,
+  "write": 76,
+  "closeout": 77,
+  "pdftexversion": 19413121
+ },
+ "traced_expandable": [
+  "csname",
+  "detokenize",
+  "else",
+  "expandafter",
+  "expanded",
+  "fi",
+  "if",
+  "ifcase",
+  "ifcat",
+  "ifcsname",
+  "ifdefined",
+  "ifdim",
+  "ifeof",
+  "iffalse",
+  "ifhmode",
+  "ifnum",
+  "ifodd",
+  "ifpdfabsnum",
+  "iftrue",
+  "ifx",
+  "jobname",
+  "lowercase",
+  "meaning",
+  "noexpand",
+  "number",
+  "or",
+  "pdffilesize",
+  "pdfstrcmp",
+  "pdftexrevision",
+  "romannumeral",
+  "string",
+  "the",
+  "unexpanded",
+  "unless",
+  "uppercase"
+ ],
+ "fonts": {
+  "assignments": 41,
+  "nullfont": 1,
+  "tiny_cmr10": 26,
+  "real": 14,
+  "tfms": [
+   "cmex10",
+   "cmmi10",
+   "cmmi5",
+   "cmmi7",
+   "cmr10",
+   "cmr5",
+   "cmr7",
+   "cmsy10",
+   "cmsy5",
+   "cmsy7",
+   "lcircle10",
+   "lcirclew10",
+   "line10",
+   "linew10"
+  ]
+ },
+ "setbox": 1,
+ "shipout": 0,
+ "par": 77,
+ "existence_only": [
+  {
+   "primitive": "eTeXversion",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "latex.ltx",
+     "line": 113
+    }
+   ]
+  },
+  {
+   "primitive": "ifincsname",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "utf8.def",
+     "line": 46
+    }
+   ]
+  },
+  {
+   "primitive": "inputlineno",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "latex.ltx",
+     "line": 296
+    }
+   ]
+  },
+  {
+   "primitive": "marks",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "latex.ltx",
+     "line": 22344
+    }
+   ]
+  },
+  {
+   "primitive": "numexpr",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "latex.ltx",
+     "line": 417
+    },
+    {
+     "test": "\\ifx",
+     "file": "latex.ltx",
+     "line": 1745
+    },
+    {
+     "test": "\\ifx",
+     "file": "utf8.def",
+     "line": 266
+    },
+    {
+     "test": "\\ifx",
+     "file": "utf8.def",
+     "line": 296
+    }
+   ]
+  },
+  {
+   "primitive": "pdfhorigin",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "atbegshi.sty",
+     "line": 478
+    }
+   ]
+  },
+  {
+   "primitive": "pdfvorigin",
+   "tests": [
+    {
+     "test": "\\ifx",
+     "file": "atbegshi.sty",
+     "line": 480
+    }
+   ]
+  },
+  {
+   "primitive": "tracingstacklevels",
+   "tests": [
+    {
+     "test": "\\ifdefined",
+     "file": "latex.ltx",
+     "line": 662
+    },
+    {
+     "test": "\\ifdefined",
+     "file": "latex.ltx",
+     "line": 679
+    }
+   ]
+  }
+ ],
+ "log_bytes": 262764343,
+ "elapsed": 7.0369367599487305,
+ "rc": 0
+}
