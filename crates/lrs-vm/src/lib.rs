@@ -846,7 +846,15 @@ impl Vm {
 
         // §1309: if the first line does not start with an escape character,
         // `\input` is assumed.
-        let first_char = self.buffer.get(1).copied().unwrap_or(0);
+        // etex.ch §53a `<Enable eTeX, if requested>`: in INITEX a leading
+        // `*` on the first line enters extended mode and is skipped.
+        if self.ini && self.format_ident == " (INITEX)" && bytes.first() == Some(&b'*') {
+            self.etex = true;
+            let lvl = self.input_stack.first_mut().unwrap();
+            lvl.loc = 2;
+        }
+        let loc = self.input_stack.first().map(|l| l.loc).unwrap_or(1);
+        let first_char = self.buffer.get(loc).copied().unwrap_or(0);
         if !bytes.is_empty() && self.eqtb.cat_code(first_char) != ESCAPE {
             self.start_input();
         }
@@ -895,6 +903,9 @@ impl Vm {
                     self.write_log_line("entering extended mode");
                     self.write_log_line(" restricted \\write18 enabled.");
                     self.write_log_line(" %&-line parsing enabled.");
+                }
+                if let Some(tcx) = self.host.translate_display.clone() {
+                    self.write_log_line(&format!(" ({tcx})"));
                 }
                 self.host.write_log(b"**");
                 self.file_offset = 2;

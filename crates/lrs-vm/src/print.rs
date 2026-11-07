@@ -112,7 +112,7 @@ impl Vm {
         }
         let nl = self.new_line_char();
         self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, -1);
-        if (32..=126).contains(&s) {
+        if self.host.printable(s) {
             self.print_char(s);
         } else if s >= 0 && s < 256 {
             let c = s as u8;

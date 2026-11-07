@@ -188,7 +188,7 @@ impl Vm {
             self.job_name = fname.name.clone();
             self.open_log_file();
         }
-        let lines = Host::read_file_lines(&path);
+        let lines = self.host.read_file_lines(&path);
         let file = self.files.len();
         self.files.push(FileData {
             name: fname.name.clone(),
