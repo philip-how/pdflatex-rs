@@ -120,7 +120,8 @@ impl Vm {
         }
         let mut state: State = bincode::deserialize(&data[12..])
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
-        scrub_loaded_state(&mut state);
+        let max_print_line = self.host.max_print_line.unwrap_or(79);
+        scrub_loaded_state(&mut state, max_print_line);
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
@@ -156,7 +157,7 @@ fn find_format_file(name: &str) -> Option<PathBuf> {
 /// Fields that `store_fmt_file` does not dump in TeX: the input stack,
 /// open files, job/transcript names, selectors and transient diagnostics.
 /// Everything else comes back verbatim from the snapshot.
-fn scrub_loaded_state(state: &mut State) {
+fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.input_stack = vec![InputState {
         state: LexState::NewLine,
         index: 0,
@@ -194,6 +195,13 @@ fn scrub_loaded_state(state: &mut State) {
     state.term_offset = 0;
     state.file_offset = 0;
     state.tally = 0;
+    state.max_print_line = max_print_line;
+    state.error_line = 79;
+    state.half_error_line = 50;
+    state.trick_buf = vec![0; 79];
+    state.trick_count = 0;
+    state.first_count = 0;
+    state.context_l = 0;
     state.string_buf.clear();
     state.help_line = Default::default();
     state.help_ptr = 0;

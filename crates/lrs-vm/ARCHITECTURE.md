@@ -21,7 +21,7 @@ the owning track must be consulted first.  Everything else has one owner:
 | `eqtb.rs` | shared | interned control sequences, typed meanings/payloads, typed parameter/register families, typed save stack, checked `Level` |
 | `arith.rs` | shared | TeX's checked arithmetic: `mult_and_add`, `nx_plus_y`, `x_over_n`, `xn_over_d` (§453-455) |
 | `registry.rs` | shared | primitive registration and the per-command handler tables |
-| `input.rs` | track D / shared input | buffer, input stack, `get_next`, control-sequence scanning, `^^` reduction, `\input`, `back_input`, token-list stack (§300-365) |
+| `input.rs` | track D / shared input | buffer, input stack, `get_next`, control-sequence scanning, `^^` reduction, `\input`/`\read`/pseudo files, `back_input`, token-list stack (§300-365, §482-486) |
 | `expand.rs` | track B | macro parameter matching, `\expandafter`, `\noexpand`, `\csname`, `\the`/`\number`/`\string`/`\meaning` (§366-399, §466-474) |
 | `cond.rs` | track B | conditional stack, `\if...`, `\else`, `\fi`, e-TeX `\unless`/`\ifdefined`/`\ifcsname`, pdfTeX expandable utilities |
 | `scan.rs` | shared | `scan_int`, `scan_dimen`, `scan_glue`, `scan_keyword`, `scan_something_internal`, `scan_toks`, typed `ScannedValue` (§403-474) |
@@ -29,7 +29,7 @@ the owning track must be consulted first.  Everything else has one owner:
 | `nodes.rs` | shared | node arena (§133-160), `copy_node_list`/`flush_node_list` (§202-204), semantic nest (§211-219), box specs and `hpack`/`vpack` (§649-679), node display (§173-198), minimal `\hbox`/`\vbox`/`\setbox` |
 | `fonts.rs` | track C (done) | TFM loading (`read_font_info`), typed `FontInfo` records, font primitives (§1253-1258) |
 | `io.rs` | track D | `\message`, `\errmessage`, deferred writes, `\write`/`\openout`/`\closeout` |
-| `dump.rs` (future) | track D | format snapshot/load (`.lfmt`) |
+| `dump.rs` | track D | versioned `State` snapshot/load (`.lfmt`, serde + bincode) |
 | `print.rs`, `error.rs` | shared | byte printing, `^^` escaping, diagnostics, context |
 | `tracing.rs` | shared | `\show`, `\showbox`, `\showthe`, `\showgroups`, assignment/group tracing |
 | `dispatch.rs` | shared | `main_control` and the small central command dispatcher |

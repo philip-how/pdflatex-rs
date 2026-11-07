@@ -676,6 +676,7 @@ impl Vm {
             TRACING_IFS_CODE => "tracingifs",
             TRACING_NESTING_CODE => "tracingnesting",
             TRACING_ASSIGNS_CODE => "tracingassigns",
+            TRACING_SCAN_TOKENS_CODE => "tracingscantokens",
             _ => {
                 self.print_str("[unknown integer parameter!]");
                 return;
@@ -923,7 +924,9 @@ impl Vm {
                         EVERY_VBOX_LOC => "everyvbox",
                         EVERY_JOB_LOC => "everyjob",
                         EVERY_CR_LOC => "everycr",
-                        _ => "errhelp",
+                        ERR_HELP_LOC => "errhelp",
+                        EVERY_EOF_LOC => "everyeof",
+                        _ => "everyeof",
                     };
                     self.print_esc(name);
                 } else {

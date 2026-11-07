@@ -57,6 +57,8 @@
 08-etex-scantokens
 09-io-endinput
 09-io-everyeof-input
+09-io-input-linebreak
+09-io-input-missing
 09-io-input-nested
 09-io-input-quoted
 09-io-newlinechar

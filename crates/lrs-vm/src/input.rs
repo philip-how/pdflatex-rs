@@ -136,19 +136,21 @@ impl Vm {
     // §309: start_input.
     pub fn start_input(&mut self) {
         let fname = self.scan_file_name();
+        let scanned = fname.clone();
         let mut fname = fname;
         if fname.ext.is_empty() {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
         let Some((path, display)) = Host::find_file(&full, lrs_kpse::Format::Tex) else {
+            // §537 `prompt_file_name`: the attempted name (without the
+            // default .tex), the current line, then the batch-mode abort.
             self.print_err("I can't find file `");
-            self.print_str(&full);
+            self.print_str(&scanned.display());
             self.print_str("'.");
-            self.help(&[
-                "I can't find the file you asked for.",
-                "Please type another input file name.",
-            ]);
+            self.show_context();
+            self.print_nl("(Press Enter to retry, or Control-D to exit)");
+            self.print_nl("Please type another input file name");
             self.fatal_error("*** (job aborted, file error in nonstop mode)");
             return;
         };
