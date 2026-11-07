@@ -1,0 +1,19 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-hyph-exceptions-errors.tex
+(./17-hyph-exceptions-errors.tex (./prelude.tex)
+! Improper \hyphenation will be flushed.
+l.3 \hyphenation{a\relax
+                         b}
+Hyphenation exceptions must contain only letters
+and hyphens. But continue; I'll forgive and forget.
+
+! Not a letter.
+l.4 \hyphenation{a1
+                   b}
+Letters in \hyphenation words must have \lccode>0.
+Proceed; I'll ignore the character I just read.
+
+ )
+No pages of output.

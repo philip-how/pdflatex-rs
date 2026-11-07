@@ -1,0 +1,79 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**17-hyph-params.tex
+(./17-hyph-params.tex (./prelude.tex)
+> 0.
+l.6 \showthe\language
+                     
+
+> 0.
+l.7 \showthe\lefthyphenmin
+                          
+
+> 0.
+l.8 \showthe\righthyphenmin
+                           
+
+> 0.
+l.9 \showthe\uchyph
+                   
+
+> 0.
+l.10 \showthe\savinghyphcodes
+                             
+
+> 3.
+l.11 \language=3 \showthe\language
+                                  
+
+> 255.
+l.12 \language=255 \showthe\language
+                                    
+
+> 256.
+l.13 \language=256 \showthe\language
+                                    
+
+> -1.
+l.14 \language=-1 \showthe\language
+                                   
+
+> 0.
+l.15 \lefthyphenmin=0 \showthe\lefthyphenmin
+                                            
+
+> 63.
+l.16 \lefthyphenmin=63 \showthe\lefthyphenmin
+                                             
+
+> 64.
+l.17 \lefthyphenmin=64 \showthe\lefthyphenmin
+                                             
+
+> -1.
+l.18 \lefthyphenmin=-1 \showthe\lefthyphenmin
+                                             
+
+> 2.
+l.19 \righthyphenmin=2 \showthe\righthyphenmin
+                                              
+
+> 0.
+l.20 \uchyph=0 \showthe\uchyph
+                              
+
+> 1.
+l.21 \uchyph=1 \showthe\uchyph
+                              
+
+> 1.
+l.22 \savinghyphcodes=1 \showthe\savinghyphcodes
+                                                
+
+> 0.
+l.23 \savinghyphcodes=0 \showthe\savinghyphcodes
+                                                
+
+ )
+No pages of output.

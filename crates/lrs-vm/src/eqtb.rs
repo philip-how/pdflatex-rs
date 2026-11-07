@@ -9,7 +9,7 @@
 //! level it belonged to, so restoring is one routine rather than one per
 //! table (`etex.ch` §19.277-19.284).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::cmd;
 use crate::ids::*;
@@ -805,6 +805,10 @@ impl<T: Clone> RegFile<T> {
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
+    /// Names passed to `Registry::primitive`/`Vm::primitive`, in byte order.
+    /// Kept as plain data so `lrs-vm --list-primitives` reports exactly what
+    /// the engine registered (undefined names and frozen ids do not count).
+    pub primitive_names: BTreeSet<Vec<u8>>,
     pub save_stack: Vec<SaveEntry>,
     pub cur_level: Level,
     pub cur_group: u8,
@@ -841,6 +845,7 @@ impl Eqtb {
         let mut eqtb = Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
+            primitive_names: BTreeSet::new(),
             save_stack: Vec::new(),
             cur_level: Level::ONE,
             cur_group: cmd::BOTTOM_LEVEL,

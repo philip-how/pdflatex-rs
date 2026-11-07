@@ -62,6 +62,7 @@ impl<'a> Registry<'a> {
 
     /// Define a primitive under its byte name.
     pub fn primitive(&mut self, name: &str, cmd: u16, value: i32) {
+        self.eqtb.primitive_names.insert(name.as_bytes().to_vec());
         let cs = self.eqtb.id_lookup(name.as_bytes());
         let p = cs.0 as usize;
         if p >= self.eqtb.meanings.len() {

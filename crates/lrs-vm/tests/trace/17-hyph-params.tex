@@ -1,0 +1,28 @@
+% Hyphenation parameters: \language is clamped only when the trie is
+% consulted (tex.web §934 set_cur_lang); \lefthyphenmin and
+% \righthyphenmin are clamped by norm_min at paragraph start (§900);
+% \uchyph and e-TeX \savinghyphcodes are plain integer parameters.
+\input prelude
+\showthe\language
+\showthe\lefthyphenmin
+\showthe\righthyphenmin
+\showthe\uchyph
+\showthe\savinghyphcodes
+\language=3 \showthe\language
+\language=255 \showthe\language
+\language=256 \showthe\language
+\language=-1 \showthe\language
+\lefthyphenmin=0 \showthe\lefthyphenmin
+\lefthyphenmin=63 \showthe\lefthyphenmin
+\lefthyphenmin=64 \showthe\lefthyphenmin
+\lefthyphenmin=-1 \showthe\lefthyphenmin
+\righthyphenmin=2 \showthe\righthyphenmin
+\uchyph=0 \showthe\uchyph
+\uchyph=1 \showthe\uchyph
+\savinghyphcodes=1 \showthe\savinghyphcodes
+\savinghyphcodes=0 \showthe\savinghyphcodes
+\language=2 \patterns{xy1z}
+\hyphenation{xy-zz}
+\language=0 \patterns{ab1c}
+\hyphenation{ab-cd}
+\end
