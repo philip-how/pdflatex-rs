@@ -140,6 +140,24 @@ def font_inventory(doc: fitz.Document, page: fitz.Page) -> list[dict]:
     return sorted(result, key=lambda x: json.dumps(x, sort_keys=True))
 
 
+def image_record(doc: fitz.Document, image: dict) -> dict:
+    record = {k: serial(v) for k, v in image.items()
+              if k not in {"xref", "number", "bbox", "transform", "smask"}}
+    record["bbox"] = serial(image.get("bbox"))
+    record["transform"] = serial(image.get("transform"))
+    smask = image.get("smask")
+    if isinstance(smask, int) and smask > 0:
+        # The soft-mask xref is object numbering, not identity: hash its pixels.
+        try:
+            data = doc.extract_image(smask)
+            record["smask_sha256"] = hashlib.sha256(data["image"]).hexdigest()
+        except Exception:
+            record["smask_xref"] = smask
+    elif smask not in (None, 0):
+        record["smask"] = serial(smask)
+    return record
+
+
 def inspect_page(doc: fitz.Document, page: fitz.Page) -> dict:
     annotations = []
     for annot in page.annots() or []:
@@ -151,13 +169,7 @@ def inspect_page(doc: fitz.Document, page: fitz.Page) -> dict:
              for link in page.get_links()]
     widgets = [{"name": w.field_name, "value": w.field_value, "type": w.field_type,
                 "rect": serial(w.rect)} for w in page.widgets() or []]
-    images = []
-    for image in page.get_image_info(hashes=True):
-        images.append({k: serial(v) for k, v in image.items()
-                       if k not in {"xref", "number", "bbox", "transform"}
-                       and not str(k).startswith("smask")}
-                      | {"bbox": serial(image.get("bbox")),
-                         "transform": serial(image.get("transform"))})
+    images = [image_record(doc, image) for image in page.get_image_info(hashes=True)]
     return {
         "geometry": {"media_box": serial(page.mediabox), "crop_box": serial(page.cropbox),
                      "rotation": page.rotation, "rect": serial(page.rect)},
@@ -406,7 +418,7 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
     byte_equal = a_bytes == b_bytes
     result = {
         "gate_passed": False, "target_passed": False, "near_passed": False,
-        "byte_equal": byte_equal, "dpi": dpi,
+        "byte_equal": byte_equal, "dpi": GATE_DPI, "requested_dpi": dpi,
         "position_tolerance_bp": POSITION_TOLERANCE_BP,
         "reference_sha256": hashlib.sha256(a_bytes).hexdigest(),
         "candidate_sha256": hashlib.sha256(b_bytes).hexdigest(),
@@ -443,7 +455,7 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
                 page = a[index] if index < len(a) else b[index]
                 directory.mkdir(parents=True, exist_ok=True)
                 side = "reference" if index < len(a) else "candidate"
-                render(page, dpi).save(directory / f"{side}.png")
+                render(page, GATE_DPI).save(directory / f"{side}.png")
                 result["pages"].append({"page": number, "missing_from": "candidate" if side == "reference" else "reference"})
                 result["target_pages"].append({"page": number, "identical": False, "missing_from": "candidate" if side == "reference" else "reference"})
                 continue
@@ -479,7 +491,7 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
             if not target_identical:
                 target_page["first_different_byte"] = first_byte_difference(reference_content, candidate_content)
             result["target_pages"].append(target_page)
-            raster = raster_diff(ap, bp, dpi, directory)
+            raster = raster_diff(ap, bp, GATE_DPI, directory)
             if not raster["exact"]:
                 counts["raster"] += 1
             if counts:
