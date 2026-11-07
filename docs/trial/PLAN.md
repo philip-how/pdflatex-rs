@@ -71,16 +71,18 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
 
 `scripts/fetch-spec.sh` downloads into `.spec/` (gitignored).
 
-- `tex.web` and `etex.ch`: port their semantics, citing section numbers
-  (`// §366`) on ported routines.  Keep Knuth's naming condition: we never
-  call our program TeX.
-- `pdftex.web` is **GPL**.  Do not translate it into Rust.  pdfTeX-specific
-  behaviour is implemented from the pdfTeX manual and black-box experiments
-  with the real `pdftex`; when the source must be read to understand a
-  behaviour, write the finding up as a prose behaviour note in
-  `docs/trial/notes/` first, then implement from the note.
-- Data structures are idiomatic Rust (no global `mem` array), but control
-  flow and arithmetic follow the spec routine by routine.  Arithmetic:
+- `lrs-vm` is licensed **GPL-2.0-or-later** (other crates keep
+  MIT/Apache).  This lets us port from `pdftex.web` and pdfTeX's C sources
+  (`texk/web2c/pdftexdir/*.c`, e.g. `writet1.c`, `writefont.c`,
+  `writeenc.c`, `tounicode.c`) as well as `tex.web` and `etex.ch`.
+- Cite the source on ported routines (`// tex §366`, `// pdftex §1502`,
+  `// writet1.c: t1_subset`) so the code can be checked against it.  Keep
+  Knuth's naming condition: we never call our program TeX.
+- Port algorithms, not architecture.  Never copy the Pascal/C memory model:
+  no global `mem` array of words, no packed-field encodings, no global
+  mutable state, no goto-shaped control flow.  Data structures are
+  idiomatic Rust; control flow and arithmetic follow the source routine by
+  routine.  Arithmetic:
   `scaled` is i32 sp with TeX's `xn_over_d`, `x_over_n`, `nx_plus_y`,
   `badness`, `round_decimals`, `print_scaled` and TFM fix_word scaling
   (§571-575).  `glue_ratio` is `f64`, as in web2c, and is used exactly
