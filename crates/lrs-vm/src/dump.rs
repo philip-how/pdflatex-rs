@@ -130,23 +130,18 @@ impl Vm {
 
 /// Resolve `-fmt=NAME` the way pdfTeX's `open_fmt_file` does: a direct
 /// name first, then name + `.lfmt`, then name + `.fmt`, then kpathsea.
+/// All resolution happens through `Host::find_file`.
 fn find_format_file(name: &str) -> Option<PathBuf> {
-    let p = PathBuf::from(name);
-    if p.is_file() {
-        return Some(p);
-    }
-    for ext in [FORMAT_EXTENSION, ".fmt"] {
-        let candidate = PathBuf::from(format!("{name}{ext}"));
-        if candidate.is_file() {
-            return Some(candidate);
+    for candidate in [
+        name.to_string(),
+        format!("{name}{FORMAT_EXTENSION}"),
+        format!("{name}.fmt"),
+    ] {
+        if let Some((path, _)) = Host::find_file(&candidate, lrs_kpse::Format::Fmt) {
+            return Some(path);
         }
     }
-    if let Some((path, _)) = Host::find_file(&format!("{name}{FORMAT_EXTENSION}"), {
-        lrs_kpse::Format::Fmt
-    }) {
-        return Some(path);
-    }
-    Host::find_file(&format!("{name}.fmt"), lrs_kpse::Format::Fmt).map(|(p, _)| p)
+    None
 }
 
 /// Fields that `store_fmt_file` does not dump in TeX: the input stack,
