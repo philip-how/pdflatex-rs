@@ -216,6 +216,11 @@ impl Vm {
 
     /// `write_out`'s `scan_toks(false,true)` over `{tokens}`; the braces
     /// make the expansion balanced and keep it inside the token list.
+    ///
+    /// `scan_toks(..., true)` is the same expansion path as `\edef`
+    /// (`etex.ch` §27.478): `\protected` macros and `\unexpanded` are not
+    /// expanded.  Both the immediate and the deferred `\write` paths call
+    /// this routine, so they behave identically.
     fn expand_write_list(&mut self, tokens: &TokenList) -> TokenList {
         let mut list = Vec::with_capacity(tokens.len() + 2);
         list.push(Token::left_brace());
@@ -370,5 +375,69 @@ mod tests {
         let contents = std::fs::read(&path).expect("deferred output file");
         let _ = std::fs::remove_file(&path);
         assert_eq!(contents, b"hi!\n");
+    }
+
+    /// A deferred `\write` expands its stored tokens only when the whatsit
+    /// is executed, through the same `\edef` path as `\immediate\write`.
+    /// `\protected` and `\unexpanded` survive verbatim (§1370-1371).
+    #[test]
+    fn deferred_write_expands_like_edef() {
+        let path = std::env::temp_dir().join(format!(
+            "lrs-vm-outwhat-edef-{}-{}.txt",
+            std::process::id(),
+            8
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let p = vm.id_lookup(b"p");
+        vm.geq_define(
+            p,
+            Meaning::new(
+                crate::cmd::CALL,
+                Payload::Macro(TokenList::new(vec![
+                    Token::end_match(),
+                    Token::other(b'P'),
+                ])),
+            ),
+        );
+        let q = vm.id_lookup(b"q");
+        vm.geq_define(
+            q,
+            Meaning::new(
+                crate::cmd::CALL,
+                Payload::ProtectedMacro(TokenList::new(vec![
+                    Token::end_match(),
+                    Token::other(b'Q'),
+                ])),
+            ),
+        );
+        let open = vm.nodes.alloc(Node::Whatsit(Whatsit::Open {
+            stream: 8,
+            name: path.to_string_lossy().into_owned(),
+        }));
+        vm.out_what(open);
+        let unexpanded = vm.id_lookup(b"unexpanded");
+        let tokens = TokenList::new(vec![
+            Token::cs(p),
+            Token::other(b'|'),
+            Token::cs(q),
+            Token::other(b'|'),
+            Token::cs(unexpanded),
+            Token::left_brace(),
+            Token::cs(p),
+            Token::cs(q),
+            Token::right_brace(),
+        ]);
+        let write = vm.nodes.alloc(Node::Whatsit(Whatsit::Write {
+            stream: 8,
+            expansion: false,
+            tokens,
+        }));
+        vm.out_what(write);
+        let close = vm.nodes.alloc(Node::Whatsit(Whatsit::Close { stream: 8 }));
+        vm.out_what(close);
+        let contents = std::fs::read(&path).expect("deferred output file");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(contents, b"P|\\q |\\p \\q \n");
     }
 }

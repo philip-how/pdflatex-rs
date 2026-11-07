@@ -1,0 +1,18 @@
+\input prelude
+\def\x{XY}
+\def\p{P}
+\protected\def\q{Q}
+\protected\def\r#1{[R#1]}
+\immediate\write16{[\x\p]}
+\immediate\write16{[\q\p]}
+\immediate\write16{[\r{a}\p]}
+\immediate\write16{[\unexpanded{\x\q}]}
+\immediate\write16{[\unexpanded{\r{a}\p}]}
+\immediate\write16{[\noexpand\x \x]}
+\immediate\write16{[\string\x]}
+\immediate\write-1{[\q\p]}
+\immediate\write16{[\expanded{\x\q}]}
+\def\wrap{\unexpanded{\x\q}}
+\immediate\write16{[\wrap]}
+\edef\e{[\unexpanded{\x\q}]}\show\e
+\end

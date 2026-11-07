@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**09-io-write-protected.tex
+(./09-io-write-protected.tex (./prelude.tex)
+[XYP]
+[\q P]
+[\r {a}P]
+[\x \q ]
+[\r {a}\p ]
+[\x XY]
+[\x]
+[\q P]
+[XY\q ]
+[\x \q ]
+> \e=macro:
+->[\x \q ].
+l.17 \edef\e{[\unexpanded{\x\q}]}\show\e
+                                        
+
+ )
+No pages of output.
