@@ -425,9 +425,11 @@ def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
         ("\\ifx", re.compile(r"\\ifx\s*\\(?:relax|undefined|@undefined)\s*\\([A-Za-z@]+)(?![A-Za-z@])")),
     ]
     tests: dict[str, list[dict]] = collections.defaultdict(list)
+    scanned_files = 0
     for path in paths:
         if path.suffix not in exts or not path.exists():
             continue
+        scanned_files += 1
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -480,6 +482,9 @@ def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
         "setbox": counts.get("setbox", 0),
         "shipout": counts.get("shipout", 0),
         "par": counts.get("par", 0),
+        "scanned_files": scanned_files,
+        "ifdefined_count": counts.get("ifdefined", 0),
+        "ifcsname_count": counts.get("ifcsname", 0),
         "existence_only": existence_only,
         "log_bytes": log.stat().st_size,
         "elapsed": elapsed,
@@ -627,7 +632,19 @@ def stage_paper(pid: str, meta: dict, work: Path) -> tuple[Path, str] | None:
     sys.path.insert(0, str(ROOT / "bench" / "texbench"))
     from texbench.prepare import prepare  # harness applies corpus/compile-fixes.json
 
-    prepare({"id": pid, "source": src}, dst, timeout=300, variant="unmodified")
+    # higgs needs EPS conversion via epstopdf/Ghostscript.  Ghostscript in this
+    # environment refuses to create its temporary files under /home, so use
+    # the conventional temp filesystem for the duration of the staging.
+    old_tmp = os.environ.get("TMPDIR")
+    if os.access("/tmp", os.W_OK):
+        os.environ["TMPDIR"] = "/tmp"
+    try:
+        prepare({"id": pid, "source": src}, dst, timeout=300, variant="unmodified")
+    finally:
+        if old_tmp is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = old_tmp
     return dst, meta["main"]
 
 
@@ -888,67 +905,75 @@ def render() -> None:
     out.append("")
 
     o = lambda name: boot["milestones"].get(name, "?")  # noqa: E731
+    f = lambda name: f"{o(name):,}"  # noqa: E731
     fonts = boot["fonts"]
     out.append("## Bootstrap ordering\n")
     out.append(
-        f"The format build executes {boot['total_commands']:,} traced commands.  Ordinals below "
-        "are from that trace; line numbers are in the installed `latex.ltx` (22,838 lines)."
+        f"The format build produces {boot['total_commands']:,} traced-command records (one per "
+        "line that starts a traced command; several commands printed on one log line count once).  "
+        "Ordinals below are from that trace; line numbers are in the installed `latex.ltx` "
+        "(22,838 lines)."
     )
     out.append("")
     out.append(
-        f"- **latex.ltx:98-166** (commands 1-48): the bootstrap preamble.  `\\ifnum` at 1, "
-        f"`\\catcode` 2, `\\ifx` 4, `\\chardef` 9, `\\countdef` 11, `\\let` 12, `\\newlinechar` 22, "
-        f"`\\def` 23, `\\long` 33.  Conditionals and definitions only; no registers are read."
+        f"- **latex.ltx:98-166** (records 1-48): the bootstrap preamble.  `\\ifnum` at {o('ifnum')}, "
+        f"`\\catcode` {o('catcode')}, `\\ifx` {o('ifx')}, `\\chardef` {o('chardef')}, "
+        f"`\\countdef` {o('countdef')}, `\\let` {o('let')}, `\\newlinechar` {o('newlinechar')}, "
+        f"`\\def` {o('def')}, `\\long` {o('long')}.  Conditionals, catcodes and definitions only; "
+        "no box is built."
     )
     out.append(
-        f"- **latex.ltx:166-195** (49-89): `\\input texsys.cfg` at 166, then `\\begingroup` 50, "
-        f"`\\immediate\\openout` 74 (latex.ltx:176), `\\immediate\\write` 75 (177), "
-        f"`\\immediate\\closeout` 76 (178), `\\openin` 80 (180), `\\ifeof` 81, `\\read` 82, "
-        f"`\\closein` 89.  This probes the current-directory syntax via `texsys.aux`."
+        f"- **latex.ltx:166-195** (49-{o('closein')}): `\\input texsys.cfg` at 166, then "
+        f"`\\begingroup` {o('begingroup')}, `\\immediate\\openout` {o('openout')} (latex.ltx:176), "
+        f"`\\immediate\\write` {o('write')} (177), `\\immediate\\closeout` {o('closeout')} (178), "
+        f"`\\openin` {o('openin')} (180), `\\ifeof` {o('ifeof')}, `\\read` {o('read')}, "
+        f"`\\closein` {o('closein')}.  This probes the current-directory syntax via `texsys.aux`."
     )
     out.append(
-        f"- **latex.ltx:307-340, 485-557** (140-611): the catcode block at 307, the register "
-        f"allocation block at 330 (`\\count` 51, `\\dimen` {o('dimen')} from `\\newdimen` at 485, "
-        f"`\\skip` {o('skip')}, `\\toks` {o('toks')}), then the parameter assignments at 491 "
-        f"(`\\pretolerance` onward) and `\\parfillskip` at 544.  Assignment only; no box is built."
+        f"- **latex.ltx:307-340, 485-557** (128-{o('csname')}): the catcode block at 307, "
+        f"the register allocation block at 330 (`\\count` {o('count')}, `\\dimen` {o('dimen')} from "
+        f"`\\newdimen` at 485, `\\skip` {o('skip')}, `\\toks` {o('toks')}), then the parameter "
+        "assignments at 491 (`\\pretolerance` onward) and `\\parfillskip` at 544.  Assignment only; "
+        "no box is built."
     )
     out.append(
-        f"- **latex.ltx:580-1148** (434-2857): `\\protected` {o('protected')} (580), `\\sfcode` "
-        f"{o('sfcode')} (695), `\\everyjob` {o('everyjob')} (727), `\\detokenize` {o('detokenize')}, "
-        f"`\\expanded` {o('expanded')} (19035), `\\romannumeral` {o('romannumeral')} (10399), "
-        f"`\\xdef` {o('xdef')} (1227), and the first `\\csname`/`\\ifdefined` at 611/332."
+        f"- **latex.ltx:580-1148** ({o('protected')}-{o('xdef')}): `\\protected` "
+        f"{o('protected')} (580), `\\sfcode` {o('sfcode')} (695), `\\everyjob` {o('everyjob')} "
+        f"(727), `\\detokenize` {o('detokenize')}, `\\expanded` {o('expanded')} (19035), "
+        f"`\\romannumeral` {o('romannumeral')} (10399), `\\xdef` {o('xdef')} (1227), and the first "
+        f"`\\csname`/`\\ifdefined` at {o('csname')}/{o('ifdefined')}."
     )
     out.append(
         f"- **latex.ltx:1146 / expl3-code.tex**: `\\input expl3.ltx`; the L3 kernel dominates the "
-        f"build.  `\\pdfstrcmp` {o('pdfstrcmp')}, `\\showstream` {o('showstream')}, `\\pdffilesize` "
-        f"{o('pdffilesize')}, `\\font` {o('font')}, `\\ifpdfabsnum` {o('ifpdfabsnum')}, "
-        f"`\\hyphenchar` {o('hyphenchar')}."
+        f"build.  `\\pdfstrcmp` {o('pdfstrcmp')}, `\\showstream` {o('showstream')}, "
+        f"`\\pdffilesize` {o('pdffilesize')}, `\\font` {o('font')}, `\\ifpdfabsnum` "
+        f"{o('ifpdfabsnum')}, `\\hyphenchar` {o('hyphenchar')}."
     )
     out.append(
-        f"- **expl3-code.tex:35309** (289,458): the only `\\setbox` of the build, "
+        f"- **expl3-code.tex:35309** ({o('setbox'):,}): the only `\\setbox` of the build, "
         "`\\tex_setbox:D \\c__coffin_empty_coffin = \\tex_hbox:D { }`.  The `\\hbox` box type is "
         "consumed by the scanner and not traced."
     )
     out.append(
-        f"- **after expl3, latex.ltx:1147ff** ({o('par')}): the first `\\par`, from top-level blank "
-        f"lines; the build executes {boot['par']} `\\par`s, all ending empty paragraphs.  Nothing "
-        "is typeset."
+        f"- **after expl3, latex.ltx:1147ff** ({f('par')}): the first `\\par`, from top-level blank "
+        f"lines; the build executes {boot['par']} `\\par`s.  No text is typeset and no horizontal "
+        "list is built."
     )
     out.append(
-        f"- **latex.ltx:20798** ({o('output')}): `\\output` is assigned.  **latex.ltx:22399-22401** "
-        f"({o('vsize')}): `\\vsize`, `\\@colroom`, `\\@colht`."
+        f"- **latex.ltx:20798** ({f('output')}): `\\output` is assigned.  **latex.ltx:22399-22401** "
+        f"({f('vsize')}): `\\vsize`, `\\@colroom`, `\\@colht`."
     )
     out.append(
-        f"- **latex.ltx:22462** (`hyphen.cfg`): `\\language` {o('language')}, `\\lefthyphenmin` "
-        f"{o('lefthyphenmin')}, `\\patterns` {o('patterns')}, `\\hyphenation` {o('hyphenation')}."
+        f"- **latex.ltx:22462** (`hyphen.cfg`): `\\language` {f('language')}, `\\lefthyphenmin` "
+        f"{f('lefthyphenmin')}, `\\patterns` {f('patterns')}, `\\hyphenation` {f('hyphenation')}."
     )
     out.append(
-        f"- **latex.ltx:22488-22526**: `\\pdfglyphtounicode` {o('pdfglyphtounicode')} (22488), "
-        f"`\\pdfgentounicode` {o('pdfgentounicode')}, and `\\pdftexversion` read at 22502 "
-        f"(ordinal {o('pdftexversion')}, untraced)."
+        f"- **latex.ltx:22488-22526**: `\\pdfglyphtounicode` {f('pdfglyphtounicode')} (22488), "
+        f"`\\pdfgentounicode` {f('pdfgentounicode')}, and `\\pdftexversion` read at 22502 "
+        f"(ordinal {f('pdftexversion')}, untraced)."
     )
     out.append(
-        f"- **latex.ltx:22802-22835** ({o('partokencontext')}-{o('dump')}): "
+        f"- **latex.ltx:22802-22835** ({f('partokencontext')}-{f('dump')}): "
         f"`\\partokencontext` (22802), `\\errhelp`, `\\errorstopmode` (22834), `\\dump` (22835)."
     )
     out.append(
@@ -960,9 +985,10 @@ def render() -> None:
     )
     out.append(
         f"- **Typesetting.**  `\\shipout` never runs ({boot['shipout']} uses); no `\\hbox`, `\\vbox`, "
-        f"`\\halign` or `\\mathchar` is traced.  Typesetting primitives first become possible only "
-        "after the L3 layer is loaded, but no text is typeset during the format build; the only "
-        "box is the empty expl3 coffin above.  Font loading is the only substantial side effect."
+        f"`\\halign` or `\\mathchar` is traced.  The first box primitive is the expl3 coffin "
+        f"`\\setbox` above; the first `\\par` comes only after expl3 returns.  Nothing is added to "
+        "a horizontal list and no text is typeset during the format build; font loading is the "
+        "only substantial side effect."
     )
     out.append("")
 
@@ -970,9 +996,10 @@ def render() -> None:
     out.append(
         "These primitives are never executed during the format build; they appear only as "
         "operands of `\\ifdefined`, `\\ifcsname` or `\\ifx` against `\\relax`/`\\undefined`/"
-        "`\\@undefined`.  The trace confirms the tests run (`\\ifdefined` 36,976 times, "
-        "`\\ifcsname` 100,986 times) but not the names; this list comes from scanning the 103 "
-        "text inputs recorded by `-recorder`."
+        "`\\@undefined`.  The trace confirms the tests run "
+        f"(`\\ifdefined` {boot['ifdefined_count']:,} times, "
+        f"`\\ifcsname` {boot['ifcsname_count']:,} times) but not the names; this list comes from "
+        f"scanning the {boot['scanned_files']} text inputs recorded by `-recorder`."
     )
     out.append("")
     out.append("| primitive | test | where |")
