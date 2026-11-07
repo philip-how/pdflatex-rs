@@ -917,6 +917,23 @@ impl Eqtb {
         }
     }
 
+    pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool) {
+        if global || self.cur_level == Level::ONE {
+            self.glue_pars[code] = v;
+            self.glue_par_levels[code] = Level::ONE;
+            return;
+        }
+        if self.glue_par_levels[code] != self.cur_level {
+            self.save_stack.push(SaveEntry::Restore {
+                loc: Location::GlueParam(code as u16),
+                old: OldValue::Glue(self.glue_pars[code]),
+                level: self.glue_par_levels[code],
+            });
+        }
+        self.glue_pars[code] = v;
+        self.glue_par_levels[code] = self.cur_level;
+    }
+
     pub fn assign_toks_reg(&mut self, index: u16, list: TokenList, global: bool) {
         if global {
             self.toks_regs.set(index, list, Level::ONE);

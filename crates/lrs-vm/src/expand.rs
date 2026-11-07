@@ -11,13 +11,11 @@ impl Vm {
     // §366: expand.  Save the quantities the basic scanners communicate
     // through globals, so a nested expansion cannot clobber them.
     pub fn expand(&mut self) {
-        let cv = self.cur_val;
-        let cvl = self.cur_val_level;
+        let cv = self.cur_val.clone();
         let co = self.cur_order;
         let ra = self.radix;
         self.expand_inner();
         self.cur_val = cv;
-        self.cur_val_level = cvl;
         self.cur_order = co;
         self.radix = ra;
     }

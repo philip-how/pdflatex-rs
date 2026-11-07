@@ -603,7 +603,7 @@ impl crate::Vm {
     // Font identifiers (§575) and `\font` loading (§1253-1258).
     // ---------------------------------------------------------------
 
-    /// `scan_font_ident` (§575).  Sets `cur_val` to the internal font number.
+    /// `scan_font_ident` (§575).  Sets `cur_val` to the font identifier.
     pub fn scan_font_ident(&mut self) {
         loop {
             self.get_x_token();
@@ -620,7 +620,7 @@ impl crate::Vm {
             DEF_FAMILY => {
                 let base = self.cur_chr;
                 self.scan_four_bit_int();
-                let family = self.cur_val as u16;
+                let family = self.cur_val.int() as u16;
                 let sub = match base {
                     0 => FontSub::Text,
                     256 => FontSub::Script,
@@ -638,7 +638,7 @@ impl crate::Vm {
                 FontId::NULL
             }
         };
-        self.cur_val = f.0 as i32;
+        self.cur_val = crate::scan::ScannedValue::Font(f);
     }
 
     /// `find_font_dimen` (§575): scan `n` and a font identifier.  Returns the
@@ -646,9 +646,9 @@ impl crate::Vm {
     /// `Font x has only n fontdimen parameters` error.
     pub fn find_font_dimen(&mut self, writing: bool) -> Option<(usize, usize)> {
         self.scan_int();
-        let n = self.cur_val;
+        let n = self.cur_val.int();
         self.scan_font_ident();
-        let fi = self.cur_val as usize;
+        let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
         let last = self.fonts.len() - 1;
         let params = self.fonts[fi].params.len();
 
@@ -757,7 +757,7 @@ impl crate::Vm {
         let mut s: i32;
         if self.scan_keyword("at") {
             self.scan_normal_dimen();
-            s = self.cur_val;
+            s = self.cur_val.int();
             if s <= 0 || s >= 0x0800_0000 {
                 self.print_err("Improper `at' size (");
                 self.print_scaled(s);
@@ -771,7 +771,7 @@ impl crate::Vm {
             }
         } else if self.scan_keyword("scaled") {
             self.scan_int();
-            let mag = self.cur_val;
+            let mag = self.cur_val.int();
             s = -mag;
             if mag <= 0 || mag > 32768 {
                 self.print_err("Illegal magnification has been changed to 1000");

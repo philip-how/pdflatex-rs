@@ -125,17 +125,17 @@ impl Vm {
                 match n {
                     0 => {
                         self.scan_char_num();
-                        let v = self.cur_val;
+                        let v = self.cur_val.int();
                         self.assign_meaning(cs, Meaning::new(CHAR_GIVEN, Payload::Char(v)), global);
                     }
                     1 => {
                         self.scan_fifteen_bit_int();
-                        let v = self.cur_val;
+                        let v = self.cur_val.int();
                         self.assign_meaning(cs, Meaning::new(MATH_GIVEN, Payload::Char(v)), global);
                     }
                     _ => {
                         self.scan_register_num();
-                        let v = self.cur_val as u16;
+                        let v = self.cur_val.int() as u16;
                         let (ty, payload) = match n {
                             2 => (ASSIGN_INT, Payload::IntReg(v)),
                             3 => (ASSIGN_DIMEN, Payload::DimenReg(v)),
@@ -160,10 +160,10 @@ impl Vm {
                     _ => 255,
                 };
                 self.scan_char_num();
-                let index = self.cur_val as u8;
+                let index = self.cur_val.int() as u8;
                 self.scan_optional_equals();
                 self.scan_int();
-                let mut v = self.cur_val;
+                let mut v = self.cur_val.int();
                 if ((v < 0) && kind != CodeKind::Del) || v > n {
                     self.print_err("Invalid code (");
                     self.print_int(v);
@@ -183,7 +183,7 @@ impl Vm {
                 let payload = self.eqtb.payload(self.cur_cs).clone();
                 self.scan_optional_equals();
                 self.scan_int();
-                let v = self.cur_val;
+                let v = self.cur_val.int();
                 match payload {
                     Payload::IntReg(index) => self.assign_int_reg(index, v, global),
                     Payload::IntParam(code) => self.assign_int_par(code as usize, v, global),
@@ -194,7 +194,7 @@ impl Vm {
                 let payload = self.eqtb.payload(self.cur_cs).clone();
                 self.scan_optional_equals();
                 self.scan_normal_dimen();
-                let v = self.cur_val;
+                let v = self.cur_val.int();
                 match payload {
                     Payload::DimenReg(index) => self.assign_dimen_reg(index, v, global),
                     Payload::DimenParam(code) => self.assign_dimen_par(code as usize, v, global),
@@ -202,7 +202,24 @@ impl Vm {
                 }
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
-                self.unimplemented("glue assignment");
+                let payload = self.eqtb.payload(self.cur_cs).clone();
+                let mu = self.cur_cmd == ASSIGN_MU_GLUE;
+                let level = if mu {
+                    crate::scan::ValueLevel::MuGlue
+                } else {
+                    crate::scan::ValueLevel::Glue
+                };
+                self.scan_optional_equals();
+                let spec = self.scan_glue(level);
+                match payload {
+                    Payload::GlueParam(code) | Payload::MuGlueParam(code) => {
+                        self.assign_glue_par(code as usize, spec, global, mu)
+                    }
+                    Payload::GlueReg(index) | Payload::MuGlueReg(index) => {
+                        self.assign_glue_reg(index, spec, global, mu)
+                    }
+                    _ => self.unimplemented("glue assignment"),
+                }
             }
             REGISTER => {
                 let kind = match self.eqtb.payload(self.cur_cs) {
@@ -210,20 +227,29 @@ impl Vm {
                     _ => RegKind::Int,
                 };
                 self.scan_register_num();
-                let n = self.cur_val as u16;
+                let n = self.cur_val.int() as u16;
                 self.scan_optional_equals();
                 match kind {
                     RegKind::Int => {
                         self.scan_int();
-                        let v = self.cur_val;
+                        let v = self.cur_val.int();
                         self.assign_int_reg(n, v, global);
                     }
                     RegKind::Dimen => {
                         self.scan_normal_dimen();
-                        let v = self.cur_val;
+                        let v = self.cur_val.int();
                         self.assign_dimen_reg(n, v, global);
                     }
-                    _ => self.unimplemented("glue register assignment"),
+                    RegKind::Glue | RegKind::MuGlue => {
+                        let mu = kind == RegKind::MuGlue;
+                        let level = if mu {
+                            crate::scan::ValueLevel::MuGlue
+                        } else {
+                            crate::scan::ValueLevel::Glue
+                        };
+                        let spec = self.scan_glue(level);
+                        self.assign_glue_reg(n, spec, global, mu);
+                    }
                 }
             }
             ADVANCE | MULTIPLY | DIVIDE => {
@@ -237,7 +263,7 @@ impl Vm {
                 }
                 let target = if self.cur_cmd == TOKS_REGISTER {
                     self.scan_register_num();
-                    ToksTarget::Reg(self.cur_val as u16)
+                    ToksTarget::Reg(self.cur_val.int() as u16)
                 } else {
                     match self.eqtb.payload(self.cur_cs) {
                         Payload::ToksParam(code) => ToksTarget::Param(*code),
@@ -257,7 +283,7 @@ impl Vm {
                 if self.cur_cmd != LEFT_BRACE {
                     if self.cur_cmd == TOKS_REGISTER {
                         self.scan_register_num();
-                        let src = self.cur_val as u16;
+                        let src = self.cur_val.int() as u16;
                         copied = Some(self.eqtb.toks_regs.get(src));
                         done = true;
                     } else if self.cur_cmd == ASSIGN_TOKS {
@@ -306,10 +332,10 @@ impl Vm {
                 // §1255: \textfont<4-bit family> = <font identifier>.
                 let base = self.cur_chr;
                 self.scan_four_bit_int();
-                let family = self.cur_val as u16;
+                let family = self.cur_val.int() as u16;
                 self.scan_optional_equals();
                 self.scan_font_ident();
-                let font = FontId(self.cur_val as u32);
+                let font = self.cur_val.font().unwrap_or(FontId::NULL);
                 let sub = match base {
                     0 => FontSub::Text,
                     256 => FontSub::Script,
@@ -323,17 +349,17 @@ impl Vm {
                 self.scan_optional_equals();
                 self.scan_normal_dimen();
                 if let Some((fi, pi)) = loc {
-                    self.fonts[fi].params[pi] = self.cur_val;
+                    self.fonts[fi].params[pi] = self.cur_val.int();
                 }
             }
             ASSIGN_FONT_INT => {
                 // §1279: \hyphenchar / \skewchar.
                 let which = self.cur_chr;
                 self.scan_font_ident();
-                let fi = self.cur_val as usize;
+                let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
                 self.scan_optional_equals();
                 self.scan_int();
-                let value = self.cur_val;
+                let value = self.cur_val.int();
                 if which == 0 {
                     self.fonts[fi].hyphen_char = value;
                 } else {
@@ -407,7 +433,11 @@ pub fn register(r: &mut Registry) {
     r.primitive("delcode", DEF_CODE, CodeKind::Del.base());
     r.primitive("count", REGISTER, RegKind::Int as i32);
     r.primitive("dimen", REGISTER, RegKind::Dimen as i32);
+    r.primitive("skip", REGISTER, RegKind::Glue as i32);
+    r.primitive("muskip", REGISTER, RegKind::MuGlue as i32);
     r.primitive("toks", TOKS_REGISTER, 0);
+    r.primitive("skipdef", SHORTHAND_DEF, 4);
+    r.primitive("muskipdef", SHORTHAND_DEF, 5);
     r.primitive("currentgrouplevel", LAST_ITEM, 1);
     r.primitive("currentgrouptype", LAST_ITEM, 2);
     r.primitive("lowercase", CASE_SHIFT, CodeKind::Lc.base());
@@ -502,6 +532,30 @@ pub fn register(r: &mut Registry) {
     ];
     for (i, name) in dimen_names.iter().enumerate() {
         r.primitive(name, ASSIGN_DIMEN, i as i32);
+    }
+    let glue_names = [
+        "lineskip",
+        "baselineskip",
+        "parskip",
+        "abovedisplayskip",
+        "belowdisplayskip",
+        "abovedisplayshortskip",
+        "belowdisplayshortskip",
+        "leftskip",
+        "rightskip",
+        "topskip",
+        "splittopskip",
+        "tabskip",
+        "spaceskip",
+        "xspaceskip",
+        "parfillskip",
+    ];
+    for (i, name) in glue_names.iter().enumerate() {
+        r.primitive(name, ASSIGN_GLUE, i as i32);
+    }
+    let mu_glue_names = ["thinmuskip", "medmuskip", "thickmuskip"];
+    for (i, name) in mu_glue_names.iter().enumerate() {
+        r.primitive(name, ASSIGN_MU_GLUE, (15 + i) as i32);
     }
     r.primitive("output", ASSIGN_TOKS, OUTPUT_ROUTINE_LOC as i32);
     r.primitive("everypar", ASSIGN_TOKS, EVERY_PAR_LOC as i32);

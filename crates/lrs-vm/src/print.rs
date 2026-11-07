@@ -306,6 +306,39 @@ impl Vm {
         }
     }
 
+    // §175: print_glue.
+    pub fn print_glue(&mut self, d: i32, order: u8, s: &str) {
+        self.print_scaled(d);
+        if order > 3 {
+            self.print_str("foul");
+        } else if order > 0 {
+            self.print_str("fil");
+            let mut order = order;
+            while order > 1 {
+                self.print_char(b'l' as i32);
+                order -= 1;
+            }
+        } else if !s.is_empty() {
+            self.print_str(s);
+        }
+    }
+
+    // §175: print_spec.
+    pub fn print_spec(&mut self, spec: &GlueSpec, s: &str) {
+        self.print_scaled(spec.width);
+        if !s.is_empty() {
+            self.print_str(s);
+        }
+        if spec.stretch != 0 {
+            self.print_str(" plus ");
+            self.print_glue(spec.stretch, spec.stretch_order, s);
+        }
+        if spec.shrink != 0 {
+            self.print_str(" minus ");
+            self.print_glue(spec.shrink, spec.shrink_order, s);
+        }
+    }
+
     // §58: print_nl with an empty string is the usual way to ensure a fresh
     // line; the callers use it directly.
 

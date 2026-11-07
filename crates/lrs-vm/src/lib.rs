@@ -112,11 +112,9 @@ pub struct State {
     pub force_eof: bool,
     pub par_loc: CsId,
     pub temp_head: Vec<Token>,
-    pub def_ref: Vec<Token>,
     pub pstack: Vec<Vec<Token>>,
-    pub cur_val: i32,
-    pub cur_val_level: u8,
-    pub cur_val_toks: TokenList,
+    /// The result of the most recent scanner (`tex.web` §413).
+    pub cur_val: crate::scan::ScannedValue,
     pub cur_order: u8,
     pub radix: u8,
     pub align_state: i32,
@@ -219,11 +217,8 @@ impl Vm {
             force_eof: false,
             par_loc: CsId::NONE,
             temp_head: Vec::new(),
-            def_ref: Vec::new(),
             pstack: Vec::new(),
-            cur_val: 0,
-            cur_val_level: 0,
-            cur_val_toks: TokenList::default(),
+            cur_val: crate::scan::ScannedValue::Int(0),
             cur_order: 0,
             radix: 0,
             align_state: 1_000_000,
@@ -458,6 +453,54 @@ impl Vm {
             self.eq_word_define(loc, v, current, |vm| {
                 vm.eqtb.assign_code(kind, index, v, false)
             });
+        }
+    }
+
+    pub fn assign_glue_reg(&mut self, index: u16, v: GlueSpec, global: bool, mu: bool) {
+        let loc = if mu {
+            Location::MuGlueReg(index)
+        } else {
+            Location::GlueReg(index)
+        };
+        let current = if mu {
+            self.eqtb.mu_glue_regs.get(index)
+        } else {
+            self.eqtb.glue_regs.get(index)
+        };
+        if !global && current == v {
+            if self.tracing_assigns() > 0 {
+                self.trace_assign(loc, "reassigning");
+            }
+            return;
+        }
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+        }
+        self.eqtb.assign_glue_reg(index, v, global, mu);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "into");
+        }
+    }
+
+    pub fn assign_glue_par(&mut self, code: usize, v: GlueSpec, global: bool, mu: bool) {
+        let loc = if mu {
+            Location::MuGlueParam(code as u16)
+        } else {
+            Location::GlueParam(code as u16)
+        };
+        let current = self.eqtb.glue_par(code);
+        if !global && current == v {
+            if self.tracing_assigns() > 0 {
+                self.trace_assign(loc, "reassigning");
+            }
+            return;
+        }
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, if global { "globally changing" } else { "changing" });
+        }
+        self.eqtb.assign_glue_par(code, v, global);
+        if self.tracing_assigns() > 0 {
+            self.trace_assign(loc, "into");
         }
     }
 
