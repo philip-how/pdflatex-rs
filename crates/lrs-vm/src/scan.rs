@@ -753,7 +753,7 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(crate::pdfutil::PDFTEX_VERSION)
             }
             crate::pdfext::ELAPSED_TIME_CODE => {
-                self.cur_val = ScannedValue::Int(self.pdf.elapsed())
+                self.cur_val = ScannedValue::Int(self.pdf.elapsed(crate::host::Host::now_parts()))
             }
             crate::pdfext::PDF_SHELL_ESCAPE_CODE => {
                 // Pinned pdfTeX runs in restricted shell-escape mode.

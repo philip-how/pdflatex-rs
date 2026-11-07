@@ -122,13 +122,13 @@ impl Vm {
                 self.cur_val = crate::scan::ScannedValue::Int(v);
                 v.to_string().into_bytes()
             }
-            PDF_CREATION_DATE_CODE => pdfutil::creation_date(&self.pdf).into_bytes(),
+            PDF_CREATION_DATE_CODE => pdfutil::creation_date(&self.pdf, &self.host).into_bytes(),
             PDF_FILE_MOD_DATE_CODE => {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
                 match pdfutil::find_input(&name) {
-                    Some(path) => pdfutil::file_mod_date(&self.pdf, &path).into_bytes(),
+                    Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, &path).into_bytes(),
                     None => Vec::new(),
                 }
             }
@@ -208,7 +208,7 @@ impl Vm {
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
         match code {
             RESET_TIMER_CODE => {
-                self.pdf.reset_timer();
+                self.pdf.reset_timer(crate::host::Host::now_parts());
                 true
             }
             SET_RANDOM_SEED_CODE => {

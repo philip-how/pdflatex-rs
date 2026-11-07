@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use crate::host::Host;
-use crate::pdfstate::{source_date_epoch, PdfState};
+use crate::pdfstate::PdfState;
 
 pub const PDFTEX_VERSION: i32 = 140;
 pub const PDFTEX_REVISION: &str = "29";
@@ -210,26 +210,16 @@ pub fn pdf_date(epoch: i64, utc: bool) -> String {
     s
 }
 
-pub fn creation_date(state: &PdfState) -> String {
+pub fn creation_date(state: &PdfState, host: &Host) -> String {
     // texmfmp.c initstarttime(): SOURCE_DATE_EPOCH forces UTC.
-    pdf_date(state.start_epoch, source_date_epoch().is_some())
+    pdf_date(state.start_epoch, host.source_date_epoch().is_some())
 }
 
-fn force_source_date() -> bool {
-    matches!(
-        std::env::var("FORCE_SOURCE_DATE").ok().as_deref(),
-        Some("1")
-    )
-}
-
-pub fn file_mod_date(state: &PdfState, path: &PathBuf) -> String {
-    let mtime = std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs() as i64)
+pub fn file_mod_date(state: &PdfState, host: &Host, path: &PathBuf) -> String {
+    let mtime = Host::file_metadata(path)
+        .and_then(|(_, modified)| modified)
         .unwrap_or(state.start_epoch);
-    let use_utc = force_source_date() && source_date_epoch().is_some();
+    let use_utc = Host::force_source_date() && host.source_date_epoch().is_some();
     pdf_date(mtime, use_utc)
 }
 
@@ -244,7 +234,7 @@ pub fn find_input(name: &str) -> Option<PathBuf> {
 
 pub fn file_size(name: &str) -> Option<u64> {
     let path = find_input(name)?;
-    std::fs::metadata(path).ok().map(|m| m.len())
+    Host::file_metadata(&path).map(|(len, _)| len)
 }
 
 pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
@@ -252,7 +242,7 @@ pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
         return Some(Vec::new());
     }
     let path = find_input(name)?;
-    let data = std::fs::read(path).ok()?;
+    let data = Host::read_file(&path)?;
     let start = offset.min(data.len());
     let end = start.saturating_add(length).min(data.len());
     Some(escape_hex(&data[start..end]))
@@ -260,7 +250,7 @@ pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
 
 pub fn md5_file(name: &str) -> Option<Vec<u8>> {
     let path = find_input(name)?;
-    let data = std::fs::read(path).ok()?;
+    let data = Host::read_file(&path)?;
     Some(md5_hex(&data))
 }
 

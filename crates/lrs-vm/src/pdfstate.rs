@@ -4,7 +4,7 @@
 //! operation for operation so that a fixed `\pdfsetrandomseed` produces the
 //! same sequence as pdfTeX.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use crate::host::Host;
 
 pub const FRACTION_ONE: i32 = 1 << 28;
 pub const FRACTION_HALF: i32 = 1 << 27;
@@ -231,24 +231,10 @@ impl Default for PdfState {
     }
 }
 
-/// The current time as (seconds since the epoch, microseconds).
-pub fn now_parts() -> (i64, i64) {
-    match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(d) => (d.as_secs() as i64, d.subsec_micros() as i64),
-        Err(_) => (0, 0),
-    }
-}
-
-pub fn source_date_epoch() -> Option<i64> {
-    std::env::var("SOURCE_DATE_EPOCH")
-        .ok()
-        .and_then(|v| v.trim().parse::<i64>().ok())
-}
-
 impl PdfState {
-    pub fn new() -> PdfState {
-        let (secs, micros) = now_parts();
-        let start_epoch = source_date_epoch().unwrap_or(secs);
+    pub fn new(host: &Host) -> PdfState {
+        let (secs, micros) = host.start_clock();
+        let start_epoch = host.start_epoch();
         let seed = (micros as i32) * 1000 + (secs % 1_000_000) as i32;
         let mut state = PdfState {
             random_seed: seed,
@@ -349,15 +335,14 @@ impl PdfState {
         self.init_randoms(seed);
     }
 
-    pub fn reset_timer(&mut self) {
-        let (s, m) = now_parts();
-        self.timer_secs = s;
-        self.timer_micros = m;
+    pub fn reset_timer(&mut self, now: (i64, i64)) {
+        self.timer_secs = now.0;
+        self.timer_micros = now.1;
     }
 
     /// `get_microinterval` (`pdftex.web` §51).
-    pub fn elapsed(&self) -> i32 {
-        let (s, m) = now_parts();
+    pub fn elapsed(&self, now: (i64, i64)) -> i32 {
+        let (s, m) = now;
         if s - self.timer_secs > 32767 {
             return i32::MAX;
         }

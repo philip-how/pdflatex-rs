@@ -241,6 +241,7 @@ impl std::ops::DerefMut for Vm {
 
 impl Vm {
     pub fn new(interaction: u8, etex: bool) -> Vm {
+        let host = Host::new();
         let state = State {
             eqtb: Eqtb::new(),
             nodes: crate::nodes::NodeArena::new(),
@@ -258,7 +259,7 @@ impl Vm {
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
-            pdf: crate::pdfstate::PdfState::new(),
+            pdf: crate::pdfstate::PdfState::new(&host),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,
@@ -336,7 +337,6 @@ impl Vm {
             insert_penalties: 0,
             mag_set: 0,
         };
-        let host = Host::new();
         let mut vm = Vm {
             state,
             handlers: crate::registry::Handlers::new(),
