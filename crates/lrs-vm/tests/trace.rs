@@ -407,6 +407,8 @@ fn format_reload_equivalence() {
          \\font\\fmtfont=cmr10\n\
          \\def\\fmtmacro{FORMAT-STATE}\n\
          \\count30001=7 \\dimen30001=3pt \\skip30001=1pt plus 2pt \\toks30001={T}\n\
+         \\patterns{qz1x}\n\
+         \\hyphenation{fmt-ex}\n\
          \\dump\n",
     )
     .expect("write format build file");
