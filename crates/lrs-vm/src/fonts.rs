@@ -9,7 +9,7 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::host::Host;
-use crate::ids::FontId;
+use crate::ids::{CsId, FontId};
 use crate::registry::Registry;
 
 /// `non_char`: a character code that cannot match a real character (§575).
@@ -510,6 +510,7 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<FontInfo,
         bchar
     };
     let bchar_label = bch_label.filter(|&label| label < nl);
+    let words = (ec as usize - bc as usize + 1) + nw + nh + nd + ni + nl + nk + ne + params.len();
 
     Ok(FontInfo {
         name: nom.to_string(),
@@ -534,7 +535,7 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<FontInfo,
         bchar,
         false_bchar,
         bchar_label,
-        words: lf,
+        words,
     })
 }
 
@@ -597,6 +598,263 @@ impl crate::Vm {
     }
 }
 
+impl crate::Vm {
+    // ---------------------------------------------------------------
+    // Font identifiers (§575) and `\font` loading (§1253-1258).
+    // ---------------------------------------------------------------
+
+    /// `scan_font_ident` (§575).  Sets `cur_val` to the internal font number.
+    pub fn scan_font_ident(&mut self) {
+        loop {
+            self.get_x_token();
+            if self.cur_cmd != SPACER {
+                break;
+            }
+        }
+        let f = match self.cur_cmd {
+            DEF_FONT => self.eqtb.cur_font(),
+            SET_FONT => match self.eqtb.payload(self.cur_cs) {
+                Payload::Font(f) => *f,
+                _ => FontId::NULL,
+            },
+            DEF_FAMILY => {
+                let base = self.cur_chr;
+                self.scan_four_bit_int();
+                let family = self.cur_val as u16;
+                let sub = match base {
+                    0 => FontSub::Text,
+                    256 => FontSub::Script,
+                    _ => FontSub::ScriptScript,
+                };
+                self.eqtb.math_font(sub, family)
+            }
+            _ => {
+                self.print_err("Missing font identifier");
+                self.help(&[
+                    "I was looking for a control sequence whose",
+                    "current meaning has been defined by \\font.",
+                ]);
+                self.back_error();
+                FontId::NULL
+            }
+        };
+        self.cur_val = f.0 as i32;
+    }
+
+    /// `find_font_dimen` (§575): scan `n` and a font identifier.  Returns the
+    /// mutable `(font, parameter)` location, or `None` after reporting the
+    /// `Font x has only n fontdimen parameters` error.
+    pub fn find_font_dimen(&mut self, writing: bool) -> Option<(usize, usize)> {
+        self.scan_int();
+        let n = self.cur_val;
+        self.scan_font_ident();
+        let fi = self.cur_val as usize;
+        let last = self.fonts.len() - 1;
+        let params = self.fonts[fi].params.len();
+
+        if n <= 0 {
+            self.font_dimen_error(fi);
+            return None;
+        }
+        let n = n as usize;
+        if n > params {
+            if fi < last {
+                self.font_dimen_error(fi);
+                return None;
+            }
+            // §575: grow the last font's parameter vector.
+            self.fonts[fi].params.resize(n, 0);
+        }
+        let _ = writing;
+        Some((fi, n - 1))
+    }
+
+    fn font_dimen_error(&mut self, fi: usize) {
+        let id_text = self.fonts[fi].id_text.clone();
+        let n = self.fonts[fi].params.len();
+        self.print_err("Font ");
+        self.print_esc(&id_text);
+        self.print_str(" has only ");
+        self.print_int(n as i32);
+        self.print_str(" fontdimen parameters");
+        self.help(&[
+            "To increase the number of font parameters, you must",
+            "use \\fontdimen immediately after the \\font is loaded.",
+        ]);
+        self.error();
+    }
+
+    /// `start_font_error_message` (§562).
+    fn start_font_error_message(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
+        self.print_err("Font ");
+        self.sprint_cs(u);
+        self.print_char(b'=' as i32);
+        self.print_str(aire);
+        self.print_str(nom);
+        if s >= 0 {
+            self.print_str(" at ");
+            self.print_scaled(s);
+            self.print_str("pt");
+        } else if s != -1000 {
+            self.print_str(" scaled ");
+            self.print_int(-s);
+        }
+    }
+
+    fn report_font_error(&mut self, u: CsId, nom: &str, aire: &str, s: i32, err: TfmError) {
+        self.start_font_error_message(u, nom, aire, s);
+        self.print_str(err.message());
+        self.help(&[
+            "I wasn't able to read the size data for this font,",
+            "so I will ignore the font specification.",
+            "[Wizards can fix TFM files using TFtoPL/PLtoTF.]",
+            "You might try inserting a different font spec;",
+            "e.g., type `I\\font<same font id>=<substitute font name>'.",
+        ]);
+        self.error();
+    }
+
+    fn report_font_no_room(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
+        self.start_font_error_message(u, nom, aire, s);
+        self.print_str(" not loaded: Not enough room left");
+        self.help(&[
+            "I'm afraid I won't be able to make use of this font,",
+            "because my memory for character-size data is too small.",
+            "If you're really stuck, ask a wizard to enlarge me.",
+            "Or maybe try `I\\font<same font id>=<name of loaded font>'.",
+        ]);
+        self.error();
+    }
+
+    /// `new_font` (§1253-1258).
+    pub fn new_font(&mut self) {
+        self.get_r_token();
+        let u = self.cur_cs;
+        // §1254: the text of the frozen font identifier.
+        let t = if u.0 as usize >= HASH_BASE {
+            String::from_utf8_lossy(&self.eqtb.name(u).unwrap_or_default()).into_owned()
+        } else if u.0 as usize >= SINGLE_BASE {
+            if u.0 as usize == NULL_CS {
+                "FONT".to_string()
+            } else {
+                String::from_utf8_lossy(&[(u.0 as usize - SINGLE_BASE) as u8]).into_owned()
+            }
+        } else {
+            format!("FONT{}", u.0 as usize - ACTIVE_BASE)
+        };
+
+        // The identifier selects the null font until loading succeeds.
+        self.assign_meaning(
+            u,
+            Meaning::new(SET_FONT, Payload::Font(FontId::NULL)),
+            false,
+        );
+        self.scan_optional_equals();
+        let file = self.scan_file_name();
+
+        // §1256: the size specification.
+        self.name_in_progress = true;
+        let mut s: i32;
+        if self.scan_keyword("at") {
+            self.scan_normal_dimen();
+            s = self.cur_val;
+            if s <= 0 || s >= 0x0800_0000 {
+                self.print_err("Improper `at' size (");
+                self.print_scaled(s);
+                self.print_str("pt), replaced by 10pt");
+                self.help(&[
+                    "I can only handle fonts at positive sizes that are",
+                    "less than 2048pt, so I've changed what you said to 10pt.",
+                ]);
+                self.error();
+                s = 10 * 65536;
+            }
+        } else if self.scan_keyword("scaled") {
+            self.scan_int();
+            let mag = self.cur_val;
+            s = -mag;
+            if mag <= 0 || mag > 32768 {
+                self.print_err("Illegal magnification has been changed to 1000");
+                self.help(&["The magnification ratio must be between 1 and 32768."]);
+                self.int_error(mag);
+                s = -1000;
+            }
+        } else {
+            s = -1000;
+        }
+        self.name_in_progress = false;
+
+        // §1260: reuse an already loaded font with the same file and size.
+        let mut found: Option<FontId> = None;
+        for (i, f) in self.fonts.iter().enumerate().skip(1) {
+            if f.name == file.name && f.area == file.area {
+                let same = if s > 0 {
+                    s == f.size
+                } else {
+                    f.size == xn_over_d(f.design_size as i64, -s as i64, 1000) as i32
+                };
+                if same {
+                    found = Some(FontId(i as u32));
+                    break;
+                }
+            }
+        }
+
+        let font = match found {
+            Some(f) => f,
+            None => match read_font_info(&file.name, &file.area, s) {
+                Ok(mut info) => {
+                    let used: usize = self.fonts.iter().map(|f| f.words).sum();
+                    if self.font_ptr().0 as usize == FONT_MAX || used + info.words > FONT_MEM_SIZE {
+                        self.report_font_no_room(u, &file.name, &file.area, s);
+                        FontId::NULL
+                    } else {
+                        info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+                        info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+                        info.id_text = t.clone();
+                        self.fonts.push(info);
+                        self.font_ptr()
+                    }
+                }
+                Err(err) => {
+                    self.report_font_error(u, &file.name, &file.area, s, err);
+                    FontId::NULL
+                }
+            },
+        };
+
+        // §1258 common ending: the frozen identifier's text is updated even
+        // when loading failed and `font` is the null font.
+        self.fonts[font.0 as usize].id_text = t;
+        self.assign_meaning(u, Meaning::new(SET_FONT, Payload::Font(font)), false);
+    }
+
+    // ---------------------------------------------------------------
+    // Printing (§261, §472).
+    // ---------------------------------------------------------------
+
+    /// `\fontname` / `select font ...`: the file name, with `at` when the
+    /// size differs from the design size (§472, §1258).
+    pub fn print_font_name(&mut self, f: FontId) {
+        let (name, size, design) = {
+            let info = self.font(f);
+            (info.name.clone(), info.size, info.design_size)
+        };
+        self.print_str(&name);
+        if size != design {
+            self.print_str(" at ");
+            self.print_scaled(size);
+            self.print_str("pt");
+        }
+    }
+
+    /// Print a font's user identifier with `print_esc` (§575 errors, §472).
+    pub fn print_font_id_text(&mut self, f: FontId) {
+        let text = self.font(f).id_text.clone();
+        self.print_esc(&text);
+    }
+}
+
 pub fn register(r: &mut Registry) {
     r.frozen(
         FROZEN_NULL_FONT,
@@ -604,6 +862,15 @@ pub fn register(r: &mut Registry) {
         SET_FONT,
         FontId::NULL.0 as i32,
     );
+    r.primitive("nullfont", SET_FONT, FontId::NULL.0 as i32);
+    r.primitive("font", DEF_FONT, 0);
+    r.primitive("fontdimen", ASSIGN_FONT_DIMEN, 0);
+    r.primitive("hyphenchar", ASSIGN_FONT_INT, 0);
+    r.primitive("skewchar", ASSIGN_FONT_INT, 1);
+    r.primitive("textfont", DEF_FAMILY, FontSub::Text.base());
+    r.primitive("scriptfont", DEF_FAMILY, FontSub::Script.base());
+    r.primitive("scriptscriptfont", DEF_FAMILY, FontSub::ScriptScript.base());
+    r.primitive("fontname", CONVERT, 4);
 }
 
 #[cfg(test)]

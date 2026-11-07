@@ -38,9 +38,14 @@
 05-grouping-tracinggroups
 05-grouping-tracinggroups-lines
 05-grouping-tracingrestores
+06-registers-em-ex
 06-registers-scan-dimen
 06-registers-sparse
 06-registers-true-units
 07-edef-basic
 07-edef-expand
 07-edef-toks
+10-fonts-at-scaled
+10-fonts-fontdimen
+10-fonts-hyphenchar-skewchar
+10-fonts-load

@@ -514,13 +514,13 @@ impl Vm {
             }
             Location::CurFont => {
                 self.print_str("current font=");
-                self.print_esc("nullfont");
+                self.print_font_id_text(self.eqtb.cur_font());
             }
             Location::MathFont { sub, family } => {
                 self.print_cmd_chr(DEF_FAMILY, sub.base());
                 self.print_int(family as i32);
                 self.print_char(b'=' as i32);
-                self.print_esc("nullfont");
+                self.print_font_id_text(self.eqtb.math_font(sub, family));
             }
             Location::IntReg(index) => {
                 self.print_esc("count");
@@ -963,7 +963,12 @@ impl Vm {
                 x if x < FontSub::ScriptScript.base() as usize => "scriptfont",
                 _ => "scriptscriptfont",
             }),
-            SET_FONT => self.print_esc("font"),
+            SET_FONT => {
+                // §1258: "select font <file name>" with the at size when
+                // it differs from the design size.
+                self.print_str("select font ");
+                self.print_font_name(FontId(chr_code as u32));
+            }
             DEF_FONT => self.print_esc("font"),
             REGISTER => self.print_esc(match chr_code {
                 0 => "count",

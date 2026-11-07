@@ -301,8 +301,47 @@ impl Vm {
                     self.unimplemented("font selection");
                 }
             }
-            READ_TO_CS | SET_BOX | HYPH_DATA | DEF_FAMILY | DEF_FONT | SET_AUX | SET_PREV_GRAF
-            | SET_PAGE_DIMEN | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
+            DEF_FONT => self.new_font(),
+            DEF_FAMILY => {
+                // §1255: \textfont<4-bit family> = <font identifier>.
+                let base = self.cur_chr;
+                self.scan_four_bit_int();
+                let family = self.cur_val as u16;
+                self.scan_optional_equals();
+                self.scan_font_ident();
+                let font = FontId(self.cur_val as u32);
+                let sub = match base {
+                    0 => FontSub::Text,
+                    256 => FontSub::Script,
+                    _ => FontSub::ScriptScript,
+                };
+                self.eqtb.assign_math_font(sub, family, font, global);
+            }
+            ASSIGN_FONT_DIMEN => {
+                // §1279: \fontdimen<n><font> = <dimen>.
+                let loc = self.find_font_dimen(true);
+                self.scan_optional_equals();
+                self.scan_normal_dimen();
+                if let Some((fi, pi)) = loc {
+                    self.fonts[fi].params[pi] = self.cur_val;
+                }
+            }
+            ASSIGN_FONT_INT => {
+                // §1279: \hyphenchar / \skewchar.
+                let which = self.cur_chr;
+                self.scan_font_ident();
+                let fi = self.cur_val as usize;
+                self.scan_optional_equals();
+                self.scan_int();
+                let value = self.cur_val;
+                if which == 0 {
+                    self.fonts[fi].hyphen_char = value;
+                } else {
+                    self.fonts[fi].skew_char = value;
+                }
+            }
+            READ_TO_CS | SET_BOX | HYPH_DATA | SET_AUX | SET_PREV_GRAF | SET_PAGE_DIMEN
+            | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
                 self.unimplemented("this assignment");
             }
             _ => {

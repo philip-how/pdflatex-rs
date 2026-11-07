@@ -413,6 +413,35 @@ impl Vm {
                 self.cur_val = 0;
                 self.cur_val_level = INT_VAL;
             }
+            ASSIGN_FONT_DIMEN => {
+                // §575: find_font_dimen, then fetch the parameter.
+                let value = match self.find_font_dimen(false) {
+                    Some((fi, pi)) => self.fonts[fi].params[pi],
+                    None => 0,
+                };
+                self.cur_val = value;
+                self.cur_val_level = DIMEN_VAL;
+            }
+            ASSIGN_FONT_INT => {
+                // §575: hyphen_char / skew_char.  Save the modifier before
+                // scanning, since the font identifier token overwrites it.
+                let which = self.cur_chr;
+                self.scan_font_ident();
+                let fi = self.cur_val as usize;
+                self.cur_val = if which == 0 {
+                    self.fonts[fi].hyphen_char
+                } else {
+                    self.fonts[fi].skew_char
+                };
+                self.cur_val_level = INT_VAL;
+            }
+            SET_FONT | DEF_FONT | DEF_FAMILY => {
+                // §462: back up the internal command token, then read a
+                // font identifier; the result is an identifier value.
+                self.back_input();
+                self.scan_font_ident();
+                self.cur_val_level = IDENT_VAL;
+            }
             SET_PAGE_DIMEN => {
                 self.cur_val = 0;
                 self.cur_val_level = DIMEN_VAL;
@@ -449,7 +478,12 @@ impl Vm {
             if self.cur_val_level == TOK_VAL {
                 return std::mem::take(&mut self.cur_val_toks);
             }
-            return TokenList::default();
+            // §470: an identifier value becomes a token for the frozen font
+            // identifier (its text is the most recent user name, §1258).
+            let f = FontId(self.cur_val as u32);
+            let name = self.font(f).id_text.clone();
+            let cs = self.id_lookup(name.as_bytes());
+            return TokenList::new(vec![Token::cs(cs)]);
         }
         let old = self.selector;
         self.selector = crate::NEW_STRING;
@@ -529,6 +563,13 @@ impl Vm {
                 self.selector = crate::NEW_STRING;
                 self.string_buf.clear();
                 self.print_meaning();
+            }
+            4 => {
+                self.scan_font_ident();
+                let f = FontId(self.cur_val as u32);
+                self.selector = crate::NEW_STRING;
+                self.string_buf.clear();
+                self.print_font_name(f);
             }
             _ => {
                 self.selector = crate::NEW_STRING;
@@ -842,9 +883,9 @@ impl Vm {
             let mut internal_v: Option<i64> = None;
             if !mu {
                 if self.scan_keyword("em") {
-                    internal_v = Some(0);
+                    internal_v = Some(self.quad() as i64);
                 } else if self.scan_keyword("ex") {
-                    internal_v = Some(0);
+                    internal_v = Some(self.x_height() as i64);
                 }
             }
             if let Some(v) = internal_v {
