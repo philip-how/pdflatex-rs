@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Generate docs/trial/PRIMITIVES.md from the pinned pdfTeX binary.
+"""Inventory pdfTeX primitives from the pinned binary and measure their use.
 
-The pipeline is:
+Stages (each one writes committed evidence under ``docs/trial/primitives/``):
 
-  1. download the WEB/change sources into .spec/ (gitignored),
-  2. extract every primitive("...") name as a candidate,
-  3. confirm each candidate in ``pdftex -ini -etex`` via \\ifcsname + \\meaning,
-  4. build pdflatex.fmt with \\tracingcommands=3 and parse the log,
-  5. run the same tracing over two synthetic documents and the eight-paper
-     corpus (if present),
-  6. render the table and the measured notes.
+  probe      extract every ``primitive("...")`` name from the WEB/change
+             sources, confirm it in ``pdftex -ini -etex`` and classify it;
+  bootstrap  build the pdflatex format with ``\\tracingcommands=3`` and parse
+             the log into first-use order and counts;
+  runtime    trace one document (a, b, a corpus paper, or the corpus union);
+  render     write ``docs/trial/PRIMITIVES.md``.
 
-No code from pdftex.web is copied; only the string literal in each
-primitive(...) call is read.
+Only the string literal in each ``primitive(...)`` call is read; no WEB code
+is copied.
 """
 
 from __future__ import annotations
@@ -32,8 +31,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / ".spec"
+ART = ROOT / "docs" / "trial" / "primitives"
 OUT = ROOT / "docs" / "trial" / "PRIMITIVES.md"
+CORPUS = ROOT / "bench" / "texbench" / ".cache" / "sources"
 TINYTEX_BIN = Path.home() / ".TinyTeX" / "bin" / "x86_64-linux"
+EXPECTED_PRIMITIVES = 554
 
 RAW = "https://raw.githubusercontent.com/TeX-Live/texlive-source/trunk/texk/web2c"
 SOURCES = [
@@ -41,6 +43,8 @@ SOURCES = [
     ("tex.web", "https://mirrors.ctan.org/systems/knuth/dist/tex/tex.web", "tex82"),
     ("etex.ch", f"{RAW}/etexdir/etex.ch", "etex"),
     ("pdftex.web", f"{RAW}/pdftexdir/pdftex.web", "pdftex"),
+    # web2c change files: names that the shipped binary defines but that are
+    # not present in the three sources above.
     ("tex.ch", f"{RAW}/tex.ch", "pdftex"),
     ("tracingstacklevels.ch", f"{RAW}/tracingstacklevels.ch", "pdftex"),
     ("partoken-102.ch", f"{RAW}/partoken-102.ch", "pdftex"),
@@ -54,8 +58,7 @@ SOURCES = [
 CMD_RE = re.compile(r"^\{(?:[^{}:]*?: )?\\([A-Za-z@]+|.)")
 PRIM_RE = re.compile(r'primitive\("([^"]*)"')
 
-# Kinds are a coarse taxonomy for implementers, not TeX's internal command
-# codes.  Every confirmed primitive belongs to exactly one set.
+# Coarse implementer-facing taxonomy; a primitive belongs to exactly one set.
 EXPANDABLE = """
 if ifcase ifcat ifcsname ifdefined ifdim ifeof iffalse iffontchar ifhbox ifhmode ifincsname ifinner ifmmode ifnum ifodd ifpdfabsdim ifpdfabsnum ifpdfprimitive iftrue ifvbox ifvmode ifvoid ifx unless else fi or
 csname endcsname expandafter noexpand unexpanded expanded the number romannumeral string meaning detokenize scantokens badness currentgrouplevel currentgrouptype currentifbranch currentiflevel currentiftype day month year time jobname inputlineno lastnodetype lastpenalty lastkern lastskip
@@ -145,11 +148,13 @@ def fetch_specs() -> None:
     SPEC.mkdir(exist_ok=True)
     for name, url, _ in SOURCES:
         dest = SPEC / name
-        if dest.exists():
+        if dest.exists() and dest.stat().st_size:
             continue
         print(f"fetching {name}", file=sys.stderr)
-        with urllib.request.urlopen(url, timeout=60) as src, open(dest, "wb") as dst:
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        with urllib.request.urlopen(url, timeout=60) as src, open(tmp, "wb") as dst:
             shutil.copyfileobj(src, dst)
+        tmp.replace(dest)
 
 
 def source_names() -> tuple[set[str], set[str], set[str], dict[str, str]]:
@@ -176,8 +181,8 @@ def run(cmd: list[str], cwd: Path, timeout: int = 1800) -> subprocess.CompletedP
 
 def probe_primitives(candidates: list[str], work: Path) -> dict[str, str]:
     lines = [r"\catcode123=1 \catcode125=2 \catcode35=6"]
-    # control space: its name cannot be written between \csname...\endcsname,
-    # so probe it directly.  It is the first name in sorted order.
+    # A control space cannot be written between \csname...\endcsname, so it
+    # is probed directly instead of by name.
     lines.append(r"\immediate\write16{P:-1:=\meaning\ }")
     for i, name in enumerate(candidates):
         if name == " ":
@@ -227,15 +232,15 @@ def probe_primitives(candidates: list[str], work: Path) -> dict[str, str]:
     return confirmed
 
 
-def parse_trace(path: Path, trigger) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+def parse_trace(path: Path, trigger) -> dict:
+    """Return traced command counts, first-use ordinals and scanner context."""
     counts: collections.Counter[str] = collections.Counter()
     first: dict[str, int] = {}
-    immediate_orders: list[int] = []
+    immediates: list[int] = []
+    pdftexversion: int | None = None
     idx = 0
     started = False
-    prev_name = ""
-    prev_idx = 0
-    extras: dict[str, int] = {}
+    recent: list[tuple[int, str]] = []
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             if not started:
@@ -249,19 +254,83 @@ def parse_trace(path: Path, trigger) -> tuple[dict[str, int], dict[str, int], di
             idx += 1
             counts[name] += 1
             first.setdefault(name, idx)
-            if name == "immediate" and len(immediate_orders) < 3:
-                immediate_orders.append(idx)
-            if name == "pdftexrevision" and "pdftexversion" not in extras and prev_name == "ifnum":
-                # latex.ltx:22502 expands \pdftexversion inside this \ifnum;
-                # scanner expansion is not traced by \tracingcommands.
-                extras["pdftexversion"] = prev_idx
-            prev_name, prev_idx = name, idx
-    return counts, first, {"_immediates": immediate_orders, **extras}
+            recent.append((idx, name))
+            if len(recent) > 4:
+                recent.pop(0)
+            if name == "immediate" and len(immediates) < 3:
+                immediates.append(idx)
+            if (
+                name == "pdftexrevision"
+                and pdftexversion is None
+                and len(recent) >= 3
+                and recent[-2][1] == "ifnum"
+                and recent[-3][1] == "ifnum"
+            ):
+                # latex.ltx:22502 nests \ifnum\pdftexversion=140
+                # \ifnum\pdftexrevision<22; the outer \ifnum is where the
+                # svanner reads \pdftexversion.
+                pdftexversion = recent[-3][0]
+    return {
+        "counts": dict(counts),
+        "first": first,
+        "immediates": immediates,
+        "pdftexversion": pdftexversion,
+    }
 
 
-def run_bootstrap(work: Path) -> dict:
+def load_primitives() -> dict[str, dict[str, str]]:
+    if not (ART / "primitives.tsv").exists():
+        raise SystemExit("run `probe` first")
+    result: dict[str, dict[str, str]] = {}
+    with open(ART / "primitives.tsv", encoding="utf-8") as fh:
+        next(fh)
+        for line in fh:
+            name, origin, kind = line.rstrip("\n").split("\t")
+            result[name] = {"origin": origin, "kind": kind}
+    return result
+
+
+def write_tsv(path: Path, header: list[str], rows) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\t".join(header) + "\n")
+        for row in rows:
+            fh.write("\t".join(str(v) for v in row) + "\n")
+
+
+def cmd_probe(work: Path) -> None:
+    fetch_specs()
+    tex82, etex, candidates, origin = source_names()
+    candidates = sorted(candidates)
+    print(f"{len(candidates)} candidate names from source", file=sys.stderr)
+    probe_dir = work / "probe"
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    confirmed = probe_primitives(candidates, probe_dir)
+    prims = set(confirmed)
+    if len(prims) != EXPECTED_PRIMITIVES:
+        raise SystemExit(
+            f"expected {EXPECTED_PRIMITIVES} primitives for pdfTeX 1.40.29, "
+            f"found {len(prims)}"
+        )
+    origin = {
+        n: ("tex82" if n in tex82 else ("etex" if n in etex else "pdftex"))
+        for n in prims
+    }
+    kinds = kind_map(sorted(prims))
+    rows = [(n, origin[n], kinds[n]) for n in sorted(prims)]
+    write_tsv(ART / "primitives.tsv", ["primitive", "origin", "kind"], rows)
+    unconfirmed = sorted(set(candidates) - prims)
+    print(
+        f"{len(prims)} primitives confirmed; {len(unconfirmed)} source names "
+        f"undefined in this binary: {', '.join(unconfirmed)}",
+        file=sys.stderr,
+    )
+    print(f"wrote {ART / 'primitives.tsv'}", file=sys.stderr)
+
+
+def run_bootstrap(work: Path, prims: dict[str, dict[str, str]]) -> dict:
     boot = work / "bootstrap"
-    boot.mkdir()
+    boot.mkdir(parents=True, exist_ok=True)
     (boot / "driver.tex").write_text(
         "\\input pdftexconfig.tex\n"
         "\\tracingcommands=3\n"
@@ -276,6 +345,8 @@ def run_bootstrap(work: Path) -> dict:
             "pdftex",
             "-ini",
             "-etex",
+            "-translate-file=cp227.tcx",
+            "-recorder",
             "-jobname=bootstrap",
             "-interaction=nonstopmode",
             "driver.tex",
@@ -287,74 +358,159 @@ def run_bootstrap(work: Path) -> dict:
     log = boot / "bootstrap.log"
     if not log.exists():
         raise SystemExit("bootstrap produced no log")
-    counts, first, extras = parse_trace(log, lambda line: line.startswith("{\\input}"))
-    log_size = log.stat().st_size
+    parsed = parse_trace(log, lambda line: line.startswith("{\\input}"))
+    counts, first = parsed["counts"], parsed["first"]
 
-    tfm_assignments: list[str] = []
-    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        if line.startswith("\\font"):
-            rhs = line.split("=", 1)[1].strip()
-            tfm = rhs.split(" at ", 1)[0].strip()
-            tfm_assignments.append(tfm)
-    tfms = sorted({t for t in tfm_assignments if t != "nullfont"})
+    font_lines = [
+        line.rstrip("\n")
+        for line in log.open(encoding="utf-8", errors="replace")
+        if line.startswith("\\font")
+    ]
+    tfm_names: list[str] = []
+    tiny_cmr10 = 0
+    nullfont = 0
+    for line in font_lines:
+        rhs = line.split("=", 1)[1].strip()
+        tfm = rhs.split(" at ", 1)[0].strip()
+        if tfm == "nullfont":
+            nullfont += 1
+        else:
+            tfm_names.append(tfm)
+            if tfm == "cmr10" and " at " in rhs:
+                tiny_cmr10 += 1
+    real_fonts = len(tfm_names) - tiny_cmr10
+    tfms = sorted(set(tfm_names))
 
-    setbox = counts.get("setbox", 0)
-    shipout = counts.get("shipout", 0)
-    par = counts.get("par", 0)
-    # The only \setbox in the format build is expl3-code.tex:35309,
-    # \tex_setbox:D \c__coffin_empty_coffin = \tex_hbox:D { }.
-    # Box types consumed by \setbox are invisible to \tracingcommands.
-    adjunct: dict[str, tuple[int, str]] = {}
+    adjunct: dict[str, dict] = {}
     if "hbox" not in first and "setbox" in first:
-        adjunct["hbox"] = (first["setbox"], "empty coffin box, expl3-code.tex:35309")
+        adjunct["hbox"] = {
+            "order": first["setbox"],
+            "note": "box type consumed after \\setbox (expl3-code.tex:35309)",
+        }
     if "endcsname" not in first and "csname" in first:
-        adjunct["endcsname"] = (first["csname"], "terminates every \\csname")
-    imm = extras.get("_immediates", [])
+        adjunct["endcsname"] = {
+            "order": first["csname"],
+            "note": "terminates every \\csname",
+        }
+    imm = parsed["immediates"]
     if len(imm) >= 3:
         if "openout" not in first:
-            adjunct["openout"] = (imm[0], "first \\immediate\\openout (latex.ltx:169)")
+            adjunct["openout"] = {"order": imm[0], "note": "after first \\immediate (latex.ltx:176)"}
         if "write" not in first:
-            adjunct["write"] = (imm[1], "first \\immediate\\write (latex.ltx:185)")
+            adjunct["write"] = {"order": imm[1], "note": "after second \\immediate (latex.ltx:177)"}
         if "closeout" not in first:
-            adjunct["closeout"] = (imm[2], "first \\immediate\\closeout (latex.ltx:210)")
-    if "pdftexversion" not in first and "pdftexversion" in extras:
-        adjunct["pdftexversion"] = (
-            extras["pdftexversion"],
-            "expanded as a number at latex.ltx:22502",
-        )
+            adjunct["closeout"] = {"order": imm[2], "note": "after third \\immediate (latex.ltx:178)"}
+    if "pdftexversion" not in first and parsed["pdftexversion"] is not None:
+        adjunct["pdftexversion"] = {
+            "order": parsed["pdftexversion"],
+            "note": "read by the scanner at latex.ltx:22502",
+        }
 
-    return {
-        "counts": dict(counts),
-        "first": first,
+    # Existence-only tests: scan the inputs recorded by -recorder.  Names are
+    # matched against the confirmed primitive set, so macro names cannot leak
+    # into the result.
+    fls = boot / "bootstrap.fls"
+    paths = []
+    if fls.exists():
+        paths = [
+            Path(line[6:].rstrip("\n"))
+            for line in fls.open(encoding="utf-8", errors="replace")
+            if line.startswith("INPUT ")
+        ]
+    exts = {".tex", ".sty", ".cfg", ".def", ".ltx", ".cls", ".clo", ".fd", ".ldf", ".dfu", ".txt", ".dat"}
+    patterns = [
+        ("\\ifdefined", re.compile(r"\\ifdefined\s*\\([A-Za-z@]+)")),
+        ("\\ifcsname", re.compile(r"\\ifcsname\s*([A-Za-z@]+)\s*\\endcsname")),
+        ("\\ifx", re.compile(r"\\ifx\s*\\([A-Za-z@]+)\s*\\(?:relax|undefined|@undefined)(?![A-Za-z@])")),
+        ("\\ifx", re.compile(r"\\ifx\s*\\(?:relax|undefined|@undefined)\s*\\([A-Za-z@]+)(?![A-Za-z@])")),
+    ]
+    tests: dict[str, list[dict]] = collections.defaultdict(list)
+    for path in paths:
+        if path.suffix not in exts or not path.exists():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for kind, rx in patterns:
+            for m in rx.finditer(text):
+                name = m.group(1)
+                if name not in prims:
+                    continue
+                tests[name].append(
+                    {"test": kind, "file": path.name, "line": text.count("\n", 0, m.start()) + 1}
+                )
+    existence_only = []
+    for name in sorted(tests):
+        if name in first or name in adjunct:
+            continue
+        seen: set[tuple[str, str, int]] = set()
+        entries = []
+        for entry in tests[name]:
+            key = (entry["test"], entry["file"], entry["line"])
+            if key in seen:
+                continue
+            seen.add(key)
+            entries.append(entry)
+        existence_only.append({"primitive": name, "tests": entries})
+
+    milestones = {}
+    for name in first:
+        if name in prims:
+            milestones[name] = first[name]
+    for name, info in adjunct.items():
+        milestones[name] = info["order"]
+
+    data = {
+        "total_commands": sum(counts.values()),
+        "traced": len(first),
         "adjunct": adjunct,
-        "tfms": tfms,
-        "font_assignments": len(tfm_assignments),
-        "setbox": setbox,
-        "shipout": shipout,
-        "par": par,
-        "log_size": log_size,
+        "milestones": milestones,
+        "fonts": {
+            "assignments": len(font_lines),
+            "nullfont": nullfont,
+            "tiny_cmr10": tiny_cmr10,
+            "real": real_fonts,
+            "tfms": tfms,
+        },
+        "setbox": counts.get("setbox", 0),
+        "shipout": counts.get("shipout", 0),
+        "par": counts.get("par", 0),
+        "existence_only": existence_only,
+        "log_bytes": log.stat().st_size,
         "elapsed": elapsed,
         "rc": result.returncode,
     }
-
-
-def run_pdflatex_trace(work: Path, texfile: str, jobname: str) -> tuple[Path, int]:
-    result = run(
-        [
-            "pdflatex",
-            "-interaction=nonstopmode",
-            f"-jobname={jobname}",
-            rf"\tracingcommands=3\tracingonline=0\tracingmacros=0\input{{{texfile}}}",
-        ],
-        work,
-        timeout=600,
+    (ART / "bootstrap.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    rows = []
+    for name in sorted(first):
+        if name in prims:
+            rows.append((name, first[name], counts[name], "traced"))
+    for name, info in sorted(adjunct.items(), key=lambda item: item[1]["order"]):
+        rows.append((name, info["order"], "", "scanner"))
+    rows.sort(key=lambda row: (row[1], row[0]))
+    write_tsv(ART / "bootstrap.tsv", ["primitive", "first", "count", "evidence"], rows)
+    print(
+        f"bootstrap: {data['total_commands']} commands, {len(first)} traced + "
+        f"{len(adjunct)} scanner, {data['log_bytes'] / (1024 * 1024):.0f} MB, "
+        f"{elapsed:.1f}s, rc={result.returncode}",
+        file=sys.stderr,
     )
-    return work / f"{jobname}.log", result.returncode
+    print(
+        f"fonts: {data['fonts']['assignments']} assignments, "
+        f"{len(tfms)} TFMs; setbox={data['setbox']} shipout={data['shipout']} par={data['par']}",
+        file=sys.stderr,
+    )
+    print(
+        f"existence-only: {', '.join(item['primitive'] for item in existence_only)}",
+        file=sys.stderr,
+    )
+    print(f"wrote {ART / 'bootstrap.tsv'} and bootstrap.json", file=sys.stderr)
 
 
-def make_runtime_docs(work: Path) -> None:
+def make_runtime_docs(work: Path) -> Path:
     rt = work / "runtime"
-    rt.mkdir()
+    rt.mkdir(parents=True, exist_ok=True)
     (rt / "min.tex").write_text(
         "\\documentclass{article}\n\\begin{document}\nHello\n\\end{document}\n",
         encoding="utf-8",
@@ -364,7 +520,8 @@ def make_runtime_docs(work: Path) -> None:
         "\\rule{2cm}{1cm}\n\\end{document}\n",
         encoding="utf-8",
     )
-    run(["pdflatex", "-interaction=batchmode", "fig.tex"], rt)
+    if not (rt / "fig.pdf").exists():
+        run(["pdflatex", "-interaction=batchmode", "fig.tex"], rt)
     (rt / "tour.tex").write_text(
         r"""\documentclass[11pt]{article}
 \usepackage[margin=2cm]{geometry}
@@ -416,70 +573,153 @@ B & 2 & 4.00 \\
 """,
         encoding="utf-8",
     )
+    return rt
 
 
-def runtime_measure(work: Path, prims: set[str], corpus: Path | None) -> dict:
-    rt = work / "runtime"
-    docs: dict[str, dict] = {}
-    for letter, tex, job in [
-        ("a", "min.tex", "min-trace"),
-        ("b", "tour.tex", "tour-trace"),
-    ]:
-        log, rc = run_pdflatex_trace(rt, tex, job)
-        counts, first, _ = parse_trace(log, lambda line: line.startswith("(./"))
-        docs[letter] = {
-            "name": tex,
-            "used": {n for n in counts if n in prims},
-            "counts": dict(counts),
+def run_pdflatex_trace(work: Path, texfile: str, jobname: str, timeout: int = 900):
+    result = run(
+        [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            f"-jobname={jobname}",
+            rf"\tracingcommands=3\tracingonline=0\tracingmacros=0\input{{{texfile}}}",
+        ],
+        work,
+        timeout=timeout,
+    )
+    return work / f"{jobname}.log", result.returncode
+
+
+def parse_status(log: Path, pdf: Path, rc: int) -> tuple[str, int, int]:
+    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    errors = sum(1 for line in text.splitlines() if line.startswith("! "))
+    pages = 0
+    m = re.search(r"Output written on .*? \((\d+) pages?", text)
+    if m:
+        pages = int(m.group(1))
+    if not pdf.exists():
+        status = "failed"
+    elif errors or rc != 0:
+        status = "PDF with errors"
+    else:
+        status = "ok"
+    return status, pages, errors
+
+
+def stage_paper(pid: str, meta: dict, work: Path) -> tuple[Path, str] | None:
+    src = CORPUS / pid
+    if not src.is_dir():
+        return None
+    dst = work / "corpus" / pid
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(ROOT / "bench" / "texbench"))
+    from texbench.prepare import prepare  # harness applies corpus/compile-fixes.json
+
+    prepare({"id": pid, "source": src}, dst, timeout=300, variant="unmodified")
+    return dst, meta["main"]
+
+
+def cmd_runtime(work: Path, doc: str, prims: dict[str, dict[str, str]]) -> None:
+    rt = make_runtime_docs(work)
+    if doc in {"a", "b"}:
+        texfile, job = ("min.tex", "min-trace") if doc == "a" else ("tour.tex", "tour-trace")
+        log, rc = run_pdflatex_trace(rt, texfile, job)
+        parsed = parse_trace(log, lambda line: line.startswith("(./"))
+        used = sorted(n for n in parsed["first"] if n in prims)
+        status, pages, errors = parse_status(log, rt / f"{job}.pdf", rc)
+        meta = {
+            "doc": doc,
+            "name": texfile,
+            "status": status,
+            "pages": pages,
+            "errors": errors,
             "rc": rc,
-            "log": log,
+            "used": used,
         }
+        (ART / f"runtime-{doc}.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+        rows = [
+            (n, parsed["first"][n], parsed["counts"][n])
+            for n in used
+        ]
+        rows.sort(key=lambda row: (row[1], row[0]))
+        write_tsv(ART / f"runtime-{doc}.tsv", ["primitive", "first", "count"], rows)
+        print(
+            f"runtime {doc}: {status}, {pages} pages, {errors} errors, "
+            f"{len(used)} primitives, rc={rc}",
+            file=sys.stderr,
+        )
+        return
 
-    papers: list[dict] = []
-    corpus_used: set[str] = set()
-    if corpus and corpus.is_dir():
-        lock_path = corpus.parent.parent / "corpus" / "sources.lock.json"
-        lock = json.loads(lock_path.read_text(encoding="utf-8")) if lock_path.exists() else {"papers": {}}
-        for pid, meta in lock.get("papers", {}).items():
-            src = corpus / pid
-            if not src.is_dir():
-                papers.append({"id": pid, "status": "missing source", "used": set(), "pages": 0, "errors": 0})
+    if doc == "c":
+        used: set[str] = set()
+        papers = []
+        for pid in sorted(json.loads((CORPUS.parent.parent / "corpus" / "sources.lock.json").read_text())["papers"]):
+            path = ART / f"runtime-{pid}.json"
+            if not path.exists():
                 continue
-            dst = work / "corpus" / pid
-            dst.parent.mkdir(exist_ok=True)
-            shutil.copytree(src, dst)
-            main = meta["main"]
-            log, rc = run_pdflatex_trace(dst, main, f"{pid}-trace")
-            pdf = dst / f"{pid}-trace.pdf"
-            text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-            errors = sum(1 for line in text.splitlines() if line.startswith("! "))
-            pages = 0
-            m = re.search(r"Output written on .*? \((\d+) pages?", text)
-            if m:
-                pages = int(m.group(1))
-            if not pdf.exists():
-                status = "failed"
-            elif errors or rc != 0:
-                status = "PDF with errors"
-            else:
-                status = "ok"
-            counts, first, _ = parse_trace(log, lambda line: line.startswith("(./"))
-            used = {n for n in counts if n in prims}
-            corpus_used |= used
-            papers.append(
-                {
-                    "id": pid,
-                    "main": main,
-                    "status": status,
-                    "pages": pages,
-                    "errors": errors,
-                    "used": used,
-                    "counts": dict(counts),
-                    "rc": rc,
-                }
-            )
-    docs["c"] = {"name": "8 papers", "used": corpus_used}
-    return {"docs": docs, "papers": papers, "corpus_path": str(corpus) if corpus else None}
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            papers.append(meta)
+            used |= set(meta.get("used", []))
+        rows = []
+        for name in sorted(used):
+            where = [p["doc"] for p in papers if name in p.get("used", [])]
+            rows.append((name, ",".join(where)))
+        write_tsv(ART / "runtime-c.tsv", ["primitive", "papers"], rows)
+        (ART / "runtime-c.json").write_text(
+            json.dumps({"doc": "c", "name": "corpus union", "used": sorted(used),
+                        "papers": [p["doc"] for p in papers]}, indent=1) + "\n",
+            encoding="utf-8",
+        )
+        print(f"runtime c: {len(used)} primitives from {len(papers)} papers", file=sys.stderr)
+        return
+
+    # A corpus paper.
+    lock = json.loads((CORPUS.parent.parent / "corpus" / "sources.lock.json").read_text())
+    if doc not in lock["papers"]:
+        raise SystemExit(f"unknown runtime document {doc!r}")
+    meta = lock["papers"][doc]
+    try:
+        staged = stage_paper(doc, meta, work)
+    except Exception as exc:  # noqa: BLE001 - record and skip a broken paper
+        print(f"runtime {doc}: staging failed: {exc}", file=sys.stderr)
+        staged = None
+    if staged is None:
+        result = {
+            "doc": doc,
+            "main": meta.get("main"),
+            "status": "missing source" if not (CORPUS / doc).is_dir() else "staging failed",
+            "pages": 0,
+            "errors": 0,
+            "rc": None,
+            "used": [],
+        }
+    else:
+        dst, main = staged
+        log, rc = run_pdflatex_trace(dst, main, f"{doc}-trace")
+        parsed = parse_trace(log, lambda line: line.startswith("(./"))
+        used = sorted(n for n in parsed["first"] if n in prims)
+        status, pages, errors = parse_status(log, dst / f"{doc}-trace.pdf", rc)
+        result = {
+            "doc": doc,
+            "main": main,
+            "status": status,
+            "pages": pages,
+            "errors": errors,
+            "rc": rc,
+            "used": used,
+        }
+        rows = [(n, parsed["first"][n], parsed["counts"][n]) for n in used]
+        rows.sort(key=lambda row: (row[1], row[0]))
+        write_tsv(ART / f"runtime-{doc}.tsv", ["primitive", "first", "count"], rows)
+    (ART / f"runtime-{doc}.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    print(
+        f"runtime {doc}: {result['status']}, {result['pages']} pages, "
+        f"{result['errors']} errors, {len(result['used'])} primitives, rc={result['rc']}",
+        file=sys.stderr,
+    )
 
 
 def md_name(name: str) -> str:
@@ -488,20 +728,42 @@ def md_name(name: str) -> str:
     return f"`\\{name}`"
 
 
-def render(data: dict) -> str:
-    prims: set[str] = data["prims"]
-    origin: dict[str, str] = data["origin"]
-    kinds: dict[str, str] = data["kinds"]
-    boot: dict = data["bootstrap"]
-    runtime: dict = data["runtime"]
-    first: dict[str, int] = boot["first"]
-    adjunct: dict[str, tuple[int, str]] = boot["adjunct"]
-    orders = {**first, **{n: o for n, (o, _) in adjunct.items()}}
-    docs = runtime["docs"]
-    runtime_any = docs["c"]["used"] | docs["a"]["used"] | docs["b"]["used"]
+def load_json(path: Path, default=None):
+    if not path.exists():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def render() -> None:
+    prims = load_primitives()
+    boot = load_json(ART / "bootstrap.json")
+    if boot is None:
+        raise SystemExit("run `bootstrap` first")
+    boot_rows = {}
+    with open(ART / "bootstrap.tsv", encoding="utf-8") as fh:
+        next(fh)
+        for line in fh:
+            name, first, count, evidence = line.rstrip("\n").split("\t")
+            boot_rows[name] = {"first": int(first), "count": count, "evidence": evidence}
+    orders = {name: row["first"] for name, row in boot_rows.items()}
+    adjunct = boot["adjunct"]
+
+    docs: dict[str, dict] = {}
+    for letter in ["a", "b", "c"]:
+        meta = load_json(ART / f"runtime-{letter}.json")
+        if meta:
+            docs[letter] = meta
+    papers = []
+    for path in sorted(ART.glob("runtime-*.json")):
+        if path.stem in {"runtime-a", "runtime-b", "runtime-c"}:
+            continue
+        papers.append(json.loads(path.read_text(encoding="utf-8")))
+    runtime_used = {name for meta in docs.values() for name in meta.get("used", [])}
+    for paper in papers:
+        runtime_used |= set(paper.get("used", []))
 
     def runtime_letters(name: str) -> str:
-        letters = [k for k in ("a", "b", "c") if name in docs[k]["used"]]
+        letters = [letter for letter in ("a", "b", "c") if name in docs.get(letter, {}).get("used", [])]
         return " ".join(letters) if letters else "-"
 
     def sort_key(name: str):
@@ -511,37 +773,31 @@ def render(data: dict) -> str:
 
     rows = []
     for name in sorted(prims, key=sort_key):
-        boot_cell = str(orders[name]) if name in orders else "-"
+        order = str(orders[name]) if name in orders else "-"
         if name in adjunct:
-            boot_cell += "*"
+            order += "*"
         rows.append(
             "| "
             + " | ".join(
-                [
-                    md_name(name),
-                    origin[name],
-                    kinds[name],
-                    boot_cell,
-                    runtime_letters(name),
-                    "missing",
-                ]
+                [md_name(name), prims[name]["origin"], prims[name]["kind"], order,
+                 runtime_letters(name), "missing"]
             )
             + " |"
         )
 
-    origin_counts = collections.Counter(origin.values())
-    kind_counts = collections.Counter(kinds.values())
-    boot_used = set(first) | set(adjunct)
-    traced = len(first)
+    origin_counts = collections.Counter(p["origin"] for p in prims.values())
+    kind_counts = collections.Counter(p["kind"] for p in prims.values())
+    boot_used = set(orders)
+    traced = boot["traced"]
     adjunct_n = len(adjunct)
-    runtime_used = len(runtime_any)
+    not_runtime = len(set(prims) - runtime_used)
 
     out: list[str] = []
     out.append("# pdfTeX primitives (TeX Live 2026, pdfTeX 1.40.29)\n")
     out.append(
-        "Generated by `scripts/primitives/regenerate.sh`; do not edit by hand.  "
-        "Target: the pinned oracle in `docs/trial/PLAN.md` — pdfTeX "
-        "3.141592653-2.6-1.40.29, e-TeX mode (`pdftex -ini -etex`).\n"
+        "Generated by `scripts/primitives/regenerate.sh` from the pinned oracle in "
+        "`docs/trial/PLAN.md`: pdfTeX 3.141592653-2.6-1.40.29, e-TeX mode "
+        "(`pdftex -ini -etex`).  Do not edit by hand.\n"
     )
     out.append("## Totals\n")
     out.append(f"- **{len(prims)} primitives** confirmed in the running binary.")
@@ -552,24 +808,22 @@ def render(data: dict) -> str:
     )
     out.append(
         "- Kind: "
-        + ", ".join(f"{k} {kind_counts[k]}" for k in sorted(kind_counts, key=lambda k: (-kind_counts[k], k)))
+        + ", ".join(f"{k} {n}" for k, n in sorted(kind_counts.items(), key=lambda kv: (-kv[1], kv[0])))
         + "."
     )
     out.append(
-        f"- Bootstrap: **{traced}** primitives visible as traced commands, plus "
-        f"**{adjunct_n}** used only through an untraced scanner/prefix path "
-        f"({', '.join(md_name(n) for n in sorted(adjunct))}); "
-        f"**{len(boot_used)} with positive evidence**."
+        f"- Bootstrap: **{traced}** primitives seen as traced commands, plus **{adjunct_n}** "
+        f"used only through an untraced scanner/prefix path; **{len(boot_used)} with positive evidence**."
     )
     out.append(
-        f"- Runtime: minimal article **{len(docs['a']['used'])}**, package tour "
-        f"**{len(docs['b']['used'])}**, corpus union **{len(docs['c']['used'])}**; "
-        f"union of all runtime documents **{runtime_used}**.  "
-        f"**{len(prims) - runtime_used}** primitives are not used by any measured runtime document."
+        "- Runtime: "
+        + ", ".join(f"{letter} **{len(docs[letter]['used'])}**" for letter in "abc" if letter in docs)
+        + f"; union **{len(runtime_used)}**.  **{not_runtime}** primitives are not used by any "
+        "measured runtime document."
     )
     out.append(
-        f"- Bootstrap-only: **{len(boot_used - runtime_any)}**; used in both format build and "
-        f"at least one runtime document: **{len(boot_used & runtime_any)}**."
+        f"- Bootstrap-only: **{len(boot_used - runtime_used)}**; used in both the format build "
+        f"and at least one runtime document: **{len(boot_used & runtime_used)}**."
     )
     out.append(
         "- Status is `missing` for every primitive: this milestone only inventories them.\n"
@@ -577,296 +831,288 @@ def render(data: dict) -> str:
 
     out.append("## Measurement method\n")
     out.append(
-        "1. `.spec/` is populated from `tex.web`, `etex.ch`, `pdftex.web` and the pdfTeX "
-        "change files listed in `scripts/primitives/primitives.py`.  Only the string literal "
-        "of each `primitive(\"...\")` call is extracted; no WEB code is copied."
+        "1. `.spec/` is populated from `tex.web`, `etex.ch`, `pdftex.web` and the web2c change "
+        "files listed in `scripts/primitives/primitives.py`.  Only the string literal of each "
+        "`primitive(\"...\")` call is read."
     )
     out.append(
-        "2. Each candidate is checked in `pdftex -ini -etex` with "
-        "`\\ifcsname <name>\\endcsname` and `\\expandafter\\meaning\\csname <name>\\endcsname`.  "
-        "A primitive's `\\meaning` is its own name, with five exceptions: `\\nullfont` "
-        "prints `select font nullfont`, `\\pdfoptionpdfminorversion` prints "
-        "`\\pdfminorversion`, the five mark primitives (`\\botmark`, `\\firstmark`, "
-        "`\\splitbotmark`, `\\splitfirstmark`, `\\topmark`) print a trailing colon, and "
-        "control space prints `\\ ` (backslash-space)."
+        "2. Each candidate is confirmed in `pdftex -ini -etex` with `\\ifcsname` and "
+        "`\\expandafter\\meaning\\csname`; a primitive's meaning is its own name, with the "
+        "documented exceptions for `\\ `, `\\nullfont`, the five mark primitives and "
+        "`\\pdfoptionpdfminorversion`."
     )
     out.append(
-        "3. Bootstrap trace: `pdftex -ini -etex -jobname=bootstrap -interaction=nonstopmode` "
-        "on a driver that inputs `pdftexconfig.tex`, sets `\\tracingcommands=3`, "
-        "`\\tracingonline=0`, `\\tracingmacros=0`, then inputs `latex.ltx` "
-        "(which ends in `\\dump`, as in `pdflatex.ini`/`fmtutil.cnf`).  "
-        "The order index counts traced commands only (not character tokens)."
+        "3. Bootstrap: a driver inputs `pdftexconfig.tex` (as `pdflatex.ini` does), sets "
+        "`\\tracingcommands=3`, `\\tracingonline=0`, `\\tracingmacros=0`, then inputs "
+        "`latex.ltx`, which ends in `\\dump`.  The binary is run with the fmtutil options "
+        "`-ini -etex -translate-file=cp227.tcx`.  `bootstrap.tsv` records the first-use "
+        "ordinal and count of every traced primitive."
     )
     out.append(
-        "4. Runtime traces: `pdflatex` with the same tracing, starting at `\\documentclass`; "
-        "the package-tour document loads amsmath, graphicx, hyperref, geometry, booktabs, "
-        "xcolor, microtype, natbib and tikz and uses each once.  The corpus is the eight "
-        "papers in `/tmp/texbench/test-latex/.cache/sources` (main files from "
-        "`corpus/sources.lock.json`), copied to a temporary directory and compiled once."
+        "4. Runtime: `pdflatex -no-shell-escape` with the same tracing, from `\\documentclass`. "
+        "Document **a** is a minimal article, **b** loads amsmath, graphicx, hyperref, geometry, "
+        "booktabs, xcolor, microtype, natbib and tikz and uses each once.  Corpus **c** is the "
+        "eight papers staged under `bench/texbench/.cache/sources` with "
+        "`bench/texbench/corpus/compile-fixes.json` applied by the texbench harness.  One "
+        "`runtime-<doc>.tsv` is written per document."
     )
     out.append(
-        "5. Regenerate with `bash scripts/primitives/regenerate.sh`.  It downloads missing "
-        "`.spec/` files, builds the traces in a temporary directory, and rewrites this file.  "
-        "Set `TMPDIR` if the default temporary filesystem is small (the bootstrap log is "
-        f"about {boot['log_size'] / (1024*1024):.0f} MB for this engine)."
+        "5. Regenerate with `bash scripts/primitives/regenerate.sh`.  Set `TMPDIR` to a "
+        f"filesystem with room for the traces (the bootstrap log is "
+        f"{boot['log_bytes'] / (1024 * 1024):.0f} MB for this engine).\n"
     )
-    out.append("")
+
     out.append("## Primitive table\n")
     out.append(
         "Sorted by bootstrap first-use order, then the remaining primitives alphabetically.  "
-        "`bootstrap` is the command ordinal of first use, or `-` if never seen; `*` marks a "
-        "primitive whose use is not visible in `\\tracingcommands` (see the notes below).  "
-        "`runtime docs`: **a** = minimal article, **b** = package tour, **c** = at least one "
-        "of the eight corpus papers.\n"
+        "`bootstrap` is the traced-command ordinal of first use, or `-` if never seen; `*` "
+        "marks a primitive whose use is consumed by a scanner and therefore invisible in "
+        "`\\tracingcommands` (see below).  `runtime docs`: **a** = minimal article, "
+        "**b** = package tour, **c** = at least one corpus paper.\n"
     )
     out.append("| primitive | origin | kind | bootstrap | runtime docs | status |")
     out.append("|---|---|---|---|---|---|")
     out.extend(rows)
     out.append("")
 
+    o = lambda name: boot["milestones"].get(name, "?")  # noqa: E731
+    fonts = boot["fonts"]
     out.append("## Bootstrap ordering\n")
     out.append(
-        "Command ordinals below are from the 19,491,427 traced commands of the format build.  "
-        "The first 19.2 million of them are spent inside `expl3-code.tex`; the rest of "
-        "`latex.ltx` is comparatively quick."
-    )
-    out.append("")
-    out.append("- **latex.ltx:98-166** (commands 1-48): only conditionals and definitions — "
-               "`\\ifnum`, `\\catcode`, `\\ifx`, `\\else`, `\\chardef`, `\\countdef`, `\\let`, "
-               "`\\fi`, `\\newlinechar`, `\\def`, `\\long`.  No typesetting, no registers read.")
-    out.append("- **latex.ltx:167-210** (49-76): `\\input texsys.cfg`, then `\\openout`/"
-               "`\\write`/`\\closeout` of `texsys.aux`, `\\openin`/`\\ifeof`/`\\read`/"
-               "`\\closein`; `\\begingroup`, `\\count`, `\\divide`, `\\multiply`, `\\advance`, "
-               "`\\edef`, `\\the`, `\\number`.")
-    out.append("- **latex.ltx:307-490** (about 314-611): catcode block, `\\chardef`/"
-               "`\\mathchardef`, `\\count`/`\\dimen`/`\\skip`/`\\muskip`/`\\toks` allocation, "
-               "`\\dimendef`/`\\skipdef`/`\\toksdef`, `\\global`, `\\dimen`, `\\skip`.")
-    out.append("- **latex.ltx:491-557** (314-359): the parameter block (`\\pretolerance` ... "
-               "`\\parfillskip`).  This is all assignment; no box is built.")
-    out.append("- **latex.ltx:580-1146** (434-5168): `\\protected`, `\\sfcode` "
-               "(`\\nonfrenchspacing` at 695), `\\iffalse`, `\\everyjob` (727), `\\toks`, "
-               "`\\csname`, `\\detokenize`, `\\expanded`, `\\romannumeral`, `\\xdef`, "
-               "`\\ifcsname` and the rest of the kernel's expansion machinery.")
-    out.append("- **latex.ltx:1146 / expl3-code.tex**: `\\input expl3.ltx`; expl3 supplies "
-               "`\\pdfstrcmp` (48,903), `\\showstream` (144,146), `\\pdffilesize` (150,530), "
-               "`\\font`/`\\fontdimen` (171,969), `\\ifpdfabsnum` (177,034) and "
-               "`\\hyphenchar` (178,546).  The single box of the whole build appears here: "
-               "`\\setbox` at 289,458, whose invisible box type is `\\hbox` "
-               "(`expl3-code.tex:35309`, empty coffin).")
-    out.append("- **latex.ltx:14357-14385**: `fonttext.cfg`, `fontmath.cfg` and `preload.cfg` "
-               "load the text/math fonts (first `\\font` was already used by expl3's "
-               "intarray fonts at 171,969).")
-    out.append("- **after expl3 returns, latex.ltx:1147ff** (19,213,413): the first `\\par`, "
-               "from top-level blank lines; it ends empty paragraphs and typesets nothing.")
-    out.append("- **latex.ltx:20798** (19,378,952): `\\output` is assigned.  "
-               "**latex.ltx:22399-22401** (19,399,546): `\\vsize`, `\\@colroom`, `\\@colht`.")
-    out.append("- **latex.ltx:22462** (19,412,271-304): `hyphen.cfg` drives `\\language`, "
-               "`\\patterns`, `\\hyphenation`, `\\lefthyphenmin`, `\\righthyphenmin`.")
-    out.append("- **latex.ltx:22488-22506** (19,413,136-19,418,791): `\\pdfglyphtounicode`, "
-               "`\\pdfgentounicode`, `\\input glyphtounicode`.")
-    out.append("- **latex.ltx:22802-22835** (19,450,038-19,491,427): `\\partokencontext`, "
-               "`\\errhelp`, `\\errorstopmode`, `\\dump`.")
-    out.append("")
-    out.append(
-        "Typesetting becomes *possible* only after the L3 layer is loaded, but the format "
-        "build never typesets text.  There is exactly one `\\setbox` (the empty expl3 coffin "
-        "box) and no `\\shipout`; the 77 `\\par` executions are blank lines producing empty "
-        "paragraphs.  Font loading is the only substantial side effect."
+        f"The format build executes {boot['total_commands']:,} traced commands.  Ordinals below "
+        "are from that trace; line numbers are in the installed `latex.ltx` (22,838 lines)."
     )
     out.append("")
     out.append(
-        f"**Fonts.**  The build makes {boot['font_assignments']} `\\font` assignments but loads "
-        f"{len(boot['tfms'])} distinct TFM files: "
-        + ", ".join(f"`{t}`" for t in boot["tfms"])
-        + ".  Of the assignments, 27 are `cmr10` at tiny scaled sizes "
-        "(`0.00002pt` ... `0.0004pt`) for expl3 intarray fonts; the remaining 13 are the "
-        "text/math/line/circle fonts above plus one real `cmr10`."
+        f"- **latex.ltx:98-166** (commands 1-48): the bootstrap preamble.  `\\ifnum` at 1, "
+        f"`\\catcode` 2, `\\ifx` 4, `\\chardef` 9, `\\countdef` 11, `\\let` 12, `\\newlinechar` 22, "
+        f"`\\def` 23, `\\long` 33.  Conditionals and definitions only; no registers are read."
     )
+    out.append(
+        f"- **latex.ltx:166-195** (49-89): `\\input texsys.cfg` at 166, then `\\begingroup` 50, "
+        f"`\\immediate\\openout` 74 (latex.ltx:176), `\\immediate\\write` 75 (177), "
+        f"`\\immediate\\closeout` 76 (178), `\\openin` 80 (180), `\\ifeof` 81, `\\read` 82, "
+        f"`\\closein` 89.  This probes the current-directory syntax via `texsys.aux`."
+    )
+    out.append(
+        f"- **latex.ltx:307-340, 485-557** (140-611): the catcode block at 307, the register "
+        f"allocation block at 330 (`\\count` 51, `\\dimen` {o('dimen')} from `\\newdimen` at 485, "
+        f"`\\skip` {o('skip')}, `\\toks` {o('toks')}), then the parameter assignments at 491 "
+        f"(`\\pretolerance` onward) and `\\parfillskip` at 544.  Assignment only; no box is built."
+    )
+    out.append(
+        f"- **latex.ltx:580-1148** (434-2857): `\\protected` {o('protected')} (580), `\\sfcode` "
+        f"{o('sfcode')} (695), `\\everyjob` {o('everyjob')} (727), `\\detokenize` {o('detokenize')}, "
+        f"`\\expanded` {o('expanded')} (19035), `\\romannumeral` {o('romannumeral')} (10399), "
+        f"`\\xdef` {o('xdef')} (1227), and the first `\\csname`/`\\ifdefined` at 611/332."
+    )
+    out.append(
+        f"- **latex.ltx:1146 / expl3-code.tex**: `\\input expl3.ltx`; the L3 kernel dominates the "
+        f"build.  `\\pdfstrcmp` {o('pdfstrcmp')}, `\\showstream` {o('showstream')}, `\\pdffilesize` "
+        f"{o('pdffilesize')}, `\\font` {o('font')}, `\\ifpdfabsnum` {o('ifpdfabsnum')}, "
+        f"`\\hyphenchar` {o('hyphenchar')}."
+    )
+    out.append(
+        f"- **expl3-code.tex:35309** (289,458): the only `\\setbox` of the build, "
+        "`\\tex_setbox:D \\c__coffin_empty_coffin = \\tex_hbox:D { }`.  The `\\hbox` box type is "
+        "consumed by the scanner and not traced."
+    )
+    out.append(
+        f"- **after expl3, latex.ltx:1147ff** ({o('par')}): the first `\\par`, from top-level blank "
+        f"lines; the build executes {boot['par']} `\\par`s, all ending empty paragraphs.  Nothing "
+        "is typeset."
+    )
+    out.append(
+        f"- **latex.ltx:20798** ({o('output')}): `\\output` is assigned.  **latex.ltx:22399-22401** "
+        f"({o('vsize')}): `\\vsize`, `\\@colroom`, `\\@colht`."
+    )
+    out.append(
+        f"- **latex.ltx:22462** (`hyphen.cfg`): `\\language` {o('language')}, `\\lefthyphenmin` "
+        f"{o('lefthyphenmin')}, `\\patterns` {o('patterns')}, `\\hyphenation` {o('hyphenation')}."
+    )
+    out.append(
+        f"- **latex.ltx:22488-22526**: `\\pdfglyphtounicode` {o('pdfglyphtounicode')} (22488), "
+        f"`\\pdfgentounicode` {o('pdfgentounicode')}, and `\\pdftexversion` read at 22502 "
+        f"(ordinal {o('pdftexversion')}, untraced)."
+    )
+    out.append(
+        f"- **latex.ltx:22802-22835** ({o('partokencontext')}-{o('dump')}): "
+        f"`\\partokencontext` (22802), `\\errhelp`, `\\errorstopmode` (22834), `\\dump` (22835)."
+    )
+    out.append(
+        f"- **Fonts.**  {fonts['assignments']} `\\font` assignments: {fonts['nullfont']} `nullfont`, "
+        f"{fonts['tiny_cmr10']} `cmr10` at tiny scaled sizes ({fonts['tiny_cmr10']} intarray fonts "
+        f"from expl3, 0.00002pt-0.0004pt) and {fonts['real']} real fonts.  Distinct TFMs loaded: "
+        + ", ".join(f"`{t}`" for t in fonts["tfms"])
+        + "."
+    )
+    out.append(
+        f"- **Typesetting.**  `\\shipout` never runs ({boot['shipout']} uses); no `\\hbox`, `\\vbox`, "
+        f"`\\halign` or `\\mathchar` is traced.  Typesetting primitives first become possible only "
+        "after the L3 layer is loaded, but no text is typeset during the format build; the only "
+        "box is the empty expl3 coffin above.  Font loading is the only substantial side effect."
+    )
+    out.append("")
 
-    out.append("")
     out.append("## Primitives tested for existence only\n")
     out.append(
-        "`\\tracingcommands` prints `\\ifdefined`/`\\ifcsname` but not the name being tested, "
-        "so this list comes from scanning the 45 files that the bootstrap log shows as "
-        "loaded, then removing primitives that are executed.  The trace does show that such "
-        "tests run: `\\ifdefined` 36,976 times and `\\ifcsname` 100,986 times.  These four "
-        "primitives are only ever used as operands of an existence test during the format "
-        "build:"
+        "These primitives are never executed during the format build; they appear only as "
+        "operands of `\\ifdefined`, `\\ifcsname` or `\\ifx` against `\\relax`/`\\undefined`/"
+        "`\\@undefined`.  The trace confirms the tests run (`\\ifdefined` 36,976 times, "
+        "`\\ifcsname` 100,986 times) but not the names; this list comes from scanning the 103 "
+        "text inputs recorded by `-recorder`."
     )
     out.append("")
-    out.append("| primitive | test |")
-    out.append("|---|---|")
-    out.append("| `\\eTeXversion` | `\\ifx\\eTeXversion\\undefined` (latex.ltx:113) |")
-    out.append("| `\\ifincsname` | `\\ifx\\ifincsname\\@undefined` (utf8.def:46) |")
-    out.append("| `\\marks` | `\\ifx\\marks\\@undefined` (latex.ltx:22344) |")
-    out.append("| `\\numexpr` | `\\ifx\\numexpr\\@undefined` (latex.ltx:417, 1745; utf8.def:266, 296) |")
+    out.append("| primitive | test | where |")
+    out.append("|---|---|---|")
+    for item in boot["existence_only"]:
+        tests = item["tests"]
+        kinds = ", ".join(sorted({t["test"] for t in tests}))
+        where = ", ".join(
+            f"`{t['file']}:{t['line']}`" for t in tests[:3]
+        )
+        if len(tests) > 3:
+            where += ", ..."
+        out.append(f"| {md_name(item['primitive'])} | {kinds} | {where} |")
     out.append("")
     out.append(
-        "`\\pdftexversion` is also tested but is *read* as a number at latex.ltx:22502 "
-        "(`\\ifnum\\pdftexversion=140`), so it is counted as used (scanner-only), not as "
-        "existence-only.  `\\tracingstacklevels` is tested inside the definitions of "
-        "`\\loggingall` and `\\tracingnone`, but those macros do not run during the build."
+        "`\\pdftexversion` is tested at latex.ltx:22500 but is also read numerically at 22502, "
+        "so it is counted as used (scanner-only), not existence-only."
     )
-
     out.append("")
+
     out.append("## Runtime documents\n")
     out.append("")
     out.append("| letter | document | traced primitives | result |")
     out.append("|---|---|---|---|")
-    out.append(f"| a | minimal article | {len(docs['a']['used'])} | ok |")
-    out.append(f"| b | package tour (9 packages) | {len(docs['b']['used'])} | ok |")
-    out.append(f"| c | corpus union | {len(docs['c']['used'])} | see below |")
+    for letter, label in [("a", "minimal article"), ("b", "package tour (9 packages)")]:
+        if letter in docs:
+            meta = docs[letter]
+            out.append(f"| {letter} | {label} | {len(meta['used'])} | {meta['status']} |")
+    if "c" in docs:
+        out.append(f"| c | corpus union | {len(docs['c']['used'])} | see below |")
     out.append("")
-    if runtime["papers"]:
+    if papers:
         out.append("| paper | main file | pages | LaTeX errors | traced primitives | result |")
         out.append("|---|---|---|---|---|---|")
-        for p in runtime["papers"]:
+        for paper in papers:
             out.append(
-                f"| {p['id']} | `{p.get('main','-')}` | {p['pages']} | {p['errors']} | "
-                f"{len(p['used'])} | {p['status']} |"
+                f"| {paper['doc']} | `{paper.get('main', '-')}` | {paper['pages']} | "
+                f"{paper['errors']} | {len(paper['used'])} | {paper['status']} |"
             )
         out.append("")
-        out.append(
-            "`gan` and `higgs` produce a PDF but exit non-zero: `gan` raises "
-            "`Command \\theHalgorithm already defined` and `higgs` raises "
-            "`Loading a class or package in a group`.  All eight still execute enough of "
-            "the document to be useful as a primitive-usage sample."
-        )
+        failed = [paper for paper in papers if paper["status"] != "ok"]
+        if failed:
+            out.append(
+                "Skipped or incomplete documents: "
+                + ", ".join(f"`{paper['doc']}` ({paper['status']})" for paper in failed)
+                + "."
+            )
+        else:
+            out.append("All corpus papers generated a PDF without LaTeX errors.")
     else:
-        out.append(
-            f"Corpus not found at `{runtime['corpus_path']}`; only a and b were measured."
-        )
-
+        out.append("Corpus traces were not available for this regeneration.")
     out.append("")
+
     out.append("## Measurement notes and blind spots\n")
     out.append(
-        "- `\\tracingcommands=3` does show expandable primitives executed in the main loop "
-        "(`\\ifx`, `\\csname`, `\\the`, `\\expandafter`, ...), not only non-expandable ones; "
-        "level 1 alone does not."
+        "- `\\tracingcommands=3` shows expandable primitives executed in the main loop "
+        "(`\\ifx`, `\\csname`, `\\the`, `\\expandafter`, ...), not only non-expandable ones."
     )
     out.append(
-        "- It does **not** show tokens consumed by TeX's scanners.  Confirmed cases in the "
-        "format build: the box type after `\\setbox` (`\\hbox`), `\\endcsname` after "
-        "`\\csname`, the command after `\\immediate` (`\\openout`, `\\write`, `\\closeout`), "
-        "register/dimen/glue values in expressions, and `\\pdftexversion` expanded inside "
-        "`\\ifnum`.  These six are marked `*` in the table."
+        "- It does not show tokens consumed by scanners.  Confirmed cases: the box type after "
+        "`\\setbox`, `\\endcsname` after `\\csname`, the command after `\\immediate`, register and "
+        "dimen/glue values in expressions, and `\\pdftexversion` inside `\\ifnum`.  These are "
+        "marked `*`."
     )
     out.append(
-        "- Expansions performed while scanning an `\\edef` or a numeric value are silent: "
-        "a test `\\edef\\x{\\the\\numexpr 2+3\\relax}` traces only `\\edef`.  Therefore the "
+        "- Expansions performed while scanning an `\\edef` or a numeric value are silent, so the "
         "bootstrap column is a lower bound for primitives used only inside expansion."
     )
     out.append(
-        "- A supplementary `\\tracingmacros=1` pass (3.5 GB log, not part of the default "
-        "regeneration) was used to look for primitives hidden by the two effects above.  It "
-        "found 64 additional primitive names in expanded macro bodies, but a name in a body "
-        "may sit in an untaken branch (for example `\\numexpr` appears only inside "
-        "`\\__char_generate_aux:nnw` behind `\\if_false:`), so only the six scanner/prefix "
-        "cases above were promoted to bootstrap use."
-    )
-    out.append(
-        "- Runtime letters are trace-based and have the same blind spots; in particular "
-        "every LaTeX run writes an `.aux` file through `\\immediate\\write`/`\\openout`/"
-        "`\\closeout`, and every `\\csname` ends in `\\endcsname`, none of which appear in "
-        "the trace."
+        "- Runtime letters are trace-based and have the same blind spots; every LaTeX run writes "
+        "an `.aux` file through `\\immediate\\write`/`\\openout`/`\\closeout`, and every `\\csname` "
+        "ends in `\\endcsname`, none of which appear in the trace."
     )
     out.append(
         "- The candidate list needs all applied change files.  `pdftex.web` alone misses "
-        "`\\synctex` (synctexdir), `\\partokenname`, `\\partokencontext` (partoken.ch), "
-        "`\\showstream` and `\\tracingstacklevels` (web2c change files).  Conversely, "
-        "`enctex2.ch` and MLTeX's `tex.ch` contribute names that this binary does not "
-        "define; the `\\ifcsname` probe filters them out."
+        "`\\synctex` (synctexdir), `\\partokenname`/`\\partokencontext` (partoken.ch), "
+        "`\\showstream` and `\\tracingstacklevels` (web2c change files).  Conversely, enctex and "
+        "MLTeX change files contribute 14 names that this binary does not define; the "
+        "`\\ifcsname` probe filters them out."
     )
     out.append(
-        "- Kind is our taxonomy, not a TeX command code.  `pdf-backend` covers every "
-        "pdfTeX-specific primitive (including `\\special`, `\\letterspacefont`, "
-        "`\\leftmarginkern`/`\\rightmarginkern`); `expandable` means the primitive produces "
-        "tokens or is a conditional; `register` covers numeric/token registers and "
-        "read-only page-state quantities; `box` covers box construction and box-register "
-        "manipulation."
+        "- Kind is our taxonomy, not a TeX command code.  `pdf-backend` covers every pdfTeX-specific "
+        "primitive (including `\\special`, `\\letterspacefont`, `\\leftmarginkern`/`\\rightmarginkern`); "
+        "`expandable` means the primitive produces tokens or is a conditional; `register` covers "
+        "numeric/token registers and read-only page-state quantities; `box` covers box construction "
+        "and box-register manipulation."
     )
     out.append(
         "- The pin is pdfTeX 1.40.29 from TeX Live 2026.  A different TeX Live changes the "
-        "primitive set, the bootstrap log and the corpus results; the script checks the "
-        "confirmed count and fails rather than silently producing a different table."
+        "primitive set, the bootstrap log and the corpus results; the script checks the confirmed "
+        "count and fails rather than silently producing a different table."
     )
     out.append("")
-    return "\n".join(out) + "\n"
+    OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(f"wrote {OUT}", file=sys.stderr)
 
 
 def main() -> None:
+    global CORPUS  # noqa: PLW0603 - one-process command dispatch
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--corpus",
-        default="/tmp/texbench/test-latex/.cache/sources",
-        help="directory containing the eight corpus paper source trees",
-    )
-    parser.add_argument(
-        "--keep", action="store_true", help="keep the temporary trace directory"
-    )
+    parser.add_argument("command", choices=["probe", "bootstrap", "runtime", "render", "all"])
+    parser.add_argument("--doc", default=None, help="runtime document: a, b, c or a paper id")
+    parser.add_argument("--corpus", default=str(CORPUS))
+    parser.add_argument("--work", default=None)
+    parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
+
+    CORPUS = Path(args.corpus).resolve()
 
     if not (TINYTEX_BIN / "pdftex").exists():
         print(f"pdftex not found under {TINYTEX_BIN}", file=sys.stderr)
         sys.exit(2)
-    fetch_specs()
-    tex82, etex, candidates, origin = source_names()
-    candidates = sorted(candidates)
-    print(f"{len(candidates)} candidate names from source", file=sys.stderr)
 
-    work = Path(tempfile.mkdtemp(prefix="lrs-primitives-"))
+    work = Path(args.work) if args.work else Path(tempfile.mkdtemp(prefix="lrs-primitives-"))
+    work.mkdir(parents=True, exist_ok=True)
     print(f"work directory: {work}", file=sys.stderr)
     try:
-        confirmed = probe_primitives(candidates, work)
-        prims = set(confirmed)
-        if len(prims) != 554:
-            raise SystemExit(
-                f"expected 554 primitives for pdfTeX 1.40.29, found {len(prims)}: "
-                f"{sorted(prims)[:20]}"
+        if args.command == "probe":
+            cmd_probe(work)
+        elif args.command == "bootstrap":
+            cmd_bootstrap(work)
+        elif args.command == "runtime":
+            if not args.doc:
+                raise SystemExit("runtime requires --doc")
+            prims = load_primitives()
+            cmd_runtime(work, args.doc, prims)
+        elif args.command == "render":
+            render()
+        else:
+            cmd_probe(work)
+            cmd_bootstrap(work)
+            prims = load_primitives()
+            make_runtime_docs(work)
+            for doc in ["a", "b"]:
+                cmd_runtime(work, doc, prims)
+            lock = json.loads(
+                (CORPUS.parent.parent / "corpus" / "sources.lock.json").read_text(encoding="utf-8")
             )
-        print(f"{len(prims)} primitives confirmed", file=sys.stderr)
-
-        # Origin is recomputed only for confirmed names.  enctex/MLTeX names that
-        # the binary does not define have already disappeared.
-        origin = {
-            n: ("tex82" if n in tex82 else ("etex" if n in etex else "pdftex"))
-            for n in prims
-        }
-        kinds = kind_map(sorted(prims))
-
-        print("building bootstrap trace", file=sys.stderr)
-        boot = run_bootstrap(work)
-        print(
-            f"bootstrap: {len(boot['first'])} traced + {len(boot['adjunct'])} adjunct, "
-            f"{boot['log_size'] / (1024*1024):.0f} MB, {boot['elapsed']:.1f}s",
-            file=sys.stderr,
-        )
-
-        make_runtime_docs(work)
-        corpus = Path(args.corpus) if args.corpus else None
-        print("running runtime traces", file=sys.stderr)
-        runtime = runtime_measure(work, prims, corpus)
-        print(
-            "runtime used: "
-            + ", ".join(f"{k}={len(v['used'])}" for k, v in runtime["docs"].items()),
-            file=sys.stderr,
-        )
-
-        data = {
-            "prims": prims,
-            "origin": origin,
-            "kinds": kinds,
-            "bootstrap": boot,
-            "runtime": runtime,
-        }
-        OUT.parent.mkdir(parents=True, exist_ok=True)
-        OUT.write_text(render(data), encoding="utf-8")
-        print(f"wrote {OUT}", file=sys.stderr)
+            for pid in sorted(lock["papers"]):
+                cmd_runtime(work, pid, prims)
+            cmd_runtime(work, "c", prims)
+            render()
     finally:
         if args.keep:
             print(f"kept {work}", file=sys.stderr)
-        else:
+        elif args.work is None:
             shutil.rmtree(work, ignore_errors=True)
+
+
+def cmd_bootstrap(work: Path) -> None:
+    cmd_probe_prims = load_primitives()
+    run_bootstrap(work, cmd_probe_prims)
 
 
 if __name__ == "__main__":
