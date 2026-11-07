@@ -1014,3 +1014,16 @@ line breaks match the reference, and cut BERT text differences by ~150.
     fixes; the glyph score moves 70,877 -> 70,876 because the footnote
     line still differs horizontally by 0.2pt and the page-2 flow keeps
     its own line break.
+56. Shor's Table 3.1 is one table float with one caption and two
+    tabulars spread by \hspace*{\fill}.  The parser's single-caption
+    path extracts only the first tabular, so the Fredkin truth table
+    disappears.  Extracting all tabulars and placing them side by side
+    works structurally (caption at 189.8, tables at 181.6/338.6 vs the
+    reference's 177.5/340.9) and page 9's text/style improve, but the
+    table rows are still 12pt apart instead of the reference's 9.5pt
+    (\footnotesize leading) and the caption sits 10pt high, so the page
+    flow cancels the gain: side-by-side 51,975, stacked 30,983 but 29
+    pages.  The missing pieces are the table-cell \footnotesize leading
+    (9.5 at 8pt) and the top-float \textfloatsep.  Without those, the
+    second table is better left unimplemented than shipped at a worse
+    total.
