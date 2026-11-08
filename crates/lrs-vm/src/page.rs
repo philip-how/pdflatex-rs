@@ -1362,19 +1362,25 @@ impl Vm {
     /// §1039 `its_all_over`.
     pub(crate) fn its_all_over(&mut self) -> bool {
         if self.mode > 0 {
+            if self.page_head.is_none() && self.outer_head().is_none() && self.dead_cycles == 0 {
+                return true;
+            }
             // The default output routine ships inline.  After it, the only
             // remaining contributions can be the discardable filler and
             // breakpoint TeX would delete when starting the next empty page;
             // dropping them here avoids manufacturing a blank final page.
-            if self.page_head.is_none()
+            // An explicit `\output` routine must still see box 255, even
+            // when every remaining contribution is discardable.
+            if self.eqtb.toks_par(OUTPUT_ROUTINE_LOC).is_empty()
+                && self.page_head.is_none()
                 && self.dead_cycles == 0
                 && self.outer_head().is_some()
                 && self.outer_is_all_discardable()
             {
                 self.discard_outer_discardables();
-            }
-            if self.page_head.is_none() && self.outer_head().is_none() && self.dead_cycles == 0 {
-                return true;
+                if self.outer_head().is_none() {
+                    return true;
+                }
             }
             self.back_input();
             let hsize = self.eqtb.dimen_par(HSIZE_CODE);

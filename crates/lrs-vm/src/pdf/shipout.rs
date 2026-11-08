@@ -739,6 +739,7 @@ mod tests {
             shrink: 0,
             stretch_order: 1,
             shrink_order: 0,
+            shared_zero: false,
         };
         let mut glue = 0.0;
         let mut cur_g = 0;
