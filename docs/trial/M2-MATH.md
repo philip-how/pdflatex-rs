@@ -1,13 +1,14 @@
 # M2c math API (first reviewable slice)
 
 Status: first coherent slice implemented and green.  `cargo test -p lrs-vm
--p lrs-kpse` passes; `tests/trace/PASSING` is **186** (177 merged baseline +
-8 gated math traces + the nullfont box regression fixed here).  The real format build (`scripts/vm-latex-fmt.sh none`,
-release binary, no tracing) now executes `fontmath.ltx` past line 189 and
-stops at line 410 `\mathaccent` undefined — the next documented gap — so the
-math-class prerequisite is met by real semantics, not placeholders.  Do not
-describe M2c as complete until every gap below is closed and the full `13-*`
-math corpus is gated.
+-p lrs-kpse` passes; `tests/trace/PASSING` is **186** (177 merged baseline,
+8 gated math traces, and the nullfont box regression fixed here).  The real
+format build (`scripts/vm-latex-fmt.sh none`, release binary, no tracing)
+now executes `fontmath.ltx` past line 189 and stops at line 410
+`\mathaccent` undefined — the next documented gap — so the math-class
+prerequisite is met by real semantics, not placeholders.  Do not describe
+M2c as complete until every gap below is closed and the full `13-*` math
+corpus is gated.
 
 This document is the hand-off contract for the math module
 (`crates/lrs-vm/src/mathmode.rs`) and the math node variants in
@@ -59,6 +60,19 @@ oracle, and are the next concrete failures:
   is still used (the vertical-mode case now reports an explicit unsupported
   error instead of looping).  Proper `insert_dollar_sign`/`off_save`
   recovery is a diagnostics task, not claimed here.
+
+## Verified next failures
+
+- `scripts/vm-latex-fmt.sh none` (release, 8.1 s): first difference is
+  `\set@mathaccent ... \mathaccent` at `fontmath.ltx:410`; `\mathaccent`
+  is intentionally undefined until the accent noad and `make_math_accent`
+  are ported.
+- `13-math-fraction` first difference: `\over` is undefined (fractions are
+  out of this slice; registration would be a fake until `math_fraction` and
+  `make_fraction` exist).
+- `13-math-display` first difference: `\noindent` is undefined (M2b's
+  `new_graf`); every remaining display-math step is also gated on M2b's
+  paragraph/line-breaking interface.
 
 ## Node representation
 
