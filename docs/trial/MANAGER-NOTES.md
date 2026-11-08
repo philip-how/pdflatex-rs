@@ -98,9 +98,11 @@ next.  Keep it short; replace, don't append history.
      mathboundarywidth, recoverablerejectiondcreset/singleflush, countlabels
      vsphysicalpages, axis-specificrunningrules, configprecision/mag. Reuse
      boundarysound butfontidentity/ToUnicodefallback/objectslots refined.
-     DeepSeekdocrevision only running:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Aa63ca5fa-e613-4fd2-bf1e-b4870b03ba1c`.
-     RevisedM3.1 needsfocusedSolHIGHconfirmation before backendcode.
+     Reviseddoc d3557e90, origin/t3/revise-pdf-design-spec, worktree
+     t3-da7dcadb,909lines(doc-only). Allresolvedcorrections integratedclaims;
+     pending focusedSolHIGHconfirmation beforeanyM3.1backendcode:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A46c2f6a4-9a63-4e75-a0a6-a6e461db8242`.
+     M3.0implementationcontinues independently underapprovedcorrectedcontract.
 4. **Next gate:** Sol explicitly HIGH design/reuse review before assigning
    M3 backend implementation. Do not route through old lrs-pdf Document model
    or reuse calibration code. Real glyph mapping may be the first narrow
