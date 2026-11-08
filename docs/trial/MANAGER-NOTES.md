@@ -86,17 +86,23 @@ next.  Keep it short; replace, don't append history.
      `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A4a0a786f-15fe-4e85-b48d-1696439aff08`.
      No shipout implementation; reserve version13 only if serialized layout
      changes, otherwise keep12. Manager checks and Sol-high review before merge.
-   - M3 design/reuse candidate `10c0ba84`, origin/t3/m3-pdf-design-audit,
-     worktree t3-2cc3058c, only docs/trial/M3-PDF-DESIGN.md changed. Reuse
-     matrix and shipout contract with probes; proposes genuine glyph mapping
-     + persistence first, then rules/glyphs/text PDF layers. No backendcode.
-     StillUNMERGED pending Sol explicitlyHIGH designreview:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A094c4e38-9c16-4ee5-8b25-83fb2555ce4d`.
-     Reviewer asked to resolve six shipout interface questions againstsource
-     and separately approve M3.0 glyphmapping vs M3.1shipout. Unicode parser
-     claims need exact source/probe check (e.g.0041 00 ->004100); no generic
-     scalar assumptions. Proposedversion13 is notbinding: leaders reserves13
-     if needed, glyphmapping can14, futurecombinedfresh15 ifbothlayoutschange.
+   - M3 design10c0ba84 SolHIGH review completed. M3.0 GO onlywithcorrected
+     contract; scalar/Vec<u16> rejected. Exactbytekeys + Numeric(u32)/RawHex
+     bytes/Undefined, global+persistent, invalidrawpreservesold, out-of-range
+     numericreplacesUndefined. Actualnumeric-vs-raw andsurrogates matter.
+     Genuineglyphmapping implementation running (reserve14):
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A14deef90-ee3e-4ff6-9eda-8a694f01a652`.
+     Rununstubbedformat+persistedtablereload, noM1acceptanceuntilgatesreal.
+   - M3.1 shipout NO-GO pending designcorrections. SevenresolvedSolfindings:
+     cumulativegluerounding/clamp/negativeties, knownnonvisualnodeignores+
+     mathboundarywidth, recoverablerejectiondcreset/singleflush, countlabels
+     vsphysicalpages, axis-specificrunningrules, configprecision/mag. Reuse
+     boundarysound butfontidentity/ToUnicodefallback/objectslots refined.
+     Reviseddoc d3557e90, origin/t3/revise-pdf-design-spec, worktree
+     t3-da7dcadb,909lines(doc-only). Allresolvedcorrections integratedclaims;
+     pending focusedSolHIGHconfirmation beforeanyM3.1backendcode:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A46c2f6a4-9a63-4e75-a0a6-a6e461db8242`.
+     M3.0implementationcontinues independently underapprovedcorrectedcontract.
 4. **Next gate:** Sol explicitly HIGH design/reuse review before assigning
    M3 backend implementation. Do not route through old lrs-pdf Document model
    or reuse calibration code. Real glyph mapping may be the first narrow
