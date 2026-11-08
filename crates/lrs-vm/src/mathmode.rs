@@ -723,8 +723,9 @@ impl Vm {
     /// §680: `math_glue`.
     fn math_glue(&self, spec: GlueSpec, m: i32) -> GlueSpec {
         let mut arith_error = false;
-        let (n, mut f) = arith::x_over_n(m, 0x10000, &mut arith_error);
+        let (mut n, mut f) = arith::x_over_n(m, 0x10000, &mut arith_error);
         if f < 0 {
+            n -= 1;
             f += 0x10000;
         }
         let mu_mult = |v: i32| -> i32 {
@@ -1502,8 +1503,10 @@ impl Vm {
                 Some(Node::Kern { width, subtype }) => {
                     if subtype == MU_GLUE {
                         let mut arith_error = false;
-                        let (n, mut f) = arith::x_over_n(ctx.mu, 0x10000, &mut arith_error);
+                        let (mut n, mut f) =
+                            arith::x_over_n(ctx.mu, 0x10000, &mut arith_error);
                         if f < 0 {
+                            n -= 1;
                             f += 0x10000;
                         }
                         let w = arith::nx_plus_y(
