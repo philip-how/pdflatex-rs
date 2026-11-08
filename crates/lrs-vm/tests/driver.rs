@@ -17,10 +17,7 @@ fn repo_root() -> PathBuf {
 }
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "lrs-vm-driver-{}-{name}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("lrs-vm-driver-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
@@ -28,7 +25,9 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn write_executable(path: &Path, body: &str) {
     fs::write(path, body).expect("write fake engine");
-    let mut perm = fs::metadata(path).expect("fake engine metadata").permissions();
+    let mut perm = fs::metadata(path)
+        .expect("fake engine metadata")
+        .permissions();
     perm.set_mode(0o755);
     fs::set_permissions(path, perm).expect("chmod fake engine");
 }
@@ -59,7 +58,10 @@ fn first_diff_never_skips_the_first_real_line() {
         stdout.contains("first difference at normalized line 1"),
         "first real line was not compared:\n{stdout}"
     );
-    assert!(stdout.contains("ONLY_IN_OURS"), "missing ours line:\n{stdout}");
+    assert!(
+        stdout.contains("ONLY_IN_OURS"),
+        "missing ours line:\n{stdout}"
+    );
     assert!(
         stdout.contains("ONLY_IN_ORACLE"),
         "missing oracle line:\n{stdout}"
@@ -184,8 +186,14 @@ exit "${FAKE_EXIT:-0}"
         stdout.contains("first difference at normalized line 1"),
         "driver lost the first line:\n{stdout}"
     );
-    assert!(stdout.contains("only in ours"), "missing ours line:\n{stdout}");
-    assert!(stdout.contains("common line"), "missing oracle line:\n{stdout}");
+    assert!(
+        stdout.contains("only in ours"),
+        "missing ours line:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("common line"),
+        "missing oracle line:\n{stdout}"
+    );
 
     // A timed-out engine cannot be reported as a pass.
     let timed_out = run(&[("FAKE_VM_SLEEP", "5")], "1");

@@ -1086,7 +1086,11 @@ impl Vm {
                 _ => "interactionmode",
             }),
             UNDEFINED_CS => self.print_str("undefined"),
-            EXPAND_AFTER => self.print_esc(if chr_code == 0 { "expandafter" } else { "unless" }),
+            EXPAND_AFTER => self.print_esc(if chr_code == 0 {
+                "expandafter"
+            } else {
+                "unless"
+            }),
             NO_EXPAND => self.print_esc("noexpand"),
             INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
             IF_TEST => {
