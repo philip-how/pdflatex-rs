@@ -103,7 +103,7 @@ impl Vm {
         self.hyph.set_cur_lang(language);
         let l = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE)) as i32;
         let r = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE)) as i32;
-        let lang = language.clamp(0, 255);
+        let lang = if (0..=255).contains(&language) { language } else { 0 };
         // tex.web `@'100` and `@'200000` are octal 64 and 65536.
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
         if indented {
@@ -202,7 +202,8 @@ impl Vm {
         if self.mode <= 0 {
             return;
         }
-        let language = self.eqtb.int_par(LANGUAGE_CODE).clamp(0, 255);
+        let language = self.eqtb.int_par(LANGUAGE_CODE);
+        let language = if (0..=255).contains(&language) { language } else { 0 };
         let mut clang = self.cur_list.prev_graf % 65_536;
         let mut p = self.cur_list.head;
         while let Some(id) = p {
@@ -1907,12 +1908,11 @@ impl<'a> LineBreaker<'a> {
             *prev_r = q;
         }
 
-        let adj = self.vm.eqtb.int_par(ADJ_DEMERITS_CODE).abs();
-        if adj >= AWFUL_BAD - self.minimum_demerits {
-            self.minimum_demerits = AWFUL_BAD - 1;
-        } else {
-            self.minimum_demerits += adj;
-        }
+        // Cap the sum before storing it. The subtraction form in
+        // WEB can exceed i32 when the best demerits are strongly negative.
+        let adj = i64::from(self.vm.eqtb.int_par(ADJ_DEMERITS_CODE)).abs();
+        let limit = i64::from(self.minimum_demerits) + adj;
+        self.minimum_demerits = limit.min(i64::from(AWFUL_BAD - 1)) as i32;
         for fit_class in 0..4u8 {
             if self.minimal_demerits[fit_class as usize] <= self.minimum_demerits {
                 let passive = self.passives.len();

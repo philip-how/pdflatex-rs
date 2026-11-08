@@ -126,3 +126,15 @@ has 199 entries.  The format-reload test runs every gated trace twice
 
 Next concrete blocker for full M2b/document parity: M2c math/display
 completion plus the pdfTeX expansion/protrusion pass in `hpack`.
+
+## Review corrections
+
+Terra verified two blockers; both are corrected before merge. The capped
+adjacent-fitness demerit sum now uses wide intermediate arithmetic, avoiding
+a debug overflow for `\adjdemerits=-2147483647`. Paragraph-start and live
+language changes map out-of-range values to language 0, matching TeX rather
+than clamping to 255. New live-pdfTeX regressions cover both (including
+paragraph tracing, initial language 256, transitions from 255, and -1).
+Their showlists repro also exposed stale diagnostic depth/breadth limits;
+show_activities now initializes those limits as TeX's show_box does.
+Full VM/kpse checks gate 201 traces after these corrections.

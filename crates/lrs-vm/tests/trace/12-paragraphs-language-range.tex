@@ -1,0 +1,14 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\hsize=100pt
+\showboxdepth=3 \showboxbreadth=50
+\language=256
+\setbox0=\vbox{abc \showlists\par}
+\showbox0
+\language=255
+\setbox0=\vbox{abc \language=256 def \showlists\par}
+\showbox0
+\language=-1
+\setbox0=\vbox{abc \showlists\par}
+\showbox0
+\end

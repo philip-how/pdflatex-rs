@@ -443,6 +443,13 @@ impl Vm {
                 self.print_int((level.prev_graf / 0o200000) % 0o100);
                 self.print_char(b')' as i32);
             }
+            // §314 calls show_box for each semantic level, which reads
+            // the current diagnostic limits rather than stale box state.
+            self.depth_threshold = self.eqtb.int_par(crate::eqtb::SHOW_BOX_DEPTH_CODE);
+            self.breadth_max = self.eqtb.int_par(crate::eqtb::SHOW_BOX_BREADTH_CODE);
+            if self.breadth_max <= 0 {
+                self.breadth_max = 5;
+            }
             self.display_prefix.clear();
             self.show_node_list(level.head);
             self.print_ln();
