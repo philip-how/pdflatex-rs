@@ -175,3 +175,13 @@
 26-read-readline-print
 26-unless-print-trace
 27-tracingstacklevels-negative
+13-math-box
+13-math-classes
+13-math-inline
+13-math-scripts
+13-math-showlists
+13-math-limits
+13-math-mu
+13-math-tracingcommands
+10-fonts-nullfont
+13-math-ligatures
