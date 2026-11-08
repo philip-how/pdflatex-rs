@@ -36,6 +36,11 @@ pub const COND_MATH_GLUE: u8 = 98;
 pub const A_LEADERS: u8 = 100;
 pub const C_LEADERS: u8 = 101;
 pub const X_LEADERS: u8 = 102;
+/// `tex.web` §1054: `\shipout` is the first `leader_ship` chr code; this
+/// slice leaves it undefined because the M3 backend owns shipout.  An M3
+/// handler can register `LEADER_SHIP` with this chr code without touching
+/// the leaders construction/packing code.
+pub const SHIP_OUT_CHR: i32 = A_LEADERS as i32 - 1;
 // §284: kern subtypes.
 pub const EXPLICIT: u8 = 1;
 pub const ACC_KERN: u8 = 2;
@@ -1278,9 +1283,10 @@ impl Vm {
         let mut k = chr - VTOP_CODE;
         if k == HMODE {
             // §1057: an hbox appended in vertical mode is an *adjusted*
-            // hbox: its closing brace enables adjustment collection.
-            let adjusted =
-                self.mode.abs() == VMODE && !matches!(context, BoxContext::Register { .. });
+            // hbox: its closing brace enables adjustment collection.  A
+            // register context and a leader context are at or above
+            // `box_flag`, so they use a plain `hbox_group`.
+            let adjusted = self.mode.abs() == VMODE && context.appends_to_list();
             self.scan_spec(
                 if adjusted {
                     ADJUSTED_HBOX_GROUP
@@ -1450,8 +1456,9 @@ impl Vm {
 
     /// §1049: `append_glue` for `\hskip`, `\hfil`, `\vskip`, `\vss`, etc.
     /// `cur_chr` selects one of the static glue specs (`fil_code`..) or
-    /// `skip_code` (scan an explicit specification).
-    pub fn append_glue(&mut self) {
+    /// `skip_code` (scan an explicit specification).  Returns the new node
+    /// so `box_end` can attach a leader to exactly this glue.
+    pub fn append_glue(&mut self) -> NodeId {
         let s = self.cur_chr;
         let spec = match s {
             0 => GlueSpec {
@@ -1484,6 +1491,7 @@ impl Vm {
             leader: None,
         });
         self.tail_append(n);
+        n
     }
 
     /// §82: `you_cant` without a following help/error decision.
@@ -1560,9 +1568,12 @@ impl Vm {
         }
         if self.cur_cmd == MAKE_BOX {
             self.begin_box(context);
-        } else if matches!(context, BoxContext::Append)
+        } else if matches!(context, BoxContext::Leader { .. })
             && (self.cur_cmd == HRULE || self.cur_cmd == VRULE)
         {
+            // §1054: `\leaders` may be followed directly by `\hrule` or
+            // `\vrule`; a rule keeps its running dimensions (`null_flag`)
+            // until output resolves them against the enclosing box.
             let rule = self.scan_rule_spec();
             self.box_end(Some(rule), context);
         } else {
@@ -1635,7 +1646,65 @@ impl Vm {
                     self.append_box(n);
                 }
             }
+            BoxContext::Leader { kind } => {
+                if let Some(n) = node {
+                    self.finish_leader(n, kind);
+                }
+            }
         }
+    }
+
+    /// §1054 `<Append a new leader node that uses |cur_box|>`: the box or
+    /// rule just built must be followed by the glue command matching the
+    /// current mode.  The leader box is stored on exactly that glue node;
+    /// a wrong command drops the box with TeX's diagnostic and reinserts
+    /// the offending token (`back_error`).
+    fn finish_leader(&mut self, leader_box: NodeId, kind: LeaderKind) {
+        loop {
+            self.get_x_token();
+            if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
+                break;
+            }
+        }
+        let abs_mode = self.mode.abs();
+        let proper = (self.cur_cmd == HSKIP && abs_mode != VMODE)
+            || (self.cur_cmd == VSKIP && abs_mode == VMODE);
+        if proper {
+            let glue = self.append_glue();
+            if let Some(Node::Glue {
+                subtype, leader, ..
+            }) = self.nodes.get_mut(glue)
+            {
+                *subtype = kind.subtype();
+                *leader = Some(leader_box);
+            }
+        } else {
+            self.print_err("Leaders not followed by proper glue");
+            self.help(&[
+                "You should say `\\leaders <box or rule><hskip or vskip>'.",
+                "I found the <box or rule>, but there's no suitable",
+                "<hskip or vskip>, so I'm ignoring these leaders.",
+            ]);
+            self.back_error();
+            self.nodes.flush_node_list(Some(leader_box));
+        }
+    }
+
+    /// §1054: `\leaders`, `\cleaders` and `\xleaders` share the
+    /// `leader_ship` command.  Chr code `a_leaders-1` is `\shipout`, which
+    /// remains unregistered until the M3 backend exists; an M3 handler can
+    /// take that branch without changing leaders construction or packing.
+    pub fn leader_ship(&mut self) {
+        let kind = match self.cur_chr as u8 {
+            A_LEADERS => LeaderKind::Aligned,
+            C_LEADERS => LeaderKind::Centered,
+            X_LEADERS => LeaderKind::Expanded,
+            _ => {
+                self.unimplemented_command();
+                return;
+            }
+        };
+        self.scan_box(BoxContext::Leader { kind });
     }
 
     /// §1075: append a finished box to the current list, inserting interline
@@ -3156,6 +3225,32 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("penalty", BREAK_PENALTY, 0);
     r.primitive("vrule", VRULE, 0);
     r.primitive("hrule", HRULE, 0);
+    // §1054: the three leader kinds; `\shipout` stays undefined until the
+    // M3 backend registers `LEADER_SHIP` with `SHIP_OUT_CHR`.
+    r.primitive("leaders", LEADER_SHIP, A_LEADERS as i32);
+    r.primitive("cleaders", LEADER_SHIP, C_LEADERS as i32);
+    r.primitive("xleaders", LEADER_SHIP, X_LEADERS as i32);
+}
+
+/// `tex.web` §1054: the three `\leaders` kinds.  The discriminants are the
+/// glue `subtype` values (`a_leaders=100`, `c_leaders=101`, `x_leaders=102`)
+/// so a leader context maps to its serialized node subtype exactly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LeaderKind {
+    Aligned,
+    Centered,
+    Expanded,
+}
+
+impl LeaderKind {
+    /// The `subtype` stored on the glue node (`tex.web` §1054).
+    pub fn subtype(self) -> u8 {
+        match self {
+            LeaderKind::Aligned => A_LEADERS,
+            LeaderKind::Centered => C_LEADERS,
+            LeaderKind::Expanded => X_LEADERS,
+        }
+    }
 }
 
 /// The context of a box construction (`tex.web` §640).
@@ -3169,6 +3264,18 @@ pub enum BoxContext {
     /// `\moveleft`/`\moveright` supply a `box_context` below `box_flag`
     /// (§1075), stored as the box's `shift_amount`.
     Shifted { amount: i32 },
+    /// `\leaders`/`\cleaders`/`\xleaders` (`leader_flag + kind`,
+    /// §1054).  The finished box or rule becomes the `leader` of the glue
+    /// node that must follow it.
+    Leader { kind: LeaderKind },
+}
+
+impl BoxContext {
+    /// `box_context < box_flag` in §1057: an ordinary or shifted box, as
+    /// opposed to a register, leader or shipout context.
+    pub fn appends_to_list(self) -> bool {
+        matches!(self, BoxContext::Append | BoxContext::Shifted { .. })
+    }
 }
 
 #[cfg(test)]
@@ -3213,6 +3320,77 @@ mod tests {
             0,
             "math node copy/flush leaked nodes"
         );
+    }
+
+    #[test]
+    fn leader_glue_copy_flush_preserve_the_leader_and_its_subtype() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let rule = vm.nodes.alloc(Node::Rule {
+            width: 10,
+            height: NULL_FLAG,
+            depth: NULL_FLAG,
+        });
+        let glue = vm.nodes.alloc(Node::Glue {
+            spec: GlueSpec {
+                width: 123,
+                stretch: 45,
+                stretch_order: 1,
+                ..GlueSpec::default()
+            },
+            subtype: C_LEADERS,
+            leader: Some(rule),
+        });
+        let boxed = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(glue),
+            ..BoxNode::empty(65536)
+        }));
+        let copy = vm.nodes.copy_node_list(Some(boxed)).unwrap();
+        let Node::HList(cb) = vm.nodes.get(copy).unwrap() else {
+            panic!("copy is not a box");
+        };
+        assert_ne!(cb.list, Some(glue));
+        let copied_glue = cb.list.unwrap();
+        let Some(Node::Glue {
+            spec,
+            subtype,
+            leader: Some(copied_leader),
+        }) = vm.nodes.get(copied_glue).cloned()
+        else {
+            panic!("copy lost the leader association");
+        };
+        assert_eq!(subtype, C_LEADERS);
+        assert_eq!(spec.stretch, 45);
+        assert_ne!(copied_leader, rule);
+        assert!(matches!(
+            vm.nodes.get(copied_leader),
+            Some(Node::Rule {
+                width: 10,
+                height: NULL_FLAG,
+                depth: NULL_FLAG
+            })
+        ));
+        vm.nodes.flush_node_list(Some(boxed));
+        vm.nodes.flush_node_list(Some(copy));
+        assert_eq!(
+            vm.nodes.live_count(),
+            0,
+            "leader copy/flush leaked the leader node or its box"
+        );
+    }
+
+    #[test]
+    fn leader_kind_maps_to_the_exact_tex_subtype() {
+        assert_eq!(LeaderKind::Aligned.subtype(), A_LEADERS);
+        assert_eq!(LeaderKind::Centered.subtype(), C_LEADERS);
+        assert_eq!(LeaderKind::Expanded.subtype(), X_LEADERS);
+        assert_eq!(
+            BoxContext::Leader {
+                kind: LeaderKind::Expanded
+            }
+            .appends_to_list(),
+            false
+        );
+        assert!(BoxContext::Append.appends_to_list());
     }
 
     #[test]

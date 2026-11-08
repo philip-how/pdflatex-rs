@@ -688,6 +688,75 @@ mod tests {
     }
 
     #[test]
+    fn leader_nodes_and_an_open_leader_context_survive_a_snapshot() {
+        use crate::eqtb::GlueSpec;
+        use crate::nodes::{BoxContext, BoxNode, LeaderKind, Node, A_LEADERS};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let rule = vm.nodes.alloc(Node::Rule {
+            width: crate::nodes::NULL_FLAG, // running width, preserved verbatim
+            height: 4,
+            depth: 5,
+        });
+        let glue = vm.nodes.alloc(Node::Glue {
+            spec: GlueSpec {
+                width: 100,
+                stretch: 20,
+                stretch_order: 1,
+                ..GlueSpec::default()
+            },
+            subtype: A_LEADERS,
+            leader: Some(rule),
+        });
+        let boxed = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(glue),
+            ..BoxNode::empty(200)
+        }));
+        vm.eqtb.assign_box_reg(7, Some(boxed), true);
+        // A structural snapshot may be taken from a live box construction in
+        // tests; ordinary `\dump` forbids any open group, so this context is
+        // never serialized into a real `.lfmt`.
+        vm.box_contexts.push(BoxContext::Leader {
+            kind: LeaderKind::Centered,
+        });
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        assert_eq!(
+            state.box_contexts,
+            vec![BoxContext::Leader {
+                kind: LeaderKind::Centered
+            }]
+        );
+        let Some(boxed) = state.eqtb.box_regs.get(7) else {
+            panic!("leader box register did not survive");
+        };
+        let Some(Node::HList(b)) = state.nodes.get(boxed) else {
+            panic!("box register lost its HList");
+        };
+        let glue = b.list.expect("box lost its leader glue");
+        let Some(Node::Glue {
+            spec,
+            subtype,
+            leader: Some(leader),
+        }) = state.nodes.get(glue)
+        else {
+            panic!("leader association did not survive");
+        };
+        assert_eq!(*subtype, A_LEADERS);
+        assert_eq!(spec.stretch_order, 1);
+        assert!(matches!(
+            state.nodes.get(*leader),
+            Some(Node::Rule {
+                width: crate::nodes::NULL_FLAG,
+                height: 4,
+                depth: 5
+            })
+        ));
+    }
+
+    #[test]
     fn vsplit_marks_keep_their_alias_across_a_snapshot() {
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
         let list = TokenList::new(vec![Token::letter(b'm')]);

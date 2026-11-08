@@ -1,0 +1,72 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-rule-dims.tex
+(./11-boxes-leaders-rule-dims.tex (./prelude.tex)
+Underfull \hbox (badness 10000) detected at line 3
+ 
+
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(-1.0+-3.0)x-2.0
+
+> \box0=
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(-1.0+-3.0)x-2.0
+
+! OK.
+l.4 \showbox0
+             
+
+
+Underfull \vbox (badness 10000) detected at line 5
+
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+3.0)x-1.0
+
+> \box0=
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+3.0)x-1.0
+
+! OK.
+l.6 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 7
+ 
+
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(0.0+0.0)x0.0
+
+> \box0=
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(0.0+0.0)x0.0
+
+! OK.
+l.8 \showbox0
+             
+
+
+Underfull \vbox (badness 10000) detected at line 9
+
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+1.0)x0.0
+
+> \box0=
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+1.0)x0.0
+
+! OK.
+l.10 \showbox0
+              
+
+ )
+No pages of output.

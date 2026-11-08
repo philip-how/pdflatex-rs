@@ -1,0 +1,51 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-nested.tex
+(./11-boxes-leaders-nested.tex (./prelude.tex)
+Underfull \hbox (badness 10000) detected at line 4
+ 
+
+\hbox(0.0+0.0)x30.0, glue set 12.0
+.\leaders 6.0 plus 2.0 minus 1.0
+..\hbox(0.0+0.0)x4.0, glue set 1.5fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern 1.0
+...\glue 0.0 plus 1.0fil minus 1.0fil
+
+> \box0=
+\hbox(0.0+0.0)x30.0, glue set 12.0
+.\leaders 6.0 plus 2.0 minus 1.0
+..\hbox(0.0+0.0)x4.0, glue set 1.5fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern 1.0
+...\glue 0.0 plus 1.0fil minus 1.0fil
+
+! OK.
+l.5 \showbox0
+             
+
+> \box1=
+\hbox(0.0+0.0)x10.0
+.\leaders 10.0
+..\hbox(0.0+0.0)x3.0
+...\leaders 3.0
+....\hbox(0.0+0.0)x0.0
+
+! OK.
+l.7 \showbox1
+             
+
+> \box2=
+\vbox(5.0+0.0)x2.0
+.\leaders 5.0
+..\hbox(0.4+0.0)x2.0
+...\leaders 2.0
+....\rule(0.4+0.0)x*
+
+! OK.
+l.9 \showbox2
+             
+
+ )
+No pages of output.
