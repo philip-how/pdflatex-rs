@@ -252,6 +252,17 @@ mod tests {
     }
 
     #[test]
+    fn configured_decimal_digits_change_only_output_rounding() {
+        // 10pt in sp, the same value pdfTeX prints at each legal setting.
+        assert_eq!(format_bp(655_360, 0), "10");
+        assert_eq!(format_bp(655_360, 1), "10");
+        assert_eq!(format_bp(655_360, 2), "9.96");
+        assert_eq!(format_bp(655_360, 3), "9.963");
+        assert_eq!(format_bp(655_360, 4), "9.9626");
+        assert_eq!(min_bp_val(4), divide_scaled(ONE_HUNDRED_BP, 1_000_000, 0).0);
+    }
+
+    #[test]
     fn rule_bytes_follow_pdftex_shape() {
         let mut b = ContentBuilder::new(3, 6_553_600); // 100pt page height
         b.set_rule(655_360, 1_507_328, 1_966_080, 196_608).unwrap();

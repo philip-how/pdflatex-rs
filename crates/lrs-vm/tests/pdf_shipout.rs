@@ -182,6 +182,11 @@ fn huge_page_recovery_counts_and_deferred_write_order() {
         run.log
     );
     assert!(
+        !run.log.contains("The following box has been deleted:"),
+        "traced huge rejection must not also emit the deleted-box dump:\n{}",
+        run.log
+    );
+    assert!(
         !run.path("rejected.txt").exists(),
         "deferred open/write/close inside the rejected huge box executed"
     );
@@ -203,6 +208,24 @@ fn huge_page_recovery_counts_and_deferred_write_order() {
         "deferred write ran before the completed-box dump:\n{}",
         run.log
     );
+}
+
+#[test]
+fn untraced_huge_page_reports_the_deleted_box_diagnostic() {
+    let run = run_ok("hugeuntraced", "huge-untraced");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains("Huge page cannot be shipped out")
+            && run.log.contains("The following box has been deleted:"),
+        "untraced huge rejection must issue both diagnostics:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("UNTRACED-HUGE-DC=0,BOX=VOID"),
+        "huge rejection did not reset dead_cycles/consume box0:\n{}",
+        run.log
+    );
+    assert_one_page_summary(&run);
 }
 
 #[test]
@@ -244,6 +267,23 @@ fn zero_page_dimensions_use_exact_source_fallback() {
 fn nondefault_magnification_is_applied_not_ignored() {
     let run = run_ok("mag", "mag");
     verify_against_oracle(&run);
+}
+
+#[test]
+fn conventional_xref_is_used_even_when_object_streams_are_requested() {
+    let run = run_ok("objcompress", "objcompress");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        bytes
+            .windows(b"/ObjStm".len())
+            .all(|w| w != b"/ObjStm"),
+        "first slice must not pretend to emit object streams"
+    );
+    assert!(
+        bytes.windows(b"/Type /XRef".len()).all(|w| w != b"/Type /XRef"),
+        "first slice must use the conventional xref table"
+    );
 }
 
 #[test]
@@ -301,10 +341,12 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "s1b-running",
         "s4b-cumglue",
         "boundary",
+        "huge-untraced",
         "default-output",
         "empty-void",
         "zero-dims",
         "mag",
+        "objcompress",
         "precision-zero",
     ] {
         let path = pdf_dir().join("oracle").join(format!("{name}.pdf"));

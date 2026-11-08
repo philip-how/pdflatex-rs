@@ -15,7 +15,6 @@ is a failure.  Usage: pdf-verify.py OURS.pdf ORACLE.pdf
 from __future__ import annotations
 
 import sys
-import unicodedata
 
 try:
     import fitz  # PyMuPDF

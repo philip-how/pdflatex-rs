@@ -2,6 +2,7 @@
 /.tools
 /output
 *.pdf
+!crates/lrs-vm/tests/pdf/oracle/*.pdf
 *.aux
 *.log
 !crates/lrs-vm/tests/trace/*.log

@@ -1,0 +1,165 @@
+# M3.1 rules-only PDF shipout (first slice)
+
+Status: implemented on `t3/rules-only-pdf-shipout` from reviewed main
+`45ecc9e` (merged with docs `ddc4c99`), serialized schema **16**. This is the
+narrow approved M3.1 slice: genuine PDF pages/objects/media/content/xref/
+trailer for rules, h/vboxes, kerns, glue, shifts and depth. It is **not** an
+M3 claim, not M1 acceptance, and not font/text parity. Glyph mapping (M3.0),
+reviewed leaders (M3.3b) and real fonts/ToUnicode (M3.2) are separate.
+
+## API and ownership
+
+New module `crates/lrs-vm/src/pdf/`:
+
+- `pdf/mod.rs` — `PdfConfig`, `PdfDocument`, per-page commit/finalization.
+  Runtime only; no `PdfDocument`, object bytes, face cache or emitted page is
+  part of `State` or a `.lfmt`.
+- `pdf/object.rs` — typed `PdfObjId`/`PdfRef`, `ObjectStore::{reserve, put,
+  add, finish}`. `finish` refuses an unfilled reserved slot and emits a
+  conventional xref/trailer. Objects are allocated only for accepted pages;
+  a fatal traversal never leaves an in-use empty object.
+- `pdf/content.rs` — integer-sp coordinates, `divide_scaled`,
+  `round_xn_over_d`, `zround`, `vet_glue`, and `ContentBuilder` (`pdf_set_rule`
+  shape, thin-rule strokes, origin-temp `cm`, `\mag` page matrix).
+- `pdf/shipout.rs` — the one consuming hook (`Vm::ship_out_box`), huge-page
+  recovery, traversal, and the public result/error enums.
+
+Ownership seam:
+
+- `BoxContext::ShipOut` is produced by the explicit `\shipout` scanner and
+  transferred into the hook. `tex.web`'s `box_end` calls the hook only for a
+  non-void box; `\shipout\box0` on a void register is a complete no-op (no
+  completed-box header, page, count change or `dead_cycles` reset).
+- `\shipout` remains `leader_ship` with `SHIP_OUT_CODE = 99`
+  (`tex.web:20827`). Codes 100..102 are left for the reviewed
+  `\leaders`/`\cleaders`/`\xleaders` slice; this branch does not import the
+  unreviewed leaders representation.
+- Default output (`page.rs::default_output`) now transfers box 255 to the same
+  hook. It does not run `\output`, `build_page`, `fire_up`, counts or page
+  lists itself.
+- The root is taken once and flushed exactly once after the common postlude
+  (or after a fatal hook error). There is no atomic-I/O rollback promise:
+  deferred writes that actually executed stay executed.
+- `PdfConfig` freezes document-wide decimal digits (clamped 0..4),
+  compression level (0..9), PDF major/minor version and `\mag` at the first
+  PDF output. Page dimensions/origins/offsets are read per accepted shipout.
+
+## Source-exact hook order
+
+1. `\tracingoutput > 0`: newline + `Completed box being shipped out`.
+2. First PDF output: fixed decimal digits, min output unit, version/draft/
+   compression policy, `prepare_mag`.
+3. Page label `[count0.count1...]` through the last nonzero count; counts are
+   never modified and the backend invents no label.
+4. `\tracingoutput > 0`: closing `]` and `show_box(root)` diagnostics, before
+   any traversal or deferred write.
+5. Huge-page check on height/depth/width with `\voffset`/`\hoffset`, before
+   per-shipout object initialization or traversal. Rejection reports
+   `Huge page cannot be shipped out`; when `\tracingoutput <= 0` it also
+   reports the deleted-box diagnostic. No whatsit in the rejected box runs.
+6. Accepted pages only: initialize the page, traverse in list order, increment
+   physical `total_pages`, then commit the page. Rejected pages commit no page.
+7. Common postlude: close `]` when tracing is off, set `dead_cycles=0`, flush
+   the terminal; the root is flushed once by the caller.
+
+## Traversal and arithmetic
+
+- Integer `i64` intermediates with final i32-sp output-coordinate checks;
+  conversion to bp is `divide_scaled(s, 6_578_176, digits+2)` and
+  `pdf_print_real(..., digits)`, never float positioning.
+- HList: child boxes, rules, kerns, cumulative glue, shifts, depth; running
+  rule height/depth from the enclosing box; advance past unpainted rules.
+- VList: child boxes/rules/kerns/glue, running rule width, thickness advance
+  before paint, baseline/depth restore.
+- Glue uses per-enclosing-list `cur_glue`/`cur_g`, `vet_glue` ±1e9 clamping and
+  `zround` halves away from zero; the position delta is the difference of
+  rounded cumulative totals. Recursive h/vlists start fresh pairs.
+- Ordinary math nodes advance by their width; direction-changing subtypes
+  fail visibly. Chars/ligatures fail visibly until M3.2. Known non-visual
+  `Ins`/`Mark`/`Adjust`/`Disc`/`Penalty` are ignored but remain owned;
+  disconnected `pre_break`/`post_break`/ligature diagnostics are never painted.
+- Leaders are rejected visibly (`unsupported shipout node leaders`) rather
+  than painted as ordinary glue. Unknown specials and all PDF whatsits fail
+  visibly. Deferred `\openout`/`\write`/`\closeout` execute in exact list
+  position through `out_what`; `\language` is consumed silently.
+
+## Page/media/PDF objects
+
+- Zero `\pdfpagewidth`/`\pdfpageheight` use the source fallback
+  `box width + 2*(pdfhorigin+hoffset)` and
+  `height+depth + 2*(pdfvorigin+voffset)`; media conversion applies `\mag`.
+- Conventional objects: catalog, pages tree, page(s), content stream(s) and a
+  `/ProcSet [ /PDF ]` resource dictionary. Page content may be Flate or
+  uncompressed per the frozen `\pdfcompresslevel`. No object streams, `/ID`,
+  metadata/outlines/images/links/fonts/CMaps in this slice.
+- `Output written on NAME.pdf (N pages, B bytes).` uses physical
+  `total_pages`, not a page label. With no accepted page, `No pages of output.`
+  is printed and no PDF file is written. The writer never calls
+  `SystemTime::now`; it also emits no Info dictionary.
+
+## Explicit first-slice boundaries (visible errors)
+
+- `\pdfoutput <= 0` (no DVI backend).
+- Characters/ligatures until M3.2 fonts; leaders until reviewed M3.3b;
+  specials and PDF whatsits; unsupported structural nodes.
+- `\pdfdraftmode > 0`, non-empty `\pdfpageattr`/`\pdfpageresources`/
+  `\pdfpagesattr`, and `\pdfcompresslevel` outside 0..9.
+- `\pdfobjcompresslevel > 0` is accepted but this slice always emits a
+  conventional xref table (object streams are a later layer; documented
+  deviation, no object-stream parity claim).
+- Non-1 major versions are emitted as configured; minor versions are checked
+  against 0..9. No full PRIMITIVES/font/PDF parity claim.
+
+`\mag` and decimal precision 0..4 are implemented, not ignored. Fixed fields
+are locked once per document.
+
+## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
+
+15 live fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
+1.40.29 oracles (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
+`scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
+decompressed content stream after whitespace-only normalization, and a 144 dpi
+RGB raster from the same PyMuPDF renderer (whitespace normalization does not
+drop or rewrite operators/numbers).
+
+- `s1-rules` — 1 page, 199.253 x 99.626bp, exact normal/raised/rule stream,
+  144 dpi raster, default Flate compression.
+- `s1b-running` — running-rule axes, negative parent widths, marker advance,
+  uncompressed stream (`\pdfcompresslevel=0`).
+- `s4b-cumglue` — fractional-sp cumulative stretch/shrink, exact rule x
+  positions.
+- `boundary` — huge page rejected before traversal/writes; `dead_cycles`
+  resets, box0 is void, counts stay 42, three `[42]` labels, two accepted
+  pages, rejected deferred open/write/close never runs, accepted file is
+  `OK\n`, completed-box dump precedes `AFTER-DRAWL`, final summary says
+  2 pages.
+- `huge-untraced` — with `\tracingoutput` off, huge rejection emits both the
+  `Huge page` error and `The following box has been deleted:` diagnostic;
+  dead cycles reset, box0 is void, one accepted page.
+- `default-output` — empty `\output` ships box 255 through the shared hook.
+- `empty-void` — void `\shipout` no-op (dead cycles stays 7), empty hbox is one
+  page and resets dead cycles.
+- `zero-dims`, `mag`, `precision-zero` — source fallback, magnification matrix/
+  media, `\pdfdecimaldigits=0`.
+- `objcompress` — `\pdfobjcompresslevel=2` still emits a conventional xref
+  (semantic page/media/stream/raster equality; no object-stream parity claim).
+- Negative tests — unsupported character, `\pdfoutput=0`, raw `\pdfpageattr`
+  all fail visibly and leave no PDF.
+
+Unit tests in `pdf/content.rs`/`pdf/shipout.rs` cover `zround` negative ties,
+±1e9 clamp, cumulative glue deltas, all decimal-digit settings and rule byte
+shapes. `cargo test -p lrs-vm -p lrs-kpse` is green; trace `PASSING` remains
+**290**. Schema is **16** (serialized `BoxContext::ShipOut`); 13/14/15 remain
+reserved for the manager-owned leaders/glyph-map/combined layouts.
+
+Regenerate oracles only with `bash scripts/pdf-oracle.sh` (pinned TinyTeX
+pdfTeX, same `-ini -etex` source); verify with
+`python3 scripts/pdf-verify.py ours.pdf oracle.pdf`.
+
+## Next concrete gap
+
+M3.2 real Type1 fonts: `pdftex.map`/`.enc`, PFB/eexec, TFM widths,
+`/FirstChar`/`/LastChar`/`/Widths`/`/Differences`, glyph/ligature painting and
+per-font `/ToUnicode` from the approved M3.0 map; then line-broken text and
+M3.3, reviewed leaders/M3.3b, resources/links/specials/colour, and the rest of
+the later layers. Chars currently fail visibly by design.

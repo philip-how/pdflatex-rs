@@ -275,12 +275,11 @@ impl Vm {
             self.assign_int_par(PDF_MINOR_VERSION_CODE, 4, true);
             minor = 4;
         }
-        let objcompress = self.eqtb.int_par(PDF_OBJCOMPRESSLEVEL_CODE);
-        if objcompress != 0 {
-            return Err(ShipoutError::UnsupportedConfig(
-                "\\pdfobjcompresslevel > 0 (object streams are later)",
-            ));
-        }
+        // Object streams are a later layer.  This first slice intentionally
+        // emits a conventional xref table even when \pdfobjcompresslevel is
+        // positive (the documented deviation in M3-SHIPOUT.md), so the
+        // pdflatex default value 2 does not fail an otherwise valid page.
+        let _objcompress = self.eqtb.int_par(PDF_OBJCOMPRESSLEVEL_CODE);
         if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
             return Err(ShipoutError::UnsupportedConfig(
                 "\\pdfdraftmode (draft output is later)",
@@ -467,7 +466,7 @@ impl Vm {
                     cursor.h += width as i64;
                 }
                 Node::Math { subtype, width } => {
-                    if subtype >= 4 {
+                    if subtype > 1 {
                         return Err(ShipoutError::UnsupportedNode {
                             node: "LR math direction",
                             at: id,
