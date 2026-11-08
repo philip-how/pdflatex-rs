@@ -1880,13 +1880,6 @@ impl Eqtb {
         node
     }
 
-    /// §976 `vsplit`: replace a box register in place, keeping its level
-    /// (the old node list was already transferred or freed by the caller).
-    pub fn replace_box_reg(&mut self, index: u16, node: Option<NodeId>) {
-        let level = self.box_regs.level(index);
-        self.box_regs.set(index, node, level);
-    }
-
     /// §275/§1226 `eq_define` for a box register.  Returns the old node
     /// when it is discarded (not saved), so the caller can flush it.
     pub fn assign_box_reg(

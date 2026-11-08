@@ -151,23 +151,6 @@ pub(crate) struct FormatState {
     pub dead_cycles: i32,
     pub total_pages: i32,
     pub output_active: bool,
-    pub pack_begin_line: i32,
-    pub adjust_head: Option<crate::ids::NodeId>,
-    pub adjust_tail: Option<crate::ids::NodeId>,
-    pub page_head: Option<crate::ids::NodeId>,
-    pub page_tail: Option<crate::ids::NodeId>,
-    pub contrib_head: Option<crate::ids::NodeId>,
-    pub contrib_tail: Option<crate::ids::NodeId>,
-    pub page_contents: u8,
-    pub page_goal: i32,
-    pub page_total: i32,
-    pub page_depth: i32,
-    pub page_stretch: [i32; 4],
-    pub page_shrink: i32,
-    pub page_max_depth: i32,
-    pub best_page_break: Option<crate::ids::NodeId>,
-    pub least_page_cost: i32,
-    pub best_size: i32,
     pub last_penalty: i32,
     pub last_kern: i32,
     pub last_glue: Option<crate::eqtb::GlueSpec>,
@@ -175,8 +158,6 @@ pub(crate) struct FormatState {
     pub last_badness: i32,
     pub insert_penalties: i32,
     pub mag_set: i32,
-    pub split_first_mark: Option<TokenRef>,
-    pub split_bot_mark: Option<TokenRef>,
 }
 
 impl FormatState {
@@ -262,23 +243,6 @@ impl FormatState {
             dead_cycles,
             total_pages,
             output_active,
-            pack_begin_line,
-            adjust_head,
-            adjust_tail,
-            page_head,
-            page_tail,
-            contrib_head,
-            contrib_tail,
-            page_contents,
-            page_goal,
-            page_total,
-            page_depth,
-            page_stretch,
-            page_shrink,
-            page_max_depth,
-            best_page_break,
-            least_page_cost,
-            best_size,
             last_penalty,
             last_kern,
             last_glue,
@@ -286,8 +250,6 @@ impl FormatState {
             last_badness,
             insert_penalties,
             mag_set,
-            split_first_mark,
-            split_bot_mark,
         } = state;
 
         let mut capture = TokenCapture::new();
@@ -302,12 +264,6 @@ impl FormatState {
             .map(|state| FormatInputState::capture(state, &mut capture))
             .collect();
         let cur_val = cur_val.capture_format(&mut capture);
-        let split_first_mark = split_first_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
-        let split_bot_mark = split_bot_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
 
         FormatState {
             token_lists: capture.into_table(),
@@ -387,23 +343,6 @@ impl FormatState {
             dead_cycles,
             total_pages,
             output_active,
-            pack_begin_line,
-            adjust_head,
-            adjust_tail,
-            page_head,
-            page_tail,
-            contrib_head,
-            contrib_tail,
-            page_contents,
-            page_goal,
-            page_total,
-            page_depth,
-            page_stretch,
-            page_shrink,
-            page_max_depth,
-            best_page_break,
-            least_page_cost,
-            best_size,
             last_penalty,
             last_kern,
             last_glue,
@@ -411,8 +350,6 @@ impl FormatState {
             last_badness,
             insert_penalties,
             mag_set,
-            split_first_mark,
-            split_bot_mark,
         }
     }
 
@@ -432,14 +369,6 @@ impl FormatState {
             .map(|state| state.restore(&resolver))
             .collect::<Result<Vec<_>, _>>()?;
         let cur_val = crate::scan::ScannedValue::restore_format(self.cur_val, &resolver)?;
-        let split_first_mark = self
-            .split_first_mark
-            .map(|id| resolver.resolve(id))
-            .transpose()?;
-        let split_bot_mark = self
-            .split_bot_mark
-            .map(|id| resolver.resolve(id))
-            .transpose()?;
 
         Ok(State {
             eqtb,
@@ -518,23 +447,6 @@ impl FormatState {
             dead_cycles: self.dead_cycles,
             total_pages: self.total_pages,
             output_active: self.output_active,
-            pack_begin_line: self.pack_begin_line,
-            adjust_head: self.adjust_head,
-            adjust_tail: self.adjust_tail,
-            page_head: self.page_head,
-            page_tail: self.page_tail,
-            contrib_head: self.contrib_head,
-            contrib_tail: self.contrib_tail,
-            page_contents: self.page_contents,
-            page_goal: self.page_goal,
-            page_total: self.page_total,
-            page_depth: self.page_depth,
-            page_stretch: self.page_stretch,
-            page_shrink: self.page_shrink,
-            page_max_depth: self.page_max_depth,
-            best_page_break: self.best_page_break,
-            least_page_cost: self.least_page_cost,
-            best_size: self.best_size,
             last_penalty: self.last_penalty,
             last_kern: self.last_kern,
             last_glue: self.last_glue,
@@ -542,8 +454,6 @@ impl FormatState {
             last_badness: self.last_badness,
             insert_penalties: self.insert_penalties,
             mag_set: self.mag_set,
-            split_first_mark,
-            split_bot_mark,
         })
     }
 }

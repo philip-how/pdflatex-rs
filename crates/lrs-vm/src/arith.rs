@@ -55,34 +55,6 @@ pub fn x_over_n(x: i32, n: i32, arith_error: &mut bool) -> (i32, i32) {
     }
 }
 
-/// §108: `inf_bad`, the infinitely bad value.
-pub const INF_BAD: i32 = 10_000;
-
-/// `badness` (§108): `floor(100*(t/s)^3 + 1/2)` in TeX's exact integer
-/// approximation, capped at [`INF_BAD`].  `t` is the excess (never negative
-/// at the call sites); `s` the total stretchability or shrinkability.
-pub fn badness(t: i32, s: i32) -> i32 {
-    if t == 0 {
-        0
-    } else if s <= 0 {
-        INF_BAD
-    } else {
-        let r: i64 = if t <= 7_230_584 {
-            t as i64 * 297 / s as i64
-        } else if s >= 1_663_497 {
-            t as i64 / (s as i64 / 297)
-        } else {
-            t as i64
-        };
-        if r > 1290 {
-            INF_BAD
-        } else {
-            // (r^3 + 2^17) / 2^18, rounded to the nearest integer.
-            ((r * r * r + 131_072) / 262_144) as i32
-        }
-    }
-}
-
 /// `xn_over_d` (§455): `x*n/d` simulated in 1.5 precision.  `n <= 2^16`,
 /// `d > 0` (`d <= 2^16`); the remainder is returned alongside the quotient.
 pub fn xn_over_d(x: i32, n: i32, d: i32, arith_error: &mut bool) -> (i32, i32) {
@@ -104,25 +76,5 @@ pub fn xn_over_d(x: i32, n: i32, d: i32, arith_error: &mut bool) -> (i32, i32) {
         (u as i32, r as i32)
     } else {
         (-(u as i32), -(r as i32))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn badness_matches_tex_vectors() {
-        assert_eq!(badness(0, 0), 0);
-        assert_eq!(badness(1, 0), INF_BAD);
-        assert_eq!(badness(1, 1), 100);
-        assert_eq!(badness(1, 2), 12); // 12.37 rounded down
-        assert_eq!(badness(10, 10), 100);
-        assert_eq!(badness(20, 10), 800);
-        assert_eq!(badness(100, 10), INF_BAD);
-        assert_eq!(badness(1_000_000, 1), INF_BAD);
-        // The two overflow-avoiding branches of §108.
-        assert_eq!(badness(7_230_584, 1_000_000), INF_BAD);
-        assert_eq!(badness(7_230_585, 1_663_497), 8189);
     }
 }

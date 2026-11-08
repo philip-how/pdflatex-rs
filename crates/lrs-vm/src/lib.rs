@@ -221,34 +221,10 @@ pub struct State {
     // §283: \afterassignment.
     pub after_token: Option<Token>,
 
-    /// §1030: page/output state (a skeleton only; typesetting comes later).
+    // §1030: page/output state (a skeleton only; typesetting comes later).
     pub dead_cycles: i32,
     pub total_pages: i32,
     pub output_active: bool,
-    /// §649/§668: source line where a paragraph/alignment pack began; a
-    /// negative value denotes an alignment.  Zero means "detected at line".
-    pub pack_begin_line: i32,
-    /// §649: adjustment list destination while `hpack` transfers
-    /// `\insert`/`\mark`/`\vadjust` material.  `None` disables transfer.
-    pub adjust_head: Option<NodeId>,
-    pub adjust_tail: Option<NodeId>,
-    /// §976: current page and recent contributions, plus the page builder's
-    /// saved metrics.  M2e fills these; `\showlists` reports them.
-    pub page_head: Option<NodeId>,
-    pub page_tail: Option<NodeId>,
-    pub contrib_head: Option<NodeId>,
-    pub contrib_tail: Option<NodeId>,
-    pub page_contents: u8,
-    pub page_goal: i32,
-    pub page_total: i32,
-    pub page_depth: i32,
-    pub page_stretch: [i32; 4],
-    pub page_shrink: i32,
-    pub page_max_depth: i32,
-    pub best_page_break: Option<NodeId>,
-    pub least_page_cost: i32,
-    pub best_size: i32,
-
     // §220/§1296: values behind \lastpenalty, \lastkern, \lastskip,
     // \lastnodetype and \badness, and the \mag freeze (§618).
     pub last_penalty: i32,
@@ -258,10 +234,6 @@ pub struct State {
     pub last_badness: i32,
     pub insert_penalties: i32,
     pub mag_set: i32,
-    /// §976: token lists found by the most recent `\vsplit` (first/last
-    /// mark in the split-off box).  `None` is TeX's `null` token ref.
-    pub split_first_mark: Option<TokenList>,
-    pub split_bot_mark: Option<TokenList>,
 }
 
 /// The interpreter: serializable `State` plus the host services that must
@@ -388,23 +360,6 @@ impl State {
             dead_cycles: 0,
             total_pages: 0,
             output_active: false,
-            pack_begin_line: 0,
-            adjust_head: None,
-            adjust_tail: None,
-            page_head: None,
-            page_tail: None,
-            contrib_head: None,
-            contrib_tail: None,
-            page_contents: crate::nodes::PAGE_EMPTY,
-            page_goal: 0,
-            page_total: 0,
-            page_depth: 0,
-            page_stretch: [0; 4],
-            page_shrink: 0,
-            page_max_depth: 0,
-            best_page_break: None,
-            least_page_cost: 0,
-            best_size: 0,
             last_penalty: 0,
             last_kern: 0,
             last_glue: None,
@@ -412,8 +367,6 @@ impl State {
             last_badness: 0,
             insert_penalties: 0,
             mag_set: 0,
-            split_first_mark: None,
-            split_bot_mark: None,
         }
     }
 }

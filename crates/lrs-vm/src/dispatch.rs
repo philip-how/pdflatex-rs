@@ -121,7 +121,15 @@ impl Vm {
                 });
                 self.tail_append(n);
             }
-            HSKIP | VSKIP => self.append_glue(),
+            HSKIP | VSKIP => {
+                let spec = self.scan_glue(crate::scan::ValueLevel::Glue);
+                let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                    spec,
+                    subtype: crate::nodes::NORMAL,
+                    leader: None,
+                });
+                self.tail_append(n);
+            }
             BREAK_PENALTY => {
                 self.scan_int();
                 let penalty = self.cur_val.int();
@@ -132,9 +140,6 @@ impl Vm {
                 let n = self.scan_rule_spec();
                 self.tail_append(n);
             }
-            HMOVE => self.move_box(false),
-            VMOVE => self.move_box(true),
-            UN_HBOX | UN_VBOX => self.unpackage(),
             LETTER | OTHER_CHAR | EX_SPACE => {
                 if self.mode == -HMODE || self.mode == MMODE {
                     let font = self.eqtb.cur_font();
@@ -152,7 +157,7 @@ impl Vm {
                 }
             }
             // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | REMOVE_ITEM
+            CHAR_NUM | MATH_CHAR_NUM | MARK | HMOVE | VMOVE | UN_HBOX | UN_VBOX | REMOVE_ITEM
             | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
             | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
             | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
