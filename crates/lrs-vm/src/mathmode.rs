@@ -74,11 +74,6 @@ fn half(x: i32) -> i32 {
     }
 }
 
-/// §680: cramped style.
-fn cramped_style(style: u8) -> u8 {
-    2 * (style / 2) + 1
-}
-
 /// §680: style for a subscript or a superscript.
 fn sub_style(style: u8) -> u8 {
     2 * (style / 4) + SCRIPT_STYLE + 1
@@ -86,14 +81,6 @@ fn sub_style(style: u8) -> u8 {
 
 fn sup_style(style: u8) -> u8 {
     2 * (style / 4) + SCRIPT_STYLE + (style % 2)
-}
-
-fn num_style(style: u8) -> u8 {
-    style + 2 - 2 * (style / 6)
-}
-
-fn denom_style(style: u8) -> u8 {
-    2 * (style / 2) + 1 + 2 - 2 * (style / 6)
 }
 
 impl Vm {
@@ -107,6 +94,11 @@ impl Vm {
             self.init_math();
         } else if self.mode.abs() == MMODE && self.eqtb.cur_group == MATH_SHIFT_GROUP {
             self.after_math();
+        } else if self.mode == VMODE {
+            // §1055: vertical mode backs up and starts a paragraph before
+            // retrying; that is M2b's `new_graf`.  Do not loop on error
+            // recovery here.
+            self.unimplemented("$ starting a paragraph in vertical mode (M2b new_graf)");
         } else {
             self.off_save_math();
         }
@@ -146,9 +138,7 @@ impl Vm {
         let m = self.mode;
         let danger = self.check_math_fonts();
         let p = self.fin_mlist(None);
-        if danger {
-            return;
-        }
+        let _ = danger;
         if m < 0 {
             self.finish_math_in_text(p);
         } else {
@@ -159,36 +149,35 @@ impl Vm {
     /// §1173: the font checks that delete a formula with insufficient symbol
     /// or extension font parameters.
     fn check_math_fonts(&mut self) -> bool {
-        let mut danger = false;
-        for size in [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE] {
-            let f = self.math_font_at(2, size);
-            if self.font(f).params.len() < 22 {
-                self.print_err("Math formula deleted: Insufficient symbol fonts");
-                self.help(&[
-                    "Sorry, but I can't typeset math unless \\textfont 2",
-                    "and \\scriptfont 2 and \\scriptscriptfont 2 have all",
-                    "the \\fontdimen values needed in math symbol fonts.",
-                ]);
-                self.error();
-                self.flush_math();
-                danger = true;
-            }
+        let bad_symbols = [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE]
+            .iter()
+            .any(|size| self.font(self.math_font_at(2, *size)).params.len() < 22);
+        let bad_extensions = [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE]
+            .iter()
+            .any(|size| self.font(self.math_font_at(3, *size)).params.len() < 13);
+        if bad_symbols {
+            self.print_err("Math formula deleted: Insufficient symbol fonts");
+            self.help(&[
+                "Sorry, but I can't typeset math unless \\textfont 2",
+                "and \\scriptfont 2 and \\scriptscriptfont 2 have all",
+                "the \\fontdimen values needed in math symbol fonts.",
+            ]);
+            self.error();
+            self.flush_math();
+            true
+        } else if bad_extensions {
+            self.print_err("Math formula deleted: Insufficient extension fonts");
+            self.help(&[
+                "Sorry, but I can't typeset math unless \\textfont 3",
+                "and \\scriptfont 3 and \\scriptscriptfont 3 have all",
+                "the \\fontdimen values needed in math extension fonts.",
+            ]);
+            self.error();
+            self.flush_math();
+            true
+        } else {
+            false
         }
-        for size in [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE] {
-            let f = self.math_font_at(3, size);
-            if self.font(f).params.len() < 13 {
-                self.print_err("Math formula deleted: Insufficient extension fonts");
-                self.help(&[
-                    "Sorry, but I can't typeset math unless \\textfont 3",
-                    "and \\scriptfont 3 and \\scriptscriptfont 3 have all",
-                    "the \\fontdimen values needed in math extension fonts.",
-                ]);
-                self.error();
-                self.flush_math();
-                danger = true;
-            }
-        }
-        danger
     }
 
     /// §1173: `flush_math`.
@@ -931,12 +920,6 @@ impl Vm {
         self.unimplemented("\\over/\\above fractions");
     }
 
-    /// §680: `make_left_right` (not reachable until `\left` is scanned).
-    fn make_left_right(&mut self, _q: NodeId, _style: u8, _max_d: i32, _max_h: i32) -> u8 {
-        self.unimplemented("\\left/\\right delimiters");
-        OPEN_NOAD
-    }
-
     /// §680: `make_op`.
     fn make_op(&mut self, q: NodeId, ctx: MathCtx) -> i32 {
         let mut subtype = match self.nodes.get(q) {
@@ -1052,7 +1035,7 @@ impl Vm {
         let mut depth = box_depth(self, y);
         let mut list = Some(y);
         if has_sup {
-            let shift_up = (self.math_ex(11, ctx.size) - box_height(self, x))
+            let shift_up = (self.math_ex(11, ctx.size) - box_depth(self, x))
                 .max(self.math_ex(9, ctx.size));
             let k1 = self.new_kern(shift_up, NORMAL);
             self.nodes.set_link(k1, Some(y));
@@ -1370,7 +1353,7 @@ impl Vm {
             let node = self.nodes.get(id).cloned();
             let mut advance = true;
             match node {
-                Some(Node::Noad(mut noad)) => {
+                Some(Node::Noad(noad)) => {
                     let mut kind = noad.kind;
                     if kind == BIN_NOAD
                         && matches!(
@@ -1379,7 +1362,6 @@ impl Vm {
                         )
                     {
                         kind = ORD_NOAD;
-                        noad.kind = kind;
                         self.set_noad_kind(id, kind);
                     }
                     let mut done_with_noad = false;

@@ -154,7 +154,17 @@ impl Vm {
             HMOVE => self.move_box(false),
             VMOVE => self.move_box(true),
             UN_HBOX | UN_VBOX => self.unpackage(),
-            LETTER | OTHER_CHAR | EX_SPACE => {
+            EX_SPACE => {
+                let spec = self.interword_space();
+                let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                    spec,
+                    subtype: crate::nodes::NORMAL,
+                    leader: None,
+                });
+                self.tail_append(n);
+                self.cur_list.space_factor = 1000;
+            }
+            LETTER | OTHER_CHAR => {
                 if self.mode.abs() == MMODE {
                     self.math_character();
                 } else if self.mode == -HMODE {
