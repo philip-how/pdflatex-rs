@@ -62,7 +62,7 @@ impl Vm {
                         self.off_save();
                     }
                     self.end_graf();
-                    if self.mode.abs() == VMODE {
+                    if self.mode == VMODE {
                         self.build_page();
                     }
                 }

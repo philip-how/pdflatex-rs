@@ -863,8 +863,9 @@ impl Vm {
             self.cur_list.space_factor = space_factor;
         }
         self.append_list(list);
-        // §812: `if mode=vmode then build_page`.
-        if self.mode.abs() == VMODE {
+        // §812: `if mode=vmode then build_page` (external vertical mode
+        // only; an alignment inside a vbox must not drain the main page).
+        if self.mode == VMODE {
             self.build_page();
         }
     }
