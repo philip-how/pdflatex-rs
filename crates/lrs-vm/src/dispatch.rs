@@ -465,22 +465,30 @@ impl Vm {
         } else {
             self.back_input();
             self.print_err("Missing ");
-            let tok = match self.eqtb.cur_group {
+            let mut inserted = Vec::new();
+            match self.eqtb.cur_group {
                 SEMI_SIMPLE_GROUP => {
                     self.print_esc("endgroup");
-                    Token::cs(CsId(FROZEN_END_GROUP as u32))
+                    inserted.push(Token::cs(CsId(FROZEN_END_GROUP as u32)));
                 }
                 MATH_SHIFT_GROUP => {
                     self.print_char(b'$' as i32);
-                    Token::math_shift()
+                    inserted.push(Token::math_shift());
+                }
+                MATH_LEFT_GROUP => {
+                    // tex.web: insert `\right` followed by an implicit `.`
+                    // delimiter; the diagnostic prints them as `\right.`.
+                    self.print_esc("right.");
+                    inserted.push(Token::cs(CsId(FROZEN_RIGHT as u32)));
+                    inserted.push(Token::other(b'.'));
                 }
                 _ => {
                     self.print_char(b'}' as i32);
-                    Token::right_brace()
+                    inserted.push(Token::right_brace());
                 }
             };
             self.print_str(" inserted");
-            let list = TokenList::new(vec![tok]);
+            let list = TokenList::new(inserted);
             self.begin_token_list(list, INSERTED);
             self.help(&[
                 "I've inserted something that you may have forgotten.",

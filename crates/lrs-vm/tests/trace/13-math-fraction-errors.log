@@ -1,0 +1,368 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-fraction-errors.tex
+(./13-math-fraction-errors.tex (./prelude.tex)
+! Ambiguous; you need another { and }.
+l.10 \setbox0=\hbox{$a\over b\over
+                                   c$}
+I'm ignoring this fraction specification, since I don't
+know whether a construction like `x \over y \over z'
+means `{x \over y} \over z' or `x \over {y \over z}'.
+
+> \box0=
+\hbox(8.24286+5.04442)x8.61922
+.\mathon
+.\hbox(8.24286+5.04442)x8.61922
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(8.24286+5.04442)x8.61922
+...\hbox(4.30554+0.0)x8.61922, glue set 1.66667fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni a
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.39998
+...\hbox(6.94444+0.0)x8.61922
+....\teni b
+....\teni c
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   x
+l.12 \setbox0=\hbox{$\left x
+                             y\right.$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\hbox(4.30554+1.94444)x10.97687
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\teni x
+..\teni y
+..\kern0.35878
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.14 \setbox0=\hbox{$x\right)
+                             $}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Extra \right.
+<to be read again> 
+                   )
+l.14 \setbox0=\hbox{$x\right)
+                             $}
+I'm ignoring a \right that had no matching \left.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\teni x
+.\tenrm )
+.\mathoff
+
+! OK.
+l.15 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.16 \setbox0=\hbox{$\left(
+                           x$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing \right. inserted.
+<inserted text> 
+                \right .
+...
+l.16 \setbox0=\hbox{$\left(x$
+                             }
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.17 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.18 \setbox0=\hbox{\mathaccent
+                               "705E a}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.18 \setbox0=\hbox{\mathaccent"705E a}
+                                       
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.19 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.20 \setbox0=\hbox{\overline
+                              a}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.20 \setbox0=\hbox{\overline a}
+                                
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.21 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.22 \setbox0=\hbox{\left
+                         (a\right)}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.22 \setbox0=\hbox{\left(
+                          a\right)}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.22 \setbox0=\hbox{\left(a\right)
+                                  }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Extra }, or forgotten $.
+l.22 \setbox0=\hbox{\left(a\right)}
+                                   
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.23 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.24 \setbox0=\hbox{\vcenter
+                            {\hbox{x}}}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.24 \setbox0=\hbox{\vcenter{\hbox{x}}}
+                                       
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.25 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.26 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.26 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.26 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.26 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.26 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.26 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.26 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.26 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+ )
+No pages of output.

@@ -114,7 +114,9 @@ impl Vm {
             // `new_graf`; the backed-up token is then rescanned in hmode.
             self.start_paragraph_from_token();
         } else {
-            self.off_save_math();
+            // tex.web §1055/§1173: `mmode+math_shift` outside the formula's
+            // own group is a missing-group error, not a missing `$`.
+            self.off_save();
         }
     }
 
@@ -3058,6 +3060,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("radical", RADICAL, 0);
     r.primitive("left", LEFT_RIGHT, LEFT_NOAD as i32);
     r.primitive("right", LEFT_RIGHT, RIGHT_NOAD as i32);
+    // tex.web §1173: `eqtb[frozen_right]:=eqtb[cur_val]`; off_save inserts
+    // this frozen control sequence for a missing `\right`.
+    r.frozen(FROZEN_RIGHT, "right", LEFT_RIGHT, RIGHT_NOAD as i32);
     r.primitive("vcenter", VCENTER, 0);
     r.primitive("eqno", EQ_NO, 0);
     r.primitive("leqno", EQ_NO, 1);

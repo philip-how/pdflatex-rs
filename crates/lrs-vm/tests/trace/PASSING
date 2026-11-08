@@ -219,3 +219,16 @@
 13-math-vertical-entry
 13-math-vertical-mu-recovery
 13-math-partokencontext-vbox
+13-math-accent
+13-math-accent-edge
+13-math-accent-larger
+13-math-braces
+13-math-delimiters
+13-math-display
+13-math-display-blocks
+13-math-display-details
+13-math-fraction
+13-math-fraction-delims
+13-math-fraction-errors
+13-math-fraction-nested
+13-math-radical-lines

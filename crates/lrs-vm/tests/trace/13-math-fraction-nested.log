@@ -1,0 +1,233 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-fraction-nested.tex
+(./13-math-fraction-nested.tex (./prelude.tex)
+> \box0=
+\hbox(14.36366+0.0)x11.00116
+.\mathon
+.\teni x
+.\hbox(8.24286+5.04442)x5.28589, shifted -6.1208
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(8.24286+5.04442)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.39998
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(15.89435+2.46103)x11.00116
+.\mathon
+.\teni x
+.\vbox(18.35538+0.0)x5.28589, shifted 2.46103
+..\hbox(8.87218+3.57774)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.87218+3.57774)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.19994
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\kern1.59991
+..\hbox(4.30554+0.0)x4.32756
+...\teni c
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(8.89288+5.04442)x9.27202
+.\mathon
+.\hbox(8.24286+5.04442)x5.28589
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\hbox(4.51111+0.0)x3.98613, shifted -4.38177
+..\sevenrm 2
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+> \box0=
+\hbox(16.38725+3.44841)x5.28589
+.\mathon
+.\hbox(16.38725+3.44841)x5.28589
+..\hbox(16.38725+3.44841)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(16.38725+3.44841)x5.28589
+....\hbox(8.24286+5.04442)x5.28589
+.....\hbox(8.24286+5.04442)x5.28589
+......\hbox(0.0+0.0)x0.0, shifted -2.5
+......\vbox(8.24286+5.04442)x5.28589 []
+......\hbox(0.0+0.0)x0.0, shifted -2.5
+....\kern0.39998
+....\rule(0.39998+0.0)x*
+....\kern1.44287
+....\hbox(4.30554+0.0)x5.28589, glue set 0.47917fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni c
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.17 \setbox0=\hbox{$\left(
+                           {a\over b}\right)^{2}$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.17 \setbox0=\hbox{$\left({a\over b}\right)
+                                            ^{2}$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(8.24286+5.04442)x17.04982
+.\mathon
+.\hbox(8.24286+5.04442)x9.17479
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(8.24286+5.04442)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.28589
+.....\hbox(4.30554+0.0)x5.28589
+......\teni a
+.....\kern1.23732
+.....\rule(0.39998+0.0)x*
+.....\kern0.39998
+.....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+......\glue 0.0 plus 1.0fil minus 1.0fil
+......\teni b
+......\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\glue(\thinmuskip) 0.0
+.\tenrm )
+.\hbox(4.51111+0.0)x3.98613, shifted -3.62892
+..\sevenrm 2
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+> \box0=
+\hbox(9.80554+7.94444)x9.61345
+.\mathon
+.\hbox(9.80554+7.44444)x5.28589
+..\hbox(9.80554+7.44444)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(9.80554+7.44444)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern2.0
+....\rule(2.0+0.0)x*
+....\kern2.0
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\hbox(4.30554+0.0)x4.32756, shifted 7.94444
+..\teni c
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(11.07062+6.85951)x5.28589
+.\mathon
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+> \box0=
+\hbox(8.24286+5.04442)x5.28589
+.\mathon
+.\hbox(8.24286+5.04442)x5.28589
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.24 \showbox0
+              
+
+ )
+No pages of output.

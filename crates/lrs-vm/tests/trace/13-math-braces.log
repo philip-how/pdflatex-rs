@@ -1,0 +1,99 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-braces.tex
+(./13-math-braces.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.0)x13.9051
+.\mathon
+.\teni a
+.\teni b
+.\teni c
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(10.57336+0.0)x19.62038
+.\mathon
+.\teni x
+.\hbox(6.94444+0.0)x13.9051, shifted -3.62892
+..\teni a
+..\teni b
+..\teni c
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.83333)x17.35535
+.\mathon
+.\hbox(6.94444+0.83333)x17.35535
+..\teni a
+..\tenrm +
+..\teni b
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+> \box0=
+\hbox(10.57336+0.0)x21.43173
+.\mathon
+.\teni x
+.\hbox(6.94444+0.83334)x15.71646, shifted -3.62892
+..\teni a
+..\sevenrm +
+..\teni b
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+> \box0=
+\hbox(10.57336+0.0)x24.83456
+.\mathon
+.\teni x
+.\hbox(6.94444+0.83334)x19.1193, shifted -3.62892
+..\teni a
+..\sevenrm +
+..\teni b
+..\hbox(3.22221+0.0)x3.40283, shifted -3.62892
+...\fiverm 2
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x9.57755
+.\mathon
+.\hbox(6.94444+0.0)x9.57755
+..\teni a
+..\teni b
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+ )
+No pages of output.

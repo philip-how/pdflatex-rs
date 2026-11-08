@@ -1,0 +1,23 @@
+\input prelude
+\showboxdepth=6 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\setbox0=\hbox{$a{b}c$}
+\showbox0
+\setbox0=\hbox{$x^{a{b}c}$}
+\showbox0
+\setbox0=\hbox{${\hbox{xy}}$}
+\showbox0
+\setbox0=\hbox{${a+b}$}
+\showbox0
+\setbox0=\hbox{$x^{a+b}$}
+\showbox0
+\setbox0=\hbox{$x^{a+b^2}$}
+\showbox0
+\setbox0=\hbox{${a\mathord b}$}
+\showbox0
+\end
