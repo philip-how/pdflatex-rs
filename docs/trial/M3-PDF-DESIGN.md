@@ -907,8 +907,8 @@ affect pixels.  PyMuPDF (`fitz`) is the available inspection tool.
   assert media separately.  Normalized stream equality includes resource names/
   text operators and is a target.  Whole-file byte equality is not a goal
   (`PLAN.md:20-29`).  pdfTeX is only the test oracle.
-- **Handoff:** M3.0 is approved and separately assigned.  **M3.1 is revised, not
-  approved.**  The manager should send this document for focused Sol-high
-  confirmation before any M3.1 implementation; after confirmation, M3.1
-  (rules/page/hook/recovery) is first, then M3.2 (Type1/glyphs/ToUnicode), then
-  M3.3 (line-broken text/glue).
+- **Handoff:** M3.0 is approved and separately assigned. Sol-high confirmation
+  cleared the narrow M3.1 contract subject to the final huge-page ordering and
+  ownership-entry corrections now applied above. M3.1 rules/page/hook/recovery
+  may be assigned under this corrected contract; M3.2 Type1/glyphs/ToUnicode
+  and M3.3 line-broken text remain later reviewable implementation layers.
