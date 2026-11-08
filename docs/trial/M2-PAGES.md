@@ -3,7 +3,7 @@
 Status: the first reviewable page-builder/output-routine slice is implemented
 on `t3/dbbf88eb`, based on the reviewed schema-9 tree at `f196519` (alignment
 aux-state merge `90fdc43`) and merged with the reviewed math constructions
-(`a5b8fb0`/`main 1b4d304`).  Nineteen live pdfTeX 3.141592653-2.6-1.40.29
+(`a5b8fb0`/`main 1b4d304`).  Twenty live pdfTeX 3.141592653-2.6-1.40.29
 traces (`scripts/vm-diff.sh`, exact normalizer) cover pages, contributions,
 inserts, TeX82 marks, e-TeX mark classes, `\vadjust`, output reentrancy and
 error cleanup.  This is **not** a claim that M2e or M2 is complete; the gaps
@@ -176,6 +176,8 @@ by `scripts/vm-normalize.py`:
   reset, the vlist re-enters the page builder on resume.
 - `15-page-output-cleanup` — stale box 255 before output and an output
   routine that fails to clear box 255; both TeX diagnostics and box dumps.
+- `15-page-output-toks` — `\output=\toks0` with the mandatory enclosing
+  braces, exercising token-list sharing and output execution.
 - `15-page-showlists` — `\showlists` current page/recent contributions.
 - `15-page-showlists-output` — `\showlists` inside an output routine.
 - `15-page-vadjust` — `\vadjust` plus class-0 and class-1 marks transferred
@@ -192,8 +194,8 @@ by `scripts/vm-normalize.py`:
   exercising the `fin_align` page-builder hook.
 
 `cargo test -p lrs-vm -p lrs-kpse` is green and
-`crates/lrs-vm/tests/trace/PASSING` has **277** entries (258 baseline after
-the reviewed math merge plus 19 page/mark traces).  The format-reload test
+`crates/lrs-vm/tests/trace/PASSING` has **278** entries (258 baseline after
+the reviewed math merge plus 20 page/mark traces).  The format-reload test
 runs each gated trace twice.
 
 ### Real-format probe (non-gating)
@@ -224,7 +226,10 @@ primitive.
   recovery for arbitrary malformed output routines are not claimed.
 - `\output` in a group, `\output` assigned inside an output routine
   (reentrancy semantics beyond the tested vlist case), and `\holdinginserts`
-  restoration inside user output are not oracle-gated.
+  restoration inside user output are not oracle-gated.  An output token
+  register assigned **without** the braces TeX requires reaches the
+  missing-brace path; pdfTeX's exact unbalanced-output recovery there is not
+  matched (the braced form is gated).
 - `\insert` box registers beyond 255, `\showlists` insertion split counts,
   and the interaction of mark classes with columns/floats in real LaTeX
   output routines need more coverage.  The engine side of `\newmarks` is

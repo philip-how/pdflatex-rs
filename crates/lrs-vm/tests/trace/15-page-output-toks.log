@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-output-toks.tex
+(./15-page-output-toks.tex (./prelude.tex) [TOKS-OUT]
+> \box255=
+\vbox(20.0+0.0)x5.00002, glue set 15.69446fil
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.9 \penalty-10000
+                  
+
+ )
+No pages of output.
