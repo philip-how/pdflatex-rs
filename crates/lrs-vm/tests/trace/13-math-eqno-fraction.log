@@ -1,0 +1,203 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-eqno-fraction.tex
+(./13-math-eqno-fraction.tex (./prelude.tex)
+Overfull \hbox (5.28589pt too wide) detected at line 9
+[]
+
+\hbox(11.07062+6.85951)x0.0
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(11.07062+6.85951)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern4.06508
+...\rule(0.39998+0.0)x*
+...\kern2.21507
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(27.93013+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(11.07062+6.85951)x0.0, display
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x12.77782, shifted -12.77782, display
+..\tenrm (
+..\tenrm 1
+..\tenrm )
+.\penalty 0
+
+! OK.
+l.10 \showbox0
+              
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 11
+[]
+
+\hbox(11.07062+6.85951)x0.0
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(11.07062+6.85951)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern4.06508
+...\rule(0.39998+0.0)x*
+...\kern2.21507
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(27.93013+0.0)x17.77783
+.\penalty 0
+.\hbox(7.5+2.5)x17.77783, display
+..\tenrm (
+..\tenrm 2
+..\tenrm 2
+..\tenrm )
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(11.07062+6.85951)x0.0, display
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.12 \showbox0
+              
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 13
+[]
+
+\hbox(11.07062+6.85951)x0.0
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(11.07062+6.85951)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern6.68015
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(34.82452+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(11.07062+6.85951)x0.0, display
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern6.68015
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(10.09998+6.79442)x8.4109, shifted -8.4109, display
+..\hbox(10.09998+6.79442)x8.4109
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(10.09998+6.79442)x8.4109
+....\hbox(5.25+1.75)x8.4109
+.....\sevenrm (
+.....\teni a
+....\kern0.39998
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+1.75)x8.4109, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\sevenrm )
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+
+! OK.
+l.14 \showbox0
+              
+
+
+Overfull \hbox (14.04863pt too wide) detected at line 15
+[]
+
+\hbox(8.49092+1.90904)x0.0
+.\hbox(8.49092+1.90904)x14.04863
+..\hbox(0.39998+9.6)x8.33336, shifted -7.69096
+...\tensy p
+..\vbox(8.49092+0.0)x5.71527
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern3.38542
+...\hbox(4.30554+0.0)x5.71527
+....\teni x
+
+> \box0=
+\vbox(20.39996+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(8.49092+1.90904)x0.0, display
+..\hbox(8.49092+1.90904)x14.04863
+...\hbox(0.39998+9.6)x8.33336, shifted -7.69096
+....\tensy p
+...\vbox(8.49092+0.0)x5.71527
+....\kern0.39998
+....\rule(0.39998+0.0)x*
+....\kern3.38542
+....\hbox(4.30554+0.0)x5.71527
+.....\teni x
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x12.77782, shifted -12.77782, display
+..\tenrm (
+..\tenrm 3
+..\tenrm )
+.\penalty 0
+
+! OK.
+l.16 \showbox0
+              
+
+ )
+No pages of output.

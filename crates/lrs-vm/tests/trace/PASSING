@@ -247,3 +247,8 @@
 14-align-after-depth
 14-align-valign-after-spacefactor
 14-align-valign-entry-spacefactor
+13-math-display-edge
+13-math-display-vertical-entry
+13-math-eqno-errors
+13-math-showlists-constructs
+13-math-eqno-fraction

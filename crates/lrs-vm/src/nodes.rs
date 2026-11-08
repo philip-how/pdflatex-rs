@@ -2729,7 +2729,7 @@ impl Vm {
                     self.print_str(", right-delimiter ");
                     self.print_delimiter(&n.right_delimiter);
                 }
-                self.print_subsidiary_data(&n.supscr, b'\\');
+                self.print_subsidiary_data(&n.nucleus, b'\\');
                 self.print_subsidiary_data(&n.subscr, b'/');
                 return;
             }

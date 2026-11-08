@@ -293,7 +293,9 @@ impl Vm {
             self.unsave();
             l = self.eqno == Some(1);
             self.eqno = None;
-            danger = false;
+            // `check_math_fonts` returns the complete danger state; TeX's
+            // explicit `danger:=false` before the second check is included
+            // in this return value.
             danger = self.check_math_fonts();
             m = self.mode;
             p = self.fin_mlist(None);
@@ -1065,7 +1067,7 @@ impl Vm {
         }
     }
 
-    fn report_illegal_case(&mut self) {
+    pub(crate) fn report_illegal_case(&mut self) {
         self.you_cant();
         self.help(&[
             "Sorry, but I'm not programmed to handle this case;",
@@ -1825,7 +1827,7 @@ impl Vm {
             };
         }
         let axis = self.axis_height(ctx.size);
-        let mut delta;
+        let delta;
         if thickness == 0 {
             let clr = if ctx.style < TEXT_STYLE {
                 7 * drt

@@ -357,7 +357,10 @@ impl Vm {
             }
             EQ_NO => match self.mode.abs() {
                 MMODE => self.eq_no(),
-                HMODE | VMODE => self.off_save_math(),
+                // tex.web §1173: `non_math(eq_no)` is in the forbidden list,
+                // so `\eqno` in hmode/vmode is an illegal case, not a
+                // missing-`$` insertion.
+                HMODE | VMODE => self.report_illegal_case(),
                 _ => self.illegal_case(),
             },
             HALIGN => match self.mode.abs() {
