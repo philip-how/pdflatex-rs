@@ -389,6 +389,14 @@ mod tests {
     use super::Host;
 
     #[test]
+    fn utc_breakdown_matches_get_date_and_time() {
+        // 2009-02-13 23:31:30 UTC, the clock FORCE_SOURCE_DATE fixes.
+        let tm = super::broken_down_time(1_234_567_890, true);
+        assert_eq!((tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday), (2009, 2, 13));
+        assert_eq!((tm.tm_hour, tm.tm_min, tm.tm_sec), (23, 31, 30));
+    }
+
+    #[test]
     fn finds_files_through_the_native_resolver() {
         if lrs_kpse::default_selfdir().is_none() {
             return;

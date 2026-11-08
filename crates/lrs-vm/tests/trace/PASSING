@@ -153,3 +153,6 @@
 23-box-register-flush
 17-hyph-pattern-loading
 23-dimension-overflow
+24-register-command-print
+24-pdftex-tracing-params
+24-tracingcommands-three

@@ -360,6 +360,12 @@ impl Vm {
                 self.history = crate::cmd::WARNING_ISSUED;
             }
         }
+        // pdftex manual §showstream: with an open output stream selected,
+        // `\show...` diagnostics go only to that stream.
+        let stream = self.eqtb.int_par(SHOW_STREAM_CODE);
+        if stream >= 0 && stream < 18 && self.host.is_out_open(stream as u8) {
+            self.selector = stream as u8;
+        }
     }
 
     pub fn end_diagnostic(&mut self, blank_line: bool) {
@@ -856,6 +862,7 @@ impl Vm {
                 3 => "special",
                 4 => "immediate",
                 5 => "setlanguage",
+                _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
                 _ => "extension",
             }),
             IN_STREAM => self.print_esc(if chr_code == 0 { "closein" } else { "openin" }),

@@ -156,8 +156,14 @@ pub const IGNORE_PRIMITIVE_ERROR_CODE: usize = 101;
 pub const TEXXET_STATE_CODE: usize = 102;
 // pdftex.web §1749 / NEWS 1.40.22: `\tracingstacklevels` is an integer
 // parameter, defined only by engines that implement the tracing extension.
+// pdftex.web §1749 / NEWS 1.40.22: `\tracingstacklevels` is an integer
+// parameter, defined only by engines that implement the tracing extension.
 pub const TRACING_STACK_LEVELS_CODE: usize = 103;
-pub const INT_PARS: usize = 104;
+// pdftex manual §"Macro programming"/"Tracing" (pdfTeX 1.40.24): the
+// par-token context and the \show output stream.
+pub const PART_TOKEN_CONTEXT_CODE: usize = 104;
+pub const SHOW_STREAM_CODE: usize = 105;
+pub const INT_PARS: usize = 106;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;
@@ -345,6 +351,8 @@ pub const INT_PARAM_NAMES: [&str; INT_PARS] = [
     "ignoreprimitiveerror",
     "TeXXeTstate",
     "tracingstacklevels",
+    "partokencontext",
+    "showstream",
 ];
 
 /// Dimension-parameter names in code order (`tex.web` §232, `pdftex.web`).
@@ -1556,6 +1564,9 @@ impl Eqtb {
         self.set_int_par(PDF_GAMMA_CODE, 1000);
         self.set_int_par(PDF_IMAGE_GAMMA_CODE, 2200);
         self.set_int_par(PDF_IMAGE_HICOLOR_CODE, 1);
+        // pdftex manual §"Tracing": -1 is never an open stream and restores
+        // normal \show output.
+        self.set_int_par(SHOW_STREAM_CODE, -1);
         self.set_dimen_par(PDF_H_ORIGIN_CODE, 4_736_287);
         self.set_dimen_par(PDF_V_ORIGIN_CODE, 4_736_287);
         self.set_dimen_par(PDF_PX_DIMEN_CODE, 65_782);

@@ -35,6 +35,8 @@ pub const NORMAL_DEVIATE_CODE: i32 = 30;
 // `extension` codes (`pdftex.web` §51).
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
+/// pdftex manual §partokenname (1.40.24).
+pub const PART_TOKEN_NAME_CODE: i32 = 40;
 
 impl Vm {
     /// The permanent meaning of a primitive named like `cs` (`prim_lookup`).
@@ -222,6 +224,24 @@ impl Vm {
                 self.pdf.set_seed(seed);
                 true
             }
+            PART_TOKEN_NAME_CODE => {
+                // pdftex manual §partokenname: replace the token TeX
+                // inserts for paragraph endings.  The setting is global.
+                loop {
+                    self.get_token();
+                    if self.cur_cmd != SPACER {
+                        break;
+                    }
+                }
+                if self.cur_cs == CsId::NONE {
+                    self.print_err("Missing control sequence inserted");
+                    self.help(&["Please don't say `\\partokenname{...}'."]);
+                    self.error();
+                } else {
+                    self.par_loc = self.cur_cs;
+                }
+                true
+            }
             _ => false,
         }
     }
@@ -250,6 +270,7 @@ pub fn register(r: &mut Registry) {
 
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
+    r.primitive("partokenname", EXTENSION, PART_TOKEN_NAME_CODE);
 
     r.primitive("pdfprimitive", NO_EXPAND, 1);
     r.frozen(FROZEN_PRIMITIVE, "pdfprimitive", IGNORE_SPACES, 1);
