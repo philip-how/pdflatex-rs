@@ -94,33 +94,23 @@ next.  Keep it short; replace, don't append history.
    M1/packing combined tree now uses schema5 and matching header assertions.
    Subsequent serialized changes require a new version; reconcile collisions
    when integrating independently developed schemas.
-   M2b candidate `c85050c` (source `2490ba5`), origin/t3/paragraph-linebreaking,
-   worktree t3-0b9680f1. Reported PASSING199, schema7 (distinct from unmerged
-   math6). API/gaps in M2B-PARAGRAPHS.md. Manager independent VM/kpse
-   checks green, PASSING199; live partokencontext/hyphenation/emergency/
-   every-hooks comparisons match pdfTeX. Prior fixture inputs retained;
-   INITEX-only marker addition is also under reviewer scrutiny.
-   Includes real hooks, vbox horizontal finish/partokencontext, character
-   ligatures/kerns, Knuth-Plass and hyphenation/reconstitution. Keep unmerged
-   pending Codex Terra review:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A0277e79c-f3c0-44c2-a98e-b4bd59974d16`.
-   Review explicitly checks changed prior fixtures preserve original coverage.
-   M2c first math candidate `a01fa21e`, origin/t3/a7cb26b6 (local branch
-   t3/m2c-math-slice), worktree t3-a7cb26b6. Reported PASSING187,
-   schema6. API/gaps in M2-MATH.md. Manager VM/kpse suite independently
-   green, PASSING187; live scripts/ligatures/limits traces match. Manager
-   bounded driver none independently exits3 at missing mathaccent, no pass.
-   Grok review at256k found SEVEN verified blockers, do not merge:
-   make_ord kern index needs op_byte-128; textchar assignment before no-lig
-   early return; active-math cur_cs; char_num current char; scan_math char_num
-   active expansion/reswitch; missing main-loop CHAR_GIVEN; mu signs plus
-   mskip/mkern mode guard. Schema6/ownership accepted. New isolated DeepSeek
-   correction task owns all seven and oracle regressions:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A1a742df1-a59d-4b84-a711-655f9d9eb6e3`.
-   M2b was steered to avoid math/scanner overlap. Get fresh strong review
-   after corrections; accents/fractions/delimiters wait until this passes.
-   Candidate real-format now stops at fontmath.ltx410, undefined mathaccent;
-   no acceptance or real-format dump/reload. No fake primitive meanings.
+   M2b first slice merged at `d1a1355`: candidate c85050c + manager review
+   fixes045a150. Terra found2blockers: negative demerit threshold overflow,
+   language>255 incorrectly clamped255. Fixed wide capped arithmetic and
+   language0 normalization; new live oracle traces (with paragraph tracing)
+   match. Adjacent stale showlists limits also corrected against tex.web.
+   Full VM/kpse suite green, PASSING201, merged code matches tested tree.
+   Schema7; API/gaps in M2B-PARAGRAPHS.md. INITEX-only fixture changes
+   reviewed appropriate but do not establish reload hyphenation coverage.
+   M2c corrected candidate `8d0c0bd`, origin/t3/fix-m2c-math-review-blockers,
+   worktree t3-7c08cc74, schema6. Seven Grok blockers addressed with six
+   new oracle traces; manager VM/kpse suite independently green, PASSING193.
+   Keep math UNMERGED until fresh Sol review explicitly high completes:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A0ba01f67-42e0-4ffa-891c-b82615fce08e`.
+   Then integrate with paragraph source, resolving shared dispatch/scanner/
+   nodes changes; combined serialized layout needs schema8 and assertions.
+   No fake primitives; next real-format blocker remains mathaccent at
+   fontmath.ltx410. Accents/fractions/delimiters after reviewed integration.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
