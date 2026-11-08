@@ -525,6 +525,35 @@ mod tests {
     }
 
     #[test]
+    fn repeated_loads_do_not_share_a_context() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'r')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+
+        let first: FormatState = bincode::deserialize(&bytes).unwrap();
+        let second: FormatState = bincode::deserialize(&bytes).unwrap();
+        let first = first.restore().unwrap();
+        let second = second.restore().unwrap();
+        assert!(first
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&first.eqtb.toks_regs.get(1)));
+        assert!(second
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&second.eqtb.toks_regs.get(1)));
+        assert!(!first
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&second.eqtb.toks_regs.get(0)));
+    }
+
+    #[test]
     fn a_failed_decode_does_not_contaminate_the_next_load() {
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
         let list = TokenList::new(vec![Token::letter(b'q')]);
