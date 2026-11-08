@@ -231,3 +231,6 @@
 14-align-errors
 14-align-grouping
 14-align-showlists
+14-align-after-depth
+14-align-valign-after-spacefactor
+14-align-valign-entry-spacefactor

@@ -173,6 +173,7 @@ impl Vm {
         let entry_mode = self.mode;
         let save_cs = self.cur_cs;
         let entry_prev_depth = self.cur_list.prev_depth;
+        let entry_space_factor = self.cur_list.space_factor;
         self.push_alignment();
         self.align_state = -1_000_000;
         self.push_nest();
@@ -189,6 +190,8 @@ impl Vm {
             // TeX: "In vertical modes, prev_depth already has the correct
             // value."  Our push_nest uses ignore_depth, so restore it here.
             self.cur_list.prev_depth = entry_prev_depth;
+        } else if target == -HMODE {
+            self.cur_list.space_factor = entry_space_factor;
         }
         self.scan_spec(ALIGN_GROUP, false);
         self.scan_preamble(save_cs);
@@ -849,8 +852,16 @@ impl Vm {
 
         self.nodes.flush_node_list(Some(prototype));
         self.pop_alignment();
+        // fin_align: preserve aux from the finished alignment across pop_nest.
+        let prev_depth = self.cur_list.prev_depth;
+        let space_factor = self.cur_list.space_factor;
         let list = self.take_current_list();
         self.pop_nest();
+        if self.mode.abs() == VMODE {
+            self.cur_list.prev_depth = prev_depth;
+        } else if self.mode.abs() == HMODE {
+            self.cur_list.space_factor = space_factor;
+        }
         self.append_list(list);
         // \build_page is M2e.  The completed alignment stays on the current
         // vertical list, exactly as \showbox in the oracle traces observes.

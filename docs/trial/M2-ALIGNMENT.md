@@ -180,3 +180,14 @@ each gated trace twice (INITEX and reloaded format) in
   `get_preamble_token`, but no separate oracle trace exercises it yet.
 - The full format build still stops at `fontmath.ltx:410 \mathaccent`
   (M2c accent gap); alignment does not change the M1 acceptance status.
+
+## Sol-high review corrections
+
+Sol completed the bounded review and verified two auxiliary-state defects.
+Entry now preserves the inherited horizontal space factor; exit transfers
+the finished alignment's vertical prev_depth or horizontal space_factor
+across pop_nest, matching tex.web's aux_save/aux restoration. Three live
+oracle regressions cover post-halign interline glue, post-valign space
+factor, and inherited space factor inside noalign. PASSING=236 after these
+corrections. Other ownership, preamble/span and snapshot checks found no
+additional consequential defect; this is not full M2d acceptance.

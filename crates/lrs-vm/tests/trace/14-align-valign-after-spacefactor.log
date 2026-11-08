@@ -1,0 +1,24 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-valign-after-spacefactor.tex
+(./14-align-valign-after-spacefactor.tex (./prelude.tex)
+> 1000.
+l.4 ...valign{#\cr\hbox{a}\cr}\showthe\spacefactor
+                                                  }\showbox0
+
+> \box0=
+\hbox(4.30554+0.0)x5.00002
+.\vbox(4.30554+0.0)x5.00002
+..\glue(\tabskip) 0.0
+..\vbox(4.30554+0.0)x5.00002
+...\hbox(4.30554+0.0)x5.00002
+....\tenrm a
+..\glue(\tabskip) 0.0
+
+! OK.
+l.4 ...r\hbox{a}\cr}\showthe\spacefactor}\showbox0
+                                                  
+
+ )
+No pages of output.
