@@ -25,7 +25,7 @@ New module `crates/lrs-vm/src/page.rs`:
   either starts the user's output routine or the default output routine.
 - `Vm::resume_after_output()` — §1028: the `output_group` close.  Detects an
   unbalanced output routine, ends the output list, unsaves the group, clears
-  `\outputactive`/`\insertpenalties`, checks that box 255 was emptied, folds
+  `output_active`/`\insertpenalties`, checks that box 255 was emptied, folds
   the output vlist and held-over insertions back before the contribution
   list, pops the output nest and resumes `build_page()`.
 - `Vm::make_mark()`, `Vm::begin_insert_or_adjust()`,

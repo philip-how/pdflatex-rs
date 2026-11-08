@@ -117,11 +117,9 @@ split-mark `Rc` alias identity across a serialized snapshot.
 
 - `pack_begin_line` is plumbed but set by the paragraph/alignment builders
   (M2b/M2d); until then pack diagnostics say "detected at line".
-- `\vadjust` is not a primitive yet; the adjustment transfer path is
-  activated by adjusted hboxes and unit-tested, but no trace can create
-  an `Adjust` node.  pdfTeX `pre_adjust` is likewise deferred.
-- `\mark` and `\insert` primitives are absent (M2e); hpack can transfer
-  those node kinds but none are constructed.
+- `\vadjust`, `\mark`/`\marks<n>` and `\insert` now have primitives and
+  page/vsplit integration (see `M2-PAGES.md`); hpack's adjustment transfer
+  is exercised by real paragraph traces.  pdfTeX `pre_adjust` is deferred.
 - `\leaders`/`\cleaders`/`\xleaders` (`LEADER_SHIP`) are not wired;
   hpack/vpack already account for a leader box's dimensions.
 - A box in math mode is appended directly instead of becoming a
@@ -132,10 +130,12 @@ split-mark `Rc` alias identity across a serialized snapshot.
   `main_control` remain.
 - `\unhbox` in vertical mode starts a paragraph in TeX rather than
   reaching `unpackage`; the invalid-mode recovery difference is M2b.
-- Page builder (`build_page`), page/contrib lists, `\output`, output
-  penalty/`\vsplit` interaction, alignments/unset nodes, and hyphenated
-  paragraph packing are M2d/M2e.  `\lastbox` on the main vertical list
-  therefore does not yet see TeX's page/contribution split.
+- The first M2e page-builder/output slice now exists (see
+  `M2-PAGES.md`): page/contribution lists, `\output`, insertion classes,
+  marks and `\vadjust` are implemented.  Its remaining gaps are the M3
+  shipout/PDF dependency, full malformed-output recovery, and untested
+  real-LaTeX column/float mark interactions.  `\lastbox` on the main
+  vertical list now follows TeX's contribution/page split.
 - pdfTeX font expansion/protrusion and `margin_kern`/`disc` handling in
   hpack belong to M2b.  `short_display` covers the node kinds that exist
   today.
