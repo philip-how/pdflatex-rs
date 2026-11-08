@@ -120,15 +120,13 @@ next.  Keep it short; replace, don't append history.
      snapshots are not midformula executioncontinuation). API/gaps in M2-MATH.md.
      Realformat now reachesnewmarks atlatex.ltx22348/22349; boundedrelease
      driver exits3(engineexit1), notacceptance. M2e owns genuine eTeXmarkclasses.
-     Coretext candidate d0cc3c9, origin/t3/text-accent-language-math-indent,
-     worktree t3-701d72fa. Accent/setlanguage/mathindent, reportedPASSING264,
-     schema9 (no layoutchange claimed). Manager independent VM/kpse/trace/
-     reload checks GREEN, PASSING264; six liveoracles equalpdfTeX. Release
-     driver exits3 at unchanged newmarks gap (firstdiff934). StillUNMERGED
-     pending SolHIGH:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Ac04e0434-3896-48aa-9780-d5aa0f20abce`.
-     Reviewer explicitly checks extensioncode reassignment vs oldschema9
-     serializedeqtb meanings; if incompatible, version10 reservedfortext.
+     Coretext merged fromd0cc3c9 + reviewfix4278381. SolHIGH found2bugs:
+     version9 accepted obsolete immediate meanings; accentdo_assignments
+     allowed forbidden setbox. New format10 rejects actualold9aliasfixture;
+     setbox interlock/recovery matchesliveoracle, thenlegalsetbox stillworks.
+     Full independent VM/kpse/trace/reload GREEN, mainPASSING265. Main source
+     matches tested candidate. Newtext primitives accent/setlanguage and
+     mathindent nowreal; API/gaps in M2B-PARAGRAPHS.md/M2-MATH.md.
    - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
      SolHIGH completed review, found2aux-state defects. Entry now preserves
      spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
@@ -144,6 +142,8 @@ next.  Keep it short; replace, don't append history.
    to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
    Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
+   Next useful preparation: M3 PDF design/reuse audit only, before code;
+   M2e still owns marks/output/page construction.
    Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
