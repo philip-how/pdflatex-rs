@@ -1,0 +1,55 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-tabskip-periodic.tex
+(./14-align-tabskip-periodic.tex (./prelude.tex)
+> \box0=
+\vbox(17.77777+0.0)x54.16676
+.\hbox(6.94444+1.94444)x54.16676
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.55559
+...\tenrm a
+...\tenrm x
+..\glue(\tabskip) 1.0
+..\hbox(6.94444+1.94444)x11.11115
+...\tenrm b
+...\kern-0.27779
+...\tenrm y
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x10.00002
+...\tenrm b
+...\tenrm z
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x12.50002
+...\tenrm b
+...\kern-0.27779
+...\tenrm w
+..\glue(\tabskip) 3.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+1.94444)x54.16676
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.55559
+...\tenrm a
+...\tenrm p
+..\glue(\tabskip) 1.0
+..\hbox(6.94444+1.94444)x11.11115
+...\tenrm b
+...\kern0.27779
+...\tenrm q
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x10.00002
+...\tenrm b
+...\tenrm r
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x12.50002
+...\tenrm b
+...\tenrm s
+..\glue(\tabskip) 3.0
+
+
+! OK.
+l.8 \showbox0
+             
+
+ )
+No pages of output.

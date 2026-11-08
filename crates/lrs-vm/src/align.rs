@@ -521,7 +521,7 @@ impl Vm {
         let mut p = self.nodes.link(q_glue);
         if p.is_none() && self.align_extra(cur_align) < CR_CODE {
             if self.cur_loop.is_some() {
-                p = self.lengthen_preamble(cur_align);
+                p = self.lengthen_preamble(q_glue);
             } else {
                 self.print_err("Extra alignment tab has been changed to ");
                 self.print_esc("cr");
@@ -566,7 +566,6 @@ impl Vm {
 
     /// §768: lengthen a periodic preamble and return the new alignrecord.
     fn lengthen_preamble(&mut self, left_glue: NodeId) -> Option<NodeId> {
-        let _ = left_glue;
         let rec = self.nodes.alloc(Node::Unset(UnsetNode {
             width: NULL_FLAG,
             height: 0,
@@ -583,6 +582,9 @@ impl Vm {
             v_part: None,
             span_head: None,
         }));
+        // Append the new alignrecord to the preamble: q is the trailing
+        // tabskip glue after the last recorded column.
+        self.nodes.set_link(left_glue, Some(rec));
         let cur_loop = self.cur_loop?;
         // cur_loop is the tabskip glue before the row of templates to copy.
         let source = self.nodes.link(cur_loop).unwrap_or(rec);
@@ -904,11 +906,12 @@ impl Vm {
     }
 
     /// §768: `<Merge the widths in the span nodes of q with those of p>`.
+    /// The target list is TeX's `info` chain rooted at the p alignrecord:
+    /// conceptually p itself (whose width is w_jj), then its span nodes.
     fn merge_span_widths(&mut self, q: NodeId, p: NodeId) {
         let Some(mut r) = self.span_head(q) else {
             return;
         };
-        let mut target_head = self.span_head(p);
         let tabskip_width = self.nodes.link(q).map_or(0, |g| match self.nodes.get(g) {
             Some(Node::Glue { spec, .. }) => spec.width,
             _ => 0,
@@ -923,37 +926,48 @@ impl Vm {
             // Advance the target pointer while this source span reaches
             // beyond the next target span.
             while self.span_node(r).map(|(_, c)| c as i32).unwrap_or(0) > n {
-                let first = self.next_span(s, target_head);
+                let first = self.target_next(s, p);
                 s = first;
-                let second = self.next_span(s, target_head);
-                n = second
-                    .and_then(|id| self.span_node(id).map(|(_, c)| c as i32))
-                    .unwrap_or(MAX_QUARTERWORD as i32 + 1)
-                    + 1;
+                let second = self.target_next(s, p);
+                n = self.target_count(second) + 1;
             }
-            let next = self.next_span(s, target_head);
-            let next_count = next
-                .and_then(|id| self.span_node(id).map(|(_, c)| c as i32))
-                .unwrap_or(MAX_QUARTERWORD as i32 + 1);
+            let next = self.target_next(s, p);
+            let next_count = self.target_count(next);
             let count = self.span_node(r).map(|(_, c)| c as i32).unwrap_or(0);
-            if count < n {
-                self.nodes.set_link(r, next);
+            // `next == Some(p)` is the `end_span` sentinel pointing at the
+            // target alignrecord itself: its "count" is never compared;
+            // an equal-count source widens width(w_jj) directly.
+            if next != Some(p) && next_count > n {
                 match s {
-                    Some(id) => self.nodes.set_link(id, Some(r)),
-                    None => target_head = Some(r),
+                    None => {
+                        let head = self.span_head(p);
+                        self.nodes.set_link(r, head);
+                        self.set_span_head(p, Some(r));
+                    }
+                    Some(id) if id == p => {
+                        let head = self.span_head(p);
+                        self.nodes.set_link(r, head);
+                        self.set_span_head(p, Some(r));
+                    }
+                    Some(id) => {
+                        let after = self.nodes.link(id);
+                        self.nodes.set_link(r, after);
+                        self.nodes.set_link(id, Some(r));
+                    }
                 }
                 let new_count = count.saturating_sub(1).max(0) as u16;
                 self.set_span_count(r, new_count);
                 s = Some(r);
             } else {
-                // Equal counts: keep the larger width in the target span.
-                if let Some(target) = next {
-                    let w = self.span_width(r);
-                    if w > self.span_width(target) {
-                        self.set_span_width(target, w);
+                // Equal counts: keep the larger width in the target entry.
+                let target = next.expect("equal span count without a target node");
+                let w = self.span_width(r);
+                if target == p {
+                    if w > self.align_width(p) {
+                        self.set_align_width(p, w);
                     }
-                } else if next_count < count {
-                    self.fatal_error("(this can't happen: missing span node)");
+                } else if w > self.span_width(target) {
+                    self.set_span_width(target, w);
                 }
                 self.nodes.free_node(r);
             }
@@ -962,8 +976,27 @@ impl Vm {
                 None => break,
             }
         }
-        self.set_span_head(p, target_head);
         self.set_span_head(q, None);
+    }
+
+    /// TeX's `info(s)` in the span merge.  `None` is `end_span` and points at
+    /// the target alignrecord `p` before its span list.
+    fn target_next(&self, s: Option<NodeId>, p: NodeId) -> Option<NodeId> {
+        match s {
+            None => Some(p),
+            Some(id) if id == p => self.span_head(p),
+            Some(id) => self.nodes.link(id),
+        }
+    }
+
+    fn target_count(&self, s: Option<NodeId>) -> i32 {
+        match s {
+            None => MAX_QUARTERWORD as i32 + 1,
+            Some(id) => self
+                .span_node(id)
+                .map(|(_, c)| c as i32)
+                .unwrap_or(MAX_QUARTERWORD as i32 + 1),
+        }
     }
 
     /// §768: `<Package the preamble list...>` then `<Set the glue in all

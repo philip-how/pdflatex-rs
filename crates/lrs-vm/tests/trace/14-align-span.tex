@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=10 \showboxbreadth=100
+\setbox0=\vbox{\tabskip=2pt
+\halign{\hfil#\hfil&\hfil#\hfil&c#\cr
+  a&b&d\cr
+  longword\span& e\cr
+  f&g&h\cr}}
+\showbox0
+\end
