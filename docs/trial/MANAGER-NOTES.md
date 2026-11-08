@@ -119,9 +119,13 @@ next.  Keep it short; replace, don't append history.
      Source after merge matches tested candidate. Schema9, API/gaps in
      M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
      verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
-   Next useful independent implementation is M2e pagebuilder/output-routine
-   first slice, alongside remaining math. Keep atmost2building and review
-   APIs/ownership before newfanout. TRIP harness remains deferred.
+   M2e pagebuilder/output-routine first slice now running alongside math:
+   `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3Abc171921-f035-4b49-9fdf-d9fac6351e52`.
+   Verify with genuine customoutput/showbox255 routines; no fake shipout
+   while PDFbackend absent. Math reserves serializedschema10 if needed,
+   pagebuilder11; a futurecombinedlayout uses fresh12. Math agent steered
+   to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
+   Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
