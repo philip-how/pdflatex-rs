@@ -508,12 +508,12 @@ impl Vm {
                 // Protected macros carry a different payload variant, so an
                 // unprotected and a protected macro never compare equal.
                 let same_kind = matches!(
-                    (
-                        &self.eqtb.meaning(n).payload,
-                        &self.eqtb.meaning(self.cur_cs).payload
-                    ),
+                    (&self.eqtb.meaning(n).payload, &self.eqtb.meaning(self.cur_cs).payload),
                     (Payload::Macro(_), Payload::Macro(_))
-                        | (Payload::ProtectedMacro(_), Payload::ProtectedMacro(_))
+                        | (
+                            Payload::ProtectedMacro(_),
+                            Payload::ProtectedMacro(_)
+                        )
                 );
                 same_kind && a.as_slice() == b.as_slice()
             }
@@ -576,7 +576,10 @@ impl Vm {
                 // pdftex.web §28 compares the whole primitive meaning, not
                 // just the numeric index: `\countdef\tolerance=1` is not
                 // `\tolerance`, even though both carry chr 1.
-                self.cur_cmd == cmd && self.ifx_payload().equiv(&Payload::for_command(cmd, value))
+                self.cur_cmd == cmd
+                    && self
+                        .ifx_payload()
+                        .equiv(&Payload::for_command(cmd, value))
             }
             None => false,
         }
@@ -801,6 +804,7 @@ impl Vm {
             self.history = WARNING_ISSUED;
         }
     }
+
 }
 
 pub fn expand_if(vm: &mut Vm) {
@@ -872,3 +876,5 @@ pub fn current_if_branch(vm: &Vm) -> i32 {
         _ => 0,
     }
 }
+
+

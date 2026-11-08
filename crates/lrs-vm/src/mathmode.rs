@@ -5,10 +5,10 @@
 //! math list itself belongs to the typesetting milestone; this module only
 //! maintains the semantic nest and save stack, and flushes an empty list.
 
-use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
+use crate::Vm;
 
 impl Vm {
     /// `hmode+math_shift` / `mmode+math_shift` (§1136-1137).

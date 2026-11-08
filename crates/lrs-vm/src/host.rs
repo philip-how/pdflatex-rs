@@ -114,10 +114,7 @@ impl Host {
 
     /// `FORCE_SOURCE_DATE` from the environment (`texmfmp.c`).
     pub fn force_source_date() -> bool {
-        matches!(
-            std::env::var("FORCE_SOURCE_DATE").ok().as_deref(),
-            Some("1")
-        )
+        matches!(std::env::var("FORCE_SOURCE_DATE").ok().as_deref(), Some("1"))
     }
 
     /// `stat` for the file utilities: size and modification time in seconds.

@@ -14,7 +14,7 @@ use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
 use crate::snapshot::FormatState;
-use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
+use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
 const VERSION: u32 = 4;
