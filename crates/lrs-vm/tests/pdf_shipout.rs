@@ -659,6 +659,52 @@ fn fatal_font_after_an_accepted_page_leaves_no_pdf() {
 }
 
 #[test]
+fn missing_encoding_file_fails_visibly() {
+    let map_dir = std::env::temp_dir().join(format!("lrs-missing-enc-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&map_dir);
+    fs::create_dir_all(&map_dir).unwrap();
+    fs::write(
+        map_dir.join("pdftex.map"),
+        b"cmr10 CMR10 \" T1Encoding ReEncodeFont \" <missing.enc <cmr10.pfb\n",
+    )
+    .unwrap();
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let run = run_inline_env(
+        "missing-enc",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !run.success && run.log.contains("encoding file not found: missing.enc"),
+        "missing encoding must fail visibly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn missing_font_file_fails_visibly() {
+    let map_dir = std::env::temp_dir().join(format!("lrs-missing-pfb-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&map_dir);
+    fs::create_dir_all(&map_dir).unwrap();
+    fs::write(map_dir.join("pdftex.map"), b"cmr10 CMR10 <missing.pfb\n").unwrap();
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let run = run_inline_env(
+        "missing-pfb",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !run.success && run.log.contains("Type 1 font file not found: missing.pfb"),
+        "missing font file must fail visibly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
 fn missing_map_entry_fails_visibly() {
     let map_dir = std::env::temp_dir().join(format!("lrs-empty-map-{}", std::process::id()));
     let _ = fs::remove_dir_all(&map_dir);

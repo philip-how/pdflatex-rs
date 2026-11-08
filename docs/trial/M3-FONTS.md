@@ -93,8 +93,11 @@ decompressed streams, 144 dpi raster, and the semantic font gate.
   omits CMaps; page still matches.
 - `s2-late-map` — map entry added after shipout appears in the final CMap.
 - `s2-multisz` — cmr10 at 10pt and 11pt share the canonical `/F1` object.
-- `s2-ligature` — `ffi`/`fi` ligatures, italic correction and kerns paint the
-  ligature character at exact positions; the diagnostic list is not painted.
+- `s2-ligature` — `ffi`/`fi` ligatures, italic correction, kerns, an inline
+  rule and text after a rule paint at exact positions; the diagnostic list is
+  not painted.
+- Missing map entry, missing encoding file, missing PFB and `.ttf` map
+  formats are live negative tests: each fails visibly and writes no PDF.
 - Format-loaded glyph shipout: a synthetic schema-17 format carrying
   `\font\tenrm=cmr10`, glyph entries and an aliased shipout produces the same
   page streams, fonts and CMap as the direct run.
