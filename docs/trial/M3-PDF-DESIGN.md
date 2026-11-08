@@ -5,8 +5,8 @@ input for the manager's Sol-high review before any M3 backend code is
 assigned. It does not modify `PLAN.md`, engine source or tests; M2e is
 already reviewed and merged into the design base.
 
-Branch: `t3/m3-pdf-design-audit`, based on the reviewed main merge
-`fecc0a3` (M2e `f6eda68` + Sol fixes `a98bd44`; `PASSING=290`, format
+Branch: `t3/m3-pdf-design-audit`, based on reviewed main `bcf7d9c`
+(source merge `f6eda68`; M2e Sol fixes `a98bd44`; `PASSING=290`, format
 schema 12).  The stable M2e page/box-255/output ownership contract is
 `docs/trial/M2-PAGES.md`; it is merged main, not an unreviewed candidate.
 This task changes only `docs/trial/M3-PDF-DESIGN.md`; the latest main was
@@ -45,7 +45,7 @@ binary.  Recommendations are in sections 3-11, not here.
 | F12 | `Whatsit::Pdf` is only a placeholder (`Literal` token list, `Destination`, catch-all `Other`); the backend primitives `\pdfliteral`, `\special`, `\shipout`, `\pdfdest`, `\pdfstartlink`, `\pdfxform`, `\pdfobj` are missing. | `crates/lrs-vm/src/nodes.rs:334-363`; `docs/trial/PRIMITIVES.md:363-493`, `:517`, `:529` |
 | F13 | The stable node/font API is sufficient for a read-only shipout boundary: `NodeId` is a typed handle; `NodeArena::get/link` expose read access; `NodeArena::flush_node_list` recursively frees boxes, ligature diagnostic lists, discretionaries, leaders, noads, choices, adjustments and insertions. `BoxNode`/`FontInfo` are plain typed data. | `crates/lrs-vm/src/nodes.rs:72-82`, `:486-556`, `:820-823`, `:893-958`, `:1000-1125`; `fonts.rs:93-208` |
 | F14 | Running rule dimensions are represented by `NULL_FLAG`; `hpack`/`vpack` do not resolve them and deliberately let a child rule's running height/depth/width contribute zero to the parent box dimensions. The shipout pass must resolve running dimensions from the enclosing box, or must reject a box where they cannot be resolved. | `nodes.rs:16`, `:1829-1846`, `:1983-1993`, `:2493-2518`; live `\setbox0=\hbox{\vrule width 1pt}\showbox0` prints `\rule(*+*)x1.0` with box `0.0+0.0` |
-| F15 | The merged M2e pagebuilder (`f6eda68` + `a98bd44`, main `fecc0a3`, schema 12, 290 gates) packs the page into box 255 in `fire_up`, runs the real `\output` routine, and explicitly leaves `\shipout` and default output to M3. It documents that a real shipout must reset `\deadcycles`; its tests manually set `\global\deadcycles=0` because no shipout exists. | `docs/trial/M2-PAGES.md:121-139`, "Ownership and lifetime" |
+| F15 | The merged M2e pagebuilder (`f6eda68` + `a98bd44`, main `bcf7d9c`, schema 12, 290 gates) packs the page into box 255 in `fire_up`, runs the real `\output` routine, and explicitly leaves `\shipout` and default output to M3. It documents that a real shipout must reset `\deadcycles`; its tests manually set `\global\deadcycles=0` because no shipout exists. | `docs/trial/M2-PAGES.md:121-139`, "Ownership and lifetime" |
 | F16 | `\pdfglyphtounicode` is missing although `latex.ltx` executes it during format build; it is the current unstubbed format blocker after M2e's mark classes. The mapping is a global, non-group-local table and survives a format dump/reload. | `docs/trial/PRIMITIVES.md:180`, `:597`; M2-PAGES.md above; probes below |
 | F17 | The mapping value is a sequence of Unicode scalar values written as whitespace-separated hex tokens. Each value is emitted as UTF-16 code units: `1F600` becomes `D83D DE00`; `0041 00` becomes `004100`; a duplicate valid definition replaces the earlier one. Empty/malformed input warns and leaves an existing valid mapping unchanged; a syntactically valid value above U+10FFFF warns and leaves no usable mapping (the probe's previous entry disappeared). | probes `gtu*.tex` below |
 | F18 | `\pdfgentounicode` defaults to 0 in raw pdfTeX, but the LaTeX kernel sets it to 1 and loads `glyphtounicode.tex` (5,505 calls) plus `glyphtounicode-cmex.tex` (132 calls). The resulting ToUnicode CMap is encoding-wide (all code slots with a known mapping), not merely used glyphs. | `latex.ltx:22488-22526`; `kpsewhich glyphtounicode.tex`; probes `gtu7.tex`/`gtu8.tex` |
@@ -514,7 +514,7 @@ runs during unwinding, but normal paths return `Result`.
 ## 7. Pagebuilder/output/dead-cycle boundary
 
 The merged M2e pagebuilder is the reference for page state.  Its
-`docs/trial/M2-PAGES.md` (main `fecc0a3`) establishes:
+`docs/trial/M2-PAGES.md` (main `bcf7d9c`) establishes:
 
 - `fire_up` packs the page into box 255 and invokes the user's `\output`
   routine; `resume_after_output` checks that box 255 was emptied and folds
@@ -644,7 +644,7 @@ at runtime would not preserve user/package overrides and would be wrong.
 commands already implemented).
 
 Schema coordination: the reviewed main tree is now 12 (M2e merged;
-`crates/lrs-vm/src/dump.rs:28`).  M3.0 branches from `fecc0a3` and takes
+`crates/lrs-vm/src/dump.rs:28`).  M3.0 branches from `bcf7d9c` and takes
 **13** for the glyph map (one bump for the persistent table).  Do not
 present parallel schema-11/12 trees as mergeable.  The format header must
 reject 12 and all older layouts, and a snapshot test must round-trip a
@@ -1199,7 +1199,7 @@ requests.
     `\pdfpagesattr` can contain arbitrary PDF syntax.  Should M3.1 reject
     non-empty values, or parse them?  Rejecting is honest and safer than
     silently losing hyperref/color resources.
-16. **M2e basis.**  M3.0/M3.1 branch from reviewed main `fecc0a3`
+16. **M2e basis.**  M3.0/M3.1 branch from reviewed main `bcf7d9c`
     (schema 12).  This document does not require any old M2e candidate
     source, and the stable page/box-255 contract is now available in
     `docs/trial/M2-PAGES.md`.  Confirm only that M3.0 takes schema 13.
