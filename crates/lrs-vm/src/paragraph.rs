@@ -317,9 +317,8 @@ impl Vm {
                         mark_rt,
                         &stack,
                     );
-                    let kern_index =
-                        256 * (inst.op_byte as usize - KERN_FLAG as usize)
-                            + inst.remainder as usize;
+                    let kern_index = 256 * (inst.op_byte as usize - KERN_FLAG as usize)
+                        + inst.remainder as usize;
                     let width = font.kern.get(kern_index).copied().unwrap_or(0);
                     let k = self.nodes.alloc(Node::Kern {
                         width,
@@ -2047,26 +2046,10 @@ impl<'a> LineBreaker<'a> {
                 for k in 0..6 {
                     self.cur_active_width[k] += self.delta_width(r2, k);
                 }
-                if let (Some(Entry::Delta { width: a, .. }), Some(Entry::Delta { width: b, .. })) = (
-                    self.entries.get(*prev_r).map(|e| match e {
-                        Entry::Delta { width, .. } => Entry::Delta {
-                            link: 0,
-                            width: *width,
-                        },
-                        _ => Entry::Free,
-                    }),
-                    self.entries.get(r2).map(|e| match e {
-                        Entry::Delta { width, .. } => Entry::Delta {
-                            link: 0,
-                            width: *width,
-                        },
-                        _ => Entry::Free,
-                    }),
-                ) {
+                for k in 0..6 {
+                    let combined = self.delta_width(*prev_r, k) + self.delta_width(r2, k);
                     if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
-                        for k in 0..6 {
-                            width[k] = a[k] + b[k];
-                        }
+                        width[k] = combined;
                     }
                 }
                 self.set_entry_link(*prev_r, self.entry_link(r2));
@@ -3001,40 +2984,48 @@ impl<'a> LineBreaker<'a> {
         cur_rh = rh0;
 
         'outer: loop {
-            // Set up the lig/kern instruction at the cursor.
-            let mut q_inst: LigKern;
-            let mut _k: usize;
+            // Set up the lig/kern instruction at the cursor.  A missing
+            // program is TeX's `goto done`: still run the append-translation
+            // step below (it may hold a pending ligature/kern).
+            let mut q_inst = LigKern::default();
+            let mut _k = 0usize;
+            let mut have_instruction = true;
             if cur_l == NON_CHAR {
-                let Some(k0) = self.vm.font(ctx.hf).bchar_label else {
-                    break;
-                };
-                _k = k0;
-                let Some(q) = self.vm.font(ctx.hf).lig_kern.get(k0).copied() else {
-                    break;
-                };
-                q_inst = q;
+                if let Some(k0) = self.vm.font(ctx.hf).bchar_label {
+                    _k = k0;
+                    let Some(q) = self.vm.font(ctx.hf).lig_kern.get(k0).copied() else {
+                        break;
+                    };
+                    q_inst = q;
+                } else {
+                    have_instruction = false;
+                }
             } else {
                 let ci = self.vm.font(ctx.hf).char_info(cur_l as u8);
                 if ci.tag != crate::fonts::LIG_TAG {
-                    break;
-                }
-                let k0 = ci.remainder as usize;
-                let Some(q) = self.vm.font(ctx.hf).lig_kern.get(k0).copied() else {
-                    break;
-                };
-                if q.skip_byte > STOP_FLAG {
-                    let k1 = 256 * q.op_byte as usize + q.remainder as usize;
-                    let Some(q1) = self.vm.font(ctx.hf).lig_kern.get(k1).copied() else {
+                    have_instruction = false;
+                } else {
+                    let k0 = ci.remainder as usize;
+                    let Some(q) = self.vm.font(ctx.hf).lig_kern.get(k0).copied() else {
                         break;
                     };
-                    _k = k1;
-                    q_inst = q1;
-                } else {
-                    _k = k0;
-                    q_inst = q;
+                    if q.skip_byte > STOP_FLAG {
+                        let k1 = 256 * q.op_byte as usize + q.remainder as usize;
+                        let Some(q1) = self.vm.font(ctx.hf).lig_kern.get(k1).copied() else {
+                            break;
+                        };
+                        _k = k1;
+                        q_inst = q1;
+                    } else {
+                        _k = k0;
+                        q_inst = q;
+                    }
                 }
             }
-            loop {
+            if !have_instruction {
+                // Fall through to the translation append below.
+            }
+            while have_instruction {
                 let test_char = if cur_rh < NON_CHAR { cur_rh } else { cur_r };
                 if q_inst.next_char as u16 == test_char && q_inst.skip_byte <= STOP_FLAG {
                     if cur_rh < NON_CHAR {
@@ -3155,10 +3146,10 @@ impl<'a> LineBreaker<'a> {
                             }
                         }
                         if done {
-                            break 'outer;
+                            break;
                         }
                         if q_inst.op_byte > 4 && q_inst.op_byte != 7 && q_inst.op_byte != 11 {
-                            break 'outer;
+                            break;
                         }
                         continue 'outer;
                     }
