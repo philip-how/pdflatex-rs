@@ -230,6 +230,9 @@ impl Vm {
 
     // §332-365: get_next.
     pub fn get_next(&mut self) {
+        // A substituted primitive meaning only describes the token that was
+        // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
+        self.primitive_payload = None;
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = self.cur_input().state;

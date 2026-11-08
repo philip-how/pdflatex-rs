@@ -247,6 +247,9 @@ pub struct Vm {
     pub ini: bool,
     /// Transient flag while scanning an e-TeX expression (not saved).
     pub(crate) expr_had_error: bool,
+    /// pdftex.web §51: payload restored by `\pdfprimitive`, valid until the
+    /// next token is read (prim_eqtb in the Pascal source).
+    pub(crate) primitive_payload: Option<Payload>,
 }
 
 impl std::ops::Deref for Vm {
@@ -370,6 +373,7 @@ impl Vm {
             host,
             ini: false,
             expr_had_error: false,
+            primitive_payload: None,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -408,6 +412,15 @@ impl Vm {
         self.eqtb
             .primitives
             .insert(name.as_bytes().to_vec(), (ty, value));
+    }
+
+    /// The typed payload of the current token, including a meaning restored
+    /// by `\pdfprimitive` (`prim_eqtb` in pdftex.web §51).
+    pub fn current_payload(&self) -> Payload {
+        match &self.primitive_payload {
+            Some(p) => p.clone(),
+            None => self.eqtb.payload(self.cur_cs).clone(),
+        }
     }
 
     pub fn cs_display_name(&self, cs: CsId) -> Vec<u8> {

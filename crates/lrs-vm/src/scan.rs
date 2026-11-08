@@ -429,7 +429,7 @@ impl Vm {
             self.scan_something_internal(level, negative);
             return;
         }
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         match self.cur_cmd {
             DEF_CODE => {
                 let kind = match payload {

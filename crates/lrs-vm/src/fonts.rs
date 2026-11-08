@@ -613,8 +613,8 @@ impl crate::Vm {
         }
         let f = match self.cur_cmd {
             DEF_FONT => self.eqtb.cur_font(),
-            SET_FONT => match self.eqtb.payload(self.cur_cs) {
-                Payload::Font(f) => *f,
+            SET_FONT => match self.current_payload() {
+                Payload::Font(f) => f,
                 _ => FontId::NULL,
             },
             DEF_FAMILY => {

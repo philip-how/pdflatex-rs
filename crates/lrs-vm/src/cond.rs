@@ -467,8 +467,10 @@ impl Vm {
     /// The typed payload of the token just read.  §510 compares the whole
     /// eqtb location, so a register (`\countdef\a=0`) differs from a
     /// parameter (`\pretolerance`) even when their numeric indices match.
-    fn current_payload(&self) -> Payload {
-        if self.cur_cs != CsId::NONE {
+    fn ifx_payload(&self) -> Payload {
+        if let Some(payload) = &self.primitive_payload {
+            payload.clone()
+        } else if self.cur_cs != CsId::NONE {
             self.eqtb.meaning(self.cur_cs).payload.clone()
         } else {
             Payload::for_command(self.cur_cmd, self.cur_chr)
@@ -498,7 +500,7 @@ impl Vm {
             } else {
                 Payload::for_command(p, q)
             };
-            return first.equiv(&self.current_payload());
+            return first.equiv(&self.ifx_payload());
         }
         let second_macro = self.eqtb.meaning(self.cur_cs).payload.macro_list();
         match (first_macro, second_macro) {
@@ -576,7 +578,7 @@ impl Vm {
                 // `\tolerance`, even though both carry chr 1.
                 self.cur_cmd == cmd
                     && self
-                        .current_payload()
+                        .ifx_payload()
                         .equiv(&Payload::for_command(cmd, value))
             }
             None => false,
