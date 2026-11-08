@@ -121,25 +121,17 @@ impl Vm {
                 });
                 self.tail_append(n);
             }
-            HSKIP | VSKIP => {
-                let spec = self.scan_glue(crate::scan::ValueLevel::Glue);
-                let n = self.nodes.alloc(crate::nodes::Node::Glue {
-                    spec,
-                    subtype: crate::nodes::NORMAL,
-                    leader: None,
-                });
-                self.tail_append(n);
-            }
+            HSKIP | VSKIP => self.append_glue(),
             BREAK_PENALTY => {
                 self.scan_int();
                 let penalty = self.cur_val.int();
                 let n = self.nodes.alloc(crate::nodes::Node::Penalty { penalty });
                 self.tail_append(n);
             }
-            VRULE | HRULE => {
-                let n = self.scan_rule_spec();
-                self.tail_append(n);
-            }
+            VRULE | HRULE => self.append_rule(),
+            HMOVE => self.move_box(false),
+            VMOVE => self.move_box(true),
+            UN_HBOX | UN_VBOX => self.unpackage(),
             LETTER | OTHER_CHAR | EX_SPACE => {
                 if self.mode == -HMODE || self.mode == MMODE {
                     let font = self.eqtb.cur_font();
@@ -157,7 +149,7 @@ impl Vm {
                 }
             }
             // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | HMOVE | VMOVE | UN_HBOX | UN_VBOX | REMOVE_ITEM
+            CHAR_NUM | MATH_CHAR_NUM | MARK | REMOVE_ITEM
             | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
             | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
             | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
@@ -183,7 +175,12 @@ impl Vm {
 
     fn handle_right_brace(&mut self) {
         match self.eqtb.cur_group {
-            HBOX_GROUP | ADJUSTED_HBOX_GROUP => self.package(false),
+            HBOX_GROUP => self.package(false),
+            ADJUSTED_HBOX_GROUP => {
+                // §1057: `adjust_tail:=adjust_head; package(0)`.
+                self.adjust_active = true;
+                self.package(false);
+            }
             VBOX_GROUP => self.package(false),
             VTOP_GROUP => self.package(true),
             SIMPLE_GROUP => self.unsave(),

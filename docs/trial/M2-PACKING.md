@@ -1,0 +1,132 @@
+# M2a box packing API (first reviewable slice)
+
+Status: the first box/vertical-list packing slice passed Sol API/ownership
+review after fixing breakpoint repair ordering and diagnostic line endpoints.
+Manager VM/kpse checks and the new live-pdfTeX split regression pass;
+PASSING=164. The remaining gaps below are still outstanding.  This document is
+the hand-off contract for `crates/lrs-vm/src/nodes.rs`.
+
+## API
+
+`PackMode` selects TeX's `exactly`/`additional` (`to`/`spread`):
+
+- `hpack(&mut self, list: Option<NodeId>, w: i32, m: PackMode) -> NodeId`
+  — `tex.web` §649.  Consumes `list`; returns a new `HList` node.  Sets
+  dimensions, `glue_sign`/`glue_order`/`glue_set` and `last_badness`, and
+  emits TeX's overfull/underfull/tight plus `\overfullrule` diagnostics.
+- `vpack(&mut self, list: Option<NodeId>, h: i32, m: PackMode, max_depth: i32) -> NodeId`
+  — `tex.web` §668 (`vpackage`).  Consumes `list`; `max_depth` is
+  `\boxmaxdepth` for `\vbox`/`\vtop` and `\splitmaxdepth` for `\vsplit`.
+- `scan_spec(group, three_codes)`, `scan_box(context)`, `package(vtop)`,
+  `box_end`, `begin_box(context)` — §645, §644, §1056-1058.
+- `append_to_vlist(b)` — §1074: `\baselineskip`/`\lineskip` glue before a
+  box appended to a vertical list, then depth tracking.
+- `append_box(b)` — §1075: vertical append (with adjustments), hbox
+  append, and TeX's current math placeholder (see gaps).
+- `last_box()` — §1075 `\lastbox`, including discretionary
+  `replace_count` protection and shift reset.
+- `move_box(vertical)` — §1075 `\raise`/`\lower`/`\moveleft`/`\moveright`.
+- `unpackage()` — §1076 `\unhbox`/`\unhcopy`/`\unvbox`/`\unvcopy`.
+- `append_glue()` / `append_rule()` — §1049/§1074 h/v skips, `fil`
+  variants and rules, including `prev_depth`/`space_factor` updates.
+- `vsplit(n, h)` — §976; `vert_break` §975 and `prune_page_top` §974 are
+  private.  Marks in the split-off part become `split_first_mark` /
+  `split_bot_mark`.
+- `arith::badness(t, s)` and `arith::INF_BAD` — §108 exact integer form
+  (including the two overflow-avoiding branches).
+
+`BoxNode` carries `width/height/depth/shift/list/glue_set/glue_sign/
+glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
+`shift_amount` use in §649/§668.
+
+## Ownership and arena lifetime
+
+- All lists use typed `NodeId` handles into `NodeArena`; there are no raw
+  pointers.  A `NodeId` is valid only while reachable from state or a
+  root (`cur_list`, registers, page/contrib lists, adjustment lists,
+  split marks).
+- `hpack`/`vpack` consume the passed list.  On success every node is
+  either reachable through the returned box or (for an active
+  adjustment list) transferred to `adjust_head`/`adjust_tail`; the
+  temporary `adjust` node itself is freed after its inner list moves.
+- `append_to_vlist`/`append_box` link the box (and collected adjustments)
+  into `cur_list`; ownership moves to that list.  Box registers release a
+  discarded box with `flush_node_list`; `\box n`/`\unvbox n` void the
+  register without an extra save-stack entry (eq_level unchanged).
+- `vsplit` consumes the register's `VList` node, replaces the register
+  with a fresh `vpack` remainder (or void), and returns a fresh split
+  `VList`; its eq_level is preserved (`replace_box_reg`).
+- Token lists (`Mark`, split marks) are `Rc` handles.  Snapshot capture
+  interns by `Rc` address into `TokenRef`s, so aliases stay aliases after
+  dump/load; no addresses are serialized.  State is exhausted by the
+  snapshot: new fields (`pack_begin_line`, `adjust_active`,
+  `adjust_head/tail`, page builder skeleton, `split_first/bot_mark`) are
+  in `FormatState`.  Format schema is now **version 4**; the
+  expected-header tests assert 4 and reject version 2.
+
+## Source sections
+
+- `tex.web` §108 (badness), §133-141/§173-198 (nodes, display),
+  §211-219 (semantic nest), §645-679 (`scan_spec`, `hpack`, `vpackage`,
+  `append_to_vlist`), §974-976 (`prune_page_top`, `vert_break`, `vsplit`),
+  §1049/§1074-1076 (`append_glue`, box appending, unbox, lastbox).
+- `pdftex.web` §hpack (`pre_adjust`, font-expansion hooks): only the
+  adjustment-list portion is relevant here; pre-adjust and expansion are
+  deferred (M2b).  e-TeX extended box register numbers are used.
+- `etex.ch` §47.1079: 15-bit box register numbers.
+
+## Test coverage
+
+`cargo test -p lrs-vm`: 43 unit tests + 10 format tests + trace suite.
+`PASSING` has 163 traces (155 before this slice, all still passing).
+New oracle traces (pdfTeX 3.141592653-2.6-1.40.29, `pdftex -ini -etex`):
+
+- `11-boxes-boxmaxdepth` — local `\boxmaxdepth` is read before `unsave`.
+- `11-boxes-hrule-prevdepth` — `\hrule` resets `prev_depth`, so no
+  spurious `\baselineskip`.
+- `11-boxes-pack-glue` — `fil`/`fill` order, `glue_set` display,
+  `to`/`spread`, `\vtop` adjustment.
+- `11-boxes-pack-overfull` — overfull/underfull hbox/vbox diagnostics,
+  `\overfullrule`, short display, vbox diagnostic has no short display.
+- `11-boxes-raise-rule` — raise/lower shifts and rules in a vbox.
+- `11-boxes-unbox-lastbox` — unbox/uncopy ownership and `\lastbox`.
+- `11-boxes-vsplit` — split/remainder, void split, empty split.
+- `11-boxes-vsplit-kern-glue` — a glue after a kern is not a legal
+  `vert_break` breakpoint (tex.web `precedes_break`), so the chosen split
+  differs from a naive implementation.
+
+Unit tests cover adjustment transfer on/off, arena reuse, box-register
+and group-restore flushing, `\lastbox` discretionary protection, and
+split-mark `Rc` alias identity across a serialized snapshot.
+
+## Remaining M2a gaps (not claimed complete)
+
+- Inherited `\everyhbox`/`\everyvbox` hooks are defined but not executed by
+  `begin_box`; resolve before M1 acceptance. Integration of `\partokencontext`
+  must insert the paragraph token only when a vbox/vtop closes horizontal
+  mode, not when its list is already vertical.
+
+- `pack_begin_line` is plumbed but set by the paragraph/alignment builders
+  (M2b/M2d); until then pack diagnostics say "detected at line".
+- `\vadjust` is not a primitive yet; the adjustment transfer path is
+  activated by adjusted hboxes and unit-tested, but no trace can create
+  an `Adjust` node.  pdfTeX `pre_adjust` is likewise deferred.
+- `\mark` and `\insert` primitives are absent (M2e); hpack can transfer
+  those node kinds but none are constructed.
+- `\leaders`/`\cleaders`/`\xleaders` (`LEADER_SHIP`) are not wired;
+  hpack/vpack already account for a leader box's dimensions.
+- A box in math mode is appended directly instead of becoming a
+  `sub_box` noad (M2c).
+- `\vrule` in vertical mode starts a paragraph in TeX (M2b); it is
+  reported instead of silently appended.  `\hrule` in math mode is
+  likewise reported (M2c).  Other wrong-mode recovery differences in
+  `main_control` remain.
+- `\unhbox` in vertical mode starts a paragraph in TeX rather than
+  reaching `unpackage`; the invalid-mode recovery difference is M2b.
+- Page builder (`build_page`), page/contrib lists, `\output`, output
+  penalty/`\vsplit` interaction, alignments/unset nodes, and hyphenated
+  paragraph packing are M2d/M2e.  `\lastbox` on the main vertical list
+  therefore does not yet see TeX's page/contribution split.
+- pdfTeX font expansion/protrusion and `margin_kern`/`disc` handling in
+  hpack belong to M2b.  `short_display` covers the node kinds that exist
+  today.

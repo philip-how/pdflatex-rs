@@ -1,0 +1,86 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-unbox-lastbox.tex
+(./11-boxes-unbox-lastbox.tex (./prelude.tex)
+> \box1=
+\vbox(0.0+0.0)x2.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+
+
+! OK.
+l.5 \showbox1 
+              \showbox0
+
+> \box0=void
+
+! OK.
+l.5 \showbox1 \showbox0
+                       
+
+> \box1=
+\vbox(0.0+0.0)x2.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+
+! OK.
+l.8 \showbox1 
+              \showbox0
+
+> \box0=
+\vbox(0.0+0.0)x2.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+
+! OK.
+l.8 \showbox1 \showbox0
+                       
+
+> \box1=
+\vbox(0.0+0.0)x1.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+.\glue(\baselineskip) 0.0
+
+! OK.
+l.11 \showbox1 
+               \showbox2
+
+> \box2=void
+
+! OK.
+l.11 \showbox1 \showbox2
+                        
+
+> \box1=
+\hbox(0.0+0.0)x3.0
+.\kern 1.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+
+! OK.
+l.14 \showbox1 
+               \showbox0
+
+> \box0=
+\hbox(0.0+0.0)x3.0
+.\kern 1.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+
+! OK.
+l.14 \showbox1 \showbox0
+                        
+
+ )
+No pages of output.

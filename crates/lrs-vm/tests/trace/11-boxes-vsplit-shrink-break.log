@@ -1,0 +1,26 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-vsplit-shrink-break.tex
+(./11-boxes-vsplit-shrink-break.tex (./prelude.tex)
+Overfull \vbox (10.0pt too high) detected at line 3
+
+\vbox(0.0+0.0)x0.0 []
+
+> \box0=void
+
+! OK.
+<to be read again> 
+                   \showbox 
+l.4 \showbox0\showbox
+                     1
+
+> \box1=
+\vbox(0.0+0.0)x0.0 []
+
+! OK.
+l.4 \showbox0\showbox1
+                      
+
+ )
+No pages of output.

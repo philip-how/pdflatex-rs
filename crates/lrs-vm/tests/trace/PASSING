@@ -132,7 +132,15 @@
 10-fonts-load
 10-fonts-reuse
 10-fonts-tiny-intarray
+11-boxes-boxmaxdepth
+11-boxes-hrule-prevdepth
 11-boxes-node-display
+11-boxes-pack-glue
+11-boxes-pack-overfull
+11-boxes-raise-rule
+11-boxes-unbox-lastbox
+11-boxes-vsplit
+11-boxes-vsplit-kern-glue
 16-assign-reassign-levels
 17-hyph-exceptions-errors
 17-hyph-params
@@ -153,3 +161,4 @@
 23-box-register-flush
 17-hyph-pattern-loading
 23-dimension-overflow
+11-boxes-vsplit-shrink-break

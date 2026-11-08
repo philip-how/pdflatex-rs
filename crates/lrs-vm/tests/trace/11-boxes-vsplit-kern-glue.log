@@ -1,0 +1,32 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-vsplit-kern-glue.tex
+(./11-boxes-vsplit-kern-glue.tex (./prelude.tex)
+Underfull \vbox (badness 10000) detected at line 4
+
+\vbox(7.0+0.0)x1.0
+.\hbox(5.0+0.0)x1.0
+..\rule(5.0+0.0)x1.0
+
+> \box1=
+\vbox(7.0+0.0)x1.0
+.\hbox(5.0+0.0)x1.0
+..\rule(5.0+0.0)x1.0
+
+! OK.
+l.5 \showbox1 
+              \showbox0
+
+> \box0=
+\vbox(1.0+0.0)x1.0
+.\glue(\splittopskip) 0.0
+.\hbox(1.0+0.0)x1.0
+..\rule(1.0+0.0)x1.0
+
+! OK.
+l.5 \showbox1 \showbox0
+                       
+
+ )
+No pages of output.
