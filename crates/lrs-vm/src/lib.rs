@@ -596,7 +596,11 @@ impl Vm {
                 },
             );
         }
-        self.eqtb.assign_box_reg(index, node, global);
+        let discarded = self.eqtb.assign_box_reg(index, node, global);
+        if let Some(old) = discarded {
+            // §275 eq_destroy: box_ref releases its node list.
+            self.nodes.flush_node_list(Some(old));
+        }
         if self.tracing_assigns() > 0 {
             self.trace_assign(loc, "into");
         }
@@ -748,7 +752,11 @@ impl Vm {
                 }
                 SaveEntry::Restore { loc, old, level } => {
                     let restoring = !self.eqtb.location_level(&loc).is_global();
-                    self.eqtb.restore_location(loc, old, level);
+                    let discarded = self.eqtb.restore_location(loc, old, level);
+                    if let Some(node) = discarded {
+                        // §275 eq_destroy for the box_ref that is forgotten.
+                        self.nodes.flush_node_list(Some(node));
+                    }
                     if self.tracing_restores() > 0 {
                         let what = if restoring { "restoring" } else { "retaining" };
                         self.restore_trace(&loc, what);

@@ -1386,14 +1386,35 @@ impl Eqtb {
         node
     }
 
-    pub fn assign_box_reg(&mut self, index: u16, node: Option<NodeId>, global: bool) {
+    /// §275/§1226 `eq_define` for a box register.  Returns the old node
+    /// when it is discarded (not saved), so the caller can flush it.
+    pub fn assign_box_reg(
+        &mut self,
+        index: u16,
+        node: Option<NodeId>,
+        global: bool,
+    ) -> Option<NodeId> {
+        if self.box_regs.get(index) == node {
+            // Same handle: cannot destroy and re-store it.  Keep the value
+            // and just update its level.
+            self.box_regs
+                .set(index, node, if global { Level::ONE } else { self.cur_level });
+            return None;
+        }
         if global {
+            let old = self.box_regs.get(index);
             self.box_regs.set(index, node, Level::ONE);
+            old
         } else {
             let level = self.box_regs.level(index);
             let old = self.box_regs.get(index);
-            self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
+            let saved = self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
             self.box_regs.set(index, node, self.cur_level);
+            if saved {
+                None
+            } else {
+                old
+            }
         }
     }
 
@@ -1506,11 +1527,20 @@ impl Eqtb {
         }
     }
 
-    /// Restore a saved location.  Returns false when the current value is
-    /// global and must be retained (`tex.web` §284).
-    pub fn restore_location(&mut self, loc: Location, old: OldValue, old_level: Level) -> bool {
+    /// Restore a saved location (`tex.web` §284).  Returns a box node that
+    /// is discarded: the saved value when a global current value is
+    /// retained, else the current value being replaced.
+    pub fn restore_location(
+        &mut self,
+        loc: Location,
+        old: OldValue,
+        old_level: Level,
+    ) -> Option<NodeId> {
         if self.location_level(&loc).is_global() {
-            return false;
+            return match old {
+                OldValue::Node(node) => node,
+                _ => None,
+            };
         }
         match (loc, old) {
             (Location::Meaning(cs), OldValue::Meaning(m)) => {
@@ -1556,7 +1586,9 @@ impl Eqtb {
                 self.toks_regs.set(i, v, old_level);
             }
             (Location::BoxReg(i), OldValue::Node(v)) => {
+                let discarded = self.box_regs.get(i);
                 self.box_regs.set(i, v, old_level);
+                return discarded;
             }
             (Location::Code(k, i), OldValue::Int(v)) => {
                 self.codes[k as usize][i as usize] = v;
@@ -1566,9 +1598,9 @@ impl Eqtb {
                 self.par_shape = s;
                 self.par_shape_level = old_level;
             }
-            _ => return false,
+            _ => return None,
         }
-        true
+        None
     }
 
     pub fn begin_group(&mut self, group: u8, line: i32, file: usize) -> bool {

@@ -225,6 +225,11 @@ impl NodeArena {
         }
     }
 
+    /// Number of live nodes, for leak checks.
+    pub fn live_count(&self) -> usize {
+        self.slots.len() - 1 - self.free.len()
+    }
+
     pub fn is_valid(&self, id: NodeId) -> bool {
         let i = id.0 as usize;
         i != 0 && i < self.slots.len() && self.slots[i].is_some()
@@ -1347,6 +1352,38 @@ mod tests {
         arena.flush_node_list(Some(copy));
         assert!(!arena.is_valid(boxed));
         assert!(!arena.is_valid(copy));
+    }
+
+    #[test]
+    fn replacing_a_box_register_flushes_the_old_box() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        for _ in 0..1000 {
+            let boxed = vm.hpack(None, 0, 0);
+            vm.assign_box_reg(0, Some(boxed), false);
+        }
+        assert!(
+            vm.nodes.live_count() <= 1,
+            "box register replacement leaked: {} live nodes",
+            vm.nodes.live_count()
+        );
+        vm.assign_box_reg(0, None, false);
+        assert_eq!(vm.nodes.live_count(), 0);
+    }
+
+    #[test]
+    fn group_restore_flushes_the_discarded_box() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        for _ in 0..1000 {
+            vm.new_save_level(0);
+            let boxed = vm.hpack(None, 0, 0);
+            vm.assign_box_reg(0, Some(boxed), false);
+            vm.unsave();
+        }
+        assert_eq!(
+            vm.nodes.live_count(),
+            0,
+            "restoring a box register leaked its old value"
+        );
     }
 
     #[test]
