@@ -1064,7 +1064,7 @@ impl Vm {
                 5 => "muskipdef",
                 _ => "toksdef",
             }),
-            READ_TO_CS => self.print_esc("read"),
+            READ_TO_CS => self.print_esc(if chr_code == 1 { "readline" } else { "read" }),
             DEF => self.print_esc(match chr_code {
                 0 => "def",
                 1 => "gdef",
@@ -1086,7 +1086,7 @@ impl Vm {
                 _ => "interactionmode",
             }),
             UNDEFINED_CS => self.print_str("undefined"),
-            EXPAND_AFTER => self.print_esc("expandafter"),
+            EXPAND_AFTER => self.print_esc(if chr_code == 0 { "expandafter" } else { "unless" }),
             NO_EXPAND => self.print_esc("noexpand"),
             INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
             IF_TEST => {

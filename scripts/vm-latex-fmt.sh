@@ -89,8 +89,10 @@ echo "lrs-vm:  $(echo "$mid - $start" | bc) s, $(describe_status "$ours_status")
 
 for engine in oracle ours; do
     if [ -f "$WORK/$engine/pdflatex.log" ]; then
-        python3 "$NORMALIZE" <"$WORK/$engine/pdflatex.log" >"$WORK/$engine/normalized.log"
-        wc -l <"$WORK/$engine/normalized.log" >"$WORK/$engine/normalized.lines"
+        # Count with the shared normalizer, but stream straight into wc: a
+        # second full copy of a >1 GB trace can exhaust /tmp for no gain.
+        python3 "$NORMALIZE" <"$WORK/$engine/pdflatex.log" |
+            wc -l >"$WORK/$engine/normalized.lines"
     else
         echo "error: $engine produced no log" >&2
         exit 1

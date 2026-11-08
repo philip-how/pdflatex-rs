@@ -71,7 +71,29 @@ python3 "$NORMALIZE" <"$vm_tmp/$name.log" >"$vm_tmp/actual.log"
 
 if diff -u --label "pdftex/$name.log" --label "lrs-vm/$name.log" \
         "$pdf_tmp/expected.log" "$vm_tmp/actual.log"; then
-    exit 0
+    :
 else
     exit 1
 fi
+
+# A trace with a generated data file (e.g. \showstream) compares that file
+# live against pdfTeX's output; the committed NAME.out is the regression
+# copy used by the Rust runner.
+if [ -f "$TRACE/$name.out" ]; then
+    for engine in pdf vm; do
+        if [ "$engine" = pdf ]; then
+            dir=$pdf_tmp
+        else
+            dir=$vm_tmp
+        fi
+        if [ ! -f "$dir/$name.out" ]; then
+            echo "error: $engine produced no $name.out" >&2
+            exit 2
+        fi
+    done
+    if ! cmp "$pdf_tmp/$name.out" "$vm_tmp/$name.out"; then
+        echo "error: $name.out differs from pdfTeX" >&2
+        exit 1
+    fi
+fi
+exit 0

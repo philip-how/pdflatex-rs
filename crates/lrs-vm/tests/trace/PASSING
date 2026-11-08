@@ -172,3 +172,5 @@
 26-showstream
 26-tracingstacklevels-input
 26-tracingstacklevels-macros
+26-read-readline-print
+26-unless-print-trace
