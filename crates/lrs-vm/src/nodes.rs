@@ -867,7 +867,18 @@ impl Vm {
         self.box_contexts.push(context);
         let mut k = chr - VTOP_CODE;
         if k == HMODE {
-            self.scan_spec(HBOX_GROUP, true);
+            // §1057: an hbox appended in vertical mode is an *adjusted*
+            // hbox: its closing brace enables adjustment collection.
+            let adjusted = self.mode.abs() == VMODE
+                && !matches!(context, BoxContext::Register { .. });
+            self.scan_spec(
+                if adjusted {
+                    ADJUSTED_HBOX_GROUP
+                } else {
+                    HBOX_GROUP
+                },
+                true,
+            );
         } else if k == VMODE {
             self.scan_spec(VBOX_GROUP, true);
         } else {
@@ -920,9 +931,11 @@ impl Vm {
         }
         // §1075: walk to the node before `tail`, honouring `replace_count`
         // of discretionary nodes; if the walk lands on `tail` the last box
-        // is part of a replacement list and stays put.
+        // is part of a replacement list and stays put.  `prev` must be the
+        // node *after* a discretionary's replacement list (TeX's `p`),
+        // not the discretionary itself.
         let mut q = head;
-        loop {
+        let prev = loop {
             let mut p = q;
             if let Some(Node::Disc { replace_count, .. }) = self.nodes.get(q) {
                 for _ in 0..*replace_count {
@@ -934,21 +947,15 @@ impl Vm {
                     return None;
                 }
             }
-            let next = self.nodes.link(p);
-            match next {
-                Some(n) if n == tail => break,
+            match self.nodes.link(p) {
                 Some(n) => q = n,
                 None => return None,
             }
-        }
-        let prev = q;
+            if q == tail {
+                break p;
+            }
+        };
         let boxed = tail;
-        if !matches!(
-            self.nodes.get(boxed),
-            Some(Node::HList(_)) | Some(Node::VList(_))
-        ) {
-            return None;
-        }
         self.nodes.set_link(prev, None);
         self.cur_list.tail = Some(prev);
         self.set_box_shift(boxed, 0);
@@ -1034,9 +1041,13 @@ impl Vm {
         let Some(p) = self.eqtb.box_regs.get(n) else {
             return;
         };
-        let is_vlist = matches!(self.nodes.get(p), Some(Node::VList(_)));
+        let (is_hlist, is_vlist) = match self.nodes.get(p) {
+            Some(Node::HList(_)) => (true, false),
+            Some(Node::VList(_)) => (false, true),
+            _ => (false, false),
+        };
         let compatible = match self.mode.abs() {
-            HMODE => !is_vlist,
+            HMODE => is_hlist,
             VMODE => is_vlist,
             _ => false,
         };
@@ -1169,12 +1180,13 @@ impl Vm {
         if self.mode.abs() == VMODE {
             self.append_to_vlist(node);
             // §1075: adjustment material collected by hpack is contributed
-            // immediately after the box.
-            if let (Some(head), Some(_)) = (self.adjust_head, self.adjust_tail) {
+            // immediately after the box.  The box's `append_to_vlist` set
+            // `tail` to the box, so `append_list` transfers ownership.
+            if let Some(head) = self.adjust_head.take() {
                 self.append_list(Some(head));
             }
-            self.adjust_head = None;
             self.adjust_tail = None;
+            self.adjust_active = false;
             // `build_page` is M2e; the current page list stays in the main
             // vertical list until then.
         } else if self.mode.abs() == HMODE {
@@ -1304,9 +1316,9 @@ impl Vm {
         while let Some(id) = p {
             let next = self.nodes.link(id);
             let node = self.nodes.get(id).cloned();
-            // §649: ins/mark/adjust move to the adjustment list when one is
+            // §649: ins/mark/adjust move to the adjustment list while one is
             // active; otherwise they are simply ignored for dimensions.
-            if self.adjust_tail.is_some()
+            if self.adjust_active
                 && matches!(
                     node,
                     Some(Node::Ins { .. }) | Some(Node::Mark(_)) | Some(Node::Adjust(_))
@@ -1450,7 +1462,7 @@ impl Vm {
                 });
                 self.print_str(" \\hbox (badness ");
                 self.print_int(self.last_badness);
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, true);
             }
         } else if overfull {
             if overage > hfuzz || hbadness < 100 {
@@ -1458,14 +1470,14 @@ impl Vm {
                 self.print_nl("Overfull \\hbox (");
                 self.print_scaled(overage);
                 self.print_str("pt too wide");
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, true);
             }
         } else if excess < 0 && glue.1 == 0 && head.is_some() {
             if self.last_badness > hbadness {
                 self.print_ln();
                 self.print_nl("Tight \\hbox (badness ");
                 self.print_int(self.last_badness);
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, true);
             }
         }
         id
@@ -1586,7 +1598,7 @@ impl Vm {
                 });
                 self.print_str(" \\vbox (badness ");
                 self.print_int(self.last_badness);
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, false);
             }
         } else if overfull {
             if overage > vfuzz || vbadness < 100 {
@@ -1594,14 +1606,14 @@ impl Vm {
                 self.print_nl("Overfull \\vbox (");
                 self.print_scaled(overage);
                 self.print_str("pt too high");
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, false);
             }
         } else if excess < 0 && glue.1 == 0 && list.is_some() {
             if self.last_badness > vbadness {
                 self.print_ln();
                 self.print_nl("Tight \\vbox (badness ");
                 self.print_int(self.last_badness);
-                self.finish_pack_message(id);
+                self.finish_pack_message(id, false);
             }
         }
         id
@@ -1609,11 +1621,14 @@ impl Vm {
 
     /// `common_ending` of §649/§668: finish the `) ...` part of an
     /// over/underfull message, then show the offending box in a diagnostic.
-    fn finish_pack_message(&mut self, id: NodeId) {
+    /// An hbox additionally shows its `short_display`; vbox diagnostics do
+    /// not (tex.web §668; vboxes are always alignment-packed when
+    /// `pack_begin_line` is nonzero).
+    fn finish_pack_message(&mut self, id: NodeId, horizontal: bool) {
         if self.output_active {
             self.print_str(") has occurred while \\output is active");
         } else if self.pack_begin_line != 0 {
-            if self.pack_begin_line > 0 {
+            if horizontal && self.pack_begin_line > 0 {
                 self.print_str(") in paragraph at lines ");
             } else {
                 self.print_str(") in alignment at lines ");
@@ -1624,14 +1639,16 @@ impl Vm {
             self.print_str(") detected at line ");
             self.print_int(self.current_line());
         }
-        let list = match self.nodes.get(id) {
-            Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
-            _ => None,
-        };
         self.print_ln();
-        self.font_in_short_display = FontId::NULL;
-        self.short_display(list);
-        self.print_ln();
+        if horizontal {
+            let list = match self.nodes.get(id) {
+                Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
+                _ => None,
+            };
+            self.font_in_short_display = FontId::NULL;
+            self.short_display(list);
+            self.print_ln();
+        }
         self.begin_diagnostic();
         self.show_box(id);
         self.end_diagnostic(true);
@@ -1700,6 +1717,29 @@ impl Vm {
         head
     }
 
+    /// §975 `precedes_break`: a glue node is a legal breakpoint only when
+    /// the preceding node's type is below `math_node` in tex.web's node-type
+    /// order (box, rule, insertion, mark, adjustment, ligature,
+    /// discretionary, whatsit).  Character nodes have a type above that
+    /// range and never precede a break.
+    fn precedes_break(&self, node: Option<NodeId>) -> bool {
+        let Some(node) = node.and_then(|id| self.nodes.get(id)) else {
+            return false;
+        };
+        matches!(
+            node,
+            Node::HList(_)
+                | Node::VList(_)
+                | Node::Rule { .. }
+                | Node::Ins { .. }
+                | Node::Mark(_)
+                | Node::Adjust(_)
+                | Node::Ligature { .. }
+                | Node::Disc { .. }
+                | Node::Whatsit(_)
+        )
+    }
+
     /// §975: `vert_break`.  Finds the best initial segment of `p` whose
     /// height is `h` (with maximum depth `d`), or `None` when the artificial
     /// forced break at the end is best.
@@ -1756,8 +1796,7 @@ impl Vm {
                         continue;
                     }
                     Some(Node::Glue { spec, .. }) => {
-                        let preceding_glue =
-                            matches!(prev_p.and_then(|q| self.nodes.get(q)), Some(Node::Glue { .. }));
+                        let legal_break = self.precedes_break(prev_p);
                         let mut repaired = spec;
                         if repaired.shrink != 0 && repaired.shrink_order != 0 {
                             self.print_err("Infinite glue shrinkage found in box being split");
@@ -1773,7 +1812,7 @@ impl Vm {
                                 *s = repaired;
                             }
                         }
-                        if preceding_glue {
+                        if !legal_break {
                             active[2 + repaired.stretch_order as usize] += repaired.stretch;
                             active[6] += repaired.shrink;
                             cur_height += prev_dp + repaired.width;
@@ -2547,6 +2586,84 @@ mod tests {
             0,
             "restoring a box register leaked its old value"
         );
+    }
+
+    #[test]
+    fn hpack_transfers_adjustments_only_while_collecting() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let child = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
+        let inner = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: EXPLICIT,
+        });
+        let adjust = vm.nodes.alloc(Node::Adjust(Some(inner)));
+        vm.nodes.set_link(adjust, Some(child));
+
+        // Not collecting: the adjustment stays inside the hbox.
+        let boxed = vm.hpack(Some(adjust), 0, PackMode::Additional);
+        let Node::HList(b) = vm.nodes.get(boxed).unwrap() else {
+            panic!("not a box");
+        };
+        assert_eq!(b.list, Some(adjust));
+        assert!(vm.adjust_head.is_none());
+
+        // Collecting: hpack moves (and frees) the adjust node, leaving its
+        // inner list on the adjustment list.
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let child = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
+        let inner = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: EXPLICIT,
+        });
+        let adjust = vm.nodes.alloc(Node::Adjust(Some(inner)));
+        vm.nodes.set_link(adjust, Some(child));
+        vm.adjust_active = true;
+        let boxed = vm.hpack(Some(adjust), 0, PackMode::Additional);
+        assert_eq!(vm.nodes.live_count(), 3);
+        let Node::HList(b) = vm.nodes.get(boxed).unwrap() else {
+            panic!("not a box");
+        };
+        assert_eq!(b.list, Some(child));
+        assert_eq!(vm.adjust_head, Some(inner));
+        assert_eq!(vm.adjust_tail, Some(inner));
+
+        // append_box hands the list over to the current vertical list and
+        // clears the (now dangling) collection state.
+        vm.mode = VMODE;
+        vm.append_box(boxed);
+        assert_eq!(vm.nodes.link(boxed), Some(inner));
+        assert_eq!(vm.cur_list.tail, Some(inner));
+        assert!(vm.adjust_head.is_none());
+        assert!(vm.adjust_tail.is_none());
+        assert!(!vm.adjust_active);
+        assert_eq!(vm.nodes.live_count(), 3);
+        assert_eq!(vm.nodes.link(inner), None);
+    }
+
+    #[test]
+    fn last_box_keeps_a_discretionary_replacement_list() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.mode = -VMODE;
+        let disc = vm.nodes.alloc(Node::Disc {
+            replace_count: 1,
+            pre_break: None,
+            post_break: None,
+        });
+        let replace = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: EXPLICIT,
+        });
+        let boxed = vm.nodes.alloc(Node::HList(BoxNode::empty(0)));
+        vm.nodes.set_link(disc, Some(replace));
+        vm.nodes.set_link(replace, Some(boxed));
+        vm.cur_list.head = Some(disc);
+        vm.cur_list.tail = Some(boxed);
+
+        assert_eq!(vm.last_box(), Some(boxed));
+        assert_eq!(vm.cur_list.head, Some(disc));
+        assert_eq!(vm.nodes.link(disc), Some(replace));
+        assert_eq!(vm.cur_list.tail, Some(replace));
+        assert_eq!(vm.nodes.link(replace), None);
     }
 
     #[test]

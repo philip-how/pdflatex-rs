@@ -152,6 +152,7 @@ pub(crate) struct FormatState {
     pub total_pages: i32,
     pub output_active: bool,
     pub pack_begin_line: i32,
+    pub adjust_active: bool,
     pub adjust_head: Option<crate::ids::NodeId>,
     pub adjust_tail: Option<crate::ids::NodeId>,
     pub page_head: Option<crate::ids::NodeId>,
@@ -263,6 +264,7 @@ impl FormatState {
             total_pages,
             output_active,
             pack_begin_line,
+            adjust_active,
             adjust_head,
             adjust_tail,
             page_head,
@@ -388,6 +390,7 @@ impl FormatState {
             total_pages,
             output_active,
             pack_begin_line,
+            adjust_active,
             adjust_head,
             adjust_tail,
             page_head,
@@ -519,6 +522,7 @@ impl FormatState {
             total_pages: self.total_pages,
             output_active: self.output_active,
             pack_begin_line: self.pack_begin_line,
+            adjust_active: self.adjust_active,
             adjust_head: self.adjust_head,
             adjust_tail: self.adjust_tail,
             page_head: self.page_head,
@@ -583,6 +587,21 @@ mod tests {
             .toks_regs
             .get(0)
             .ptr_eq(&state.eqtb.toks_regs.get(1)));
+    }
+
+    #[test]
+    fn vsplit_marks_keep_their_alias_across_a_snapshot() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'm')]);
+        vm.split_first_mark = Some(list.clone());
+        vm.split_bot_mark = Some(list);
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        let first = state.split_first_mark.as_ref().unwrap();
+        let bot = state.split_bot_mark.as_ref().unwrap();
+        assert!(first.ptr_eq(bot));
+        assert_eq!(first.as_slice(), &[Token::letter(b'm')][..]);
     }
 
     #[test]

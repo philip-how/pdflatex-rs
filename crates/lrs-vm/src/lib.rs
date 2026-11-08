@@ -228,8 +228,10 @@ pub struct State {
     /// §649/§668: source line where a paragraph/alignment pack began; a
     /// negative value denotes an alignment.  Zero means "detected at line".
     pub pack_begin_line: i32,
-    /// §649: adjustment list destination while `hpack` transfers
-    /// `\insert`/`\mark`/`\vadjust` material.  `None` disables transfer.
+    /// §649: adjustment collection is enabled (TeX's `adjust_tail<>null`)
+    /// while the closing brace of an adjusted hbox calls `hpack`.
+    pub adjust_active: bool,
+    /// §649: adjustment list produced by that `hpack`.
     pub adjust_head: Option<NodeId>,
     pub adjust_tail: Option<NodeId>,
     /// §976: current page and recent contributions, plus the page builder's
@@ -389,6 +391,7 @@ impl State {
             total_pages: 0,
             output_active: false,
             pack_begin_line: 0,
+            adjust_active: false,
             adjust_head: None,
             adjust_tail: None,
             page_head: None,

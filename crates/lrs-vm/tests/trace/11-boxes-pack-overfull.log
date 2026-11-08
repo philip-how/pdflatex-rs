@@ -35,76 +35,32 @@ l.7 \showbox0
              
 
 
-Overfull \hbox (10.0pt too wide) in paragraph at lines 8--8
-[]||
-
-\hbox(6.0+2.0)x0.0
-.\hbox(0.0+0.0)x0.0
-.\rule(6.0+2.0)x10.0
-.\penalty 10000
-.\glue(\parfillskip) 0.0
-.\glue(\rightskip) 0.0
-.\rule(*+*)x1.0
-
-
 Overfull \vbox (3.0pt too high) detected at line 8
 
-\vbox(5.0+0.0)x0.0
-.\hbox(6.0+2.0)x0.0
-..\hbox(0.0+0.0)x0.0
+\vbox(5.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
 ..\rule(6.0+2.0)x10.0
-..\penalty 10000
-..\glue(\parfillskip) 0.0
-..\glue(\rightskip) 0.0
-..\rule(*+*)x1.0
 
 > \box0=
-\vbox(5.0+0.0)x0.0
-.\hbox(6.0+2.0)x0.0
-..\hbox(0.0+0.0)x0.0
+\vbox(5.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
 ..\rule(6.0+2.0)x10.0
-..\penalty 10000
-..\glue(\parfillskip) 0.0
-..\glue(\rightskip) 0.0
-..\rule(*+*)x1.0
 
 ! OK.
 l.9 \showbox0
              
 
 
-Overfull \hbox (10.0pt too wide) in paragraph at lines 10--10
-[]||
-
-\hbox(6.0+2.0)x0.0
-.\hbox(0.0+0.0)x0.0
-.\rule(6.0+2.0)x10.0
-.\penalty 10000
-.\glue(\parfillskip) 0.0
-.\glue(\rightskip) 0.0
-.\rule(*+*)x1.0
-
-
 Underfull \vbox (badness 10000) detected at line 10
 
-\vbox(20.0+0.0)x0.0
-.\hbox(6.0+2.0)x0.0
-..\hbox(0.0+0.0)x0.0
+\vbox(20.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
 ..\rule(6.0+2.0)x10.0
-..\penalty 10000
-..\glue(\parfillskip) 0.0
-..\glue(\rightskip) 0.0
-..\rule(*+*)x1.0
 
 > \box0=
-\vbox(20.0+0.0)x0.0
-.\hbox(6.0+2.0)x0.0
-..\hbox(0.0+0.0)x0.0
+\vbox(20.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
 ..\rule(6.0+2.0)x10.0
-..\penalty 10000
-..\glue(\parfillskip) 0.0
-..\glue(\rightskip) 0.0
-..\rule(*+*)x1.0
 
 ! OK.
 l.11 \showbox0
