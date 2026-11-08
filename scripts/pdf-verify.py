@@ -15,6 +15,7 @@ is a failure.  Usage: pdf-verify.py OURS.pdf ORACLE.pdf
 from __future__ import annotations
 
 import sys
+import math
 
 try:
     import fitz  # PyMuPDF
@@ -49,15 +50,15 @@ def main() -> int:
     for index in range(min(ours.page_count, oracle.page_count)):
         op = ours[index]
         rp = oracle[index]
-        for field in ("width", "height"):
-            a = getattr(op.rect, field)
-            b = getattr(rp.rect, field)
-            if abs(a - b) > 1e-6:
+        for field in ("x0", "y0", "x1", "y1"):
+            a = getattr(op.mediabox, field)
+            b = getattr(rp.mediabox, field)
+            if not math.isfinite(a) or not math.isfinite(b):
+                errors.append(f"page {index} MediaBox {field} is not finite")
+            elif abs(a - b) > 1e-6:
                 errors.append(
                     f"page {index} MediaBox {field}: ours {a!r}, oracle {b!r}"
                 )
-            elif (a, b) != (a, b):  # NaN guard
-                errors.append(f"page {index} MediaBox {field} is NaN")
         os = normalized(op.read_contents().decode("latin1"))
         rs = normalized(rp.read_contents().decode("latin1"))
         if os != rs:

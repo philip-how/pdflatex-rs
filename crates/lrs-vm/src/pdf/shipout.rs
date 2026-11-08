@@ -46,6 +46,7 @@ pub enum ShipoutError {
     DimensionOverflow { at: NodeId },
     InvalidPageBox,
     UnsupportedConfig(&'static str),
+    Setup(&'static str),
     Io(String),
 }
 
@@ -74,6 +75,7 @@ impl ShipoutError {
             ShipoutError::UnsupportedConfig(what) => {
                 format!("unsupported PDF configuration: {what}")
             }
+            ShipoutError::Setup(what) => format!("pdfTeX error (setup): {what}"),
             ShipoutError::Io(e) => e.clone(),
         }
     }
@@ -111,7 +113,20 @@ impl Vm {
         let result = self.ship_out_inner(&boxed, source);
         self.nodes.flush_node_list(boxed.take());
         if let Err(e) = result {
-            self.fatal_error(&format!("*** (lrs-vm: {})", e.message()));
+            self.pdf_doc = None;
+            if let ShipoutError::Setup(message) = e {
+                self.normalize_selector();
+                self.print_err("pdfTeX error (setup): ");
+                self.print_str(message);
+                self.clear_help();
+                self.error();
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+            } else {
+                self.fatal_error(&format!("*** (lrs-vm: {})", e.message()));
+            }
         }
     }
 
@@ -120,7 +135,7 @@ impl Vm {
         root: &ShipoutBox,
         _source: ShipoutSource,
     ) -> Result<ShipoutOutcome, ShipoutError> {
-        if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
+        if self.pdf_doc.is_none() && self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
             return Err(ShipoutError::PdfOutputDisabled);
         }
         let tracing = self.eqtb.int_par(TRACING_OUTPUT_CODE);
@@ -198,6 +213,11 @@ impl Vm {
             });
         }
 
+        self.validate_fixed_pdf_config()?;
+        self.prepare_shipout_mag();
+        if !self.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
+            return Err(ShipoutError::UnsupportedConfig("non-empty \\pdfpagesattr"));
+        }
         if !self.eqtb.toks_par(PDF_PAGE_ATTR_LOC).is_empty()
             || !self.eqtb.toks_par(PDF_PAGE_RESOURCES_LOC).is_empty()
         {
@@ -304,6 +324,7 @@ impl Vm {
         self.pdf_doc = Some(PdfDocument::new(
             output_name,
             PdfConfig {
+                output_mode: self.eqtb.int_par(PDF_OUTPUT_CODE),
                 decimal_digits: digits,
                 compress_level,
                 major_version: major,
@@ -311,6 +332,22 @@ impl Vm {
                 mag,
             },
         ));
+        Ok(())
+    }
+
+    fn validate_fixed_pdf_config(&self) -> Result<(), ShipoutError> {
+        let fixed = self.pdf_doc.as_ref().expect("initialized").config();
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) != fixed.output_mode {
+            return Err(ShipoutError::Setup("\\pdfoutput can only be changed before anything is written to the output"));
+        }
+        if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
+            return Err(ShipoutError::Setup("\\pdfdraftmode can only be changed before anything is written to the output"));
+        }
+        if self.eqtb.int_par(PDF_MAJOR_VERSION_CODE) != fixed.major_version
+            || self.eqtb.int_par(PDF_MINOR_VERSION_CODE) != fixed.minor_version
+        {
+            return Err(ShipoutError::Setup("PDF version cannot be changed after data is written to the PDF file"));
+        }
         Ok(())
     }
 

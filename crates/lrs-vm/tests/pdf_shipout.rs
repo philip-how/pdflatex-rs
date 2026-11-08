@@ -26,6 +26,7 @@ struct FixtureRun {
     dir: PathBuf,
     name: String,
     log: String,
+    success: bool,
 }
 
 impl FixtureRun {
@@ -73,6 +74,7 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
         dir,
         name: name.to_string(),
         log: format!("{}\n{}", String::from_utf8_lossy(&output.stderr), log),
+        success: output.status.success(),
     }
 }
 
@@ -80,11 +82,81 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
 fn run_ok(tag: &str, name: &str) -> FixtureRun {
     let run = run_fixture(tag, name);
     assert!(
-        !run.log.contains("Emergency stop"),
+        run.success && !run.log.contains("Emergency stop"),
         "{name}: engine aborted:\n{}",
         run.log
     );
     run
+}
+
+fn run_inline(tag: &str, body: &str, block_pdf_path: bool) -> FixtureRun {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-review-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
+    fs::write(dir.join("case.tex"), format!("\\input prelude\n\\pdfoutput=1\n{body}\n\\end\n")).unwrap();
+    if block_pdf_path { fs::create_dir(dir.join("case.pdf")).unwrap(); }
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir).args(["-ini", "-etex", "-interaction=nonstopmode", "case.tex"])
+        .output().unwrap();
+    let log = fs::read_to_string(dir.join("case.log")).unwrap();
+    FixtureRun { dir, name: "case".into(), log, success: out.status.success() }
+}
+
+#[test]
+fn changed_fixed_settings_abort_without_a_pdf() {
+    let ship = "\\shipout\\hbox{\\vrule width3pt height2pt}";
+    for (tag, change, message) in [
+        ("minor", "\\pdfminorversion=2", "PDF version cannot be changed"),
+        ("major", "\\pdfmajorversion=2", "PDF version cannot be changed"),
+        ("draft", "\\pdfdraftmode=1", "\\pdfdraftmode can only be changed"),
+        ("mode", "\\pdfoutput=2", "\\pdfoutput can only be changed"),
+    ] {
+        let run = run_inline(tag, &format!("{ship}{change}{ship}"), false);
+        assert!(!run.success, "{}", run.log);
+        assert!(run.log.contains(message), "{}", run.log);
+        assert!(!run.pdf().exists(), "fatal setting change wrote a PDF");
+    }
+}
+
+#[test]
+fn later_pages_attributes_are_an_explicit_unsupported_boundary() {
+    let run = run_inline("late-attr", "\\shipout\\hbox{\\vrule width3pt height2pt}\\pdfpagesattr{/Rotate 90}\\shipout\\hbox{\\vrule width3pt height2pt}", false);
+    assert!(!run.success && run.log.contains("non-empty \\pdfpagesattr"), "{}", run.log);
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn magnification_changes_restore_the_previous_value() {
+    let run = run_ok("mag-late", "mag-late");
+    assert!(run.log.contains("Incompatible magnification") && run.log.contains("MAG=1000"), "{}", run.log);
+    verify_against_oracle(&run);
+}
+
+#[test]
+fn pdf_file_write_failure_is_fatal() {
+    let run = run_inline("io-fail", "\\shipout\\hbox{\\vrule width3pt height2pt}", true);
+    assert!(!run.success && run.log.contains("cannot write"), "{}", run.log);
+    assert!(!run.pdf().is_file());
+}
+
+#[test]
+fn verifier_checks_media_independently_of_crop() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-media-check-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let out = Command::new("python3").args(["-c", r#"
+import fitz, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+for name,width in [('a',200),('b',300)]:
+    doc=fitz.open();page=doc.new_page(width=width,height=200)
+    page.set_cropbox(fitz.Rect(0,0,100,100));doc.save(root/(name+'.pdf'))
+"#]).arg(&dir).output().unwrap();
+    assert!(out.status.success());
+    let out = Command::new("python3").arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("a.pdf")).arg(dir.join("b.pdf")).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("MediaBox"), "{}", String::from_utf8_lossy(&out.stderr));
+    fs::remove_dir_all(dir).unwrap();
 }
 
 fn verify_against_oracle(run: &FixtureRun) {

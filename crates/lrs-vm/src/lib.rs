@@ -1108,6 +1108,9 @@ impl Vm {
                 self.print_str("lrs-vm: ");
                 self.print_str(&e);
                 self.print_ln();
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
                 None
             }
         }

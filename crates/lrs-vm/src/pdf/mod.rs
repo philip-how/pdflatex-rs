@@ -21,6 +21,7 @@ use content::{format_mag_bp, min_bp_val};
 /// file self-inconsistent.
 #[derive(Clone, Copy, Debug)]
 pub struct PdfConfig {
+    pub output_mode: i32,
     pub decimal_digits: u32,
     pub compress_level: i32,
     pub major_version: i32,
@@ -164,6 +165,7 @@ mod tests {
 
     fn config() -> PdfConfig {
         PdfConfig {
+            output_mode: 1,
             decimal_digits: 3,
             compress_level: 0,
             major_version: 1,
