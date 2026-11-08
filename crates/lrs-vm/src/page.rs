@@ -89,10 +89,7 @@ impl Vm {
     }
 
     fn mark_class(&self, class: u16) -> MarkClass {
-        self.mark_classes
-            .get(&class)
-            .cloned()
-            .unwrap_or_default()
+        self.mark_classes.get(&class).cloned().unwrap_or_default()
     }
 
     /// e-TeX `do_marks(fire_up_init, ...)` for all non-zero classes.
@@ -215,7 +212,14 @@ impl Vm {
     fn pop_outer(&mut self) -> Option<NodeId> {
         let id = self.outer_head()?;
         let next = self.nodes.link(id);
-        self.set_outer_head(next, if next.is_none() { None } else { self.outer_tail() });
+        self.set_outer_head(
+            next,
+            if next.is_none() {
+                None
+            } else {
+                self.outer_tail()
+            },
+        );
         self.nodes.set_link(id, None);
         Some(id)
     }
@@ -516,7 +520,9 @@ impl Vm {
             Some(Node::Kern { width, .. }) => {
                 self.page_total += self.page_depth + width;
             }
-            Some(Node::Glue { mut spec, subtype, .. }) => {
+            Some(Node::Glue {
+                mut spec, subtype, ..
+            }) => {
                 let order = (spec.stretch_order as usize).min(3);
                 self.page_stretch[order] += spec.stretch;
                 self.page_shrink += spec.shrink;
@@ -561,10 +567,7 @@ impl Vm {
 
     fn page_badness(&self) -> i32 {
         if self.page_total < self.page_goal {
-            if self.page_stretch[1] != 0
-                || self.page_stretch[2] != 0
-                || self.page_stretch[3] != 0
-            {
+            if self.page_stretch[1] != 0 || self.page_stretch[2] != 0 || self.page_stretch[3] != 0 {
                 0
             } else {
                 arith::badness(self.page_goal - self.page_total, self.page_stretch[0])
@@ -883,10 +886,9 @@ impl Vm {
         let mut append_content = content;
         if best == Some(p) {
             if self.page_ins[idx].split_up {
-                if let (Some(broken_ptr), Some(broken_ins)) = (
-                    self.page_ins[idx].broken_ptr,
-                    self.page_ins[idx].broken_ins,
-                ) {
+                if let (Some(broken_ptr), Some(broken_ins)) =
+                    (self.page_ins[idx].broken_ptr, self.page_ins[idx].broken_ins)
+                {
                     if broken_ins == p {
                         let mut prefix = content;
                         if prefix == Some(broken_ptr) {
@@ -1335,10 +1337,7 @@ impl Vm {
     /// §1039 `its_all_over`.
     pub(crate) fn its_all_over(&mut self) -> bool {
         if self.mode > 0 {
-            if self.page_head.is_none()
-                && self.outer_head().is_none()
-                && self.dead_cycles == 0
-            {
+            if self.page_head.is_none() && self.outer_head().is_none() && self.dead_cycles == 0 {
                 return true;
             }
             self.back_input();

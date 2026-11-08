@@ -192,6 +192,24 @@ by `scripts/vm-normalize.py`:
 the reviewed math merge plus 17 page/mark traces).  The format-reload test
 runs each gated trace twice.
 
+### Real-format probe (non-gating)
+
+With temporary no-op `glyphtounicode.tex`/`glyphtounicode-cmex.tex` inputs
+(the `\pdfglyphtounicode` primitive is the separate M3 PDF font-mapping
+gap), `scripts/vm-latex-fmt.sh none` builds the real `pdflatex.ini` format
+on this branch: it reaches `Beginning to dump`, writes a 10.9 MB `.lfmt`,
+and the normalized log matches pdfTeX through `latex.ltx` 22348-22350,
+including `\c__mark_class_2e-left_mark=\marks1`,
+`\c__mark_class_2e-right_mark=\marks2` and
+`\c__mark_class_2e-right-nonempty_mark=\marks3`.  The first difference is
+the known missing dump memory-statistics block.  This proves the LaTeX
+`\ifx\marks\@undefined` guard takes the e-TeX branch and `\NewMarkClass`
+allocates real mark classes through our primitives rather than a workaround.
+It is not M1 acceptance: the glyph stubs, dump statistics, everyjob/banner
+output and the PDF back end remain outside this slice.  The current
+unstubbed probe stops earlier at the unrelated missing `\pdfglyphtounicode`
+primitive.
+
 ## Remaining gaps (not claimed)
 
 - M3 PDF/DVI shipout, `\shipout`/`\tracingoutput`, page counters `[n]` and
