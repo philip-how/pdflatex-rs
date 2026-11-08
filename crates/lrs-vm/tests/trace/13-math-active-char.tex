@@ -1,0 +1,32 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+{\catcode`\Q=13 \gdef Q{xy}}
+\mathcode`\Q="8000
+\setbox0=\hbox{$Q$}
+\showbox0
+\setbox0=\hbox{$\mathord{Q}$}
+\showbox0
+\setbox0=\hbox{$\char`\Q$}
+\showbox0
+\setbox0=\hbox{$\mathord{\char`\Q}$}
+\showbox0
+\setbox0=\hbox{$x^{\char`\Q}$}
+\showbox0
+\setbox0=\hbox{$x^\char`\Q$}
+\showbox0
+\def\qtoken{Q}
+\def\qchar{\char`\Q}
+\setbox0=\hbox{$\qtoken$}
+\showbox0
+\setbox0=\hbox{$\mathord{\qchar}$}
+\showbox0
+\setbox0=\hbox{$x^{\qchar}$}
+\showbox0
+\setbox0=\hbox{$x^\qchar$}
+\showbox0
+\end

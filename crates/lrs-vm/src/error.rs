@@ -4,8 +4,8 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
 use crate::{
-    ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE, InputName, InputState, LexState,
-    MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY, Vm,
+    InputName, InputState, LexState, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING,
+    ERROR_STOP_MODE, MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY,
 };
 
 impl Vm {
@@ -464,9 +464,9 @@ impl Vm {
             } else if level.mode.abs() == crate::cmd::HMODE {
                 self.print_nl("spacefactor ");
                 self.print_int(level.space_factor);
-            } else {
-                self.print_nl("prevdepth ");
-                self.print_str("ignored");
+            } else if let Some(frac) = level.incompleat_noad {
+                self.print_str("this will begin denominator of:");
+                self.show_box(frac);
             }
         }
     }

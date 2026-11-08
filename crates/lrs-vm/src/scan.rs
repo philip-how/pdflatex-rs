@@ -456,6 +456,21 @@ impl Vm {
         }
     }
 
+    /// §463: `scan_twenty_seven_bit_int`, used by `\delimiter` codes.
+    pub fn scan_twenty_seven_bit_int(&mut self) {
+        self.scan_int();
+        let v = self.cur_val.int();
+        if v < 0 || v > 0x7FF_FFFF {
+            self.print_err("Bad delimiter code");
+            self.help(&[
+                "A numeric delimiter code must be between 0 and 2^{27}-1.",
+                "I changed this one to zero.",
+            ]);
+            self.int_error(v);
+            self.cur_val = ScannedValue::Int(0);
+        }
+    }
+
     // §462: scan_something_internal.
     pub fn scan_something_internal(&mut self, level: ValueLevel, negative: bool) {
         // pdftex.web §51: the internalised `\pdfprimitive` marker makes the
@@ -705,6 +720,9 @@ impl Vm {
                             Some(crate::nodes::Node::Kern { .. }) => 12,
                             Some(crate::nodes::Node::Penalty { .. }) => 13,
                             Some(crate::nodes::Node::Unset(_)) => 14,
+                            Some(crate::nodes::Node::Noad(_))
+                            | Some(crate::nodes::Node::Style { .. })
+                            | Some(crate::nodes::Node::Choice { .. }) => 15,
                             None => -1,
                         },
                     });
@@ -1382,6 +1400,10 @@ impl Vm {
             }
             self.cur_val = ScannedValue::Int(val);
             self.attach_fraction(&mut f, &mut arith_error);
+            // §456: an `fil` unit falls through to `done`, the optional
+            // space and the sign, exactly like the other units.
+            self.scan_optional_space();
+            self.attach_sign(negative, arith_error);
         } else {
             // §457: an internal dimension may follow the number.
             let save_cur_val = val;
@@ -1454,6 +1476,12 @@ impl Vm {
                     self.cur_val = ScannedValue::Int(val);
                     self.attach_fraction(&mut f, &mut arith_error);
                 }
+                // §456-459: `mu` units reach `attach_fraction`, then the
+                // common `done` path scans an optional space and applies the
+                // sign.  (scan_glue negates only its outer width; plus/minus
+                // components take their own sign here.)
+                self.scan_optional_space();
+                self.attach_sign(negative, arith_error);
             } else {
                 // §460: true and the ordinary units.
                 if self.scan_keyword("true") {

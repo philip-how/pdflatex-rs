@@ -42,9 +42,10 @@ box is already vertical, no token is inserted.
 `Whatsit::Language` now carries `left_hyphen_min`/`right_hyphen_min`
 (pdftex.web §17), and `\language` changes inside a live paragraph emit a
 language whatsit via `fix_language`.  This changes the serialized format
-layout, so `dump::VERSION` is **7**; the format tests assert 7 and reject
-older files.  The independent M2c math candidate also used schema 6, so this
-branch deliberately takes the next free version rather than reusing it.
+layout, so the paragraph slice used schema **7**; the independent M2c math
+candidate used schema 6.  The combined integration candidate takes the
+next free version, **8**; the format tests assert 8 and reject older
+files, including schemas 5-7.
 
 ## Source sections
 
@@ -96,11 +97,13 @@ New or newly gated traces (`pdftex -ini -etex`, normalized with
   supplies their missing builder: `01-lexer-blank-line-par`, five 11-box
   packing cases with vertical kerns/`\copy`, and `17-hyph-too-late`.
 
-`scripts/vm-diff.sh` passes for every one of these traces.  The whole
-suite is green on `cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING`
-has 199 entries.  The format-reload test runs every gated trace twice
-(INITEX and reloaded format); the pattern-loading hyphenation trace and the
-`\patterns`-after-typesetting trace are marked `%!initex-only` explicitly.
+`scripts/vm-diff.sh` passes for every one of these traces.  In the combined
+math integration candidate the whole suite is green on
+`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has 221 entries
+(201 paragraph/packing plus 20 gated math traces).  The format-reload test
+runs every gated trace twice (INITEX and reloaded format); the
+pattern-loading hyphenation trace and the `\patterns`-after-typesetting
+trace are marked `%!initex-only` explicitly.
 
 ## Remaining work (not claimed)
 
@@ -119,8 +122,9 @@ has 199 entries.  The format-reload test runs every gated trace twice
 - `\vadjust`, `\mark`, `\insert` are absent (M2e), so line penalties around
   them cannot be exercised.  `\lastlinefit` (e-TeX) is not implemented and
   its default 0 is assumed.
-- `\indent` inside math appends a box node rather than a `sub_box` noad
-  until M2c exists.
+- `\indent` inside math still appends a box node rather than a `sub_box`
+  noad; the math node types now exist, so this is a small remaining
+  integration gap rather than an M2c prerequisite.
 - Page building (`build_page`), `\output` and the page/contribution split
   are M2e; line boxes are appended to the current vertical list only.
 

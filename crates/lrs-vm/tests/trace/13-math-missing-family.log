@@ -1,0 +1,42 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-missing-family.tex
+(./13-math-missing-family.tex (./prelude.tex)
+! \textfont 4 is undefined (character A).
+l.8 \setbox0=\hbox{$\fam4 AA$
+                             }\showbox0
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+! \textfont 4 is undefined (character A).
+l.8 \setbox0=\hbox{$\fam4 AA$
+                             }\showbox0
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.8 \setbox0=\hbox{$\fam4 AA$}\showbox0
+                                       
+
+> \box0=
+\hbox(6.83331+0.0)x7.50002
+.\mathon
+.\tenrm A
+.\mathoff
+
+! OK.
+l.9 \setbox0=\hbox{$\fam0\char255 A$}\showbox0
+                                              
+
+ )
+No pages of output.

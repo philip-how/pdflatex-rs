@@ -1,0 +1,28 @@
+\input prelude
+\showboxdepth=4 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\hsize=100pt \parindent=0pt \baselineskip=12pt
+\partokenname\p
+\def\p{\message{PAR-TOKEN}\par}
+\partokencontext=1
+\everypar={\message{EVERY-PAR}}
+\everyhbox={\message{EVERY-HBOX}}
+\everyvbox={\message{EVERY-VBOX}}
+\setbox0=\hbox{$A$}
+\showbox0
+\setbox1=\vbox{$B$}
+\showbox1
+\setbox2=\vbox{\hbox{$C$} $D$}
+\showbox2
+\setbox3=\hbox{\vbox{$E$}}
+\showbox3
+\partokencontext=0
+\setbox4=\vbox{$F$}
+\showbox4
+\setbox5=\vbox{$G$\par}
+\showbox5
+\end

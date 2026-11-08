@@ -6,11 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
-use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
+use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -18,6 +18,8 @@ pub const NULL_FLAG: i32 = -0x4000_0000;
 pub const IGNORE_DEPTH: i32 = -65_536_000;
 // §108: `max_dimen` = 2^30 - 1.
 pub const MAX_DIMEN: i32 = 0x3fff_ffff;
+// §1120: `default_code` for a fraction's default rule thickness.
+pub const DEFAULT_CODE: i32 = 0x4000_0000;
 // §640: make_box modifiers.
 pub const BOX_CODE: i32 = 0;
 pub const COPY_CODE: i32 = 1;
@@ -106,6 +108,152 @@ pub struct UnsetNode {
     pub glue_order: u8,
     pub glue_sign: u8,
     pub span_count: u16,
+}
+
+// §1120/§1130: noad classes (`ord_noad` .. `inner_noad`) and the other
+// noad kinds, with TeX's numeric order (types 20..35 in tex.web).
+pub const ORD_NOAD: u8 = 0;
+pub const OP_NOAD: u8 = 1;
+pub const BIN_NOAD: u8 = 2;
+pub const REL_NOAD: u8 = 3;
+pub const OPEN_NOAD: u8 = 4;
+pub const CLOSE_NOAD: u8 = 5;
+pub const PUNCT_NOAD: u8 = 6;
+pub const INNER_NOAD: u8 = 7;
+pub const RADICAL_NOAD: u8 = 8;
+pub const FRACTION_NOAD: u8 = 9;
+pub const UNDER_NOAD: u8 = 10;
+pub const OVER_NOAD: u8 = 11;
+pub const ACCENT_NOAD: u8 = 12;
+pub const VCENTER_NOAD: u8 = 13;
+pub const LEFT_NOAD: u8 = 14;
+pub const RIGHT_NOAD: u8 = 15;
+
+// §1120: `subtype` of an op noad.
+pub const NOAD_NORMAL: u8 = 0;
+pub const NOAD_LIMITS: u8 = 1;
+pub const NOAD_NO_LIMITS: u8 = 2;
+
+// §1130: even style codes; add one for the cramped variant.
+pub const DISPLAY_STYLE: u8 = 0;
+pub const TEXT_STYLE: u8 = 2;
+pub const SCRIPT_STYLE: u8 = 4;
+pub const SCRIPT_SCRIPT_STYLE: u8 = 6;
+
+/// One of a noad's principal fields (`tex.web` §1120).  The variants mirror
+/// TeX's `math_type`; `SubMlist(None)` is an empty formula and is not the
+/// same as `Empty`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum MathField {
+    Empty,
+    MathChar { fam: u8, character: u8 },
+    MathTextChar { fam: u8, character: u8 },
+    SubBox(NodeId),
+    SubMlist(Option<NodeId>),
+}
+
+impl MathField {
+    pub fn is_empty(&self) -> bool {
+        matches!(self, MathField::Empty)
+    }
+
+    pub fn math_char(&self) -> Option<(u8, u8)> {
+        match *self {
+            MathField::MathChar { fam, character } | MathField::MathTextChar { fam, character } => {
+                Some((fam, character))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// §1128: the four subfields of a delimiter field.  TeX's null delimiter is
+/// all zeroes, hence `Default`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Delimiter {
+    pub small_fam: u8,
+    pub small_char: u8,
+    pub large_fam: u8,
+    pub large_char: u8,
+}
+
+/// §1120-1140: a math noad.  The width of the record covers every noad kind;
+/// fields unused by a given kind stay empty/zero.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct NoadNode {
+    /// `ord_noad` .. `right_noad`.
+    pub kind: u8,
+    pub subtype: u8,
+    pub nucleus: MathField,
+    pub supscr: MathField,
+    pub subscr: MathField,
+    /// `accent_chr` for an accent noad.
+    pub accent: MathField,
+    /// `thickness` of a fraction noad (`default_code` for the default rule).
+    pub thickness: i32,
+    pub left_delimiter: Delimiter,
+    pub right_delimiter: Delimiter,
+    /// §680 `new_hlist`: first-pass translation; `None` before conversion.
+    pub new_hlist: Option<NodeId>,
+}
+
+impl NoadNode {
+    pub fn new(kind: u8) -> NoadNode {
+        NoadNode {
+            kind,
+            subtype: NOAD_NORMAL,
+            nucleus: MathField::Empty,
+            supscr: MathField::Empty,
+            subscr: MathField::Empty,
+            accent: MathField::Empty,
+            thickness: 0,
+            left_delimiter: Delimiter::default(),
+            right_delimiter: Delimiter::default(),
+            new_hlist: None,
+        }
+    }
+
+    pub fn field(&self, field: NoadField) -> &MathField {
+        match field {
+            NoadField::Nucleus => &self.nucleus,
+            NoadField::Sup => &self.supscr,
+            NoadField::Sub => &self.subscr,
+            NoadField::Accent => &self.accent,
+        }
+    }
+
+    pub fn field_mut(&mut self, field: NoadField) -> &mut MathField {
+        match field {
+            NoadField::Nucleus => &mut self.nucleus,
+            NoadField::Sup => &mut self.supscr,
+            NoadField::Sub => &mut self.subscr,
+            NoadField::Accent => &mut self.accent,
+        }
+    }
+}
+
+/// A destination for `scan_math`'s field (§1150 `scan_math(p)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum NoadField {
+    Nucleus,
+    Sup,
+    Sub,
+    Accent,
+}
+
+/// Where a nested `{...}` math list must be stored when its group closes
+/// (TeX's `saved(0)` field pointer, kept typed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MathTarget {
+    Field {
+        noad: NodeId,
+        field: NoadField,
+    },
+    /// `\mathchoice`: choose one of the four mlists of `noad`.
+    Choice {
+        noad: NodeId,
+        stage: u8,
+    },
 }
 
 /// A whatsit (`tex.web` §135).  The pdfTeX variants leave room for the
@@ -302,6 +450,16 @@ pub enum Node {
         subtype: u8,
         width: i32,
     },
+    Noad(NoadNode),
+    Style {
+        subtype: u8,
+    },
+    Choice {
+        display: Option<NodeId>,
+        text: Option<NodeId>,
+        script: Option<NodeId>,
+        script_script: Option<NodeId>,
+    },
     Glue {
         spec: GlueSpec,
         subtype: u8,
@@ -356,6 +514,16 @@ pub(crate) enum FormatNode {
     Math {
         subtype: u8,
         width: i32,
+    },
+    Noad(NoadNode),
+    Style {
+        subtype: u8,
+    },
+    Choice {
+        display: Option<NodeId>,
+        text: Option<NodeId>,
+        script: Option<NodeId>,
+        script_script: Option<NodeId>,
     },
     Glue {
         spec: GlueSpec,
@@ -426,6 +594,19 @@ impl Node {
             },
             Node::Whatsit(w) => FormatNode::Whatsit(w.capture_format(capture)),
             Node::Math { subtype, width } => FormatNode::Math { subtype, width },
+            Node::Noad(n) => FormatNode::Noad(n),
+            Node::Style { subtype } => FormatNode::Style { subtype },
+            Node::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            } => FormatNode::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            },
             Node::Glue {
                 spec,
                 subtype,
@@ -497,6 +678,19 @@ impl Node {
             },
             FormatNode::Whatsit(w) => Node::Whatsit(Whatsit::restore_format(w, resolver)?),
             FormatNode::Math { subtype, width } => Node::Math { subtype, width },
+            FormatNode::Noad(n) => Node::Noad(n),
+            FormatNode::Style { subtype } => Node::Style { subtype },
+            FormatNode::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            } => Node::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            },
             FormatNode::Glue {
                 spec,
                 subtype,
@@ -710,6 +904,27 @@ impl NodeArena {
                 Node::Glue { leader, .. } => {
                     *leader = self.copy_node_list(*leader);
                 }
+                Node::Noad(n) => {
+                    for field in [&mut n.nucleus, &mut n.supscr, &mut n.subscr, &mut n.accent] {
+                        match field {
+                            MathField::SubBox(id) => *id = self.copy_node_list(Some(*id)).unwrap(),
+                            MathField::SubMlist(list) => *list = self.copy_node_list(*list),
+                            _ => {}
+                        }
+                    }
+                    n.new_hlist = self.copy_node_list(n.new_hlist);
+                }
+                Node::Choice {
+                    display,
+                    text,
+                    script,
+                    script_script,
+                } => {
+                    *display = self.copy_node_list(*display);
+                    *text = self.copy_node_list(*text);
+                    *script = self.copy_node_list(*script);
+                    *script_script = self.copy_node_list(*script_script);
+                }
                 _ => {}
             }
             let new = self.alloc(node);
@@ -750,6 +965,27 @@ impl NodeArena {
                     self.flush_node_list(*post_break);
                 }
                 Node::Glue { leader, .. } => self.flush_node_list(*leader),
+                Node::Noad(n) => {
+                    for field in [&n.nucleus, &n.supscr, &n.subscr, &n.accent] {
+                        match field {
+                            MathField::SubBox(id) => self.flush_node_list(Some(*id)),
+                            MathField::SubMlist(list) => self.flush_node_list(*list),
+                            _ => {}
+                        }
+                    }
+                    self.flush_node_list(n.new_hlist);
+                }
+                Node::Choice {
+                    display,
+                    text,
+                    script,
+                    script_script,
+                } => {
+                    self.flush_node_list(*display);
+                    self.flush_node_list(*text);
+                    self.flush_node_list(*script);
+                    self.flush_node_list(*script_script);
+                }
                 _ => {}
             }
             p = slot.link;
@@ -769,6 +1005,10 @@ pub struct SemanticNest {
     pub space_factor: i32,
     pub prev_graf: i32,
     pub mode_line: i32,
+    /// `aux` in math mode: the fraction noad waiting for its denominator.
+    pub incompleat_noad: Option<NodeId>,
+    /// Field that the current `{...}` math group must fill (`saved(0)`).
+    pub math_target: Option<MathTarget>,
 }
 
 impl SemanticNest {
@@ -781,6 +1021,8 @@ impl SemanticNest {
             space_factor: 1000,
             prev_graf: 0,
             mode_line: 0,
+            incompleat_noad: None,
+            math_target: None,
         }
     }
 }
@@ -1277,9 +1519,15 @@ impl Vm {
             self.cur_list.space_factor = 1000;
             self.tail_append(node);
         } else {
-            // Math boxes become `sub_box` noads in M2c; until noads exist the
-            // box is appended directly so later math work has the node.
-            self.tail_append(node);
+            // §1120: a box completed in math mode becomes an ord noad whose
+            // nucleus is a sub_box.
+            let n = self
+                .nodes
+                .alloc(crate::nodes::Node::Noad(crate::nodes::NoadNode {
+                    nucleus: crate::nodes::MathField::SubBox(node),
+                    ..crate::nodes::NoadNode::new(crate::nodes::ORD_NOAD)
+                }));
+            self.tail_append(n);
         }
     }
 
@@ -2225,7 +2473,7 @@ impl Vm {
         } else {
             self.print_font_id_text(font);
             self.print_char(b' ' as i32);
-            self.print_byte(character as i32);
+            self.print_byte_public(character as i32);
         }
     }
 
@@ -2235,6 +2483,130 @@ impl Vm {
         } else {
             self.print_scaled(d);
         }
+    }
+
+    /// §173/§198: `print_style`.
+    fn print_style(&mut self, style: u8) {
+        self.print_esc(match style / 2 {
+            0 => "displaystyle",
+            1 => "textstyle",
+            2 => "scriptstyle",
+            _ => "scriptscriptstyle",
+        });
+    }
+
+    /// §198: `print_fam_and_char`.
+    fn print_fam_and_char(&mut self, fam: u8, character: u8) {
+        self.print_esc("fam");
+        self.print_int(fam as i32);
+        self.print_char(b' ' as i32);
+        self.print_char(character as i32);
+    }
+
+    /// §198: `print_delimiter` (24-bit hex, as TeX prints it).
+    fn print_delimiter(&mut self, d: &Delimiter) {
+        let a = ((d.small_fam as i32) * 256 + d.small_char as i32) * 0x1000
+            + (d.large_fam as i32) * 256
+            + d.large_char as i32;
+        if a < 0 {
+            self.print_int(a);
+        } else {
+            self.print_hex(a);
+        }
+    }
+
+    fn print_subsidiary_data(&mut self, field: &MathField, c: u8) {
+        if self.display_prefix.len() as i32 >= self.depth_threshold {
+            if !field.is_empty() {
+                self.print_str(" []");
+            }
+            return;
+        }
+        self.display_prefix.push(c);
+        match field {
+            MathField::Empty => {}
+            MathField::MathChar { fam, character } | MathField::MathTextChar { fam, character } => {
+                self.print_ln();
+                let prefix = self.display_prefix.clone();
+                self.print_bytes(&prefix);
+                self.print_fam_and_char(*fam, *character);
+            }
+            MathField::SubBox(id) => self.show_node_list(Some(*id)),
+            MathField::SubMlist(None) => {
+                self.print_ln();
+                let prefix = self.display_prefix.clone();
+                self.print_bytes(&prefix);
+                self.print_str("{}");
+            }
+            MathField::SubMlist(list) => self.show_node_list(*list),
+        }
+        self.display_prefix.pop();
+    }
+
+    /// §198: display a noad exactly as `show_node_list` does.
+    fn show_noad(&mut self, n: &NoadNode) {
+        match n.kind {
+            ORD_NOAD => self.print_esc("mathord"),
+            OP_NOAD => self.print_esc("mathop"),
+            BIN_NOAD => self.print_esc("mathbin"),
+            REL_NOAD => self.print_esc("mathrel"),
+            OPEN_NOAD => self.print_esc("mathopen"),
+            CLOSE_NOAD => self.print_esc("mathclose"),
+            PUNCT_NOAD => self.print_esc("mathpunct"),
+            INNER_NOAD => self.print_esc("mathinner"),
+            OVER_NOAD => self.print_esc("overline"),
+            UNDER_NOAD => self.print_esc("underline"),
+            VCENTER_NOAD => self.print_esc("vcenter"),
+            RADICAL_NOAD => {
+                self.print_esc("radical");
+                self.print_delimiter(&n.left_delimiter);
+            }
+            ACCENT_NOAD => {
+                self.print_esc("accent");
+                if let MathField::MathChar { fam, character } = n.accent {
+                    self.print_fam_and_char(fam, character);
+                }
+            }
+            LEFT_NOAD => {
+                self.print_esc("left");
+                self.print_delimiter(&n.left_delimiter);
+            }
+            RIGHT_NOAD => {
+                self.print_esc("right");
+                self.print_delimiter(&n.left_delimiter);
+            }
+            _ => {
+                self.print_esc("fraction, thickness ");
+                if n.thickness == DEFAULT_CODE {
+                    self.print_str("= default");
+                } else {
+                    self.print_scaled(n.thickness);
+                }
+                if n.left_delimiter != Delimiter::default() {
+                    self.print_str(", left-delimiter ");
+                    self.print_delimiter(&n.left_delimiter);
+                }
+                if n.right_delimiter != Delimiter::default() {
+                    self.print_str(", right-delimiter ");
+                    self.print_delimiter(&n.right_delimiter);
+                }
+                self.print_subsidiary_data(&n.supscr, b'\\');
+                self.print_subsidiary_data(&n.subscr, b'/');
+                return;
+            }
+        }
+        if n.subtype != NOAD_NORMAL {
+            self.print_esc(if n.subtype == NOAD_LIMITS {
+                "limits"
+            } else {
+                "nolimits"
+            });
+        }
+        if n.kind < LEFT_NOAD {
+            self.print_subsidiary_data(&n.nucleus, b'.');
+        }
+        self.print_subsidiary_data(&n.supscr, b'^');
+        self.print_subsidiary_data(&n.subscr, b'_');
     }
 
     fn print_mark_text(&mut self, tokens: &TokenList) {
@@ -2404,6 +2776,26 @@ impl Vm {
                 if width != 0 {
                     self.print_str(", surrounded ");
                     self.print_scaled(width);
+                }
+            }
+            Node::Noad(n) => self.show_noad(&n),
+            Node::Style { subtype } => self.print_style(subtype),
+            Node::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            } => {
+                self.print_esc("mathchoice");
+                for (c, list) in [
+                    (b'D', display),
+                    (b'T', text),
+                    (b'S', script),
+                    (b's', script_script),
+                ] {
+                    self.display_prefix.push(c);
+                    self.show_node_list(list);
+                    self.display_prefix.pop();
                 }
             }
             Node::Glue {
@@ -2603,6 +2995,45 @@ pub enum BoxContext {
 mod tests {
     use super::*;
     use crate::cmd::BATCH_MODE;
+
+    #[test]
+    fn math_nodes_copy_and_flush_own_their_fields() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let char_kern = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: NORMAL,
+        });
+        let sub_box = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(char_kern),
+            ..BoxNode::empty(65536)
+        }));
+        let script = vm.nodes.alloc(Node::Penalty { penalty: 3 });
+        let noad = vm.nodes.alloc(Node::Noad(NoadNode {
+            nucleus: MathField::SubBox(sub_box),
+            supscr: MathField::SubMlist(Some(script)),
+            ..NoadNode::new(ORD_NOAD)
+        }));
+        let copy = vm.nodes.copy_node_list(Some(noad)).unwrap();
+        assert_ne!(copy, noad);
+        let Node::Noad(c) = vm.nodes.get(copy).unwrap() else {
+            panic!("copy is not a noad");
+        };
+        let MathField::SubBox(copy_box) = c.nucleus else {
+            panic!("copy lost the sub_box");
+        };
+        assert_ne!(copy_box, sub_box);
+        let MathField::SubMlist(Some(copy_script)) = c.supscr else {
+            panic!("copy lost the sub_mlist");
+        };
+        assert_ne!(copy_script, script);
+        vm.nodes.flush_node_list(Some(noad));
+        vm.nodes.flush_node_list(Some(copy));
+        assert_eq!(
+            vm.nodes.live_count(),
+            0,
+            "math node copy/flush leaked nodes"
+        );
+    }
 
     #[test]
     fn arena_reuses_freed_slots() {

@@ -1,0 +1,89 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-classes.tex
+(./13-math-classes.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+1.94444)x40.62854
+.\mathon
+.\teni a
+.\glue(\thinmuskip) 0.0
+.\hbox(6.94444+0.0)x4.29166, shifted 0.97223
+..\teni b
+.\glue(\thinmuskip) 0.0
+.\teni c
+.\glue(\thickmuskip) 0.0
+.\teni d
+.\glue(\thickmuskip) 0.0
+.\teni e
+.\teni f
+.\kern1.0764
+.\teni g
+.\kern0.35878
+.\glue(\thinmuskip) 0.0
+.\teni h
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(4.33334+1.94444)x17.11578
+.\mathon
+.\teni x
+.\sevenrm +
+.\teni y
+.\kern0.35878
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(6.83331+0.0)x7.23265
+.\mathon
+.\teni T
+.\kern1.3889
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+> \mathord=\mathord.
+l.15 \show\mathord
+                   \show\mathop \show\mathbin \show\mathrel
+
+> \mathop=\mathop.
+l.15 \show\mathord \show\mathop
+                                \show\mathbin \show\mathrel
+
+> \mathbin=\mathbin.
+l.15 \show\mathord \show\mathop \show\mathbin
+                                              \show\mathrel
+
+> \mathrel=\mathrel.
+l.15 ...d \show\mathop \show\mathbin \show\mathrel
+                                                  
+
+> \mathopen=\mathopen.
+l.16 \show\mathopen
+                    \show\mathclose \show\mathpunct \show\mathinner
+
+> \mathclose=\mathclose.
+l.16 \show\mathopen \show\mathclose
+                                    \show\mathpunct \show\mathinner
+
+> \mathpunct=\mathpunct.
+l.16 ...w\mathopen \show\mathclose \show\mathpunct
+                                                   \show\mathinner
+
+> \mathinner=\mathinner.
+l.16 ...\mathclose \show\mathpunct \show\mathinner
+                                                  
+
+ )
+No pages of output.

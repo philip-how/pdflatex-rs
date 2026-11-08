@@ -1,0 +1,41 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-ligatures.tex
+(./13-math-ligatures.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+1.94444)x38.72302
+.\mathon
+.\teni f
+.\kern1.0764
+.\teni f
+.\kern1.0764
+.\teni i
+.\tenrm +
+.\teni A
+.\teni V
+.\kern2.22223
+.\mathoff
+.\kern 0.0
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \box0=
+\hbox(6.94444+1.94444)x18.75467
+.\mathon
+.\teni x
+.\tenrm '
+.\teni y
+.\kern0.35878
+.\tenrm "
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

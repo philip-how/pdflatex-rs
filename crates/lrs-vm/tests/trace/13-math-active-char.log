@@ -1,0 +1,139 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-active-char.tex
+(./13-math-active-char.tex (./prelude.tex)
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\teni x
+.\teni y
+.\kern0.35878
+.\mathoff
+
+
+! OK.
+l.11 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\hbox(4.30554+1.94444)x10.97687
+..\teni x
+..\teni y
+..\kern0.35878
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\teni x
+.\teni y
+.\kern0.35878
+.\mathoff
+
+! OK.
+l.15 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\hbox(4.30554+1.94444)x10.97687
+..\teni x
+..\teni y
+..\kern0.35878
+.\mathoff
+
+! OK.
+l.17 \showbox0
+              
+
+> \box0=
+\hbox(7.93446+0.0)x16.69214
+.\mathon
+.\teni x
+.\hbox(4.30554+1.94444)x10.97687, shifted -3.62892
+..\teni x
+..\teni y
+..\kern0.35878
+.\mathoff
+
+! OK.
+l.19 \showbox0
+              
+
+> \box0=
+\hbox(7.93446+1.94444)x16.69214
+.\mathon
+.\teni x
+.\hbox(4.30554+0.0)x5.71527, shifted -3.62892
+..\teni x
+.\teni y
+.\kern0.35878
+.\mathoff
+
+! OK.
+l.21 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\teni x
+.\teni y
+.\kern0.35878
+.\mathoff
+
+! OK.
+l.25 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.94444)x10.97687
+.\mathon
+.\hbox(4.30554+1.94444)x10.97687
+..\teni x
+..\teni y
+..\kern0.35878
+.\mathoff
+
+! OK.
+l.27 \showbox0
+              
+
+> \box0=
+\hbox(7.93446+0.0)x16.69214
+.\mathon
+.\teni x
+.\hbox(4.30554+1.94444)x10.97687, shifted -3.62892
+..\teni x
+..\teni y
+..\kern0.35878
+.\mathoff
+
+! OK.
+l.29 \showbox0
+              
+
+> \box0=
+\hbox(7.93446+1.94444)x16.69214
+.\mathon
+.\teni x
+.\hbox(4.30554+0.0)x5.71527, shifted -3.62892
+..\teni x
+.\teni y
+.\kern0.35878
+.\mathoff
+
+! OK.
+l.31 \showbox0
+              
+
+ )
+No pages of output.

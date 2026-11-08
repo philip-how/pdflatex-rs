@@ -304,12 +304,8 @@ impl FormatState {
             .map(|state| FormatInputState::capture(state, &mut capture))
             .collect();
         let cur_val = cur_val.capture_format(&mut capture);
-        let split_first_mark = split_first_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
-        let split_bot_mark = split_bot_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
+        let split_first_mark = split_first_mark.as_ref().map(|list| capture.intern(list));
+        let split_bot_mark = split_bot_mark.as_ref().map(|list| capture.intern(list));
 
         FormatState {
             token_lists: capture.into_table(),
@@ -660,6 +656,124 @@ mod tests {
             .toks_regs
             .get(0)
             .ptr_eq(&second.eqtb.toks_regs.get(0)));
+    }
+
+    #[test]
+    fn live_mathlists_and_paragraph_nests_survive_a_snapshot() {
+        use crate::cmd::{HMODE, MMODE};
+        use crate::nodes::{
+            MathField, MathTarget, NoadField, NoadNode, Node, SemanticNest, FRACTION_NOAD, ORD_NOAD,
+        };
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let font = crate::ids::FontId(0);
+
+        // An actual mlist behind a noad nucleus: char -> kern.
+        let inner_char = vm.nodes.alloc(Node::Char {
+            font,
+            character: b'x',
+        });
+        let inner_kern = vm.nodes.alloc(Node::Kern {
+            width: 12345,
+            subtype: crate::nodes::NORMAL,
+        });
+        vm.nodes.set_link(inner_char, Some(inner_kern));
+
+        let noad = vm.nodes.alloc(Node::Noad(NoadNode {
+            kind: ORD_NOAD,
+            nucleus: MathField::SubMlist(Some(inner_char)),
+            supscr: MathField::MathChar {
+                fam: 1,
+                character: b'2',
+            },
+            ..NoadNode::new(ORD_NOAD)
+        }));
+        let frac = vm.nodes.alloc(Node::Noad(NoadNode::new(FRACTION_NOAD)));
+        let tail = vm.nodes.alloc(Node::Penalty { penalty: 7 });
+        vm.nodes.set_link(noad, Some(tail));
+
+        // The enclosing horizontal paragraph level: char -> glue.
+        let p_char = vm.nodes.alloc(Node::Char {
+            font,
+            character: b'A',
+        });
+        let p_glue = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec::default(),
+            subtype: crate::nodes::NORMAL,
+            leader: None,
+        });
+        vm.nodes.set_link(p_char, Some(p_glue));
+        let mut paragraph = SemanticNest::new();
+        paragraph.mode = HMODE;
+        paragraph.head = Some(p_char);
+        paragraph.tail = Some(p_glue);
+        paragraph.prev_graf = 0o40600001;
+        paragraph.space_factor = 1000;
+        vm.nest.push(paragraph);
+
+        // The live math level with the incompleat fraction and a pending
+        // field target (TeX's `aux` and `saved(0)`).
+        vm.mode = -MMODE;
+        vm.cur_list.mode = -MMODE;
+        vm.cur_list.head = Some(noad);
+        vm.cur_list.tail = Some(tail);
+        vm.cur_list.incompleat_noad = Some(frac);
+        vm.cur_list.math_target = Some(MathTarget::Field {
+            noad,
+            field: NoadField::Sup,
+        });
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let state: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = state.restore().unwrap();
+
+        assert_eq!(state.cur_list.mode, -MMODE);
+        assert_eq!(state.cur_list.incompleat_noad, Some(frac));
+        assert_eq!(
+            state.cur_list.math_target,
+            Some(MathTarget::Field {
+                noad,
+                field: NoadField::Sup,
+            })
+        );
+        let Some(Node::Noad(saved)) = state.nodes.get(noad) else {
+            panic!("noad did not survive the snapshot");
+        };
+        assert_eq!(saved.kind, ORD_NOAD);
+        assert_eq!(
+            saved.nucleus,
+            MathField::SubMlist(Some(inner_char)),
+            "nested mlist alias changed"
+        );
+        assert_eq!(
+            saved.supscr,
+            MathField::MathChar {
+                fam: 1,
+                character: b'2'
+            }
+        );
+        assert_eq!(state.nodes.link(noad), Some(tail));
+        assert_eq!(state.nodes.link(inner_char), Some(inner_kern));
+        assert!(matches!(
+            state.nodes.get(inner_kern),
+            Some(Node::Kern {
+                width: 12345,
+                subtype: crate::nodes::NORMAL
+            })
+        ));
+        assert!(matches!(
+            state.nodes.get(frac),
+            Some(Node::Noad(NoadNode {
+                kind: FRACTION_NOAD,
+                ..
+            }))
+        ));
+
+        let paragraph = &state.nest[0];
+        assert_eq!(paragraph.mode, HMODE);
+        assert_eq!(paragraph.prev_graf, 0o40600001);
+        assert_eq!(paragraph.head, Some(p_char));
+        assert_eq!(paragraph.tail, Some(p_glue));
+        assert_eq!(state.nodes.link(p_char), Some(p_glue));
     }
 
     #[test]

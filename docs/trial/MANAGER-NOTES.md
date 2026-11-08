@@ -79,9 +79,9 @@ next.  Keep it short; replace, don't append history.
    suite green; negative-level trace matches live pdfTeX, PASSING=177.
    Mode-000 file lookup and all Python splitlines separator fixtures verified.
    Merged source exactly matches tested candidate; combined snapshot schema5.
-   Format still incomplete: candidate reaches fontmath.ltx:189, missing actual
-   math-class primitives (M2c below). No format/reload acceptance;
-   partokencontext awaits horizontal finish (M2b below).
+   Format still incomplete: combined reviewed source reaches fontmath.ltx:410,
+   missing actual mathaccent (nextM2c slice). No format/reload acceptance;
+   partokencontext horizontalfinish implemented, other sites remain.
    Earlier suspected noexpand-unless display mismatch was not reproduced
    by Grok re-review (both engines trace relax); don't treat it as a blocker.
 3. **M2a first packing slice merged:** recovery `d1de4bb` plus Sol review
@@ -100,21 +100,18 @@ next.  Keep it short; replace, don't append history.
    Math corrected standalone195 at a6f472b included seven Grok fixes and
    small Sol-high followups (no vertical error retryloop, failedfetch clears
    nucleus, ligature byte printer). Superseded by combined candidate below.
-   **Combined paragraph/math candidate:** `971d1d2`, branch
-   origin/t3/integrate-math-paragraph-tracks, worktree t3-140080a4. Actual
-   schema8 and PASSING221; three cross-track live tests exercise verticalmath,
-   vertical mu recovery, partokencontext/hooks/nestedboxes. Manager selected
-   live cross/math/negative-demerit regressions equal pdfTeX. Full independent
-   checks GREEN, PASSING221. Debug format run hit honest45s cap, not a pass;
-   optimized release run independently exits3 at missingmathaccent410
-   (prefix only, no acceptance). Still UNMERGED: TerraHIGH review ended
-   incomplete (no verified blocker), not approval. Fresh focused SolHIGH
-   completion review covers ownership/snapshot/scanner/parentoracleunion:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3Abd4c9fd4-0607-4821-b4a9-1bc05af38c87`.
-   Next format blocker remains mathaccentfontmath410; no acceptance/dump.
-   Only after reviewed merge start next math accents/fractions/delimiters
-   and M2d alignment (not started). Reconcile schema layouts, feature-only
-   explicit pushes, keep compiling agents to two/three.
+   **Combined paragraph/math merged from971d1d2:** manager independent
+   VM/kpse suite green, PASSING221; selected live crosscases equal pdfTeX.
+   Sol explicitlyHIGH completed integration review (no blockers): parent
+   fixture/oracle preservation, arena ownership, full snapshot aliases/nests,
+   scanner/dispatch and independent crosscases. Schema8 rejects5/6/7.
+   Reviewed source exactly matches merged crates/scripts. Snapshot tests
+   establish structural restoration, not mid-formula execution continuation.
+   Debug format run hit45s cap; release independently stops at mathaccent
+   fontmath.ltx410 in8s and exits3 honestly. NoM1acceptance/dump/reload.
+   Next: DeepSeek math accents/fractions/delimiters (startwithmathaccent)
+   and M2d alignment in parallel, isolated feature branches, atmost2building.
+   Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull

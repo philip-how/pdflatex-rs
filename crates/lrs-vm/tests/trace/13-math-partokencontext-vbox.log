@@ -1,0 +1,174 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-partokencontext-vbox.tex
+(./13-math-partokencontext-vbox.tex (./prelude.tex) EVERY-HBOX
+> \box0=
+\hbox(6.83331+0.0)x7.50002
+.\mathon
+.\teni A
+.\mathoff
+
+
+! OK.
+l.16 \showbox0
+              
+
+EVERY-VBOX EVERY-PAR PAR-TOKEN
+Underfull \hbox (badness 10000) in paragraph at lines 17--17
+[]$\teni B$
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni B
+.\kern0.50172
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(6.83331+0.0)x100.0
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\teni B
+..\kern0.50172
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.18 \showbox1
+              
+
+EVERY-VBOX EVERY-HBOX EVERY-PAR PAR-TOKEN
+Underfull \hbox (badness 10000) in paragraph at lines 19--19
+[]$\teni D$
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni D
+.\kern0.27779
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box2=
+\vbox(18.83331+0.0)x100.0
+.\hbox(6.83331+0.0)x7.86249
+..\mathon
+..\teni C
+..\kern0.71527
+..\mathoff
+.\glue(\parskip) 0.0
+.\glue(\baselineskip) 5.16669
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\teni D
+..\kern0.27779
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.20 \showbox2
+              
+
+EVERY-HBOX EVERY-VBOX EVERY-PAR PAR-TOKEN
+Underfull \hbox (badness 10000) in paragraph at lines 21--21
+[]$\teni E$
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni E
+.\kern0.57637
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box3=
+\hbox(6.83331+0.0)x100.0
+.\vbox(6.83331+0.0)x100.0
+..\hbox(6.83331+0.0)x100.0
+...\hbox(0.0+0.0)x0.0
+...\mathon
+...\teni E
+...\kern0.57637
+...\mathoff
+...\penalty 10000
+...\glue(\parfillskip) 0.0
+...\glue(\rightskip) 0.0
+
+! OK.
+l.22 \showbox3
+              
+
+EVERY-VBOX EVERY-PAR
+Underfull \hbox (badness 10000) in paragraph at lines 24--24
+[]$\teni F$
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni F
+.\kern1.3889
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box4=
+\vbox(6.83331+0.0)x100.0
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\teni F
+..\kern1.3889
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.25 \showbox4
+              
+
+EVERY-VBOX EVERY-PAR
+Underfull \hbox (badness 10000) in paragraph at lines 26--26
+[]$\teni G$
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni G
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box5=
+\vbox(6.83331+0.0)x100.0
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\teni G
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.27 \showbox5
+              
+
+ )
+No pages of output.

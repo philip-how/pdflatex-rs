@@ -9,7 +9,7 @@ use crate::ids::*;
 use crate::nodes::BoxContext;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
+use crate::{Vm, INSERTED, TERM_AND_LOG, TERM_ONLY};
 
 impl Vm {
     // §1029: main_control.
@@ -39,13 +39,18 @@ impl Vm {
     fn dispatch(&mut self) -> bool {
         match self.cur_cmd {
             RELAX => {}
-            STOP => {
-                if self.mode.abs() == HMODE {
-                    self.head_for_vmode();
-                } else if self.its_all_over() {
-                    return true;
+            STOP => match self.mode.abs() {
+                HMODE => self.head_for_vmode(),
+                // tex.web §1055: `mmode+stop` first closes the formula with
+                // the inserted missing `$`.
+                MMODE => self.off_save_math(),
+                VMODE => {
+                    if self.its_all_over() {
+                        return true;
+                    }
                 }
-            }
+                _ => {}
+            },
             SPACER => {
                 if self.mode == HMODE {
                     self.handle_spacer();
@@ -59,6 +64,9 @@ impl Vm {
                     self.end_graf();
                 }
                 VMODE => self.normal_paragraph(),
+                // tex.web §1055: `mmode+par_end` inserts the missing `$`
+                // before ending the paragraph.
+                MMODE => self.off_save_math(),
                 _ => self.illegal_case(),
             },
             MATH_SHIFT => {
@@ -141,20 +149,49 @@ impl Vm {
                 });
                 self.tail_append(n);
             }
+            MKERN => {
+                // tex.web §1054: `mmode+mkern` is math-only; the missing-$
+                // recovery reinserts the token after the inserted shift.
+                if self.mode.abs() != MMODE {
+                    self.off_save_math();
+                } else {
+                    self.scan_dimen(true, false, false);
+                    let width = self.cur_val.int();
+                    let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                        width,
+                        subtype: crate::nodes::MU_GLUE,
+                    });
+                    self.tail_append(n);
+                }
+            }
+            MSKIP => {
+                if self.mode.abs() != MMODE {
+                    self.off_save_math();
+                } else {
+                    let spec = self.scan_glue(crate::scan::ValueLevel::MuGlue);
+                    let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                        spec,
+                        subtype: crate::nodes::MU_GLUE,
+                        leader: None,
+                    });
+                    self.tail_append(n);
+                }
+            }
             HSKIP => {
+                // tex.web §1054: `vmode+hskip` starts a paragraph; horizontal
+                // and math lists append the glue directly.
                 if self.mode.abs() == VMODE {
                     self.start_paragraph_from_token();
                 } else {
                     self.append_glue();
                 }
             }
-            VSKIP => {
-                if self.mode.abs() == VMODE {
-                    self.append_glue();
-                } else {
-                    self.head_for_vmode();
-                }
-            }
+            VSKIP => match self.mode.abs() {
+                VMODE => self.append_glue(),
+                HMODE => self.head_for_vmode(),
+                MMODE => self.off_save_math(),
+                _ => self.illegal_case(),
+            },
             BREAK_PENALTY => {
                 self.scan_int();
                 let penalty = self.cur_val.int();
@@ -170,13 +207,14 @@ impl Vm {
                     self.illegal_case();
                 }
             }
-            HRULE => {
-                if self.mode.abs() == VMODE {
-                    self.append_rule();
-                } else {
-                    self.head_for_vmode();
-                }
-            }
+            HRULE => match self.mode.abs() {
+                VMODE => self.append_rule(),
+                HMODE => self.head_for_vmode(),
+                // tex.web §1055: `mmode+hrule` is in the math-only
+                // wrong-mode list and recovers with an inserted `$`.
+                MMODE => self.off_save_math(),
+                _ => self.illegal_case(),
+            },
             HMOVE => self.move_box(false),
             VMOVE => self.move_box(true),
             UN_HBOX => match self.mode.abs() {
@@ -187,26 +225,19 @@ impl Vm {
             UN_VBOX => match self.mode.abs() {
                 VMODE => self.unpackage(),
                 HMODE => self.head_for_vmode(),
-                MMODE => self.illegal_case(),
+                MMODE => self.off_save_math(),
                 _ => self.illegal_case(),
             },
             LETTER | OTHER_CHAR | CHAR_GIVEN => match self.mode.abs() {
                 HMODE => self.main_loop(),
                 VMODE => self.start_paragraph_from_token(),
-                MMODE => {
-                    let font = self.eqtb.cur_font();
-                    let character = self.cur_chr as u8;
-                    let n = self
-                        .nodes
-                        .alloc(crate::nodes::Node::Char { font, character });
-                    self.tail_append(n);
-                }
+                MMODE => self.math_character(),
                 _ => self.illegal_case(),
             },
             CHAR_NUM => match self.mode.abs() {
                 HMODE => self.main_loop_char_num(),
                 VMODE => self.start_paragraph_from_token(),
-                MMODE => self.main_loop_char_num(),
+                MMODE => self.math_char_num(),
                 _ => self.illegal_case(),
             },
             EX_SPACE => match self.mode.abs() {
@@ -214,17 +245,18 @@ impl Vm {
                 VMODE => self.start_paragraph_from_token(),
                 _ => self.illegal_case(),
             },
-            NO_BOUNDARY => {
-                if self.mode.abs() == VMODE {
-                    self.start_paragraph_from_token();
-                } else {
+            NO_BOUNDARY => match self.mode.abs() {
+                VMODE => self.start_paragraph_from_token(),
+                // tex.web §1054: `mmode+no_boundary` does nothing.
+                MMODE => {}
+                _ => {
                     self.get_x_token();
                     if matches!(self.cur_cmd, LETTER | OTHER_CHAR | CHAR_GIVEN | CHAR_NUM) {
                         self.cancel_boundary = true;
                     }
                     self.reswitch = true;
                 }
-            }
+            },
             START_PAR => match self.mode.abs() {
                 VMODE => self.new_graf(self.cur_chr > 0),
                 HMODE | MMODE => self.indent_in_hmode(),
@@ -246,19 +278,46 @@ impl Vm {
                 }
                 _ => self.illegal_case(),
             },
+            MATH_CHAR_NUM => {
+                if self.mode.abs() == MMODE {
+                    self.math_char_given();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            MATH_GIVEN => {
+                if self.mode.abs() == MMODE {
+                    self.math_char_token();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            DELIM_NUM => {
+                if self.mode.abs() == MMODE {
+                    self.math_delimiter_code();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            MATH_COMP => {
+                if self.mode.abs() == MMODE {
+                    self.math_comp();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            LIMIT_SWITCH => self.math_limit_switch(),
+            MATH_STYLE => self.math_style(),
+            MATH_CHOICE => self.append_choices(),
+            NON_SCRIPT => self.non_script(),
+            SUB_MARK | SUP_MARK => self.sub_sup(),
             // Typesetting and other later-milestone areas.
-            MARK | REMOVE_ITEM | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN
-            | INSERT | VADJUST | ACCENT | MATH_ACCENT | EQ_NO | LEFT_RIGHT | MATH_COMP
-            | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER
-            | MATH_CHAR_NUM => {
-                self.print_err("lrs-vm: command not implemented in this milestone");
-                self.help(&["This part of TeX belongs to a later milestone."]);
-                self.error();
+            MARK | REMOVE_ITEM | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
+            | ACCENT | MATH_ACCENT | EQ_NO | LEFT_RIGHT | ABOVE | VCENTER => {
+                self.unimplemented_command();
             }
             _ => {
-                self.print_err("lrs-vm: command not implemented in this milestone");
-                self.help(&["This part of TeX belongs to a later milestone."]);
-                self.error();
+                self.unimplemented_command();
             }
         }
         false
@@ -270,6 +329,12 @@ impl Vm {
         self.print_str("' in ");
         self.print_mode(self.mode);
         self.help(&["Sorry, but I'm not programmed to handle this case; I'll just pretend that you didn't ask for it."]);
+        self.error();
+    }
+
+    fn unimplemented_command(&mut self) {
+        self.print_err("lrs-vm: command not implemented in this milestone");
+        self.help(&["This part of TeX belongs to a later milestone."]);
         self.error();
     }
 
@@ -314,6 +379,8 @@ impl Vm {
                 self.error();
             }
             SEMI_SIMPLE_GROUP => self.extra_right_brace("endgroup"),
+            MATH_GROUP => self.finish_math_group(),
+            MATH_CHOICE_GROUP => self.build_choices(),
             MATH_SHIFT_GROUP => self.extra_right_brace("$"),
             MATH_LEFT_GROUP => self.extra_right_brace("right"),
             _ => self.extra_right_brace(""),
@@ -442,6 +509,7 @@ impl Vm {
         crate::hyph::register(&mut r);
         crate::nodes::register(&mut r);
         crate::paragraph::register(&mut r);
+        crate::mathmode::register(&mut r);
         crate::tracing::register(&mut r);
         drop(r);
         self.par_loc = self.eqtb.id_lookup(b"par");
