@@ -112,14 +112,16 @@ next.  Keep it short; replace, don't append history.
    Next tracks running, isolated DeepSeekmax, atmost2building:
    - Math accents/fractions/delimiters (startwithmathaccent):
      `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A02ed2e81-c2d7-43b2-95e8-9d983000ea13`.
-   - M2d alignment candidate5aaefc9, origin/t3/m2d-alignment-primitives,
-     worktree t3-9961f316. Schema9, reportedPASSING233(221+12). Manager
-     independent VM/kpse checks green, PASSING233; span/nesting/periodic/
-     templates/valign liveoracles equal.
-     StillUNMERGED pending Sol explicitlyHIGH review:
-     `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3A80724984-8d8a-41f6-b0b9-29efff5f3d97`.
-     API/gaps in M2-ALIGNMENT.md; review preamble expansion/span, scanner
-     hooks, group restoration, unset/span ownership and schema state.
+   - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
+     SolHIGH completed review, found2aux-state defects. Entry now preserves
+     spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
+     liveoracle regressions pass, full VM/kpse suite green, PASSING236.
+     Source after merge matches tested candidate. Schema9, API/gaps in
+     M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
+     verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
+   Next useful independent implementation is M2e pagebuilder/output-routine
+   first slice, alongside remaining math. Keep atmost2building and review
+   APIs/ownership before newfanout. TRIP harness remains deferred.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
