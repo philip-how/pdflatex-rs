@@ -1124,7 +1124,13 @@ impl Vm {
     /// directly.  Returns true when the caller must leave the box open so
     /// the reinserted token can finish the paragraph first.
     pub fn partoken_box_close(&mut self) -> bool {
-        if self.eqtb.int_par(PART_TOKEN_CONTEXT_CODE) > 0 && self.mode == HMODE {
+        self.partoken_close(1)
+    }
+
+    /// Defer closure while the configured paragraph token ends horizontal
+    /// mode. Insertions and output routines require context 2, boxes use 1.
+    pub(crate) fn partoken_close(&mut self, minimum_context: i32) -> bool {
+        if self.eqtb.int_par(PART_TOKEN_CONTEXT_CODE) >= minimum_context && self.mode == HMODE {
             self.back_input();
             self.cur_tok = Token::cs(self.par_loc);
             self.cur_cs = self.par_loc;

@@ -442,6 +442,9 @@ impl Vm {
 
     /// §1057 `insert_group` close.
     pub(crate) fn finish_insert_or_adjust(&mut self) {
+        if self.partoken_close(2) {
+            return;
+        }
         self.end_graf();
         let subtype = self.insert_stack.pop().unwrap_or(0);
         // TeX reads these before `unsave` restores local values.
@@ -746,10 +749,11 @@ impl Vm {
             Some(Node::Ins { list, .. }) => *list,
             _ => None,
         };
-        let (q, mut split_height) = self.vert_break(list, w, depth);
+        let (q, split_height) = self.vert_break(list, w, depth);
         self.page_ins[idx].height += split_height;
-        split_height = scaled_insertion(split_height, count);
-        self.page_goal -= split_height;
+        // The page goal uses the scaled contribution; tracing reports the
+        // original height from vert_break, as tex.web does.
+        self.page_goal -= scaled_insertion(split_height, count);
         self.page_ins[idx].split_up = true;
         self.page_ins[idx].broken_ptr = q;
         self.page_ins[idx].broken_ins = Some(p);
@@ -1152,6 +1156,9 @@ impl Vm {
 
     /// §1028 `<Resume the page builder after an output routine...>`.
     pub(crate) fn resume_after_output(&mut self) {
+        if self.partoken_close(2) {
+            return;
+        }
         let (loc, len, index) = {
             let input = self.cur_input();
             (input.loc, input.list.len(), input.index)

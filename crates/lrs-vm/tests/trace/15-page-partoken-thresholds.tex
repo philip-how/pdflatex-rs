@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm \hsize=100pt \vsize=100pt
+\showboxdepth=5 \showboxbreadth=40
+\partokenname\p \def\p{\message{PAR-TOKEN}b\par}\partokencontext=1
+\count1=1000 \dimen1=100pt
+\output={\showbox1\showbox255\setbox2=\box255\global\deadcycles=0}
+\insert1{\noindent a}\hbox{x}\penalty-10000
+\partokencontext=2
+\insert1{\hbox{a}}\hbox{x}\penalty-10000
+\end

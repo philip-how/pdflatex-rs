@@ -236,13 +236,24 @@ primitive.
   register assigned **without** the braces TeX requires reaches the
   missing-brace path; pdfTeX's exact unbalanced-output recovery there is not
   matched (the braced form is gated).
-- `\insert` box registers beyond 255, `\showlists` insertion split counts,
-  and the interaction of mark classes with columns/floats in real LaTeX
-  output routines need more coverage.  The engine side of `\newmarks` is
-  covered; whether the full LaTeX kernel reaches and runs `\NewMarkClass`
-  depends on unrelated missing PDF primitives (the current real-format run
-  stops earlier at `\pdfglyphtounicode`, M3).
+- Insertion split display counts and mark-class interactions with real
+  LaTeX columns/floats need more coverage. Insertion numbers use the pinned
+  engine's eight-bit scanner, so numbers beyond 255 are not a missing feature.
+  The real kernel allocates its mark classes before the format run stops
+  at the unrelated missing pdfglyphtounicode primitive (M3).
 - `\leaders`/`\cleaders`/`\xleaders` remain M2a; `\shipout` leaders share the
   same M3 gap.
 - Display math/alignment page breaking around `\output` is only exercised
   for ordinary boxes, not display math.
+
+## Sol-high review corrections
+
+Sol completed the scoped page/output/marks review. Two verified defects
+are corrected: insertion/adjustment and output closure now defer through
+the paragraph-token hook at context >=2; scaled insertion split tracing
+prints the unscaled vert_break height while page accounting still uses the
+scaled contribution. Three exact live-oracle repros and a context-threshold
+regression pass. PASSING=290 after these additions. The review also verified
+grouped/reassigned output, aftergroup, nested/interleaved insertions,
+holding-inserts restoration and cross-page/vsplit marks; no additional
+ownership or snapshot blocker was found. This is not M3 or M1 acceptance.

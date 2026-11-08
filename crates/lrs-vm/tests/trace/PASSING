@@ -284,3 +284,7 @@
 12-paragraphs-setlanguage-hyphenation
 13-math-indent
 12-text-accent-setbox
+15-page-insert-partoken
+15-page-output-partoken
+15-page-inserts-scaled-trace
+15-page-partoken-thresholds
