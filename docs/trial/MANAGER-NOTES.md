@@ -120,7 +120,10 @@ next.  Keep it short; replace, don't append history.
      snapshots are not midformula executioncontinuation). API/gaps in M2-MATH.md.
      Realformat now reachesnewmarks atlatex.ltx22348/22349; boundedrelease
      driver exits3(engineexit1), notacceptance. M2e owns genuine eTeXmarkclasses.
-     Next independenttext slice: accent/setlanguage/mathindent remaininggaps.
+     Next independenttext slice now running: accent/setlanguage/mathindent,
+     task `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Afa4a137a-69a9-432b-aa34-783dbe8bb2f1`.
+     Explicit feature-only checkpoints, no page/marks scope overlap; any
+     serializedmath/textlayout can take10 while M2e reserves11.
    - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
      SolHIGH completed review, found2aux-state defects. Entry now preserves
      spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
