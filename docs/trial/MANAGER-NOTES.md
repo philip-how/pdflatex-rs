@@ -17,7 +17,14 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  Grok 4.7 reviews; verify its findings and use Sol/Terra for consequential
+  Grok 4.7 reviews MUST explicitly set contextWindow=256k on Cursor
+  (the tool offers 256k/500k, not the requested 270k; default is costly 500k).
+  Never use 500k. At <=10% remaining in the Composer/Grok usage bucket,
+  switch ALL reviews to GPT-6.1 Terra/Sol through the personal Codex provider.
+  No account quota meter is exposed by the available tools: never claim to
+  monitor the balance or infer it from task counts. While remaining quota is
+  unknown, use Codex reviews conservatively; resume Grok only with a known
+  balance above 10%. Verify reviewer findings and use Sol/Terra for consequential
   or disputed decisions. Reviews are read-only, capped, file:line + verified
   repros. Reviews were high-value every time (found 30+ real bugs); keep
   one after each merged milestone chunk and before every fan-out.
