@@ -1,0 +1,206 @@
+//! Synthetic tests for the M1 format-build driver scripts.
+//!
+//! These do not run pdfTeX or the real format.  They check the parts that
+//! silently hid engine failures in earlier revisions: raw-log comparison
+//! from normalized line 1, exit status propagation, and timeout handling.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("canonical repository root")
+}
+
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "lrs-vm-driver-{}-{name}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("create temp dir");
+    dir
+}
+
+fn write_executable(path: &Path, body: &str) {
+    fs::write(path, body).expect("write fake engine");
+    let mut perm = fs::metadata(path).expect("fake engine metadata").permissions();
+    perm.set_mode(0o755);
+    fs::set_permissions(path, perm).expect("chmod fake engine");
+}
+
+#[test]
+fn first_diff_never_skips_the_first_real_line() {
+    let root = repo_root();
+    let script = root.join("scripts/vm-first-diff.py");
+    let dir = temp_dir("first-diff");
+    let ours = dir.join("ours.log");
+    let oracle = dir.join("oracle.log");
+
+    // Only the banner line differs before the first real line.  Treating an
+    // already-normalized input as raw would drop the ONLY_* line from each
+    // file and fake an `identical` result.
+    fs::write(&ours, "BANNER ours\nONLY_IN_OURS\ncommon tail\n").unwrap();
+    fs::write(&oracle, "BANNER oracle\nONLY_IN_ORACLE\ncommon tail\n").unwrap();
+    let diff = Command::new("python3")
+        .arg(&script)
+        .args(["-n", "1"])
+        .arg(&ours)
+        .arg(&oracle)
+        .output()
+        .expect("run vm-first-diff.py");
+    assert_eq!(diff.status.code(), Some(1), "a mismatch must exit 1");
+    let stdout = String::from_utf8_lossy(&diff.stdout);
+    assert!(
+        stdout.contains("first difference at normalized line 1"),
+        "first real line was not compared:\n{stdout}"
+    );
+    assert!(stdout.contains("ONLY_IN_OURS"), "missing ours line:\n{stdout}");
+    assert!(
+        stdout.contains("ONLY_IN_ORACLE"),
+        "missing oracle line:\n{stdout}"
+    );
+    assert!(!stdout.contains("identical:"), "false match:\n{stdout}");
+
+    // Different banners alone are not a difference.
+    fs::write(&ours, "BANNER ours\nsame first real line\n").unwrap();
+    fs::write(&oracle, "BANNER oracle\nsame first real line\n").unwrap();
+    let same = Command::new("python3")
+        .arg(&script)
+        .arg(&ours)
+        .arg(&oracle)
+        .output()
+        .expect("run vm-first-diff.py");
+    assert_eq!(same.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&same.stdout).contains("identical:"));
+
+    // A missing log is a status-2 error, not a comparison result.
+    let missing = Command::new("python3")
+        .arg(&script)
+        .arg(&ours)
+        .arg(dir.join("does-not-exist.log"))
+        .output()
+        .expect("run vm-first-diff.py");
+    assert_eq!(missing.status.code(), Some(2));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn missing_translation_file_warns_and_continues() {
+    let dir = temp_dir("tcx-warning");
+    fs::write(dir.join("x.tex"), "\\end\n").expect("write source");
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args([
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "-translate-file=definitely_missing_tcx",
+            "x.tex",
+        ])
+        .output()
+        .expect("run lrs-vm");
+    assert!(
+        out.status.success(),
+        "a missing tcx must not abort the run:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains(
+            "warning: Could not open char translation file `definitely_missing_tcx.tcx'."
+        ),
+        "missing pdfTeX tcx warning:\n{stderr}"
+    );
+    assert!(dir.join("x.log").is_file(), "log was not written");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn format_driver_propagates_mismatch_and_engine_failure() {
+    let root = repo_root();
+    let script = root.join("scripts/vm-latex-fmt.sh");
+    let dir = temp_dir("fmt-driver");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let engine = r#"#!/bin/sh
+case "$(basename "$0")" in
+    pdftex) line="$FAKE_PDF_LINE" ;;
+    *)      line="$FAKE_VM_LINE" ;;
+esac
+printf 'This is a fake engine\n%s\n' "${line:-common line}" > pdflatex.log
+case "$(basename "$0")" in
+    pdftex) sleep "${FAKE_PDF_SLEEP:-0}" ;;
+    *)      sleep "${FAKE_VM_SLEEP:-0}" ;;
+esac
+exit "${FAKE_EXIT:-0}"
+"#;
+    write_executable(&bin.join("pdftex"), engine);
+    let fake_pdf = bin.join("pdftex");
+    let fake_vm = bin.join("fake-vm");
+    write_executable(&fake_vm, engine);
+
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let run = |extra: &[(&str, &str)], timeout: &str| {
+        let mut cmd = Command::new("bash");
+        cmd.arg(&script)
+            .arg("none")
+            .env("PATH", &path)
+            .env("PDFTEX", &fake_pdf)
+            .env("LRS_VM", &fake_vm)
+            .env("ENGINE_TIMEOUT", timeout)
+            .env("KEEP", "0")
+            .env("FAKE_PDF_LINE", "common line")
+            .env("FAKE_VM_LINE", "common line");
+        for (k, v) in extra {
+            cmd.env(k, v);
+        }
+        cmd.output().expect("run vm-latex-fmt.sh")
+    };
+
+    // Equal logs are a success.
+    let same = run(&[], "10");
+    assert!(
+        same.status.success(),
+        "equal fake logs failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&same.stdout),
+        String::from_utf8_lossy(&same.stderr)
+    );
+    assert!(String::from_utf8_lossy(&same.stdout).contains("identical:"));
+
+    // A first-real-line mismatch is reported at line 1 and exits 1.
+    let mismatch = run(&[("FAKE_VM_LINE", "only in ours")], "10");
+    assert_eq!(mismatch.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&mismatch.stdout);
+    assert!(
+        stdout.contains("first difference at normalized line 1"),
+        "driver lost the first line:\n{stdout}"
+    );
+    assert!(stdout.contains("only in ours"), "missing ours line:\n{stdout}");
+    assert!(stdout.contains("common line"), "missing oracle line:\n{stdout}");
+
+    // A timed-out engine cannot be reported as a pass.
+    let timed_out = run(&[("FAKE_VM_SLEEP", "5")], "1");
+    assert_eq!(
+        timed_out.status.code(),
+        Some(3),
+        "timeout was not a driver failure:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&timed_out.stdout),
+        String::from_utf8_lossy(&timed_out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&timed_out.stdout);
+    assert!(
+        stdout.contains("ENGINE FAILED") && stdout.contains("NOT a pass"),
+        "timeout result was not marked unpublishable:\n{stdout}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

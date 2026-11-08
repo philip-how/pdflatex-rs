@@ -34,7 +34,10 @@ name=${base%.tex}
 
 prepare() {
     dir=$1
-    cp "$tex" "$dir/$base"
+    # Match the trace runner: sibling .tex files may be \input helpers.
+    for f in "$(dirname "$tex")"/*.tex; do
+        cp "$f" "$dir/"$(basename "$f")
+    done
     if [ -f "$TRACE/prelude.tex" ]; then
         cp "$TRACE/prelude.tex" "$dir/prelude.tex"
     fi

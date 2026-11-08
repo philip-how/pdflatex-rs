@@ -1,0 +1,29 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**26-tracingstacklevels-macros.tex
+(./26-tracingstacklevels-macros.tex (./prelude.tex)
+~.\a #1->\b {#1}\relax 
+#1<-x
+
+~..\b #1->\c {#1}\relax 
+#1<-x
+~~\c 
+~~\d 
+
+\a #1->\b {#1}\relax 
+#1<-y
+
+\b #1->\c {#1}\relax 
+#1<-y
+
+\c #1->\d {#1}\relax 
+#1<-y
+
+\d #1->\relax 
+#1<-y
+~~\b 
+~~\c 
+~~\d 
+ )
+No pages of output.

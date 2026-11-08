@@ -172,7 +172,11 @@ impl Vm {
     }
 
     pub fn print_nl(&mut self, s: &str) {
-        if ((self.term_offset > 0) && (self.selector & 1 != 0))
+        // `showstream.ch`: while selector is a write stream, always begin the
+        // requested string on a fresh line (the offset counters are only
+        // maintained for the terminal and log).
+        if self.selector < NO_PRINT
+            || ((self.term_offset > 0) && (self.selector & 1 != 0))
             || ((self.file_offset > 0) && self.selector >= LOG_ONLY)
         {
             self.print_ln();
@@ -359,12 +363,6 @@ impl Vm {
             if self.history == crate::cmd::SPOTLESS {
                 self.history = crate::cmd::WARNING_ISSUED;
             }
-        }
-        // pdftex manual §showstream: with an open output stream selected,
-        // `\show...` diagnostics go only to that stream.
-        let stream = self.eqtb.int_par(SHOW_STREAM_CODE);
-        if stream >= 0 && stream < 18 && self.host.is_out_open(stream as u8) {
-            self.selector = stream as u8;
         }
     }
 

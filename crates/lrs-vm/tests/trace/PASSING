@@ -169,3 +169,6 @@
 25-pdffilesize-dev-null
 25-numexpr-hex-other-catcode
 25-ifx-macro-text
+26-showstream
+26-tracingstacklevels-input
+26-tracingstacklevels-macros

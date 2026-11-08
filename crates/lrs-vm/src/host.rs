@@ -278,6 +278,9 @@ impl Host {
             format!("{name}.tcx")
         };
         let Some((path, _)) = Host::find_file(&query, lrs_kpse::Format::Web2c) else {
+            // `readtcxfile` (texmfmp.c): a missing translation file is a
+            // warning on the terminal only; TeX continues with identity maps.
+            eprintln!("warning: Could not open char translation file `{query}'.");
             return;
         };
         self.translate_display = Some(path.to_string_lossy().into_owned());

@@ -209,6 +209,9 @@ impl Vm {
         let disp = display.clone();
         self.slow_print(&disp);
         self.host.flush_term(); // tex.web §537: update_terminal after the file name
+        let trace_name = fname.name.clone();
+        let trace_ext = fname.ext.clone();
+        self.trace_input(&trace_name, &trace_ext);
         self.cur_input_mut().state = LexState::NewLine;
         if !self.read_next_line() {
             // An empty file is treated as a single blank line.
