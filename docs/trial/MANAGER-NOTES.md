@@ -102,15 +102,21 @@ next.  Keep it short; replace, don't append history.
    Full VM/kpse suite green, PASSING201, merged code matches tested tree.
    Schema7; API/gaps in M2B-PARAGRAPHS.md. INITEX-only fixture changes
    reviewed appropriate but do not establish reload hyphenation coverage.
-   M2c corrected candidate `8d0c0bd`, origin/t3/fix-m2c-math-review-blockers,
-   worktree t3-7c08cc74, schema6. Seven Grok blockers addressed with six
-   new oracle traces; manager VM/kpse suite independently green, PASSING193.
-   Keep math UNMERGED until fresh Sol review explicitly high completes:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A0ba01f67-42e0-4ffa-891c-b82615fce08e`.
-   Then integrate with paragraph source, resolving shared dispatch/scanner/
-   nodes changes; combined serialized layout needs schema8 and assertions.
-   No fake primitives; next real-format blocker remains mathaccent at
-   fontmath.ltx410. Accents/fractions/delimiters after reviewed integration.
+   M2c corrected candidate now `a6f472b` on
+   origin/t3/fix-m2c-math-review-blockers, schema6, independently VM/kpse
+   green PASSING195. Sol HIGH verified original7fixes but found2more:
+   unsupported vertical math retryloop and failedfetch duplicate diagnostics.
+   Manager fixed small defects plus inherited ligature byte printing;
+   live missingfamily/glyph + ligature-display regressions equal pdfTeX.
+   Both vertical mu-command repros now terminate after1missing-dollar and
+   1unsupported error. Combined code must replace unsupported entry with
+   actual M2b paragraph entry, not retain that interim fatal path.
+   Math still UNMERGED; new isolated DeepSeek integration running:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A96f72af3-5962-4383-b527-e347ba560ac9`.
+   Integrates main201+math195, resolves dispatch/nodes/scanner, schema8.
+   After independent checks get Sol/Terra explicitly HIGH combined review
+   before main merge/fanout. No fake primitives; next format blocker remains
+   mathaccentfontmath410. Accents/fractions/delimiters wait.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
