@@ -129,13 +129,27 @@ pub fn min_bp_val(digits: u32) -> i32 {
 }
 
 /// Page-content bytes plus the origin state `pdf_set_origin_temp` compares
-/// against.  This builder emits rules only; text is M3.2.
+/// against.  Text follows `pdftex.web`'s PDF string state: positions are in
+/// scaled points, `/F<canonical> <size> Tf` switches fonts, `Td` moves the
+/// text position, and inter-character spacing is a `TJ` adjustment.  No
+/// floating point is used for any position.
 pub struct ContentBuilder {
     out: Vec<u8>,
     origin_h: i32,
     origin_v: i32,
     digits: u32,
     min_bp: i32,
+    doing_text: bool,
+    doing_string: bool,
+    font: Option<u32>,
+    font_size6: i32,
+    last_font: Option<u32>,
+    last_size6: i32,
+    /// Current text origin in sp (origin_h) and upward page coordinate.
+    h: i32,
+    v: i32,
+    tj_start_h: i32,
+    delta_h: i32,
 }
 
 impl ContentBuilder {
@@ -146,6 +160,16 @@ impl ContentBuilder {
             origin_v,
             digits,
             min_bp: min_bp_val(digits),
+            doing_text: false,
+            doing_string: false,
+            font: None,
+            font_size6: 0,
+            last_font: None,
+            last_size6: 0,
+            h: 0,
+            v: origin_v,
+            tj_start_h: 0,
+            delta_h: 0,
         }
     }
 
@@ -155,6 +179,160 @@ impl ContentBuilder {
 
     pub fn push_str(&mut self, s: &str) {
         self.out.extend_from_slice(s.as_bytes());
+    }
+
+    fn push_bytes(&mut self, bytes: &[u8]) {
+        self.out.extend_from_slice(bytes);
+    }
+
+    /// `pdf_end_string`: close the current TJ array without a newline.
+    fn end_string(&mut self) {
+        if self.doing_string {
+            self.push_str(")]TJ");
+            self.doing_string = false;
+        }
+    }
+
+    fn end_string_nl(&mut self) {
+        if self.doing_string {
+            self.push_str(")]TJ\n");
+            self.doing_string = false;
+        }
+    }
+
+    /// `pdf_begin_text`: begin a BT section at the page origin.
+    fn begin_text(&mut self) {
+        // pdf_set_origin(0, cur_page_height) with the page-start origin.
+        self.push_str("BT\n");
+        self.doing_text = true;
+        self.font = None;
+        self.last_font = None;
+        self.last_size6 = 0;
+        self.doing_string = false;
+        self.h = self.origin_h;
+        self.tj_start_h = self.h;
+        self.v = self.origin_v;
+        self.delta_h = 0;
+    }
+
+    /// `pdf_end_text`: finish the current text section.
+    pub fn end_text(&mut self) {
+        if self.doing_text {
+            self.end_string_nl();
+            self.push_str("ET\n");
+            self.doing_text = false;
+        }
+    }
+
+    /// `pdf_set_font`: emit Tf only when resource/size changes.  `size_sp`
+    /// is the TFM size in scaled points; the printed size is that value in
+    /// bp at four decimals (`pdf_font_size` uses `scaled_out`).
+    fn set_font(&mut self, font: u32, size_sp: i32) {
+        self.font = Some(font);
+        let (printed, _) = divide_scaled(size_sp, ONE_HUNDRED_BP, 6);
+        self.font_size6 = printed;
+        if self.last_font == Some(font) && self.last_size6 == printed {
+            return;
+        }
+        let text = format_real(printed, 4);
+        self.push_str(&format!("/F{font} {text} Tf"));
+        self.last_font = Some(font);
+        self.last_size6 = printed;
+    }
+
+    /// `pdf_set_text_pos`: move to `cur_h` and the downward `cur_v`.
+    fn set_text_pos(&mut self, cur_h: i64, cur_v: i64) -> Result<(), ()> {
+        let cur_h = i32::try_from(cur_h).map_err(|_| ())?;
+        let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
+        let x = cur_h - self.tj_start_h;
+        let (x_units, x_out) = divide_scaled(x, ONE_HUNDRED_BP, self.digits + 2);
+        let delta_v = self.v as i64 - cur_v as i64;
+        let (v_units, v_out) = if delta_v.unsigned_abs() >= self.min_bp as u64 {
+            let delta_v = i32::try_from(delta_v).map_err(|_| ())?;
+            divide_scaled(delta_v, ONE_HUNDRED_BP, self.digits + 2)
+        } else {
+            (0, 0)
+        };
+        self.out.push(b' ');
+        self.push_str(&format_real(x_units, self.digits));
+        self.out.push(b' ');
+        self.push_str(&format_real(v_units, self.digits));
+        self.push_str(" Td");
+        self.h = self.tj_start_h + x_out;
+        self.v -= v_out;
+        self.tj_start_h = self.h;
+        self.delta_h = 0;
+        Ok(())
+    }
+
+    /// `pdf_begin_string(f)`: start or continue the TJ array for a character
+    /// at `cur_h`/`cur_v` (downward sp coordinates).
+    pub fn begin_string(
+        &mut self,
+        cur_h: i64,
+        cur_v: i64,
+        font: u32,
+        size_sp: i32,
+    ) -> Result<(), ()> {
+        let started_text = !self.doing_text;
+        if started_text {
+            self.begin_text();
+        }
+        if self.font != Some(font) {
+            self.end_string();
+            self.set_font(font, size_sp);
+        }
+        let cur_h = i32::try_from(cur_h).map_err(|_| ())?;
+        let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
+        let diff = cur_h as i64 - (self.tj_start_h as i64 + self.delta_h as i64);
+        let diff = i32::try_from(diff).map_err(|_| ())?;
+        let (s, s_out) = divide_scaled(diff, size_sp, 3);
+        let mut must_set_text_pos =
+            started_text || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64;
+        if !must_set_text_pos {
+            // pdfTeX's `abs(s) >= 100000` threshold: reset rather than emit
+            // an absurd TJ adjustment.
+            must_set_text_pos = s.unsigned_abs() >= 100_000;
+        }
+        let mut s = s;
+        if must_set_text_pos {
+            self.end_string();
+            self.set_font(font, size_sp);
+            self.set_text_pos(cur_h as i64, cur_v as i64)?;
+            s = 0;
+        }
+        if !self.doing_string {
+            self.push_str(" [");
+            if s == 0 {
+                self.out.push(b'(');
+            }
+        }
+        if s != 0 {
+            if self.doing_string {
+                self.out.push(b')');
+            }
+            self.push_str(&(-s).to_string());
+            self.out.push(b'(');
+            self.delta_h += s_out;
+        }
+        self.doing_string = true;
+        Ok(())
+    }
+
+    /// `pdf_print_char`: octal-escape protected bytes.
+    pub fn print_char(&mut self, c: u8) {
+        if c <= 32 || c == 92 || c == 40 || c == 41 || c > 127 {
+            self.out.push(b'\\');
+            self.push_str(&format!("{c:03o}"));
+        } else {
+            self.out.push(c);
+        }
+    }
+
+    /// `adv_char_width`: accumulate the rounded advance in 1/10000 em.
+    pub fn advance_char_width(&mut self, width: i32, size_sp: i32) {
+        let (_, s_out) = divide_scaled(width, size_sp, 4);
+        self.delta_h += s_out;
     }
 
     pub fn print_bp(&mut self, s: i32) {
@@ -186,6 +364,7 @@ impl ContentBuilder {
 
     /// `pdf_set_rule` (`pdftex.web:16381`), including the thin-rule strokes.
     pub fn set_rule(&mut self, x: i64, y: i64, w: i64, h: i64) -> Result<(), ()> {
+        self.end_text();
         let x = i32::try_from(x).map_err(|_| ())?;
         let y = i32::try_from(y).map_err(|_| ())?;
         let w = i32::try_from(w).map_err(|_| ())?;

@@ -1,0 +1,1112 @@
+//! Type 1 font resolution for the PDF backend (`pdftex.map`, encodings and
+//! PFB programs).
+//!
+//! This is runtime-only state: the persistent format keeps `FontInfo` records
+//! and VM font IDs, and the face cache is rebuilt after a format load
+//! (design §4.2).  Map selection is by the exact TFM name; there is no
+//! fallback face, T1/OT1 table or AFM-advance placement.  TFM `FontInfo`
+//! widths remain authoritative.
+
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
+
+use crate::host::Host;
+use crate::ids::FontId;
+
+/// One `pdftex.map` entry selected for a TFM name.
+#[derive(Clone, Debug)]
+pub struct MapEntry {
+    pub tfm_name: String,
+    pub ps_name: String,
+    /// `<fontfile` token, e.g. `cmr10.pfb`.
+    pub font_file: String,
+    /// `.enc` file from a `ReEncodeFont` map line, if any.
+    pub encoding_file: Option<String>,
+}
+
+/// Parsed map lines, first occurrence per TFM name.
+#[derive(Clone, Debug, Default)]
+pub struct FontMap {
+    entries: HashMap<String, MapEntry>,
+    invalid: HashMap<String, String>,
+}
+
+impl FontMap {
+    pub fn get(&self, tfm: &str) -> Option<&MapEntry> {
+        self.entries.get(tfm)
+    }
+
+    pub fn error_for(&self, tfm: &str) -> Option<&str> {
+        self.invalid.get(tfm).map(String::as_str)
+    }
+}
+
+/// Why a font face could not be resolved.  These are visible fatal errors;
+/// no substitute face or encoding is ever invented.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontError(pub String);
+
+impl FontError {
+    fn new(message: impl Into<String>) -> FontError {
+        FontError(message.into())
+    }
+}
+
+/// A loaded Type 1 face and its actual 256-slot encoding.
+#[derive(Clone, Debug)]
+pub struct FontFace {
+    pub tfm_name: String,
+    pub ps_name: String,
+    /// Clear + encrypted Type 1 program (PFB markers removed).
+    pub program: Vec<u8>,
+    pub len1: u32,
+    pub len2: u32,
+    pub len3: u32,
+    /// Actual glyph name per code; `None` is `.notdef`.
+    pub encoding: [Option<Vec<u8>>; 256],
+    /// `.enc` name from the map line, used for the CMap name.
+    pub enc_file: Option<String>,
+    pub bbox: [i32; 4],
+    pub italic_angle: i32,
+}
+
+/// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
+#[derive(Default)]
+pub struct FontCache {
+    map: Option<FontMap>,
+    faces: HashMap<FontId, Rc<FontFace>>,
+}
+
+impl FontCache {
+    /// Resolve and cache the face for one VM font record.
+    pub fn face(
+        &mut self,
+        id: FontId,
+        info: &crate::fonts::FontInfo,
+    ) -> Result<Rc<FontFace>, FontError> {
+        if let Some(face) = self.faces.get(&id) {
+            return Ok(face.clone());
+        }
+        if self.map.is_none() {
+            self.map = Some(load_default_map()?);
+        }
+        let map = self.map.as_ref().expect("loaded");
+        let entry = map.get(&info.name).ok_or_else(|| {
+            if let Some(error) = map.error_for(&info.name) {
+                FontError::new(error.to_string())
+            } else {
+                FontError::new(format!(
+                    "font {} is not in pdftex.map",
+                    display_name(info)
+                ))
+            }
+        })?;
+        let face = load_face(entry)?;
+        let face = Rc::new(face);
+        self.faces.insert(id, face.clone());
+        Ok(face)
+    }
+}
+
+fn display_name(info: &crate::fonts::FontInfo) -> String {
+    format!("{}{}", info.area, info.name)
+}
+
+fn load_default_map() -> Result<FontMap, FontError> {
+    let Some((path, _display)) = Host::find_file("pdftex.map", lrs_kpse::Format::Map) else {
+        return Err(FontError::new("pdftex.map not found"));
+    };
+    let data = Host::read_file(&path)
+        .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
+    parse_font_map(&data)
+}
+
+/// Parse the first map line for each exact TFM name.  Unsupported entries
+/// are kept as deferred errors and only fail if that TFM is selected, so an
+/// unrelated `SlantFont` line in the full map cannot break a document.
+pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
+    let mut map = FontMap::default();
+    for raw in String::from_utf8_lossy(data).lines() {
+        let line = raw.split('%').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let first = line.split_whitespace().next().unwrap_or("");
+        match parse_map_line(line) {
+            Ok(Some(entry)) => {
+                map.entries.entry(entry.tfm_name.clone()).or_insert(entry);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                map.invalid.entry(first.to_string()).or_insert(e.0);
+            }
+        }
+    }
+    Ok(map)
+}
+
+/// One map line: `tfm psname [options] <enc? <fontfile`.
+fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
+    let tokens = tokenize_map_line(line)?;
+    if tokens.len() < 2 {
+        return Err(FontError::new(format!("invalid pdftex.map line: {line}")));
+    }
+    let tfm_name = tokens[0].clone();
+    let ps_name = tokens[1].clone();
+    let mut font_file = None;
+    let mut encoding_file = None;
+    let mut reencode = false;
+    let mut options: Vec<String> = Vec::new();
+    for token in tokens.iter().skip(2) {
+        if let Some(file) = token.strip_prefix('<') {
+            let file = file.to_string();
+            if reencode && encoding_file.is_none() {
+                encoding_file = Some(file);
+            } else if font_file.is_none() {
+                font_file = Some(file);
+            } else {
+                return Err(FontError::new(format!(
+                    "multiple font files are unsupported in map line: {line}"
+                )));
+            }
+        } else if token == "ReEncodeFont" {
+            reencode = true;
+        } else {
+            options.push(token.clone());
+        }
+    }
+    // Option words that name an encoding are harmless only with
+    // ReEncodeFont; transformations and non-embedded fonts are explicit
+    // first-slice boundaries.  Encoding identifiers are map-local names
+    // (T1Encoding, TeXnANSIEncoding, ...), not faces.
+    let mut unknown_options = Vec::new();
+    for option in &options {
+        match option.as_str() {
+            "ReEncodeFont" | "" => {}
+            "SlantFont" | "ExtendFont" => {
+                return Err(FontError::new(format!(
+                    "transformed fonts are unsupported ({option}): {line}"
+                )))
+            }
+            "NoEmbed" => {
+                return Err(FontError::new(format!(
+                    "non-embedded font is unsupported: {line}"
+                )))
+            }
+            "Synthetic" | "Pid" | "Cid" | "UCS" | "Imported" | "NoSubset" => {
+                return Err(FontError::new(format!(
+                    "unsupported map option {option}: {line}"
+                )))
+            }
+            other => unknown_options.push(other.to_string()),
+        }
+    }
+    if !reencode {
+        if let Some(other) = unknown_options.first() {
+            return Err(FontError::new(format!(
+                "unsupported map option {other}: {line}"
+            )));
+        }
+    }
+    let Some(font_file) = font_file else {
+        return Err(FontError::new(format!(
+            "map line has no font file: {line}"
+        )));
+    };
+    if reencode && encoding_file.is_none() {
+        return Err(FontError::new(format!(
+            "ReEncodeFont without an .enc file: {line}"
+        )));
+    }
+    Ok(Some(MapEntry {
+        tfm_name,
+        ps_name,
+        font_file,
+        encoding_file,
+    }))
+}
+
+fn tokenize_map_line(line: &str) -> Result<Vec<String>, FontError> {
+    let mut tokens = Vec::new();
+    let mut chars = line.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        if c.is_whitespace() {
+            chars.next();
+        } else if c == '"' {
+            chars.next();
+            let mut token = String::new();
+            while let Some(&c) = chars.peek() {
+                chars.next();
+                if c == '"' {
+                    break;
+                }
+                token.push(c);
+            }
+            for word in token.split_whitespace() {
+                tokens.push(word.to_string());
+            }
+        } else {
+            let mut token = String::new();
+            while let Some(&c) = chars.peek() {
+                if c.is_whitespace() {
+                    break;
+                }
+                token.push(c);
+                chars.next();
+            }
+            tokens.push(token);
+        }
+    }
+    Ok(tokens)
+}
+
+fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
+    let ext = entry
+        .font_file
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ext != "pfb" && ext != "pfa" {
+        return Err(FontError::new(format!(
+            "font format .{ext} is unsupported (Type 1 only): {}",
+            entry.font_file
+        )));
+    }
+    let Some((path, _)) = Host::find_file(&entry.font_file, lrs_kpse::Format::Type1) else {
+        return Err(FontError::new(format!(
+            "Type 1 font file not found: {}",
+            entry.font_file
+        )));
+    };
+    let bytes = Host::read_file(&path)
+        .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
+    let parts = PfbParts::parse(&bytes)?;
+
+    let clear = &parts.program[..parts.len1 as usize];
+    let font_type = parse_font_type(clear);
+    if let Some(font_type) = font_type {
+        if font_type != 1 {
+            return Err(FontError::new(format!(
+                "Type{} fonts are unsupported: {}",
+                font_type, entry.font_file
+            )));
+        }
+    }
+    let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name.clone());
+    let (bbox, italic_angle) = parse_descriptor_keys(clear);
+    let encoding = if let Some(enc) = &entry.encoding_file {
+        let Some((enc_path, _)) = Host::find_file(enc, lrs_kpse::Format::Enc) else {
+            return Err(FontError::new(format!(
+                "encoding file not found: {enc}"
+            )));
+        };
+        let enc_data = Host::read_file(&enc_path)
+            .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
+        parse_enc_file(&enc_data)?
+    } else {
+        parse_builtin_encoding(clear)?
+    };
+    Ok(FontFace {
+        tfm_name: entry.tfm_name.clone(),
+        ps_name,
+        program: parts.program,
+        len1: parts.len1,
+        len2: parts.len2,
+        len3: parts.len3,
+        encoding,
+        enc_file: entry.encoding_file.clone(),
+        bbox,
+        italic_angle,
+    })
+}
+
+/// PFB segments: clear text then encrypted binary.  The trailing 512-zero
+/// clear segment is optional and is not needed in a PDF FontFile.
+struct PfbParts {
+    program: Vec<u8>,
+    len1: u32,
+    len2: u32,
+    len3: u32,
+}
+
+impl PfbParts {
+    fn parse(bytes: &[u8]) -> Result<PfbParts, FontError> {
+        let mut i = 0usize;
+        let mut clear = Vec::new();
+        let mut encrypted = Vec::new();
+        let mut saw_binary = false;
+        while i + 6 <= bytes.len() {
+            if bytes[i] != 0x80 {
+                // A PFA font is plain PostScript; keep it as one clear part.
+                if i == 0 && bytes.first() != Some(&0x80) {
+                    return Ok(PfbParts {
+                        program: bytes.to_vec(),
+                        len1: bytes.len() as u32,
+                        len2: 0,
+                        len3: 0,
+                    });
+                }
+                return Err(FontError::new("invalid PFB segment marker"));
+            }
+            let kind = bytes[i + 1];
+            let len = u32::from_le_bytes([bytes[i + 2], bytes[i + 3], bytes[i + 4], bytes[i + 5]])
+                as usize;
+            i += 6;
+            if i + len > bytes.len() {
+                return Err(FontError::new("truncated PFB segment"));
+            }
+            let chunk = &bytes[i..i + len];
+            match kind {
+                1 if !saw_binary && clear.is_empty() => clear.extend_from_slice(chunk),
+                1 => {} // trailing 512-zero clear segment: not needed in PDF
+                2 => {
+                    saw_binary = true;
+                    encrypted.extend_from_slice(chunk);
+                }
+                3 => {}
+                _ => return Err(FontError::new("invalid PFB segment type")),
+            }
+            i += len;
+        }
+        if clear.is_empty() && encrypted.is_empty() {
+            return Err(FontError::new("empty Type 1 program"));
+        }
+        let mut program = clear;
+        let len1 = program.len() as u32;
+        program.extend_from_slice(&encrypted);
+        Ok(PfbParts {
+            program,
+            len1,
+            len2: encrypted.len() as u32,
+            len3: 0,
+        })
+    }
+}
+
+fn clear_lines(clear: &[u8]) -> impl Iterator<Item = &[u8]> {
+    clear.split(|&b| b == b'\n' || b == b'\r')
+}
+
+fn parse_font_type(clear: &[u8]) -> Option<i32> {
+    for line in clear_lines(clear) {
+        let line = trim(line);
+        if let Some(rest) = line.strip_prefix(b"/FontType") {
+            return parse_int_prefix(rest);
+        }
+    }
+    None
+}
+
+fn parse_font_name(clear: &[u8]) -> Option<String> {
+    for line in clear_lines(clear) {
+        let line = trim(line);
+        if let Some(rest) = line.strip_prefix(b"/FontName") {
+            let rest = trim(rest);
+            let name = rest.strip_prefix(b"/").unwrap_or(rest);
+            let end = name
+                .iter()
+                .position(|&b| b.is_ascii_whitespace())
+                .unwrap_or(name.len());
+            if end > 0 {
+                return Some(String::from_utf8_lossy(&name[..end]).into_owned());
+            }
+        }
+    }
+    None
+}
+
+/// `/FontBBox` and `/ItalicAngle`; PDF descriptor values are in 1000-unit
+/// font space, exactly as written in the Type 1 cleartext.
+fn parse_descriptor_keys(clear: &[u8]) -> ([i32; 4], i32) {
+    let mut bbox = [0, 0, 0, 0];
+    let mut italic = 0;
+    for line in clear_lines(clear) {
+        let line = trim(line);
+        if let Some(rest) = line.strip_prefix(b"/FontBBox") {
+            let values = numbers(rest);
+            if values.len() >= 4 {
+                for i in 0..4 {
+                    bbox[i] = values[i].round() as i32;
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix(b"/ItalicAngle") {
+            if let Some(v) = numbers(rest).first() {
+                italic = v.round() as i32;
+            }
+        }
+    }
+    (bbox, italic)
+}
+
+fn numbers(bytes: &[u8]) -> Vec<f64> {
+    String::from_utf8_lossy(bytes)
+        .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
+        .filter_map(|s| s.parse::<f64>().ok())
+        .collect()
+}
+
+fn parse_int_prefix(bytes: &[u8]) -> Option<i32> {
+    let s = String::from_utf8_lossy(bytes);
+    let digits: String = s
+        .trim()
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    digits.parse().ok()
+}
+
+fn trim(mut bytes: &[u8]) -> &[u8] {
+    while bytes.first().is_some_and(|b| b.is_ascii_whitespace()) {
+        bytes = &bytes[1..];
+    }
+    while bytes.last().is_some_and(|b| b.is_ascii_whitespace()) {
+        bytes = &bytes[..bytes.len() - 1];
+    }
+    bytes
+}
+
+/// Built-in `/Encoding` from the Type 1 cleartext: `StandardEncoding` or an
+/// actual array (`[ /a /b ... ]`) or a 256-entry `dup` vector.
+fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontError> {
+    let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+    let lines: Vec<&[u8]> = clear_lines(clear).collect();
+    let Some(start) = lines
+        .iter()
+        .position(|line| trim(line).starts_with(b"/Encoding"))
+    else {
+        return Err(FontError::new("Type 1 program has no /Encoding"));
+    };
+    let first = trim(lines[start]);
+    if first.windows(b"StandardEncoding".len()).any(|w| w == b"StandardEncoding") {
+        return Ok(standard_encoding());
+    }
+    let mut text = Vec::new();
+    for line in &lines[start..] {
+        text.extend_from_slice(line);
+        text.push(b'\n');
+        if trim(line).ends_with(b"readonly def") || trim(line) == b"def" {
+            break;
+        }
+    }
+    if let Some(open) = find_bytes(&text, b"[") {
+        let close = find_bytes(&text[open..], b"]")
+            .map(|v| open + v)
+            .ok_or_else(|| FontError::new("unterminated /Encoding array"))?;
+        let mut code = 0usize;
+        for token in names(&text[open + 1..close]) {
+            if code >= 256 {
+                return Err(FontError::new("encoding array has more than 256 names"));
+            }
+            if token != b".notdef" {
+                encoding[code] = Some(token);
+            }
+            code += 1;
+        }
+    } else {
+        parse_dup_encoding(&text, &mut encoding)?;
+    }
+    Ok(encoding)
+}
+
+fn parse_dup_encoding(
+    text: &[u8],
+    encoding: &mut [Option<Vec<u8>>; 256],
+) -> Result<(), FontError> {
+    let mut found = false;
+    for line in text.split(|&b| b == b'\n') {
+        let line = trim(line);
+        let Some(rest) = line.strip_prefix(b"dup ") else {
+            continue;
+        };
+        let fields: Vec<&[u8]> = rest.split(|b| b.is_ascii_whitespace()).filter(|f| !f.is_empty()).collect();
+        // `dup <code> /<name> put`; the `dup dup` copy forms are not needed
+        // by the pinned Type 1 programs in this slice but are rejected
+        // visibly rather than misread.
+        if fields.len() >= 3 && fields[2] == b"put" {
+            let code = std::str::from_utf8(fields[0])
+                .ok()
+                .and_then(|s| s.parse::<usize>().ok())
+                .ok_or_else(|| FontError::new("invalid dup code in /Encoding"))?;
+            if code >= 256 || !fields[1].starts_with(b"/") {
+                return Err(FontError::new("invalid dup name in /Encoding"));
+            }
+            let name = &fields[1][1..];
+            if name != b".notdef" {
+                encoding[code] = Some(name.to_vec());
+            }
+            found = true;
+        } else if fields.first() == Some(&&b"dup".as_slice()) {
+            return Err(FontError::new(
+                "unsupported dup/dup Encoding form in Type 1 program",
+            ));
+        }
+    }
+    if !found {
+        return Err(FontError::new("Type 1 /Encoding is not an array or dup vector"));
+    }
+    Ok(())
+}
+
+/// `.enc` files in TeX Live use both the array and the `dup ... put` forms.
+pub fn parse_enc_file(data: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontError> {
+    let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+    let mut stripped = Vec::with_capacity(data.len());
+    for line in data.split(|&b| b == b'\n') {
+        let line = match line.iter().position(|&b| b == b'%') {
+            Some(i) => &line[..i],
+            None => line,
+        };
+        stripped.extend_from_slice(line);
+        stripped.push(b'\n');
+    }
+    if let Some(open) = find_bytes(&stripped, b"[") {
+        let close = find_bytes(&stripped[open..], b"]")
+            .map(|v| open + v)
+            .ok_or_else(|| FontError::new("unterminated .enc array"))?;
+        let mut code = 0usize;
+        for token in names(&stripped[open + 1..close]) {
+            if code >= 256 {
+                return Err(FontError::new(".enc array has more than 256 names"));
+            }
+            if token != b".notdef" {
+                encoding[code] = Some(token);
+            }
+            code += 1;
+        }
+        return Ok(encoding);
+    }
+    parse_dup_encoding(&stripped, &mut encoding)?;
+    Ok(encoding)
+}
+
+fn names(bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'/' {
+            i += 1;
+            let start = i;
+            while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b']' && bytes[i] != b'/' {
+                i += 1;
+            }
+            out.push(bytes[start..i].to_vec());
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn standard_encoding() -> [Option<Vec<u8>>; 256] {
+    let names: [&str; 256] = STANDARD_ENCODING;
+    std::array::from_fn(|i| {
+        let name = names[i];
+        if name == ".notdef" {
+            None
+        } else {
+            Some(name.as_bytes().to_vec())
+        }
+    })
+}
+
+/// Adobe StandardEncoding (`writet1.c:52`).
+const STANDARD_ENCODING: [&str; 256] = [
+    // 0x00
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0x10
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0x20
+    "space", "exclam", "quotedbl", "numbersign", "dollar", "percent", "ampersand", "quoteright",
+    "parenleft", "parenright", "asterisk", "plus", "comma", "hyphen", "period", "slash",
+    // 0x30
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "colon",
+    "semicolon", "less", "equal", "greater", "question",
+    // 0x40
+    "at", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+    // 0x50
+    "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "bracketleft", "backslash",
+    "bracketright", "asciicircum", "underscore",
+    // 0x60
+    "quoteleft", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o",
+    // 0x70
+    "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "braceleft", "bar", "braceright",
+    "asciitilde", ".notdef",
+    // 0x80
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0x90
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0xa0
+    ".notdef", "exclamdown", "cent", "sterling", "fraction", "yen", "florin", "section",
+    "currency", "quotesingle", "quotedblleft", "guillemotleft", "guilsinglleft",
+    "guilsinglright", "fi", "fl",
+    // 0xb0
+    ".notdef", "endash", "dagger", "daggerdbl", "periodcentered", ".notdef", "paragraph",
+    "bullet", "quotesinglbase", "quotedblbase", "quotedblright", "guillemotright", "ellipsis",
+    "perthousand", ".notdef", "questiondown",
+    // 0xc0
+    ".notdef", "grave", "acute", "circumflex", "tilde", "macron", "breve", "dotaccent",
+    "dieresis", ".notdef", "ring", "cedilla", ".notdef", "hungarumlaut", "ogonek", "caron",
+    // 0xd0
+    "emdash", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0xe0
+    ".notdef", "AE", ".notdef", "ordfeminine", ".notdef", ".notdef", ".notdef", ".notdef",
+    "Lslash", "Oslash", "OE", "ordmasculine", ".notdef", ".notdef", ".notdef", ".notdef",
+    // 0xf0
+    ".notdef", "ae", ".notdef", ".notdef", ".notdef", "dotlessi", ".notdef", ".notdef",
+    "lslash", "oslash", "oe", "germandbls", ".notdef", ".notdef", ".notdef", ".notdef",
+];
+
+/// The `\pdfgentounicode`-driven ToUnicode contract (`tounicode.c`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UniRendered {
+    /// A numeric code point, emitted through `utf16be_str`.
+    Numeric(u32),
+    /// Exact hexadecimal digits, emitted verbatim (raw values and multi-name
+    /// `uniXXXX` groups).
+    Hex(Vec<u8>),
+}
+
+/// Resolve one encoding glyph name exactly like `set_glyph_unicode`.
+pub fn glyph_unicode(
+    name: Option<&[u8]>,
+    tfm_name: &str,
+    map: &crate::tounicode::GlyphToUnicode,
+) -> Option<UniRendered> {
+    let name = name?;
+    if name == b".notdef" {
+        return None;
+    }
+    // Strip everything after the first dot.
+    let name = match name.iter().position(|&b| b == b'.') {
+        Some(p) => &name[..p],
+        None => name,
+    };
+    if name.is_empty() {
+        return None;
+    }
+    // Components separated by '_' are resolved recursively and concatenated.
+    if name.contains(&b'_') {
+        let mut hex = Vec::new();
+        for component in name.split(|&b| b == b'_') {
+            match glyph_unicode(Some(component), tfm_name, map) {
+                Some(UniRendered::Numeric(code)) => hex.extend_from_slice(utf16be(code).as_bytes()),
+                Some(UniRendered::Hex(digits)) => hex.extend(digits),
+                None => {}
+            }
+        }
+        return Some(UniRendered::Hex(hex));
+    }
+
+    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
+    qualified.extend_from_slice(name);
+    if let Some(value) = map.get(&qualified) {
+        return mapped_value(value);
+    }
+    if let Some(value) = map.get(name) {
+        return mapped_value(value);
+    }
+
+    if let Some(rest) = name.strip_prefix(b"uni") {
+        // one or more 4-hex groups, each excluding surrogates
+        if !rest.is_empty() && rest.len() % 4 == 0 {
+            let mut ok = true;
+            let mut last = 0u32;
+            for chunk in rest.chunks(4) {
+                match parse_hex(chunk) {
+                    Some(code)
+                        if (0..=0xD7FF).contains(&code) || (0xE000..=0xFFFF).contains(&code) =>
+                    {
+                        last = code;
+                    }
+                    _ => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                if rest.len() == 4 {
+                    return Some(UniRendered::Numeric(last));
+                }
+                return Some(UniRendered::Hex(rest.to_vec()));
+            }
+        }
+        return None;
+    }
+    if let Some(rest) = name.strip_prefix(b"u") {
+        if (4..=6).contains(&rest.len()) {
+            if let Some(code) = parse_hex(rest) {
+                if (0..=0xD7FF).contains(&code) || (0xE000..=0x10FFFF).contains(&code) {
+                    return Some(UniRendered::Numeric(code));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn mapped_value(value: &crate::tounicode::GlyphUnicodeValue) -> Option<UniRendered> {
+    use crate::tounicode::GlyphUnicodeValue;
+    match value {
+        GlyphUnicodeValue::Numeric(code) => Some(UniRendered::Numeric(*code)),
+        GlyphUnicodeValue::RawHex(digits) => Some(UniRendered::Hex(digits.clone())),
+        // A present but unusable entry still blocks every fallback.
+        GlyphUnicodeValue::Undefined => None,
+    }
+}
+
+fn parse_hex(bytes: &[u8]) -> Option<u32> {
+    let mut value = 0u32;
+    for &b in bytes {
+        let digit = match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            b'A'..=b'F' => b - b'A' + 10,
+            _ => return None,
+        } as u32;
+        value = value.checked_mul(16)?.checked_add(digit)?;
+    }
+    Some(value)
+}
+
+/// `utf16be_str` (`tounicode.c:171`).
+pub fn utf16be(code: u32) -> String {
+    if code <= 0xFFFF {
+        format!("{code:04X}")
+    } else {
+        let v = code - 0x10000;
+        let high = v / 0x400 + 0xD800;
+        let low = v % 0x400 + 0xDC00;
+        format!("{high:04X}{low:04X}")
+    }
+}
+
+/// Generate the complete CMap stream for one font (`write_tounicode`).
+pub fn write_tounicode(
+    encoding: &[Option<Vec<u8>>; 256],
+    tfm_name: &str,
+    enc_file: Option<&str>,
+    map: &crate::tounicode::GlyphToUnicode,
+) -> String {
+    let mut name = String::from(tfm_name);
+    name.push('-');
+    match enc_file {
+        Some(enc) => {
+            let stripped = enc.strip_suffix(".enc").unwrap_or(enc);
+            name.push_str(stripped);
+        }
+        None => name.push_str("builtin"),
+    }
+
+    let mut gtab: [Option<UniRendered>; 256] = std::array::from_fn(|_| None);
+    for (i, glyph) in encoding.iter().enumerate() {
+        gtab[i] = glyph_unicode(glyph.as_deref(), tfm_name, map);
+    }
+
+    // range_size[i]: 0 = no entry, 1 = bfchar, >1 = bfrange run.
+    let mut range_size = [0usize; 257];
+    let mut i = 0;
+    while i < 256 {
+        if let Some(UniRendered::Hex(_)) = gtab[i] {
+            range_size[i] = 1;
+            i += 1;
+        } else if gtab[i].is_none() {
+            range_size[i] = 0;
+            i += 1;
+        } else {
+            let j = i;
+            let Some(UniRendered::Numeric(code)) = gtab[i] else {
+                unreachable!()
+            };
+            while i < 256
+                && matches!(gtab[i + 1], Some(UniRendered::Numeric(next)) if code + (i as u32 - j as u32) + 1 == next)
+                && last_byte_valid(j, i, code)
+            {
+                i += 1;
+            }
+            i += 1;
+            range_size[j] = i - j;
+        }
+    }
+
+    let mut bfrange_count = 0usize;
+    let mut bfchar_count = 0usize;
+    i = 0;
+    while i < 256 {
+        match range_size[i] {
+            1 => {
+                bfchar_count += 1;
+                i += 1;
+            }
+            0 => i += 1,
+            n => {
+                bfrange_count += 1;
+                i += n;
+            }
+        }
+    }
+
+    let mut out = String::new();
+    out.push_str("%!PS-Adobe-3.0 Resource-CMap\n");
+    out.push_str("%%DocumentNeededResources: ProcSet (CIDInit)\n");
+    out.push_str("%%IncludeResource: ProcSet (CIDInit)\n");
+    out.push_str(&format!("%%BeginResource: CMap (TeX-{name}-0)\n"));
+    out.push_str(&format!("%%Title: (TeX-{name}-0 TeX {name} 0)\n"));
+    out.push_str("%%Version: 1.000\n");
+    out.push_str("%%EndComments\n");
+    out.push_str("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
+    out.push_str("/CIDSystemInfo\n<< /Registry (TeX)\n");
+    out.push_str(&format!("/Ordering ({name})\n/Supplement 0\n>> def\n"));
+    out.push_str(&format!("/CMapName /TeX-{name}-0 def\n/CMapType 2 def\n"));
+    out.push_str("1 begincodespacerange\n<00> <FF>\nendcodespacerange\n");
+
+    let mut i = 0;
+    loop {
+        let sub = bfrange_count.min(100);
+        bfrange_count -= sub;
+        out.push_str(&format!("{sub} beginbfrange\n"));
+        for _ in 0..sub {
+            while range_size[i] <= 1 && i < 256 {
+                i += 1;
+            }
+            let n = range_size[i];
+            let Some(UniRendered::Numeric(code)) = gtab[i] else {
+                unreachable!()
+            };
+            out.push_str(&format!(
+                "<{:02X}> <{:02X}> <{}>\n",
+                i,
+                i + n - 1,
+                utf16be(code)
+            ));
+            i += n;
+        }
+        out.push_str("endbfrange\n");
+        if bfrange_count == 0 {
+            break;
+        }
+    }
+    i = 0;
+    loop {
+        let sub = bfchar_count.min(100);
+        bfchar_count -= sub;
+        out.push_str(&format!("{sub} beginbfchar\n"));
+        for _ in 0..sub {
+            while i < 256 {
+                if range_size[i] > 1 {
+                    i += range_size[i];
+                } else if range_size[i] == 0 {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            match &gtab[i] {
+                Some(UniRendered::Hex(digits)) => {
+                    out.push_str(&format!("<{i:02X}> <{}>\n", String::from_utf8_lossy(digits)));
+                }
+                Some(UniRendered::Numeric(code)) => {
+                    out.push_str(&format!("<{i:02X}> <{}>\n", utf16be(*code)));
+                }
+                None => unreachable!(),
+            }
+            i += 1;
+        }
+        out.push_str("endbfchar\n");
+        if bfchar_count == 0 {
+            break;
+        }
+    }
+    out.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+    out.push_str("%%EndResource\n%%EOF\n");
+    out
+}
+
+/// `is_last_byte_valid`: the last UTF-16 byte must not overflow a bfrange
+/// when code increments.
+fn last_byte_valid(first: usize, last: usize, code: u32) -> bool {
+    let rendered = utf16be(code);
+    let l = u32::from_str_radix(&rendered[rendered.len() - 2..], 16).unwrap_or(0);
+    l < 255 - (last as u32 - first as u32)
+}
+
+/// First and last marked code (pdfTeX's `get_char_range`).
+pub fn char_range(bc: u8, ec: u8, used: &BTreeSet<u8>) -> (u8, u8) {
+    let mut first = 1u8;
+    let mut last = 0u8;
+    for c in bc..=ec {
+        if used.contains(&c) {
+            first = c;
+            break;
+        }
+    }
+    if used.contains(&first) {
+        for c in (bc..=ec).rev() {
+            if used.contains(&c) {
+                last = c;
+                break;
+            }
+        }
+    }
+    (first, last)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn map_line_selects_exact_tfm_and_reencoding() {
+        let map = parse_font_map(
+            b"cmr10 CMR10 <cmr10.pfb\necrm1000 SFRM1000 \" T1Encoding ReEncodeFont \" <cm-super-t1.enc <sfrm1000.pfb\n% comment\n",
+        )
+        .unwrap();
+        let cmr = map.get("cmr10").unwrap();
+        assert_eq!(cmr.ps_name, "CMR10");
+        assert_eq!(cmr.font_file, "cmr10.pfb");
+        assert!(cmr.encoding_file.is_none());
+        let ec = map.get("ecrm1000").unwrap();
+        assert_eq!(ec.encoding_file.as_deref(), Some("cm-super-t1.enc"));
+        assert_eq!(ec.font_file, "sfrm1000.pfb");
+        assert!(map.get("CMR10").is_none());
+    }
+
+    #[test]
+    fn unsupported_map_transformations_fail() {
+        for line in [
+            "x X \" SlantFont \" <x.pfb",
+            "x X \" ExtendFont \" <x.pfb",
+            "x X NoEmbed <x.pfb",
+        ] {
+            assert!(parse_map_line(line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn map_errors_are_deferred_to_the_selected_font() {
+        let map = parse_font_map(
+            b"slanted S \" .167 SlantFont T1Encoding ReEncodeFont \" <e.enc <s.pfb\ncmr10 CMR10 <cmr10.pfb\n",
+        )
+        .unwrap();
+        assert!(map.get("cmr10").is_some());
+        assert!(map.error_for("slanted").is_some());
+    }
+
+    fn tounicode_map() -> crate::tounicode::GlyphToUnicode {
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        let _ = map.define(b"A", b"0041");
+        let _ = map.define(b"tfm:cmr10/V", b"0056");
+        let _ = map.define(b"tfm:cmr10/I", b"110000");
+        let _ = map.define(b"fi", b"0066 0069");
+        let _ = map.define(b"smile", b"1F600");
+        let _ = map.define(b"f", b"0066");
+        let _ = map.define(b"i", b"0069");
+        let _ = map.define(b"surrogate", b"D800");
+        map
+    }
+
+    #[test]
+    fn glyph_names_follow_qualified_exact_then_algorithmic_order() {
+        let map = tounicode_map();
+        assert_eq!(
+            glyph_unicode(Some(b"A"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x41))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"V"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x56))
+        );
+        // Present Undefined in the TFM namespace blocks the global entry.
+        assert_eq!(glyph_unicode(Some(b"I"), "cmr10", &map), None);
+        assert_eq!(
+            glyph_unicode(Some(b"fi"), "cmr10", &map),
+            Some(UniRendered::Hex(b"00660069".to_vec()))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"smile"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x1F600))
+        );
+        // `uniXXXX` and `uXXXX`; lowercase hex is accepted by the algorithm.
+        assert_eq!(
+            glyph_unicode(Some(b"uni0041"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x41))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"uni00410042"), "cmr10", &map),
+            Some(UniRendered::Hex(b"00410042".to_vec()))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"u1f600"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x1F600))
+        );
+        assert_eq!(glyph_unicode(Some(b"uniD800"), "cmr10", &map), None);
+        assert_eq!(glyph_unicode(Some(b"uD800"), "cmr10", &map), None);
+        assert_eq!(glyph_unicode(Some(b"u110000"), "cmr10", &map), None);
+        assert_eq!(glyph_unicode(Some(b"unknown"), "cmr10", &map), None);
+    }
+
+    #[test]
+    fn suffixes_and_components_resolve_recursively() {
+        let map = tounicode_map();
+        assert_eq!(
+            glyph_unicode(Some(b"A.sc"), "cmr10", &map),
+            Some(UniRendered::Numeric(0x41))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"f_i"), "cmr10", &map),
+            Some(UniRendered::Hex(b"00660069".to_vec()))
+        );
+        assert_eq!(
+            glyph_unicode(Some(b"f_i.alt"), "cmr10", &map),
+            Some(UniRendered::Hex(b"00660069".to_vec()))
+        );
+        assert_eq!(glyph_unicode(Some(b".notdef"), "cmr10", &map), None);
+        assert_eq!(glyph_unicode(None, "cmr10", &map), None);
+    }
+
+    #[test]
+    fn cmap_names_and_utf16_surrogates_match_pdftex() {
+        let map = tounicode_map();
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        encoding[65] = Some(b"A".to_vec());
+        encoding[66] = Some(b"smile".to_vec());
+        encoding[67] = Some(b"surrogate".to_vec());
+        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
+        assert!(cmap.contains("/CMapName /TeX-cmr10-builtin-0 def"));
+        assert!(cmap.contains("<41> <0041>"));
+        assert!(cmap.contains("<42> <D83DDE00>"));
+        assert!(cmap.contains("<43> <D800>"));
+        assert!(cmap.contains("1 begincodespacerange"));
+        let cmap = write_tounicode(&encoding, "ecrm1000", Some("cm-super-t1.enc"), &map);
+        assert!(cmap.contains("/CMapName /TeX-ecrm1000-cm-super-t1-0 def"));
+    }
+
+    #[test]
+    fn consecutive_numeric_codes_use_bfrange() {
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        for (name, value) in [
+            (b"A".as_slice(), b"0041".as_slice()),
+            (b"B".as_slice(), b"0042".as_slice()),
+            (b"C".as_slice(), b"0043".as_slice()),
+        ] {
+            let _ = map.define(name, value);
+        }
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        for (code, name) in [(65u8, b"A"), (66, b"B"), (67, b"C")] {
+            encoding[code as usize] = Some(name.to_vec());
+        }
+        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
+        assert!(cmap.contains("1 beginbfrange\n<41> <43> <0041>\nendbfrange"), "{cmap}");
+        assert!(cmap.contains("0 beginbfchar\nendbfchar"));
+    }
+}

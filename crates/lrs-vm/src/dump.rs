@@ -166,6 +166,7 @@ impl Vm {
         // and a zero physical page counter, while the persistent glyph table
         // and font IDs restored above remain.
         self.pdf_doc = None;
+        self.pdf_font_cache = crate::pdf::font::FontCache::default();
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);

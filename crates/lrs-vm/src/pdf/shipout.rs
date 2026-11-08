@@ -240,12 +240,18 @@ impl Vm {
             h: cur_h_offset as i64,
             v: box_node.height as i64 + cur_v_offset as i64,
         };
+        let mut fonts_used: Vec<(u32, PdfObjId)> = Vec::new();
         let traversal = match self.nodes.get(p) {
-            Some(Node::VList(_)) => self.vlist_out(&box_node, &mut builder, &mut cursor),
-            Some(Node::HList(_)) => self.hlist_out(&box_node, &mut builder, &mut cursor),
+            Some(Node::VList(_)) => {
+                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used)
+            }
+            Some(Node::HList(_)) => {
+                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used)
+            }
             _ => unreachable!("checked above"),
         };
         traversal?;
+        builder.end_text();
 
         // Accepted traversal: increment the physical total and commit the
         // page.  `PdfDocument`'s page vector is separate from total_pages.
@@ -254,9 +260,33 @@ impl Vm {
             .pdf_doc
             .as_mut()
             .expect("initialized above")
-            .commit_page(builder.into_bytes(), media_width, media_height);
+            .commit_page(
+                builder.into_bytes(),
+                media_width,
+                media_height,
+                &fonts_used,
+            );
         self.shipout_postlude(tracing);
         Ok(ShipoutOutcome::Shipped { page })
+    }
+
+    /// Resolve a VM font to its PDF resource.  Sharing uses the exact TFM
+    /// name (hence the same map identity) at any size; `/F<canonical>` is the
+    /// first VM font number that introduced the resource.
+    fn pdf_font_for(&mut self, font: FontId, code: u8) -> Result<(u32, i32, PdfObjId), ShipoutError> {
+        let info = self.font(font).clone();
+        let face = self
+            .pdf_font_cache
+            .face(font, &info)
+            .map_err(|e| ShipoutError::MissingFontFace {
+                font,
+                name: e.0.clone(),
+            })?;
+        let doc = self.pdf_doc.as_mut().expect("initialized");
+        let canonical = doc.canonical_font(&info.name).unwrap_or(font.0);
+        let object = doc.use_font(canonical, face.clone(), info.clone());
+        doc.mark_char(canonical, code);
+        Ok((canonical, info.size, object))
     }
 
     fn shipout_postlude(&mut self, tracing: i32) {
@@ -412,6 +442,7 @@ impl Vm {
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
+        fonts_used: &mut Vec<(u32, PdfObjId)>,
     ) -> Result<(), ShipoutError> {
         let base_line = cursor.v;
         let g_order = this_box.glue_order;
@@ -430,17 +461,35 @@ impl Vm {
                     at: id,
                 })?;
             match node {
-                Node::Char { .. } => {
-                    return Err(ShipoutError::UnsupportedNode {
-                        node: "character",
-                        at: id,
-                    });
+                Node::Char { font, character } => {
+                    let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
+                    if !fonts_used.iter().any(|(r, _)| *r == resource) {
+                        fonts_used.push((resource, object));
+                    }
+                    content
+                        .begin_string(cursor.h, cursor.v, resource, size_sp)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                    content.print_char(character);
+                    let width = self.font(font).char_width(character);
+                    content.advance_char_width(width, size_sp);
+                    cursor.h += width as i64;
                 }
-                Node::Ligature { .. } => {
-                    return Err(ShipoutError::UnsupportedNode {
-                        node: "ligature",
-                        at: id,
-                    });
+                Node::Ligature {
+                    font, character, ..
+                } => {
+                    // Paint the ligature's own character; `list` is only the
+                    // diagnostic component text and is never traversed.
+                    let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
+                    if !fonts_used.iter().any(|(r, _)| *r == resource) {
+                        fonts_used.push((resource, object));
+                    }
+                    content
+                        .begin_string(cursor.h, cursor.v, resource, size_sp)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                    content.print_char(character);
+                    let width = self.font(font).char_width(character);
+                    content.advance_char_width(width, size_sp);
+                    cursor.h += width as i64;
                 }
                 Node::HList(child) => {
                     if child.list.is_none() {
@@ -448,7 +497,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.hlist_out(&child, content, cursor)?;
+                        self.hlist_out(&child, content, cursor, fonts_used)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -459,7 +508,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.vlist_out(&child, content, cursor)?;
+                        self.vlist_out(&child, content, cursor, fonts_used)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -539,6 +588,7 @@ impl Vm {
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
+        fonts_used: &mut Vec<(u32, PdfObjId)>,
     ) -> Result<(), ShipoutError> {
         let left_edge = cursor.h;
         cursor.v -= this_box.height as i64;
@@ -577,7 +627,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.hlist_out(&child, content, cursor)?;
+                        self.hlist_out(&child, content, cursor, fonts_used)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -589,7 +639,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.vlist_out(&child, content, cursor)?;
+                        self.vlist_out(&child, content, cursor, fonts_used)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }

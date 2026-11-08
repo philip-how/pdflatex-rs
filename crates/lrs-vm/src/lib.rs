@@ -336,6 +336,8 @@ pub struct Vm {
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
+    /// Runtime Type 1 faces/map, rebuilt after format load.  Never serialized.
+    pub(crate) pdf_font_cache: crate::pdf::font::FontCache,
 }
 
 impl std::ops::Deref for Vm {
@@ -509,6 +511,7 @@ impl Vm {
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
             pdf_doc: None,
+            pdf_font_cache: crate::pdf::font::FontCache::default(),
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -1106,7 +1109,17 @@ impl Vm {
         if doc.page_count() == 0 {
             return None;
         }
-        match doc.finish() {
+        let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
+        let map = self.pdf.glyph_to_unicode.clone();
+        let mut emit_cmaps = gentounicode && !map.is_empty();
+        if gentounicode && map.is_empty() && doc.has_fonts() {
+            // `write_tounicode`: the global tree is NULL.  Warn once and
+            // disable ToUnicode for this output; suppresswarningdupmap does
+            // not apply to glyph warnings.
+            self.pdftex_warn(b"no GlyphToUnicode entry has been inserted yet!");
+            emit_cmaps = false;
+        }
+        match doc.finish(emit_cmaps, &map) {
             Ok(summary) => Some(summary),
             Err(e) => {
                 self.print_nl("");

@@ -90,17 +90,49 @@ fn run_ok(tag: &str, name: &str) -> FixtureRun {
 }
 
 fn run_inline(tag: &str, body: &str, block_pdf_path: bool) -> FixtureRun {
+    run_inline_env(tag, body, block_pdf_path, &[])
+}
+
+fn run_inline_env(
+    tag: &str,
+    body: &str,
+    block_pdf_path: bool,
+    envs: &[(&str, String)],
+) -> FixtureRun {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-review-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
     fs::write(dir.join("case.tex"), format!("\\input prelude\n\\pdfoutput=1\n{body}\n\\end\n")).unwrap();
     if block_pdf_path { fs::create_dir(dir.join("case.pdf")).unwrap(); }
-    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
-        .current_dir(&dir).args(["-ini", "-etex", "-interaction=nonstopmode", "case.tex"])
-        .output().unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lrs-vm"));
+    command
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "case.tex"]);
+    for (key, value) in envs {
+        command.env(key, value);
+    }
+    let out = command.output().unwrap();
     let log = fs::read_to_string(dir.join("case.log")).unwrap();
     FixtureRun { dir, name: "case".into(), log, success: out.status.success() }
+}
+
+fn verify_fonts(run: &FixtureRun) {
+    let oracle = pdf_dir().join("oracle").join(format!("{}.pdf", run.name));
+    let checker = repo_root().join("scripts/pdf-fonts.py");
+    let out = Command::new("python3")
+        .arg(&checker)
+        .arg(run.pdf())
+        .arg(&oracle)
+        .output()
+        .expect("run scripts/pdf-fonts.py");
+    assert!(
+        out.status.success(),
+        "font gate failed for {}:\n{}\n{}",
+        run.name,
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -442,17 +474,191 @@ fn configured_decimal_precision_is_applied() {
 }
 
 #[test]
-fn chars_fail_visibly_until_m3_2_fonts() {
-    let run = run_fixture("char", "unsupported-char");
+fn s2_builtin_and_map_encoding_pages_match_pdftex() {
+    let run = run_ok("s2", "s2-glyphs");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
     assert!(
-        run.log.contains("unsupported shipout node character"),
-        "character shipout must fail visibly:\n{}",
+        run.log.contains("Output written on s2-glyphs.pdf (2 pages,"),
+        "S2 must ship both pages:\n{}",
         run.log
     );
+}
+
+#[test]
+fn s2_tounicode_qualified_raw_undefined_and_algorithmic_entries() {
+    let run = run_ok("s2gtu", "s2-gtu");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    // The committed pdfTeX oracle has the exact expected CMaps; the font
+    // gate above compares them byte-for-byte after decompression.
+}
+
+#[test]
+fn gentounicode_zero_suppresses_cmaps() {
+    let run = run_ok("s2gtu0", "s2-gtu-zero");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
-        !run.pdf().exists(),
-        "fatal unsupported character left a PDF page"
+        !bytes.windows(b"/ToUnicode".len()).any(|w| w == b"/ToUnicode"),
+        "\\pdfgentounicode=0 emitted a ToUnicode CMap"
     );
+}
+
+#[test]
+fn late_glyph_map_update_reaches_the_final_cmap() {
+    let run = run_ok("s2late", "s2-late-map");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let doc = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        doc.windows(b"/ToUnicode".len()).any(|w| w == b"/ToUnicode"),
+        "late map entry did not produce a CMap"
+    );
+}
+
+#[test]
+fn multisize_fonts_share_the_canonical_resource() {
+    let run = run_ok("s2multi", "s2-multisz");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn ligatures_and_kerns_paint_their_own_characters() {
+    let run = run_ok("s2liga", "s2-ligature");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn missing_map_entry_fails_visibly() {
+    let map_dir = std::env::temp_dir().join(format!("lrs-empty-map-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&map_dir);
+    fs::create_dir_all(&map_dir).unwrap();
+    fs::write(map_dir.join("pdftex.map"), b"").unwrap();
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let run = run_inline_env(
+        "missing-map",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !run.success && run.log.contains("not in pdftex.map"),
+        "missing map entry must fail visibly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn unsupported_font_format_fails_visibly() {
+    let map_dir = std::env::temp_dir().join(format!("lrs-bad-map-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&map_dir);
+    fs::create_dir_all(&map_dir).unwrap();
+    fs::write(map_dir.join("pdftex.map"), b"cmr10 CMR10 <cmr10.ttf\n").unwrap();
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let run = run_inline_env(
+        "unsupported-format",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !run.success && run.log.contains("font format .ttf is unsupported"),
+        "unsupported font format must fail visibly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn format_loaded_fonts_paint_and_emit_tounicode() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-font-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1
+\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=20pt
+\\pdfgentounicode=1
+\\pdfglyphtounicode{A}{0041}
+\\pdfglyphtounicode{tfm:cmr10/V}{0056}
+\\pdfglyphtounicode{fi}{0066 0069}
+\\font\\tenrm=cmr10
+\\def\\sout{\\pdfprimitive\\shipout\\hbox{\\tenrm AVI f\\/i}}
+";
+    let body = "\\sout\\end\n";
+    fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
+    fs::write(dir.join("loaded.tex"), body).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("engine format file");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        17,
+        "combined format must use schema 17"
+    );
+
+    let direct = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        direct.status.success(),
+        "direct run failed:\n{}",
+        String::from_utf8_lossy(&direct.stderr)
+    );
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "loaded-format run failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("Output written on loaded.pdf (1 page,"),
+        "{loaded_log}"
+    );
+    for (checker, args) in [
+        ("scripts/pdf-verify.py", vec![dir.join("loaded.pdf"), dir.join("direct.pdf")]),
+        ("scripts/pdf-fonts.py", vec![dir.join("loaded.pdf"), dir.join("direct.pdf")]),
+    ] {
+        let out = Command::new("python3")
+            .arg(repo_root().join(checker))
+            .args(&args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{checker} failed for format-loaded glyphs:\n{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
