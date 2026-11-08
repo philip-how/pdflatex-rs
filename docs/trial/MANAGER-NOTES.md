@@ -17,8 +17,10 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  **Reviews now use GPT-6.1 Sol/Terra through available Codex, explicitly
-  reasoningEffort=high.** Never rely on inherited/default effort. User
+  **Reviews default to GPT-6.1 Sol through available Codex, explicitly
+  reasoningEffort=high.** User prefers Sol most of the time because Terra
+  can leave reviews incomplete; reserve Terra for a specific reason. Both
+  must use explicit high effort, never inherited/default effort. User
   reported Grok balance **25%** on 2026-11-08 and explicitly requested
   switching from now on; no new Grok reviews, regardless of prior 10% guard.
   Gemini 3.8 Flash High is authorized as an optional backup/limited trial,
