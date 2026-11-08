@@ -476,7 +476,7 @@ impl Vm {
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                     content.print_char(character);
                     let width = self.font(font).char_width(character);
-                    content.advance_char_width(width, size_sp);
+                    content.advance_char_width(width);
                     cursor.h += width as i64;
                 }
                 Node::Ligature {
@@ -493,7 +493,7 @@ impl Vm {
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                     content.print_char(character);
                     let width = self.font(font).char_width(character);
-                    content.advance_char_width(width, size_sp);
+                    content.advance_char_width(width);
                     cursor.h += width as i64;
                 }
                 Node::HList(child) => {

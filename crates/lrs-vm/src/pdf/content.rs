@@ -225,15 +225,18 @@ impl ContentBuilder {
     /// bp at four decimals (`pdf_font_size` uses `scaled_out`).
     fn set_font(&mut self, font: u32, size_sp: i32) {
         self.font = Some(font);
-        let (printed, _) = divide_scaled(size_sp, ONE_HUNDRED_BP, 6);
-        self.font_size6 = printed;
-        if self.last_font == Some(font) && self.last_size6 == printed {
+        // pdfTeX compares the raw `font_size` (sp), not the printed value,
+        // but advances and TJ adjustments use `pdf_font_size := scaled_out`
+        // (the printed bp value projected back into sp).
+        let (printed, size_out) = divide_scaled(size_sp, ONE_HUNDRED_BP, 6);
+        self.font_size6 = size_out;
+        if self.last_font == Some(font) && self.last_size6 == size_sp {
             return;
         }
         let text = format_real(printed, 4);
         self.push_str(&format!("/F{font} {text} Tf"));
         self.last_font = Some(font);
-        self.last_size6 = printed;
+        self.last_size6 = size_sp;
     }
 
     /// `pdf_set_text_pos`: move to `cur_h` and the downward `cur_v`.
@@ -282,7 +285,7 @@ impl ContentBuilder {
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
         let diff = cur_h as i64 - (self.tj_start_h as i64 + self.delta_h as i64);
         let diff = i32::try_from(diff).map_err(|_| ())?;
-        let (s, s_out) = divide_scaled(diff, size_sp, 3);
+        let (s, s_out) = divide_scaled(diff, self.font_size6, 3);
         let mut must_set_text_pos =
             started_text || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64;
         if !must_set_text_pos {
@@ -326,8 +329,8 @@ impl ContentBuilder {
     }
 
     /// `adv_char_width`: accumulate the rounded advance in 1/10000 em.
-    pub fn advance_char_width(&mut self, width: i32, size_sp: i32) {
-        let (_, s_out) = divide_scaled(width, size_sp, 4);
+    pub fn advance_char_width(&mut self, width: i32) {
+        let (_, s_out) = divide_scaled(width, self.font_size6, 4);
         self.delta_h += s_out;
     }
 
