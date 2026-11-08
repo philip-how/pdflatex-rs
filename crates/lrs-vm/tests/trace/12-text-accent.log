@@ -121,5 +121,23 @@ l.23 \showbox0
 l.25 \showbox0
               
 
+> \box0=
+\hbox(6.83331+0.0)x14.58337
+.\tenrm A
+.\tenrm B
+
+! OK.
+l.27 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x12.08337
+.\tenrm ^
+.\tenrm B
+
+! OK.
+l.29 \showbox0
+              
+
  )
 No pages of output.

@@ -1,10 +1,12 @@
 # M2b paragraph and line-breaking slice
 
-Status: first reviewable slice implemented on `t3/paragraph-linebreaking`.
-Paragraph start/end, horizontal-mode character runs, ligatures/kerns,
-discretionaries, the three-pass Knuth-Plass line breaker, parshape/hanging
-indentation, hyphenation/reconstitution and line boxes through the reviewed
-M2a `hpack` API are live and match pdfTeX 3.141592653-2.6-1.40.29 for the
+Status: the paragraph slice is implemented on `t3/paragraph-linebreaking`;
+the follow-up text-accent/setlanguage slice is implemented on
+`t3/text-accent-language-math-indent` (based on the reviewed math merge
+`a5b8fb0`).  Paragraph start/end, horizontal-mode character runs,
+ligatures/kerns, discretionaries, the three-pass Knuth-Plass line breaker,
+parshape/hanging indentation, hyphenation/reconstitution, text accents and
+`\setlanguage` are live and match pdfTeX 3.141592653-2.6-1.40.29 for the
 oracle traces listed below.  This is **not** a claim that M2b is complete:
 the remaining gaps are listed at the end.
 
@@ -31,6 +33,26 @@ New module `crates/lrs-vm/src/paragraph.rs`:
   finish it before the vertical command.
 - `char_warning(font, character)` — §1121, gated by
   `\tracinglostchars` as in tex.web.
+- `make_accent()` — §1120 `make_accent` for `\accent`: scan the accent
+  character in the current font, run `do_assignments` so intervening
+  assignments (including a font change) take effect, create the base
+  character in the new current font, and build TeX's two `acc_kern` kerns
+  around the accent.  When the base height differs from the accent font's
+  x-height the accent is `hpack`ed at natural width and shifted by
+  `x-h`; the delta uses the accent font's x-height/slant and the base
+  font's height/slant, exactly as the WEB real arithmetic does.  Missing
+  accent/base glyphs keep TeX's recovery: a missing accent leaves the
+  following token alone, while a missing base still appends the accent.
+  `\accent` in vertical mode re-enters through `new_graf`; in math mode it
+  routes to `math_ac` and gets the `\mathaccent` complaint.
+- `set_language()` — pdftex.web `\setlanguage`: legal in horizontal mode
+  (including restricted horizontal), illegal elsewhere with TeX's
+  `report_illegal_case`; always appends a language whatsit carrying the
+  normalized `left_hyphen_min`/`right_hyphen_min`, with values `<=0` and
+  `>255` mapped to language 0.  `fix_language` and the line breaker keep
+  using the same whatsit fields.
+- `do_assignments()` — §1208; shared with `\accent` and running the
+  `\afterassignment` token insertion through `run_prefixed_command`.
 
 `begin_box` now executes `\everyhbox`/`\everyvbox` in the new semantic
 level, and the vbox/vtop closing brace calls the real paragraph finish.
@@ -55,7 +77,8 @@ rejects every older layout (5-7 for the schema-8 tree, 5-8 for schema 9).
   (`append_to_vlist`, vertical-mode paragraph entry), §1084/§1092-1095
   (`normal_paragraph`, `new_graf`, `end_graf`), §1096/§1109
   (`\indent`, discretionary construction), §813-890 (line breaking),
-  §891-916 (pre/post hyphenation and `reconstitute`).
+  §891-916 (pre/post hyphenation and `reconstitute`), §1120-1121
+  (`make_accent`, `new_character`), §1208 (`do_assignments`).
 - `partoken.ch`: `\partokenname`/`\partokencontext` horizontal-finish
   rule at vbox/vtop close (M1 provides the primitives; this slice provides
   the actual box/paragraph integration).
@@ -94,17 +117,40 @@ New or newly gated traces (`pdftex -ini -etex`, normalized with
 - `12-paragraphs-skips-penalties` — non-zero `\leftskip`/`\rightskip`,
   club/widow/interline penalties and mixed line widths.
 - `12-paragraphs-emergency` — the third pass with `\emergencystretch`.
+- `12-text-accent` — basic accents over `e`/`A`/`g`, decimal/octal/hex/
+  backtick character-number scanning, high character codes, and missing
+  accent or base glyphs (including a missing accent with the base left for
+  the main loop).
+- `12-text-accent-fonts` — font changes between accent and base
+  (`cmr10`/`cmsl10`/`cmbx10`), nonzero slant and x-height differences,
+  intervening assignments, grouped font restoration, a non-character
+  accentee, a following `ffi` ligature, `\afterassignment` recovery, and
+  the restored space factor shown by `\showlists`.
+- `12-text-accent-math` — `\accent` in math mode takes TeX's
+  `\mathaccent` complaint and builds the accent noad; the 15-bit
+  `\accent"705E` form and the `\mathaccent` spelling are compared.
+- `12-paragraphs-setlanguage` — explicit language whatsits (including the
+  immediate `fix_language` restoration when `\language` differs),
+  repeated values, negative/`256` mapping to 0, left/right minima,
+  restricted-horizontal legality, vertical/math illegality, and
+  `\setlanguage\count0` scanning.
+- `12-paragraphs-setlanguage-hyphenation` — INITEX-only patterns for
+  languages 0 and 1, `\setlanguage0`/`\setlanguage1` paragraph whatsits,
+  `256` selecting language 0, and minima captured before a following
+  `\lefthyphenmin` assignment; the two language patterns hyphenate the
+  same word at different characters.
 - Seven previously ungated traces now pass and are gated because this slice
   supplies their missing builder: `01-lexer-blank-line-par`, five 11-box
   packing cases with vertical kerns/`\copy`, and `17-hyph-too-late`.
 
 `scripts/vm-diff.sh` passes for every one of these traces.  In the combined
-math integration candidate the whole suite is green on
-`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has 221 entries
-(201 paragraph/packing plus 20 gated math traces).  The format-reload test
-runs every gated trace twice (INITEX and reloaded format); the
-pattern-loading hyphenation trace and the `\patterns`-after-typesetting
-trace are marked `%!initex-only` explicitly.
+text/math/alignment tree the whole suite is green on
+`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has 264 entries
+(the 258 reviewed math/alignment baseline plus the six text/setlanguage/
+math-indent traces).  The format-reload test runs every gated trace twice
+(INITEX and reloaded format); the pattern-loading hyphenation traces and
+the `\patterns`-after-typesetting trace are marked `%!initex-only`
+explicitly.
 
 ## Remaining work (not claimed)
 
@@ -112,9 +158,8 @@ trace are marked `%!initex-only` explicitly.
   character protrusion are not applied.  `hpack` still computes glyph
   widths in one place so the pdfTeX pre-adjustment/expansion pass can be
   added without changing this API; until then microtype output will differ.
-- `\accent`/`\mathaccent` and the accent ligature/kern rules are missing.
-- `\setlanguage` is not registered; language changes are only picked up
-  from `\language` at character-append time.
+- Math accents (`\mathaccent`) are M2c; text `\accent` is implemented here
+  and its math-mode route only supplies TeX's `\mathaccent` complaint.
 - `\partokencontext>1` sites (`\insert`, `\vadjust`, `\output`, `\noalign`,
   `\valign`, `vcenter`) are not wired because those primitives/builders
   are M2d/M2e/M2c work.  The vbox/vtop rule required for M1 is exact.
@@ -123,14 +168,22 @@ trace are marked `%!initex-only` explicitly.
 - `\vadjust`, `\mark`, `\insert` are absent (M2e), so line penalties around
   them cannot be exercised.  `\lastlinefit` (e-TeX) is not implemented and
   its default 0 is assumed.
-- `\indent` inside math still appends a box node rather than a `sub_box`
-  noad; the math node types now exist, so this is a small remaining
-  integration gap rather than an M2c prerequisite.
 - Page building (`build_page`), `\output` and the page/contribution split
   are M2e; line boxes are appended to the current vertical list only.
 
 Next concrete blocker for full M2b/document parity: M2c math/display
 completion plus the pdfTeX expansion/protrusion pass in `hpack`.
+
+## Text-accent/setlanguage integration notes
+
+The text-accent fixtures exposed one shared-dispatch defect: `SPACER` was
+handled only for positive `hmode`, so interword glue was dropped inside
+restricted hboxes (`\hbox{a b}`).  The case is now dispatched by
+`abs(mode)`, matching `hmode+spacer` in §1030; vertical and math spaces are
+still ignored.  `\setlanguage` uses `extension` code 6 and `\immediate`
+code 5, matching pdftex.web §1341; the print table was corrected to the
+same numbering.  No serialized node or state layout changed, so the
+combined tree remains schema **9**.
 
 ## Review corrections
 

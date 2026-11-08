@@ -2,10 +2,13 @@
 
 Status: the accent/fraction/delimiter/display slice is implemented on
 `t3/math-accent-noads`, merged with the reviewed alignment schema-9 base
-(`origin/tex-engine-trial` at `6fefdf2`).  The combined tree passes
-`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has **258**
-entries (the 221 pre-slice traces, 15 alignment traces, and 20 new math
-traces).  Every `13-math-*` trace is now gated and was checked live with
+(`origin/tex-engine-trial` at `6fefdf2`).  The follow-up
+`t3/text-accent-language-math-indent` slice adds text `\accent`,
+`\setlanguage` and the math `\indent` noad on top of the reviewed math
+merge `a5b8fb0`.  The combined tree passes `cargo test -p lrs-vm -p
+lrs-kpse`; `tests/trace/PASSING` has **264** entries (the 258 reviewed
+baseline plus six text/setlanguage/math-indent traces).  Every
+`13-math-*` trace is now gated and was checked live with
 `scripts/vm-diff.sh` against pdfTeX 3.141592653-2.6-1.40.29.
 
 The M1 format build no longer stops at `fontmath.ltx:410`: the real
@@ -32,8 +35,9 @@ Oracle-backed, end-to-end semantics for:
   moving sub/superscripts into the accentee box, `char_box`, zero accent
   width, negative kern overlap, final vpack, and the height repair.
   `\mathaccent` outside math takes the missing-`$` recovery; the primitive
-  is defined with its real meaning.  `\accent` outside math remains
-  undefined (text accents are a separate slice; see gaps).
+  is defined with its real meaning.  `\accent` in horizontal mode is now
+  the M2b text construction; in math mode it routes here and takes the
+  `\mathaccent` complaint.
 - **Fractions** (`tex.web` §1155, §1173 `math_fraction`/`fin_mlist`,
   §680 `make_fraction`): `\over`, `\atop`, `\above`, and
   `\overwithdelims`/`\atopwithdelims`/`\abovewithdelims`; numerator capture,
@@ -76,12 +80,21 @@ Oracle-backed, end-to-end semantics for:
   simplification and the "single accent noad replaces the wrapper" rule
   are ported; missing `\right` at a group close inserts `\right.`.
 
+## Follow-up text slice
+
+This was formerly the two text/indent gaps of the math slice:
+
+- Text accents are implemented in the M2b module: `\accent` in horizontal
+  mode builds TeX's two `acc_kern` kerns, height repair and grouped-font
+  semantics (`make_accent`).  In math mode `\accent` is live and takes the
+  same `\mathaccent` complaint path as before.  The text-accent oracle
+  coverage lives in `M2B-PARAGRAPHS.md`.
+- `\indent` inside math now appends the exact `ord_noad` with a `sub_box`
+  nucleus (see `indent_in_hmode`); inline, script, subformula, fraction
+  and display forms are oracle-gated in `13-math-indent`.
+
 ## Deliberately not in this slice
 
-- `\accent` in horizontal mode (pure-text accents) is still undefined.
-  The math-mode `\accent` -> `\mathaccent` complaint is ported but cannot
-  be reached until the text-accent primitive exists; registering it as a
-  stub is forbidden by `PLAN.md`.
 - Page building for a top-level display (`if nest_ptr=1 then build_page`,
   page/contribution split) is M2e.  The gated display traces use an
   enclosing `\vbox`, which exercises the same `line_break`,
@@ -220,8 +233,8 @@ traces preserve it because no serialized layout changed.
 - A top-level display outside any box would additionally need M2e's page
   builder (`build_page` at `nest_ptr=1`); gated display traces stay inside
   `\vbox` for that reason.
-- Text `\accent` remains undefined, so the first document using it will
-  fail until that separate slice lands.
+- Text `\accent` is now defined; the format build's next blocker remains
+  the M2e mark-class primitive group, not math.
 
 ## Sol-high review corrections
 
