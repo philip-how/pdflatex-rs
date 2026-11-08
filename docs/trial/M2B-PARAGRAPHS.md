@@ -42,8 +42,9 @@ box is already vertical, no token is inserted.
 `Whatsit::Language` now carries `left_hyphen_min`/`right_hyphen_min`
 (pdftex.web §17), and `\language` changes inside a live paragraph emit a
 language whatsit via `fix_language`.  This changes the serialized format
-layout, so `dump::VERSION` is **6**; the format tests assert 6 and reject
-older files.
+layout, so `dump::VERSION` is **7**; the format tests assert 7 and reject
+older files.  The independent M2c math candidate also used schema 6, so this
+branch deliberately takes the next free version rather than reusing it.
 
 ## Source sections
 
