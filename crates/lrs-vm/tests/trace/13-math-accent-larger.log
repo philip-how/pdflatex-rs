@@ -92,5 +92,37 @@ l.16 \showbox0
 l.18 \showbox0
               
 
+> \box0=
+\hbox(9.30556+0.0)x6.11111
+.\mathon
+.\vbox(9.30556+0.0)x6.11111
+..\hbox(5.83333+0.83333)x0.0, shifted -0.83334
+...\tensy 
+
+..\kern-4.30554
+..\hbox(6.94444+0.0)x6.11111
+...\tensy a
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(6.83331+0.0)x5.28589
+.\mathon
+.\vbox(6.83331+0.0)x5.28589
+..\hbox(6.83331+0.0)x0.0, shifted -0.48206
+...\tenrm 
+
+..\kern-4.30554
+..\hbox(4.30554+0.0)x5.28589
+...\teni a
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
  )
 No pages of output.

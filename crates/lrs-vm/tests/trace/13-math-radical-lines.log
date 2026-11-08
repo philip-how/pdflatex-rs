@@ -245,5 +245,40 @@ l.34 \showbox0
 l.36 \showbox0
               
 
+> \box0=
+\hbox(7.83322+1.94444)x18.75467
+.\mathon
+.\vbox(7.83322+1.94444)x18.75467
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern1.19994
+..\hbox(5.83333+1.94444)x18.75467
+...\teni x
+...\tenrm +
+...\teni y
+...\kern0.35878
+.\mathoff
+
+! OK.
+l.38 \showbox0
+              
+
+> \box0=
+\hbox(4.33334+3.94434)x17.11578
+.\mathon
+.\vbox(4.33334+3.94434)x17.11578
+..\hbox(4.33334+1.94444)x17.11578
+...\teni x
+...\sevenrm +
+...\teni y
+...\kern0.35878
+..\kern1.19994
+..\rule(0.39998+0.0)x*
+.\mathoff
+
+! OK.
+l.40 \showbox0
+              
+
  )
 No pages of output.
