@@ -163,7 +163,8 @@ impl Vm {
         self.state = state;
         // Runtime PDF objects, committed pages and emitted bytes are not
         // format state (design §4.2).  A format load starts a fresh document
-        // while the persistent glyph table and font IDs above.
+        // and a zero physical page counter, while the persistent glyph table
+        // and font IDs restored above remain.
         self.pdf_doc = None;
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
