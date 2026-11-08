@@ -630,7 +630,7 @@ impl Vm {
                 });
             }
             SET_PAGE_DIMEN => {
-                self.cur_val = ScannedValue::Dimen(0);
+                self.cur_val = ScannedValue::Dimen(self.page_dimension(self.cur_chr));
             }
             SET_BOX_DIMEN => {
                 // Save the field: scanning the register number reads one

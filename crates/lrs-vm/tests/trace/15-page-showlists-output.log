@@ -1,0 +1,35 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-showlists-output.tex
+(./15-page-showlists-output.tex (./prelude.tex)
+
+### internal vertical mode entered at line 7 (\output routine)
+prevdepth ignored
+### vertical mode entered at line 0
+### recent contributions:
+\penalty 10000
+prevdepth 0.0
+
+
+! OK.
+<output> {\showlists 
+                     \showbox 255\setbox 2=\box 255\global \deadcycles =0}
+l.7 \penalty-10000
+                  
+
+> \box255=
+\vbox(20.0+0.0)x5.00002
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.7 \penalty-10000
+                  
+
+ )
+No pages of output.

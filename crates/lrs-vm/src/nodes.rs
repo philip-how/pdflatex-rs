@@ -1637,8 +1637,10 @@ impl Vm {
             }
             self.adjust_tail = None;
             self.adjust_active = false;
-            // `build_page` is M2e; the current page list stays in the main
-            // vertical list until then.
+            // §1075 box_end: `if mode>0 then build_page`.
+            if self.mode > 0 {
+                self.build_page();
+            }
         } else if self.mode.abs() == HMODE {
             self.cur_list.space_factor = 1000;
             self.tail_append(node);
@@ -2125,8 +2127,14 @@ impl Vm {
 
     /// §974: `prune_page_top`.  Delete glue/kern/penalty before the first
     /// box or rule, inserting fresh `\splittopskip` glue (reduced by the
-    /// first box's height) before that box.
-    fn prune_page_top(&mut self, p: Option<NodeId>) -> Option<NodeId> {
+    /// first box's height) before that box.  `split_top` is saved/restored
+    /// from `\splittopskip` by `\vsplit`, or taken from the insertion node
+    /// by `fire_up` (tex.web §1028).
+    pub(crate) fn prune_page_top(
+        &mut self,
+        p: Option<NodeId>,
+        split_top: GlueSpec,
+    ) -> Option<NodeId> {
         let mut head = p;
         let mut prev: Option<NodeId> = None;
         let mut cur = p;
@@ -2140,7 +2148,7 @@ impl Vm {
                         Some(Node::Rule { height, .. }) => height,
                         _ => 0,
                     };
-                    let mut spec = self.eqtb.glue_par(SPLIT_TOP_SKIP_CODE);
+                    let mut spec = split_top;
                     spec.width = if spec.width > height {
                         spec.width - height
                     } else {
@@ -2185,7 +2193,7 @@ impl Vm {
     /// order (box, rule, insertion, mark, adjustment, ligature,
     /// discretionary, whatsit).  Character nodes have a type above that
     /// range and never precede a break.
-    fn precedes_break(&self, node: Option<NodeId>) -> bool {
+    pub(crate) fn precedes_break(&self, node: Option<NodeId>) -> bool {
         let Some(node) = node.and_then(|id| self.nodes.get(id)) else {
             return false;
         };
@@ -2204,9 +2212,9 @@ impl Vm {
     }
 
     /// §975: `vert_break`.  Finds the best initial segment of `p` whose
-    /// height is `h` (with maximum depth `d`), or `None` when the artificial
-    /// forced break at the end is best.
-    fn vert_break(&mut self, p: Option<NodeId>, h: i32, d: i32) -> Option<NodeId> {
+    /// height is `h` (with maximum depth `d`), returning that break point and
+    /// `best_height_plus_depth` for `fire_up`'s insertion splitting.
+    pub(crate) fn vert_break(&mut self, p: Option<NodeId>, h: i32, d: i32) -> (Option<NodeId>, i32) {
         const INF_PENALTY: i32 = 10_000;
         const EJECT_PENALTY: i32 = -10_000;
         const AWFUL_BAD: i32 = 0x3fff_ffff;
@@ -2216,6 +2224,7 @@ impl Vm {
         let mut active = [0i32; 7];
         let (mut cur_height, mut prev_dp) = (0i32, 0i32);
         let mut best_place = None;
+        let mut best_height_plus_depth = 0;
         let mut cur = p;
         loop {
             let mut pi = INF_PENALTY;
@@ -2318,10 +2327,11 @@ impl Vm {
                 }
                 if b <= least_cost {
                     best_place = cur;
+                    best_height_plus_depth = cur_height;
                     least_cost = b;
                 }
                 if b == AWFUL_BAD || pi <= EJECT_PENALTY {
-                    return best_place;
+                    return (best_place, best_height_plus_depth);
                 }
             }
             if let Some(mut spec) = pending_glue {
@@ -2383,7 +2393,8 @@ impl Vm {
             }
         };
         let max_depth = self.eqtb.dimen_par(SPLIT_MAX_DEPTH_CODE);
-        let q = self.vert_break(list, h, max_depth);
+        let split_top = self.eqtb.glue_par(SPLIT_TOP_SKIP_CODE);
+        let q = self.vert_break(list, h, max_depth).0;
         let mut first_segment = list;
         if list == q {
             first_segment = None;
@@ -2409,7 +2420,7 @@ impl Vm {
                 }
             }
         }
-        let remainder = self.prune_page_top(q);
+        let remainder = self.prune_page_top(q, split_top);
         self.nodes.free_node(v);
         if let Some(remainder) = remainder {
             let new_box = self.vpack(Some(remainder), 0, PackMode::Additional, MAX_DIMEN);
@@ -3276,8 +3287,9 @@ mod tests {
         assert_eq!(vm.adjust_tail, Some(inner));
 
         // append_box hands the list over to the current vertical list and
-        // clears the (now dangling) collection state.
-        vm.mode = VMODE;
+        // clears the (now dangling) collection state.  This test runs in
+        // internal vertical mode so the page builder is not involved.
+        vm.mode = -VMODE;
         vm.append_box(boxed);
         assert_eq!(vm.nodes.link(boxed), Some(inner));
         assert_eq!(vm.cur_list.tail, Some(inner));

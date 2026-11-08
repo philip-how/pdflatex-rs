@@ -17,11 +17,13 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 9: combined M2b paragraph (7) + M2c math (6) layout plus the M2d
-// alignment stack, preamble/record pointers, alignrecord templates and
-// span-node list.  Any change to the serialized layout must pick a fresh
-// number; version 9 rejects 5/6/7/8 as well as every other layout.
-const VERSION: u32 = 9;
+// Schema 11: schema 9 plus the M2e page builder: page/contribution split,
+// page insertion classes, held-over insertions, top/first/bot marks and the
+// open-insertion stack.  Schema 10 is reserved for the independent math
+// accents/fractions track, so this layout takes 11.  Any change to the
+// serialized layout must pick a fresh number; version 11 rejects every
+// other layout.
+const VERSION: u32 = 11;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -250,6 +252,36 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.dead_cycles = 0;
     state.total_pages = 0;
     state.output_active = false;
+    state.pack_begin_line = 0;
+    state.adjust_active = false;
+    state.adjust_head = None;
+    state.adjust_tail = None;
+    state.page_head = None;
+    state.page_tail = None;
+    state.page_contents = crate::nodes::PAGE_EMPTY;
+    state.page_goal = 0;
+    state.page_total = 0;
+    state.page_depth = 0;
+    state.page_stretch = [0; 4];
+    state.page_shrink = 0;
+    state.page_max_depth = 0;
+    state.best_page_break = None;
+    state.least_page_cost = 0;
+    state.best_size = 0;
+    state.page_ins.clear();
+    state.hold_head = None;
+    state.hold_tail = None;
+    state.top_mark = None;
+    state.first_mark = None;
+    state.bot_mark = None;
+    state.insert_stack.clear();
+    state.last_penalty = 0;
+    state.last_kern = 0;
+    state.last_glue = None;
+    state.last_badness = 0;
+    state.insert_penalties = 0;
+    state.split_first_mark = None;
+    state.split_bot_mark = None;
     if state.interaction == BATCH_MODE {
         state.selector = crate::NO_PRINT;
     }

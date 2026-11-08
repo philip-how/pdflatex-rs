@@ -164,8 +164,6 @@ pub(crate) struct FormatState {
     pub adjust_tail: Option<crate::ids::NodeId>,
     pub page_head: Option<crate::ids::NodeId>,
     pub page_tail: Option<crate::ids::NodeId>,
-    pub contrib_head: Option<crate::ids::NodeId>,
-    pub contrib_tail: Option<crate::ids::NodeId>,
     pub page_contents: u8,
     pub page_goal: i32,
     pub page_total: i32,
@@ -176,6 +174,13 @@ pub(crate) struct FormatState {
     pub best_page_break: Option<crate::ids::NodeId>,
     pub least_page_cost: i32,
     pub best_size: i32,
+    pub page_ins: Vec<crate::page::PageInsClass>,
+    pub hold_head: Option<crate::ids::NodeId>,
+    pub hold_tail: Option<crate::ids::NodeId>,
+    pub top_mark: Option<TokenRef>,
+    pub first_mark: Option<TokenRef>,
+    pub bot_mark: Option<TokenRef>,
+    pub insert_stack: Vec<u16>,
     pub last_penalty: i32,
     pub last_kern: i32,
     pub last_glue: Option<crate::eqtb::GlueSpec>,
@@ -283,8 +288,6 @@ impl FormatState {
             adjust_tail,
             page_head,
             page_tail,
-            contrib_head,
-            contrib_tail,
             page_contents,
             page_goal,
             page_total,
@@ -295,6 +298,13 @@ impl FormatState {
             best_page_break,
             least_page_cost,
             best_size,
+            page_ins,
+            hold_head,
+            hold_tail,
+            top_mark,
+            first_mark,
+            bot_mark,
+            insert_stack,
             last_penalty,
             last_kern,
             last_glue,
@@ -320,6 +330,9 @@ impl FormatState {
         let cur_val = cur_val.capture_format(&mut capture);
         let split_first_mark = split_first_mark.as_ref().map(|list| capture.intern(list));
         let split_bot_mark = split_bot_mark.as_ref().map(|list| capture.intern(list));
+        let top_mark = top_mark.as_ref().map(|list| capture.intern(list));
+        let first_mark = first_mark.as_ref().map(|list| capture.intern(list));
+        let bot_mark = bot_mark.as_ref().map(|list| capture.intern(list));
 
         FormatState {
             token_lists: capture.into_table(),
@@ -412,8 +425,6 @@ impl FormatState {
             adjust_tail,
             page_head,
             page_tail,
-            contrib_head,
-            contrib_tail,
             page_contents,
             page_goal,
             page_total,
@@ -424,6 +435,13 @@ impl FormatState {
             best_page_break,
             least_page_cost,
             best_size,
+            page_ins,
+            hold_head,
+            hold_tail,
+            top_mark,
+            first_mark,
+            bot_mark,
+            insert_stack,
             last_penalty,
             last_kern,
             last_glue,
@@ -460,6 +478,9 @@ impl FormatState {
             .split_bot_mark
             .map(|id| resolver.resolve(id))
             .transpose()?;
+        let top_mark = self.top_mark.map(|id| resolver.resolve(id)).transpose()?;
+        let first_mark = self.first_mark.map(|id| resolver.resolve(id)).transpose()?;
+        let bot_mark = self.bot_mark.map(|id| resolver.resolve(id)).transpose()?;
 
         Ok(State {
             eqtb,
@@ -551,8 +572,6 @@ impl FormatState {
             adjust_tail: self.adjust_tail,
             page_head: self.page_head,
             page_tail: self.page_tail,
-            contrib_head: self.contrib_head,
-            contrib_tail: self.contrib_tail,
             page_contents: self.page_contents,
             page_goal: self.page_goal,
             page_total: self.page_total,
@@ -563,6 +582,13 @@ impl FormatState {
             best_page_break: self.best_page_break,
             least_page_cost: self.least_page_cost,
             best_size: self.best_size,
+            page_ins: self.page_ins,
+            hold_head: self.hold_head,
+            hold_tail: self.hold_tail,
+            top_mark,
+            first_mark,
+            bot_mark,
+            insert_stack: self.insert_stack,
             last_penalty: self.last_penalty,
             last_kern: self.last_kern,
             last_glue: self.last_glue,
@@ -626,6 +652,78 @@ mod tests {
         let bot = state.split_bot_mark.as_ref().unwrap();
         assert!(first.ptr_eq(bot));
         assert_eq!(first.as_slice(), &[Token::letter(b'm')][..]);
+    }
+
+    #[test]
+    fn live_page_state_and_mark_aliases_survive_a_snapshot() {
+        use crate::nodes::{BoxNode, Node};
+        use crate::page::PageInsClass;
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let page_box = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
+        let ins_list = vm
+            .nodes
+            .alloc(Node::HList(BoxNode::empty(32768)));
+        let held = vm.nodes.alloc(Node::Ins {
+            subtype: 3,
+            float_cost: 100,
+            height: 32768,
+            depth: 0,
+            split_top: crate::eqtb::GlueSpec::default(),
+            list: Some(ins_list),
+        });
+        vm.page_head = Some(page_box);
+        vm.page_tail = Some(page_box);
+        vm.page_contents = crate::nodes::PAGE_BOX_THERE;
+        vm.page_goal = 20 * 65536;
+        vm.page_total = 5 * 65536;
+        vm.page_depth = 1 * 65536;
+        vm.best_page_break = Some(page_box);
+        vm.best_size = 20 * 65536;
+        vm.page_ins.push(PageInsClass {
+            subtype: 3,
+            split_up: true,
+            height: 32768,
+            last_ins_ptr: Some(held),
+            best_ins_ptr: Some(held),
+            broken_ptr: Some(page_box),
+            broken_ins: Some(held),
+        });
+        vm.hold_head = Some(held);
+        vm.hold_tail = Some(held);
+        vm.insert_stack.push(3);
+        let mark = TokenList::new(vec![Token::letter(b'm')]);
+        vm.top_mark = Some(mark.clone());
+        vm.first_mark = Some(mark.clone());
+        vm.bot_mark = Some(mark);
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+
+        assert_eq!(state.page_head, Some(page_box));
+        assert_eq!(state.page_tail, Some(page_box));
+        assert_eq!(state.best_page_break, Some(page_box));
+        assert_eq!(state.page_contents, crate::nodes::PAGE_BOX_THERE);
+        assert_eq!(state.page_ins.len(), 1);
+        assert_eq!(state.page_ins[0].subtype, 3);
+        assert_eq!(state.page_ins[0].last_ins_ptr, Some(held));
+        assert_eq!(state.page_ins[0].best_ins_ptr, Some(held));
+        assert_eq!(state.page_ins[0].broken_ptr, Some(page_box));
+        assert_eq!(state.page_ins[0].broken_ins, Some(held));
+        assert_eq!(state.hold_head, Some(held));
+        assert_eq!(state.hold_tail, Some(held));
+        assert_eq!(state.insert_stack, vec![3]);
+        let top = state.top_mark.as_ref().unwrap();
+        let first = state.first_mark.as_ref().unwrap();
+        let bot = state.bot_mark.as_ref().unwrap();
+        assert!(top.ptr_eq(first));
+        assert!(first.ptr_eq(bot));
+        assert_eq!(top.as_slice(), &[Token::letter(b'm')][..]);
+        let Some(Node::Ins { list, .. }) = state.nodes.get(held) else {
+            panic!("held insertion lost");
+        };
+        assert_eq!(*list, Some(ins_list));
     }
 
     #[test]

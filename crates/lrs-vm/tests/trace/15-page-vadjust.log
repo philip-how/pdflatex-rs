@@ -1,0 +1,67 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-vadjust.tex
+(./15-page-vadjust.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 5--5
+\tenrm abcd
+
+\hbox(6.94444+0.0)x100.0
+.\tenrm a
+.\tenrm b
+.\tenrm c
+.\tenrm d
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(13.77776+0.0)x100.0
+.\hbox(6.94444+0.0)x100.0
+..\tenrm a
+..\tenrm b
+..\tenrm c
+..\tenrm d
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\hbox(6.83331+0.0)x20.27782
+..\tenrm A
+..\tenrm D
+..\tenrm J
+
+! OK.
+l.6 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 7--7
+\tenrm efgh
+
+\hbox(6.94444+1.94444)x100.0
+.\tenrm e
+.\tenrm f
+.\tenrm g
+.\tenrm h
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(8.88889+0.0)x100.0
+.\hbox(6.94444+1.94444)x100.0
+..\tenrm e
+..\tenrm f
+..\tenrm g
+..\tenrm h
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\mark{M}
+
+! OK.
+l.8 \showbox1
+             
+
+ )
+No pages of output.

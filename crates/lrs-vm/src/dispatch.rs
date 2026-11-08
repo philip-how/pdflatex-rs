@@ -62,8 +62,16 @@ impl Vm {
                         self.off_save();
                     }
                     self.end_graf();
+                    if self.mode.abs() == VMODE {
+                        self.build_page();
+                    }
                 }
-                VMODE => self.normal_paragraph(),
+                VMODE => {
+                    self.normal_paragraph();
+                    if self.mode > 0 {
+                        self.build_page();
+                    }
+                }
                 // tex.web §1055: `mmode+par_end` inserts the missing `$`
                 // before ending the paragraph.
                 MMODE => self.off_save_math(),
@@ -197,6 +205,10 @@ impl Vm {
                 let penalty = self.cur_val.int();
                 let n = self.nodes.alloc(crate::nodes::Node::Penalty { penalty });
                 self.tail_append(n);
+                // tex.web §1057: `if mode=vmode then build_page`.
+                if self.mode == VMODE {
+                    self.build_page();
+                }
             }
             VRULE => {
                 if self.mode.abs() == VMODE {
@@ -342,9 +354,16 @@ impl Vm {
                 MMODE => self.off_save_math(),
                 _ => self.illegal_case(),
             },
+            MARK => self.make_mark(),
+            INSERT => self.begin_insert_or_adjust(),
+            VADJUST => match self.mode.abs() {
+                HMODE | MMODE => self.begin_insert_or_adjust(),
+                VMODE => self.illegal_case(),
+                _ => self.illegal_case(),
+            },
             // Typesetting and other later-milestone areas.
-            MARK | REMOVE_ITEM | LEADER_SHIP | INSERT | VADJUST | ACCENT | MATH_ACCENT | EQ_NO
-            | LEFT_RIGHT | ABOVE | VCENTER => {
+            REMOVE_ITEM | LEADER_SHIP | ACCENT | MATH_ACCENT | EQ_NO | LEFT_RIGHT | ABOVE
+            | VCENTER => {
                 self.unimplemented_command();
             }
             _ => {
@@ -359,7 +378,12 @@ impl Vm {
         self.print_cmd_chr(self.cur_cmd, self.cur_chr);
         self.print_str("' in ");
         self.print_mode(self.mode);
-        self.help(&["Sorry, but I'm not programmed to handle this case; I'll just pretend that you didn't ask for it."]);
+        self.help(&[
+            "Sorry, but I'm not programmed to handle this case;",
+            "I'll just pretend that you didn't ask for it.",
+            "If you're in the wrong mode, you might be able to",
+            "return to the right one by typing `I}' or `I$' or `I\\par'.",
+        ]);
         self.error();
     }
 
@@ -367,12 +391,6 @@ impl Vm {
         self.print_err("lrs-vm: command not implemented in this milestone");
         self.help(&["This part of TeX belongs to a later milestone."]);
         self.error();
-    }
-
-    fn its_all_over(&mut self) -> bool {
-        // §1039: page and contribution lists are always empty in the
-        // interpreter skeleton, and no output routine is active.
-        self.mode > 0 && !self.output_active && self.dead_cycles == 0
     }
 
     fn handle_right_brace(&mut self) {
@@ -415,6 +433,8 @@ impl Vm {
                 self.unsave();
                 self.align_peek();
             }
+            INSERT_GROUP => self.finish_insert_or_adjust(),
+            OUTPUT_GROUP => self.resume_after_output(),
             SIMPLE_GROUP => self.unsave(),
             BOTTOM_LEVEL => {
                 self.print_err("Too many }'s");
@@ -555,6 +575,7 @@ impl Vm {
         crate::fonts::register(&mut r);
         crate::hyph::register(&mut r);
         crate::nodes::register(&mut r);
+        crate::page::register(&mut r);
         crate::paragraph::register(&mut r);
         crate::mathmode::register(&mut r);
         crate::tracing::register(&mut r);

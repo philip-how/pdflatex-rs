@@ -26,6 +26,7 @@ pub mod io;
 pub mod list_primitives;
 pub mod mathmode;
 pub mod nodes;
+pub mod page;
 pub mod paragraph;
 pub mod pdfext;
 pub mod pdfstate;
@@ -247,12 +248,12 @@ pub struct State {
     /// §649: adjustment list produced by that `hpack`.
     pub adjust_head: Option<NodeId>,
     pub adjust_tail: Option<NodeId>,
-    /// §976: current page and recent contributions, plus the page builder's
-    /// saved metrics.  M2e fills these; `\showlists` reports them.
+    /// §980-1028: current page and its contributions, plus the page
+    /// builder's saved metrics.  At `nest[0]` (`cur_list` when no level is
+    /// saved) the vertical list *is* TeX's contribution list; `page_head`/
+    /// `page_tail` hold the current page, which `build_page` grows from it.
     pub page_head: Option<NodeId>,
     pub page_tail: Option<NodeId>,
-    pub contrib_head: Option<NodeId>,
-    pub contrib_tail: Option<NodeId>,
     pub page_contents: u8,
     pub page_goal: i32,
     pub page_total: i32,
@@ -263,6 +264,22 @@ pub struct State {
     pub best_page_break: Option<NodeId>,
     pub least_page_cost: i32,
     pub best_size: i32,
+    /// §980: one record per insertion class on the current page, sorted by
+    /// `subtype`.  TeX keeps these as four-word page-ins nodes; the typed
+    /// representation is a vector with no sentinel.
+    pub page_ins: Vec<crate::page::PageInsClass>,
+    /// §980: held-over insertions (`link(hold_head)` in tex.web) that are
+    /// waiting for the next page.
+    pub hold_head: Option<NodeId>,
+    pub hold_tail: Option<NodeId>,
+    /// §980: marks in effect at the previous/current page break and the
+    /// first mark on the current page.  `TokenList` is an `Rc` handle, so
+    /// aliases stay aliases through a snapshot.
+    pub top_mark: Option<TokenList>,
+    pub first_mark: Option<TokenList>,
+    pub bot_mark: Option<TokenList>,
+    /// §1057: insertion number of each open `\insert`/`\vadjust` group.
+    pub insert_stack: Vec<u16>,
 
     // §220/§1296: values behind \lastpenalty, \lastkern, \lastskip,
     // \lastnodetype and \badness, and the \mag freeze (§618).
@@ -425,8 +442,6 @@ impl State {
             adjust_tail: None,
             page_head: None,
             page_tail: None,
-            contrib_head: None,
-            contrib_tail: None,
             page_contents: crate::nodes::PAGE_EMPTY,
             page_goal: 0,
             page_total: 0,
@@ -437,6 +452,13 @@ impl State {
             best_page_break: None,
             least_page_cost: 0,
             best_size: 0,
+            page_ins: Vec::new(),
+            hold_head: None,
+            hold_tail: None,
+            top_mark: None,
+            first_mark: None,
+            bot_mark: None,
+            insert_stack: Vec::new(),
             last_penalty: 0,
             last_kern: 0,
             last_glue: None,

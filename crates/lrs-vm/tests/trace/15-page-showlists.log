@@ -1,0 +1,44 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-showlists.tex
+(./15-page-showlists.tex (./prelude.tex)
+
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(4.30554+0.0)x5.00002
+.\tenrm a
+total height 4.30554
+ goal height 30.0
+### recent contributions:
+\mark{M}
+\glue 0.0 plus 1.0fil
+prevdepth 0.0
+
+
+! OK.
+<recently read> \showlists 
+                           
+l.9 \showlists
+              
+
+[OUT]
+> \box255=
+\vbox(30.0+0.0)x5.00002, glue set 25.69446fil
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\mark{M}
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.10 \penalty-10000
+                   
+
+ )
+No pages of output.

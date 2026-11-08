@@ -115,7 +115,10 @@ impl Vm {
         if !every.is_empty() {
             self.begin_token_list(every, EVERY_PAR_TEXT);
         }
-        // §1092: `if nest_ptr=1 then build_page` is M2e.
+        // §1092: `if nest_ptr=1 then build_page` (put parskip glue on page).
+        if self.nest.len() == 1 {
+            self.build_page();
+        }
     }
 
     /// §1084: `normal_paragraph`.

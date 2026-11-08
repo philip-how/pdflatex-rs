@@ -6,23 +6,23 @@ entering extended mode
 %% goal height=30.0, max depth=0.0
 
 > 30.0pt.
-l.8 \showthe\pagegoal
-                      \showthe\pagetotal \showthe\pagedepth
+l.11 \showthe\pagegoal
+                       \showthe\pagetotal \showthe\pagedepth
 
 > 6.94444pt.
-l.8 \showthe\pagegoal \showthe\pagetotal
-                                         \showthe\pagedepth
+l.11 \showthe\pagegoal \showthe\pagetotal
+                                          \showthe\pagedepth
 
 > 0.0pt.
-l.8 ...egoal \showthe\pagetotal \showthe\pagedepth
+l.11 ...goal \showthe\pagetotal \showthe\pagedepth
                                                   
 
 > 6.94444pt.
-l.10 \showthe\pagetotal
+l.13 \showthe\pagetotal
                         \showthe\pagefilstretch
 
 > 0.0pt.
-l.10 \showthe\pagetotal \showthe\pagefilstretch
+l.13 \showthe\pagetotal \showthe\pagefilstretch
                                                
 
 % t=6.94444 g=30.0 b=10000 p=0 c=100000#
@@ -41,10 +41,10 @@ l.10 \showthe\pagetotal \showthe\pagefilstretch
 
 ! OK.
 <to be read again> 
-                   \shipout 
+                   \setbox 
 ...
-l.11 \penalty-10000
+l.14 \penalty-10000
                    
 
-[0] AFTER )
-Output written on 15-page-tracingpages.dvi (1 page, 184 bytes).
+AFTER )
+No pages of output.

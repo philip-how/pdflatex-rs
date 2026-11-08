@@ -68,7 +68,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 9);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 11);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -282,7 +282,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 9"),
+        stderr.contains("has format version 2, expected 11"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -290,12 +290,12 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 9 adds the live alignment stack, alignrecord templates and
-    // span nodes on top of the schema-8 paragraph/math tree.  The previous
-    // independent layouts (5, 6, 7) and the combined schema 8 must all be
-    // rejected rather than misread under the new field layout.
+    // Schema 11 adds the page/contribution split, page insertion classes,
+    // held-over insertions and mark token lists on top of schema 9.  Schema
+    // 10 is reserved for the independent math track.  All older layouts
+    // must be rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in [5u32, 6, 7, 8] {
+    for version in [5u32, 6, 7, 8, 9, 10] {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -314,7 +314,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 9")),
+            stderr.contains(&format!("has format version {version}, expected 11")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

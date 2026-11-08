@@ -1,0 +1,13 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=20pt \hsize=50pt
+\showboxdepth=2 \showboxbreadth=50
+\output={\message{[OUT]}\showbox255\ifnum\count4=0 \setbox2=\box255\global\count4=1 \fi\global\deadcycles=0}
+\setbox255=\hbox{STALE}
+\hbox{a}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{b}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end
