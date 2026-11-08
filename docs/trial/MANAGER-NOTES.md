@@ -101,11 +101,17 @@ next.  Keep it short; replace, don't append history.
    schema6. API/gaps in M2-MATH.md. Manager VM/kpse suite independently
    green, PASSING187; live scripts/ligatures/limits traces match. Manager
    bounded driver none independently exits3 at missing mathaccent, no pass.
-   Grok review at256k running:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3Aa421c392-16a0-45e6-a408-5643184badbc`.
+   Grok review at256k found SEVEN verified blockers, do not merge:
+   make_ord kern index needs op_byte-128; textchar assignment before no-lig
+   early return; active-math cur_cs; char_num current char; scan_math char_num
+   active expansion/reswitch; missing main-loop CHAR_GIVEN; mu signs plus
+   mskip/mkern mode guard. Schema6/ownership accepted. New isolated DeepSeek
+   correction task owns all seven and oracle regressions:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A1a742df1-a59d-4b84-a711-655f9d9eb6e3`.
+   M2b was steered to avoid math/scanner overlap. Get fresh strong review
+   after corrections; accents/fractions/delimiters wait until this passes.
    Candidate real-format now stops at fontmath.ltx410, undefined mathaccent;
-   no acceptance or real-format dump/reload. Keep candidate unmerged pending
-   review. Next math slice accents/fractions/delimiters after review; no stubs.
+   no acceptance or real-format dump/reload. No fake primitive meanings.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
