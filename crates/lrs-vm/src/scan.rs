@@ -456,6 +456,21 @@ impl Vm {
         }
     }
 
+    /// §463: `scan_twenty_seven_bit_int`, used by `\delimiter` codes.
+    pub fn scan_twenty_seven_bit_int(&mut self) {
+        self.scan_int();
+        let v = self.cur_val.int();
+        if v < 0 || v > 0x7FF_FFFF {
+            self.print_err("Bad delimiter code");
+            self.help(&[
+                "A numeric delimiter code must be between 0 and 2^{27}-1.",
+                "I changed this one to zero.",
+            ]);
+            self.int_error(v);
+            self.cur_val = ScannedValue::Int(0);
+        }
+    }
+
     // §462: scan_something_internal.
     pub fn scan_something_internal(&mut self, level: ValueLevel, negative: bool) {
         // pdftex.web §51: the internalised `\pdfprimitive` marker makes the

@@ -282,7 +282,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 5"),
+        stderr.contains("has format version 2, expected 6"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);

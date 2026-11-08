@@ -125,6 +125,24 @@ impl Vm {
                 });
                 self.tail_append(n);
             }
+            MKERN => {
+                self.scan_dimen(true, false, false);
+                let width = self.cur_val.int();
+                let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                    width,
+                    subtype: crate::nodes::MU_GLUE,
+                });
+                self.tail_append(n);
+            }
+            MSKIP => {
+                let spec = self.scan_glue(crate::scan::ValueLevel::MuGlue);
+                let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                    spec,
+                    subtype: crate::nodes::MU_GLUE,
+                    leader: None,
+                });
+                self.tail_append(n);
+            }
             HSKIP | VSKIP => self.append_glue(),
             BREAK_PENALTY => {
                 self.scan_int();
@@ -137,13 +155,19 @@ impl Vm {
             VMOVE => self.move_box(true),
             UN_HBOX | UN_VBOX => self.unpackage(),
             LETTER | OTHER_CHAR | EX_SPACE => {
-                if self.mode == -HMODE || self.mode == MMODE {
+                if self.mode.abs() == MMODE {
+                    self.math_character();
+                } else if self.mode == -HMODE {
                     let font = self.eqtb.cur_font();
                     let character = self.cur_chr as u8;
-                    let n = self
-                        .nodes
-                        .alloc(crate::nodes::Node::Char { font, character });
-                    self.tail_append(n);
+                    if self.font(font).char_exists(character) {
+                        let n = self
+                            .nodes
+                            .alloc(crate::nodes::Node::Char { font, character });
+                        self.tail_append(n);
+                    } else {
+                        self.char_warning(font, character);
+                    }
                 } else {
                     self.print_err(
                         "lrs-vm: typesetting characters not implemented in this milestone",
@@ -152,23 +176,63 @@ impl Vm {
                     self.error();
                 }
             }
+            CHAR_NUM => {
+                if self.mode.abs() == MMODE {
+                    self.math_char_num();
+                } else {
+                    self.unimplemented_command();
+                }
+            }
+            MATH_CHAR_NUM => {
+                if self.mode.abs() == MMODE {
+                    self.math_char_given();
+                } else {
+                    self.unimplemented_command();
+                }
+            }
+            MATH_GIVEN => {
+                if self.mode.abs() == MMODE {
+                    self.math_char_token();
+                } else {
+                    self.unimplemented_command();
+                }
+            }
+            DELIM_NUM => {
+                if self.mode.abs() == MMODE {
+                    self.math_delimiter_code();
+                } else {
+                    self.unimplemented_command();
+                }
+            }
+            MATH_COMP => {
+                if self.mode.abs() == MMODE {
+                    self.math_comp();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            LIMIT_SWITCH => self.math_limit_switch(),
+            MATH_STYLE => self.math_style(),
+            MATH_CHOICE => self.append_choices(),
+            NON_SCRIPT => self.non_script(),
+            SUB_MARK | SUP_MARK => self.sub_sup(),
             // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | REMOVE_ITEM
-            | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
+            MARK | REMOVE_ITEM | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
             | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
-            | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
-            | VCENTER => {
-                self.print_err("lrs-vm: command not implemented in this milestone");
-                self.help(&["This part of TeX belongs to a later milestone."]);
-                self.error();
+            | ABOVE | VCENTER => {
+                self.unimplemented_command();
             }
             _ => {
-                self.print_err("lrs-vm: command not implemented in this milestone");
-                self.help(&["This part of TeX belongs to a later milestone."]);
-                self.error();
+                self.unimplemented_command();
             }
         }
         false
+    }
+
+    fn unimplemented_command(&mut self) {
+        self.print_err("lrs-vm: command not implemented in this milestone");
+        self.help(&["This part of TeX belongs to a later milestone."]);
+        self.error();
     }
 
     fn its_all_over(&mut self) -> bool {
@@ -177,8 +241,7 @@ impl Vm {
         self.mode > 0 && !self.output_active && self.dead_cycles == 0
     }
 
-    fn handle_right_brace(&mut self) {
-        match self.eqtb.cur_group {
+    fn handle_right_brace(&mut self) {        match self.eqtb.cur_group {
             HBOX_GROUP => self.package(false),
             ADJUSTED_HBOX_GROUP => {
                 // §1057: `adjust_tail:=adjust_head; package(0)`.
@@ -197,6 +260,8 @@ impl Vm {
                 self.error();
             }
             SEMI_SIMPLE_GROUP => self.extra_right_brace("endgroup"),
+            MATH_GROUP => self.finish_math_group(),
+            MATH_CHOICE_GROUP => self.build_choices(),
             MATH_SHIFT_GROUP => self.extra_right_brace("$"),
             MATH_LEFT_GROUP => self.extra_right_brace("right"),
             _ => self.extra_right_brace(""),
@@ -324,6 +389,7 @@ impl Vm {
         crate::fonts::register(&mut r);
         crate::hyph::register(&mut r);
         crate::nodes::register(&mut r);
+        crate::mathmode::register(&mut r);
         crate::tracing::register(&mut r);
         drop(r);
         self.par_loc = self.eqtb.id_lookup(b"par");

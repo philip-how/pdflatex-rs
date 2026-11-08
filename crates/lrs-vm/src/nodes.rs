@@ -1473,9 +1473,15 @@ impl Vm {
             self.cur_list.space_factor = 1000;
             self.tail_append(node);
         } else {
-            // Math boxes become `sub_box` noads in M2c; until noads exist the
-            // box is appended directly so later math work has the node.
-            self.tail_append(node);
+            // §1120: a box completed in math mode becomes an ord noad whose
+            // nucleus is a sub_box.
+            let n = self.nodes.alloc(crate::nodes::Node::Noad(
+                crate::nodes::NoadNode {
+                    nucleus: crate::nodes::MathField::SubBox(node),
+                    ..crate::nodes::NoadNode::new(crate::nodes::ORD_NOAD)
+                },
+            ));
+            self.tail_append(n);
         }
     }
 

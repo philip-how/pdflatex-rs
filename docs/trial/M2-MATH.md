@@ -78,11 +78,11 @@ descend into noad fields and choice lists; `free_node` on a noad after
 ## Format schema
 
 Adding serialized node variants and nest fields changes the snapshot
-layout.  `dump::VERSION` is bumped from 4 to **5** and the expected-header
-test asserts 5.  The diagnostics branch (`t3/macro-trace-streaming-fixes`)
-also uses schema 5: the later merge must reconcile to a distinct schema
-(6 or later) and update the header assertions; the byte layouts are not
-compatible.
+layout.  The merged M1/diagnostics tree uses schema **5**; this branch
+therefore bumps to **6** and the expected-header test asserts 6.  Any
+future independent serialized-layout change must pick a fresh schema
+number and update all header assertions; schema-5 `.lfmt` files are not
+compatible with this branch.
 
 ## API
 
