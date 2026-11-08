@@ -1,0 +1,21 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\hsize=60pt \parindent=0pt
+\showboxdepth=10 \showboxbreadth=50
+\setbox0=\vbox{\noindent a\setlanguage2 b\setlanguage2 c\par}
+\showbox0
+\setbox0=\vbox{\noindent a\setlanguage0 b\par}
+\showbox0
+\setbox0=\vbox{\noindent a\setlanguage256 b\setlanguage-1 c\par}
+\showbox0
+\setbox0=\vbox{\noindent a\lefthyphenmin=3\righthyphenmin=4\setlanguage7 b\par}
+\showbox0
+\setbox0=\hbox{a\setlanguage3 b}
+\showbox0
+\setbox0=\vbox{\setlanguage4 a\par}
+\showbox0
+\setbox0=\hbox{$a\setlanguage6 b$}
+\showbox0
+\setbox0=\vbox{\noindent a\setlanguage\count0 b\par}
+\showbox0
+\end

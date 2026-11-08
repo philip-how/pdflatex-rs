@@ -1,0 +1,274 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**12-paragraphs-setlanguage-hyphenation.tex
+(./12-paragraphs-setlanguage-hyphenation.tex (./prelude.tex)
+Underfull \hbox (badness 235) in paragraph at lines 12--12
+\tenrm xx[] ab-
+
+\hbox(6.94444+0.0)x30.0, glue set 1.3333
+.\tenrm x
+.\tenrm x
+.\setlanguage0 (hyphenmin 1,1)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm a
+.\discretionary
+.\tenrm b
+.\tenrm -
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 12--12
+\tenrm cab-c
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm c
+.\tenrm a
+.\discretionary replacing 2
+..\tenrm b
+..\tenrm -
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(13.88889+0.0)x30.0
+.\hbox(6.94444+0.0)x30.0, glue set 1.3333
+..\tenrm x
+..\tenrm x
+..\setlanguage0 (hyphenmin 1,1)
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\tenrm a
+..\discretionary
+..\tenrm b
+..\tenrm -
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm c
+..\tenrm a
+..\discretionary replacing 2
+...\tenrm b
+...\tenrm -
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.13 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+[]\tenrm xx[]
+
+\hbox(4.30554+0.0)x30.0
+.\setlanguage1 (hyphenmin 1,1)
+.\tenrm x
+.\tenrm x
+.\setlanguage1 (hyphenmin 1,1)
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+\tenrm abc-
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\discretionary
+.\tenrm -
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+\tenrm abc
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(18.19443+0.0)x30.0
+.\hbox(4.30554+0.0)x30.0
+..\setlanguage1 (hyphenmin 1,1)
+..\tenrm x
+..\tenrm x
+..\setlanguage1 (hyphenmin 1,1)
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\discretionary
+..\tenrm -
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 16--16
+[]\tenrm xx[]
+
+\hbox(4.30554+0.0)x30.0
+.\setlanguage1 (hyphenmin 1,1)
+.\tenrm x
+.\tenrm x
+.\setlanguage0 (hyphenmin 1,1)
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 16--16
+[]\tenrm abc-
+
+\hbox(6.94444+0.0)x30.0
+.\setlanguage1 (hyphenmin 1,1)
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\discretionary
+.\tenrm -
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 16--16
+\tenrm abc
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(18.19443+0.0)x30.0
+.\hbox(4.30554+0.0)x30.0
+..\setlanguage1 (hyphenmin 1,1)
+..\tenrm x
+..\tenrm x
+..\setlanguage0 (hyphenmin 1,1)
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\setlanguage1 (hyphenmin 1,1)
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\discretionary
+..\tenrm -
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.17 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 18--18
+[]\tenrm xx[]
+
+\hbox(4.30554+0.0)x30.0
+.\setlanguage1 (hyphenmin 1,1)
+.\tenrm x
+.\tenrm x
+.\setlanguage1 (hyphenmin 1,1)
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 18--18
+\tenrm abc-
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\discretionary
+.\tenrm -
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 18--18
+\tenrm abc
+
+\hbox(6.94444+0.0)x30.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(18.19443+0.0)x30.0
+.\hbox(4.30554+0.0)x30.0
+..\setlanguage1 (hyphenmin 1,1)
+..\tenrm x
+..\tenrm x
+..\setlanguage1 (hyphenmin 1,1)
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\discretionary
+..\tenrm -
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x30.0
+..\tenrm a
+..\tenrm b
+..\kern0.27779
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.19 \showbox0
+              
+
+ )
+No pages of output.

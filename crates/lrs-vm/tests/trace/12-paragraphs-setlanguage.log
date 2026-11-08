@@ -1,0 +1,220 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**12-paragraphs-setlanguage.tex
+(./12-paragraphs-setlanguage.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 5--5
+\tenrm a[][]b[][]c
+
+\hbox(6.94444+0.0)x60.0
+.\tenrm a
+.\setlanguage2 (hyphenmin 1,1)
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm b
+.\setlanguage2 (hyphenmin 1,1)
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x60.0
+.\hbox(6.94444+0.0)x60.0
+..\tenrm a
+..\setlanguage2 (hyphenmin 1,1)
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm b
+..\setlanguage2 (hyphenmin 1,1)
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.6 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 7--7
+\tenrm a[]b
+
+\hbox(6.94444+0.0)x60.0
+.\tenrm a
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x60.0
+.\hbox(6.94444+0.0)x60.0
+..\tenrm a
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm b
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.8 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\tenrm a[]b[]c
+
+\hbox(6.94444+0.0)x60.0
+.\tenrm a
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm b
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x60.0
+.\hbox(6.94444+0.0)x60.0
+..\tenrm a
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm b
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.10 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 11--11
+\tenrm a[][]b
+
+\hbox(6.94444+0.0)x60.0
+.\tenrm a
+.\setlanguage7 (hyphenmin 3,4)
+.\setlanguage0 (hyphenmin 3,4)
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x60.0
+.\hbox(6.94444+0.0)x60.0
+..\tenrm a
+..\setlanguage7 (hyphenmin 3,4)
+..\setlanguage0 (hyphenmin 3,4)
+..\tenrm b
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x10.55559
+.\tenrm a
+.\setlanguage3 (hyphenmin 1,1)
+.\tenrm b
+
+! OK.
+l.14 \showbox0
+              
+
+! You can't use `\setlanguage' in internal vertical mode.
+l.15 \setbox0=\vbox{\setlanguage
+                                4 a\par}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 15--15
+[]\tenrm 4 a
+
+\hbox(6.44444+0.0)x60.0, glue set 28.00015
+.\hbox(0.0+0.0)x0.0
+.\tenrm 4
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.44444+0.0)x60.0
+.\hbox(6.44444+0.0)x60.0, glue set 28.00015
+..\hbox(0.0+0.0)x0.0
+..\tenrm 4
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.16 \showbox0
+              
+
+! You can't use `\setlanguage' in math mode.
+l.17 \setbox0=\hbox{$a\setlanguage
+                                  6 b$}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+! Math formula deleted: Insufficient symbol fonts.
+l.17 \setbox0=\hbox{$a\setlanguage6 b$
+                                      }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 19--19
+\tenrm a[]b
+
+\hbox(6.94444+0.0)x60.0
+.\tenrm a
+.\setlanguage0 (hyphenmin 1,1)
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x60.0
+.\hbox(6.94444+0.0)x60.0
+..\tenrm a
+..\setlanguage0 (hyphenmin 1,1)
+..\tenrm b
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.20 \showbox0
+              
+
+ )
+No pages of output.

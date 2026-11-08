@@ -955,9 +955,136 @@ impl Vm {
                 self.cur_list.space_factor = 1000;
                 self.tail_append(p);
             } else {
-                // Math noads are M2c; retain the box so no material is lost.
-                self.tail_append(p);
+                // tex.web §1096: in math mode the paragraph-indent box is
+                // the nucleus of an Ord noad (`math_type:=sub_box`), not a
+                // bare hlist on the math list.
+                let q = self.nodes.alloc(Node::Noad(crate::nodes::NoadNode::new(
+                    crate::nodes::ORD_NOAD,
+                )));
+                if let Some(Node::Noad(noad)) = self.nodes.get_mut(q) {
+                    noad.nucleus = crate::nodes::MathField::SubBox(p);
+                }
+                self.tail_append(q);
             }
+        }
+    }
+
+    /// §1121: `new_character`.  The caller gets `None` after the
+    /// `\tracinglostchars` warning when the glyph is absent.
+    fn new_text_character(&mut self, font: FontId, code: i32) -> Option<NodeId> {
+        let character = (code & 0xFF) as u8;
+        if self.font(font).char_exists(character) {
+            Some(self.nodes.alloc(Node::Char { font, character }))
+        } else {
+            self.char_warning(font, character);
+            None
+        }
+    }
+
+    /// §1120: `make_accent` (`hmode+accent`).  Text accents differ from math
+    /// accents: the accent and base are ordinary character nodes separated
+    /// by two `acc_kern` kerns, with a whole-character hpack and shift only
+    /// when the base height differs from the accent font's x-height.
+    pub fn make_accent(&mut self) {
+        self.scan_char_num();
+        let accent_font = self.eqtb.cur_font();
+        let accent_code = self.cur_val.int();
+        let Some(mut p) = self.new_text_character(accent_font, accent_code) else {
+            // TeX returns without touching the token after the number; if
+            // `scan_char_num` backed it up, the main loop reads it normally.
+            return;
+        };
+        let x = self.font_param(accent_font, 5).unwrap_or(0);
+        let s = self.font_param(accent_font, 1).unwrap_or(0) as f64 / 65536.0;
+        let a = self.font(accent_font).char_width((accent_code & 0xFF) as u8);
+        // Intervening assignments may change the current font, so the base
+        // character is created after they have run.
+        self.do_assignments();
+        let base_font = self.eqtb.cur_font();
+        let mut q = None;
+        match self.cur_cmd {
+            LETTER | OTHER_CHAR | CHAR_GIVEN => {
+                q = self.new_text_character(base_font, self.cur_chr as i32);
+            }
+            CHAR_NUM => {
+                self.scan_char_num();
+                q = self.new_text_character(base_font, self.cur_val.int());
+            }
+            // tex.web §1120: a non-character token is rescanned by the main
+            // loop after the accent has been appended on its own.
+            _ => self.back_input(),
+        }
+        if let Some(q) = q {
+            let base_char = match self.nodes.get(q) {
+                Some(Node::Char { character, .. }) => *character,
+                _ => return,
+            };
+            let t = self.font_param(base_font, 1).unwrap_or(0) as f64 / 65536.0;
+            let w = self.font(base_font).char_width(base_char);
+            let h = self.font(base_font).char_height(base_char);
+            if h != x {
+                // The accent must be shifted up or down; hpack gives TeX's
+                // height/depth repair around the whole character.
+                let boxed = self.hpack(Some(p), 0, PackMode::Additional);
+                if let Some(Node::HList(b)) = self.nodes.get_mut(boxed) {
+                    b.shift = x - h;
+                }
+                p = boxed;
+            }
+            let delta = (((w - a) as f64) / 2.0 + (h as f64) * t - (x as f64) * s).round()
+                as i32;
+            let r = self.nodes.alloc(Node::Kern {
+                width: delta,
+                subtype: crate::nodes::ACC_KERN,
+            });
+            self.tail_append(r);
+            self.nodes.set_link(r, Some(p));
+            let second = self.nodes.alloc(Node::Kern {
+                width: -a - delta,
+                subtype: crate::nodes::ACC_KERN,
+            });
+            self.nodes.set_link(p, Some(second));
+            self.cur_list.tail = Some(second);
+            p = q;
+        }
+        self.tail_append(p);
+        self.cur_list.space_factor = 1000;
+    }
+
+    /// pdftex.web §17: `\setlanguage`, implemented as an `extension` command.
+    /// It always appends a language whatsit in horizontal mode (including
+    /// restricted horizontal mode); out-of-range values select language 0.
+    pub fn set_language(&mut self) {
+        if self.mode.abs() != HMODE {
+            self.report_illegal_case();
+            return;
+        }
+        let w = self.nodes.alloc(Node::Whatsit(
+            crate::nodes::Whatsit::Language {
+                number: 0,
+                left_hyphen_min: 1,
+                right_hyphen_min: 1,
+            },
+        ));
+        self.tail_append(w);
+        self.scan_int();
+        let value = self.cur_val.int();
+        let language = if value <= 0 || value > 255 {
+            0
+        } else {
+            value
+        };
+        let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
+        let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
+        if let Some(Node::Whatsit(crate::nodes::Whatsit::Language {
+            number,
+            left_hyphen_min,
+            right_hyphen_min,
+        })) = self.nodes.get_mut(w)
+        {
+            *number = language;
+            *left_hyphen_min = left;
+            *right_hyphen_min = right;
         }
     }
 
@@ -3362,6 +3489,7 @@ impl Vm {
 pub fn register(r: &mut Registry) {
     r.primitive("indent", START_PAR, 1);
     r.primitive("noindent", START_PAR, 0);
+    r.primitive("accent", ACCENT, 0);
     r.primitive("discretionary", DISCRETIONARY, 0);
     r.primitive("-", DISCRETIONARY, 1);
     r.primitive("/", ITAL_CORR, 0);

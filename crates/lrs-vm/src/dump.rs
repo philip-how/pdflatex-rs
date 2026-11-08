@@ -17,11 +17,10 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 9: combined M2b paragraph (7) + M2c math (6) layout plus the M2d
-// alignment stack, preamble/record pointers, alignrecord templates and
-// span-node list.  Any change to the serialized layout must pick a fresh
-// number; version 9 rejects 5/6/7/8 as well as every other layout.
-const VERSION: u32 = 9;
+// Version 10: schema-9 layout with corrected extension command meanings.
+// Old eqtb entries (including aliases) encode immediate as 4 rather than 5,
+// so accepting a version-9 format would silently misdispatch those tokens.
+const VERSION: u32 = 10;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

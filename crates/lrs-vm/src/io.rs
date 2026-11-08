@@ -12,7 +12,10 @@ use crate::{FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm,
 pub const OPEN_NODE: i32 = 0;
 pub const WRITE_NODE: i32 = 1;
 pub const CLOSE_NODE: i32 = 2;
-pub const IMMEDIATE_CODE: i32 = 4;
+/// pdftex.web §1341: `immediate_code=5` (4 is `latespecial_node`).
+pub const IMMEDIATE_CODE: i32 = 5;
+/// pdftex.web §1341: `set_language_code=6`.
+pub const SET_LANGUAGE_CODE: i32 = 6;
 
 impl Vm {
     // §1296: \message and \errmessage.
@@ -92,6 +95,7 @@ impl Vm {
             WRITE_NODE => self.do_write(immediate),
             CLOSE_NODE => self.do_closeout(immediate),
             IMMEDIATE_CODE => self.do_immediate(),
+            SET_LANGUAGE_CODE => self.set_language(),
             _ => self.unimplemented("\\extension"),
         }
     }
@@ -337,6 +341,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("write", EXTENSION, WRITE_NODE);
     r.primitive("closeout", EXTENSION, CLOSE_NODE);
     r.primitive("immediate", EXTENSION, IMMEDIATE_CODE);
+    r.primitive("setlanguage", EXTENSION, SET_LANGUAGE_CODE);
     r.assign_handler(READ_TO_CS, Vm::assign_read);
 }
 
