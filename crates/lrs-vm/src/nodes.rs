@@ -6,10 +6,10 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
-use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
+use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -83,7 +83,7 @@ pub struct UnsetNode {
 /// A whatsit (`tex.web` §135).  The pdfTeX variants leave room for the
 /// backend's literals, destinations and friends without changing the node
 /// layout assumptions of the core.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Whatsit {
     Open {
         stream: i32,
@@ -106,16 +106,116 @@ pub enum Whatsit {
     Pdf(PdfWhatsit),
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PdfWhatsit {
     Literal { immediate: bool, tokens: TokenList },
     Destination { name: String },
     Other { name: String, payload: String },
 }
 
+/// Format representation of [`PdfWhatsit`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatPdfWhatsit {
+    Literal { immediate: bool, tokens: TokenRef },
+    Destination { name: String },
+    Other { name: String, payload: String },
+}
+
+impl PdfWhatsit {
+    fn capture_format(self, capture: &mut TokenCapture) -> FormatPdfWhatsit {
+        match self {
+            PdfWhatsit::Literal { immediate, tokens } => FormatPdfWhatsit::Literal {
+                immediate,
+                tokens: capture.intern(&tokens),
+            },
+            PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
+            PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
+        }
+    }
+
+    fn restore_format(value: FormatPdfWhatsit, resolver: &TokenResolver) -> Result<Self, String> {
+        Ok(match value {
+            FormatPdfWhatsit::Literal { immediate, tokens } => PdfWhatsit::Literal {
+                immediate,
+                tokens: resolver.resolve(tokens)?,
+            },
+            FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
+            FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
+        })
+    }
+}
+
+/// Format representation of [`Whatsit`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatWhatsit {
+    Open {
+        stream: i32,
+        name: String,
+    },
+    Write {
+        stream: i32,
+        expansion: bool,
+        tokens: TokenRef,
+    },
+    Close {
+        stream: i32,
+    },
+    Special {
+        tokens: TokenRef,
+    },
+    Language {
+        number: i32,
+    },
+    Pdf(FormatPdfWhatsit),
+}
+
+impl Whatsit {
+    fn capture_format(self, capture: &mut TokenCapture) -> FormatWhatsit {
+        match self {
+            Whatsit::Open { stream, name } => FormatWhatsit::Open { stream, name },
+            Whatsit::Write {
+                stream,
+                expansion,
+                tokens,
+            } => FormatWhatsit::Write {
+                stream,
+                expansion,
+                tokens: capture.intern(&tokens),
+            },
+            Whatsit::Close { stream } => FormatWhatsit::Close { stream },
+            Whatsit::Special { tokens } => FormatWhatsit::Special {
+                tokens: capture.intern(&tokens),
+            },
+            Whatsit::Language { number } => FormatWhatsit::Language { number },
+            Whatsit::Pdf(pdf) => FormatWhatsit::Pdf(pdf.capture_format(capture)),
+        }
+    }
+
+    fn restore_format(value: FormatWhatsit, resolver: &TokenResolver) -> Result<Self, String> {
+        Ok(match value {
+            FormatWhatsit::Open { stream, name } => Whatsit::Open { stream, name },
+            FormatWhatsit::Write {
+                stream,
+                expansion,
+                tokens,
+            } => Whatsit::Write {
+                stream,
+                expansion,
+                tokens: resolver.resolve(tokens)?,
+            },
+            FormatWhatsit::Close { stream } => Whatsit::Close { stream },
+            FormatWhatsit::Special { tokens } => Whatsit::Special {
+                tokens: resolver.resolve(tokens)?,
+            },
+            FormatWhatsit::Language { number } => Whatsit::Language { number },
+            FormatWhatsit::Pdf(pdf) => Whatsit::Pdf(PdfWhatsit::restore_format(pdf, resolver)?),
+        })
+    }
+}
+
 /// Every node type of `tex.web` §133-160 that the core needs (noads and
 /// style nodes belong to the math track).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Char {
         font: FontId,
@@ -169,6 +269,202 @@ pub enum Node {
     Unset(UnsetNode),
 }
 
+/// Format representation of [`Node`]: token-list-bearing variants use refs.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatNode {
+    Char {
+        font: FontId,
+        character: u8,
+    },
+    HList(BoxNode),
+    VList(BoxNode),
+    Rule {
+        width: i32,
+        height: i32,
+        depth: i32,
+    },
+    Ins {
+        subtype: u16,
+        float_cost: i32,
+        height: i32,
+        depth: i32,
+        split_top: GlueSpec,
+        list: Option<NodeId>,
+    },
+    Mark(TokenRef),
+    Adjust(Option<NodeId>),
+    Ligature {
+        font: FontId,
+        character: u8,
+        list: Option<NodeId>,
+        subtype: u8,
+    },
+    Disc {
+        replace_count: u8,
+        pre_break: Option<NodeId>,
+        post_break: Option<NodeId>,
+    },
+    Whatsit(FormatWhatsit),
+    Math {
+        subtype: u8,
+        width: i32,
+    },
+    Glue {
+        spec: GlueSpec,
+        subtype: u8,
+        leader: Option<NodeId>,
+    },
+    Kern {
+        width: i32,
+        subtype: u8,
+    },
+    Penalty {
+        penalty: i32,
+    },
+    Unset(UnsetNode),
+}
+
+impl Node {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatNode {
+        match self {
+            Node::Char { font, character } => FormatNode::Char { font, character },
+            Node::HList(b) => FormatNode::HList(b),
+            Node::VList(b) => FormatNode::VList(b),
+            Node::Rule {
+                width,
+                height,
+                depth,
+            } => FormatNode::Rule {
+                width,
+                height,
+                depth,
+            },
+            Node::Ins {
+                subtype,
+                float_cost,
+                height,
+                depth,
+                split_top,
+                list,
+            } => FormatNode::Ins {
+                subtype,
+                float_cost,
+                height,
+                depth,
+                split_top,
+                list,
+            },
+            Node::Mark(tokens) => FormatNode::Mark(capture.intern(&tokens)),
+            Node::Adjust(list) => FormatNode::Adjust(list),
+            Node::Ligature {
+                font,
+                character,
+                list,
+                subtype,
+            } => FormatNode::Ligature {
+                font,
+                character,
+                list,
+                subtype,
+            },
+            Node::Disc {
+                replace_count,
+                pre_break,
+                post_break,
+            } => FormatNode::Disc {
+                replace_count,
+                pre_break,
+                post_break,
+            },
+            Node::Whatsit(w) => FormatNode::Whatsit(w.capture_format(capture)),
+            Node::Math { subtype, width } => FormatNode::Math { subtype, width },
+            Node::Glue {
+                spec,
+                subtype,
+                leader,
+            } => FormatNode::Glue {
+                spec,
+                subtype,
+                leader,
+            },
+            Node::Kern { width, subtype } => FormatNode::Kern { width, subtype },
+            Node::Penalty { penalty } => FormatNode::Penalty { penalty },
+            Node::Unset(u) => FormatNode::Unset(u),
+        }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatNode,
+        resolver: &TokenResolver,
+    ) -> Result<Node, String> {
+        Ok(match value {
+            FormatNode::Char { font, character } => Node::Char { font, character },
+            FormatNode::HList(b) => Node::HList(b),
+            FormatNode::VList(b) => Node::VList(b),
+            FormatNode::Rule {
+                width,
+                height,
+                depth,
+            } => Node::Rule {
+                width,
+                height,
+                depth,
+            },
+            FormatNode::Ins {
+                subtype,
+                float_cost,
+                height,
+                depth,
+                split_top,
+                list,
+            } => Node::Ins {
+                subtype,
+                float_cost,
+                height,
+                depth,
+                split_top,
+                list,
+            },
+            FormatNode::Mark(tokens) => Node::Mark(resolver.resolve(tokens)?),
+            FormatNode::Adjust(list) => Node::Adjust(list),
+            FormatNode::Ligature {
+                font,
+                character,
+                list,
+                subtype,
+            } => Node::Ligature {
+                font,
+                character,
+                list,
+                subtype,
+            },
+            FormatNode::Disc {
+                replace_count,
+                pre_break,
+                post_break,
+            } => Node::Disc {
+                replace_count,
+                pre_break,
+                post_break,
+            },
+            FormatNode::Whatsit(w) => Node::Whatsit(Whatsit::restore_format(w, resolver)?),
+            FormatNode::Math { subtype, width } => Node::Math { subtype, width },
+            FormatNode::Glue {
+                spec,
+                subtype,
+                leader,
+            } => Node::Glue {
+                spec,
+                subtype,
+                leader,
+            },
+            FormatNode::Kern { width, subtype } => Node::Kern { width, subtype },
+            FormatNode::Penalty { penalty } => Node::Penalty { penalty },
+            FormatNode::Unset(u) => Node::Unset(u),
+        })
+    }
+}
+
 impl Node {
     /// `is_char_node` (§134).
     pub fn is_char(&self) -> bool {
@@ -176,7 +472,7 @@ impl Node {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct NodeSlot {
     pub link: Option<NodeId>,
     pub node: Node,
@@ -184,10 +480,62 @@ pub struct NodeSlot {
 
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
 /// node; links use `Option<NodeId>` instead.
-#[derive(serde::Serialize, serde::Deserialize)]
 pub struct NodeArena {
     slots: Vec<Option<NodeSlot>>,
     free: Vec<NodeId>,
+}
+
+/// Format representation of [`NodeSlot`].
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatNodeSlot {
+    pub link: Option<NodeId>,
+    pub node: FormatNode,
+}
+
+/// Format representation of [`NodeArena`].
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatNodeArena {
+    slots: Vec<Option<FormatNodeSlot>>,
+    free: Vec<NodeId>,
+}
+
+impl NodeArena {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatNodeArena {
+        let NodeArena { slots, free } = self;
+        let slots = slots
+            .into_iter()
+            .map(|slot| {
+                slot.map(|slot| FormatNodeSlot {
+                    link: slot.link,
+                    node: slot.node.capture_format(capture),
+                })
+            })
+            .collect();
+        FormatNodeArena { slots, free }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatNodeArena,
+        resolver: &TokenResolver,
+    ) -> Result<NodeArena, String> {
+        let slots = value
+            .slots
+            .into_iter()
+            .map(|slot| {
+                slot.map(|slot| {
+                    Ok(NodeSlot {
+                        link: slot.link,
+                        node: Node::restore_format(slot.node, resolver)?,
+                    })
+                })
+                .transpose()
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(NodeArena {
+            slots,
+            free: value.free,
+        })
+    }
 }
 
 impl Default for NodeArena {

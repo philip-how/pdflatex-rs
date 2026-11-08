@@ -68,7 +68,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 2);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 3);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -116,12 +116,11 @@ fn ampersand_first_line_selects_the_format() {
     assert!(out.status.success(), "&name run failed");
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(log.contains("Hello"));
-    assert!(
-        log.lines()
-            .next()
-            .unwrap_or("")
-            .contains("preloaded format=fmtbuild")
-    );
+    assert!(log
+        .lines()
+        .next()
+        .unwrap_or("")
+        .contains("preloaded format=fmtbuild"));
 
     // The same convention with the whole first line in one argument.
     let _ = fs::remove_file(dir.join("use.log"));
@@ -264,6 +263,27 @@ fn dump_finalizes_the_hyphenation_trie() {
     assert!(
         log.contains("! Too late for \\patterns."),
         "dumped trie was still marked not ready:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn older_format_version_is_rejected_cleanly() {
+    let dir = temp_dir("version");
+    let mut bytes = b"LRSFMT01".to_vec();
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    bytes.extend_from_slice(&[0; 16]);
+    fs::write(dir.join("old.lfmt"), bytes).expect("old format");
+    fs::write(dir.join("x.tex"), "\\end\n").expect("source");
+    let out = run(
+        &dir,
+        &["-etex", "-interaction=nonstopmode", "-fmt=old", "x.tex"],
+    );
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("has format version 2, expected 3"),
+        "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
 }

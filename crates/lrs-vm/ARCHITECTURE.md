@@ -16,7 +16,7 @@ the owning track must be consulted first.  Everything else has one owner:
 | `lib.rs` | shared | `State`, `Vm`, driver, grouping/save-stack entry points, typed assignment wrappers |
 | `host.rs` | track D (do not edit from other tracks) | terminal/log buffers, open files, kpathsea lookup, clock |
 | `token.rs` | shared | opaque `Token(u32)`; constructors `char`, `cs`, `param`, `match_marker`, `end_match`; `kind()`/accessors.  No other module touches token bits.  Control-sequence names are bytes everywhere |
-| `ids.rs` | shared | shared handles: `CsId`, `TokenList` (Rc-backed), `NodeId`, `GlueSpecId`, `FontId` |
+| `ids.rs` | shared | shared handles: `CsId`, `TokenList` (Rc-backed), `NodeId`, `GlueSpecId`, `FontId`; snapshot-only `TokenRef` table |
 | `cmd.rs` | shared | command/catcode, group, mode and history constants (§207-211) |
 | `eqtb.rs` | shared | interned control sequences, typed meanings/payloads, typed parameter/register families, typed save stack, checked `Level` |
 | `arith.rs` | shared | TeX's checked arithmetic: `mult_and_add`, `nx_plus_y`, `x_over_n`, `xn_over_d` (§453-455) |
@@ -29,7 +29,8 @@ the owning track must be consulted first.  Everything else has one owner:
 | `nodes.rs` | shared | node arena (§133-160), `copy_node_list`/`flush_node_list` (§202-204), semantic nest (§211-219), box specs and `hpack`/`vpack` (§649-679), node display (§173-198), minimal `\hbox`/`\vbox`/`\setbox` |
 | `fonts.rs` | track C (done) | TFM loading (`read_font_info`), typed `FontInfo` records, font primitives (§1253-1258) |
 | `io.rs` | track D | `\message`, `\errmessage`, deferred writes, `\write`/`\openout`/`\closeout` |
-| `dump.rs` | track D | versioned `State` snapshot/load (`.lfmt`, serde + bincode) |
+| `dump.rs` | track D | versioned `.lfmt` snapshot/load (serde + bincode) |
+| `snapshot.rs` | track D | narrowly scoped format representation: owned token-list table plus `TokenRef` leaves |
 | `print.rs`, `error.rs` | shared | byte printing, `^^` escaping, diagnostics, context |
 | `tracing.rs` | shared | `\show`, `\showbox`, `\showthe`, `\showgroups`, assignment/group tracing |
 | `dispatch.rs` | shared | `main_control` and the small central command dispatcher |
@@ -121,6 +122,18 @@ box node; `scan_spec`/`package` handle `to`/`spread`.
 Node display follows §173-198: `short_display`, `show_box`/`show_node_list`,
 `print_glue`, `print_spec`, `print_rule_dimen`, and one display arm per node
 type.  `\showbox` prints through this path, so new node types must extend it.
+
+## Format snapshots
+
+A `.lfmt` is a `snapshot::FormatState`, not a serialized `State`.  The live
+state keeps `TokenList` as `Rc<[Token]>`; the format representation replaces
+every token-list position with a typed `TokenRef` and stores each distinct
+list once in an owned `TokenTable`.  Capture consumes `State` and assigns ids
+in a fixed field order, so dumps are deterministic; restore recreates exactly
+one `Rc` per table entry, preserving `ptr_eq` sharing (§1213) without storing
+process addresses.  Both tables are explicit arguments, so there is no
+thread-local or process-wide serializer mode.  Incompatible layout changes
+bump `dump::VERSION`; older snapshots are rejected.
 
 ## Adding a primitive
 

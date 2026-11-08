@@ -31,6 +31,7 @@ pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
+pub mod snapshot;
 pub mod token;
 pub mod tracing;
 
@@ -80,7 +81,7 @@ pub enum InputName {
     Pseudo(bool),
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct InputState {
     pub state: LexState,
     /// File index (`in_open`) for file levels; token-list type otherwise.
@@ -117,7 +118,6 @@ impl FileName {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub eqtb: Eqtb,
     /// §125: the node arena (all lists and boxes).
@@ -265,10 +265,11 @@ impl std::ops::DerefMut for Vm {
     }
 }
 
-impl Vm {
-    pub fn new(interaction: u8, etex: bool) -> Vm {
-        let host = Host::new();
-        let state = State {
+impl State {
+    /// A fresh interpreter state, before any primitive is registered.
+    /// Format loading also starts from this shape (see `dump.rs`).
+    pub fn new(interaction: u8, etex: bool) -> State {
+        State {
             eqtb: Eqtb::new(),
             nodes: crate::nodes::NodeArena::new(),
             nest: Vec::new(),
@@ -285,7 +286,7 @@ impl Vm {
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
-            pdf: crate::pdfstate::PdfState::new(&host),
+            pdf: crate::pdfstate::PdfState::default(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,
@@ -366,7 +367,15 @@ impl Vm {
             last_badness: 0,
             insert_penalties: 0,
             mag_set: 0,
-        };
+        }
+    }
+}
+
+impl Vm {
+    pub fn new(interaction: u8, etex: bool) -> Vm {
+        let host = Host::new();
+        let mut state = State::new(interaction, etex);
+        state.pdf = crate::pdfstate::PdfState::new(&host);
         let mut vm = Vm {
             state,
             handlers: crate::registry::Handlers::new(),
