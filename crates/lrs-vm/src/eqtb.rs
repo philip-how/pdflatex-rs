@@ -1016,30 +1016,28 @@ pub struct CsTable {
     hash: HashMap<Vec<u8>, CsId>,
 }
 
-/// Format representation of [`CsTable`]: only the names are stored, in id
-/// order.  The lookup map is rebuilt on load, which also keeps the snapshot
-/// deterministic (`HashMap` iteration order is not).
+/// Format representation of [`CsTable`]: names in id order plus the lookup
+/// map as sorted entries.  Sorting keeps the snapshot deterministic
+/// (`HashMap` iteration order is not), while preserving which names are
+/// deliberately absent from the map (frozen font identifiers).
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct FormatCsTable {
     names: Vec<Option<Vec<u8>>>,
+    hash: Vec<(Vec<u8>, CsId)>,
 }
 
 impl CsTable {
     fn capture_format(self) -> FormatCsTable {
-        let CsTable { names, hash: _ } = self;
-        FormatCsTable { names }
+        let CsTable { names, hash } = self;
+        let mut hash: Vec<_> = hash.into_iter().collect();
+        hash.sort_by(|a, b| a.0.cmp(&b.0));
+        FormatCsTable { names, hash }
     }
 
     fn restore_format(value: FormatCsTable) -> CsTable {
-        let mut hash = HashMap::with_capacity(value.names.len());
-        for (index, name) in value.names.iter().enumerate() {
-            if let Some(name) = name {
-                hash.insert(name.clone(), CsId(index as u32));
-            }
-        }
         CsTable {
             names: value.names,
-            hash,
+            hash: value.hash.into_iter().collect(),
         }
     }
     fn new() -> CsTable {

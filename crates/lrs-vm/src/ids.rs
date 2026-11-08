@@ -43,7 +43,7 @@ impl TokenRef {
     /// The table entry this handle names.
     #[inline]
     pub fn index(self) -> usize {
-        self.0 as usize
+        usize::try_from(self.0).unwrap_or(usize::MAX)
     }
 }
 
