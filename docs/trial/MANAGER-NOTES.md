@@ -88,38 +88,31 @@ next.  Keep it short; replace, don't append history.
    new split regression independently matches live pdfTeX, API repro prints
    both line endpoints. Merged source exactly matches tested candidate.
    Sol found ownership/API coherent; M2-PACKING.md is the downstream contract.
-   Remaining inherited everyhbox/everyvbox hooks need implementation before
-   M1 acceptance; partokencontext applies only when box close ends horizontal
-   mode. No unconditional insertion on an already vertical list.
-   M1/packing combined tree now uses schema5 and matching header assertions.
-   Subsequent serialized changes require a new version; reconcile collisions
-   when integrating independently developed schemas.
-   M2b first slice merged at `d1a1355`: candidate c85050c + manager review
-   fixes045a150. Terra found2blockers: negative demerit threshold overflow,
-   language>255 incorrectly clamped255. Fixed wide capped arithmetic and
-   language0 normalization; new live oracle traces (with paragraph tracing)
-   match. Adjacent stale showlists limits also corrected against tex.web.
-   Full VM/kpse suite green, PASSING201, merged code matches tested tree.
-   Schema7; API/gaps in M2B-PARAGRAPHS.md. INITEX-only fixture changes
-   reviewed appropriate but do not establish reload hyphenation coverage.
-   M2c corrected candidate now `a6f472b` on
-   origin/t3/fix-m2c-math-review-blockers, schema6, independently VM/kpse
-   green PASSING195. Sol HIGH verified original7fixes but found2more:
-   unsupported vertical math retryloop and failedfetch duplicate diagnostics.
-   Manager fixed small defects plus inherited ligature byte printing;
-   live missingfamily/glyph + ligature-display regressions equal pdfTeX.
-   Both vertical mu-command repros now terminate after1missing-dollar and
-   1unsupported error. Combined code must replace unsupported entry with
-   actual M2b paragraph entry, not retain that interim fatal path.
-   Math still UNMERGED; new isolated DeepSeek integration running:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A96f72af3-5962-4383-b527-e347ba560ac9`.
-   Integrates main201+math195, resolves dispatch/nodes/scanner, schema8.
-   After independent checks get Sol/Terra explicitly HIGH combined review
-   before main merge/fanout. No fake primitives; next format blocker remains
-   mathaccentfontmath410. Accents/fractions/delimiters wait.
-   Both implementations started from reviewed packing/main. Diagnostics
-   are now reviewed/merged: merge latest main before handoff; reconcile schemas.
-   M2d alignment not started yet (keep compiling agents to two/three).
+   M2b first paragraph slice merged at `d1a1355`, review fixes045a150:
+   negative demerit threshold uses wide capped arithmetic, language>255 maps0,
+   showlists diagnostic limits initialized. VM/kpse green, main PASSING201,
+   schema7. Everyhbox/everyvbox and partokencontext horizontal finish are
+   implemented here; more contexts and microtype/display remain outstanding.
+   INITEX-only fixture markers reviewed appropriate, not reload hyphenation
+   coverage. API/gaps in M2B-PARAGRAPHS.md.
+   Math corrected standalone195 at a6f472b included seven Grok fixes and
+   small Sol-high followups (no vertical error retryloop, failedfetch clears
+   nucleus, ligature byte printer). Superseded by combined candidate below.
+   **Combined paragraph/math candidate:** `971d1d2`, branch
+   origin/t3/integrate-math-paragraph-tracks, worktree t3-140080a4. Actual
+   schema8 and PASSING221; three cross-track live tests exercise verticalmath,
+   vertical mu recovery, partokencontext/hooks/nestedboxes. Manager selected
+   live cross/math/negative-demerit regressions equal pdfTeX. Full independent
+   checks GREEN, PASSING221. Debug format run hit honest45s cap, not a pass;
+   optimized release run independently exits3 at missingmathaccent410
+   (prefix only, no acceptance). Still UNMERGED: TerraHIGH review ended
+   incomplete (no verified blocker), not approval. Fresh focused SolHIGH
+   completion review covers ownership/snapshot/scanner/parentoracleunion:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3Abd4c9fd4-0607-4821-b4a9-1bc05af38c87`.
+   Next format blocker remains mathaccentfontmath410; no acceptance/dump.
+   Only after reviewed merge start next math accents/fractions/delimiters
+   and M2d alignment (not started). Reconcile schema layouts, feature-only
+   explicit pushes, keep compiling agents to two/three.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
