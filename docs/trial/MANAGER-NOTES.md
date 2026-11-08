@@ -1,0 +1,72 @@
+# Manager notes (handoff, 2026-11-08)
+
+Direction lives in `PLAN.md`; this file is how to run the work and what comes
+next.  Keep it short; replace, don't append history.
+
+## Operating lessons
+
+- Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
+  code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
+  A strong model reviews: read-only, capped length, file:line + verified
+  repros.  Reviews were high-value every time (found 30+ real bugs); keep
+  one after each merged milestone chunk and before every fan-out.
+- Push back on reviewers too: they lack context (e.g. flagged work already
+  in flight, wanted to drop the compact `u32` token).
+- Every brief: commit+push after each step AND every 20 minutes; never print
+  >100 lines to the terminal; stream big traces to files.  Disconnects were
+  frequent; this rule is what made them cheap.
+- After a failure: check the branch and the worktree (`git worktree list`),
+  commit uncommitted WIP as `wip: ... (unverified)`, push, and relaunch with
+  "review the WIP critically".
+- Verify every hand-off yourself before merging: `cargo test -p lrs-vm
+  -p lrs-kpse`, `wc -l crates/lrs-vm/tests/trace/PASSING`, and spot-check
+  claims.  Agents' scores were honest so far, but merges broke things twice.
+- Parallel tracks branched from the same base cost one merge-resolution task
+  each.  Tell tracks to `git merge origin/tex-engine-trial` and go green
+  before hand-off; keep shared files (scan.rs, nodes.rs, eqtb.rs, print.rs,
+  PASSING) additive.  Track A's parameter numbering is canonical.
+- DeepSeek executes well against an exact oracle and drifts without one.
+  Always give: spec sections, a repro, a pass/fail command.  Never let it
+  choose direction; its PLAN objections are worth reading (several were
+  right).
+
+## Queue (in order)
+
+1. **Review fixes** (11 items, brief in chat: streaming host output first,
+   then \futurelet, \global\font, \ifx payloads, \pdfprimitive, \the<font>,
+   box moves, box regs >255, arena leaks, patterns after dump, Rc sharing in
+   dumps).  Branch `vm-review-fixes`.
+2. **latex.ltx format build driver** (brief in chat), resume from
+   `vm-latex-fmt` WIP commit 0429a8d.  Start it after fix 1 (streaming
+   output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
+   acceptance loop: first-divergence on `\tracingcommands=3` streams.  Expect
+   dozens of small fidelity fixes; it is serial work, one agent.  Possible
+   parallel helper: a second agent taking divergences in a disjoint area
+   (e.g. expl3 intarray/font, \showtokens/\detokenize printing) only if the
+   driver reports a queue of known independent bugs.
+3. While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
+   oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
+   - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
+     diagnostics, leaders, `\vsplit`, `\lastbox`, `\unhbox`/`\unvbox`,
+     `\raise`/`\moveleft`, `\vtop`, rules, kerns, `\showlists` page/contrib.
+   - M2b line breaking §813-890 (+ hyphenation hook, already exposed by
+     `hyph.rs`) and pdfTeX expansion/protrusion; needs M2a's hpack.
+   - M2c math mlist_to_hlist §680-767 (noads, styles, fractions, radicals,
+     delimiters from TFM extensibles).
+   - M2d alignment §768-812.
+   - M2e page builder §980-1028 + `\output`, inserts, marks, `\vsplit`.
+   Order: M2a first (alone, it defines packing APIs), then b/c/d in
+   parallel, then e.  Get a strong-model review of M2a's APIs before b-e.
+4. **TRIP/e-TRIP** harness once M2 has packing + line breaking: it is the
+   most complete fidelity check available.  Track as complete-pass, not rate.
+5. M3 PDF back end: start with a design review (lossless shipout interface,
+   what of `lrs-pdf` is reusable after audit) before any code.
+
+## Known debts
+
+- Hot-path allocation (macro args cloned, back_input allocates); measured
+  ~1.4x slower than pdfTeX on \csname/\ifx.  M5, but don't let it get worse.
+- `.lfmt` of the real LaTeX format: size/load time unknown until 2 lands;
+  target << pdfTeX's fmt load.
+- `docs/trial/PRIMITIVES.md` status regenerates from `lrs-vm
+  --list-primitives` (`scripts/primitives/`); regenerate on each merge.
