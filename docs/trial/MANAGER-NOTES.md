@@ -110,8 +110,19 @@ next.  Keep it short; replace, don't append history.
    Debug format run hit45s cap; release independently stops at mathaccent
    fontmath.ltx410 in8s and exits3 honestly. NoM1acceptance/dump/reload.
    Next tracks running, isolated DeepSeekmax, atmost2building:
-   - Math accents/fractions/delimiters (startwithmathaccent):
-     `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A02ed2e81-c2d7-43b2-95e8-9d983000ea13`.
+   - Math constructions candidate290bc374, origin/t3/math-accent-noads,
+     worktree t3-80a0552e. Accents/fractions/radicals/delimiters/lines/vcenter/
+     displays+eqno, reportedPASSING256, schema9 unchanged after latestmain.
+     Independentchecks running (session38465/log /tmp/latex-rs-math-constructions-verification.log);
+     five liveedge/display spotchecks equalpdfTeX. Optimized formatdriver
+     independently exits3(engineexit1), firstdiff934,newmarks22348/22349;
+     noformatacceptance. Handoff saidexit1: that was engine, notdriver.
+     StillUNMERGED pending Sol explicitlyHIGH review:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A76b69c8a-7944-4be1-b31f-e820371cd7db`.
+     Candidate now passesfontmath, nextformatprerequisite markclasses at
+     latex.ltx22349/newmarks. M2e agent steered to genuine e-TeX marks,
+     notjustTeX82class0. Textaccent andvcenter partokencontext stillgaps;
+     reviewer asked to assess introducedvalidsemantic omissions honestly.
    - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
      SolHIGH completed review, found2aux-state defects. Entry now preserves
      spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
