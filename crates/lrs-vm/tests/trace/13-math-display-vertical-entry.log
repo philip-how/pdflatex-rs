@@ -1,0 +1,269 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display-vertical-entry.tex
+(./13-math-display-vertical-entry.tex (./prelude.tex)
+Overfull \hbox (20.0pt too wide) in paragraph at lines 10--10
+[]
+
+\hbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (29.46071pt too wide) detected at line 10
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x0.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+> \box0=
+\vbox(7.77777+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x20.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x0.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.11 \showbox0
+              
+
+
+Overfull \hbox (29.46071pt too wide) detected at line 12
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x0.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+> \box0=
+\vbox(7.77777+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(6.94444+0.83333)x0.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.13 \showbox0
+              
+
+
+Overfull \hbox (25.00002pt too wide) in paragraph at lines 14--14
+[]\tenrm a
+
+\hbox(4.30554+0.0)x0.0
+.\hbox(0.0+0.0)x20.0
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (20.0pt too wide) in paragraph at lines 14--14
+[]
+
+\hbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (29.46071pt too wide) detected at line 14
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x0.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+> \box0=
+\vbox(12.08331+0.0)x0.0
+.\hbox(4.30554+0.0)x0.0
+..\hbox(0.0+0.0)x20.0
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\glue(\parskip) 0.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x20.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x0.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+
+Overfull \hbox (5.00002pt too wide) in paragraph at lines 16--16
+\tenrm a
+
+\hbox(4.30554+0.0)x0.0
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (29.46071pt too wide) detected at line 16
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x0.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+> \box0=
+\vbox(12.08331+0.0)x0.0
+.\hbox(4.30554+0.0)x0.0
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x0.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.17 \showbox0
+              
+
+
+Overfull \hbox (20.0pt too wide) in paragraph at lines 18--18
+[]
+
+\hbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (29.46071pt too wide) detected at line 18
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x0.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+
+Overfull \hbox (21.69449pt too wide) in paragraph at lines 18--18
+\tenrm more
+
+\hbox(4.30554+0.0)x0.0
+.\tenrm m
+.\tenrm o
+.\tenrm r
+.\tenrm e
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (17.50005pt too wide) in paragraph at lines 18--18
+\tenrm text
+
+\hbox(6.15079+0.0)x0.0
+.\tenrm t
+.\tenrm e
+.\tenrm x
+.\tenrm t
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(18.2341+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x20.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x0.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(4.30554+0.0)x0.0
+..\tenrm m
+..\tenrm o
+..\tenrm r
+..\tenrm e
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.15079+0.0)x0.0
+..\tenrm t
+..\tenrm e
+..\tenrm x
+..\tenrm t
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.19 \showbox0
+              
+
+ )
+No pages of output.

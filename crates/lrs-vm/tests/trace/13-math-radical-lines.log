@@ -1,0 +1,284 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-radical-lines.tex
+(./13-math-radical-lines.tex (./prelude.tex)
+> \box0=
+\hbox(8.00272+2.39725)x14.04863
+.\mathon
+.\hbox(8.00272+2.39725)x14.04863
+..\hbox(0.39998+9.6)x8.33336, shifted -7.20276
+...\tensy p
+..\vbox(8.00272+0.0)x5.71527
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern2.89722
+...\hbox(4.30554+0.0)x5.71527
+....\teni x
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(9.54994+0.85002)x18.03476
+.\mathon
+.\hbox(9.54994+0.85002)x18.03476
+..\hbox(0.39998+9.6)x8.33336, shifted -8.74998
+...\tensy p
+..\vbox(9.54994+0.0)x9.7014
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern1.34999
+...\hbox(7.4+0.0)x9.7014
+....\teni x
+....\hbox(4.51111+0.0)x3.98613, shifted -2.88889
+.....\sevenrm 2
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(8.2826+2.11737)x27.08803
+.\mathon
+.\hbox(8.2826+2.11737)x27.08803
+..\hbox(0.39998+9.6)x8.33336, shifted -7.48264
+...\tensy p
+..\vbox(8.2826+1.94444)x18.75467
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern1.6493
+...\hbox(5.83333+1.94444)x18.75467
+....\teni x
+....\tenrm +
+....\teni y
+....\kern0.35878
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 15
+|
+
+\hbox(30.0+0.0)x4.0
+.\rule(30.0+*)x0.4
+
+> \box0=
+\hbox(21.35013+15.0502)x14.55559
+.\mathon
+.\hbox(21.35013+15.0502)x14.55559
+..\vbox(0.39998+35.60037)x10.55559, shifted -20.55017
+...\hbox(0.39998+5.60007)x10.55559
+....\tenex v
+...\hbox(0.0+6.00006)x10.55559
+....\tenex u
+...\hbox(0.0+6.00006)x10.55559
+....\tenex u
+...\hbox(0.0+18.00018)x10.55559
+....\tenex t
+..\vbox(21.35013+12.5)x4.0
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern3.05017
+...\vbox(17.5+12.5)x4.0
+....\hbox(30.0+0.0)x4.0
+.....\rule(30.0+*)x0.4
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+> \box0=
+\hbox(6.30544+0.0)x5.71527
+.\mathon
+.\vbox(6.30544+0.0)x5.71527
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern1.19994
+..\hbox(4.30554+0.0)x5.71527
+...\teni x
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+1.9999)x5.71527
+.\mathon
+.\vbox(4.30554+1.9999)x5.71527
+..\hbox(4.30554+0.0)x5.71527
+...\teni x
+..\kern1.19994
+..\rule(0.39998+0.0)x*
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(9.39989+0.0)x9.7014
+.\mathon
+.\vbox(9.39989+0.0)x9.7014
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern1.19994
+..\hbox(7.4+0.0)x9.7014
+...\teni x
+...\hbox(4.51111+0.0)x3.98613, shifted -2.88889
+....\sevenrm 2
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+> \box0=
+\hbox(4.30554+5.44432)x10.97687
+.\mathon
+.\vbox(4.30554+5.44432)x10.97687
+..\hbox(4.30554+3.44443)x10.97687
+...\teni x
+...\hbox(4.30554+1.94444)x5.2616, shifted 1.49998
+....\teni y
+..\kern1.19994
+..\rule(0.39998+0.0)x*
+.\mathoff
+
+! OK.
+l.24 \showbox0
+              
+
+> \box0=
+\hbox(2.5+0.0)x0.0
+.\mathon
+.\vbox(2.5+-2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.26 \showbox0
+              
+
+> \box0=
+\hbox(8.14003+0.0)x3.98613
+.\mathon
+.\vbox(2.5+-2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+.\hbox(4.51111+0.0)x3.98613, shifted -3.62892
+..\sevenrm 2
+.\mathoff
+
+! OK.
+l.28 \showbox0
+              
+
+
+Underfull \vbox (badness 10000) detected at line 29
+
+\vbox(20.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(12.5+7.5)x0.0
+.\mathon
+.\vbox(12.5+7.5)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.30 \showbox0
+              
+
+
+Underfull \vbox (badness 10000) detected at line 31
+
+\vbox(5.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(5.0+0.0)x0.0
+.\mathon
+.\vbox(5.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.32 \showbox0
+              
+
+
+Underfull \vbox (badness 10000) detected at line 33
+
+\vbox(30.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(17.5+12.5)x0.0
+.\mathon
+.\vbox(17.5+12.5)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.34 \showbox0
+              
+
+> \box0=
+\hbox(4.0+0.0)x0.0
+.\mathon
+.\vbox(4.0+-1.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\glue 3.0
+.\mathoff
+
+! OK.
+l.36 \showbox0
+              
+
+> \box0=
+\hbox(7.83322+1.94444)x18.75467
+.\mathon
+.\vbox(7.83322+1.94444)x18.75467
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern1.19994
+..\hbox(5.83333+1.94444)x18.75467
+...\teni x
+...\tenrm +
+...\teni y
+...\kern0.35878
+.\mathoff
+
+! OK.
+l.38 \showbox0
+              
+
+> \box0=
+\hbox(4.33334+3.94434)x17.11578
+.\mathon
+.\vbox(4.33334+3.94434)x17.11578
+..\hbox(4.33334+1.94444)x17.11578
+...\teni x
+...\sevenrm +
+...\teni y
+...\kern0.35878
+..\kern1.19994
+..\rule(0.39998+0.0)x*
+.\mathoff
+
+! OK.
+l.40 \showbox0
+              
+
+ )
+No pages of output.

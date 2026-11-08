@@ -76,7 +76,16 @@ impl Vm {
                     self.math_shift();
                 }
             }
-            LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
+            LEFT_BRACE => {
+                // tex.web §1120: `mmode+left_brace` starts an Ord wrapper
+                // whose nucleus is a braced subformula; elsewhere a left
+                // brace opens a simple group.
+                if self.mode.abs() == MMODE {
+                    self.math_left_brace();
+                } else {
+                    self.new_save_level(SIMPLE_GROUP);
+                }
+            }
             RIGHT_BRACE => self.handle_right_brace(),
             BEGIN_GROUP => self.new_save_level(SEMI_SIMPLE_GROUP),
             END_GROUP => {
@@ -311,6 +320,49 @@ impl Vm {
             MATH_CHOICE => self.append_choices(),
             NON_SCRIPT => self.non_script(),
             SUB_MARK | SUP_MARK => self.sub_sup(),
+            MATH_ACCENT => {
+                if self.mode.abs() == MMODE {
+                    self.math_ac();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            RADICAL => {
+                if self.mode.abs() == MMODE {
+                    self.math_radical();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            ABOVE => {
+                if self.mode.abs() == MMODE {
+                    self.math_fraction();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            LEFT_RIGHT => {
+                if self.mode.abs() == MMODE {
+                    self.math_left_right();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            VCENTER => {
+                if self.mode.abs() == MMODE {
+                    self.vcenter();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            EQ_NO => match self.mode.abs() {
+                MMODE => self.eq_no(),
+                // tex.web §1173: `non_math(eq_no)` is in the forbidden list,
+                // so `\eqno` in hmode/vmode is an illegal case, not a
+                // missing-`$` insertion.
+                HMODE | VMODE => self.report_illegal_case(),
+                _ => self.illegal_case(),
+            },
             HALIGN => match self.mode.abs() {
                 VMODE => self.init_align(),
                 HMODE => self.head_for_vmode(),
@@ -343,8 +395,7 @@ impl Vm {
                 _ => self.illegal_case(),
             },
             // Typesetting and other later-milestone areas.
-            MARK | REMOVE_ITEM | LEADER_SHIP | INSERT | VADJUST | ACCENT | MATH_ACCENT | EQ_NO
-            | LEFT_RIGHT | ABOVE | VCENTER => {
+            MARK | REMOVE_ITEM | LEADER_SHIP | INSERT | VADJUST | ACCENT => {
                 self.unimplemented_command();
             }
             _ => {
@@ -427,6 +478,7 @@ impl Vm {
             SEMI_SIMPLE_GROUP => self.extra_right_brace("endgroup"),
             MATH_GROUP => self.finish_math_group(),
             MATH_CHOICE_GROUP => self.build_choices(),
+            VCENTER_GROUP => self.finish_vcenter(),
             MATH_SHIFT_GROUP => self.extra_right_brace("$"),
             MATH_LEFT_GROUP => self.extra_right_brace("right"),
             _ => self.extra_right_brace(""),
@@ -461,22 +513,30 @@ impl Vm {
         } else {
             self.back_input();
             self.print_err("Missing ");
-            let tok = match self.eqtb.cur_group {
+            let mut inserted = Vec::new();
+            match self.eqtb.cur_group {
                 SEMI_SIMPLE_GROUP => {
                     self.print_esc("endgroup");
-                    Token::cs(CsId(FROZEN_END_GROUP as u32))
+                    inserted.push(Token::cs(CsId(FROZEN_END_GROUP as u32)));
                 }
                 MATH_SHIFT_GROUP => {
                     self.print_char(b'$' as i32);
-                    Token::math_shift()
+                    inserted.push(Token::math_shift());
+                }
+                MATH_LEFT_GROUP => {
+                    // tex.web: insert `\right` followed by an implicit `.`
+                    // delimiter; the diagnostic prints them as `\right.`.
+                    self.print_esc("right.");
+                    inserted.push(Token::cs(CsId(FROZEN_RIGHT as u32)));
+                    inserted.push(Token::other(b'.'));
                 }
                 _ => {
                     self.print_char(b'}' as i32);
-                    Token::right_brace()
+                    inserted.push(Token::right_brace());
                 }
             };
             self.print_str(" inserted");
-            let list = TokenList::new(vec![tok]);
+            let list = TokenList::new(inserted);
             self.begin_token_list(list, INSERTED);
             self.help(&[
                 "I've inserted something that you may have forgotten.",

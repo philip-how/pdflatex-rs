@@ -1,0 +1,367 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display-edge.tex
+(./13-math-display-edge.tex (./prelude.tex)
+> \box0=
+\vbox(14.30554+0.0)x10.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x5.28589, shifted 2.35706, display
+..\teni a
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x52.77794, shifted -42.77794, display
+..\tenrm (
+..\tenrm 1
+..\tenrm 2
+..\tenrm 3
+..\tenrm 4
+..\tenrm 5
+..\tenrm 6
+..\tenrm 7
+..\tenrm 8
+..\tenrm 9
+..\tenrm )
+.\penalty 0
+
+
+! OK.
+l.11 \showbox0
+              
+
+> \box0=
+\vbox(14.30554+0.0)x52.77794
+.\penalty 0
+.\hbox(7.5+2.5)x52.77794, display
+..\tenrm (
+..\tenrm 1
+..\tenrm 2
+..\tenrm 3
+..\tenrm 4
+..\tenrm 5
+..\tenrm 6
+..\tenrm 7
+..\tenrm 8
+..\tenrm 9
+..\tenrm )
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(4.30554+0.0)x5.28589, shifted 2.35706, display
+..\teni a
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.13 \showbox0
+              
+
+
+Overfull \hbox (25.28589pt too wide) detected at line 14
+ \teni a
+
+\hbox(4.30554+0.0)x0.0
+.\glue 20.0
+.\teni a
+
+> \box0=
+\vbox(4.30554+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x0.0, display
+..\glue 20.0
+..\teni a
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.16 \setbox0=\vbox{\noindent$$\left(
+                                     a\over b\right)\eqno(7)$$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.16 ...ox0=\vbox{\noindent$$\left(a\over b\right)
+                                                  \eqno(7)$$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Overfull \hbox (13.06369pt too wide) detected at line 16
+[] \tenrm )
+
+\hbox(14.26508+6.85951)x0.0
+.\hbox(14.26508+6.85951)x9.17479
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(14.26508+6.85951)x9.17479
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(14.26508+6.85951)x9.17479
+....\hbox(7.5+2.5)x9.17479
+.....\tenrm (
+.....\teni a
+....\kern1.56508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x9.17479, glue set 2.44157fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\glue(\thinmuskip) 0.0
+.\tenrm )
+
+> \box0=
+\vbox(31.12459+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(14.26508+6.85951)x0.0, display
+..\hbox(14.26508+6.85951)x9.17479
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(14.26508+6.85951)x9.17479
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(14.26508+6.85951)x9.17479
+.....\hbox(7.5+2.5)x9.17479
+......\tenrm (
+......\teni a
+.....\kern1.56508
+.....\rule(0.39998+0.0)x*
+.....\kern2.21507
+.....\hbox(6.94444+0.0)x9.17479, glue set 2.44157fil
+......\glue 0.0 plus 1.0fil minus 1.0fil
+......\teni b
+......\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\glue(\thinmuskip) 0.0
+..\tenrm )
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x12.77782, shifted -12.77782, display
+..\tenrm (
+..\tenrm 7
+..\tenrm )
+.\penalty 0
+
+! OK.
+l.17 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.18 \setbox0=\vbox{\noindent$$a\eqno{\left(
+                                            x\right)}$$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.18 ...ox0=\vbox{\noindent$$a\eqno{\left(x\right)
+                                                  }$$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 18
+\teni a
+
+\hbox(4.30554+0.0)x0.0
+.\teni a
+
+> \box0=
+\vbox(14.30554+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x0.0, display
+..\teni a
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x13.49307, shifted -13.49307, display
+..\hbox(7.5+2.5)x13.49307
+...\hbox(7.5+2.5)x9.60417
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\tenrm (
+....\teni x
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\glue(\thinmuskip) 0.0
+...\tenrm )
+.\penalty 0
+
+! OK.
+l.19 \showbox0
+              
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 20
+[]
+
+\hbox(11.07062+6.85951)x0.0
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(11.07062+6.85951)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern4.06508
+...\rule(0.39998+0.0)x*
+...\kern2.21507
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(17.93013+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(11.07062+6.85951)x0.0, display
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.21 \showbox0
+              
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 22
+[]
+
+\hbox(11.07062+6.85951)x0.0
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern9.15952
+....\hbox(0.0+0.0)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(17.93013+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(11.07062+6.85951)x0.0, display
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(11.07062+6.85951)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(11.07062+6.85951)x5.28589
+.....\hbox(4.30554+0.0)x5.28589
+......\teni a
+.....\kern4.06508
+.....\rule(0.39998+0.0)x*
+.....\kern9.15952
+.....\hbox(0.0+0.0)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.23 \showbox0
+              
+
+
+Overfull \hbox (4.29166pt too wide) detected at line 24
+[]
+
+\hbox(6.76508+6.85951)x0.0
+.\hbox(6.76508+6.85951)x4.29166
+..\hbox(6.76508+6.85951)x4.29166
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(6.76508+6.85951)x4.29166
+....\hbox(0.0+0.0)x4.29166
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x4.29166
+.....\teni b
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+
+> \box0=
+\vbox(13.62459+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(6.76508+6.85951)x0.0, display
+..\hbox(6.76508+6.85951)x4.29166
+...\hbox(6.76508+6.85951)x4.29166
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(6.76508+6.85951)x4.29166
+.....\hbox(0.0+0.0)x4.29166
+.....\kern4.06508
+.....\rule(0.39998+0.0)x*
+.....\kern2.21507
+.....\hbox(6.94444+0.0)x4.29166
+......\teni b
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.25 \showbox0
+              
+
+> \box0=
+\vbox(13.62459+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(6.76508+6.85951)x0.0, display
+..\hbox(6.76508+6.85951)x0.0
+...\hbox(6.76508+6.85951)x0.0
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(6.76508+6.85951)x0.0
+.....\hbox(0.0+0.0)x0.0
+.....\kern4.06508
+.....\rule(0.39998+0.0)x*
+.....\kern9.15952
+.....\hbox(0.0+0.0)x0.0
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.27 \showbox0
+              
+
+ )
+No pages of output.

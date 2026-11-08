@@ -967,7 +967,9 @@ impl Vm {
 
     /// §813: `line_break`.  Consumes the current horizontal list and leaves
     /// the enclosure in vertical mode with the justified lines appended.
-    pub fn line_break(&mut self, final_widow_penalty: i32) {
+    /// Returns TeX's `just_box` (the final line), still owned by the
+    /// enclosure.
+    pub fn line_break(&mut self, final_widow_penalty: i32) -> Option<NodeId> {
         let list = self.take_current_list();
         let prev_graf = self.cur_list.prev_graf;
         let mode_line = self.cur_list.mode_line;
@@ -981,11 +983,13 @@ impl Vm {
         let line_base = self.cur_list.prev_graf;
         let mut breaker = LineBreaker::new(self, temp_head, prev_graf, line_base);
         breaker.run(mode_line, final_widow_penalty);
+        let just_box = breaker.last_box;
         breaker.vm.nodes.free_node(temp_head);
         breaker.vm.pack_begin_line = 0;
+        just_box
     }
 
-    /// partoken.ch: at the end of a vbox/vtop, `\partokencontext>0`
+    /// partoken.ch: at the end of a vbox/vtop/vcenter, `\partokencontext>0`
     /// reinserts the paragraph token instead of calling `end_graf`
     /// directly.  Returns true when the caller must leave the box open so
     /// the reinserted token can finish the paragraph first.
@@ -1108,6 +1112,10 @@ struct LineBreaker<'a> {
     cur_lang: u8,
     l_hyf: u8,
     r_hyf: u8,
+    /// The last line box appended by `post_line_break` (tex.web's global
+    /// `just_box`), borrowed by the display-math builder to measure the
+    /// interrupted paragraph's final line.
+    last_box: Option<NodeId>,
 }
 
 impl<'a> LineBreaker<'a> {
@@ -1170,6 +1178,7 @@ impl<'a> LineBreaker<'a> {
             cur_lang: init_cur_lang,
             l_hyf: init_l_hyf,
             r_hyf: init_r_hyf,
+            last_box: None,
         }
     }
 
@@ -2221,6 +2230,7 @@ impl<'a> LineBreaker<'a> {
         }
         // §871: append the box and any adjustment material.
         self.vm.append_to_vlist(just_box);
+        self.last_box = Some(just_box);
         if let Some(head) = self.vm.adjust_head.take() {
             self.vm.append_list(Some(head));
         }

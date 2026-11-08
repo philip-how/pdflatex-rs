@@ -1,0 +1,79 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-eqno-errors.tex
+(./13-math-eqno-errors.tex (./prelude.tex)
+! You can't use `\eqno' in restricted horizontal mode.
+l.10 \setbox0=\hbox{\eqno
+                         (1)}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+> \box0=
+\hbox(7.5+2.5)x12.77782
+.\tenrm (
+.\tenrm 1
+.\tenrm )
+
+! OK.
+l.11 \showbox0
+              
+
+! You can't use `\eqno' in math mode.
+l.12 \setbox0=\hbox{$x^{\eqno
+                              1}$}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+> \box0=
+\hbox(8.14003+0.0)x9.7014
+.\mathon
+.\teni x
+.\hbox(4.51111+0.0)x3.98613, shifted -3.62892
+..\sevenrm 1
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+! You can't use `\eqno' in math mode.
+l.14 \setbox0=\vbox{\noindent$$x^{a\eqno
+                                         1}$$}
+Sorry, but I'm not programmed to handle this case;
+I'll just pretend that you didn't ask for it.
+If you're in the wrong mode, you might be able to
+return to the right one by typing `I}' or `I$' or `I\par'.
+
+
+Overfull \hbox (14.98729pt too wide) detected at line 14
+\teni x[]
+
+\hbox(8.64003+0.0)x0.0
+.\teni x
+.\hbox(4.51111+0.0)x9.27202, shifted -4.12892
+..\teni a
+..\sevenrm 1
+
+> \box0=
+\vbox(8.64003+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(8.64003+0.0)x0.0, display
+..\teni x
+..\hbox(4.51111+0.0)x9.27202, shifted -4.12892
+...\teni a
+...\sevenrm 1
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+ )
+No pages of output.

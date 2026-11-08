@@ -1,0 +1,365 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-delimiters.tex
+(./13-math-delimiters.tex (./prelude.tex)
+Underfull \hbox (badness 10000) detected at line 15
+|
+
+\hbox(30.0+10.0)x4.0
+.\rule(30.0+10.0)x0.4
+
+> \box0=
+\hbox(23.5002+18.5002)x21.50003
+.\mathon
+.\hbox(23.5002+18.5002)x21.50003
+..\vbox(0.39998+41.60042)x8.75002, shifted -23.10022
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 0
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex @
+..\vbox(22.5+17.5)x4.0
+...\hbox(30.0+10.0)x4.0
+....\rule(30.0+10.0)x0.4
+..\vbox(0.39998+41.60042)x8.75002, shifted -23.10022
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 1
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex A
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 17
+|
+
+\hbox(60.0+10.0)x4.0
+.\rule(60.0+10.0)x0.4
+
+> \box0=
+\hbox(38.50035+33.50035)x17.33337
+.\mathon
+.\hbox(38.50035+33.50035)x17.33337
+..\vbox(0.39998+71.60072)x6.66669, shifted -38.10037
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 2
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 4
+..\vbox(37.5+32.5)x4.0
+...\hbox(60.0+10.0)x4.0
+....\rule(60.0+10.0)x0.4
+..\vbox(0.39998+71.60072)x6.66669, shifted -38.10037
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 3
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 5
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+! Undefined control sequence.
+l.19 \setbox0=\hbox{$\left\{
+                            \vcenter{\hbox to 4pt{\vrule height 80pt depth 1...
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   \vcenter 
+l.19 \setbox0=\hbox{$\left\{\vcenter
+                                    {\hbox to 4pt{\vrule height 80pt depth 1...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 19
+|
+
+\hbox(80.0+10.0)x4.0
+.\rule(80.0+10.0)x0.4
+
+! Undefined control sequence.
+l.19 ...pt{\vrule height 80pt depth 10pt}}\right\}
+                                                  $}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   $
+l.19 ...t{\vrule height 80pt depth 10pt}}\right\}$
+                                                  }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(47.5+42.5)x4.0
+.\mathon
+.\hbox(47.5+42.5)x4.0
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(47.5+42.5)x4.0
+...\hbox(80.0+10.0)x4.0
+....\rule(80.0+10.0)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 21
+|
+
+\hbox(100.0+0.0)x4.0
+.\rule(100.0+*)x0.4
+
+> \box0=
+\hbox(52.5+47.5)x20.11118
+.\mathon
+.\hbox(52.5+47.5)x20.11118
+..\hbox(0.39998+29.60031)x8.05559, shifted -17.10016
+...\tenex *
+..\vbox(52.5+47.5)x4.0
+...\hbox(100.0+0.0)x4.0
+....\rule(100.0+*)x0.4
+..\hbox(0.39998+29.60031)x8.05559, shifted -17.10016
+...\tenex +
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+! \textfont 5 is undefined (character ^^B).
+l.23 ...x0=\hbox{$\left.\delimiter"502F30x\right.$
+                                                  }
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+> \box0=
+\hbox(4.30554+0.0)x5.71527
+.\mathon
+.\hbox(4.30554+0.0)x5.71527
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.24 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 25
+|
+
+\hbox(30.0+0.0)x4.0
+.\rule(30.0+*)x0.4
+
+> \box0=
+\hbox(17.50014+12.50015)x19.83337
+.\mathon
+.\hbox(17.50014+12.50015)x19.83337
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex  
+..\vbox(17.5+12.5)x4.0
+...\hbox(30.0+0.0)x4.0
+....\rule(30.0+*)x0.4
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex !
+.\mathoff
+
+! OK.
+l.26 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x29.40054
+.\mathon
+.\hbox(7.5+2.5)x29.40054
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni x
+..\glue(\thinmuskip) 0.0
+..\hbox(7.5+2.5)x10.81717
+...\hbox(7.5+2.5)x2.77779
+....\tenrm [
+...\teni y
+...\kern0.35878
+...\hbox(7.5+2.5)x2.77779
+....\tenrm ]
+..\glue(\thinmuskip) 0.0
+..\teni z
+..\kern0.4398
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.28 \showbox0
+              
+
+> \box0=
+\hbox(14.5001+9.50012)x42.9295
+.\mathon
+.\hbox(14.5001+9.50012)x42.9295
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^R
+..\teni x
+..\glue(\thinmuskip) 0.0
+..\hbox(11.50008+6.50009)x17.23035
+...\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+....\tenex ^^P
+...\hbox(8.24286+5.04442)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.28589
+.....\hbox(4.30554+0.0)x5.28589 []
+.....\kern1.23732
+.....\rule(0.39998+0.0)x*
+.....\kern0.39998
+.....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil []
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+....\tenex ^^Q
+..\glue(\thinmuskip) 0.0
+..\teni y
+..\kern0.35878
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^S
+.\mathoff
+
+! OK.
+l.30 \showbox0
+              
+
+> \box0=
+\hbox(19.07655+0.0)x22.94562
+.\mathon
+.\teni x
+.\hbox(11.50008+6.50009)x17.23035, shifted -7.57648
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.32 \showbox0
+              
+
+> \box0=
+\hbox(14.5001+9.50012)x20.00818
+.\mathon
+.\hbox(14.5001+9.50012)x20.00818
+..\hbox(14.5001+9.50012)x20.00818
+...\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+....\tenex ^^R
+...\hbox(11.07062+6.85951)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(11.07062+6.85951)x5.28589
+.....\hbox(4.30554+0.0)x5.28589 []
+.....\kern4.06508
+.....\rule(0.39998+0.0)x*
+.....\kern2.21507
+.....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil []
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+....\tenex ^^S
+.\mathoff
+
+! OK.
+l.34 \showbox0
+              
+
+> \box0=
+\hbox(11.50008+6.50009)x17.23035
+.\mathon
+.\hbox(11.50008+6.50009)x17.23035
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.36 \showbox0
+              
+
+ )
+No pages of output.

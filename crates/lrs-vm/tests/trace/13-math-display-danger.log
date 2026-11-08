@@ -1,0 +1,54 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display-danger.tex
+(./13-math-display-danger.tex (./prelude.tex)
+! Math formula deleted: Insufficient symbol fonts.
+l.9 \setbox0=\vbox{\noindent$$a+b=c$
+                                    $}
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(0.0+0.0)x0.0, display
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.10 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.11 \setbox0=\vbox{\noindent$$a+b=c\eqno(1)$
+                                             $}
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+! Math formula deleted: Insufficient symbol fonts.
+l.11 \setbox0=\vbox{\noindent$$a+b=c\eqno(1)$$
+                                              }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(0.0+0.0)x0.0, display
+.\penalty 10000
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x0.0, display
+.\penalty 0
+
+! OK.
+l.12 \showbox0
+              
+
+ )
+No pages of output.
