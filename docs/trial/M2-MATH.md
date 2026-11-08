@@ -111,6 +111,8 @@ compatible with this branch.
   path (empty here).
 - `13-math-limits` — `\mathop` centering, automatic display limits,
   explicit `\limits`, `\nolimits`, and `big_op_spacing`/`rebox`.
+- `13-math-mu` — `\mskip`/`\mkern` conversion from mu to scaled points
+  and `\nonscript` conditional glue in text vs script style.
 - `13-math-display` and `13-math-fraction` remain ungated and are the
   named next failures: display needs M2b's `\noindent`/`new_graf` (the
   current first difference is `\noindent` undefined, then display

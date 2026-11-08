@@ -727,16 +727,16 @@ impl Vm {
     /// §680: `math_glue`.
     fn math_glue(&self, spec: GlueSpec, m: i32) -> GlueSpec {
         let mut arith_error = false;
-        let (n, mut f) = arith::x_over_n(m, 0x20_0000, &mut arith_error);
+        let (n, mut f) = arith::x_over_n(m, 0x10000, &mut arith_error);
         if f < 0 {
-            f += 0x20_0000;
+            f += 0x10000;
         }
         let mu_mult = |v: i32| -> i32 {
             let mut err = false;
             arith::nx_plus_y(
                 n,
                 v,
-                arith::xn_over_d(v, f, 0x20_0000, &mut err).0,
+                arith::xn_over_d(v, f, 0x10000, &mut err).0,
                 &mut err,
             )
         };
@@ -1525,14 +1525,14 @@ impl Vm {
                 Some(Node::Kern { width, subtype }) => {
                     if subtype == MU_GLUE {
                         let mut arith_error = false;
-                        let (n, mut f) = arith::x_over_n(ctx.mu, 0x20_0000, &mut arith_error);
+                        let (n, mut f) = arith::x_over_n(ctx.mu, 0x10000, &mut arith_error);
                         if f < 0 {
-                            f += 0x20_0000;
+                            f += 0x10000;
                         }
                         let w = arith::nx_plus_y(
                             n,
                             width,
-                            arith::xn_over_d(width, f, 0x20_0000, &mut arith_error).0,
+                            arith::xn_over_d(width, f, 0x10000, &mut arith_error).0,
                             &mut arith_error,
                         );
                         if let Some(Node::Kern { width, subtype }) = self.nodes.get_mut(id) {
@@ -1824,6 +1824,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("char", CHAR_NUM, 0);
     r.primitive("mathchar", MATH_CHAR_NUM, 0);
     r.primitive("delimiter", DELIM_NUM, 0);
+    r.primitive("mkern", MKERN, 0);
+    r.primitive("mskip", MSKIP, 0);
     r.primitive("limits", LIMIT_SWITCH, NOAD_LIMITS as i32);
     r.primitive("nolimits", LIMIT_SWITCH, NOAD_NO_LIMITS as i32);
     r.primitive("displaylimits", LIMIT_SWITCH, NOAD_NORMAL as i32);

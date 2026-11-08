@@ -1,0 +1,47 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-mu.tex
+(./13-math-mu.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.0)x16.68282
+.\mathon
+.\teni a
+.\glue 1.66663
+.\teni b
+.\kern 1.11108
+.\teni c
+.\mathoff
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \box0=
+\hbox(6.94444+0.0)x11.24417
+.\mathon
+.\teni a
+.\glue(\nonscript)
+.\glue 1.66663
+.\teni b
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x9.57755
+.\mathon
+.\teni a
+.\glue(\nonscript)
+.\teni b
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+ )
+No pages of output.
