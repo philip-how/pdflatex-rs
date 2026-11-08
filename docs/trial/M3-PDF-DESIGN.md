@@ -1,197 +1,143 @@
-# M3 PDF backend: design and `lrs-pdf` reuse audit
+# M3 PDF backend: revised design and `lrs-pdf` reuse audit
 
-Status: **design complete, no implementation.** This document is the design
-input for the manager's Sol-high review before any M3 backend code is
-assigned. It does not modify `PLAN.md`, engine source or tests; M2e is
-already reviewed and merged into the design base.
+Status: **M3.0 approved; M3.1 revised, awaiting focused Sol-high confirmation.**
+The corrected M3.0 contract (genuine `\pdfglyphtounicode`, tagged persistent map,
+format dump/reload) is approved and is being implemented by a separate DeepSeek
+task; this document does not implement it.  M3.1 shipout is **not approved**
+until this revision receives focused Sol-high confirmation.  No engine source,
+test, `PLAN.md` or manager note is changed.
 
-Branch: `t3/m3-pdf-design-audit`, based on reviewed main `bcf7d9c`
-(source merge `f6eda68`; M2e Sol fixes `a98bd44`; `PASSING=290`, format
-schema 12).  The stable M2e page/box-255/output ownership contract is
-`docs/trial/M2-PAGES.md`; it is merged main, not an unreviewed candidate.
-This task changes only `docs/trial/M3-PDF-DESIGN.md`; the latest main was
-merged into the feature branch to keep the design base current.
+Branch/base: `t3/revise-pdf-design-spec`, based on reviewed main `238cbba`
+(**PASSING=290**, serialized schema **12**), with the documentation-only audit
+branch `origin/t3/m3-pdf-design-audit` (`10c0ba8`) merged.  The stable M2e
+page/box-255/output contract is `docs/trial/M2-PAGES.md` (merged main, not an
+unreviewed candidate).  The old draft's sixteen interface questions are removed;
+§11 records the resolved decisions and only the genuine later boundaries.
+
+Evidence: pinned pdfTeX **3.141592653-2.6-1.40.29** (TeX Live 2026).  Source
+references are to the pinned `pdftex.web`, `tex.web` and pdfTeX C sources
+(`tounicode.c`, `zround.c`) fetched by `scripts/fetch-spec.sh`; do not silently
+substitute newer trunk line numbers.  Probe scratch: `/tmp/opencode/m3probes`
+and `/tmp/m3-review-oxc19j59` (untracked, not part of the handoff).  No large
+download, corpus run or full test was performed.
 
 ## 1. Scope and non-goals
 
 - Native Rust shipout/PDF writer for `lrs-vm`; no `pdftex` subprocess in
   production.
-- Lossless consumption of TeX boxes and whatsits, with explicit ownership.
-- Audit what in `crates/lrs-pdf` can be reused, what needs isolation, and
-  what is tied to the old `lrs-layout` document model/calibration/float
-  positioning.
-- First reviewable slice: rules, basic Type1 glyphs, h/vboxes, and
-  line-broken text with genuine PDF output. Everything else gets an
-  explicit later layer.
+- Lossless consumption of TeX boxes/whatsits with explicit ownership.
+- Audit what in `crates/lrs-pdf` is reusable, what needs isolation, and what is
+  tied to the old `lrs-layout` model, calibration code, or `f64` positioning.
+- First slice: rules, basic Type1 glyphs, h/vboxes, line-broken text, genuine
+  PDF.  Everything else is an explicit later layer.
+- **Type1 only** is the approved initial font slice; this is not a blanket full
+  pdfTeX font profile.  TrueType, VF, PK/bitmap, expansion/protrusion output and
+  other formats are later/extensible.
+- Not claimed: DVI output, the old `lrs-pdf` document model, object-stream
+  parity, subset-tag/size parity, byte-identical PDFs, full corpus/M3
+  acceptance, or any M3.1 implementation here.
 
-## 2. Verified findings (source + live probes)
+## 2. Reuse audit: verified findings
 
-The findings below are facts checked in the tree or with the pinned pdfTeX
-binary.  Recommendations are in sections 3-11, not here.
-
-| # | Verified finding | Evidence |
+| # | Finding | Evidence |
 |---|---|---|
-| F1 | `lrs-pdf`'s public writer is not a VM backend: `write_pdf` takes `&LayoutResult`, `&FontBook`, `&ImageStore`, and `lrs-pdf` depends on `lrs-layout` and `lrs-tex`. | `crates/lrs-pdf/src/lib.rs:5-8`, `.../writer.rs:109-127` |
-| F2 | The old writer is float-positioned: it imports `to_bp` and converts page/media/text positions through `f64`. | `writer.rs:6`, `:270-277`, `:1648-1687`, `:1744` |
-| F3 | The old writer contains per-document/per-font calibration and substitution, so it must not be reused as policy: hard-coded Nimbus/LM vertical metrics, a `zero_lm_roman10_descriptor` option, name-inferred font names/faces, and bare-article anchor offsets. | `writer.rs:38-39`, `:728-744`, `:881-887`, `:2358-2406`, `:2830-2884`, `:2886-2915` |
-| F4 | `lrs-pdf`'s Type1 support is a self-contained PFB/AFM/CharStrings parser, but its encoding vocabulary is only hard-coded T1/OT1 tables. It does not parse `pdftex.map`, `.enc` files, `/StandardEncoding`, or a font's own `/Encoding` for naming policy. | `type1.rs:9-266`, `:275-308`, `:459-488`, `:493-572` |
-| F5 | The Type1 subsetter rewrites a `/Encoding 256 array` from T1 names and re-encrypts a reconstructed `/CharStrings` dictionary. The byte mechanics are reusable after isolation, but the encoding/name policy is not pdfTeX's map/encoding policy. | `type1.rs:459-488`, `:493-572`, `:607-660` |
-| F6 | `subset.rs` is a TrueType-only subsetter (Identity-H, `glyf`/`loca`); it has no role in the pinned Type1/pdfTeX target. | `subset.rs:1-184` |
-| F7 | Image decoding is not in `lrs-pdf`: it is in `lrs-layout/src/image.rs` (PNG/JPEG/PDF import) and the writer expects already-decoded `ImageData`. PNG alpha becomes an SMask; JPEG DCT is passed through only when untrimmed. The PDF-import path uses `lopdf` and contains a `65781.598 sp/bp` calibration constant for `\pdfrefximage` sizes. | `lrs-pdf/src/writer.rs:1496-1602`; `lrs-layout/src/image.rs:413-454`, `:499-545`, `:586-632` |
-| F8 | The object writer is a private `ObjectStore` with reserve/add/set and a conventional `xref`/`trailer`; no `/ID`, no object streams, and stream compression is fixed to `flate2::Compression::fast` with an "uncompressed if smaller" rule. | `writer.rs:1605-1619`, `:2782-2811`, `:3106-3158` |
-| F9 | Colour, links and annotations are old-layout-specific: colours are packed `u32` RGB emitted as `rg`; links are only URI `/Link` annotations with a hard-coded cyan border; there is no colour stack, CMYK, named destination policy, or general annotation model. Form support only imports a page from a `lopdf` document. | `writer.rs:208-217`, `:1140-1221`, `:1747-1754`, `:2030-2044` |
-| F10 | `pdfstate.rs` is **not** PDF page/object state: it is pdfTeX's PRNG (`random_seed`, lagged Fibonacci) and timer state. It is serialized, but there is no page/object/resource/font state in it. | `crates/lrs-vm/src/pdfstate.rs:210-359`; `snapshot.rs:104` |
-| F11 | The existing deferred-file hook `out_what` handles only `Open`/`Write`/`Close`; its `_ => {}` arm silently ignores `Special`, `Language` and `Pdf` whatsits. | `crates/lrs-vm/src/io.rs:246-266` |
-| F12 | `Whatsit::Pdf` is only a placeholder (`Literal` token list, `Destination`, catch-all `Other`); the backend primitives `\pdfliteral`, `\special`, `\shipout`, `\pdfdest`, `\pdfstartlink`, `\pdfxform`, `\pdfobj` are missing. | `crates/lrs-vm/src/nodes.rs:334-363`; `docs/trial/PRIMITIVES.md:363-493`, `:517`, `:529` |
-| F13 | The stable node/font API is sufficient for a read-only shipout boundary: `NodeId` is a typed handle; `NodeArena::get/link` expose read access; `NodeArena::flush_node_list` recursively frees boxes, ligature diagnostic lists, discretionaries, leaders, noads, choices, adjustments and insertions. `BoxNode`/`FontInfo` are plain typed data. | `crates/lrs-vm/src/nodes.rs:72-82`, `:486-556`, `:820-823`, `:893-958`, `:1000-1125`; `fonts.rs:93-208` |
-| F14 | Running rule dimensions are represented by `NULL_FLAG`; `hpack`/`vpack` do not resolve them and deliberately let a child rule's running height/depth/width contribute zero to the parent box dimensions. The shipout pass must resolve running dimensions from the enclosing box, or must reject a box where they cannot be resolved. | `nodes.rs:16`, `:1829-1846`, `:1983-1993`, `:2493-2518`; live `\setbox0=\hbox{\vrule width 1pt}\showbox0` prints `\rule(*+*)x1.0` with box `0.0+0.0` |
-| F15 | The merged M2e pagebuilder (`f6eda68` + `a98bd44`, main `bcf7d9c`, schema 12, 290 gates) packs the page into box 255 in `fire_up`, runs the real `\output` routine, and explicitly leaves `\shipout` and default output to M3. It documents that a real shipout must reset `\deadcycles`; its tests manually set `\global\deadcycles=0` because no shipout exists. | `docs/trial/M2-PAGES.md:121-139`, "Ownership and lifetime" |
-| F16 | `\pdfglyphtounicode` is missing although `latex.ltx` executes it during format build; it is the current unstubbed format blocker after M2e's mark classes. The mapping is a global, non-group-local table and survives a format dump/reload. | `docs/trial/PRIMITIVES.md:180`, `:597`; M2-PAGES.md above; probes below |
-| F17 | The mapping value is a sequence of Unicode scalar values written as whitespace-separated hex tokens. Each value is emitted as UTF-16 code units: `1F600` becomes `D83D DE00`; `0041 00` becomes `004100`; a duplicate valid definition replaces the earlier one. Empty/malformed input warns and leaves an existing valid mapping unchanged; a syntactically valid value above U+10FFFF warns and leaves no usable mapping (the probe's previous entry disappeared). | probes `gtu*.tex` below |
-| F18 | `\pdfgentounicode` defaults to 0 in raw pdfTeX, but the LaTeX kernel sets it to 1 and loads `glyphtounicode.tex` (5,505 calls) plus `glyphtounicode-cmex.tex` (132 calls). The resulting ToUnicode CMap is encoding-wide (all code slots with a known mapping), not merely used glyphs. | `latex.ltx:22488-22526`; `kpsewhich glyphtounicode.tex`; probes `gtu7.tex`/`gtu8.tex` |
-| F19 | pdfTeX's raw defaults in a normal run are `pdfoutput=1`, A4 media, `pdfminorversion=7`, `pdfobjcompresslevel=2`, `pdfcompresslevel=9`, `pdfdecimaldigits=3`; these are set by `pdftexconfig.tex`, which `pdflatex.ini` inputs. `lrs-vm` currently sets only a subset of pdfTeX defaults (for example `pdfcompresslevel=9`, `pdfdecimaldigits=3`, `pdfminorversion=4`) in `eqtb.rs`; page width/height, `pdfoutput` and `pdfobjcompresslevel` must come from executed config or explicit M3 defaults. | `pdftexconfig.tex:1-18`; `crates/lrs-vm/src/eqtb.rs:1573-1596`; probe `pdftex` normal vs `-ini` |
-| F20 | `lrs-pdf` font resource names are old-pipeline names (`F{old FontId+1}`); pdfTeX's content stream uses its own `/F...` names (observed `/F1`, `/F51`, `/F4`). Font resource names are part of the normalized content-stream target, so a new writer must allocate names by a ported pdfTeX rule, not inherit old IDs. | `writer.rs:688`, `:925`; probes `s2-glyphs.pdf`, `fonts.pdf` |
+| F1 | `lrs-pdf`'s public writer is not a VM backend: `write_pdf` takes `&LayoutResult`, `&FontBook`, `&ImageStore`; the crate depends on `lrs-layout`/`lrs-tex`. | `crates/lrs-pdf/src/lib.rs:5-8`, `writer.rs:109-127` |
+| F2 | Old writer is float-positioned: imports `to_bp`, converts page/media/text positions through `f64`. | `writer.rs:6`, `:270-277`, `:1648-1687`, `:1744` |
+| F3 | Old writer contains calibration/substitution: hard-coded Nimbus/LM vertical metrics, `zero_lm_roman10_descriptor`, name-inferred faces, bare-article anchor offsets. | `writer.rs:38-39`, `:728-744`, `:881-887`, `:2358-2406`, `:2830-2915` |
+| F4 | Type1 support is a self-contained PFB/AFM/CharStrings parser, but encoding vocabulary is only hard-coded T1/OT1.  It does not parse `pdftex.map`, `.enc`, `/StandardEncoding`, or a font's own `/Encoding`. | `type1.rs:9-266`, `:275-308`, `:459-488`, `:493-572` |
+| F5 | Type1 subsetter rewrites a `/Encoding 256 array` from T1 names and re-encrypts reconstructed `/CharStrings`.  Byte mechanics are reusable after isolation; encoding/name policy is not pdfTeX's. | `type1.rs:459-488`, `:493-572`, `:607-660` |
+| F6 | `subset.rs` is TrueType-only (Identity-H, `glyf`/`loca`); no role in the pinned Type1 target. | `subset.rs:1-184` |
+| F7 | Image decoding lives in `lrs-layout/src/image.rs` (PNG/JPEG/PDF import); the writer expects decoded `ImageData`.  PNG alpha becomes an SMask; JPEG DCT is passed through only when untrimmed.  The PDF importer uses `lopdf` and a `65781.598 sp/bp` calibration constant. | `lrs-pdf/src/writer.rs:1496-1602`; `lrs-layout/src/image.rs:413-454`, `:499-545`, `:586-632` |
+| F8 | Object writer is a private `ObjectStore` with reserve/add/set and conventional `xref`/`trailer`; no `/ID`, no object streams, compression fixed to `flate2::Compression::fast` with "uncompressed if smaller". | `writer.rs:1605-1619`, `:2782-2811`, `:3106-3158` |
+| F9 | Colour/links/annotations are old-layout-specific: packed `u32` RGB emitted as `rg`; URI-only `/Link` with hard-coded cyan border; no colour stack, CMYK, named destinations, or general annotations.  Forms only import a `lopdf` page. | `writer.rs:208-217`, `:1140-1221`, `:1747-1754`, `:2030-2044` |
+| F10 | `pdfstate.rs` is pdfTeX's PRNG/timer state, not PDF page/object/resource/font state. | `crates/lrs-vm/src/pdfstate.rs:210-359`; `snapshot.rs:104` |
+| F11 | `out_what` handles only `Open`/`Write`/`Close`; its `_ => {}` arm silently ignores `Special`, `Language`, `Pdf`. | `crates/lrs-vm/src/io.rs:246-266` |
+| F12 | `Whatsit::Pdf` is a placeholder (`Literal`, `Destination`, `Other`); `\pdfliteral`, `\special`, `\shipout`, `\pdfdest`, `\pdfstartlink`, `\pdfxform`, `\pdfobj` are missing. | `crates/lrs-vm/src/nodes.rs:334-363`; `docs/trial/PRIMITIVES.md:363-493`, `:517`, `:529` |
+| F13 | Stable node/font API suffices for a read-only boundary: `NodeId` is typed; `NodeArena::get/link` expose reads; `flush_node_list` frees boxes, ligature diagnostics, discretionaries, leaders, noads, choices, adjustments, insertions. | `nodes.rs:72-82`, `:486-556`, `:820-823`, `:893-958`, `:1000-1125`; `fonts.rs:93-208` |
+| F14 | Running rule dims use `NULL_FLAG`; `hpack`/`vpack` do not resolve them and let a child rule's running dims contribute zero to the parent.  Shipout resolves them per enclosing list. | `nodes.rs:16`, `:1829-1846`, `:1983-1993`, `:2493-2518`; `s1b-running` probe |
+| F15 | Merged M2e pagebuilder packs box 255 and runs the real `\output`; `\shipout`/default output remain M3.  A real shipout resets `\deadcycles`; tests currently set it manually. | `M2-PAGES.md:121-139`; `pdftex.web:19142-19149` |
+| F16 | `\pdfglyphtounicode` is missing although `latex.ltx` executes it during format build; it is the unstubbed format blocker.  The map is global, non-group-local, and survives dump/reload. | `PRIMITIVES.md:180`, `:597`; `tounicode.c:61-130`, `:497-556` |
+| F17 | Raw PDF defaults: `pdfoutput=1`, A4, `pdfminorversion=7`, `pdfobjcompresslevel=2`, `pdfcompresslevel=9`, `pdfdecimaldigits=3` from `pdftexconfig.tex`.  `lrs-vm` sets only a subset. | `pdftexconfig.tex:1-18`; `crates/lrs-vm/src/eqtb.rs:1573-1596` |
+| F18 | One PDF font object is shared for the same map identity plus TFM name at different sizes, or an auto-expanded font and its base.  Resource names use the canonical internal font number (`/F<number>`), not PDF object numbers or `old FontId+1`. | `pdftex.web:16125-16165`, `:16781-16785`, `:16198-16203`, `:19328-19336`; `s2-glyphs` probe |
 
-### Probe evidence used above
-
-All probes are in the untracked scratch directory
-`/tmp/opencode/m3probes`; no repository source was changed.  The pinned
-binary is:
-
-```
-pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)
-```
-
-`\pdfglyphtounicode` probes (normal pdftex, not LaTeX):
-
-```
-\pdfgentounicode=0                       -> no /ToUnicode object
-\pdfglyphtounicode{A}{1F600}             -> <41> <D83DDE00>
-\pdfglyphtounicode{A}{0066 0066}         -> <41> <00660066>
-\pdfglyphtounicode{A}{0041 00}           -> <41> <004100>
-\pdfglyphtounicode{A}{ZZZZ}              -> warning; preserves an existing valid A map
-\pdfglyphtounicode{A}{110000}            -> "value out of range [0,10FFFF]"; no usable entry
-\pdfglyphtounicode{A}{0041} (twice)      -> last definition wins
-\pdfglyphtounicode{A}{0041} then {A}{}   -> warning; <41> <0041> remains
-```
-
-An empty definition with no other mapping produced both:
-
-```
-pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `'
-pdfTeX warning: pdftex: no GlyphToUnicode entry has been inserted yet!
-```
-
-Format persistence was checked by dumping a small plain-based format after
-`\pdfglyphtounicode{A}{1F600}` and `\pdfgentounicode=1`, then reloading it
-with `pdftex -fmt=mapdump2 mapuse2.tex`: the generated CMap still contained
-`<41> <D83DDE00>`.  The real LaTeX kernel path is
-`latex.ltx:22488-22526`, which loads both glyph-list files and sets
-`\pdfgentounicode=1`.
-
-Glyph/encoding probes:
-
-```
-\font\tenrm=cmr10      -> /BaseFont ...+CMR10, no /Encoding, no /ToUnicode at default
-                         /FirstChar 65 /LastChar 105 /Widths [all codes in range]
-\font\tentt=ecrm1000   -> /Encoding << /Differences [65 /A 73 /I 86 /V 102 /f 105 /i] >>
-                         map line: ecrm1000 SFRM1000 " T1Encoding ReEncodeFont "
-                                   <cm-super-t1.enc <sfrm1000.pfb
-```
-
-The full ToUnicode for `cmr10` (`\pdfgentounicode=1`, with maps loaded)
-contains code 0x41 -> U+0041 and ligature slots 0x0B..0x0F -> `ff`, `fi`,
-`fl`, `ffi`, `ffl`; for `ecrm1000` it contains 94 code slots from the
-`cm-super-t1.enc` encoding (for example 0x20 -> U+2423 and 0xDF ->
-U+0053 U+0053).  This is encoding-wide output, not a used-glyph subset.
-
-Rule/coordinate probe (`s1-rules.tex`, 200pt x 100pt media, origin 10pt/20pt):
-
-```
-MediaBox: [0 0 199.253 99.626]
-q
-1 0 0 1 9.963 76.712 cm
-0 0 29.888 2.989 re f
-Q
-...
-```
-
-A rule's PDF position is the origin plus the TeX position; the page top is
-`pdfpageheight - (pdfvorigin + voffset)`.  The top rule's top edge is exactly
-20pt below the page top; the observed y values are `99.626 - 22.914 =
-76.712` style differences on a 0.001bp raster.  `pdfpagewidth=200pt`
-becomes `199.253`, so `sp -> bp` uses the TeX 72.27/72 factor, not 1bp per
-TeX pt.  With `\hoffset=10pt` and `\pdfhorigin=10pt`, the rule centre was
-20.423bp = 20pt converted plus half the 1pt width; `\voffset` behaves the
-same way vertically.
+Probe evidence retained: `cmr10` emits `/BaseFont ...+CMR10`, no `/Encoding`, no
+`/ToUnicode` at default; `ecrm1000` emits
+`/Encoding << /Differences [65 /A 73 /I 86 /V 102 /f 105 /i] >>` from the map
+line `ecrm1000 SFRM1000 " T1Encoding ReEncodeFont " <cm-super-t1.enc
+<sfrm1000.pfb`.  The full ToUnicode is encoding-wide: `cmr10` code 0x41 -> U+0041
+and ligature slots 0x0B..0x0F -> `ff`, `fi`, `fl`, `ffi`, `ffl`; `ecrm1000` has
+94 mapped slots from `cm-super-t1.enc` (e.g. 0x20 -> U+2423, 0xDF -> U+0053
+U+0053).  This is not a used-glyph subset.  The old draft's scalar/`Vec<u16>`
+storage claim is rejected by `tounicode.c:61-130`; the corrected contract is
+§8.1.
 
 ## 3. Reuse matrix for `crates/lrs-pdf`
 
-**Decision: do not make `lrs-vm` depend on `lrs-pdf`.**  Its public API and
-data types are the old document model.  A new `lrs-vm::pdf` module (or an
-isolated GPL-compatible helper module) owns shipout.  Low-level code may be
-copied/adapted only after isolation and revalidation.
+**Decision: do not make `lrs-vm` depend on `lrs-pdf`.**  Its public API/data
+types are the old document model.  A new `lrs-vm::pdf` module (or an isolated
+GPL-compatible helper) owns shipout.  Low-level code may be copied/adapted only
+after isolation and revalidation.
 
-| `lrs-pdf` component | Classification | Decision |
+| Component | Classification | Decision |
 |---|---|---|
-| `type1::pfb_parts`, eexec/CharStrings parsing | reusable after small isolation | Keep the byte-level PFB split and `type1_crypt`/CharStrings parser.  Make it encoding-agnostic.  Recheck the re-encrypted private section against `writet1.c`. |
-| `type1::Type1Font::subset` | reusable after small isolation | Reuse the glyph-name subset mechanics only after replacing T1/OT1 policy with `pdftex.map` + actual `/Encoding`/`.enc` names.  Revalidate length/`lenIV`/`/Subrs` handling against pdfTeX. |
-| AFM parser (`type1::Afm`) | reusable after small isolation | Descriptor-only helper.  Never use AFM advances for placement or `/Widths`; TFM `FontInfo` widths are authoritative. |
-| Type1 encoding, `/Differences`, glyph names, subset tags | incompatible as-is | Hard-coded T1/OT1 and FNV tags.  New map/enc parser and pdfTeX-compatible naming required. |
-| `subset.rs` TrueType subsetter | not applicable | Pinned target is Type1; do not use in M3.1/M3.2. |
-| Image PNG/JPEG decoding (in `lrs-layout`) | reusable after small isolation | Extract the generic decoder, remove the `65781.598` calibration and old `ImageData`; add explicit CMYK/indexed/16-bit behaviour.  Do not use the old PDF-page importer. |
-| Image XObject writer | incompatible as-is | It is bound to `ImageStore`, old trim/DPI rules, and `lopdf` page import.  New `PdfImage` resource type. |
-| Flate compression helper | reusable after small isolation | Keep `flate2`; make compression level a parameter, support `pdfcompresslevel`, and do not silently fall back to uncompressed if pdfTeX would compress. |
-| Object store / xref / trailer | reusable after small isolation | Reuse the reserve/add/set shape, but add typed `PdfObjId`, `/ID`, info dict, deterministic order and version/compression config.  Conventional xref is acceptable at first; object streams later. |
-| `divide_scaled` and milli-bp formatting | reusable after small isolation | Move to an integer-only utility; inputs must be scaled points, not `f64` points.  Do not reuse `to_bp` float paths. |
-| Text/TJ emission and `Group`/`TextStream` | incompatible as-is | Bound to `FontBook`, `t1_codes`, `pdf_advance`, old glyph IDs and `f64` positions.  Re-port pdfTeX's `pdf_delta_h`/TJ logic against `FontInfo` and integer sp. |
-| Colour (`u32` RGB), URI links, annotations | incompatible as-is | New colour-stack, destination and annotation model.  Only PDF syntax helpers (`pdf_name`, escaping, number formatting) are candidates. |
-| PDF page import/forms (`import_pdf_page`) | incompatible as-is | `lopdf` + old layout resources; new Form XObject API later. |
-| Outlines, page labels, destination anchors, `write_info` | incompatible as-is | Old layout/heading model and per-paper offsets; new PDF metadata/outline model later. |
-| Font descriptors and hard-coded metrics | incompatible as-is | Calibration/font substitution prohibited by PLAN:43-52.  Use TFM + Type1/AFM + map; error rather than substitute. |
+| `type1::pfb_parts`, eexec/CharStrings | reusable after isolation | Keep byte-level PFB split and `type1_crypt`/CharStrings parser; make it encoding-agnostic.  PFB/CharStrings crypto mechanics are reusable after isolation; revalidate length/`lenIV`/`/Subrs` against `writet1.c`. |
+| `type1::Type1Font::subset` | mechanics reusable, policy not approved | Replace T1/OT1 policy with `pdftex.map` plus actual `/Encoding`/`.enc` names.  The existing encoding rewrite is **not approved as-is**. |
+| AFM parser | reusable after isolation | Descriptor-only.  Never use AFM advances for placement or `/Widths`; TFM `FontInfo` widths are authoritative. |
+| Type1 encoding/`/Differences`/names/subset tags | incompatible as-is | Hard-coded T1/OT1 and FNV tags; need new map/enc parser and pdfTeX naming. |
+| `subset.rs` TrueType | not applicable | Pinned target is Type1; TrueType is later/extensible. |
+| Image PNG/JPEG decode (in `lrs-layout`) | reusable after isolation | Extract generic decoder; remove `65781.598` calibration and old `ImageData`; add explicit CMYK/indexed/16-bit behaviour.  Do not use the old PDF-page importer. |
+| Image XObject writer | incompatible as-is | Bound to `ImageStore`, old trim/DPI, `lopdf` import.  New `PdfImage` type. |
+| Flate compression | reusable after isolation | Keep `flate2`, but configure level from `pdfcompresslevel` with pdfTeX policy.  Drop the old fixed `Compression::fast`/silent-uncompressed fallback. |
+| Object store/xref/trailer | reusable after isolation | Keep reserve/add/set shape; add typed `PdfObjId`, `/ID`, info dict, deterministic order, version/compression config.  **Never emit unfilled reserved slots as in-use empty objects**; fill referenced slots or omit/free them.  Conventional xref first; object streams later. |
+| `divide_scaled`/milli-bp formatting | reusable after isolation | Integer-only utility; sp inputs, not `f64` points.  Do not reuse `to_bp` callers. |
+| Text/TJ, `Group`/`TextStream` | incompatible as-is | Bound to `FontBook`, `t1_codes`, `pdf_advance`, old glyph IDs, `f64` positions.  Re-port `pdf_delta_h`/TJ against `FontInfo` and integer sp. |
+| Colour/URI links/annotations | incompatible as-is | New colour-stack/destination/annotation model; only PDF syntax helpers are candidates. |
+| PDF page import/forms | incompatible as-is | `lopdf` plus old resources; new Form XObject API later. |
+| Outlines/page labels/info | incompatible as-is | Old layout/heading model and paper offsets; new metadata model later. |
+| Font descriptors/hard-coded metrics | incompatible as-is | Calibration/substitution prohibited by `PLAN.md:43-52`; use TFM + Type1/AFM + map; error rather than substitute. |
 | `write_pdf`/`write_pdf_cached` | incompatible as-is | Do not call; do not route VM boxes through `LayoutResult`. |
 
-## 4. Proposed module/API contract
+## 4. Architecture, state split, ownership
 
-### 4.1 Placement
-
-Put the backend in a new module tree owned by `lrs-vm`, for example:
+### 4.1 Module tree
 
 ```text
 crates/lrs-vm/src/pdf/
     mod.rs          PdfDocument, PdfConfig, ShipoutRequest/Outcome/Error
     object.rs       PdfObjId, PdfRef, ObjectStore, xref/trailer
-    shipout.rs      ShipoutBox/Job, list traversal, page finalization
-    content.rs      PdfPageBuilder, integer position writer, rule/glue/leader emission
+    shipout.rs      consuming hook, list traversal, page finalization
+    content.rs      PdfPageBuilder, integer positions, rule/glue emission
     page.rs         PageResources, PdfPage, media/attrs
-    font/
-        mod.rs      FontRegistry, PdfFontFace, FontResource
-        map.rs      pdftex.map parser
-        enc.rs      .enc, Type1 built-in and StandardEncoding
-        type1.rs    PFB/eexec/CharStrings and optional subsetting
-        tounicode.rs GlyphToUnicode and ToUnicode CMap generation
-    image.rs        later layer
-    link.rs         later layer
-    form.rs         later layer
-    special.rs      later layer, SpecialHandler
+    font/{mod,map,enc,type1,tounicode}.rs
+    image.rs  link.rs  form.rs  special.rs   (later)
 ```
 
-No `lrs-pdf`, `lrs-tex`, `lrs-layout` or `lrs-engine` dependency.  The
-backend may call `lrs-kpse` (already a `lrs-vm` dependency) and `flate2`.
-New code in `lrs-vm` is GPL-2.0-or-later.  If low-level `lrs-pdf` code is
-copied, preserve its MIT/Apache attribution; MIT/Apache code can be included
-in a GPL crate.
+No `lrs-pdf`/`lrs-tex`/`lrs-layout`/`lrs-engine` dependency.  The backend may use
+`lrs-kpse` (already a dependency) and `flate2`.  New `lrs-vm` code is
+GPL-2.0-or-later; copied MIT/Apache low-level code keeps its attribution and can
+be included.
 
-### 4.2 Core types
+### 4.2 Persistent vs runtime vs emitted state
+
+- **Persistent format state:** corrected `GlyphToUnicode`, eqtb parameters,
+  stable font records and VM font IDs.  No `Arc`, PFB blob, `RefCell`, loaded
+  face cache or emitted object belongs here.
+- **Runtime backend state:** PFB/eexec programs, AFM descriptors, parsed `.enc`,
+  `pdftex.map` entries, face caches, `PdfDocument` objects/resources, committed
+  pages, emitted bytes.  Rebuilt after format load from persistent records/maps.
+- **Emitted state:** bytes/object numbers already written.  A recoverable
+  rejection does not promise transactional rollback (§5.3).
+
+After format load, **preserve VM font IDs** and rebuild the runtime face cache
+from those IDs plus `FontInfo`/map data.  Do not renumber fonts or perform a
+fresh face enumeration; resource names are content-stream-visible.
+
+### 4.3 Core types and single cleanup
 
 ```rust
-// page/object identity
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct PdfObjId(u32);          // 1..; 0 means null
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PdfObjId(u32);            // 1..; 0 = null
 pub struct PdfRef(PdfObjId);
-
-pub struct ObjectStore { /* slots: Vec<Option<Vec<u8>>>; next: u32 */ }
+pub struct ObjectStore { /* slots, next */ }
 impl ObjectStore {
     pub fn reserve(&mut self) -> PdfObjId;
     pub fn put(&mut self, id: PdfObjId, body: Vec<u8>);
@@ -199,771 +145,576 @@ impl ObjectStore {
     pub fn finish(self, catalog: PdfObjId, info: PdfObjId) -> Vec<u8>;
 }
 
-// one shipout request; root is consumed, not borrowed
-pub struct ShipoutBox(Option<NodeId>);      // private constructor
-pub struct ShipoutRequest {
-    pub root: ShipoutBox,
-    pub source: ShipoutSource,              // Direct | OutputRoutine | DefaultOutput
+pub struct ShipoutBox(Option<NodeId>);  // private constructor; take() once
+pub struct ShipoutRequest { pub root: ShipoutBox, pub source: ShipoutSource }
+
+pub enum ShipoutOutcome {
+    Shipped { page: PdfObjId },         // accepted traversal, page committed
+    Rejected { reason: RejectReason },  // e.g. HugePage; no page committed
 }
 
-pub struct ShipoutOutcome {
-    pub page: PdfObjId,
-    pub page_number: i32,                   // for `[n]` log/`\count`
-}
-
-pub enum ShipoutError {
-    PdfOutputDisabled,
-    UnsupportedNode { node: &'static str, at: NodeId },
+pub enum ShipoutError {                 // fatal; no partial page
+    PdfOutputDisabled, UnsupportedNode { node: &'static str, at: NodeId },
     UnsupportedWhatsit { node: &'static str, at: NodeId },
     UnsupportedSpecial { at: NodeId, bytes: Vec<u8> },
     MissingFontFace { font: FontId, name: String },
-    DimensionOverflow { at: NodeId },
-    InvalidPageBox,
-    Io(String),
+    DimensionOverflow { at: NodeId }, InvalidPageBox, Io(String),
 }
 ```
 
 `ShipoutBox` is constructed only by the `\shipout` scanner after `scan_box`
-has transferred ownership.  It has `take()` returning the root once; a
-second call is `None`.  `Vm::ship_out` takes `ShipoutRequest` by value and is
-the only code that may consume the root.  `NodeId` itself remains a Copy
-handle; this wrapper makes ownership mistakes visible at the API boundary,
-not in the arena.
+transfers ownership; `take()` returns the root once.  **Single cleanup:** the
+consuming wrapper clears/takes the root *before* the success flush so `Drop`
+cannot double-flush; a recoverable rejection flushes exactly once; a fatal error
+frees it exactly once during unwinding.  Do not promise atomic transactional
+I/O: deferred writes already executed are not rolled back.
 
-### 4.3 Backend state and font snapshot
+## 5. Shared shipout hook, page/output boundary, recovery
 
-The backend state is **not** format state and must not be serialized into
-`.lfmt`:
+### 5.1 One consuming hook
 
-```rust
-pub struct PdfBackend {
-    pub document: PdfDocument,
-    pub fonts: FontRegistry,                // loaded from map/PFB on demand
-    pub page_attrs: Option<TokenList>,      // copied at shipout
-}
+There is **one** VM shipout hook, shared by explicit user `\shipout`, the default
+output routine shipping box 255 (`pdftex.web:28615-28625`) wired immediately in
+**M3.1**, and multiple manual `\shipout` calls in an output routine.
+`Vm::ship_out` must not run `\output`, `build_page`, `fire_up`, or
+`resume_after_output`; it is called from that machinery and must not modify
+page/contribution lists or count registers.
 
-pub struct PdfDocument {
-    objects: ObjectStore,
-    pages: Vec<PdfObjId>,
-    catalog: CatalogState,
-    info: InfoState,
-    destinations: BTreeMap<Vec<u8>, Destination>,
-    images: BTreeMap<PdfImageKey, PdfObjId>,
-    forms: BTreeMap<PdfFormKey, PdfObjId>,
-}
+### 5.2 Hook sequence (mirror `pdf_ship_out`, `pdftex.web:19120-19150`)
 
-pub struct PdfFontFace {
-    pub ps_name: Vec<u8>,                   // pdftex.map / PFB name
-    pub program: Arc<Type1Program>,         // exact PFB bytes
-    pub afm: Option<Arc<Afm>>,
-    pub encoding: Encoding,                 // built-in / .enc / Standard
-    pub map: FontMapEntry,                  // map flags and names
-}
+1. If `tracing_output > 0`: newline, `Completed box being shipped out`.
+2. First PDF output: initialize document-wide settings (`fixed_decimal_digits`,
+   compression/version/draft state, map).
+3. Page shipout: print `[` and `count0..count9` through the last nonzero count
+   (`j:=9; while count(j)=0 and j>0 do decr(j)`).  **Never modify counts.**
+4. If `tracing_output > 0`: if a page, print `]`; then
+   `begin_diagnostic; show_box(root); end_diagnostic(true)`.  This completed-box
+   dump is **before** traversal and deferred writes.
+5. Traverse the box; execute whatsits in exact list order; consume the root.
+6. Huge-page check (`pdftex.web:19153`): reject if `height > max_dimen`,
+   `depth > max_dimen`, `height+depth+v_offset > max_dimen`, or
+   `width+h_offset > max_dimen`.  Report `Huge page cannot be shipped out`.
+   **Recoverable rejection:** no page committed, box consumed/flushed,
+   `dead_cycles=0` (`pdftex.web:19142-19149`), earlier deferred writes not rolled
+   back.
+7. Accepted traversal: increment physical `total_pages` **after** traversal
+   (`pdftex.web:19152-19160`), then finalize page content/resources.
+   `PdfDocument`'s committed-page vector is separate from `total_pages`.
+8. eTeX LR-anomaly check.
+9. If `tracing_output <= 0` and a page: print `]`.
+10. `dead_cycles := 0` (success **and** recoverable rejection; fatal abort
+    skips it).
+11. `update_terminal`; flush the box exactly once (show stats when requested).
 
-pub struct FontRegistry {
-    // keyed by FontInfo.name/area and face, not by Unicode
-    faces: BTreeMap<FontFaceKey, Arc<PdfFontFace>>,
-}
-impl FontRegistry {
-    pub fn prepare(&mut self, vm: &Vm) -> Result<(), ShipoutError>;
-    pub fn face_for(&self, font: FontId) -> Option<&PdfFontFace>;
-}
+`Output written on ... (N pages, ... bytes)` is document finalization using
+physical `total_pages`, not a backend page label.  A rejected huge page prints
+its count label but is not in the page tree or final page count.
+
+### 5.3 Fatal vs recoverable
+
+- **Recoverable:** only the TeX huge-page condition (and any future condition
+  explicitly modelled so).  Consumes/flushes root, commits no page, resets
+  `dead_cycles=0`, leaves earlier deferred writes alone.
+- **Fatal:** `UnsupportedNode`/`UnsupportedWhatsit`/`UnsupportedSpecial`,
+  `MissingFontFace`, dimension overflow, invalid page box, I/O failure.  Visible
+  engine error; no partial page; no silent skip.  Root is still freed exactly
+  once; no atomic-transaction promise.
+
+Boundary probe (`/tmp/m3-review-oxc19j59/boundary.tex`):
+
+```tex
+\tracingoutput=1\count0=42
+\deadcycles=9\setbox0=\vbox to16000pt{}\dp0=1000pt\shipout\box0
+\message{AFTER-HUGE-DC=\the\deadcycles,BOX=\ifvoid0 VOID\else LIVE\fi}
+\shipout\vbox{\write16{DEFERRED-WRITE}\hrule width5pt}
+\shipout\hbox{\vrule height5pt}\end
 ```
 
-`FontInfo` remains the authoritative TFM record: `char_width/height/depth/
-italic` are already scaled `i32` sp (`crates/lrs-vm/src/fonts.rs:136-208`).
-`PdfFontFace` carries only the exact Type1 program and encoding metadata.
-The registry is rebuilt from `FontInfo.name/area/size` and `pdftex.map`
-after a format load; no PFB blob, `Arc`, or `RefCell` enters the format
-snapshot.  The snapshot only needs the `\pdfglyphtounicode` mapping and the
-normal eqtb parameters (section 8).
+Observed: three `Completed box being shipped out [42]` lines (one rejected huge
+page, two accepted pages); `AFTER-HUGE-DC=0, BOX=VOID`; `DEFERRED-WRITE` after
+the second completed-box dump; final `Output written on boundary.pdf (2 pages,
+...)`.
 
-### 4.4 Page builder and resources
+## 6. Node policy and traversal
 
-```rust
-pub struct PdfPageBuilder {
-    content: Vec<u8>,                       // PDF content stream bytes
-    resources: PageResources,
-    annotations: Vec<Annotation>,
-    attrs: Option<TokenList>,               // \pdfpageattr
-    group: Option<TransparencyGroup>,
-}
+Use exhaustive matches on `Node`/`Whatsit`; no wildcard that silently drops a
+future variant.  The policy is contextual:
 
-pub struct PageResources {
-    fonts: BTreeMap<FontResourceKey, PdfName>,
-    xobjects: BTreeMap<XObjectKey, PdfName>,
-    ext_gstates: BTreeMap<ExtGStateKey, PdfName>,
-    colorspaces: BTreeMap<ColorSpaceKey, PdfName>,
-    patterns: BTreeMap<PatternKey, PdfName>,
-    shadings: BTreeMap<ShadingKey, PdfName>,
-}
+- **Render known visual:** `Char`, `Ligature` (paint its own character; do not
+  recurse into `Ligature.list`, the diagnostic component text), `HList`,
+  `VList`, `Rule`, `Glue` (leaders later), `Kern`, `Math` (ordinary boundary),
+  and whatsits handled by the sink.
+- **Ordinary Math boundary:** advance the horizontal cursor by `width(p)`
+  (`pdftex.web:38003-38012`); paint nothing.  Direction-changing e-TeX LR math is
+  a separate boundary: if reversal is not implemented, fail visibly; never paint
+  the wrong direction.
+- **Ignore known nonvisual markers:** `Ins`, `Mark`, `Adjust`, `Disc`, and
+  `Penalty` are nonvisual in TeX's output routines.  They are ignored for
+  painting but remain owned and freed by recursive flush.  A held insertion in
+  box 255 need **not** be relocated before output solely for rendering.
+- **Disc:** paint nothing; do not follow `pre_break`/`post_break` as painted
+  lists.  Continue with the following **main-list replacement glyphs**
+  (`replace_count` nodes), as TeX's traversal does.
+- **Ligature diagnostic lists** are never painted.
+- **Unexpected structural nodes:** `Unset`, `Noad`, `Style`, `Choice`, `Span`
+  should have been eliminated by construction; if one survives, report a fatal
+  `UnsupportedNode` with its `\showbox` name.  (Distinct from the known
+  nonvisual markers above.)
+- **Whatsits:** execute at exact list position.  Deferred
+  `\write`/`\openout`/`\closeout` call `out_what`; `Special`/`Pdf` call the sink;
+  `Language` is explicitly consumed with no PDF output.  A whatsit never moves
+  the cursor unless its spec says so.  Unknown `PdfWhatsit`/`Special` is a
+  visible fatal error.
+- **Leaders (M3.3b):** `Node::Glue { leader }` exists; repeat per
+  `A_LEADERS`/`C_LEADERS`/`X_LEADERS` and `tex.web` §625.  **Suppress deferred
+  `\openout`/`\write`/`\closeout` during leader replication**
+  (`pdftex.web:36179-36198`); do not execute once per copy.  Consume the
+  reviewed leaders representation, not unreviewed source.
 
-pub struct FontResourceKey {
-    pub face: FontFaceKey,                  // ps name + encoding + program
-    // size is a `Tf` operand, not a separate font object
-}
-```
+## 7. Rules, glue rounding, coordinates
 
-`PageResources::font_name` allocates `/F<n>` deterministically.  The
-observed pdfTeX names are the internal font number (`/F1`, `/F4`, `/F20`,
-`/F51`) and one PDF font object is shared by the same Type1 face at
-different `\font ... at` sizes; the `Tf` size varies in the content stream.
-The exact first-use/name rule must be ported and oracle-checked, but it must
-not use arbitrary old `FontId`s.  xref object numbering is allowed to
-differ; **resource names in content streams are not** for the target
-(normalized-content) gate.
+### 7.1 Traversal and running rules
 
-`PdfDocument::finish` writes page objects, resource dictionaries, the
-catalog, info, xref and trailer.  Font/image/form objects may be finalized
-after all pages so used-code unions and widths are complete.  A failed
-shipout does not append a page; unreferenced staged objects are harmless
-and are not written into the final catalog.
+Integer sp cursor: `x` right, `y` down from page top-left.  Use `i64`
+intermediates and checked arithmetic; final coordinates must fit `i32` sp or be
+`DimensionOverflow`.  Negative glue width is legal and moves backward.
 
-## 5. Coordinate and rounding boundary
+- **HList:** char/ligature advances by `FontInfo::char_width(code)`; kern by its
+  width; glue by effective width (§7.2); child box/rule by width; `shift` is
+  vertical.  Save/restore the parent baseline/left edge around recursion:
+  `cur_v := base_line + shift`, recurse, `cur_v := base_line`,
+  `cur_h := edge` (`pdftex.web:18835-18843`).
+- **VList:** place at current top, advance by `height+depth`, then apply
+  glue/kern in source order; `shift` is horizontal.  Restore
+  `cur_v := save_v + depth`, `cur_h := left_edge` (`pdftex.web:18971-18979`).
+  Interline glue is already in the list; do not add it again.
+- **Running rules are axis-specific; never mutate the packed rule:**
+  - HLIST: running `height`/`depth` = enclosing box height/depth; `width` is the
+    rule's own (`pdftex.web:18845-18853`).
+  - VLIST: running `width` = enclosing box width; `height`/`depth` are the
+    rule's own (`pdftex.web:18981-18989`).
+  - Resolve in local `rule_wd`/`rule_ht`/`rule_dp`.
+  - Paint only when actual width and thickness (`height+depth`) are positive.
+  - **Advance per TeX even when unpainted:** hlist `cur_h += rule_wd`
+    (`pdftex.web:18830-18831`); vlist `cur_v += rule_ht`
+    (`pdftex.web:18983-18984`).
+  - Negative enclosing dimensions are **not** automatic errors; TeX just may not
+    paint a non-positive rule.  Do not invent `DimensionOverflow`.
+  - Thin-rule optimization: `pdf_set_rule` uses a stroked line when
+    `h <= 1bp` or `w <= 1bp`, else `re f` (`pdftex.web:16381-16401`).  S1's
+    ordinary rectangles can gate first; arbitrary thin-rule stream equality is a
+    target item, not a reason to skip rules.
+- **Shift/depth:** apply TeX's sign; baseline is `top+height`, depth below.  For
+  `\vtop`, post-adjust height/depth are authoritative; do not special-case the
+  subtype in shipout.
 
-### 5.1 Units and representation
+Probe `s1b-running.tex` (verified): page 200x100pt, origin 10/20pt; box0 hbox
+vrule width 5pt with `\ht0=10pt \dp0=2pt`; box1 vbox hrule height 2pt with
+`\wd1=30pt`; box2 vbox hrule height 2pt with `\wd2=-10pt`; shipout all three.
+Observed: MediaBox `199.253 x 99.626`; running hrule/vrule paint as
+`4.981 x 11.955` and `29.888 x 1.993`; the negative-width hrule is not painted
+and the run succeeds.  Add a following marker rule in the gate to assert the
+cursor advanced past the unpainted rule.
 
-- TeX dimensions stay `i32` scaled points (`sp`) for as long as possible.
-  Never convert a box position to `f64` and back.
-- The only shipout floating-point value is `BoxNode::glue_set: f64`; it is
-  used only to compute glue adjustments, exactly where `tex.web` uses
-  `glue_ratio` (§625/§634).  It is never stored as a coordinate.
-- Internal position type:
+### 7.2 Glue rounding is cumulative
 
-```rust
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SpPoint { pub x: i64, pub y: i64 }  // x right, y down; page top-left origin
-```
-
-Use `i64` intermediates and checked arithmetic; a final coordinate must fit
-`i32` sp or be reported as `DimensionOverflow`.  Do not wrap.
-
-### 5.2 TeX to PDF mapping
-
-Let:
+The old `floor(x+0.5)` per-glue rule is wrong.  pdfTeX keeps `cur_g` and
+`cur_glue` **per enclosing h/vlist**, starting at zero on entry and reset on
+recursive box entry (`pdftex.web:18775`, `:18931`, `:18856-18877`,
+`:18996-19010`).  For each glue `g` in source order:
 
 ```text
-H  = \pdfpageheight (sp)
-W  = \pdfpagewidth  (sp)
-XO = \pdfhorigin + \hoffset (sp)
-YO = \pdfvorigin + \voffset (sp)
+old = cur_g
+if glue_sign == stretching and stretch_order(g) == g_order:
+    cur_glue += stretch(g); cur_g = zround(clamp(glue_set*cur_glue, -1e9, +1e9))
+else if glue_sign == shrinking and shrink_order(g) == g_order:
+    cur_glue -= shrink(g); cur_g = zround(clamp(glue_set*cur_glue, -1e9, +1e9))
+effective_width = width(g) + (cur_g - old)
 ```
 
-A point measured from the page top-left is `(x, y)`.  The PDF user-space
-point is:
+- Per list, not per node/global; recursion gets a fresh pair, parent untouched.
+- Non-matching order/normal sign leaves `cur_g`; effective width is natural.
+- `vet_glue` clamps the product to `±1_000_000_000` before rounding
+  (`pdftex.web:14730-14734`).
+- `zround` (web2c `zround.c`): `r>=0 -> trunc(r+0.5)`;
+  `r<0 -> trunc(r-0.5)`.  Negative ties go **away from zero**, not
+  `floor(r+0.5)`.  Use an explicit port with `zround.c`'s saturation.
+- Adjustment is the **delta of rounded cumulative adjustments**, not a
+  per-node independent rounding.  A single `\hfil` can hide the difference;
+  gates need multiple glue nodes with fractional-sp cumulative totals.
 
-```text
-pdf_x = XO + x
-pdf_y = H - (YO + y)          // compute the subtraction in sp, then convert
-```
+Direct assertions: `zround(2.5)=3`, `zround(-2.5)=-3`, `zround(2.4)=2`,
+`zround(-2.4)=-2`; `±1e9` clamp applied before rounding.  End-to-end: many glue
+nodes (enough that per-node rounding diverges by >= one `0.001bp` output unit),
+both stretch and shrink, including negative cumulative values.  Probe
+`s4b-cumglue.tex` (4 glues each direction, 200x100pt, origin 10/10pt) observes
+first-hbox markers at `19.925, 45.081, 70.237, 95.392, 120.548` bp and
+second-hbox (shrink) markers at `19.925, 20.174, 20.423, 20.672, 20.922` bp;
+repeat the pattern to the divergence threshold in the gate.
 
-This is important: convert `H - (YO + y)` once, not `H_bp - y_bp`; otherwise
-a 0.001bp boundary can shift.  The probe with `pdfpageheight=100pt`,
-`pdfvorigin=20pt` and a rule top at 20pt from the page top gave the expected
-`99.626 - 22.914 = 76.712`-family values, and the `pdfpageheight=200pt`
-paragraph's first baseline matched the same rule.
+### 7.3 Coordinates, precision, magnification, page dimensions
 
-`sp -> bp` uses TeX's 72.27/72 factor and pdfTeX's `divide_scaled`:
+- **Integer sp first:** keep positions/offsets in sp; compute
+  `pdf_x = XO + x` and `pdf_y = H - (YO + y)` by integer addition/subtraction
+  in sp, then convert each coordinate once (`XO = pdfhorigin + hoffset`,
+  `YO = pdfvorigin + voffset`).  Never convert the components separately and
+  subtract in bp.
+- **Fixed decimal digits:** at first PDF output,
+  `fixed_decimal_digits := clamp(\pdfdecimaldigits, 0, 4)`
+  (`pdftex.web:19824-19836`).  Document-wide fixed, not per-page mutable.
+- **Printing bp:** `pdf_print_bp(s) =
+  pdf_print_real(divide_scaled(s, 6_578_176, fixed_decimal_digits+2),
+  fixed_decimal_digits)` (`pdftex.web:15956-15967`).  `divide_scaled` is the
+  integer long-division port with half-up rounding (`2r>=m`); the quotient is in
+  `10^-fixed_decimal_digits` bp.  Do not hard-code `dd=5` unless digits=3.
+- **Origin emission:** `pdf_set_origin` emits `1 0 0 1 ... cm` only when
+  `|h-origin_h| >= min_bp_val` or `|v-origin_v| >= min_bp_val`, where
+  `min_bp_val = divide_scaled(6_578_176, 10^(digits+2), 0)` (one output unit,
+  e.g. 0.001bp at digits=3) (`pdftex.web:16012-16028`, `:19833-19836`).  Stored
+  origin advances by integer `scaled_out`, not the unrounded position.  Port
+  exactly for normalized streams.
+- **Font sizes:** `divide_scaled(font_size, 6_578_176, 6)` printed with four
+  decimals (`9.9626`) (`pdftex.web:16099-16103`, `:16198-16203`).
+- **Magnification:** `prepare_mag` at shipout.  `mag != 1000`: page content
+  begins `mag/1000 0 0 mag/1000 0 0 cm` (`pdftex.web:19252-19258`); media uses
+  `pdf_print_mag_bp` = `round_xn_over_d(s, mag, 1000)` before `pdf_print_bp`
+  (`pdftex.web:15962-15967`, `:19399-19401`).  Content coordinates/rules are
+  emitted unscaled and inherit the page matrix.  **First slice:** implement
+  exactly or visibly reject non-default `\mag`; never ignore.  Normal `\mag` is
+  1000.
+- **Zero page dimensions (resolved, `pdftex.web:19213-19221`):** width=0 ->
+  box width + `2*(pdfhorigin+hoffset)`; height=0 -> box height + box depth +
+  `2*(pdfvorigin+voffset)`.  Media conversion then applies `mag`.  Do not use
+  `\hsize`/`\vsize`.
+- **`PdfConfig`:** capture parameters at shipout for the API, but document-wide
+  fixed fields (decimal digits, compression/version, draft) are fixed at first
+  PDF initialization; a per-shipout capture does not make them per-page mutable.
+- **Output mode/boundaries:** `\pdfoutput=0` -> visible error, no DVI.
+  `\pdfdraftmode>0`, non-empty raw `\pdfpageattr`/`\pdfpageresources`/
+  `\pdfpagesattr` -> explicit first-slice unsupported boundaries (visible
+  reject, never silent).  Later raw parsing must honor pdfTeX's `MediaBox`
+  override (`pdftex.web:19395-19404`).
+- Keep `pdfutil::pdf_date`/`Host` semantics; no `SystemTime::now` in the writer;
+  no invented banner.
+
+## 8. Fonts, encodings, ToUnicode
+
+### 8.1 M3.0 approved contract: genuine `\pdfglyphtounicode` (not implemented here)
+
+Scan two expanded, balanced general-text arguments (TeX token strings), glyph
+name and value.  The update is global and immediate, not group-local and not
+deferred; `\immediate\pdfglyphtounicode` is harmless because it is immediate
+either way.
+
+**Parser (`tounicode.c:61-131`):**
+
+- Glyph name: exact byte string; preserve exactly, including `tfm:<font>/<glyph>`
+  namespace form; do not normalize, lower-case, split or strip.  Empty and exact
+  `.notdef` are invalid.
+- Value: trim only leading/trailing spaces.  An internal space marks a string;
+  otherwise it must be one hex number.
+- Hex digits: ASCII `0-9` and **uppercase** `A-F` only; lowercase is invalid.
+- Empty/invalid/empty-name/`.notdef`: warn
+  `ToUnicode: invalid parameter(s): ...`; preserve the existing entry.
+- Single number: `>0x10FFFF` warns `ToUnicode: value out of range [0,10FFFF]`
+  and **replaces** with `Undefined`; values `0..=0x10FFFF` are accepted,
+  **including surrogates `D800..DFFF`**.
+- String (internal space): remove all spaces, store bytes verbatim as `RawHex`,
+  **without** UTF-16 length/surrogate validation; emitted verbatim later.
+- Duplicate valid definition replaces silently (last wins).
+
+| Value | Stored | Effect / CMap |
+|---|---|---|
+| `1F600` | `Numeric(0x1F600)` | `D83DDE00` |
+| `1F600 0041` | `RawHex(b"1F6000041")` | raw `1F6000041` |
+| `0066 0066` | `RawHex(b"00660066")` | raw `00660066` |
+| `0041 00` | `RawHex(b"004100")` | raw `004100` |
+| `1 2` | `RawHex(b"12")` | raw `12` |
+| `D800` | `Numeric(0xD800)` | `D800` (accepted) |
+| `abcd` | invalid warning | preserve existing |
+| `110000` | `Undefined` | replaces old; no usable mapping |
+| empty / `ZZZZ` | invalid warning | preserve existing |
+| duplicate valid | replacement | last wins |
+| name empty / `.notdef` | invalid warning | preserve existing |
+
+**Storage:** exact byte keys plus tagged values; never scalar/`Vec<u16>`:
 
 ```rust
-const SP_PER_BP_SCALED: i64 = 6_578_176; // 65781.76 sp/bp * 100
-
-// Returns milli-bp (1/1000 bp), matching pdf_decimaldigits=3.
-pub fn sp_to_millibp(sp: i64, digits: u8) -> Result<i64, ShipoutError>;
+pub enum GlyphUnicodeValue {
+    Numeric(u32),    // 0..=0x10FFFF, surrogates included
+    RawHex(Vec<u8>), // uppercase hex, spaces removed, no UTF-16 validation
+    Undefined,       // present but unusable; blocks fallback
+}
+pub struct GlyphToUnicode { entries: BTreeMap<Vec<u8>, GlyphUnicodeValue> }
 ```
 
-The implementation should be an integer port of `divide_scaled(s, m, dd)`
-with `dd = 5` for coordinates (`s/m * 10^5`; because `m` includes the
-factor 100, the result is 1/1000bp) and `round-half-up` exactly as pdfTeX.
-The existing `lrs-pdf::divide_scaled` (`writer.rs:557-584`) is a useful
-cross-check, but its callers use `f64`; do not copy the callers.  Font
-sizes print with four decimals (`9.9626`), positions with
-`\pdfdecimaldigits` (default 3), and dimensions with the same bp raster.
+`Undefined` is a **present** entry, not deletion.  This is observable:
+`set_glyph_unicode` returns a found entry even when its code is `UNI_UNDEF`, so a
+present `Undefined` in the TFM namespace prevents fallback to the global name
+and `uniXXXX`/`uXXXX` algorithms.  It must persist through dump/load.
 
-### 5.3 Traversal arithmetic
+**Dump/undump (`tounicode.c:497-556`):** dump count, then exact name,
+tag/code and `RawHex` sequence; `Undefined` entries are included.  Undump
+restores them.  Never drop `Undefined` or convert `RawHex`.  The no-entry state
+is a `NULL` tree, not an empty tree: an empty map must round-trip as empty and
+must not materialize a tree on load, or `write_tounicode` would suppress the
+pdfTeX "no GlyphToUnicode entry" warning and emit empty CMaps.
 
-`ShipoutCursor` holds `x`/`y` in sp and the current enclosing box:
+**Warnings:** assignment warnings (`deftounicode`) and writer warnings
+(`no GlyphToUnicode entry has been inserted yet!` in `write_tounicode`) are
+separate.  `\pdfsuppresswarningdupmap` suppresses duplicate font-map warnings,
+**not** ToUnicode assignment/registration warnings.
 
-```rust
-struct ShipoutCursor {
-    pos: SpPoint,             // current reference point
-    parent: Option<BoxDims>,  // for running rules and leaders
-    glue_sign: u8,
-    glue_order: u8,
-    glue_set: f64,
-}
-```
+**Schema:** current main is **12**.  Allocation is manager-owned: leaders may
+take **13** if serialized layout changes; approved M3.0 may take **14**;
+combined layout change gets fresh **15**.  This document does not bind 13; do not
+present parallel 11/12/13 trees as mergeable.
 
-- **HList**: iterate child list left-to-right.  A char/ligature advances
-  `x` by `FontInfo::char_width(code)`.  A kern advances by its integer
-  width.  A glue advances by `width + adjustment`, where adjustment is
-  `round(glue_set * stretch)` or `-round(glue_set * shrink)` according to
-  `glue_sign/glue_order`.  A child `HList`/`VList`/rule advances by its
-  width; `BoxNode.shift` is vertical in an hlist (TeX `\raise`/`\lower`).
-- **VList**: iterate top-to-bottom.  Place each box/rule at the current
-  top, advance the top by `height + depth`, then apply the item's glue/kern
-  in source order.  `BoxNode.shift` is horizontal in a vlist (TeX
-  `\moveleft`/`\moveright`).  `\baselineskip` glue is already in the list;
-  shipout must not add interline glue again.
-- **Rules**: resolve `NULL_FLAG` from the enclosing box: a running width
-  uses the parent width; running height/depth use the parent height/depth.
-  A missing/negative parent makes the rule an explicit error, not a silent
-  zero.  Emit pdfTeX's thin-rule optimization rather than always a filled
-  rectangle; until that is ported, the gate oracle is the 144dpi raster,
-  and normalized-stream equality for thin rules is a later target item.
-- **Shift/depth**: apply `shift` with TeX's sign; a box's baseline is
-  `top + height`, and its depth extends below.  For `\vtop`, the box's
-  post-`vtop_adjust` height/depth are authoritative; do not special-case
-  the subtype in shipout.
-- **Leaders**: `Node::Glue { leader }` already exists
-  (`nodes.rs:537-541`), but `lrs-vm` currently reports `LEADER_SHIP`
-  unimplemented (`dispatch.rs:423-425`).  A separate DeepSeek leaders
-  scanner/list slice is starting on this existing representation; M3 must
-  not wait for it and must not mutate its source.  After glue adjustment,
-  repeat the leader box according to `A_LEADERS`/`C_LEADERS`/`X_LEADERS`;
-  port the exact count/offset rule from `tex.web` §625.  M3.3b implements
-  traversal against whatever reviewed list the leaders slice produces;
-  S5 is its oracle, not a first-slice blocker.
-- **Whatsits**: execute at their exact list position.  Deferred
-  `\write`/`\openout`/`\closeout` call the existing `out_what`; `\special`
-  and PDF whatsits call the new sink.  A whatsit never changes the cursor
-  unless its own specification says so.
-- **Disc/Unset/Noad/Style/Choice/Math/Ins/Mark/Adjust/Span**: these must
-  have been eliminated by paragraph/alignment/math/page construction.  An
-  unexpected one is `UnsupportedNode` with its `\showbox` name, never a
-  silent skip.
+**M3.0 acceptance (approved, separate task):** `scripts/vm-latex-fmt.sh none`
+past `latex.ltx:22488` with the real primitive, reaches `Beginning to dump`,
+produces a reloadable `.lfmt`; first normalized difference is the known
+dump-statistics block.  Dump/reload preserves exact entries including non-BMP,
+surrogate `Numeric`, `RawHex`, `Undefined`.  Parser cases match live oracle; a
+no-op/stub fails.  Actual ToUnicode output is M3.2.
 
-Overflow rules: every `x/y` addition uses `checked_add`; the glue adjustment
-uses `round(glue_set * total)` with a finite `f64` check and an `i64` range
-check; a result outside `i32` sp is `DimensionOverflow`.  A negative glue
-width is legal and moves the cursor backward.  A page dimension outside
-`i32` sp is `InvalidPageBox`.
+### 8.2 Map and encoding
 
-### 5.4 Glue rounding
-
-TeX's `glue_set` is `f64` in web2c; round with `floor(x + 0.5)` (the
-web2c `round` semantics), not Rust's ties-away-from-zero `f64::round`, and
-test negative values against pdfTeX.  The adjusted glue is computed once
-per glue node; do not accumulate a floating coordinate.  The existing
-`BoxNode` already carries `glue_set`, `glue_sign` and `glue_order`
-(`nodes.rs:72-82`), so no new packing state is needed.
-
-## 6. Traversal, ownership, and error paths
-
-### 6.1 Ownership sequence
-
-`\shipout <box>` is a consuming box scan.  The scanner uses the existing
-`scan_box`/`box_end` ownership machinery and constructs `ShipoutBox` from
-the resulting `NodeId`.  `\box255` voids the register; `\copy255` deep-copies
-it first.  The backend never touches the box register directly.
-
-`Vm::ship_out` builds a `ShipoutJob`:
-
-```rust
-struct ShipoutJob<'a> {
-    vm: &'a mut Vm,
-    root: Option<NodeId>,
-    page: PdfPageBuilder,
-    committed: bool,
-}
-```
-
-- The root is the single owner.  The job frees it with
-  `vm.nodes.flush_node_list(Some(root))` after the content stream and all
-  resource references have been generated.  `flush_node_list` already
-  descends into box lists, ligature diagnostic lists, discretionaries,
-  leaders, noads, choices, adjustments and insertions
-  (`nodes.rs:1065-1109`).
-- `ShipoutJob`'s `Drop` flushes the root if it is still owned.  The success
-  path flushes and sets `root = None` before committing the page; therefore
-  a later drop cannot double-free.  An error path drops the page builder and
-  flushes the root exactly once.
-- A page is committed only after the whole box has been traversed.  If a
-  deferred write already happened and a later node fails, the side effect is
-  not rolled back (TeX would already have executed it), but the PDF page is
-  not committed and the root is freed.  This is the documented partial
-  failure behaviour.
-- `Ligature.list` is diagnostic component text, not painted; it is still
-  owned and freed by `flush_node_list`.  Do not recurse into it as a content
-  list.  `Language` whatsit has no PDF output and is explicitly consumed,
-  not silently dropped.  `Special` and `Pdf` are never ignored: they call a
-  handler or produce `UnsupportedWhatsit`/`UnsupportedSpecial`.
-
-### 6.2 Error policy
-
-Use exhaustive matches on `Node` and `Whatsit`; no wildcard that drops a
-future variant.  For the first slice:
-
-- `Ins`, `Mark`, `Adjust` in a shipped box: `UnsupportedNode` with the node
-  name.  The pagebuilder must remove them (or define `\holdinginserts`
-  behaviour) before `\shipout`.  This is an open M2e interface question.
-- `Disc`, `Unset`, `Span`, `Noad`, `Style`, `Choice`, `Math`: construction
-  bug or invalid user box; report, do not guess.
-- Unknown `PdfWhatsit`/`Special`: report.  A first-slice document using
-  `\special` or `\pdfliteral` fails visibly rather than producing a PDF with
-  missing content.
-- A missing font face/map entry: `MissingFontFace`; never fall back to AFM
-  widths, T1 names, or another face.
-- `\pdfoutput=0`: `PdfOutputDisabled` (DVI output is not M3).  Do not write
-  a PDF or silently ignore `\shipout`.
-
-The error is an engine diagnostic (with the source position if available),
-not a panic.  A panic in shipout is a bug; the ownership drop guard still
-runs during unwinding, but normal paths return `Result`.
-
-## 7. Pagebuilder/output/dead-cycle boundary
-
-The merged M2e pagebuilder is the reference for page state.  Its
-`docs/trial/M2-PAGES.md` (main `bcf7d9c`) establishes:
-
-- `fire_up` packs the page into box 255 and invokes the user's `\output`
-  routine; `resume_after_output` checks that box 255 was emptied and folds
-  held-over insertions back into the contribution list.
-- Inserts, marks and `\vadjust` are page/contribution state; the page
-  builder, not the PDF writer, owns them.
-- `\shipout` is deliberately undefined; `default_output` is an honest error
-  until M3.  The page tests manually reset `\deadcycles` because a real
-  `\shipout` would do it.
-- `\tracingoutput`'s "Completed box being shipped out" diagnostic and the
-  `[n]` page counter are M3 work; `15-page-tracingoutput` is ungated for
-  that reason.
-
-Therefore the contract is:
-
-| Owner | Responsibility |
-|---|---|
-| Pagebuilder (`page.rs`, M2e) | page/contribution lists, breakpoints, inserts, marks, `\vadjust`, box 255 packing, `dead_cycles`, output routine execution, `\output` group, hold/restore insertions, page counters |
-| Output routine / `\shipout` scanner | choose and consume the box; `\box255` ownership; `\shipout` invocation; page-level counter/log line |
-| M3 shipout | consume that box only; traverse nodes; resolve rules/glue/leaders; emit content/resources; execute deferred whatsits; build a page object; report unsupported nodes; reset `dead_cycles` only after successful shipout |
-
-Concrete rules:
-
-1. `Vm::ship_out` must not run `\output`, `build_page`, `fire_up`, or
-   `resume_after_output`.  It is called *from* that machinery (or from an
-   explicit user `\shipout`) and must be reentrant-safe only to the extent
-   that the pagebuilder already governs output activity.
-2. `\shipout` consumes the box argument exactly once.  A successful shipout
-   sets `dead_cycles = 0` (pdfTeX behaviour; the M2e tests currently emulate
-   this manually) and does **not** modify the page/contribution lists.  The
-   exact reset point on an error is an open question; the default proposal
-   is reset on success only, then let the pagebuilder's error path decide.
-3. `box255` with `\holdinginserts>0` may still contain `Ins` nodes.  The
-   pagebuilder/output routine must remove or account for them before M3
-   shipout; otherwise M3 returns `UnsupportedNode`.  The same applies to
-   `Mark`/`Adjust` if they survive.  This is the most important unresolved
-   ownership question because M2e explicitly documents held insertion nodes
-   in box 255.
-4. The pagebuilder owns page numbers and `\count`/log bookkeeping; M3
-   returns `ShipoutOutcome.page_number` and must not print/alter page
-   counters by itself.  `\tracingoutput`'s box dump should be emitted at
-   the start of the shipout hook, before deferred content-writing whatsits,
-   but the exact pdfTeX ordering is an oracle item.
-5. `default_output`: now that M2e is merged, the default routine should call
-   the same `ship_out` path on box 255 rather than flushing it.  Until M3
-   lands, direct user `\shipout` is the only supported entry and default
-   output remains an honest error.
-6. A user output routine may call `\shipout` multiple times; each call is an
-   independent page object and consumes its argument.  The pagebuilder
-   decides whether this is legal output activity; M3 does not lock a global
-   `output_active` flag.
-
-Open pagebuilder questions are listed in section 12; they must be answered
-before assigning M3.1 code.
-
-## 8. Fonts, encodings, and ToUnicode
-
-### 8.1 Glyph mapping is the first M3 prerequisite
-
-`\pdfglyphtounicode` is not a shipout whatsit.  It is an immediate, global
-map update.  `latex.ltx:22488-22526` loads `glyphtounicode` and
-`glyphtounicode-cmex` during format construction, then sets
-`\pdfgentounicode=1`; the map must therefore be saved in the format and
-restored by `load_fmt_file`.  A no-op primitive is not acceptable: it would
-be a production workaround and would make every later ToUnicode map wrong.
-
-Add a real, dedicated primitive with these semantics (verified against
-pdfTeX 1.40.29):
-
-1. Scan two expanded general-text arguments (`{glyph name}` and
-   `{unicode hex}`).  Both arguments expand macros; the map update is
-   global, is not restored by group exit, and is not deferred to shipout.
-   `\immediate\pdfglyphtounicode` also works (the prefix is harmless; the
-   update is immediate either way).
-2. Glyph names are exact byte strings.  Do not require UTF-8 and do not
-   lower-case or normalise them.  The Type1 charstring names are ASCII in
-   practice, but the storage type should be `Vec<u8>` so no name is lost.
-3. The Unicode argument is whitespace-separated hexadecimal Unicode scalar
-   values.  Each value is emitted as UTF-16 code units:
-   `1F600 -> [0xD83D, 0xDE00]`; `0041 -> [0x0041]`; `0041 00 ->
-   [0x0041, 0x0000]`.
-4. Duplicate valid definitions replace the earlier value with no warning
-   (verified).  Empty or malformed input (`{A}{}` or `{A}{ZZZZ}`) warns and
-   leaves an existing valid mapping intact.  A syntactically valid value
-   above U+10FFFF (`{A}{110000}`) warns and leaves no usable mapping; the
-   probe showed the prior entry no longer present.  Empty is invalid, not a
-   deletion request.
-5. The map is not merely used glyphs; it is consulted per font encoding
-   code when the font's `/ToUnicode` CMap is generated.  The CMap is
-   encoding-wide: for a cmr10 code 0x41 -> U+0041 and ligature slots
-   0x0B..0x0F -> `ff`, `fi`, `fl`, `ffi`, `ffl`; ecrm1000 produced 94
-   mapped slots from `cm-super-t1.enc` (for example 0x20 -> U+2423 and
-   0xDF -> U+0053 U+0053).
-6. `\pdfgentounicode=0` suppresses the `/ToUnicode` object entirely.  When
-   it is positive and a font has no non-empty entries, pdfTeX emits
-   `pdfTeX warning: pdftex: no GlyphToUnicode entry has been inserted
-   yet!` and omits the object.  Missing individual glyph names are skipped
-   without a warning.
-7. A format dump/load must preserve every live entry.  The verified probe
-   dumped a plain-based format after `\pdfglyphtounicode{A}{1F600}` and
-   reloaded it; the resulting CMap still contained `<41> <D83DDE00>`.
-   The real LaTeX format has 5,505 + 132 mapping calls, so the persisted
-   map is around 5.6k entries, not a tiny test table.
-
-Storage proposal:
-
-```rust
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct GlyphToUnicode {
-    // exact glyph-name bytes -> UTF-16 code units (surrogates allowed)
-    entries: std::collections::BTreeMap<Vec<u8>, Vec<u16>>,
-}
-
-impl GlyphToUnicode {
-    pub fn insert_hex(&mut self, name: &[u8], hex: &[u8]) -> Result<(), GlyphMapError>;
-    pub fn get(&self, name: &[u8]) -> Option<&[u16]>;
-}
-```
-
-Add `glyph_to_unicode: GlyphToUnicode` to the serialized `PdfState` (or a
-new serialized `PdfFontState` field beside it).  It must be inside
-`FormatState`; a `Host` side table or a lazy load of `glyphtounicode.tex`
-at runtime would not preserve user/package overrides and would be wrong.
-`\pdfglyphtounicode` itself needs a dedicated command/scanner path in
-`pdfext.rs`; it is not an `EXTENSION` number that may be confused with
-`\immediate`/`\openout` (the current extension table is only for the
-commands already implemented).
-
-Schema coordination: the reviewed main tree is now 12 (M2e merged;
-`crates/lrs-vm/src/dump.rs:28`).  M3.0 branches from `bcf7d9c` and takes
-**13** for the glyph map (one bump for the persistent table).  Do not
-present parallel schema-11/12 trees as mergeable.  The format header must
-reject 12 and all older layouts, and a snapshot test must round-trip a
-mapping table with non-BMP values and byte keys.
-
-**M3.0 acceptance (independent of shipout):**
-
-- `scripts/vm-latex-fmt.sh none` gets past `latex.ltx:22488` with the real
-  primitive, reaches `Beginning to dump`, and produces a reloadable
-  `.lfmt`; the first normalized difference is the known dump-statistics
-  block, not an undefined `\pdfglyphtounicode`.
-- A format built with mappings reloads and still has the same map (not just
-  the token/macro text).
-- Mapping parser cases match the live pdfTeX outputs in section 2:
-  `1F600`, `0066 0066`, `0041 00`, duplicate replacement, `ZZZZ`,
-  `110000`, empty/clear, and a group-scope attempt.
-- `\pdfgentounicode=0` creates no `/ToUnicode`; positive with no entries
-  emits pdfTeX's warning; positive with cmr10/ecrm1000 produces the
-  encoding-wide entry set.  This test belongs with M3.2 (font output), not
-  M3.0, but the storage API must support it from day one.
-
-### 8.2 Font map and encoding
-
-The backend must load the pinned `pdftex.map` for the active format (the
-normal map is `.../fonts/map/pdftex/updmap/pdftex.map`; `lrs-kpse` already
-has `Format::Map`, `Enc`, `Type1` and `Afm`).  A map entry is selected by
-TFM name, and `FontInfo.name/area/size` supplies the exact TFM record.
-Do not infer names from Latin Modern display names or from T1/OT1 tables.
-
-`FontMapEntry` must preserve at least:
+Load pinned `pdftex.map` via `lrs-kpse` (`Format::Map/Enc/Type1/Afm`).  Map entry
+selected by TFM name; `FontInfo.name/area/size` is exact.  Do not infer names
+from Latin Modern display names or T1/OT1 tables.
 
 ```rust
 pub struct FontMapEntry {
-    pub tfm_name: String,
-    pub ps_name: String,                 // /BaseFont without subset tag
-    pub font_file: Vec<PathBuf>,         // <foo.pfb
-    pub encoding: EncodingSpec,          // builtin | .enc file | ReEncodeFont | Standard
-    pub flags: FontMapFlags,             // SlantFont/ExtendFont/NoEmbed, later
-    pub synthetic: Option<...>,          // explicitly unsupported at first
+    pub tfm_name: String, pub ps_name: String,   // /BaseFont without subset tag
+    pub font_file: Vec<PathBuf>,                 // <foo.pfb
+    pub encoding: EncodingSpec,                  // builtin|.enc|ReEncodeFont|Standard
+    pub flags: FontMapFlags,                     // SlantFont/ExtendFont/NoEmbed later
+    pub synthetic: Option<...>,                  // unsupported at first
 }
 ```
 
-Encoding resolution order must follow pdfTeX:
+Resolution order: (1) `ReEncodeFont <enc <pfb` applies the `.enc` to the Type1
+`/Encoding`; (2) bare `<pfb` uses the program's built-in `/Encoding` (cmr10's
+clear array) or `/StandardEncoding` when declared (sfrm1000); (3)
+`\pdfmapfile`/`\pdfmapline` runtime additions are later, but the default map is
+loaded before the first Type1 face; (4) missing map/font/encoding is fatal
+`MissingFontFace`; never fall back to T1 names/AFM advances/another face.
 
-1. `ReEncodeFont <enc <pfb` -> `.enc` file, applied to the Type1
-   `/Encoding`.
-2. A map `<pfb` with no encoding -> the Type1 program's built-in
-   `/Encoding` (cmr10's clear `/Encoding 256 array`), or
-   `/StandardEncoding` when that is what the program declares (sfrm1000).
-3. `\pdfmapfile`/`\pdfmapline` runtime additions are a later layer; the
-   default map must be loaded before the first Type1 font is resolved.
-4. A missing map/font/encoding entry is `MissingFontFace`; never fall back
-   to T1 names, AFM advances, or another face.
+`Encoding` is a 256-entry typed table (`name: Option<Vec<u8>>`,
+`glyphs: [Option<Vec<u8>>; 256]`).  Parse both `.enc` forms in TeX Live:
+PostScript array (`/T1Encoding [ /grave ... ]`) and
+`dup <code> /<name> put` vectors.  The old `rewrite_encoding` handles only
+`/Encoding 256 array` with T1/OT1 names and cannot be used as-is.
 
-`Encoding` should be a 256-entry typed table:
+### 8.3 Font identity, resources, widths
 
-```rust
-pub struct Encoding {
-    pub name: Option<Vec<u8>>,           // e.g. cm-super-t1
-    pub glyphs: [Option<Vec<u8>>; 256],  // code -> exact Type1 glyph name
-}
-```
+- Placement and `/Widths` use `FontInfo` TFM values scaled at the current size.
+  AFM widths are not authoritative; the old `info.width(code)` fallback is
+  prohibited.
+- `/Widths` covers `FirstChar..=LastChar`, the min/max used codes; it contains
+  every code in range, including unused ones.  Use exact `divide_scaled` at the
+  quantized size, not `size * width`.
+- `/FirstChar`/`/LastChar`/`/Widths` and `/Encoding /Differences` come from
+  actual code/encoding/glyph data; hard-coded T1/OT1 names are insufficient.
+- **Sharing:** one PDF font object only when map identity matches **and** TFM
+  name matches at different sizes, or an auto-expanded font shares its base's
+  TFM name/expansion relationship (`pdftex.web:16125-16165`).  Same PostScript
+  name with a different map entry/encoding is not enough.
+- **Resource name:** `/F<canonical font number>` is the canonical positive owner
+  font number, not the PDF object number or `old FontId+1`
+  (`pdftex.web:16781-16785`, `:16198-16203`, `:19328-19336`).  The object ref uses
+  `pdf_font_num[canonical]`.
+- **Preserve VM font IDs across format load**; rebuild the runtime face cache
+  from those IDs plus stable `FontInfo`/map records.  No renumbering/fresh face
+  enumeration; a different order changes content-stream resource names.
+- `\pdffontname`, `\pdffontobjnum`, `\pdffontsize` are later expandable queries;
+  do not fake them.
+- **Type1 only** for the approved slice; TrueType/VF/PK/other formats are
+  explicitly later/extensible.
 
-Parse both `.enc` forms used by TeX Live: a PostScript array
-(`/T1Encoding [ /grave /acute ... ]`) and `dup <code> /<name> put`
-vectors.  The old `lrs-pdf::rewrite_encoding` only handles
-`/Encoding 256 array` with T1/OT1 names (`type1.rs:581-594`), so it cannot
-be used for `cm-super-t1.enc` or a general map.
+### 8.4 ToUnicode generation (M3.2)
 
-### 8.3 Exact widths and font resources
+At document-end font finalization, for each of 256 encoding slots: skip
+`NULL`/`.notdef`; strip after the first `.`; if `_` remains, resolve components
+recursively and concatenate; look up **font-qualified**
+`tfm:<tfmname>/<glyph>` first, then exact global name; only then use `uniXXXX`
+(one or more 4-hex groups, each `0000..D7FF` or `E000..FFFF`) and `uXXXX`
+(one 4-6 hex value `<=10FFFF`, excluding surrogates); emit `Numeric` via
+`utf16be_str` (4 hex digits `<=FFFF`, surrogate pair above), `RawHex` verbatim,
+nothing for `Undefined`/absent.  This is the required consumer contract; direct
+glyph-name-only lookup is insufficient.  The map is encoding-wide, not a
+used-glyph subset.
 
-- Placement and `/Widths` use `FontInfo` TFM values scaled at the current
-  font size.  AFM widths are not authoritative; `lrs-pdf`'s fallback to
-  `info.width(code)` (`type1.rs:450-454`) is prohibited.
-- `/Widths` covers `FirstChar..=LastChar`, which are the minimum/maximum
-  used character codes for the font resource (verified: cmr10 used
-  A,V,I,f,i -> FirstChar 65, LastChar 105; the array contains every code
-  in that range, including unused ones).  Use the exact `divide_scaled`
-  arithmetic at the font's quantized size, not `size * width`.
-- `/FirstChar`/`/LastChar`/`/Widths` and `/Encoding /Differences` are
-  generated from actual code/encoding/glyph-name data.  The old writer's
-  hard-coded T1/OT1 name policy and `F{old_id+1}` names are not sufficient.
-- The Type1 font object is shared by the same face/encoding at different
-  `\font ... at` sizes; only the `Tf` size changes.  Resource names are
-  allocated deterministically from the face/encoding and pdfTeX's observed
-  internal numbering (`/F1`, `/F4`, `/F20`, `/F51`); port the rule and
-  oracle-check it.  Object/xref numbering may differ, but content-stream
-  resource names may not for the normalized target.
-- `\pdffontname`, `\pdffontobjnum`, `\pdffontsize` are later expandable
-  queries; do not fake them now.
+CMap (`tounicode.c:334-495`): name `TeX-<tfmname>-<encname>-0` with `.enc`
+stripped, or `TeX-<tfmname>-builtin-0`; codespace `<00> <FF>` for simple Type1;
+`bfrange` runs for consecutive numeric codes, `bfchar` otherwise, chunks <=100;
+deterministic code order.  `\pdfgentounicode=0` suppresses `/ToUnicode`.
+`write_tounicode` warns `no GlyphToUnicode entry has been inserted yet!` and
+omits the object only when the global tree is `NULL`; a non-null tree emits a
+per-font CMap even if empty.  Fonts/CMaps finalize at document end, so map
+changes after page emission are reflected.  Do not use duplicate-font-map
+suppression for these warnings.
 
-### 8.4 ToUnicode generation
+### 8.5 Embedding/subsetting
 
-At font-resource finalization:
+M3.2 may embed the full Type1 program first; subsetting is a separate reviewable
+step.  The gate requires the same face/glyphs/positions, not file size/subset tag
+(`PLAN.md:20-29`).  When subsetting is added: use the real encoding for glyph
+names; include `.notdef`; preserve `/Subrs`/private dictionary; revalidate
+`lenIV`, `eexec`, `/CharStrings` lengths against `writet1.c`.  The old FNV subset
+tag is not semantic; a deterministic tag is fine.  The old re-encryption path
+(`type1.rs:493-572`, `:662-684`) has no test coverage; PFB/CharStrings crypto is
+reusable only after isolation/revalidation.  The old encoding rewrite is **not
+approved as-is**.
 
-```rust
-fn cmap_for_face(
-    face: &PdfFontFace,
-    map: &GlyphToUnicode,
-    gen: bool,
-) -> Option<Vec<u8>>
-```
+## 9. Objects, compression, later features
 
-Iterate `face.encoding.glyphs[0..=255]`; for every code with a glyph name
-and a non-empty `map.get(name)`, emit `<code:02X> <utf16_hex>`.  Use a
-single `<00> <FF>` codespace range for simple Type1 fonts, `<0000>
-<FFFF>` only for a later CID/TrueType path.  Name the CMap as pdfTeX does:
-`TeX-<fontname>-<encodingname>-0` (observed `TeX-cmr10-builtin-0`,
-`TeX-ecrm1000-cm-super-t1-0`).  Emit `beginbfchar` in deterministic code
-order and split into legal chunks if needed.  Attach `/ToUnicode` only when
-at least one entry exists and `\pdfgentounicode > 0`.
+- **Object store:** typed `PdfObjId`/`PdfRef`, document-owned store, conventional
+  xref + PDF-1.7 header first.  Add `/Info`/`/ID` deliberately; Producer/Creator
+  may differ by the gate; do not copy `latex-rs` values as pdfTeX.  **Never emit
+  unfilled reserved slots as in-use empty objects**; omit/free them or fill every
+  reference.  `finish` validates referenced IDs.
+- **Compression:** `pdfcompresslevel=0` = no Flate; 1..9 = configured
+  `flate2::Compression`.  No old fixed `fast`/silent-uncompressed fallback.
+  `pdfobjcompresslevel` defaults to 2; object streams are later, must be
+  documented as a deviation, and no parity claim.
+- **Dates/reproducibility:** use `Host`/`SOURCE_DATE_EPOCH`/`FORCE_SOURCE_DATE`
+  via `pdfutil::pdf_date`; no `SystemTime::now` in the writer.  With
+  `SOURCE_DATE_EPOCH=0`/`FORCE_SOURCE_DATE=1`, two builds should be
+  byte-identical for the same input (reproducibility, not the pdfTeX gate).
+- **Page/media:** `PageResources` owns page names, `PdfDocument` owns bodies;
+  MediaBox uses integer sp->bp (§7.3) and magnified media when `mag != 1000`.
+  `\pdfpagewidth=210 true mm`/`\pdfpageheight=297 true mm` become 595.276 x
+  841.89bp.  Content may be uncompressed/Flate; normalized target compares
+  decompressed bytes.  Resources complete before page write; raw
+  `\pdfpageresources`-only references are a later boundary.
+- **Later layers, in order:** (1) destinations/links (`\pdfdest`,
+  `\pdfstartlink`, `\pdfendlink`, `\pdfannot`; page/XYZ, link rectangles,
+  annotations not content); (2) images (`\pdfximage` metadata/reservation,
+  `\pdfrefximage` paint; no old `ImageData`); (3) forms (`\pdfxform` Form XObject,
+  `\pdfrefxform`; own BBox/Matrix/Resources, no annotations inside); (4) colour
+  stacks/matrices/object refs (`\pdfcolorstack`, `\pdfsetmatrix`,
+  `\pdfobj`/`\pdfrefobj`, `\pdfsavepos`); (5) metadata/outlines/catalog
+  (`\pdfinfo`, `\pdfcatalog`, outlines, labels, page attrs; hyperref parity).
+- **Specials:** `Whatsit::Special` never hits `_ => {}`.  First slice
+  `RejectSpecial` -> `UnsupportedSpecial`; later `PdfSpecialHandler` handles
+  driver `pdf:` forms in source order with graphics-state stacking.  Unknown
+  specials remain visible errors; colour/matrix state must not leak across a
+  page.
+- **First-slice primitives:** `\shipout`, `\pdfoutput` (1 only),
+  `\pdfpagewidth`, `\pdfpageheight`, `\pdfhorigin`, `\pdfvorigin`,
+  `\pdfcompresslevel`, `\pdfdecimaldigits`, `\pdfminorversion`/
+  `\pdfmajorversion` read-only, `\pdfdraftmode` as visible unsupported,
+  `\pdfgentounicode`, `\pdfglyphtounicode`,
+  `\pdfsuppresswarningdupmap` where map warnings apply; `\hbox`/`\vbox`/`\vtop`,
+  `\hrule`/`\vrule`, `\hskip`/`\vskip`, `\kern`, `\raise`/`\lower`/`\moveleft`/
+  `\moveright`, `\leaders` (after reviewed leaders slice), glyph/ligature nodes,
+  line-broken paragraphs, deferred `\openout`/`\write`/`\closeout`.
+  Do **not** claim `\pdfliteral`, `\special`, `\pdfdest`, `\pdfstartlink`,
+  `\pdfendlink`, `\pdfannot`, `\pdfxform`, `\pdfximage`, `\pdfrefximage`,
+  `\pdfobj`, `\pdfrefobj`, `\pdfcolorstack`, `\pdfsetmatrix`, `\pdfsavepos`,
+  `\pdfcatalog`, `\pdfinfo`, `\pdfmapfile` or the other ~100 backend primitives.
+  Leave undefined primitives undefined; update `PRIMITIVES.md` only when real.
 
-The map is consumed by glyph **name**, not by Unicode character or TFM code.
-For a font with code 0x0B named `ff`, the value for glyph name `ff` is
-used; for a re-encoded font the `.enc` name is authoritative.  This is why
-the old `to_unicode_simple` (`writer.rs:928-957`) is not reusable: it maps
-old-pipeline glyph IDs through `FontBook.used`, not glyph names/encoding.
+## 10. Milestones and gates
 
-### 8.5 Type1 subsetting
+Every layer has a live pdfTeX oracle; no layer is accepted only by assertions
+about our own proposed structures.
 
-M3.2 can embed the full Type1 program first and add subsetting as a separate
-reviewable step; the gate requires the same face/glyphs/positions, not the
-same file size or subset tag (PLAN:20-29).  When subsetting is added:
-
-- Use the real encoding to choose glyph names; include `.notdef`; preserve
-  `/Subrs` and private dictionary structure; revalidate `lenIV`, `eexec`
-  and `/CharStrings` lengths against `writet1.c`.
-- Do not use the old FNV subset tag as a semantic name; subset tags are
-  explicitly outside the gate.  A deterministic tag is fine for
-  reproducibility.
-- Revalidate the old parser's re-encryption path before trusting it; it is
-  `type1.rs:493-572` and `:662-684`, and it has no test coverage in
-  `lrs-pdf`.
-
-## 9. Resources, output mode, metadata, reproducibility, later features
-
-### 9.1 `PdfConfig` and output mode
-
-Capture pdfTeX parameters from `State.eqtb` at shipout start; do not keep
-references to mutable eqtb.  `PdfConfig` includes at least:
-
-```rust
-pub struct PdfConfig {
-    pub output: bool,                 // \pdfoutput == 1
-    pub draft: bool,                  // \pdfdraftmode > 0
-    pub page_width_sp: i32,
-    pub page_height_sp: i32,
-    pub h_origin_sp: i32,             // pdfhorigin + hoffset
-    pub v_origin_sp: i32,             // pdfvorigin + voffset
-    pub decimal_digits: u8,           // \pdfdecimaldigits, default 3
-    pub compress_level: u8,           // \pdfcompresslevel 0..9
-    pub obj_compress_level: u8,       // \pdfobjcompresslevel 0..4
-    pub major_version: u8,
-    pub minor_version: u8,
-    pub info_omit_date: bool,
-    pub suppress_ptex_info: bool,
-    pub omit_charset: bool,
-    pub omit_info_dict: bool,
-    pub omit_procset: bool,
-}
-```
-
-`\pdfoutput=0` is not a supported M3 mode: return `PdfOutputDisabled` and
-leave DVI for a separate backend.  `\pdfdraftmode>0` must not write a PDF;
-the shipout may still execute bookkeeping/whatsits according to pdfTeX, but
-the first slice can reject draft mode explicitly rather than silently
-writing.  `\pdfpagewidth/height` must be positive; if zero the exact
-pdfTeX fallback (which is not simply `\hsize`/`\vsize`; a probe with zero
-page dimensions produced a 151.472 x 150.808bp page) is an open item.  Use
-only the executed `pdftexconfig.tex`/format values for normal operation.
-
-`\pdfpageresources`, `\pdfpageattr` and `\pdfpagesattr` are token lists in
-eqtb (`assign.rs:1048-1054`).  First slice: if non-empty, either parse the
-raw PDF dictionary/attribute syntax and attach it, or fail with a clear
-unsupported-config error; never silently ignore.  `\pdfcatalog` is later.
-
-`progname`/`pdftexbanner`: `Host::set_program_name` already controls
-kpathsea's `$progname`; the backend must not invent a different banner.
-`\pdfcreationdate` is implemented by `pdfutil::creation_date`; keep it.
-
-### 9.2 Object store, xref, trailer and reproducibility
-
-- Use typed `PdfObjId`/`PdfRef` and a document-owned `ObjectStore`.
-  Conventional xref and a PDF-1.7 header are enough for the first slice;
-  target file byte identity is explicitly not required (PLAN:20-29).
-- Add `/Info` and `/ID` deliberately.  `Producer`/`Creator` are allowed to
-  differ by the gate; do not copy `lrs-pdf`'s `latex-rs` values as if they
-  were pdfTeX.  A useful choice is `Producer (lrs-vm)` with a documented
-  version, and a content-derived `/ID`.
-- Dates: use `Host`/`SOURCE_DATE_EPOCH`/`FORCE_SOURCE_DATE` semantics
-  already tested in `pdfutil::pdf_date` (`pdfutil.rs:172-216`); do not use
-  `SystemTime::now` directly in the PDF writer.  With
-  `SOURCE_DATE_EPOCH=0` and `FORCE_SOURCE_DATE=1`, two builds should be
-  byte-identical for the same input (a separate reproducibility goal, not
-  the pdfTeX gate).
-- `pdfcompresslevel=0` means no Flate; 1..9 map to `flate2::Compression`.
-  The old `Compression::fast` and "fall back to uncompressed" rule
-  (`writer.rs:1605-1619`, `:2782-2811`) are not acceptable for exact
-  configuration.  Object streams (`pdfobjcompresslevel>0`) are a later
-  structural layer; first slice may use a conventional xref, but must
-  document the difference and still honor page content/program semantics.
-- `pdfobjcompresslevel` default 2 from `pdftexconfig.tex`; if the first
-  slice does not implement object streams, it should either force 0
-  explicitly in `PdfConfig` (documented) or provide a plain-xref fallback
-  while preserving valid PDF.  Do not claim object-stream parity.
-
-### 9.3 Page resources and media
-
-`PageResources` owns per-page names; `PdfDocument` owns the object bodies.
-The media box uses the integer `sp_to_millibp` conversion and `fmt` with
-at most three decimals.  `\pdfpagewidth=210 true mm`/`\pdfpageheight=297
-true mm` from `pdftexconfig.tex` become the observed 595.276 x 841.89bp
-MediaBox.  A page's content stream may be uncompressed or Flate-compressed;
-the normalized target compares decompressed bytes, not filters.
-
-Resources must be complete before a page object is written.  Fonts/images/
-forms referenced only from raw `\pdfpageresources` are not known to the
-traversal and are a later feature; do not parse arbitrary PDF text into
-objects without a validator.
-
-### 9.4 Links, destinations, images, forms
-
-These are later reviewable layers, in this order:
-
-1. **Destinations and links**: `\pdfdest`, `\pdfstartlink`, `\pdfendlink`,
-   `\pdfannot`; typed names, page/XYZ destinations, link rectangles from
-   the current content position; annotations on the page, not in the
-   content stream.  `\pdfstartlink`/`\pdfendlink` are what hyperref uses;
-   no source-order loss.
-2. **Images**: `\pdfximage` loads/validates image metadata and reserves an
-   image object; `\pdfrefximage` is a whatsit that paints at the current
-   position.  Preserve image type/colorspace/interpolation/bbox semantics;
-   no `lrs-layout::ImageData` types.
-3. **Forms**: `\pdfxform` builds a Form XObject from a consumed box;
-   `\pdfrefxform` paints it.  Forms have their own BBox/Matrix/Resources and
-   may nest; resource names are local to the form.  A form source box is
-   owned by the form creation path until its content is serialized; do not
-   paint it on the page by accident.  No annotations inside forms.
-4. **Colour stacks, matrices, object references**: `\pdfcolorstack`,
-   `\pdfsetmatrix`, `\pdfobj`/`\pdfrefobj`, `\pdfsavepos`; later still.
-5. **Metadata/outlines/catalog**: `\pdfinfo`, `\pdfcatalog`, outlines,
-   page labels, page attributes; `hyperref` parity is a later layer.
-
-### 9.5 Specials and source-order extension
-
-`Whatsit::Special` must never hit the `_ => {}` arm in `out_what`.  The
-shipout sink gets a handler:
-
-```rust
-pub trait SpecialHandler {
-    fn handle(&mut self, bytes: &[u8], sink: &mut dyn ContentSink)
-        -> Result<(), ShipoutError>;
-}
-```
-
-First slice: a `RejectSpecial` handler returns `UnsupportedSpecial`.
-Later `PdfSpecialHandler` recognizes the driver's `pdf:` forms and emits
-the corresponding content, preserving source order and graphics-state
-stacking.  Unknown specials remain visible errors, not silent drops.  A
-special that changes colour/matrix must be paired with the same state
-restoration TeX/pdfTeX uses; do not let it leak across a page.
-
-### 9.6 First-slice primitive boundary (honest)
-
-M3.1/M3.2 should implement only:
-
-- `\shipout`, `\pdfoutput` (1 only), `\pdfpagewidth`, `\pdfpageheight`,
-  `\pdfhorigin`, `\pdfvorigin`, `\pdfcompresslevel`,
-  `\pdfdecimaldigits`, `\pdfminorversion`/`\pdfmajorversion` as read-only
-  version configuration, `\pdfdraftmode` as a visible unsupported mode,
-  `\pdfgentounicode`, `\pdfglyphtounicode`, `\pdfsuppresswarningdupmap`
-  where it affects the map warning.
-- `\hbox`, `\vbox`, `\vtop`, `\hrule`, `\vrule`, `\hskip`/`\vskip`,
-  `\kern`, `\raise`/`\lower`/`\moveleft`/`\moveright`, `\leaders`
-  (traversal only after M2a wires `LEADER_SHIP`), glyph/ligature nodes,
-  line-broken paragraphs.
-- Deferred `\openout`/`\write`/`\closeout` via `out_what`.
-
-Do **not** claim `\pdfliteral`, `\special`, `\pdfdest`, `\pdfstartlink`,
-`\pdfendlink`, `\pdfannot`, `\pdfxform`, `\pdfximage`, `\pdfrefximage`,
-`\pdfobj`, `\pdfrefobj`, `\pdfcolorstack`, `\pdfsetmatrix`, `\pdfsavepos`,
-`\pdfcatalog`, `\pdfinfo`, `\pdfmapfile` or the other ~100 pdfTeX
-pdf-backend primitives in the first slice.  `docs/trial/PRIMITIVES.md`
-currently lists the missing set; update it only when a primitive really
-works, and leave undefined primitives undefined (`\ifdefined` truth).
-
-## 10. First implementation milestone and ordering
-
-The ordering is deliberately bottom-up.  Each layer has a live pdfTeX
-oracle; no layer is accepted by a test that merely asserts our own proposed
-data structures.
-
-| Step | Scope | Pass/fail oracle |
+| Step | Scope | Gate |
 |---|---|---|
-| **M3.0** glyph map prerequisite | real `\pdfglyphtounicode`, `GlyphToUnicode` storage, format schema 13, dump/reload; no PDF writer | `scripts/vm-latex-fmt.sh none` gets past `latex.ltx:22488`, reaches `Beginning to dump`, and reload works; map parser cases equal pdfTeX outputs; a full 5,505+132-entry format map survives dump/load; no-op/stub is a fail.  M3.2 verifies actual ToUnicode consumption. |
-| **M3.1** shipout skeleton, page, rules | `\shipout` consuming a box, `PdfConfig`, `PdfDocument`/`ObjectStore`, media box, hlist/vlist/rule/glue/kern/shift/depth, **no fonts** | S1: exactly 1 page; MediaBox `199.253 x 99.626`; normalized content stream equals pdfTeX's S1 stream; 144dpi PNG is byte-identical with the same renderer.  A page with a missing/unsupported node fails visibly. |
-| **M3.2** Type1 glyphs and ToUnicode | `pdftex.map`, Type1 face, built-in/`.enc` encoding, TFM widths, `/FirstChar`/`LastChar`/`/Widths`, `/Differences`, `/ToUnicode`, glyph codes; full embedding first, subsetting a separate follow-up | S2: 2 pages, media exact; same face/glyph code/position for both cmr10 and ecrm1000; `/Encoding`/width semantics match; ToUnicode map equality for cmr10/ecrm1000 with maps loaded; normalized stream and 144dpi raster equal.  A hard-coded T1/OT1 fallback is a fail. |
-| **M3.3** line-broken text, vboxes, glue | paragraph line boxes from `line_break`, `glue_set`, interline glue, vbox/vtop, shifts/depth; `\tracingoutput`/`[n]` only if its ordering is settled | S3 and S4: page count/media exact; line baselines and glue-adjusted positions exact; normalized streams equal; 144dpi rasters equal.  Leaders (S5) may remain a separate M3.3b if `LEADER_SHIP` is not wired by M2a. |
-| **M3.3b** leaders | `A_LEADERS`/`C_LEADERS`/`X_LEADERS` traversal on the existing `NodeGlue.leader` representation; depends on the separate reviewed leaders scanner/list slice, not on unreviewed source | S5: page count/media exact; repeated-leader positions/counts exact; normalized stream + raster equal. |
-| **M3.4** resources/links/dests/specials/colour | page resources, named destinations, URI/internal links, annotations, `\special` handler, colour stack, `\pdfliteral` | hyperref/color/graphicx small sources; page count/media/content stream/annotations/destinations/raster; unknown special fails, never drops silently. |
-| **M3.5** images/forms/metadata/outlines | `\pdfximage`/`\pdfrefximage`, `\pdfxform`/`\pdfrefxform`, page/catalog attrs, `\pdfinfo`, `\pdfcatalog`, outlines | Image/form/outline/link small sources; XObject/annotation/outline graph equality at the semantic/gate level; raster; no old `lrs-layout` types. |
+| **M3.0** approved glyph map | real `\pdfglyphtounicode`, tagged map, persistence; no writer.  **Approved; separate DeepSeek task; not this revision.** | format past `latex.ltx:22488`, dump/reload, parser cases §8.1, no stub. |
+| **M3.1** revised shipout skeleton | consuming hook, `PdfConfig`, `PdfDocument`/`ObjectStore`, media, h/vlist/rule/glue/kern/shift/depth, default box 255, multiple manual shipouts, counts, huge-page recovery, deferred-write ordering; no fonts | S1 + running-rule/negative-parent + boundary.  Automated assertions: page count and MediaBox **separately**, rule geometry/positions in normalized stream, same-renderer 144dpi raster.  Unsupported node fails visibly. |
+| **M3.2** Type1/ToUnicode | `pdftex.map`, Type1 face, built-in/`.enc`, TFM widths, `/FirstChar`/`/LastChar`/`/Widths`, `/Differences`, `/ToUnicode`, glyph codes; full embedding first | **S2 both pages.**  Media separately; font encoding/identity per page (cmr10 builtin vs ecrm1000 map/enc); positions; normalized stream **and** raster.  Hard-coded T1/OT1 fallback fails. |
+| **M3.3** line-broken text/vboxes/glue | line boxes, cumulative glue, interline glue, vbox/vtop, shifts/depth; `\tracingoutput`/`[n]` from shared hook | S3/S4 + fractional-sp multi-glue + negative ties.  Baselines/glue positions exact; normalized stream and raster. |
+| **M3.3b** leaders | `A_LEADERS`/`C_LEADERS`/`X_LEADERS` on reviewed representation | S5; positions/counts exact; **deferred open/write/close suppressed during replication** (`pdftex.web:36179-36198`); stream + raster. |
+| **M3.4** resources/links/dests/specials/colour | page resources, destinations, links, annotations, special handler, colour stack, `\pdfliteral` | hyperref/color/graphicx small sources; page/media/content/annotations/destinations/raster; unknown special fails. |
+| **M3.5** images/forms/metadata/outlines | image/form XObjects, page/catalog attrs, `\pdfinfo`, `\pdfcatalog`, outlines | small sources; semantic/gate equality; raster; no old `lrs-layout` types. |
 
-The first **coherent implementation milestone** is M3.1 plus M3.2 and
-M3.3 for S1-S4.  It is not M3.4/M3.5 and it is not "all pdfTeX primitives".
-The glyph-map prerequisite M3.0 should land first because it is required to
-build the real LaTeX format honestly and because every later ToUnicode
-test depends on it.
+First coherent milestone: M3.1 + M3.2 + M3.3 for S1-S4.  Not M3.4/M3.5 and not
+all pdfTeX primitives.  **No full feature acceptance is claimed.**
 
-## 11. Smoke sources and oracle commands
+Required gate cases besides smoke sources:
 
-These are small, self-contained plain pdfTeX sources.  `s1`-`s4` are the
-first-milestone set; `s5` is the leaders follow-up.  They were all compiled
-with the pinned binary.  The source files live only in the untracked scratch
-directory during this audit; the text below is the complete source.
+- **Fractional-sp multi-glue:** many stretch/shrink nodes whose cumulative
+  rounded adjustments differ from per-node rounding by >= one `0.001bp` unit;
+  exact normalized-stream positions.  Single `\hfil` insufficient.
+- **Negative ties:** direct `zround` (`-0.5`, `-1.5`, `-2.5`) plus end-to-end
+  negative shrink; ties away from zero.
+- **Negative parent dimensions:** running rules with negative enclosing
+  height/depth/width; no automatic error, paint only positive actual dims,
+  advance per TeX.
+- **Huge-page recoverable:** `boundary.tex`; `AFTER-HUGE-DC=0`, `BOX=VOID`, no
+  committed page, two valid pages, final `Output written ... (2 pages)`.
+- **Multiple manual shipout:** independent attempts; accepted commit pages,
+  recoverable rejection commits none; `dead_cycles` resets after each completed/
+  recoverable path.
+- **Count labels:** `[count0...countN]` printed by shared hook, including the
+  rejected attempt; backend invents no label; counts never modified.
+- **Deferred-write ordering:** completed-box dump before traversal/deferred
+  writes; `\write` at its list position; earlier writes not rolled back on later
+  rejection.
+
+## 11. Resolved contract and remaining boundaries
+
+No shipout-interface question from the review remains open.  Resolved:
+
+1. **Held insertions:** `Ins`/`Mark`/`Adjust`/`Disc`/`Penalty` are known
+   nonvisual markers; shipout ignores them for painting, keeps ownership for
+   recursive flush, and does not need held insertions relocated solely for
+   rendering.  `Ligature.list` is diagnostic, never painted.
+2. **Dead-cycle reset:** after successful **and** recoverable rejected shipout
+   (including huge page); fatal backend failure is distinct.
+3. **Default output:** box 255 uses the same consuming hook in M3.1
+   (`pdftex.web:28615-28625`), not later; insertion/contribution folding stays
+   pagebuilder behaviour.
+4. **`\tracingoutput`:** shared hook prints completed-box dump before traversal/
+   deferred writes; pagebuilder supplies the box.
+5. **Page counter/log:** hook prints `count0..count9`; never modifies counts.
+   Physical `total_pages` increments after accepted traversal; `PdfDocument`
+   committed pages are separate; final `Output written` uses `total_pages`.
+6. **Multiple shipouts:** supported; each consumes its own root; accepted calls
+   commit pages; completed/recoverable paths reset `dead_cycles`.
+7. **Running rules:** HLIST height/depth, VLIST width; no packed-rule mutation;
+   paint positive width/thickness only; advance per TeX even unpainted; negative
+   parent dimension is not an automatic error.
+8. **Font identity:** map identity + TFM name at sizes/expansion; resource
+   `/F<canonical font number>`; preserve VM font IDs across load, rebuild cache
+   without fresh face enumeration.
+9. **Glyph map schema:** main 12; allocation manager-owned (leaders may take 13;
+   approved M3.0 may take 14; combined fresh 15); this document does not bind 13.
+10. **Map timing:** fonts/ToUnicode finalize at document end; the map at
+    finalization is used; deferral is observable-equivalent.
+11. **`\pdfgentounicode`/warnings:** only `NULL` global tree omits CMap and warns;
+    non-null tree emits per-font CMap (possibly empty).  Assignment and writer
+    warnings are separate; duplicate-font-map suppression does not suppress them.
+12. **Zero dims/draft:** exact fallback §7.3; draft and non-empty raw page attrs
+    are explicit first-slice unsupported boundaries (visible reject).
+13. **Object streams:** conventional xref first, object streams later; no parity
+    claim with `pdfobjcompresslevel=2`; no unfilled-slot objects.
+14. **Subsetting:** full Type1 first, subsetting separate; tags/sizes outside gate.
+15. **Raw page resources/attrs:** reject visibly first; later parse with pdfTeX's
+    MediaBox override.
+16. **M2e basis:** reviewed main schema 12; no old M2e candidate required; schema
+    allocation manager-owned.
+
+Genuine later boundaries (not unresolved shipout questions): reviewed leaders
+slice/S5 and deferred-write suppression; TrueType/VF/PK/other formats,
+expansion/protrusion output, subsetting; object streams and byte/object-number
+parity; images/forms/links/destinations/annotations/colour stacks/specials/
+`\pdfliteral`/metadata/outlines/hyperref; draft mode, raw page attrs/resources,
+runtime map additions, remaining backend primitives; full corpus/gate acceptance
+and any complete pdfTeX font/PDF parity claim.
+
+## 12. Smoke sources, probes, and oracle commands
+
+Complete source text; files live only in untracked scratch.  S1-S4 are the first
+milestone; S5 is leaders; `boundary` is recovery/count/ordering; `s1b`/`s4b` are
+correction probes.
 
 ### S1: page media, rules, shifts, depth
 
 ```tex
-% s1-rules.tex
 \pdfpagewidth=200pt \pdfpageheight=100pt
 \pdfhorigin=10pt \pdfvorigin=20pt
 \shipout\vbox{%
@@ -975,15 +726,13 @@ directory during this audit; the text below is the complete source.
 \end
 ```
 
-Observed reference: 1 page, MediaBox `[0 0 199.253 99.626]`, stream begins
-`q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q ...`, and the third rule
-is a stroked 1.494 x 0.996 rectangle.  This catches the rule-centre/half-
-width and running-rule issues.
+Observed: 1 page, MediaBox `[0 0 199.253 99.626]`; stream begins
+`q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q ...`; third rule is a
+stroked 1.494 x 0.996 rectangle.
 
-### S2: Type1 built-in encoding and map/enc encoding
+### S2: Type1 built-in and map/enc encoding
 
 ```tex
-% s2-glyphs.tex
 \pdfpagewidth=200pt \pdfpageheight=100pt
 \pdfhorigin=10pt \pdfvorigin=20pt
 \font\tenrm=cmr10
@@ -993,15 +742,14 @@ width and running-rule issues.
 \end
 ```
 
-Observed reference: 2 pages, same media; page 1 uses `/F1 9.9626 Tf` and
-`[(A)111(VI)-333(f)-78(i)]TJ`; page 2 uses `/F51` (ecrm1000 face) and
-`[(A)111(VIf)-78(i)]TJ`.  cmr10 has no `/Encoding` object (built-in); ecrm1000
-has `/Differences [65 /A 73 /I 86 /V 102 /f 105 /i]` from the map/`cm-super-t1.enc`.
+Observed: **2 pages**; page 1 `/F1 9.9626 Tf`,
+`[(A)111(VI)-333(f)-78(i)]TJ`; page 2 `/F51`,
+`[(A)111(VIf)-78(i)]TJ`; cmr10 has no `/Encoding`, ecrm1000 has
+`/Differences [65 /A 73 /I 86 /V 102 /f 105 /i]`.  Gate asserts both pages.
 
 ### S3: line-broken paragraph
 
 ```tex
-% s3-lines.tex
 \pdfpagewidth=200pt \pdfpageheight=200pt
 \pdfhorigin=20pt \pdfvorigin=20pt
 \shipout\vbox{\hsize=150pt \parindent=0pt \baselineskip=12pt
@@ -1010,14 +758,12 @@ has `/Differences [65 /A 73 /I 86 /V 102 /f 105 /i]` from the map/`cm-super-t1.e
 \end
 ```
 
-Observed reference: 1 page, MediaBox `199.253 x 199.253`; three text lines;
-first baseline `19.925 172.409 Td`; subsequent `0 -11.955 Td`; no
-overfull/underfull diagnostic.
+Observed: 1 page, MediaBox `199.253 x 199.253`; three lines; first baseline
+`19.925 172.409 Td`; subsequent `0 -11.955 Td`; no overfull/underfull.
 
-### S4: glue setting, shift, depth (first-milestone)
+### S4: glue setting, shift, depth
 
 ```tex
-% s4-glue.tex
 \pdfpagewidth=200pt \pdfpageheight=120pt
 \pdfhorigin=10pt \pdfvorigin=10pt
 \shipout\vbox{\hsize=100pt \parindent=0pt
@@ -1028,14 +774,12 @@ overfull/underfull diagnostic.
 \end
 ```
 
-Observed reference: 1 page, MediaBox `199.253 x 119.552`; `a` at x=9.963,
-`b` at the far side (`[(a)-8944(b)]TJ`), raised/lowered baselines separated
-by 4.982bp, no overfull.
+Observed: 1 page, MediaBox `199.253 x 119.552`; `a` at x=9.963, `b` far right
+(`[(a)-8944(b)]TJ`); raised/lowered baselines differ by 4.982bp; no overfull.
 
-### S5: leaders (follow-up)
+### S5: leaders (M3.3b)
 
 ```tex
-% s5-leaders.tex
 \pdfpagewidth=200pt \pdfpageheight=120pt
 \pdfhorigin=10pt \pdfvorigin=10pt
 \shipout\vbox{\hbox to 80pt{\leaders\hrule height 1pt\hfil}
@@ -1044,17 +788,68 @@ by 4.982bp, no overfull.
 \end
 ```
 
-Observed reference: 1 page, leader rules/boxes at x=9.963, 11.955, 13.948,
-... and exact 1.993bp squares.  This must not be claimed until M2a's
-`LEADER_SHIP` path exists.
+Observed: 1 page, leader rules/boxes at x=9.963, 11.955, 13.948, ... and exact
+1.993bp squares.  Not claimed until reviewed `LEADER_SHIP` exists; inside
+leaders, deferred writes are suppressed (`pdftex.web:36179-36198`).
+
+### Correction probes
+
+`s1b-running.tex` (observed in §7.1):
+
+```tex
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\setbox0=\hbox{\vrule width 5pt}
+\ht0=10pt \dp0=2pt
+\setbox1=\vbox{\hrule height 2pt}
+\wd1=30pt
+\setbox2=\vbox{\hrule height 2pt}
+\wd2=-10pt
+\shipout\vbox{\box0\box1\box2}
+\end
+```
+
+`s4b-cumglue.tex` (observed in §7.2):
+
+```tex
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{%
+ \hbox to 100pt{\kern 10pt
+   \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
+   \vrule width 1pt height 1pt\kern 10pt}%
+ \hbox to 122pt{\kern 10pt
+   \vrule width 1pt height 1pt\hskip 0pt minus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt minus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt minus 1.111pt
+   \vrule width 1pt height 1pt\hskip 0pt minus 1.111pt
+   \vrule width 1pt height 1pt\kern 110pt}%
+}
+\end
+```
+
+`boundary.tex` is reproduced in §5.3.
 
 ### Commands
 
-M3.0 format-persistence probe (reference pdfTeX; the eventual VM must use
-the same input):
-
 ```sh
 cd /tmp/opencode/m3probes
+for f in s1-rules s2-glyphs s3-lines s4-glue s5-leaders s1b-running s4b-cumglue boundary; do
+  pdftex -interaction=nonstopmode "$f.tex"
+done
+pdfinfo s1-rules.pdf | grep -E 'Pages|Page size|PDF version'
+pdftoppm -r 144 -png -singlefile s1-rules.pdf s1-rules-144
+pdftoppm -r 144 -png -singlefile s2-glyphs.pdf s2-glyphs-144
+pdftoppm -r 144 -png -singlefile s3-lines.pdf s3-lines-144
+pdftoppm -r 144 -png -singlefile s5-leaders.pdf s5-leaders-144
+```
+
+M3.0 format-persistence probe:
+
+```sh
 cat > mapdump2.tex <<'EOF'
 \input plain.tex
 \pdfglyphtounicode{A}{1F600}
@@ -1067,210 +862,47 @@ cat > mapuse2.tex <<'EOF'
 EOF
 pdftex -ini -etex -interaction=nonstopmode -jobname=mapdump2 mapdump2.tex
 pdftex -fmt=mapdump2 -interaction=nonstopmode mapuse2.tex
-# inspect mapuse2.pdf: <41> <D83DDE00> must survive the format reload
+# mapuse2.pdf must contain <41> <D83DDE00>
 ```
 
-Smoke sources and rendering:
+Normalized-stream comparison (object IDs/subset tags excluded; operators and
+numeric positions retained):
 
-```sh
-cd /tmp/opencode/m3probes
-for f in s1-rules s2-glyphs s3-lines s4-glue s5-leaders; do
-  pdftex -interaction=nonstopmode "$f.tex"
-done
-
-pdfinfo s1-rules.pdf | grep -E 'Pages|Page size|PDF version'
-pdftotext -bbox s2-glyphs.pdf -          # word boxes; page widths too
-pdftoppm -r 144 -png -singlefile s1-rules.pdf s1-rules-144
-pdftoppm -r 144 -png -singlefile s3-lines.pdf s3-lines-144
-pdftoppm -r 144 -png -singlefile s5-leaders.pdf s5-leaders-144
-```
-
-To compare a candidate PDF with the reference (object IDs and subset tags
-are excluded; content operators and numeric positions are retained):
-
-```sh
-python3 - "$REF.pdf" "$OURS.pdf" <<'PY'
+```python
 import re, sys, fitz
-def streams(path):
-    return [[l.strip() for l in p.read_contents().decode("latin1").splitlines() if l.strip()]
-            for p in fitz.open(path)]
+def streams(p):
+    return [[l.strip() for l in q.read_contents().decode("latin1").splitlines() if l.strip()]
+            for q in fitz.open(p)]
 r, o = streams(sys.argv[1]), streams(sys.argv[2])
-if len(r) != len(o):
-    raise SystemExit(f"page count {len(r)} != {len(o)}")
+assert len(r) == len(o), (len(r), len(o))
 for i, (a, b) in enumerate(zip(r, o), 1):
     a = [re.sub(r"[ \t]+", " ", l) for l in a]
     b = [re.sub(r"[ \t]+", " ", l) for l in b]
-    if a != b:
-        print(f"page {i} differs")
-        print("REF:", *a, sep="\n")
-        print("OURS:", *b, sep="\n")
-        raise SystemExit(1)
+    assert a == b, f"page {i} differs"
 print("normalized streams equal")
-PY
 ```
 
-For font/encoding inspection, use PyMuPDF (`fitz`) rather than an extra
-dependency:
+`pdftotext -bbox` gives word boxes, not per-glyph origins; use the content
+stream or PyMuPDF rawdict for exact positions.  Raster comparison must use the
+same `pdftoppm` binary and 144dpi settings; object-stream/xref differences do not
+affect pixels.  PyMuPDF (`fitz`) is the available inspection tool.
 
-```sh
-python3 - <<'PY'
-import fitz
-d = fitz.open("s2-glyphs.pdf")
-for x in range(1, d.xref_length()):
-    obj = d.xref_object(x)
-    if any(k in obj for k in ("/Type /Font", "/Encoding", "/ToUnicode")):
-        print(x, obj[:800])
-    if d.xref_is_stream(x):
-        s = d.xref_stream(x)
-        if b"beginbfchar" in s:
-            print(x, s[:800].decode("latin1"))
-PY
-```
+## 13. Evidence, tools, handoff
 
-`pdftotext -bbox` gives word boxes, not per-glyph origins; the content stream
-(or PyMuPDF rawdict character boxes) is the exact position oracle.  Raster
-comparison must use the same `pdftoppm` binary and 144dpi settings for both
-files; object-stream/xref differences do not affect the rendered pixels.
-
-## 12. Open questions for M2e/manager
-
-These are the decisions that should be settled by the Sol-high design review
-before M3 code is assigned.  They are interface questions, not implementation
-requests.
-
-1. **Box 255 with held insertions.**  M2e documents that
-   `\holdinginserts>0` leaves `Ins` nodes in box 255.  Does M2e's output
-   path remove/relocate them before `\shipout`, or must M3 shipout ignore
-   them?  If ignore, what is the pdfTeX-observable rule (annotation? page
-   content? log?) and how is "no silent drop" satisfied?  Same question for
-   `Mark` and `Adjust`.
-2. **Dead-cycle reset point.**  Is `\deadcycles=0` set at the start of
-   `ship_out`, after a successful page commit, or by the output routine?  M2e
-   tests currently set it manually.  The answer affects error recovery and
-   repeated `\shipout` calls.
-3. **Default output.**  After M2e merge, should `default_output` call the M3
-   `ship_out` on box 255, or remain an honest error until a later layer?
-   What page counter/`[n]` and `\tracingoutput` ordering does pdfTeX use?
-4. **`\tracingoutput` ownership.**  Does the "Completed box being shipped
-   out" dump happen before or after executing deferred writes/specials in
-   the box?  M3 owns `15-page-tracingoutput`, but the pagebuilder owns the
-   box; define the hook.
-5. **Page counter / log.**  Who increments the printed page number `[n]`,
-   and does a failed/unsupported shipout increment it?  Keep this out of the
-   backend if the pagebuilder already has the counter.
-6. **Multiple shipouts in one output routine.**  Is it supported for an
-   output routine to call `\shipout` several times?  Does M3 commit each
-   page independently, and what does `dead_cycles` do?
-7. **Running rules.**  Confirm that M3 shipout resolves `NULL_FLAG` from
-   the enclosing box dimensions (TeX's `hlist_out`/`vlist_out`), while
-   `hpack`/`vpack` deliberately ignore running dimensions.  If M2a plans to
-   resolve them earlier, the shipout contract must change; otherwise M3
-   owns it and needs a `\showbox`/raster oracle.
-8. **Font resource identity.**  The observed `/F1`/`/F4`/`/F20`/`/F51`
-   names appear to be pdfTeX's internal font numbers, and one PDF font
-   object is shared by a face at multiple `at` sizes.  Confirm the exact
-   face/encoding/first-use rule with a LaTeX-format probe before M3.2; this
-   is content-stream-visible.
-9. **Glyph-map schema.**  Main is schema 12; M3.0 needs a persistent glyph
-   map.  Confirm the merge order and use exactly one new version (proposed
-   13), not parallel 11/12/13 trees.  Should the map live in serialized
-   `PdfState` or a new `PdfFontState`?  (Recommended: dedicated field,
-   persisted through `FormatState`.)
-10. **Map timing.**  If `\pdfglyphtounicode` changes after a font resource
-    has already been emitted in the same document, does pdfTeX update that
-    font's ToUnicode or only later resources?  The first implementation can
-    defer all font-object finalization to document end; confirm that this
-    does not change observable behavior.
-11. **`\pdfgentounicode`/warnings.**  Confirm the exact warning count and
-    timing for an empty/missing map, including `\pdfsuppresswarningdupmap`
-    and `\pdfomitcharset`; the first slice should not emit extra warnings.
-12. **Zero page dimensions / draft mode.**  Is the pdfTeX fallback for
-    `\pdfpagewidth=0`/`\pdfpageheight=0` required by the corpus, or may M3
-    reject it?  Same for `\pdfdraftmode>0`: reject or implement pdfTeX's
-    bookkeeping.
-13. **Object streams.**  Is a conventional xref with no `/ObjStm` acceptable
-    for the first slice when `pdfobjcompresslevel=2` is the default?  The
-    content-stream target is unaffected, but the manager should accept the
-    structural deviation explicitly (or force it to 0 in the first slice).
-14. **Subsetting.**  Is full Type1 embedding acceptable for M3.2's first
-    pass, with subsetting as a separate layer?  The gate does not compare
-    subset tags/sizes, but later font-object tests might.
-15. **Raw page resources/attrs.**  `\pdfpageresources`, `\pdfpageattr` and
-    `\pdfpagesattr` can contain arbitrary PDF syntax.  Should M3.1 reject
-    non-empty values, or parse them?  Rejecting is honest and safer than
-    silently losing hyperref/color resources.
-16. **M2e basis.**  M3.0/M3.1 branch from reviewed main `bcf7d9c`
-    (schema 12).  This document does not require any old M2e candidate
-    source, and the stable page/box-255 contract is now available in
-    `docs/trial/M2-PAGES.md`.  Confirm only that M3.0 takes schema 13.
-
-## 13. Evidence and available tools
-
-### 13.1 Scratch evidence
-
-All temporary probes are under `/tmp/opencode/m3probes` (untracked; not part
-of the handoff).  They include the five smoke sources, the `gtu*.tex`
-glyph-map probes, `mapdump2.tex`/`mapuse2.tex` format-persistence probe,
-`fonts.tex`/`fontids.tex`, and `rules2.tex`.  No repository source, test or
-PLAN file was changed.
-
-### 13.2 Tool availability (checked on this machine)
-
-Present:
-
-- `pdftex` 3.141592653-2.6-1.40.29 (TinyTeX; oracle only)
-- `pdfinfo`, `pdftotext`, `pdftoppm` (Poppler)
-- `gs` (Ghostscript)
-- `python3` with `fitz`/PyMuPDF and `zlib`
-- `perl`
-
-Absent: `mutool`, `qpdf`, `pdftk`, `zlib-flate`; Python `pypdf`, `PyPDF2`
-and `pdfminer` are not installed.  Do not write tests that assume them.
-
-Useful decompression/inspection command:
-
-```sh
-python3 - <<'PY'
-import fitz
-d = fitz.open("s1-rules.pdf")
-print(d.metadata)
-for i, p in enumerate(d):
-    print("page", i + 1, p.mediabox)
-    print(p.read_contents().decode("latin1"))
-PY
-```
-
-Raw object/xref inspection (the reference PDF is compressed with object
-streams and an xref stream; fitz decompresses object streams):
-
-```sh
-python3 - <<'PY'
-import fitz
-d = fitz.open("s1-rules.pdf")
-for x in range(1, d.xref_length()):
-    print("OBJ", x, d.xref_object(x)[:500])
-PY
-```
-
-### 13.3 Verification boundary
-
-- The 144dpi raster and page count/media checks are gate-level and do not
-  depend on object numbering or subset tags.
-- Normalized content-stream equality is a target; it includes resource
-  names and text operators, so it must not be claimed until the font/text
-  emission layer is exact.
-- Whole-file byte equality is explicitly not a goal (PLAN:20-29).
-- No external TeX subprocess is used by the backend in production; pdfTeX
-  is only the test oracle.
-- This audit did not run the corpus, benchmarks, or any large download.
-
-### 13.4 Handoff
-
-The deliverable is this document.  The design review should decide the
-open questions in section 12, especially the box-255 held-insertion rule,
-dead-cycle reset point, and glyph-map schema/merge order, before any M3
-backend code is assigned.  The proposed first code task is **M3.0**, not a
-PDF writer: a real `\pdfglyphtounicode` implementation with format
-persistence.  If the review accepts the shipout contract, M3.1 (rules and
-page) follows; M3.2 (Type1/glyphs/ToUnicode) and M3.3 (line-broken text)
-are the first coherent PDF milestone.
+- Scratch: `/tmp/opencode/m3probes`, `/tmp/m3-review-oxc19j59` (untracked).  They
+  include S1-S5, boundary, s1b/s4b, `gtu*.tex`, `mapdump2`/`mapuse2`, `fonts`,
+  `fontids`, `rules2`.  No repository source/test/`PLAN.md` changed.
+- Present tools: `pdftex` 3.141592653-2.6-1.40.29 (oracle only), `pdfinfo`,
+  `pdftotext`, `pdftoppm` (Poppler), `gs`, `python3` with `fitz`/PyMuPDF and
+  `zlib`, `perl`.  Absent: `mutool`, `qpdf`, `pdftk`, `zlib-flate`; Python
+  `pypdf`/`PyPDF2`/`pdfminer`.  Do not write tests that assume absent tools.
+- Gate boundary: page count/media, rule/position, font encoding/identity and
+  same-renderer 144dpi raster do not depend on object numbering/subset tags;
+  assert media separately.  Normalized stream equality includes resource names/
+  text operators and is a target.  Whole-file byte equality is not a goal
+  (`PLAN.md:20-29`).  pdfTeX is only the test oracle.
+- **Handoff:** M3.0 is approved and separately assigned.  **M3.1 is revised, not
+  approved.**  The manager should send this document for focused Sol-high
+  confirmation before any M3.1 implementation; after confirmation, M3.1
+  (rules/page/hook/recovery) is first, then M3.2 (Type1/glyphs/ToUnicode), then
+  M3.3 (line-broken text/glue).
