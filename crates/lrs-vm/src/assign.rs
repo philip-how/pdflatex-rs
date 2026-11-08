@@ -34,6 +34,11 @@ impl Vm {
                 self.back_error();
                 return;
             }
+            // etex.ch §49.1211: at \tracingcommands=3 e-TeX shows the
+            // command after each prefix.
+            if self.etex && self.eqtb.int_par(TRACING_COMMANDS_CODE) > 2 {
+                self.show_cur_cmd_chr();
+            }
         }
         // etex.ch §49.1213: the `\protected` bit is 8, outside the
         // long/outer/global mask.
