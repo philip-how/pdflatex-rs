@@ -3,12 +3,12 @@
 //! String conversions are implemented in `pdfutil`; this module registers
 //! them, the random-number and timer commands, and `\pdfprimitive`.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::Vm;
 
 // `last_item` codes (`pdftex.web` §51).
 pub const PDFTEX_VERSION_CODE: i32 = 6;

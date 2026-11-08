@@ -394,10 +394,7 @@ mod tests {
             p,
             Meaning::new(
                 crate::cmd::CALL,
-                Payload::Macro(TokenList::new(vec![
-                    Token::end_match(),
-                    Token::other(b'P'),
-                ])),
+                Payload::Macro(TokenList::new(vec![Token::end_match(), Token::other(b'P')])),
             ),
         );
         let q = vm.id_lookup(b"q");

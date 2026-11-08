@@ -116,11 +116,12 @@ fn ampersand_first_line_selects_the_format() {
     assert!(out.status.success(), "&name run failed");
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(log.contains("Hello"));
-    assert!(log
-        .lines()
-        .next()
-        .unwrap_or("")
-        .contains("preloaded format=fmtbuild"));
+    assert!(
+        log.lines()
+            .next()
+            .unwrap_or("")
+            .contains("preloaded format=fmtbuild")
+    );
 
     // The same convention with the whole first line in one argument.
     let _ = fs::remove_file(dir.join("use.log"));

@@ -1530,8 +1530,9 @@ impl Eqtb {
             self.codes[CodeKind::Lc as usize][k + 32] = (k + 32) as i32;
             self.codes[CodeKind::Uc as usize][k] = k as i32;
             self.codes[CodeKind::Uc as usize][k + 32] = k as i32;
+            // tex.web §224: only capital letters start with space factor 999;
+            // lowercase letters keep the initial 1000.
             self.codes[CodeKind::Sf as usize][k] = 999;
-            self.codes[CodeKind::Sf as usize][k + 32] = 999;
         }
         // §230: integer parameters.
         self.set_int_par(MAG_CODE, 1000);
@@ -1914,11 +1915,7 @@ impl Eqtb {
             let old = self.box_regs.get(index);
             let saved = self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
             self.box_regs.set(index, node, self.cur_level);
-            if saved {
-                None
-            } else {
-                old
-            }
+            if saved { None } else { old }
         }
     }
 

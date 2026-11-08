@@ -6,10 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
-use crate::Vm;
+use crate::token::*;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -869,8 +870,8 @@ impl Vm {
         if k == HMODE {
             // §1057: an hbox appended in vertical mode is an *adjusted*
             // hbox: its closing brace enables adjustment collection.
-            let adjusted = self.mode.abs() == VMODE
-                && !matches!(context, BoxContext::Register { .. });
+            let adjusted =
+                self.mode.abs() == VMODE && !matches!(context, BoxContext::Register { .. });
             self.scan_spec(
                 if adjusted {
                     ADJUSTED_HBOX_GROUP
@@ -885,13 +886,27 @@ impl Vm {
             self.scan_spec(VTOP_GROUP, true);
             k = VMODE;
         }
+        if k == VMODE {
+            // §1057: internal vertical mode clears the paragraph parameters
+            // that are local to a paragraph.
+            self.normal_paragraph();
+        }
         self.push_nest();
         self.mode = -k;
         self.cur_list.mode = self.mode;
         if k == VMODE {
             self.cur_list.prev_depth = IGNORE_DEPTH;
+            // §1057: `\everyvbox` is contributed after the new level exists.
+            let every = self.eqtb.toks_par(EVERY_VBOX_LOC);
+            if !every.is_empty() {
+                self.begin_token_list(every, EVERY_VBOX_TEXT);
+            }
         } else {
             self.cur_list.space_factor = 1000;
+            let every = self.eqtb.toks_par(EVERY_HBOX_LOC);
+            if !every.is_empty() {
+                self.begin_token_list(every, EVERY_HBOX_TEXT);
+            }
         }
     }
 
@@ -1114,7 +1129,7 @@ impl Vm {
     }
 
     /// Append a whole linked list to the current list (used by `\unbox`).
-    fn append_list(&mut self, list: Option<NodeId>) {
+    pub(crate) fn append_list(&mut self, list: Option<NodeId>) {
         let Some(mut last) = list else { return };
         while let Some(next) = self.nodes.link(last) {
             last = next;
@@ -1272,7 +1287,7 @@ impl Vm {
     }
 
     /// §1074: `new_param_glue`.
-    fn new_param_glue(&mut self, code: usize) -> NodeId {
+    pub(crate) fn new_param_glue(&mut self, code: usize) -> NodeId {
         let spec = self.eqtb.glue_par(code);
         self.nodes.alloc(Node::Glue {
             spec,
@@ -1463,7 +1478,11 @@ impl Vm {
         b.glue_set = glue.2;
         let underfull = excess > 0 && glue.1 == 0 && head.is_some();
         let needed = -excess;
-        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overage = if excess < 0 {
+            needed - total_shrink[0]
+        } else {
+            0
+        };
         let overfull = excess < 0 && overage > 0 && glue.1 == 0 && head.is_some();
         let hfuzz = self.eqtb.dimen_par(HFUZZ_CODE);
         let hbadness = self.eqtb.int_par(HBADNESS_CODE);
@@ -1614,7 +1633,11 @@ impl Vm {
         b.glue_set = glue.2;
         let underfull = excess > 0 && glue.1 == 0 && list.is_some();
         let needed = -excess;
-        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overage = if excess < 0 {
+            needed - total_shrink[0]
+        } else {
+            0
+        };
         let overfull = excess < 0 && overage > 0 && glue.1 == 0 && list.is_some();
         let vfuzz = self.eqtb.dimen_par(VFUZZ_CODE);
         let vbadness = self.eqtb.int_par(VBADNESS_CODE);
@@ -1738,9 +1761,7 @@ impl Vm {
                     prev = Some(id);
                     cur = next;
                 }
-                Some(Node::Glue { .. })
-                | Some(Node::Kern { .. })
-                | Some(Node::Penalty { .. }) => {
+                Some(Node::Glue { .. }) | Some(Node::Kern { .. }) | Some(Node::Penalty { .. }) => {
                     match prev {
                         Some(q) => self.nodes.set_link(q, next),
                         None => head = next,
@@ -1843,10 +1864,8 @@ impl Vm {
                         pending_glue = Some(spec);
                     }
                     Some(Node::Kern { width, .. }) => {
-                        let next_type = self
-                            .nodes
-                            .link(id)
-                            .and_then(|q| self.nodes.get(q).cloned());
+                        let next_type =
+                            self.nodes.link(id).and_then(|q| self.nodes.get(q).cloned());
                         let break_follows = matches!(next_type, Some(Node::Glue { .. }));
                         if !break_follows {
                             cur_height += prev_dp + width;

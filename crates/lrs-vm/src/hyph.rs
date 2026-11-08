@@ -949,7 +949,7 @@ impl Vm {
     }
 
     /// e-TeX `set_lc_code`: ordinary `\lccode`, or the saved pattern codes.
-    fn hyph_lc_code(&self, c: u8) -> u8 {
+    pub(crate) fn hyph_lc_code(&self, c: u8) -> u8 {
         if self.hyph.build.not_ready {
             return self.eqtb.lc_code(c) as u8;
         }

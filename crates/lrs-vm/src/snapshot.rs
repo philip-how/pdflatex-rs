@@ -304,12 +304,8 @@ impl FormatState {
             .map(|state| FormatInputState::capture(state, &mut capture))
             .collect();
         let cur_val = cur_val.capture_format(&mut capture);
-        let split_first_mark = split_first_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
-        let split_bot_mark = split_bot_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
+        let split_first_mark = split_first_mark.as_ref().map(|list| capture.intern(list));
+        let split_bot_mark = split_bot_mark.as_ref().map(|list| capture.intern(list));
 
         FormatState {
             token_lists: capture.into_table(),
@@ -555,8 +551,8 @@ impl FormatState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ids::TokenList;
     use crate::Vm;
+    use crate::ids::TokenList;
 
     #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
@@ -567,11 +563,13 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, second, true);
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
-        assert!(!state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            !state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
@@ -582,11 +580,13 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, list, true);
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
-        assert!(state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
@@ -612,11 +612,13 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, list, true);
         let first = FormatState::capture(vm.state).restore().unwrap();
         let second = FormatState::capture(first).restore().unwrap();
-        assert!(second
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(1)));
+        assert!(
+            second
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
@@ -645,21 +647,27 @@ mod tests {
         let second: FormatState = bincode::deserialize(&bytes).unwrap();
         let first = first.restore().unwrap();
         let second = second.restore().unwrap();
-        assert!(first
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&first.eqtb.toks_regs.get(1)));
-        assert!(second
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(1)));
-        assert!(!first
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(0)));
+        assert!(
+            first
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&first.eqtb.toks_regs.get(1))
+        );
+        assert!(
+            second
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(1))
+        );
+        assert!(
+            !first
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(0))
+        );
     }
 
     #[test]
@@ -676,10 +684,12 @@ mod tests {
 
         let reloaded: FormatState = bincode::deserialize(&bytes).unwrap();
         let state = reloaded.restore().unwrap();
-        assert!(state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 }
