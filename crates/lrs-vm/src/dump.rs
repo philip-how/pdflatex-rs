@@ -14,10 +14,10 @@ use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
 use crate::snapshot::FormatState;
-use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
+use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

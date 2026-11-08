@@ -132,25 +132,14 @@ impl Vm {
             }
             MAKE_BOX => self.begin_box(BoxContext::Append),
             KERN => {
-                if self.mode.abs() == HMODE {
-                    self.scan_normal_dimen();
-                    let width = self.cur_val.int();
-                    let n = self.nodes.alloc(crate::nodes::Node::Kern {
-                        width,
-                        subtype: crate::nodes::EXPLICIT,
-                    });
-                    self.tail_append(n);
-                } else if self.mode.abs() == MMODE {
-                    self.scan_normal_dimen();
-                    let width = self.cur_val.int();
-                    let n = self.nodes.alloc(crate::nodes::Node::Kern {
-                        width,
-                        subtype: crate::nodes::EXPLICIT,
-                    });
-                    self.tail_append(n);
-                } else {
-                    self.illegal_case();
-                }
+                // tex.web §1054: `any_mode(kern)`.
+                self.scan_normal_dimen();
+                let width = self.cur_val.int();
+                let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                    width,
+                    subtype: crate::nodes::EXPLICIT,
+                });
+                self.tail_append(n);
             }
             HSKIP => {
                 if self.mode.abs() == VMODE {
@@ -299,16 +288,20 @@ impl Vm {
                 self.package(false);
             }
             VBOX_GROUP => {
-                // partoken.ch: a vbox that closes in horizontal mode must
-                // finish the paragraph before packaging.  The pending
-                // `\partokencontext` primitive (M1 track) will gate this on
-                // its parameter; the finish itself is the same.
-                self.end_graf();
-                self.package(false);
+                // partoken.ch: with `\partokencontext>0`, a vbox that
+                // closes in horizontal mode reinserts the paragraph token
+                // and defers packaging until the token has ended the
+                // paragraph; otherwise TeX calls `end_graf` directly.
+                if !self.partoken_box_close() {
+                    self.end_graf();
+                    self.package(false);
+                }
             }
             VTOP_GROUP => {
-                self.end_graf();
-                self.package(true);
+                if !self.partoken_box_close() {
+                    self.end_graf();
+                    self.package(true);
+                }
             }
             DISC_GROUP => self.build_discretionary(),
             SIMPLE_GROUP => self.unsave(),

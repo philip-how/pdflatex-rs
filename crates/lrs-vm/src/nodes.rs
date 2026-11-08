@@ -130,6 +130,8 @@ pub enum Whatsit {
     },
     Language {
         number: i32,
+        left_hyphen_min: u8,
+        right_hyphen_min: u8,
     },
     Pdf(PdfWhatsit),
 }
@@ -193,6 +195,8 @@ pub(crate) enum FormatWhatsit {
     },
     Language {
         number: i32,
+        left_hyphen_min: u8,
+        right_hyphen_min: u8,
     },
     Pdf(FormatPdfWhatsit),
 }
@@ -214,7 +218,15 @@ impl Whatsit {
             Whatsit::Special { tokens } => FormatWhatsit::Special {
                 tokens: capture.intern(&tokens),
             },
-            Whatsit::Language { number } => FormatWhatsit::Language { number },
+            Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => FormatWhatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            },
             Whatsit::Pdf(pdf) => FormatWhatsit::Pdf(pdf.capture_format(capture)),
         }
     }
@@ -235,7 +247,15 @@ impl Whatsit {
             FormatWhatsit::Special { tokens } => Whatsit::Special {
                 tokens: resolver.resolve(tokens)?,
             },
-            FormatWhatsit::Language { number } => Whatsit::Language { number },
+            FormatWhatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            },
             FormatWhatsit::Pdf(pdf) => Whatsit::Pdf(PdfWhatsit::restore_format(pdf, resolver)?),
         })
     }
@@ -623,6 +643,15 @@ impl NodeArena {
             .get_mut(id.0 as usize)
             .and_then(|s| s.as_mut())
             .map(|s| &mut s.node)
+    }
+
+    /// Replace a node while keeping its list link.  Used where tex.web
+    /// changes a node's type in place (for example a final glue becoming
+    /// the infinite `\parfillskip` penalty).
+    pub(crate) fn replace_node(&mut self, id: NodeId, node: Node) {
+        if let Some(slot) = self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut()) {
+            slot.node = node;
+        }
     }
 
     pub fn link(&self, id: NodeId) -> Option<NodeId> {
@@ -2483,9 +2512,18 @@ impl Vm {
                 self.show_token_list(&list, 0, None, self.error_line);
                 self.print_char(b'}' as i32);
             }
-            Whatsit::Language { number } => {
+            Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => {
                 self.print_esc("setlanguage");
                 self.print_int(*number);
+                self.print_str(" (hyphenmin ");
+                self.print_int(*left_hyphen_min as i32);
+                self.print_char(b',' as i32);
+                self.print_int(*right_hyphen_min as i32);
+                self.print_char(b')' as i32);
             }
             Whatsit::Pdf(p) => match p {
                 PdfWhatsit::Literal { immediate, tokens } => {

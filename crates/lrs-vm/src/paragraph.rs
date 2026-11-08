@@ -88,7 +88,10 @@ impl Vm {
     /// §1092: `new_graf`.
     pub fn new_graf(&mut self, indented: bool) {
         self.cur_list.prev_graf = 0;
-        if self.mode == VMODE || self.cur_list.head != self.cur_list.tail {
+        // tex.web §1092: `(mode=vmode) or (head<>tail)`; the latter means a
+        // nonempty internal vertical list even when head and tail name the
+        // same single node.
+        if self.mode == VMODE || self.cur_list.head.is_some() {
             let glue = self.new_param_glue(PAR_SKIP_CODE);
             self.tail_append(glue);
         }
@@ -155,6 +158,7 @@ impl Vm {
     /// `cur_cmd`/`cur_chr` and `reswitch` is set, matching TeX's
     /// `reswitch` label.
     pub fn main_loop(&mut self) {
+        self.fix_language_if_needed();
         let font = self.eqtb.cur_font();
         let mut chars = Vec::new();
         let mut right_bchar = self.font(font).bchar;
@@ -189,6 +193,38 @@ impl Vm {
         self.cancel_boundary = false;
         self.process_char_run(&chars, font, use_left, right_bchar);
         self.reswitch = true;
+    }
+
+    /// `tex.web` §1054 / partoken.ch: a `\language` change while an
+    /// unrestricted paragraph is being built contributes a language whatsit
+    /// carrying the current hyphen minima (`fix_language`).
+    fn fix_language_if_needed(&mut self) {
+        if self.mode <= 0 {
+            return;
+        }
+        let language = self.eqtb.int_par(LANGUAGE_CODE).clamp(0, 255);
+        let mut clang = self.cur_list.prev_graf % 65_536;
+        let mut p = self.cur_list.head;
+        while let Some(id) = p {
+            if let Some(Node::Whatsit(crate::nodes::Whatsit::Language { number, .. })) =
+                self.nodes.get(id)
+            {
+                clang = *number;
+            }
+            p = self.nodes.link(id);
+        }
+        if language != clang {
+            let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
+            let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
+            let w = self
+                .nodes
+                .alloc(Node::Whatsit(crate::nodes::Whatsit::Language {
+                    number: language,
+                    left_hyphen_min: left,
+                    right_hyphen_min: right,
+                }));
+            self.tail_append(w);
+        }
     }
 
     /// §1038: `adjust_space_factor`.
@@ -232,19 +268,16 @@ impl Vm {
         let mut lft_hit = false;
         let mut rt_hit = false;
         let mut ins_disc = false;
-        let mut pos = 0usize;
+        let mut pos = 1usize;
 
         if use_left_boundary {
             stack.push(LigItem::Char {
                 font: main_f,
                 character: chars[0],
             });
-            pos = 1;
-            cur_r = if chars[0] as u16 == false_bchar {
-                NON_CHAR
-            } else {
-                chars[0] as u16
-            };
+            // tex.web does not apply `false_bchar` to the first character;
+            // that check exists only in the lookahead path.
+            cur_r = chars[0] as u16;
         } else {
             // `goto main_loop_move+2`: place the first character directly.
             cur_q = self.cur_list.tail;
@@ -252,7 +285,6 @@ impl Vm {
             if !self.append_char_node(main_f, chars[0]) {
                 return;
             }
-            pos = 1;
             push_pending(
                 chars,
                 main_f,
@@ -351,7 +383,6 @@ impl Vm {
                         });
                     }
                     7 | 11 => {
-                        let mark_rt = rt_hit;
                         self.wrapup_lig(
                             main_f,
                             cur_l,
@@ -587,16 +618,12 @@ impl Vm {
         if cur_l >= NON_CHAR {
             return;
         }
-        if self.nodes.link(cur_q.unwrap_or(NodeId(0))).is_some() || cur_q.is_none() {
-            let tail_char = if let Some(q) = cur_q {
-                self.nodes
-                    .link(q)
-                    .and_then(|first| self.node_character(first))
-            } else {
-                self.cur_list
-                    .head
-                    .and_then(|first| self.node_character(first))
-            };
+        let has_consumed = match cur_q {
+            Some(q) => self.nodes.link(q).is_some(),
+            None => self.cur_list.head.is_some(),
+        };
+        if has_consumed {
+            let tail_char = self.cur_list.tail.and_then(|t| self.node_character(t));
             if tail_char == Some(self.font(main_f).hyphen_char as u8) {
                 *ins_disc = true;
             }
@@ -663,6 +690,9 @@ impl Vm {
 
     /// §1121: `char_warning`.
     pub fn char_warning(&mut self, font: FontId, character: u8) {
+        if self.eqtb.int_par(TRACING_LOST_CHARS_CODE) <= 0 {
+            return;
+        }
         self.begin_diagnostic();
         self.print_nl("Missing character: There is no ");
         self.print_char(character as i32);
@@ -715,7 +745,7 @@ impl Vm {
             let extra = self
                 .font(self.eqtb.cur_font())
                 .params
-                .get(5)
+                .get(6)
                 .copied()
                 .unwrap_or(0);
             spec.width += extra;
@@ -952,6 +982,25 @@ impl Vm {
         breaker.vm.pack_begin_line = 0;
     }
 
+    /// partoken.ch: at the end of a vbox/vtop, `\partokencontext>0`
+    /// reinserts the paragraph token instead of calling `end_graf`
+    /// directly.  Returns true when the caller must leave the box open so
+    /// the reinserted token can finish the paragraph first.
+    pub fn partoken_box_close(&mut self) -> bool {
+        if self.eqtb.int_par(PART_TOKEN_CONTEXT_CODE) > 0 && self.mode == HMODE {
+            self.back_input();
+            self.cur_tok = Token::cs(self.par_loc);
+            self.cur_cs = self.par_loc;
+            self.back_input();
+            if let Some(level) = self.input_stack.last_mut() {
+                level.index = INSERTED;
+            }
+            true
+        } else {
+            false
+        }
+    }
+
     /// §1078: `head_for_vmode`.
     pub fn head_for_vmode(&mut self) {
         if self.mode < 0 {
@@ -1184,15 +1233,17 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Rule { width, .. }) => {
                         self.active_width[0] += width;
                     }
-                    Some(Node::Whatsit(crate::nodes::Whatsit::Language { number })) => {
+                    Some(Node::Whatsit(crate::nodes::Whatsit::Language {
+                        number,
+                        left_hyphen_min,
+                        right_hyphen_min,
+                    })) => {
                         self.cur_lang = number.clamp(0, 255) as u8;
-                        let l = crate::hyph::norm_min(self.vm.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
-                        let r = crate::hyph::norm_min(self.vm.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
-                        self.l_hyf = l;
-                        self.r_hyf = r;
+                        self.l_hyf = left_hyphen_min;
+                        self.r_hyf = right_hyphen_min;
                     }
                     Some(Node::Whatsit(_)) => {}
-                    Some(Node::Glue { spec, .. }) => {
+                    Some(Node::Glue { .. }) => {
                         if auto_breaking {
                             let legal = match prev_p.and_then(|q| self.vm.nodes.get(q)) {
                                 Some(Node::Char { .. }) => true,
@@ -1356,12 +1407,14 @@ impl<'a> LineBreaker<'a> {
             });
             self.vm.nodes.set_link(tail, Some(p));
         } else if let Some(Node::Glue { leader, .. }) = self.vm.nodes.get(tail).cloned() {
+            // tex.web §813 changes that glue node into the penalty in place.
             self.vm.nodes.flush_node_list(leader);
-            self.vm.nodes.set_link(tail, None);
-            let p = self.vm.nodes.alloc(Node::Penalty {
-                penalty: INF_PENALTY,
-            });
-            self.vm.nodes.set_link(tail, Some(p));
+            self.vm.nodes.replace_node(
+                tail,
+                Node::Penalty {
+                    penalty: INF_PENALTY,
+                },
+            );
         }
         let fill = self.vm.eqtb.glue_par(PAR_FILL_SKIP_CODE);
         let p = self.vm.nodes.alloc(Node::Glue {
@@ -1421,10 +1474,36 @@ impl<'a> LineBreaker<'a> {
     }
 
     fn create_initial_active(&mut self) {
-        // §818: the starting active node needs no passive node.
+        // §818: the starting active node needs no passive node.  Each pass
+        // re-arms the infinite-shrinkage warning.
+        self.no_shrink_error_yet = true;
         let mut background = [0i32; 6];
-        let left = self.vm.eqtb.glue_par(LEFT_SKIP_CODE);
-        let right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
+        let mut left = self.vm.eqtb.glue_par(LEFT_SKIP_CODE);
+        let mut right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
+        for spec in [&mut left, &mut right] {
+            if spec.shrink_order != 0 && spec.shrink != 0 {
+                if self.no_shrink_error_yet {
+                    self.no_shrink_error_yet = false;
+                    if self.tracing() > 0 {
+                        self.vm.end_diagnostic(true);
+                    }
+                    self.vm
+                        .print_err("Infinite glue shrinkage found in a paragraph");
+                    self.vm.help(&[
+                        "The paragraph just ended includes some glue that has",
+                        "infinite shrinkability, e.g., `\\hskip 0pt minus 1fil'.",
+                        "Such glue doesn't belong there---it allows a paragraph",
+                        "of any length to fit on one line. But it's safe to proceed,",
+                        "since the offensive shrinkability has been made finite.",
+                    ]);
+                    self.vm.error();
+                    if self.tracing() > 0 {
+                        self.vm.begin_diagnostic();
+                    }
+                }
+                spec.shrink_order = 0;
+            }
+        }
         background[0] = left.width + right.width;
         background[1] = 0;
         background[2] = 0;
@@ -1593,6 +1672,26 @@ impl<'a> LineBreaker<'a> {
     // ----- try_break (§816-829) ------------------------------------
 
     fn try_break(&mut self, pi_in: i32, break_type: bool) {
+        self.try_break_inner(pi_in, break_type);
+        // tex.web §828: after displaying a discretionary break, skip its
+        // replacement list so the next display starts after it.
+        if self.tracing() > 0 && self.cur_p == self.printed_node {
+            if let Some(p) = self.cur_p {
+                if let Some(Node::Disc { replace_count, .. }) = self.vm.nodes.get(p).cloned() {
+                    for _ in 0..replace_count {
+                        if let Some(next) = self
+                            .printed_node
+                            .and_then(|printed| self.vm.nodes.link(printed))
+                        {
+                            self.printed_node = Some(next);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn try_break_inner(&mut self, pi_in: i32, break_type: bool) {
         let mut pi = pi_in;
         if pi.abs() >= INF_PENALTY {
             if pi > 0 {
@@ -1636,7 +1735,7 @@ impl<'a> LineBreaker<'a> {
             let shortfall = line_width - self.cur_active_width[0];
             let (b, fit_class) = self.badness_and_fitness(shortfall);
             let mut artificial_demerits = false;
-            let mut node_r_stays_active;
+            let node_r_stays_active;
             if b > arith::INF_BAD || pi == EJECT_PENALTY {
                 if self.final_pass
                     && self.minimum_demerits == AWFUL_BAD
@@ -2344,8 +2443,8 @@ impl<'a> LineBreaker<'a> {
         let Some(mut cur) = s else {
             return;
         };
-        let mut hf;
-        let mut c;
+        let hf;
+        let c;
         loop {
             match self.vm.nodes.get(cur).cloned() {
                 Some(Node::Char { font, character }) => {
@@ -2385,8 +2484,14 @@ impl<'a> LineBreaker<'a> {
                         return;
                     }
                 }
-                Some(Node::Whatsit(crate::nodes::Whatsit::Language { number })) => {
+                Some(Node::Whatsit(crate::nodes::Whatsit::Language {
+                    number,
+                    left_hyphen_min,
+                    right_hyphen_min,
+                })) => {
                     self.cur_lang = number.clamp(0, 255) as u8;
+                    self.l_hyf = left_hyphen_min;
+                    self.r_hyf = right_hyphen_min;
                     s = self.vm.nodes.link(cur);
                     if let Some(n) = s {
                         prev_s = cur;
@@ -2569,11 +2674,11 @@ impl<'a> LineBreaker<'a> {
         let r = self.vm.nodes.link(ha);
         self.vm.nodes.set_link(ha, None);
         let mut bchar = hyf_bchar;
-        let mut init_list = None;
+        let init_list: Option<NodeId>;
         let mut init_lig = false;
         let mut init_lft = false;
-        let mut s;
-        let mut j;
+        let s;
+        let j;
         match self.vm.nodes.get(ha).cloned() {
             Some(Node::Char { font, character }) => {
                 if font != hf {
@@ -2754,7 +2859,6 @@ impl<'a> LineBreaker<'a> {
                     if hyf_node.is_some() {
                         ctx.hu[i] = c_saved;
                         l = i;
-                        i -= 1;
                     }
                     if let Some(Node::Disc { pre_break, .. }) = self.vm.nodes.get_mut(r) {
                         *pre_break = pre_head;
@@ -2828,7 +2932,11 @@ impl<'a> LineBreaker<'a> {
             }
         }
         self.vm.nodes.set_link(s, q);
+        let init = ctx.init_list;
         self.vm.nodes.free_node(hold_head);
+        // tex.web flushes `init_list` after reconstituting the word; its
+        // character nodes were copied into the translation list.
+        self.vm.nodes.flush_node_list(init);
     }
 
     fn new_character(&mut self, font: FontId, c: u8) -> Option<NodeId> {
@@ -2992,7 +3100,6 @@ impl<'a> LineBreaker<'a> {
                                     false,
                                     &lig_stack,
                                 );
-                                ligature_present = false;
                                 lft_hit = false;
                                 rt_hit = false;
                                 cur_q = t;
@@ -3089,7 +3196,6 @@ impl<'a> LineBreaker<'a> {
                 rt_hit,
                 &lig_stack,
             );
-            ligature_present = false;
             lft_hit = false;
             rt_hit = false;
             if w != 0 {

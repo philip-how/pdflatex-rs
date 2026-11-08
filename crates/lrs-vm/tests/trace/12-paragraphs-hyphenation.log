@@ -3,7 +3,7 @@ entering extended mode
  %&-line parsing enabled.
 **12-paragraphs-hyphenation.tex
 (./12-paragraphs-hyphenation.tex (./prelude.tex)
-Underfull \hbox (badness 235) in paragraph at lines 8--8
+Underfull \hbox (badness 235) in paragraph at lines 9--9
 \tenrm xx ab-
 
 \hbox(6.94444+0.0)x30.0, glue set 1.3333
@@ -17,7 +17,7 @@ Underfull \hbox (badness 235) in paragraph at lines 8--8
 .\glue(\rightskip) 0.0
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 8--8
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
 \tenrm cab-c
 
 \hbox(6.94444+0.0)x30.0
@@ -59,8 +59,8 @@ Underfull \hbox (badness 10000) in paragraph at lines 8--8
 ..\glue(\rightskip) 0.0
 
 ! OK.
-l.9 \showbox0
-             
+l.10 \showbox0
+              
 
  )
 No pages of output.
