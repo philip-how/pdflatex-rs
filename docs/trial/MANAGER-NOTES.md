@@ -68,18 +68,19 @@ next.  Keep it short; replace, don't append history.
    and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
    `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
    bound in attach_fraction; PASSING=155 after its regression trace.
-2. **M1 diagnostics + format candidate:** `t3/macro-trace-streaming-fixes`
-   at `3f51d7d`, includes earlier conditional fixes and reviewed packing.
-   Manager independently VM/kpse/driver/trace green, PASSING=176; live
-   showstream (including output file) and both tracingstacklevels traces equal.
-   Corrected stored-only tracingstacklevels, showstream routing, streaming
-   normalization, honest bounded-driver status and double normalization.
-   Combined snapshot schema5. Format still incomplete: candidate reaches
-   fontmath.ltx:189, missing actual math-class primitives (M2c assigned below).
-   No format/reload acceptance; partokencontext awaits horizontal finish.
-   Grok re-review running, explicit 256k, task:
-   `node:delegated-task:command%3Amcp%3A43965d1f-9615-4a3e-a877-bcf7abefda34%3Adelegate-task%3A244ec0c1-41d8-4995-9aad-ebd372e05c46`.
-   Known adjacent noexpand-unless display mismatch remains documented.
+2. **M1 diagnostics + format checkpoint merged:** candidate `3f51d7d`
+   Grok re-review at256k found no blockers. Small manager edge fixes at
+   `550b553`: negative tracing levels suppress arguments, readable-file
+   lookup via access R_OK (no device/FIFO open), splitlines semantics retained
+   by streaming normalizer. Primitive table refreshed. Full VM/kpse/driver
+   suite green; negative-level trace matches live pdfTeX, PASSING=177.
+   Mode-000 file lookup and all Python splitlines separator fixtures verified.
+   Merged source exactly matches tested candidate; combined snapshot schema5.
+   Format still incomplete: candidate reaches fontmath.ltx:189, missing actual
+   math-class primitives (M2c below). No format/reload acceptance;
+   partokencontext awaits horizontal finish (M2b below).
+   Earlier suspected noexpand-unless display mismatch was not reproduced
+   by Grok re-review (both engines trace relax); don't treat it as a blocker.
 3. **M2a first packing slice merged:** recovery `d1de4bb` plus Sol review
    fixes `98b7f91` (defer infinite-shrink repair until after breakpoint
    decision; print ending diagnostic line). VM/kpse tests green, PASSING=164,
@@ -89,16 +90,16 @@ next.  Keep it short; replace, don't append history.
    Remaining inherited everyhbox/everyvbox hooks need implementation before
    M1 acceptance; partokencontext applies only when box close ends horizontal
    mode. No unconditional insertion on an already vertical list.
-   M1 and packing independently used schema4: combined tree needs schema5
-   and matching header assertions. Diagnostics delegate must merge current
-   trial source before handoff; do not accept conflicting schema4 layouts.
+   M1/packing combined tree now uses schema5 and matching header assertions.
+   Subsequent serialized changes require a new version; reconcile collisions
+   when integrating independently developed schemas.
    M2b first paragraph/line-break slice running (also owns everyhbox/vbox
    hooks and horizontal-finish partokencontext integration), task:
    `node:delegated-task:command%3Amcp%3A3c9d683e-c443-415d-9eb2-95f3f033ace6%3Adelegate-task%3A48d9db83-482e-42b9-a42b-b16c325dd3cf`.
    M2c first actual math noad/layout slice running to address format blocker,
    task `node:delegated-task:command%3Amcp%3A43965d1f-9615-4a3e-a877-bcf7abefda34%3Adelegate-task%3Ae519f2f5-f191-4a10-974f-d14a6b137d51`.
-   Both implementations start from reviewed packing/main, not unreviewed
-   diagnostics. Merge latest main before handoff; reconcile schema versions.
+   Both implementations started from reviewed packing/main. Diagnostics
+   are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
