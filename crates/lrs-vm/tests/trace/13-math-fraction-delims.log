@@ -1,0 +1,314 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-fraction-delims.tex
+(./13-math-fraction-delims.tex (./prelude.tex)
+> \box0=
+\hbox(8.24286+5.04442)x5.28589
+.\mathon
+.\hbox(8.24286+5.04442)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(8.24286+5.04442)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.39998
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+
+! OK.
+l.16 \showbox0
+              
+
+> \box0=
+\hbox(8.87218+3.57774)x5.28589
+.\mathon
+.\hbox(8.87218+3.57774)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(8.87218+3.57774)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern1.19994
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+> \box0=
+\hbox(14.30554+11.94444)x5.28589
+.\mathon
+.\hbox(14.30554+11.94444)x5.28589
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(14.30554+11.94444)x5.28589
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+...\kern5.0
+...\rule(5.0+0.0)x*
+...\kern5.0
+...\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(8.50005+5.04442)x14.4526
+.\mathon
+.\hbox(8.50005+5.04442)x14.4526
+..\hbox(8.50005+5.04442)x14.4526
+...\hbox(0.39998+11.60013)x4.58336, shifted -8.10007
+....\tenex 
+
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.39998+11.60013)x4.58336, shifted -8.10007
+....\tenex ^^A
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+! Undefined control sequence.
+l.23 \setbox0=\hbox{${a\atopwithdelims\{
+                                        \}b}$}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Undefined control sequence.
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}
+                                          b}$}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   b
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}b
+                                           }$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   b
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}b
+                                           }$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(8.87218+3.57774)x5.28589
+.\mathon
+.\hbox(8.87218+3.57774)x5.28589
+..\hbox(8.87218+3.57774)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.87218+3.57774)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.19994
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.24 \showbox0
+              
+
+> \box0=
+\hbox(11.30554+8.94444)x13.61926
+.\mathon
+.\hbox(11.30554+8.94444)x13.61926
+..\hbox(11.30554+8.94444)x13.61926
+...\hbox(0.39998+11.60013)x4.16669, shifted -8.10007
+....\tenex ^^B
+...\vbox(11.30554+8.94444)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern3.0
+....\rule(3.0+0.0)x*
+....\kern3.0
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.39998+11.60013)x4.16669, shifted -8.10007
+....\tenex ^^C
+.\mathoff
+
+! OK.
+l.26 \showbox0
+              
+
+> \box0=
+\hbox(11.07062+6.85951)x5.28589
+.\mathon
+.\hbox(11.07062+6.85951)x5.28589
+..\hbox(11.07062+6.85951)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(11.07062+6.85951)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern4.06508
+....\rule(0.39998+0.0)x*
+....\kern2.21507
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.28 \showbox0
+              
+
+> \box0=
+\hbox(8.24286+5.04442)x5.28589
+.\mathon
+.\hbox(8.24286+5.04442)x5.28589
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.30 \showbox0
+              
+
+> \box0=
+\hbox(11.50008+6.50009)x17.23035
+.\mathon
+.\hbox(11.50008+6.50009)x17.23035
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.32 \showbox0
+              
+
+! Undefined control sequence.
+l.33 \setbox0=\hbox{$\left\{
+                            x\right\}$}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   x
+l.33 \setbox0=\hbox{$\left\{x
+                             \right\}$}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Undefined control sequence.
+l.33 \setbox0=\hbox{$\left\{x\right\}
+                                     $}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   $
+l.33 \setbox0=\hbox{$\left\{x\right\}$
+                                      }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(4.30554+0.0)x5.71527
+.\mathon
+.\hbox(4.30554+0.0)x5.71527
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.34 \showbox0
+              
+
+ )
+No pages of output.

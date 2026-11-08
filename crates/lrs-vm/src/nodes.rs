@@ -20,6 +20,8 @@ pub const IGNORE_DEPTH: i32 = -65_536_000;
 pub const MAX_DIMEN: i32 = 0x3fff_ffff;
 // §1120: `default_code` for a fraction's default rule thickness.
 pub const DEFAULT_CODE: i32 = 0x4000_0000;
+// pdftex.web §??: `dlist`, the subtype of an hbox from display math.
+pub const DLIST: u16 = 2;
 // §640: make_box modifiers.
 pub const BOX_CODE: i32 = 0;
 pub const COPY_CODE: i32 = 1;
@@ -1485,7 +1487,7 @@ impl Vm {
     }
 
     /// §82: `you_cant` without a following help/error decision.
-    fn you_cant(&mut self) {
+    pub(crate) fn you_cant(&mut self) {
         self.print_err("You can't use `");
         self.print_cmd_chr(self.cur_cmd, self.cur_chr);
         self.print_str("' in ");
@@ -2549,8 +2551,21 @@ impl Vm {
                 | Some(Node::Adjust(_))
                 | Some(Node::Unset(_)) => self.print_str("[]"),
                 Some(Node::Rule { .. }) => self.print_char(b'|' as i32),
-                Some(Node::Glue { spec, .. }) => {
-                    if spec != GlueSpec::default() {
+                Some(Node::Glue { spec, subtype, .. }) => {
+                    // §173: `if glue_ptr(p)<>zero_glue`.  Glue specs are
+                    // held by value here.  Parameter glues whose current
+                    // value is all zero stand in for TeX's shared
+                    // `zero_glue`; the thin/med/thick math-spacing glues
+                    // (subtypes above `thin_mu_skip_code`) are created with
+                    // `new_glue(math_glue(...))` and always print a space,
+                    // even when their values are zero.
+                    let math_spacing = subtype as usize > THIN_MU_SKIP_CODE
+                        && subtype as usize <= THICK_MU_SKIP_CODE + 1;
+                    let zero_param = spec == GlueSpec::default()
+                        && subtype >= 1
+                        && subtype <= 18
+                        && !math_spacing;
+                    if !zero_param && subtype != COND_MATH_GLUE {
                         self.print_char(b' ' as i32);
                     }
                 }
@@ -2743,7 +2758,7 @@ impl Vm {
                     self.print_str(", right-delimiter ");
                     self.print_delimiter(&n.right_delimiter);
                 }
-                self.print_subsidiary_data(&n.supscr, b'\\');
+                self.print_subsidiary_data(&n.nucleus, b'\\');
                 self.print_subsidiary_data(&n.subscr, b'/');
                 return;
             }
@@ -2808,6 +2823,9 @@ impl Vm {
                 if b.shift != 0 {
                     self.print_str(", shifted ");
                     self.print_scaled(b.shift);
+                }
+                if b.subtype == DLIST {
+                    self.print_str(", display");
                 }
                 self.node_list_display(b.list);
             }

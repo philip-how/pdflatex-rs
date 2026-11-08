@@ -1,0 +1,33 @@
+\input prelude
+\showboxdepth=6 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\hsize=100pt \tenrm
+\setbox0=\vbox{\noindent x$$a+b=c$$}
+\showbox0
+\setbox0=\vbox{\noindent xy$$a+b=c$$}
+\showbox0
+\setbox0=\vbox{\noindent a paragraph with several words and enough text to measure$$a+b=c$$}
+\showbox0
+\setbox0=\vbox{\noindent x$$a+b=c$$\showthe\predisplaysize\showthe\displaywidth\showthe\displayindent}
+\showbox0
+\def\foo{BEFORE}
+\everydisplay={\foo}
+\setbox0=\vbox{\noindent x$$a+b=c$$}
+\showbox0
+\everydisplay={}
+\setbox0=\vbox{\noindent$$$$}
+\showbox0
+\setbox0=\vbox{\noindent$$a$$}
+\showbox0
+\setbox0=\vbox{\noindent x$$a\eqno\hbox to 20pt{}$$}
+\showbox0
+\setbox0=\vbox{\noindent x$${a\over b}\eqno(1)$$}
+\showbox0
+\setbox0=\hbox{$$a+b=c$$}
+\showbox0
+\end

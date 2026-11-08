@@ -1,0 +1,35 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\delcode`\(="028300 \delcode`\)="029301 \delcode`\[="05B302 \delcode`\]="05D303
+\delcode`\<="26830A \delcode`\>="26930B \delcode`\/="02F30E \delcode`\|="26A30C
+\delcode`\\="26E30F
+\def\lbrace{\delimiter"4266308 } \def\rbrace{\delimiter"5267309 }
+\def\langle{\delimiter"426830A } \def\rangle{\delimiter"526930B }
+\def\vert{\delimiter"26A30C }
+\setbox0=\hbox{$a\over b$}
+\showbox0
+\setbox0=\hbox{$a\atop b$}
+\showbox0
+\setbox0=\hbox{$a\above 5pt b$}
+\showbox0
+\setbox0=\hbox{${a\overwithdelims()b}$}
+\showbox0
+\setbox0=\hbox{${a\atopwithdelims\{\}b}$}
+\showbox0
+\setbox0=\hbox{${a\abovewithdelims[]3pt b}$}
+\showbox0
+\setbox0=\hbox{$\displaystyle{a\over b}$}
+\showbox0
+\setbox0=\hbox{$\scriptstyle{a\over b}$}
+\showbox0
+\setbox0=\hbox{$\left(a\over b\right)$}
+\showbox0
+\setbox0=\hbox{$\left\{x\right\}$}
+\showbox0
+\end

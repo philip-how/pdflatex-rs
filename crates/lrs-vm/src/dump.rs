@@ -18,11 +18,11 @@ use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, T
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 11: schema 9 plus the M2e page builder: page/contribution split,
-// page insertion classes, held-over insertions, top/first/bot marks and the
-// open-insertion stack.  Schema 10 is reserved for the independent math
-// accents/fractions track, so this layout takes 11.  Any change to the
-// serialized layout must pick a fresh number; version 11 rejects every
-// other layout.
+// page insertion classes, held-over insertions, top/first/bot marks, e-TeX
+// mark classes and the open-insertion stack.  The reviewed math track kept
+// schema 9 unchanged, so schema 10 remains unused; this layout takes 11.
+// Any change to the serialized layout must pick a fresh number; version 11
+// rejects every other layout.
 const VERSION: u32 = 11;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).

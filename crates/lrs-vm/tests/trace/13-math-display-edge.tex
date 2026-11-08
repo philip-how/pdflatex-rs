@@ -1,0 +1,28 @@
+\input prelude
+\showboxdepth=6 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\setbox0=\vbox{\hsize=10pt\noindent$$a\eqno(123456789)$$}
+\showbox0
+\setbox0=\vbox{\hsize=10pt\noindent$$a\leqno(123456789)$$}
+\showbox0
+\setbox0=\vbox{\noindent$$\hskip 20pt a$$}
+\showbox0
+\setbox0=\vbox{\noindent$$\left(a\over b\right)\eqno(7)$$}
+\showbox0
+\setbox0=\vbox{\noindent$$a\eqno{\left(x\right)}$$}
+\showbox0
+\setbox0=\vbox{\noindent$$a\over b$$}
+\showbox0
+\setbox0=\vbox{\noindent$${a\over}$$}
+\showbox0
+\setbox0=\vbox{\noindent$${\over b}$$}
+\showbox0
+\setbox0=\vbox{\noindent$${\over}$$}
+\showbox0
+\end

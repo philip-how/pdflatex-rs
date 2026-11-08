@@ -68,9 +68,10 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   independently used version 6.  The combined integration candidate is
   **version 8**; the M2d alignment slice on top of it takes the next free
   layout, **version 9**.  The M2e page-builder slice takes **version 11**
-  (10 is reserved for the independent math track); see `M2-PAGES.md`.
-  Each header assertion requires its own version and rejects every older
-  layout (5-7 for schema 8, 5-8 for schema 9, 5-10 for schema 11).
+  (the reviewed math track kept 9, so 10 remains unused); see
+  `M2-PAGES.md`.  Each header assertion requires its own version and
+  rejects every older layout (5-7 for schema 8, 5-8 for schema 9, 5-10 for
+  schema 11).
 
 ## Source sections
 

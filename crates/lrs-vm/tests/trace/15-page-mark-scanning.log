@@ -42,5 +42,5 @@ l.7 \topmarks32768
 A register number must be between 0 and 32767.
 I changed this one to zero.
 
-MARKS=YES )
+MARKS-GUARD=defined MARKS=YES )
 No pages of output.

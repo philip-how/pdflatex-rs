@@ -2,10 +2,12 @@
 
 Status: the first reviewable page-builder/output-routine slice is implemented
 on `t3/dbbf88eb`, based on the reviewed schema-9 tree at `f196519` (alignment
-aux-state merge `90fdc43`).  Fourteen live pdfTeX 3.141592653-2.6-1.40.29
+aux-state merge `90fdc43`) and merged with the reviewed math constructions
+(`a5b8fb0`/`main 1b4d304`).  Seventeen live pdfTeX 3.141592653-2.6-1.40.29
 traces (`scripts/vm-diff.sh`, exact normalizer) cover pages, contributions,
-inserts, marks, `\vadjust`, output reentrancy and error cleanup.  This is
-**not** a claim that M2e or M2 is complete; the gaps are listed below.
+inserts, TeX82 marks, e-TeX mark classes, `\vadjust`, output reentrancy and
+error cleanup.  This is **not** a claim that M2e or M2 is complete; the gaps
+are listed below.
 
 ## API
 
@@ -28,9 +30,12 @@ New module `crates/lrs-vm/src/page.rs`:
   list, pops the output nest and resumes `build_page()`.
 - `Vm::make_mark()`, `Vm::begin_insert_or_adjust()`,
   `Vm::finish_insert_or_adjust()` — §1057.  `\vadjust` is the insertion
-  number-255 case.
+  number-255 case.  `\marks<n>` scans an e-TeX mark class 0..=32767 and
+  stores it on the `Node::Mark`; `\marks0` is `\mark`.
 - `Vm::expand_top_bot_mark()` — §366 `\topmark`, `\firstmark`, `\botmark`,
-  `\splitfirstmark`, `\splitbotmark` (token type `mark_text`).
+  `\splitfirstmark`, `\splitbotmark` (token type `mark_text`) and their
+  e-TeX plural forms `\topmarks<n>`...`\splitbotmarks<n>`.  Class zero
+  uses the five original fields; other classes live in `mark_classes`.
 - `Vm::page_dimension()` / `Vm::assign_set_page_dimen()` — §1208/§980 for
   `\pagegoal`, `\pagetotal`, `\pagestretch`, `\pagefilstretch`,
   `\pagefillstretch`, `\pagefilllstretch`, `\pageshrink`, `\pagedepth`.
@@ -49,10 +54,19 @@ nodes: `subtype`, `split_up`, `height`, `last_ins_ptr`, `best_ins_ptr`,
 no sentinel node.
 
 `State` gains `page_ins`, `hold_head`/`hold_tail`, `top_mark`/`first_mark`/
-`bot_mark` and `insert_stack`.  The old unused `contrib_head`/`contrib_tail`
+`bot_mark`, `mark_classes` (a `BTreeMap<u16, MarkClass>` for non-zero e-TeX
+classes) and `insert_stack`.  The old unused `contrib_head`/`contrib_tail`
 skeleton fields are gone: at `nest[0]` (or `cur_list` when no level is saved)
 the vertical list *is* TeX's contribution list, which keeps `\lastbox` and
 `\showlists` page/contribution semantics honest.
+
+`MarkClass` holds the five current token lists of one class.  `Node::Mark`
+carries `class` and `tokens`; all mark-class actions mirror eTeX's
+`do_marks`: `fire_up_init` promotes a non-empty `bot` to `top` and drops
+empty lists, `fire_up_done` fills `first` from `top`, `vsplit_init` discards
+per-class split marks, and mark nodes update the matching class.  Classes
+whose `bot` and `split_bot` are both null are dropped, as eTeX frees empty
+mark-class nodes.
 
 ## Ownership and lifetime
 
@@ -92,7 +106,12 @@ the vertical list *is* TeX's contribution list, which keeps `\lastbox` and
   `\insertpenalties`, `\holdinginserts` (leave insertion nodes in box 255).
 - Marks: `\mark` in all modes, transfer out of hboxes/paragraph lines via
   the existing adjustment list, mark ordering at a page break, and all five
-  mark token lists; `\vsplit` split marks were already present.
+  mark token lists; `\vsplit` split marks were already present.  e-TeX
+  `\marks<n>` and the plural query primitives maintain independent state
+  for every 0..=32767 class, including empty-mark release, chardef class
+  operands and split marks.  This makes the LaTeX `\ifx\marks\@undefined`
+  guard take its real e-TeX branch; `\newmarks` is then the kernel's own
+  allocation macro, not an engine stub.
 - `\vadjust`: real insertion group with vertical packaging, adjustment-list
   transfer from line boxes and `fire_up`-independent vertical append.
 - `\showlists` current page, totals/goal and insertion classes, including
@@ -117,10 +136,12 @@ The page box itself is now covered by `\showbox255` in the other traces.
 ## Snapshot and schema
 
 The page slice serializes page/contribution state, page insertion classes,
-held-over insertions, the mark token lists and the insert stack.  It uses
-**schema 11**; schema 10 is reserved for the independent math
-accents/fractions/delimiters track.  `dump::VERSION` is 11, the header
-assertion requires 11, and the rejection test covers 5-10.
+held-over insertions, the class-zero and e-TeX class mark token lists and
+the insert stack.  It uses **schema 11**.  The reviewed math constructions
+kept schema 9 unchanged, so schema 10 remains unused.  `dump::VERSION` is
+11, the header assertion requires 11, and the rejection test covers 5-10.
+As in tex.web `final_cleanup`, `store_fmt_file` discards the current marks
+and e-TeX class tree before the snapshot.
 `snapshot::tests::live_page_state_and_mark_aliases_survive_a_snapshot`
 round-trips a live page, insertion class, held insertion, insert stack and
 aliased marks.  As with earlier tracks, this establishes structural
@@ -157,12 +178,19 @@ by `scripts/vm-normalize.py`:
   routine that fails to clear box 255; both TeX diagnostics and box dumps.
 - `15-page-showlists` — `\showlists` current page/recent contributions.
 - `15-page-showlists-output` — `\showlists` inside an output routine.
-- `15-page-vadjust` — `\vadjust` and `\mark` transferred out of paragraph
-  lines, inside a vbox.
+- `15-page-vadjust` — `\vadjust` plus class-0 and class-1 marks transferred
+  out of paragraph lines, inside a vbox.
+- `15-page-mark-classes` — e-TeX `\marks<n>` across page breaks, empty mark
+  release, plural class-zero synonyms and all five per-class queries.
+- `15-page-vsplit-mark-classes` — per-class `\splitfirstmarks`/
+  `\splitbotmarks`, chardef class operands and the split remainder.
+- `15-page-mark-scanning` — `\marks` display with class numbers and
+  out-of-range class scanning errors (0..32767), no page involved.
 
 `cargo test -p lrs-vm -p lrs-kpse` is green and
-`crates/lrs-vm/tests/trace/PASSING` has **250** entries (236 baseline plus
-14 page traces).  The format-reload test runs each gated trace twice.
+`crates/lrs-vm/tests/trace/PASSING` has **275** entries (258 baseline after
+the reviewed math merge plus 17 page/mark traces).  The format-reload test
+runs each gated trace twice.
 
 ## Remaining gaps (not claimed)
 
@@ -175,8 +203,12 @@ by `scripts/vm-normalize.py`:
 - `\output` in a group, `\output` assigned inside an output routine
   (reentrancy semantics beyond the tested vlist case), and `\holdinginserts`
   restoration inside user output are not oracle-gated.
-- `\insert` box registers beyond 255, full `\vsplit` mark edge cases, and
-  `\showlists` insertion split counts need more coverage.
+- `\insert` box registers beyond 255, `\showlists` insertion split counts,
+  and the interaction of mark classes with columns/floats in real LaTeX
+  output routines need more coverage.  The engine side of `\newmarks` is
+  covered; whether the full LaTeX kernel reaches and runs `\NewMarkClass`
+  depends on unrelated missing PDF primitives (the current real-format run
+  stops earlier at `\pdfglyphtounicode`, M3).
 - `\leaders`/`\cleaders`/`\xleaders` remain M2a; `\shipout` leaders share the
   same M3 gap.
 - Display math/alignment page breaking around `\output` is only exercised
