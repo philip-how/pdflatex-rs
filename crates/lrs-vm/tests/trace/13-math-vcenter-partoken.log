@@ -1,0 +1,91 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-vcenter-partoken.tex
+(./13-math-vcenter-partoken.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+[]\tenrm ab
+
+\hbox(6.94444+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\hbox(5.97223+0.97221)x100.0
+.\mathon
+.\vbox(5.97223+0.97221)x100.0
+..\hbox(6.94444+0.0)x100.0
+...\hbox(0.0+0.0)x0.0
+...\tenrm a
+...\tenrm b
+...\penalty 10000
+...\glue(\parfillskip) 0.0
+...\glue(\rightskip) 0.0
+.\mathoff
+
+! OK.
+l.15 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 17--17
+[]\tenrm a
+
+\hbox(4.30554+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\hbox(4.65277+0.0)x100.0
+.\mathon
+.\vbox(4.65277+-0.34723)x100.0
+..\hbox(4.30554+0.0)x100.0
+...\hbox(0.0+0.0)x0.0
+...\tenrm a
+...\penalty 10000
+...\glue(\parfillskip) 0.0
+...\glue(\rightskip) 0.0
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 20--20
+[]\tenrm ab
+
+\hbox(6.94444+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\hbox(5.97223+0.97221)x100.0
+.\mathon
+.\vbox(5.97223+0.97221)x100.0
+..\hbox(6.94444+0.0)x100.0
+...\hbox(0.0+0.0)x0.0
+...\tenrm a
+...\tenrm b
+...\penalty 10000
+...\glue(\parfillskip) 0.0
+...\glue(\rightskip) 0.0
+.\mathoff
+
+! OK.
+l.21 \showbox0
+              
+
+ )
+No pages of output.

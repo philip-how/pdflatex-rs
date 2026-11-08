@@ -989,7 +989,7 @@ impl Vm {
         just_box
     }
 
-    /// partoken.ch: at the end of a vbox/vtop, `\partokencontext>0`
+    /// partoken.ch: at the end of a vbox/vtop/vcenter, `\partokencontext>0`
     /// reinserts the paragraph token instead of calling `end_graf`
     /// directly.  Returns true when the caller must leave the box open so
     /// the reinserted token can finish the paragraph first.

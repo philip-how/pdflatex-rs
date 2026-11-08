@@ -302,10 +302,10 @@ pub struct Vm {
     /// The discretionary node and brace stage being assembled by
     /// `build_discretionary` (`tex.web` §1109, not saved).
     pub(crate) disc_stack: Vec<(NodeId, u8)>,
-    /// `\eqno`/`\leqno`'s `saved(0)` while the equation-number mlist is
+    /// Nested `\eqno`/`\leqno` `saved(0)` values while their mlists are
     /// scanned (`tex.web` §1173).  Transient like `disc_stack`; it never
     /// spans a format checkpoint.
-    pub(crate) eqno: Option<u8>,
+    pub(crate) eqno: Vec<u8>,
 }
 
 impl std::ops::Deref for Vm {
@@ -469,7 +469,7 @@ impl Vm {
             reswitch: false,
             cancel_boundary: false,
             disc_stack: Vec::new(),
-            eqno: None,
+            eqno: Vec::new(),
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;

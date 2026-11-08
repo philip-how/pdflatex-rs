@@ -293,8 +293,7 @@ impl Vm {
                 }
             }
             self.unsave();
-            l = self.eqno == Some(1);
-            self.eqno = None;
+            l = self.eqno.pop() == Some(1);
             // `check_math_fonts` returns the complete danger state; TeX's
             // explicit `danger:=false` before the second check is included
             // in this return value.
@@ -1013,7 +1012,7 @@ impl Vm {
             self.off_save();
             return;
         }
-        self.eqno = Some(self.cur_chr as u8);
+        self.eqno.push(self.cur_chr as u8);
         // §1173: "Go into ordinary math mode" for the equation number.
         self.push_math(MATH_SHIFT_GROUP);
         self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
@@ -1043,6 +1042,9 @@ impl Vm {
 
     /// §1120: the `vcenter_group` closing brace.
     pub(crate) fn finish_vcenter(&mut self) {
+        if self.partoken_box_close() {
+            return;
+        }
         self.end_graf();
         self.unsave();
         let (code, val) = self.box_specs.pop().unwrap_or((1, 0));

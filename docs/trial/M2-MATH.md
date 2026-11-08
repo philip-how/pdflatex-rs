@@ -3,7 +3,7 @@
 Status: the accent/fraction/delimiter/display slice is implemented on
 `t3/math-accent-noads`, merged with the reviewed alignment schema-9 base
 (`origin/tex-engine-trial` at `6fefdf2`).  The combined tree passes
-`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has **256**
+`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has **258**
 entries (the 221 pre-slice traces, 15 alignment traces, and 20 new math
 traces).  Every `13-math-*` trace is now gated and was checked live with
 `scripts/vm-diff.sh` against pdfTeX 3.141592653-2.6-1.40.29.
@@ -89,12 +89,11 @@ Oracle-backed, end-to-end semantics for:
 - General wrong-mode group recovery, `\vadjust`, marks, inserts,
   alignments inside displays, and `\end` inside math remain outside this
   slice.  `\eqno` in non-math modes takes the forbidden-case diagnostic,
-  not missing-`$` insertion.  `\partokencontext>0` at the `\vcenter`
-  close is still one of M2b's unwired >1 sites; no silent fallback is
-  claimed.
+  not missing-`$` insertion. The vcenter closing path now uses the same
+  paragraph-token hook as vbox/vtop, including context 0 and explicit par.
 - pdfTeX font expansion/protrusion in `hpack`/`line_break` belongs to
   M2b.
-- `\eqno`'s saved `leqno` flag is a transient `Vm` field, like
+- `\eqno`/`\leqno` directions use a nested transient `Vm` stack, like
   `disc_stack`; it is not serialized.  A format/checkpoint taken in the
   middle of an equation number would lose it; snapshots are still
   structural, not mid-formula execution continuation.  No serialized
@@ -223,3 +222,15 @@ traces preserve it because no serialized layout changed.
   `\vbox` for that reason.
 - Text `\accent` remains undefined, so the first document using it will
   fail until that separate slice lands.
+
+## Sol-high review corrections
+
+Sol completed the bounded construction/display review and found two
+blockers. Equation-number directions are now stacked, preserving the outer
+leqno/eqno choice across nested displays. Vcenter closure now defers through
+the paragraph-token hook instead of bypassing a redefined par. New oracle
+traces cover both nested direction combinations, vcenter contexts 1 and 0,
+and explicit paragraph completion. The regressions match live pdfTeX;
+PASSING=258. The stack remains transient: ordinary dump rejects the open
+math groups, and structural snapshots do not promise mid-formula execution
+continuation. No serialized layout change was introduced.
