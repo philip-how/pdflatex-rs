@@ -13,10 +13,13 @@ next.  Keep it short; replace, don't append history.
   providers or using the free tier to bypass the pause. Keep the next pricing
   boundary scheduled in this manager thread using explicit UTC timestamps;
   recheck the time on delivery (a delayed wake may land in another window).
+  Initial pause: 2026-11-09 00:55 UTC; scheduled task
+  `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  A strong model reviews: read-only, capped length, file:line + verified
-  repros.  Reviews were high-value every time (found 30+ real bugs); keep
+  Grok 4.7 reviews; verify its findings and use Sol/Terra for consequential
+  or disputed decisions. Reviews are read-only, capped, file:line + verified
+  repros. Reviews were high-value every time (found 30+ real bugs); keep
   one after each merged milestone chunk and before every fan-out.
 - Push back on reviewers too: they lack context (e.g. flagged work already
   in flight, wanted to drop the compact `u32` token).
@@ -45,10 +48,12 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Review fixes** (11 items, brief in chat: streaming host output first,
-   then \futurelet, \global\font, \ifx payloads, \pdfprimitive, \the<font>,
-   box moves, box regs >255, arena leaks, patterns after dump, Rc sharing in
-   dumps).  Branch `vm-review-fixes`.
+1. **Review fixes:** original 11 implemented on `vm-review-fixes`;
+   candidate `f4b7e3c`, independently green VM/kpse tests, PASSING=154.
+   Grok's scanner bug and mixed-trace coverage finding are fixed; PLAN now
+   explicitly limits the INITEX-only reload exception. Still outstanding:
+   replace thread-local snapshot identity tables with explicit owned state
+   (PLAN forbids global mutable state), then focused review before merging.
 2. **latex.ltx format build driver** (brief in chat), resume from
    `vm-latex-fmt` WIP commit 0429a8d.  Start it after fix 1 (streaming
    output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
