@@ -223,5 +223,64 @@ Underfull \hbox (badness 10000) detected at line 25
 l.26 \showbox0
               
 
+> \box0=
+\hbox(7.5+2.5)x29.40054
+.\mathon
+.\hbox(7.5+2.5)x29.40054
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni x
+..\glue(\thinmuskip) 0.0
+..\hbox(7.5+2.5)x10.81717
+...\hbox(7.5+2.5)x2.77779
+....\tenrm [
+...\teni y
+...\kern0.35878
+...\hbox(7.5+2.5)x2.77779
+....\tenrm ]
+..\glue(\thinmuskip) 0.0
+..\teni z
+..\kern0.4398
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.28 \showbox0
+              
+
+> \box0=
+\hbox(14.5001+9.50012)x42.9295
+.\mathon
+.\hbox(14.5001+9.50012)x42.9295
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^R
+..\teni x
+..\glue(\thinmuskip) 0.0
+..\hbox(11.50008+6.50009)x17.23035
+...\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+....\tenex ^^P
+...\hbox(8.24286+5.04442)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.28589
+.....\hbox(4.30554+0.0)x5.28589 []
+.....\kern1.23732
+.....\rule(0.39998+0.0)x*
+.....\kern0.39998
+.....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil []
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+....\tenex ^^Q
+..\glue(\thinmuskip) 0.0
+..\teni y
+..\kern0.35878
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^S
+.\mathoff
+
+! OK.
+l.30 \showbox0
+              
+
  )
 No pages of output.

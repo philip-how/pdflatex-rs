@@ -290,5 +290,285 @@ l.27 \showbox0
 l.29 \showbox0
               
 
+
+Underfull \hbox (badness 10000) in paragraph at lines 30--30
+                  
+
+\hbox(0.0+0.0)x35.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (4.46071pt too wide) detected at line 30
+\teni a\tenrm +\teni b\tenrm =\teni c
+
+\hbox(6.94444+0.83333)x25.0
+.\teni a
+.\tenrm +
+.\teni b
+.\tenrm =
+.\teni c
+
+> \box0=
+\vbox(7.77777+0.0)x35.0
+.\hbox(0.0+0.0)x35.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x25.0, shifted 10.0, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.31 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 32--32
+                  
+
+\hbox(0.0+0.0)x30.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(7.77777+0.0)x40.0
+.\hbox(0.0+0.0)x30.0, shifted 10.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x29.46071, shifted 10.26965, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.33 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 34--34
+                  
+
+\hbox(0.0+0.0)x40.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(7.77777+0.0)x40.0
+.\hbox(0.0+0.0)x40.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x29.46071, shifted 0.26965, display
+..\teni a
+..\tenrm +
+..\teni b
+..\tenrm =
+..\teni c
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.35 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 36--36
+     
+
+\hbox(0.0+0.0)x35.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 36--36
+       
+
+\hbox(0.0+0.0)x15.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\glue 0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(7.77777+0.0)x35.0
+.\hbox(0.0+0.0)x35.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(5.83333+1.94444)x18.75467, shifted 13.12267, display
+..\teni x
+..\tenrm +
+..\teni y
+..\kern0.35878
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(0.0+0.0)x15.0, shifted 20.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\glue 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.37 \showbox0
+              
+
  )
 No pages of output.

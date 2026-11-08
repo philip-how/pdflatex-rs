@@ -6,10 +6,10 @@
 //! passes; decoded variables (`cur_style`, `cur_size`, `cur_mu`) are locals
 //! rather than global mutable state, and `new_hlist` is stored on the noad.
 //!
-//! This is the first M2c slice: fractions, radicals, delimiters, accents,
-//! over/under lines, `\vcenter` and display-math finishing are deliberately
-//! not implemented yet.  They are either unregistered primitives or produce
-//! an explicit unsupported error if a noad reaches the translator.
+//! This slice covers accents, fractions, radicals, delimiters/`\left`/
+//! `\right`, over/under lines, `\vcenter`, and inline/display finishing.
+//! Page building for a top-level display is M2e; `\accent` in text mode is
+//! a separate slice and remains undefined rather than a stub.
 
 use crate::arith;
 use crate::cmd::*;
@@ -248,10 +248,12 @@ impl Vm {
                     (hsize, 0)
                 } else {
                     let n = shape.len() as i32;
+                    // TeX selects the pair for display line `prev_graf+2`
+                    // (1-based in the parshape); our vector is 0-based.
                     let idx = if pg + 2 >= n {
                         shape.len() - 1
                     } else {
-                        (pg + 2) as usize
+                        (pg + 1).clamp(0, n - 1) as usize
                     };
                     let (s, l) = shape[idx];
                     (l, s)
@@ -3115,6 +3117,121 @@ mod tests {
         assert!(found, "rel penalty missing from second pass");
         vm.nodes.flush_node_list(Some(out));
         assert_eq!(vm.nodes.live_count(), 0, "mlist_to_hlist leaked nodes");
+    }
+
+    #[test]
+    fn constructed_math_noads_own_and_free_every_field() {
+        use crate::eqtb::FontSub;
+        use crate::fonts::FontInfo;
+
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut font = FontInfo::null();
+        font.bc = 1;
+        font.ec = 2;
+        font.widths = vec![0, 10, 20];
+        font.heights = vec![0, 5, 6];
+        font.depths = vec![0, 1, 2];
+        font.italics = vec![0, 0, 0];
+        font.char_info[1] = CharInfo {
+            width_index: 1,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 0,
+            tag: 0,
+            remainder: 0,
+        };
+        font.char_info[2] = CharInfo {
+            width_index: 2,
+            height_index: 2,
+            depth_index: 2,
+            italic_index: 0,
+            tag: 0,
+            remainder: 0,
+        };
+        font.params = vec![0; 22];
+        vm.fonts.push(font);
+        let fid = vm.font_ptr();
+        for sub in [FontSub::Text, FontSub::Script, FontSub::ScriptScript] {
+            for fam in 0..16 {
+                vm.eqtb.set_math_font(sub, fam, fid);
+            }
+        }
+
+        let char_field = MathField::MathChar {
+            fam: 0,
+            character: 1,
+        };
+        let ord = |character| {
+            let mut n = NoadNode::new(ORD_NOAD);
+            n.nucleus = MathField::MathChar { fam: 0, character };
+            n
+        };
+
+        // Accent: nucleus and accent fields, plus scripts moved into the
+        // accentee box.
+        let script = vm.nodes.alloc(Node::Noad(ord(1)));
+        let accent = vm.nodes.alloc(Node::Noad(NoadNode {
+            accent: MathField::MathChar {
+                fam: 0,
+                character: 2,
+            },
+            nucleus: char_field.clone(),
+            supscr: MathField::SubMlist(Some(script)),
+            ..NoadNode::new(ACCENT_NOAD)
+        }));
+        let out = vm.mlist_to_hlist(Some(accent), TEXT_STYLE, false).unwrap();
+        vm.nodes.flush_node_list(Some(out));
+        assert_eq!(vm.nodes.live_count(), 0, "accent translation leaked");
+
+        // Fraction with withdelims fields.
+        let num = vm.nodes.alloc(Node::Noad(ord(1)));
+        let den = vm.nodes.alloc(Node::Noad(ord(2)));
+        let frac = vm.nodes.alloc(Node::Noad(NoadNode {
+            nucleus: MathField::SubMlist(Some(num)),
+            subscr: MathField::SubMlist(Some(den)),
+            thickness: DEFAULT_CODE,
+            left_delimiter: Delimiter {
+                small_fam: 0,
+                small_char: 1,
+                large_fam: 0,
+                large_char: 2,
+            },
+            right_delimiter: Delimiter {
+                small_fam: 0,
+                small_char: 2,
+                large_fam: 0,
+                large_char: 1,
+            },
+            ..NoadNode::new(FRACTION_NOAD)
+        }));
+        let out = vm.mlist_to_hlist(Some(frac), TEXT_STYLE, false).unwrap();
+        vm.nodes.flush_node_list(Some(out));
+        assert_eq!(vm.nodes.live_count(), 0, "fraction translation leaked");
+
+        // A `\left...\right` pair with extensible/null delimiters.
+        let mut left = NoadNode::new(LEFT_NOAD);
+        left.left_delimiter = Delimiter {
+            small_fam: 0,
+            small_char: 1,
+            large_fam: 0,
+            large_char: 2,
+        };
+        let left = vm.nodes.alloc(Node::Noad(left));
+        let inner = vm.nodes.alloc(Node::Noad(ord(1)));
+        vm.nodes.set_link(left, Some(inner));
+        let mut right = NoadNode::new(RIGHT_NOAD);
+        right.left_delimiter = Delimiter {
+            small_fam: 0,
+            small_char: 2,
+            large_fam: 0,
+            large_char: 1,
+        };
+        let right = vm.nodes.alloc(Node::Noad(right));
+        vm.nodes.set_link(left, Some(inner));
+        vm.nodes.set_link(inner, Some(right));
+        let out = vm.mlist_to_hlist(Some(left), TEXT_STYLE, false).unwrap();
+        vm.nodes.flush_node_list(Some(out));
+        assert_eq!(vm.nodes.live_count(), 0, "left/right translation leaked");
     }
 
     #[test]

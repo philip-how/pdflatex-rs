@@ -284,7 +284,103 @@ l.25 \showbox0
 <inserted text> 
                 $
 ...
-l.26 \end
+l.26 \setbox0=\hbox{\radical
+                            "270370{x}}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.26 \setbox0=\hbox{\radical"270370{x}}
+                                       
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.27 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.28 \setbox0=\hbox{a\over
+                           b}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.28 \setbox0=\hbox{a\over b}
+                             
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.29 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.30 \setbox0=\hbox{\above
+                           2pt b}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.30 \setbox0=\hbox{\above 2pt b}
+                                 
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(7.5+2.5)x9.60417
+.\mathon
+.\hbox(7.5+2.5)x9.60417
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.31 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.32 \end
          
 I've inserted a begin-math/end-math symbol since I think
 you left one out. Proceed, with fingers crossed.
@@ -293,7 +389,7 @@ you left one out. Proceed, with fingers crossed.
 <inserted text> 
                 }
 ...
-l.26 \end
+l.32 \end
          
 I've inserted something that you may have forgotten.
 (See the <inserted text> above.)
@@ -305,7 +401,7 @@ my insertion and my current dilemma will both disappear.
 <inserted text> 
                 $
 ...
-l.26 \end
+l.32 \end
          
 I've inserted a begin-math/end-math symbol since I think
 you left one out. Proceed, with fingers crossed.
@@ -314,7 +410,7 @@ you left one out. Proceed, with fingers crossed.
 <inserted text> 
                 }
 ...
-l.26 \end
+l.32 \end
          
 I've inserted something that you may have forgotten.
 (See the <inserted text> above.)
@@ -326,7 +422,7 @@ my insertion and my current dilemma will both disappear.
 <inserted text> 
                 $
 ...
-l.26 \end
+l.32 \end
          
 I've inserted a begin-math/end-math symbol since I think
 you left one out. Proceed, with fingers crossed.
@@ -335,7 +431,7 @@ you left one out. Proceed, with fingers crossed.
 <inserted text> 
                 }
 ...
-l.26 \end
+l.32 \end
          
 I've inserted something that you may have forgotten.
 (See the <inserted text> above.)
@@ -347,7 +443,7 @@ my insertion and my current dilemma will both disappear.
 <inserted text> 
                 $
 ...
-l.26 \end
+l.32 \end
          
 I've inserted a begin-math/end-math symbol since I think
 you left one out. Proceed, with fingers crossed.
@@ -356,7 +452,70 @@ you left one out. Proceed, with fingers crossed.
 <inserted text> 
                 }
 ...
-l.26 \end
+l.32 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.32 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.32 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.32 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.32 \end
+         
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.32 \end
+         
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.32 \end
          
 I've inserted something that you may have forgotten.
 (See the <inserted text> above.)
