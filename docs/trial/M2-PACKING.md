@@ -62,13 +62,12 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   snapshot: new fields (`pack_begin_line`, `adjust_active`,
   `adjust_head/tail`, page builder skeleton, `split_first/bot_mark`) are
   in `FormatState`.  Combined with the M1 integer-parameter additions on
-  `t3/5327de79`, the merged format schema is **version 5**; the
-  expected-header tests assert 5 and reject version 2.  Both source tracks
-  had independently called their layout version 4, so neither set of old
-  `.lfmt` files is loadable.  The M2b paragraph slice adds hyphen-minimum
-  fields to language whatsits, so on top of M1 it is **version 7** (see
-  `M2B-PARAGRAPHS.md`); the unmerged M2c candidate independently used
-  version 6, and schema-5/6 files are rejected.
+  `t3/5327de79`, the M2a format schema was **version 5**; the M2b
+  paragraph slice added hyphen-minimum fields to language whatsits and
+  used **version 7** (see `M2B-PARAGRAPHS.md`); the M2c math candidate
+  independently used version 6.  The combined integration candidate is
+  **version 8**, its header assertions require 8, and schema-5/6/7 files
+  are rejected.
 
 ## Source sections
 

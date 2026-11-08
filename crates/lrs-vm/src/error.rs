@@ -4,8 +4,8 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
 use crate::{
-    ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE, InputName, InputState, LexState,
-    MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY, Vm,
+    InputName, InputState, LexState, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING,
+    ERROR_STOP_MODE, MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY,
 };
 
 impl Vm {
@@ -425,11 +425,6 @@ impl Vm {
     pub fn show_activities(&mut self) {
         let mut levels = self.nest.clone();
         levels.push(self.cur_list.clone());
-        self.depth_threshold = self.eqtb.int_par(crate::eqtb::SHOW_BOX_DEPTH_CODE);
-        self.breadth_max = self.eqtb.int_par(crate::eqtb::SHOW_BOX_BREADTH_CODE);
-        if self.breadth_max <= 0 {
-            self.breadth_max = 5;
-        }
         self.print_nl("");
         self.print_ln();
         for level in levels.iter().rev() {

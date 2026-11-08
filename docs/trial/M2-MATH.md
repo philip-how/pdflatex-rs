@@ -1,17 +1,19 @@
 # M2c math API (first reviewable slice)
 
 Status: first coherent slice implemented and green after the seven Grok
-review blockers were fixed.  `cargo test -p lrs-vm -p lrs-kpse` passes;
-`tests/trace/PASSING` is **193** (177 merged baseline, 15 gated math
-traces, and the nullfont box regression fixed here).  Each new math trace
-was also checked live with `scripts/vm-diff.sh`.  The real format build
-(`scripts/vm-latex-fmt.sh none`, release binary, no tracing) still
-executes `fontmath.ltx` past line 189 and stops at line 410
-`\mathaccent` undefined — the next documented gap — so the math-class
-prerequisite is met by real semantics, not placeholders.  Do not describe
-M2c as complete until every gap below is closed and the full `13-*` math
-corpus is gated.  The candidate is not merged and no format/reload
-acceptance is claimed.
+review blockers and two high-effort Sol blockers were fixed.  It is now
+merged with the reviewed M2b paragraph track in the integration candidate
+branch `t3/integrate-math-paragraph-tracks`.  The combined tree passes
+`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` is **221** and
+the format-reload harness replays every gated trace through the combined
+schema-8 snapshot.  Each math trace was also checked live with
+`scripts/vm-diff.sh`.  The real format build (`scripts/vm-latex-fmt.sh
+none`, release binary, no tracing) still executes `fontmath.ltx` past
+line 189 and stops at line 410 `\mathaccent` undefined — the next
+documented gap — so the math-class prerequisite is met by real semantics,
+not placeholders.  Do not describe M2c as complete until every gap below
+is closed and the full `13-*` math corpus is gated.  No format acceptance
+is claimed.
 
 This document is the hand-off contract for the math module
 (`crates/lrs-vm/src/mathmode.rs`) and the math node variants in
@@ -48,10 +50,9 @@ The first candidate's seven verified edge bugs are fixed against
    and leaves `y` in the surrounding mlist, as TeX does.
 6. `main_control` dispatches `char_given` like `letter`/`other_char` in
    math and horizontal mode.  `\chardef\xx=65` then `$\xx$` gives
-   `\teni A`; `\mathord\xx` and text `A\xx B` also match.  Vertical-mode
-   `char_given` still follows the pre-existing "typesetting characters"
-   placeholder because starting a paragraph is M2b's `new_graf`, not
-   duplicated here.
+   `\teni A`; `\mathord\xx` and text `A\xx B` also match.  In the
+   combined tree vertical-mode `char_given` starts a paragraph through
+   M2b's `new_graf` and then runs the same character path.
 7. `scan_dimen` applies `attach_sign` (and the optional space) after both
    `mu` and infinite (`fil`/`fill`) units, without double-negating the
    glue width that `scan_glue` handles itself.  Negative and positive
@@ -59,6 +60,9 @@ The first candidate's seven verified edge bugs are fixed against
    `\mskip`/`\mkern` outside math now take the explicit
    missing-`$`/`insert_dollar_sign` path (offending token backed up,
    inserted `$` marked as inserted) instead of silently appending glue.
+   In the combined tree the inserted shift starts a real paragraph in
+   vertical mode and the rescan reaches the requested mu glue, so recovery
+   continues instead of stopping at the old unsupported vertical path.
 
 ## Scope of this slice
 
@@ -102,11 +106,15 @@ oracle, and are the next concrete failures:
   are simply not registered.
 - `\eqno`/`\leqno` (display only).
 - Exact `Missing $ inserted` recovery for math-only commands used outside
-  math and for `$` in vertical mode: only `insert_dollar_sign`'s first
-  observable steps are implemented (back up the offending token, insert a
-  marked `$`); the subsequent wrong-mode group recovery is simplified, so
-  it is not claimed.  The vertical-mode case still reports an explicit
-  unsupported error instead of looping.
+  math: the first observable steps are implemented (back up the offending
+  token, insert a marked `$`), the combined paragraph builder handles the
+  vertical-mode shift, and mu-command recovery continues through the
+  requested glue.  The general wrong-mode group recovery (for example
+  `$`/`}` nesting errors) is still simplified, so it is not claimed.
+- External vertical-mode math paragraphs cannot be log-compared end to
+  end yet because the page builder is M2e; the gated regressions use
+  internal `\vbox` vertical mode, which exercises the same
+  `start_paragraph_from_token`/`new_graf` dispatch.
 
 ## Verified next failures
 
@@ -154,11 +162,14 @@ spacing table, and second-pass `\relpenalty` insertion plus a leak check.
 ## Format schema
 
 Adding serialized node variants and nest fields changes the snapshot
-layout.  The merged M1/diagnostics tree uses schema **5**; this branch
-therefore bumps to **6** and the expected-header test asserts 6.  Any
-future independent serialized-layout change must pick a fresh schema
-number and update all header assertions; schema-5 `.lfmt` files are not
-compatible with this branch.
+layout.  The math slice independently used schema **6** on top of the
+schema-5 M1/packing tree, and the reviewed M2b paragraph slice used schema
+**7**.  The combined candidate therefore uses schema **8**: the header
+assertions and rejection test require 8, and schemas 5-7 are not
+loadable.  `snapshot::tests::live_mathlists_and_paragraph_nests_survive_a_snapshot`
+round-trips a live noad mlist, an incompleat fraction, `math_target`, and
+an enclosing horizontal paragraph level.  Any future serialized-layout
+change must pick a fresh schema number and update every header assertion.
 
 ## API
 
@@ -210,21 +221,31 @@ compatible with this branch.
 - `13-math-mu-outside` — `\mskip`/`\mkern` in horizontal mode take
   `insert_dollar_sign`'s missing-`$` path; the trace then closes the
   inserted math/box groups explicitly so the full log is oracle-checked.
+- `13-math-vertical-entry` — `$...$` starts a paragraph in internal
+  vertical mode (`\vbox`), both with an explicit `\par` and at a closing
+  brace; `\showbox` sees the real math noad in the line box.
+- `13-math-vertical-mu-recovery` — vertical `\mkern`/`\mskip` recover via
+  one inserted `$`, start the paragraph, reach `REACHED-*` messages, and
+  finish with a bounded box instead of retrying to the error cutoff.
+- `13-math-partokencontext-vbox` — `\partokencontext` plus inline math in
+  hboxes/vboxes (including nested boxes): `\everypar`, `\everyhbox`,
+  `\everyvbox` and the configured paragraph token run exactly as pdfTeX;
+  context 0 and an explicit `\par` do not insert the token.
 - `13-math-display` and `13-math-fraction` remain ungated and are the
-  named next failures: display needs M2b's `\noindent`/`new_graf` (the
-  current first difference is `\noindent` undefined, then display
-  finishing), and fractions need `\over`/`make_fraction`.
+  named next failures: display needs the M2e page/output path for external
+  vertical math and the display builder, and fractions need
+  `\over`/`make_fraction`.
 
 ## High-effort re-review corrections
 
 Sol verified the seven original fixes, then found two further blockers.
-An unsupported vertical-mode math entry now terminates instead of retrying
-backed-up mu commands to the 100-error cutoff. Integration with M2b must
-replace that unsupported path with real paragraph entry. A failed make_ord
-font/glyph fetch now clears the actual nucleus, as tex.web fetch does, so
-conversion does not diagnose the same missing character again. The inherited
-font-character printer now uses TeX byte-string printing for ligature codes.
-New missing-family/glyph and ligature-display traces match live pdfTeX;
-PASSING=195 after these corrections. Vertical-mode mkern/mskip both terminate
-with exactly one missing-dollar and one unsupported-feature error before
-paragraph integration. This is not full math acceptance.
+A failed make_ord font/glyph fetch now clears the actual nucleus, as
+tex.web fetch does, so conversion does not diagnose the same missing
+character again. The inherited font-character printer now uses TeX
+byte-string printing for ligature codes. New missing-family/glyph and
+ligature-display traces match live pdfTeX; PASSING=195 after those
+corrections on the math-only tree. The interim fatal guard for unsupported
+vertical math entry is gone: the combined tree uses M2b's
+`start_paragraph_from_token`/`new_graf`, and the new vertical
+math/mkern/mskip traces match live pdfTeX with bounded continuation. This
+is still not full math acceptance.

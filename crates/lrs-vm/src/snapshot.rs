@@ -304,12 +304,8 @@ impl FormatState {
             .map(|state| FormatInputState::capture(state, &mut capture))
             .collect();
         let cur_val = cur_val.capture_format(&mut capture);
-        let split_first_mark = split_first_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
-        let split_bot_mark = split_bot_mark
-            .as_ref()
-            .map(|list| capture.intern(list));
+        let split_first_mark = split_first_mark.as_ref().map(|list| capture.intern(list));
+        let split_bot_mark = split_bot_mark.as_ref().map(|list| capture.intern(list));
 
         FormatState {
             token_lists: capture.into_table(),
@@ -666,8 +662,7 @@ mod tests {
     fn live_mathlists_and_paragraph_nests_survive_a_snapshot() {
         use crate::cmd::{HMODE, MMODE};
         use crate::nodes::{
-            MathField, MathTarget, NoadField, NoadNode, Node, SemanticNest, FRACTION_NOAD,
-            ORD_NOAD,
+            MathField, MathTarget, NoadField, NoadNode, Node, SemanticNest, FRACTION_NOAD, ORD_NOAD,
         };
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
         let font = crate::ids::FontId(0);
@@ -767,7 +762,10 @@ mod tests {
         ));
         assert!(matches!(
             state.nodes.get(frac),
-            Some(Node::Noad(NoadNode { kind: FRACTION_NOAD, .. }))
+            Some(Node::Noad(NoadNode {
+                kind: FRACTION_NOAD,
+                ..
+            }))
         ));
 
         let paragraph = &state.nest[0];

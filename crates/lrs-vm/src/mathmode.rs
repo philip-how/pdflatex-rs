@@ -1087,15 +1087,13 @@ impl Vm {
         }
         let Some(p) = self.nodes.link(q) else { return };
         let p_char = match self.nodes.get(p) {
-            Some(Node::Noad(n)) if (ORD_NOAD..=PUNCT_NOAD).contains(&n.kind) => {
-                match n.nucleus {
-                    MathField::MathChar {
-                        fam: pfam,
-                        character: pch,
-                    } if pfam == fam => pch,
-                    _ => return,
-                }
-            }
+            Some(Node::Noad(n)) if (ORD_NOAD..=PUNCT_NOAD).contains(&n.kind) => match n.nucleus {
+                MathField::MathChar {
+                    fam: pfam,
+                    character: pch,
+                } if pfam == fam => pch,
+                _ => return,
+            },
             _ => return,
         };
         // §680: mark the first character as `math_text_char` as soon as the
@@ -1539,8 +1537,7 @@ impl Vm {
                 Some(Node::Kern { width, subtype }) => {
                     if subtype == MU_GLUE {
                         let mut arith_error = false;
-                        let (mut n, mut f) =
-                            arith::x_over_n(ctx.mu, 0x10000, &mut arith_error);
+                        let (mut n, mut f) = arith::x_over_n(ctx.mu, 0x10000, &mut arith_error);
                         if f < 0 {
                             n -= 1;
                             f += 0x10000;

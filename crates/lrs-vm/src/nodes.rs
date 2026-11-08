@@ -6,11 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
-use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
+use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -159,8 +159,9 @@ impl MathField {
 
     pub fn math_char(&self) -> Option<(u8, u8)> {
         match *self {
-            MathField::MathChar { fam, character }
-            | MathField::MathTextChar { fam, character } => Some((fam, character)),
+            MathField::MathChar { fam, character } | MathField::MathTextChar { fam, character } => {
+                Some((fam, character))
+            }
             _ => None,
         }
     }
@@ -244,9 +245,15 @@ pub enum NoadField {
 /// (TeX's `saved(0)` field pointer, kept typed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MathTarget {
-    Field { noad: NodeId, field: NoadField },
+    Field {
+        noad: NodeId,
+        field: NoadField,
+    },
     /// `\mathchoice`: choose one of the four mlists of `noad`.
-    Choice { noad: NodeId, stage: u8 },
+    Choice {
+        noad: NodeId,
+        stage: u8,
+    },
 }
 
 /// A whatsit (`tex.web` §135).  The pdfTeX variants leave room for the
@@ -898,12 +905,7 @@ impl NodeArena {
                     *leader = self.copy_node_list(*leader);
                 }
                 Node::Noad(n) => {
-                    for field in [
-                        &mut n.nucleus,
-                        &mut n.supscr,
-                        &mut n.subscr,
-                        &mut n.accent,
-                    ] {
+                    for field in [&mut n.nucleus, &mut n.supscr, &mut n.subscr, &mut n.accent] {
                         match field {
                             MathField::SubBox(id) => *id = self.copy_node_list(Some(*id)).unwrap(),
                             MathField::SubMlist(list) => *list = self.copy_node_list(*list),
@@ -1519,12 +1521,12 @@ impl Vm {
         } else {
             // §1120: a box completed in math mode becomes an ord noad whose
             // nucleus is a sub_box.
-            let n = self.nodes.alloc(crate::nodes::Node::Noad(
-                crate::nodes::NoadNode {
+            let n = self
+                .nodes
+                .alloc(crate::nodes::Node::Noad(crate::nodes::NoadNode {
                     nucleus: crate::nodes::MathField::SubBox(node),
                     ..crate::nodes::NoadNode::new(crate::nodes::ORD_NOAD)
-                },
-            ));
+                }));
             self.tail_append(n);
         }
     }
@@ -2523,8 +2525,7 @@ impl Vm {
         self.display_prefix.push(c);
         match field {
             MathField::Empty => {}
-            MathField::MathChar { fam, character }
-            | MathField::MathTextChar { fam, character } => {
+            MathField::MathChar { fam, character } | MathField::MathTextChar { fam, character } => {
                 self.print_ln();
                 let prefix = self.display_prefix.clone();
                 self.print_bytes(&prefix);

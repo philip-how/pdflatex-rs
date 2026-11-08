@@ -9,7 +9,7 @@ use crate::ids::*;
 use crate::nodes::BoxContext;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
+use crate::{Vm, INSERTED, TERM_AND_LOG, TERM_ONLY};
 
 impl Vm {
     // §1029: main_control.

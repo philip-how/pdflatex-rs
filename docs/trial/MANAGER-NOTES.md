@@ -102,13 +102,12 @@ next.  Keep it short; replace, don't append history.
    Full VM/kpse suite green, PASSING201, merged code matches tested tree.
    Schema7; API/gaps in M2B-PARAGRAPHS.md. INITEX-only fixture changes
    reviewed appropriate but do not establish reload hyphenation coverage.
-   M2c corrected candidate `8d0c0bd`, origin/t3/fix-m2c-math-review-blockers,
+   M2c corrected candidate `8d0c0bd`/`a6f472b`, origin/t3/fix-m2c-math-review-blockers,
    worktree t3-7c08cc74, schema6. Seven Grok blockers addressed with six
    new oracle traces; manager VM/kpse suite independently green, PASSING193.
-   Keep math UNMERGED until fresh Sol review explicitly high completes:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A0ba01f67-42e0-4ffa-891c-b82615fce08e`.
-   Then integrate with paragraph source, resolving shared dispatch/scanner/
-   nodes changes; combined serialized layout needs schema8 and assertions.
+   Fresh Sol high review completed; integration candidate is
+   `t3/integrate-math-paragraph-tracks` (schema8, PASSING221) and awaits a
+   fresh Sol/Terra HIGH combined review before fan-out/merge.
    No fake primitives; next real-format blocker remains mathaccent at
    fontmath.ltx410. Accents/fractions/delimiters after reviewed integration.
    Both implementations started from reviewed packing/main. Diagnostics
