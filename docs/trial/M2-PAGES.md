@@ -3,7 +3,7 @@
 Status: the first reviewable page-builder/output-routine slice is implemented
 on `t3/dbbf88eb`, based on the reviewed schema-9 tree at `f196519` (alignment
 aux-state merge `90fdc43`) and merged with the reviewed math constructions
-(`a5b8fb0`/`main 1b4d304`).  Twenty live pdfTeX 3.141592653-2.6-1.40.29
+(`a5b8fb0`/`main 1b4d304`).  Twenty-one live pdfTeX 3.141592653-2.6-1.40.29
 traces (`scripts/vm-diff.sh`, exact normalizer) cover pages, contributions,
 inserts, TeX82 marks, e-TeX mark classes, `\vadjust`, output reentrancy and
 error cleanup.  This is **not** a claim that M2e or M2 is complete; the gaps
@@ -168,6 +168,8 @@ by `scripts/vm-normalize.py`:
   accounting, `\insertpenalties`, insertion box shown in output.
 - `15-page-inserts-split` — insertion overflow split through `vert_break`,
   remainder carried to the next page, `\tracingpages` `% split` line.
+- `15-page-inserts-scale` — `\count<n>` scaling (500), `\dimen<n>` limit
+  and `\skip<n>` correction plus stretch/shrink in the page goal.
 - `15-page-holdinginserts` — `\holdinginserts>0` leaves insertion nodes in
   box 255 and skips box assembly.
 - `15-page-vsplit-marks` — `\splitfirstmark`/`\splitbotmark` and the
@@ -194,8 +196,8 @@ by `scripts/vm-normalize.py`:
   exercising the `fin_align` page-builder hook.
 
 `cargo test -p lrs-vm -p lrs-kpse` is green and
-`crates/lrs-vm/tests/trace/PASSING` has **278** entries (258 baseline after
-the reviewed math merge plus 20 page/mark traces).  The format-reload test
+`crates/lrs-vm/tests/trace/PASSING` has **279** entries (258 baseline after
+the reviewed math merge plus 21 page/mark traces).  The format-reload test
 runs each gated trace twice.
 
 ### Real-format probe (non-gating)
