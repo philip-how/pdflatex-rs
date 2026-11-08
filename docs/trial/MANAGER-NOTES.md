@@ -17,13 +17,23 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  Grok 4.7 reviews; verify its findings and use Sol/Terra for consequential
+  Grok 4.7 reviews MUST explicitly set contextWindow=256k on Cursor
+  (the tool offers 256k/500k, not the requested 270k; default is costly 500k).
+  Never use 500k. At <=10% remaining in the Composer/Grok usage bucket,
+  switch ALL reviews to GPT-6.1 Terra/Sol through the personal Codex provider.
+  No account quota meter is exposed by the available tools: never claim to
+  monitor the balance or infer it from task counts. While remaining quota is
+  unknown, use Codex reviews conservatively; resume Grok only with a known
+  balance above 10%. Latest user-reported balance: **62%**, 2026-11-08 08:12 UTC;
+  Grok at 256k is enabled again. User will provide periodic balance updates.
+  Verify reviewer findings and use Sol/Terra for consequential
   or disputed decisions. Reviews are read-only, capped, file:line + verified
   repros. Reviews were high-value every time (found 30+ real bugs); keep
   one after each merged milestone chunk and before every fan-out.
 - Push back on reviewers too: they lack context (e.g. flagged work already
   in flight, wanted to drop the compact `u32` token).
-- Every brief: commit+push after each step AND every 20 minutes; never print
+- Every brief: commit+push after each step AND every 5 minutes (recent streams
+  both dropped after ~15 minutes); never print
   >100 lines to the terminal; stream big traces to files.  Disconnects were
   frequent; this rule is what made them cheap.
 - After a failure: check the branch and the worktree (`git worktree list`),
@@ -55,15 +65,16 @@ next.  Keep it short; replace, don't append history.
    and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
    `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
    bound in attach_fraction; PASSING=155 after its regression trace.
-2. **latex.ltx format build driver** (brief in chat), resume from
-   `vm-latex-fmt` WIP commit 0429a8d.  Start it after fix 1 (streaming
+2. **latex.ltx format build driver** (brief in chat), recovered on
+   `t3/30cdac9d` at `5039a01` (unverified WIP, includes original 0429a8d).  Start it after fix 1 (streaming
    output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
    acceptance loop: first-divergence on `\tracingcommands=3` streams.  Expect
    dozens of small fidelity fixes; it is serial work, one agent.  Possible
    parallel helper: a second agent taking divergences in a disjoint area
    (e.g. expl3 intarray/font, \showtokens/\detokenize printing) only if the
    driver reports a queue of known independent bugs.
-3. While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
+3. M2a recovered on `t3/21bdcc6b` at `7c94328` (unverified WIP).
+   While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
      diagnostics, leaders, `\vsplit`, `\lastbox`, `\unhbox`/`\unvbox`,
