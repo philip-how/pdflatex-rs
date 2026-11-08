@@ -24,7 +24,9 @@ next.  Keep it short; replace, don't append history.
   No account quota meter is exposed by the available tools: never claim to
   monitor the balance or infer it from task counts. While remaining quota is
   unknown, use Codex reviews conservatively; resume Grok only with a known
-  balance above 10%. Verify reviewer findings and use Sol/Terra for consequential
+  balance above 10%. Latest user-reported balance: **62%**, 2026-11-08 08:12 UTC;
+  Grok at 256k is enabled again. User will provide periodic balance updates.
+  Verify reviewer findings and use Sol/Terra for consequential
   or disputed decisions. Reviews are read-only, capped, file:line + verified
   repros. Reviews were high-value every time (found 30+ real bugs); keep
   one after each merged milestone chunk and before every fan-out.
