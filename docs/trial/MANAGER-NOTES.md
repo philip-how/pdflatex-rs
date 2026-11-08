@@ -36,6 +36,9 @@ next.  Keep it short; replace, don't append history.
   both dropped after ~15 minutes); never print
   >100 lines to the terminal; stream big traces to files.  Disconnects were
   frequent; this rule is what made them cheap.
+- Delegates push ONLY their explicit feature ref, never `tex-engine-trial`,
+  master/main, or another track. A packing agent violated this; manager
+  restored reviewed source with revert `d6e8543` (no history rewrite).
 - After a failure: check the branch and the worktree (`git worktree list`),
   commit uncommitted WIP as `wip: ... (unverified)`, push, and relaunch with
   "review the WIP critically".
@@ -74,6 +77,10 @@ next.  Keep it short; replace, don't append history.
    (e.g. expl3 intarray/font, \showtokens/\detokenize printing) only if the
    driver reports a queue of known independent bugs.
 3. M2a recovered on `t3/21bdcc6b` at `477d2f6` (unverified WIP).
+   Recovery must port its code/test tree diff from `b5b456e` into a fresh
+   isolated branch; do not merge the old branch (its base commits were reverted
+   on main). Review full resulting tree against reviewed source, not just
+   the old branch merge-base diff.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
