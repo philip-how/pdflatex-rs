@@ -331,6 +331,54 @@ fn default_output_ships_box255() {
 }
 
 #[test]
+fn end_after_leading_glue_or_kern_still_ships_the_final_page() {
+    // `\vskip3pt\end` / `\kern3pt\end` are not empty contribution lists.
+    // TeX re-inputs `\end`, appends a null box, fill glue and a forced
+    // penalty, and the page builder deletes only the leading discardables
+    // on the new page.  The pinned pdfTeX oracle writes one blank page.
+    for (tag, name) in [("endglue", "end-glue"), ("endkern", "end-kern")] {
+        let run = run_ok(tag, name);
+        verify_against_oracle(&run);
+        assert_one_page_summary(&run);
+    }
+}
+
+#[test]
+fn end_after_a_forced_rule_page_ships_the_final_page() {
+    let run = run_ok("endafter", "end-after-page");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains("Output written on end-after-page.pdf (2 pages,"),
+        "trailing glue after an explicit page must ship a second page:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn custom_output_receives_box255_after_trailing_glue() {
+    let run = run_ok("endcustom", "end-custom-output");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+    assert!(
+        run.log.contains("CUSTOM-OUTPUT"),
+        "explicit output routine did not receive the final box:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn empty_end_writes_no_pdf() {
+    let run = run_inline("empty-end", "", false);
+    assert!(
+        run.success && !run.log.contains("Emergency stop"),
+        "ordinary empty \\end must finish cleanly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "empty \\end wrote a PDF");
+    assert!(run.log.contains("No pages of output."), "{}", run.log);
+}
+
+#[test]
 fn count_labels_print_through_the_last_nonzero_count() {
     let run = run_ok("counts", "counts");
     verify_against_oracle(&run);

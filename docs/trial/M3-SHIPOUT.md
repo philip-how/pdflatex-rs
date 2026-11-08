@@ -85,6 +85,23 @@ Ownership seam:
   visibly. Deferred `\openout`/`\write`/`\closeout` execute in exact list
   position through `out_what`; `\language` is consumed silently.
 
+## Page termination (§1039 `its_all_over`)
+
+`\end`/`\dump` end only when the current page and contribution list are both
+empty and `\deadcycles=0`.  Otherwise TeX re-inputs the deferred `\end`,
+appends `\hbox to\hsize{}`, `\vfill` and `\penalty-'10000000000`, and calls
+`build_page`.  Leading glue/kern/penalty on the empty new page is deleted by
+the page builder, not by `its_all_over`; a trailing `\vskip3pt` or `\kern3pt`
+therefore ends with one genuine blank page, and trailing glue after an
+explicit `\shipout` page adds a second blank page.  An explicit `\output`
+routine receives box 255 in that case.  After the default output routine ships
+inline, `build_page` keeps draining the contribution list (the forced break
+node is still at its front); only a fired user output routine returns to the
+main loop.  A genuinely empty `\end` writes no PDF.  Fixtures `end-glue`,
+`end-kern`, `end-after-page`, `end-custom-output` and an inline empty-end
+control pin the pinned pdfTeX behaviour (page count/media, normalized streams,
+144 dpi raster).
+
 ## Page/media/PDF objects
 
 - Zero `\pdfpagewidth`/`\pdfpageheight` use the source fallback
@@ -117,10 +134,10 @@ are locked once per document.
 
 ## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
 
-14 live oracle fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
-1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX.  Together with the
-four negative/boundary checks and the oracle-provenance guard below,
-`pdf_shipout` runs 19 tests. The independent
+The standalone rules-only slice had 14 live oracle fixtures (19 tests); the
+combined leaders + glyph-map candidate now has 18 live fixtures and 30
+`pdf_shipout` tests.  Fixtures compare `lrs-vm` PDFs with committed pinned
+pdfTeX 1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi
 RGB raster from the same PyMuPDF renderer (whitespace normalization does not
@@ -153,8 +170,15 @@ drop or rewrite operators/numbers).
   media, `\pdfdecimaldigits=0`.
 - `objcompress` — `\pdfobjcompresslevel=2` still emits a conventional xref
   (semantic page/media/stream/raster equality; no object-stream parity claim).
+- `end-glue`, `end-kern` — a contribution list holding only trailing glue or
+  kern still ships one genuine blank page (`\vskip3pt\end`).
+- `end-after-page` — trailing glue after an explicit rule page ships a second
+  blank page.
+- `end-custom-output` — the user `\output` routine receives box 255 after
+  trailing glue and ships one page.
 - Negative tests — unsupported character, `\pdfoutput=0`, `\pdfdraftmode=1`,
-  raw `\pdfpageattr` all fail visibly and leave no PDF.
+  raw `\pdfpageattr` all fail visibly and leave no PDF.  An inline empty
+  `\end` control writes no PDF and reports `No pages of output.`
 
 Unit tests in `pdf/content.rs`/`pdf/shipout.rs` cover `zround` negative ties,
 ±1e9 clamp, cumulative glue deltas, all decimal-digit settings and rule byte

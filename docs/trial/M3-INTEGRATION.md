@@ -29,11 +29,20 @@ The combined serialized layout is **schema 17**.
   `LEADER_SHIP` primitive meaning, so `\let` aliases, primitive payloads and
   after-assignment behaviour are unchanged.
 - **Output ownership:** accepted explicit and default box-255 shipouts use
-  the single consuming hook and root flush.  One integration-only correction
-  was required: `its_all_over` still skips a blank final page for the default
-  output routine, but it must not swallow discardable contributions when the
-  user supplied an explicit `\output`; that routine receives box 255 and the
-  existing leaders error-recovery trace stays byte-identical.
+  the single consuming hook and root flush.  The combined candidate's earlier
+  `its_all_over` shortcut (discard a wholly glue/kern/penalty contribution
+  list and stop) was **wrong** and was removed in the termination correction:
+  `tex.web` §1039 only ends on `(page_head=page_tail) and (head=tail) and
+  dead_cycles=0`; otherwise it re-inputs `\end`, appends a null box, fill glue
+  and a forced penalty, and `build_page` deletes leading discardables on the
+  new page itself.  `\vskip3pt\end` and `\kern3pt\end` therefore ship one
+  genuine blank page, and trailing glue after an explicit page ships a second
+  one (pinned pdfTeX oracle).  After a default-output break `build_page`
+  continues draining the contribution list; only an active user `\output`
+  returns early.  The explicit `\output` routine still receives box 255, and a
+  truly empty `\end` writes no PDF.  Regression fixtures `end-glue`,
+  `end-kern`, `end-after-page`, `end-custom-output`, plus an inline empty-end
+  control, compare against fresh pinned pdfTeX oracles.
 - **Format load:** `load_format` restores persistent glyph entries and font
   IDs, then drops runtime `PdfDocument` state and resets physical page
   counters (already scrubbed like TeX's non-dumped state).  A loaded format

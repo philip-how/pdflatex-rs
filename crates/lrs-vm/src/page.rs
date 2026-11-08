@@ -1266,7 +1266,15 @@ impl Vm {
                         continue;
                     }
                     if self.check_page_break(p, 0) {
-                        return;
+                        if self.output_active {
+                            return;
+                        }
+                        // The default output routine shipped the page
+                        // inline; `tex.web` continues at `done` and keeps
+                        // consuming the contribution list on the fresh
+                        // page (the break node itself is still at its
+                        // front).  Only a user `\output` returns here.
+                        continue;
                     }
                     self.update_page_glue(p);
                     self.contribute(p);
@@ -1285,7 +1293,10 @@ impl Vm {
                         continue;
                     }
                     if self.check_page_break(p, 0) {
-                        return;
+                        if self.output_active {
+                            return;
+                        }
+                        continue;
                     }
                     self.update_page_glue(p);
                     self.contribute(p);
@@ -1296,7 +1307,10 @@ impl Vm {
                         continue;
                     }
                     if self.check_page_break(p, penalty) {
-                        return;
+                        if self.output_active {
+                            return;
+                        }
+                        continue;
                     }
                     self.contribute(p);
                 }
@@ -1338,49 +1352,19 @@ impl Vm {
         self.prepend_outer(q);
     }
 
-    /// True when every remaining contribution would be deleted by
-    /// `build_page` on an empty page (leading glue/kern/penalty).
-    fn outer_is_all_discardable(&self) -> bool {
-        let mut p = self.outer_head();
-        while let Some(id) = p {
-            match self.nodes.get(id) {
-                Some(Node::Glue { .. }) | Some(Node::Kern { .. }) | Some(Node::Penalty { .. }) => {
-                    p = self.nodes.link(id)
-                }
-                _ => return false,
-            }
-        }
-        true
-    }
-
-    fn discard_outer_discardables(&mut self) {
-        while let Some(id) = self.pop_outer() {
-            self.nodes.free_node(id);
-        }
-    }
-
     /// §1039 `its_all_over`.
+    ///
+    /// Exactly the source behaviour: only an empty current page, an empty
+    /// contribution list and no dead cycle end the job.  Otherwise the
+    /// deferred `\end` is re-input and a null box, fill glue and a forced
+    /// penalty are appended so `build_page` ejects the residual material.
+    /// The page builder itself deletes leading glue/kern/penalty on an
+    /// empty page; removing those contributions here would suppress the
+    /// legitimate blank page that TeX produces for e.g. `\vskip3pt\end`.
     pub(crate) fn its_all_over(&mut self) -> bool {
         if self.mode > 0 {
             if self.page_head.is_none() && self.outer_head().is_none() && self.dead_cycles == 0 {
                 return true;
-            }
-            // The default output routine ships inline.  After it, the only
-            // remaining contributions can be the discardable filler and
-            // breakpoint TeX would delete when starting the next empty page;
-            // dropping them here avoids manufacturing a blank final page.
-            // An explicit `\output` routine must still see box 255, even
-            // when every remaining contribution is discardable.
-            if self.eqtb.toks_par(OUTPUT_ROUTINE_LOC).is_empty()
-                && self.page_head.is_none()
-                && self.dead_cycles == 0
-                && self.outer_head().is_some()
-                && self.outer_is_all_discardable()
-            {
-                self.discard_outer_discardables();
-                if self.outer_head().is_none() {
-                    return true;
-                }
             }
             self.back_input();
             let hsize = self.eqtb.dimen_par(HSIZE_CODE);
