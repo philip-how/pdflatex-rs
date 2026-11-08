@@ -67,113 +67,45 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Review fixes complete:** original 11 plus scanner/reload-test fixes
-   and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
-   `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
-   bound in attach_fraction; PASSING=155 after its regression trace.
-2. **M1 diagnostics + format checkpoint merged:** candidate `3f51d7d`
-   Grok re-review at256k found no blockers. Small manager edge fixes at
-   `550b553`: negative tracing levels suppress arguments, readable-file
-   lookup via access R_OK (no device/FIFO open), splitlines semantics retained
-   by streaming normalizer. Primitive table refreshed. Full VM/kpse/driver
-   suite green; negative-level trace matches live pdfTeX, PASSING=177.
-   Mode-000 file lookup and all Python splitlines separator fixtures verified.
-   Merged source exactly matches tested candidate; combined snapshot schema5.
-   Format still incomplete: reviewed source passes fontmath and markclasses,
-   stops at genuine pdfglyphtounicode gap. No format/reload acceptance;
-   partokencontext horizontalfinish implemented, other sites remain.
-   Earlier suspected noexpand-unless display mismatch was not reproduced
-   by Grok re-review (both engines trace relax); don't treat it as a blocker.
-3. **M2a first packing slice merged:** recovery `d1de4bb` plus Sol review
-   fixes `98b7f91` (defer infinite-shrink repair until after breakpoint
-   decision; print ending diagnostic line). VM/kpse tests green, PASSING=164,
-   new split regression independently matches live pdfTeX, API repro prints
-   both line endpoints. Merged source exactly matches tested candidate.
-   Sol found ownership/API coherent; M2-PACKING.md is the downstream contract.
-   M2b first paragraph slice merged at `d1a1355`, review fixes045a150:
-   negative demerit threshold uses wide capped arithmetic, language>255 maps0,
-   showlists diagnostic limits initialized. VM/kpse green, main PASSING201,
-   schema7. Everyhbox/everyvbox and partokencontext horizontal finish are
-   implemented here; more contexts and microtype/display remain outstanding.
-   INITEX-only fixture markers reviewed appropriate, not reload hyphenation
-   coverage. API/gaps in M2B-PARAGRAPHS.md.
-   Math corrected standalone195 at a6f472b included seven Grok fixes and
-   small Sol-high followups (no vertical error retryloop, failedfetch clears
-   nucleus, ligature byte printer). Superseded by combined candidate below.
-   **Combined paragraph/math merged from971d1d2:** manager independent
-   VM/kpse suite green, PASSING221; selected live crosscases equal pdfTeX.
-   Sol explicitlyHIGH completed integration review (no blockers): parent
-   fixture/oracle preservation, arena ownership, full snapshot aliases/nests,
-   scanner/dispatch and independent crosscases. Schema8 rejects5/6/7.
-   Reviewed source exactly matches merged crates/scripts. Snapshot tests
-   establish structural restoration, not mid-formula execution continuation.
-   Debug format run hit45s cap; release independently stops at mathaccent
-   fontmath.ltx410 in8s and exits3 honestly. NoM1acceptance/dump/reload.
-   Next tracks running, isolated DeepSeekmax, atmost2building:
-   - Math constructions merged from290bc374 + reviewfix9622360.
-     SolHIGH completed review, found nested eqno direction clobber and
-     vcenter bypassing paragraph token hook. Small fixes use nested transient
-     direction stack and existingpartoken_box_close. Two new oracle regressions
-     matchbothnested directions andcontexts1/0/explicitpar. Full VM/kpse/
-     trace/reload green, PASSING258; merged code equals tested candidate.
-     Schema9 unchanged (ordinarydump rejects open mathgroups; structural
-     snapshots are not midformula executioncontinuation). API/gaps in M2-MATH.md.
-     Realformat now reachesnewmarks atlatex.ltx22348/22349; boundedrelease
-     driver exits3(engineexit1), notacceptance. M2e owns genuine eTeXmarkclasses.
-     Coretext merged fromd0cc3c9 + reviewfix4278381. SolHIGH found2bugs:
-     version9 accepted obsolete immediate meanings; accentdo_assignments
-     allowed forbidden setbox. New format10 rejects actualold9aliasfixture;
-     setbox interlock/recovery matchesliveoracle, thenlegalsetbox stillworks.
-     Full independent VM/kpse/trace/reload GREEN, mainPASSING265. Main source
-     matches tested candidate. Newtext primitives accent/setlanguage and
-     mathindent nowreal; API/gaps in M2B-PARAGRAPHS.md/M2-MATH.md.
-   - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
-     SolHIGH completed review, found2aux-state defects. Entry now preserves
-     spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
-     liveoracle regressions pass, full VM/kpse suite green, PASSING236.
-     Source after merge matches tested candidate. Schema9, API/gaps in
-     M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
-     verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
-   M2e first slice merged from75fe849 + reviewfixa98bd44. SolHIGH completed
-   review; insertion/outputhook thresholds and scaleddiagnostic2bugs fixed.
-   Four new exactliveoracle cases pass; full VM/kpse/trace/reload GREEN,
-   mainPASSING290. Merged crates/scripts exactly match tested candidate.
-   Schema12 rejects5..11 inclobsoleteextensionmeanings. Page/output/mark/
-   insertion ownership and snapshots reviewed, bounded customoutput oracles
-   genuine; defaultoutput explicitfatal untilM3shipout. API M2-PAGES.md.
-   NextUNSTUBBEDformatgap remains pdfglyphtounicode, firstdiff957. Temporary
-   no-opglyphinputprobe is NON-GATING, not acceptance. M3audit owns realglyph
-   mapping/persistence/ToUnicodecontract; no backendcode until designreview.
-   Pagebuilder has residual invalidrecovery/floatintegration gaps, not fullM2
-   acceptance. Keep atmost2building; TRIP stilldeferred untiluseful.
-   Each candidate gets independentchecks and Sol explicitlyHIGHreview.
-   Next useful preparation: M3 PDF design/reuse audit only, before code;
-   M2e still owns marks/output/page construction.
-   Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
-   While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
-   oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
-   - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
-     diagnostics, leaders, `\vsplit`, `\lastbox`, `\unhbox`/`\unvbox`,
-     `\raise`/`\moveleft`, `\vtop`, rules, kerns, `\showlists` page/contrib.
-   - M2b line breaking §813-890 (+ hyphenation hook, already exposed by
-     `hyph.rs`) and pdfTeX expansion/protrusion; needs M2a's hpack.
-   - M2c math mlist_to_hlist §680-767 (noads, styles, fractions, radicals,
-     delimiters from TFM extensibles).
-   - M2d alignment §768-812.
-   - M2e page builder §980-1028 + `\output`, inserts, marks, `\vsplit`.
-   Order: M2a first (alone, it defines packing APIs), then b/c/d in
-   parallel, then e.  Get a strong-model review of M2a's APIs before b-e.
-4. **TRIP/e-TRIP** harness: deferred until missing math/alignment/page/output
-   machinery makes it useful. User authorizes effective parallelism but not
-   agents merely to fill slots; no third harness task was launched. Track
-   complete-pass, not rate, when it becomes the next useful conformance step.
-5. **M3 PDF design/reuse audit running, not implementation:** DeepSeek
-   research task `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A818b371a-bb48-4cca-9185-0d38a3fccf26`.
-   Writes M3-PDF-DESIGN.md only: lossless shipout API, integer positioning,
-   font/image/object/compression reuse matrix with verified file:line evidence,
-   probes/smoke oracles and unresolved page interface questions. No backend
-   code or oldDocument-model routing. Get Sol explicitlyHIGH designreview
-   before assigning M3 implementation; M2e still owns page/output/marks.
+1. **Reviewed main checkpoint:** source merge `f6eda68`, page fixes
+   `a98bd44`; main **PASSING=290**, format version **12**. Packing,
+   paragraph/hyphenation, first math + constructions/display, alignment,
+   text accent/language/math-indent, and first page/output/mark/insert slice
+   merged after independent checks and Sol-high reviews. Small verified
+   review fixes covered by live oracle regressions; merged source exactly
+   matches tested candidates. API/gaps: M2-PACKING.md, M2B-PARAGRAPHS.md,
+   M2-MATH.md, M2-ALIGNMENT.md, M2-PAGES.md. Full M2 is not claimed.
+2. **M1 acceptance still incomplete.** Genuine unstubbed format driver now
+   passes fontmath and e-TeX mark allocations, fails at pdfglyphtounicode
+   (normalized first diff957, release driver exit3/engineexit1). No real
+   format dump/reload/article acceptance. A temporary no-op glyph-input
+   diagnostic probe is NON-GATING and never a production workaround.
+   Shipout remains genuinely undefined; default output reports the M3 gap.
+3. **Active DeepSeek tasks:**
+   - M2a leaders scanning/list semantics on existing typed leader fields:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A4a0a786f-15fe-4e85-b48d-1696439aff08`.
+     No shipout implementation; reserve version13 only if serialized layout
+     changes, otherwise keep12. Manager checks and Sol-high review before merge.
+   - M3 PDF design/reuse audit (documentation only):
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A818b371a-bb48-4cca-9185-0d38a3fccf26`.
+     Writes M3-PDF-DESIGN.md: lossless shipout API, integer positioning,
+     exact font/image/object/compression reuse matrix with file:line evidence,
+     small probes/smokes. Prioritized genuine glyph-name Unicode mapping,
+     format persistence and eventual PDF ToUnicode consumption. Stable page
+     API is now on main; no need wait on unreviewed engine source.
+4. **Next gate:** Sol explicitly HIGH design/reuse review before assigning
+   M3 backend implementation. Do not route through old lrs-pdf Document model
+   or reuse calibration code. Real glyph mapping may be the first narrow
+   prerequisite, then genuine shipout/PDF smoke. Future combined serialized
+   changes must take a fresh version and reject obsolete meanings/layouts.
+5. Keep implementation parallelism tied to independent useful work (normally
+   two writers, at most two/three building agents). TRIP/e-TRIP harness remains
+   deferred until missing output machinery makes it useful; no harness task
+   was launched just to fill a slot. Judge complete-pass, not pass rate.
+6. Residual work includes leaders rendering, pdfTeX font expansion/protrusion,
+   remaining recovery/paragraph-token contexts, real LaTeX float integration,
+   full PDF primitives/resources and broad conformance. PLAN.md governs order;
+   don't call first slices complete subsystem or document parity.
 
 ## Known debts
 
