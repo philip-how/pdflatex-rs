@@ -1377,6 +1377,15 @@ impl Eqtb {
         self.glue_par_levels[code] = self.cur_level;
     }
 
+    /// §1079/§1110: `\box n` moves the node out and sets the register void
+    /// in place, without an entry on the save stack (eq_level is unchanged).
+    pub fn void_box_reg(&mut self, index: u16) -> Option<NodeId> {
+        let node = self.box_regs.get(index);
+        let level = self.box_regs.level(index);
+        self.box_regs.set(index, None, level);
+        node
+    }
+
     pub fn assign_box_reg(&mut self, index: u16, node: Option<NodeId>, global: bool) {
         if global {
             self.box_regs.set(index, node, Level::ONE);

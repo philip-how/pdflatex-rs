@@ -1,0 +1,8 @@
+\input prelude
+\setbox0=\hbox{}
+\begingroup\setbox1=\box0\endgroup
+\ifvoid0 \message{BOX0-VOID}\else \message{BOX0-NOT-VOID}\fi
+\ifvoid1 \message{BOX1-VOID}\else \message{BOX1-NOT-VOID}\fi
+\setbox0=\hbox{}\setbox2=\hbox{\box0}
+\ifvoid0 \message{DIRECT-BOX0-VOID}\else \message{DIRECT-BOX0-NOT-VOID}\fi
+\end

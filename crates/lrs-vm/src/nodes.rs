@@ -456,11 +456,7 @@ impl Vm {
                 0
             };
             let boxed = match chr {
-                BOX_CODE => {
-                    let b = self.eqtb.box_regs.get(n);
-                    self.eqtb.assign_box_reg(n, None, false);
-                    b
-                }
+                BOX_CODE => self.eqtb.void_box_reg(n),
                 COPY_CODE => {
                     let b = self.eqtb.box_regs.get(n);
                     self.nodes.copy_node_list(b)
