@@ -15,13 +15,13 @@
 //! reported as depending on M3 (see [`Vm::default_output`]), never silently
 //! discarded.
 
+use crate::Vm;
 use crate::arith;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::nodes::*;
 use crate::token::{MARK_TEXT, OUTPUT_TEXT};
-use crate::Vm;
 
 /// §108: TeX's `inf_bad`; also `inf_penalty`.
 const INF_BAD: i32 = 10_000;
@@ -1133,10 +1133,9 @@ impl Vm {
         }
     }
 
-    /// §1028 `<Perform the default output routine>` and the built-in
-    /// `ship_out`.  PDF generation is the separate M3 backend: there is no
-    /// pretend empty shipout.  A document that reaches this path is reported
-    /// honestly and its box is flushed so the arena stays consistent.
+    /// §1028 `<Perform the default output routine>`: move the held-over
+    /// insertions to the contribution list and hand box 255 to the same
+    /// consuming shipout hook as an explicit `\shipout`.
     fn default_output(&mut self) {
         if let Some(head) = self.page_head.take() {
             let tail = self.page_tail.take();
@@ -1146,12 +1145,8 @@ impl Vm {
         let boxed = self.eqtb.box_regs.get(255);
         self.eqtb.replace_box_reg(255, None);
         if let Some(boxed) = boxed {
-            self.nodes.flush_node_list(Some(boxed));
+            self.ship_out_box(boxed, crate::pdf::ShipoutSource::DefaultOutput);
         }
-        // tex.web would ship box 255 here.  PDF/DVI generation is the M3
-        // backend; report a real dependency instead of pretending a page
-        // was output (or looping on the back-input `\end`).
-        self.fatal_error("*** (lrs-vm: the default output routine needs the M3 PDF backend)");
     }
 
     /// §1028 `<Resume the page builder after an output routine...>`.
@@ -1343,9 +1338,41 @@ impl Vm {
         self.prepend_outer(q);
     }
 
+    /// True when every remaining contribution would be deleted by
+    /// `build_page` on an empty page (leading glue/kern/penalty).
+    fn outer_is_all_discardable(&self) -> bool {
+        let mut p = self.outer_head();
+        while let Some(id) = p {
+            match self.nodes.get(id) {
+                Some(Node::Glue { .. }) | Some(Node::Kern { .. }) | Some(Node::Penalty { .. }) => {
+                    p = self.nodes.link(id)
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    fn discard_outer_discardables(&mut self) {
+        while let Some(id) = self.pop_outer() {
+            self.nodes.free_node(id);
+        }
+    }
+
     /// §1039 `its_all_over`.
     pub(crate) fn its_all_over(&mut self) -> bool {
         if self.mode > 0 {
+            // The default output routine ships inline.  After it, the only
+            // remaining contributions can be the discardable filler and
+            // breakpoint TeX would delete when starting the next empty page;
+            // dropping them here avoids manufacturing a blank final page.
+            if self.page_head.is_none()
+                && self.dead_cycles == 0
+                && self.outer_head().is_some()
+                && self.outer_is_all_discardable()
+            {
+                self.discard_outer_discardables();
+            }
             if self.page_head.is_none() && self.outer_head().is_none() && self.dead_cycles == 0 {
                 return true;
             }

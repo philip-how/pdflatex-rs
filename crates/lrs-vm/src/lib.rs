@@ -28,6 +28,7 @@ pub mod mathmode;
 pub mod nodes;
 pub mod page;
 pub mod paragraph;
+pub mod pdf;
 pub mod pdfext;
 pub mod pdfstate;
 pub mod pdfutil;
@@ -332,6 +333,9 @@ pub struct Vm {
     /// Tokens collected by the innermost `scan_toks` for `runaway`
     /// diagnostics (not saved; `tex.web` §311/§473).
     pub(crate) scan_toks_head: Vec<Token>,
+    /// Runtime PDF output.  Object bytes, pages and configured fixed
+    /// settings are never part of a format snapshot (design §4.2).
+    pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
 }
 
 impl std::ops::Deref for Vm {
@@ -504,6 +508,7 @@ impl Vm {
             eqno: Vec::new(),
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
+            pdf_doc: None,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -1096,6 +1101,26 @@ impl Vm {
         self.file_offset = 0;
     }
 
+    fn finish_pdf_output(&mut self) -> Option<(String, usize, usize)> {
+        let doc = self.pdf_doc.take()?;
+        if doc.page_count() == 0 {
+            return None;
+        }
+        match doc.finish() {
+            Ok(summary) => Some(summary),
+            Err(e) => {
+                self.print_nl("");
+                self.print_str("lrs-vm: ");
+                self.print_str(&e);
+                self.print_ln();
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                None
+            }
+        }
+    }
+
     pub fn close_files_and_terminate(&mut self) {
         if self.eqtb.int_par(TRACING_STATS_CODE) > 0 {
             self.write_log_line(" ");
@@ -1110,11 +1135,26 @@ impl Vm {
                 " 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s",
             );
         }
-        // §1335: finish the DVI file.  No pages have been produced by the
-        // interpreter skeleton.
+        // §pdftex `<Finish the PDF file>`: write committed pages and print
+        // the physical page count/byte summary.  A document with no accepted
+        // pages leaves no PDF file and reports `No pages of output.`.
+        let pdf_summary = self.finish_pdf_output();
         if self.total_pages == 0 {
             self.print_nl("");
             self.print_str("No pages of output.");
+            self.print_ln();
+        } else if let Some((name, pages, bytes)) = pdf_summary {
+            self.print_nl("Output written on ");
+            self.print_str(&name);
+            self.print_str(" (");
+            self.print_str(&pages.to_string());
+            self.print_str(" page");
+            if pages != 1 {
+                self.print_char(b's' as i32);
+            }
+            self.print_str(", ");
+            self.print_str(&bytes.to_string());
+            self.print_str(" bytes).");
             self.print_ln();
         }
         self.host.flush_log();

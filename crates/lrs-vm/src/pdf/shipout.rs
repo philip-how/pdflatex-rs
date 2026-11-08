@@ -1,0 +1,769 @@
+//! The single consuming shipout hook (`pdftex.web:19107-19150`, §5.2).
+//!
+//! The order is source-exact and matters: completed-box header, first-output
+//! document settings, count label, diagnostics box dump, then the huge-page
+//! check **before** per-shipout initialization or traversal.  A rejected huge
+//! page executes no deferred write from the box, commits no page, and still
+//! takes the common postlude (closing `]`, `dead_cycles=0`, flush once).
+
+use crate::Vm;
+use crate::eqtb::GlueSpec;
+use crate::eqtb::*;
+use crate::ids::{FontId, NodeId};
+use crate::nodes::{BoxNode, MAX_DIMEN, NULL_FLAG, Node, Whatsit};
+use crate::pdf::content::{self, ContentBuilder};
+use crate::pdf::{PdfConfig, PdfDocument, PdfObjId};
+
+/// `\shipout` is `\leader_ship` with `a_leaders-1` (`tex.web:20827`);
+/// leaders use the adjacent codes 100..102.
+pub const SHIP_OUT_CODE: i32 = 99;
+
+/// Where a consuming shipout came from.  Both paths are pages in M3.1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShipoutSource {
+    Explicit,
+    DefaultOutput,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RejectReason {
+    HugePage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShipoutOutcome {
+    Shipped { page: PdfObjId },
+    Rejected { reason: RejectReason },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShipoutError {
+    PdfOutputDisabled,
+    UnsupportedNode { node: &'static str, at: NodeId },
+    UnsupportedWhatsit { node: &'static str, at: NodeId },
+    UnsupportedSpecial { at: NodeId, bytes: Vec<u8> },
+    MissingFontFace { font: FontId, name: String },
+    DimensionOverflow { at: NodeId },
+    InvalidPageBox,
+    UnsupportedConfig(&'static str),
+    Setup(&'static str),
+    Io(String),
+}
+
+impl ShipoutError {
+    fn message(&self) -> String {
+        match self {
+            ShipoutError::PdfOutputDisabled => {
+                "\\pdfoutput is not positive; lrs-vm has no DVI output".to_string()
+            }
+            ShipoutError::UnsupportedNode { node, at } => {
+                format!("unsupported shipout node {node} at {}", at.0)
+            }
+            ShipoutError::UnsupportedWhatsit { node, at } => {
+                format!("unsupported shipout whatsit {node} at {}", at.0)
+            }
+            ShipoutError::UnsupportedSpecial { at, .. } => {
+                format!("unsupported \\special at {}", at.0)
+            }
+            ShipoutError::MissingFontFace { font, name } => {
+                format!("missing font face for font {} ({name})", font.0)
+            }
+            ShipoutError::DimensionOverflow { at } => {
+                format!("shipout coordinate overflow at node {}", at.0)
+            }
+            ShipoutError::InvalidPageBox => "invalid PDF page dimensions".to_string(),
+            ShipoutError::UnsupportedConfig(what) => {
+                format!("unsupported PDF configuration: {what}")
+            }
+            ShipoutError::Setup(what) => format!("pdfTeX error (setup): {what}"),
+            ShipoutError::Io(e) => e.clone(),
+        }
+    }
+}
+
+/// Private ownership wrapper: `take` can hand the root to exactly one
+/// cleanup path.
+pub struct ShipoutBox(Option<NodeId>);
+
+impl ShipoutBox {
+    pub(crate) fn new(root: NodeId) -> ShipoutBox {
+        ShipoutBox(Some(root))
+    }
+
+    fn root(&self) -> Option<NodeId> {
+        self.0
+    }
+
+    fn take(&mut self) -> Option<NodeId> {
+        self.0.take()
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Cursor {
+    h: i64,
+    v: i64,
+}
+
+impl Vm {
+    /// Shared consuming hook.  The caller has already removed the root from
+    /// its owning list/register; it is consumed and flushed exactly once.
+    pub(crate) fn ship_out_box(&mut self, root: NodeId, source: ShipoutSource) {
+        let mut boxed = ShipoutBox::new(root);
+        let result = self.ship_out_inner(&boxed, source);
+        self.nodes.flush_node_list(boxed.take());
+        if let Err(e) = result {
+            self.pdf_doc = None;
+            if let ShipoutError::Setup(message) = e {
+                self.normalize_selector();
+                self.print_err("pdfTeX error (setup): ");
+                self.print_str(message);
+                self.clear_help();
+                self.error();
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+            } else {
+                self.fatal_error(&format!("*** (lrs-vm: {})", e.message()));
+            }
+        }
+    }
+
+    fn ship_out_inner(
+        &mut self,
+        root: &ShipoutBox,
+        _source: ShipoutSource,
+    ) -> Result<ShipoutOutcome, ShipoutError> {
+        if self.pdf_doc.is_none() && self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
+            return Err(ShipoutError::PdfOutputDisabled);
+        }
+        let tracing = self.eqtb.int_par(TRACING_OUTPUT_CODE);
+        if tracing > 0 {
+            self.print_nl("");
+            self.print_ln();
+            self.print_str("Completed box being shipped out");
+        }
+
+        // First PDF output: document-wide settings.  This happens before the
+        // page label and the huge-page check, as in pdf_ship_out.
+        if self.pdf_doc.is_none() {
+            self.init_pdf_document()?;
+        }
+        let p = root.root().ok_or(ShipoutError::InvalidPageBox)?;
+        let box_node = match self.nodes.get(p).cloned() {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => b,
+            _ => {
+                return Err(ShipoutError::UnsupportedNode {
+                    node: node_name(&self.nodes, p),
+                    at: p,
+                });
+            }
+        };
+
+        // `[count0.count1...]` through the last nonzero count, never modified.
+        if self.term_offset > self.max_print_line.saturating_sub(9) {
+            self.print_ln();
+        } else if self.term_offset > 0 || self.file_offset > 0 {
+            self.print_char(b' ' as i32);
+        }
+        self.print_char(b'[' as i32);
+        let mut j = 9i32;
+        while j > 0 && self.eqtb.int_regs.get(j as u16) == 0 {
+            j -= 1;
+        }
+        for k in 0..=j {
+            self.print_int(self.eqtb.int_regs.get(k as u16));
+            if k < j {
+                self.print_char(b'.' as i32);
+            }
+        }
+        self.host.flush_term();
+
+        if tracing > 0 {
+            self.print_char(b']' as i32);
+            self.begin_diagnostic();
+            self.show_box(p);
+            self.end_diagnostic(true);
+        }
+
+        // Huge-page check precedes per-shipout objects and all traversal.
+        let v_offset = self.eqtb.dimen_par(V_OFFSET_CODE) as i64;
+        let h_offset = self.eqtb.dimen_par(H_OFFSET_CODE) as i64;
+        let too_large = box_node.height as i64 > MAX_DIMEN as i64
+            || box_node.depth as i64 > MAX_DIMEN as i64
+            || box_node.height as i64 + box_node.depth as i64 + v_offset > MAX_DIMEN as i64
+            || box_node.width as i64 + h_offset > MAX_DIMEN as i64;
+        if too_large {
+            self.print_err("Huge page cannot be shipped out");
+            self.help(&[
+                "The page just created is more than 18 feet tall or",
+                "more than 18 feet wide, so I suspect something went wrong.",
+            ]);
+            self.error();
+            if tracing <= 0 {
+                self.begin_diagnostic();
+                self.print_nl("The following box has been deleted:");
+                self.show_box(p);
+                self.end_diagnostic(true);
+            }
+            self.shipout_postlude(tracing);
+            return Ok(ShipoutOutcome::Rejected {
+                reason: RejectReason::HugePage,
+            });
+        }
+
+        self.validate_fixed_pdf_config()?;
+        self.prepare_shipout_mag();
+        if !self.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
+            return Err(ShipoutError::UnsupportedConfig("non-empty \\pdfpagesattr"));
+        }
+        if !self.eqtb.toks_par(PDF_PAGE_ATTR_LOC).is_empty()
+            || !self.eqtb.toks_par(PDF_PAGE_RESOURCES_LOC).is_empty()
+        {
+            return Err(ShipoutError::UnsupportedConfig(
+                "non-empty \\pdfpageattr/\\pdfpageresources",
+            ));
+        }
+
+        let (media_width, media_height, cur_h_offset, cur_v_offset) =
+            self.page_dimensions(&box_node)?;
+        let config = *self.pdf_doc.as_ref().expect("initialized above").config();
+        let mut builder = ContentBuilder::new(config.decimal_digits, media_height);
+        if config.mag != 1000 {
+            builder.print_real(config.mag, 3);
+            builder.push_str(" 0 0 ");
+            builder.print_real(config.mag, 3);
+            builder.push_str(" 0 0 cm\n");
+        }
+        let mut cursor = Cursor {
+            h: cur_h_offset as i64,
+            v: box_node.height as i64 + cur_v_offset as i64,
+        };
+        let traversal = match self.nodes.get(p) {
+            Some(Node::VList(_)) => self.vlist_out(&box_node, &mut builder, &mut cursor),
+            Some(Node::HList(_)) => self.hlist_out(&box_node, &mut builder, &mut cursor),
+            _ => unreachable!("checked above"),
+        };
+        traversal?;
+
+        // Accepted traversal: increment the physical total and commit the
+        // page.  `PdfDocument`'s page vector is separate from total_pages.
+        self.total_pages += 1;
+        let page = self
+            .pdf_doc
+            .as_mut()
+            .expect("initialized above")
+            .commit_page(builder.into_bytes(), media_width, media_height);
+        self.shipout_postlude(tracing);
+        Ok(ShipoutOutcome::Shipped { page })
+    }
+
+    fn shipout_postlude(&mut self, tracing: i32) {
+        if tracing <= 0 {
+            self.print_char(b']' as i32);
+        }
+        self.dead_cycles = 0;
+        self.host.flush_term();
+    }
+
+    fn init_pdf_document(&mut self) -> Result<(), ShipoutError> {
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
+            return Err(ShipoutError::PdfOutputDisabled);
+        }
+        let mut major = self.eqtb.int_par(PDF_MAJOR_VERSION_CODE);
+        if major < 1 {
+            self.print_err("pdfTeX error (invalid pdfmajorversion)");
+            self.print_ln();
+            self.help(&[
+                "The pdfmajorversion must be 1 or greater.",
+                "I changed this to 1.",
+            ]);
+            self.int_error(major);
+            self.assign_int_par(PDF_MAJOR_VERSION_CODE, 1, true);
+            major = 1;
+        }
+        let mut minor = self.eqtb.int_par(PDF_MINOR_VERSION_CODE);
+        if !(0..=9).contains(&minor) {
+            self.print_err("pdfTeX error (invalid pdfminorversion)");
+            self.print_ln();
+            self.help(&[
+                "The pdfminorversion must be between 0 and 9.",
+                "I changed this to 4.",
+            ]);
+            self.int_error(minor);
+            self.assign_int_par(PDF_MINOR_VERSION_CODE, 4, true);
+            minor = 4;
+        }
+        // Object streams are a later layer.  This first slice intentionally
+        // emits a conventional xref table even when \pdfobjcompresslevel is
+        // positive (the documented deviation in M3-SHIPOUT.md), so the
+        // pdflatex default value 2 does not fail an otherwise valid page.
+        let _objcompress = self.eqtb.int_par(PDF_OBJCOMPRESSLEVEL_CODE);
+        if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
+            return Err(ShipoutError::UnsupportedConfig(
+                "\\pdfdraftmode (draft output is later)",
+            ));
+        }
+        if !self.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
+            return Err(ShipoutError::UnsupportedConfig("non-empty \\pdfpagesattr"));
+        }
+        let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        if !(0..=9).contains(&compress_level) {
+            return Err(ShipoutError::UnsupportedConfig(
+                "\\pdfcompresslevel outside 0..9",
+            ));
+        }
+        let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
+        let mag = self.prepare_shipout_mag();
+        let output_name = if self.job_name.is_empty() {
+            "texput.pdf".to_string()
+        } else {
+            format!("{}.pdf", self.job_name)
+        };
+        self.pdf_doc = Some(PdfDocument::new(
+            output_name,
+            PdfConfig {
+                output_mode: self.eqtb.int_par(PDF_OUTPUT_CODE),
+                decimal_digits: digits,
+                compress_level,
+                major_version: major,
+                minor_version: minor,
+                mag,
+            },
+        ));
+        Ok(())
+    }
+
+    fn validate_fixed_pdf_config(&self) -> Result<(), ShipoutError> {
+        let fixed = self.pdf_doc.as_ref().expect("initialized").config();
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) != fixed.output_mode {
+            return Err(ShipoutError::Setup("\\pdfoutput can only be changed before anything is written to the output"));
+        }
+        if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
+            return Err(ShipoutError::Setup("\\pdfdraftmode can only be changed before anything is written to the output"));
+        }
+        if self.eqtb.int_par(PDF_MAJOR_VERSION_CODE) != fixed.major_version
+            || self.eqtb.int_par(PDF_MINOR_VERSION_CODE) != fixed.minor_version
+        {
+            return Err(ShipoutError::Setup("PDF version cannot be changed after data is written to the PDF file"));
+        }
+        Ok(())
+    }
+
+    /// `prepare_mag` at shipout (`tex.web:6132`): freeze one ratio per job.
+    fn prepare_shipout_mag(&mut self) -> i32 {
+        let mag = self.eqtb.int_par(MAG_CODE);
+        if self.mag_set > 0 && mag != self.mag_set {
+            self.print_err("Incompatible magnification (");
+            self.print_int(mag);
+            self.print_str(");");
+            self.print_nl(" the previous value will be retained");
+            self.help(&[
+                "I can handle only one magnification ratio per job. So I've",
+                "reverted to the magnification you used earlier on this run.",
+            ]);
+            let mag_set = self.mag_set;
+            self.int_error(mag_set);
+            self.assign_int_par(MAG_CODE, mag_set, true);
+        }
+        let mag = self.eqtb.int_par(MAG_CODE);
+        if !(1..=32768).contains(&mag) {
+            self.print_err("Illegal magnification has been changed to 1000");
+            self.help(&["The magnification ratio must be between 1 and 32768."]);
+            self.int_error(mag);
+            self.assign_int_par(MAG_CODE, 1000, true);
+        }
+        let mag = self.eqtb.int_par(MAG_CODE);
+        self.mag_set = mag;
+        mag
+    }
+
+    /// `Calculate page dimensions and margins` (`pdftex.web:19213-19221`).
+    fn page_dimensions(&self, box_node: &BoxNode) -> Result<(i32, i32, i32, i32), ShipoutError> {
+        let h_origin = self.eqtb.dimen_par(PDF_H_ORIGIN_CODE) as i64;
+        let v_origin = self.eqtb.dimen_par(PDF_V_ORIGIN_CODE) as i64;
+        let h_offset = self.eqtb.dimen_par(H_OFFSET_CODE) as i64;
+        let v_offset = self.eqtb.dimen_par(V_OFFSET_CODE) as i64;
+        let cur_h_offset = h_origin + h_offset;
+        let cur_v_offset = v_origin + v_offset;
+        let given_width = self.eqtb.dimen_par(PDF_PAGE_WIDTH_CODE) as i64;
+        let given_height = self.eqtb.dimen_par(PDF_PAGE_HEIGHT_CODE) as i64;
+        let width = if given_width != 0 {
+            given_width
+        } else {
+            box_node.width as i64 + 2 * cur_h_offset
+        };
+        let height = if given_height != 0 {
+            given_height
+        } else {
+            box_node.height as i64 + box_node.depth as i64 + 2 * cur_v_offset
+        };
+        Ok((
+            i32::try_from(width).map_err(|_| ShipoutError::InvalidPageBox)?,
+            i32::try_from(height).map_err(|_| ShipoutError::InvalidPageBox)?,
+            i32::try_from(cur_h_offset).map_err(|_| ShipoutError::InvalidPageBox)?,
+            i32::try_from(cur_v_offset).map_err(|_| ShipoutError::InvalidPageBox)?,
+        ))
+    }
+
+    fn hlist_out(
+        &mut self,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+    ) -> Result<(), ShipoutError> {
+        let base_line = cursor.v;
+        let g_order = this_box.glue_order;
+        let g_sign = this_box.glue_sign;
+        let glue_set = this_box.glue_set;
+        let mut cur_glue = 0.0f64;
+        let mut cur_g = 0i32;
+        let mut p = this_box.list;
+        while let Some(id) = p {
+            let node = self
+                .nodes
+                .get(id)
+                .cloned()
+                .ok_or(ShipoutError::UnsupportedNode {
+                    node: "dangling node",
+                    at: id,
+                })?;
+            match node {
+                Node::Char { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "character",
+                        at: id,
+                    });
+                }
+                Node::Ligature { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "ligature",
+                        at: id,
+                    });
+                }
+                Node::HList(child) => {
+                    if child.list.is_none() {
+                        cursor.h += child.width as i64;
+                    } else {
+                        cursor.v = base_line + child.shift as i64;
+                        let edge = cursor.h + child.width as i64;
+                        self.hlist_out(&child, content, cursor)?;
+                        cursor.h = edge;
+                        cursor.v = base_line;
+                    }
+                }
+                Node::VList(child) => {
+                    if child.list.is_none() {
+                        cursor.h += child.width as i64;
+                    } else {
+                        cursor.v = base_line + child.shift as i64;
+                        let edge = cursor.h + child.width as i64;
+                        self.vlist_out(&child, content, cursor)?;
+                        cursor.h = edge;
+                        cursor.v = base_line;
+                    }
+                }
+                Node::Rule {
+                    width,
+                    height,
+                    depth,
+                } => {
+                    let mut rule_ht = height as i64;
+                    let mut rule_dp = depth as i64;
+                    let rule_wd = width as i64;
+                    if height == NULL_FLAG {
+                        rule_ht = this_box.height as i64;
+                    }
+                    if depth == NULL_FLAG {
+                        rule_dp = this_box.depth as i64;
+                    }
+                    let thickness = rule_ht + rule_dp;
+                    if thickness > 0 && rule_wd > 0 {
+                        cursor.v = base_line + rule_dp;
+                        content
+                            .set_rule(cursor.h, cursor.v, rule_wd, thickness)
+                            .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                        cursor.v = base_line;
+                    }
+                    cursor.h += rule_wd;
+                }
+                Node::Glue { spec, leader, .. } => {
+                    if leader.is_some() {
+                        return Err(ShipoutError::UnsupportedNode {
+                            node: "leaders",
+                            at: id,
+                        });
+                    }
+                    let width =
+                        effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
+                    cursor.h += width;
+                }
+                Node::Kern { width, .. } => {
+                    cursor.h += width as i64;
+                }
+                Node::Math { subtype, width } => {
+                    if subtype > 1 {
+                        return Err(ShipoutError::UnsupportedNode {
+                            node: "LR math direction",
+                            at: id,
+                        });
+                    }
+                    cursor.h += width as i64;
+                }
+                Node::Whatsit(w) => self.out_whatsit(id, w, content)?,
+                Node::Ins { .. }
+                | Node::Mark { .. }
+                | Node::Adjust(_)
+                | Node::Disc { .. }
+                | Node::Penalty { .. } => {}
+                Node::Unset(_)
+                | Node::Noad(_)
+                | Node::Style { .. }
+                | Node::Choice { .. }
+                | Node::Span { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: node_name(&self.nodes, id),
+                        at: id,
+                    });
+                }
+            }
+            p = self.nodes.link(id);
+        }
+        cursor.v = base_line;
+        Ok(())
+    }
+
+    fn vlist_out(
+        &mut self,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+    ) -> Result<(), ShipoutError> {
+        let left_edge = cursor.h;
+        cursor.v -= this_box.height as i64;
+        let g_order = this_box.glue_order;
+        let g_sign = this_box.glue_sign;
+        let glue_set = this_box.glue_set;
+        let mut cur_glue = 0.0f64;
+        let mut cur_g = 0i32;
+        let mut p = this_box.list;
+        while let Some(id) = p {
+            let node = self
+                .nodes
+                .get(id)
+                .cloned()
+                .ok_or(ShipoutError::UnsupportedNode {
+                    node: "dangling node",
+                    at: id,
+                })?;
+            match node {
+                Node::Char { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "character in vertical list",
+                        at: id,
+                    });
+                }
+                Node::Ligature { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "ligature in vertical list",
+                        at: id,
+                    });
+                }
+                Node::HList(child) => {
+                    if child.list.is_none() {
+                        cursor.v += child.height as i64 + child.depth as i64;
+                    } else {
+                        cursor.v += child.height as i64;
+                        let save_v = cursor.v;
+                        cursor.h = left_edge + child.shift as i64;
+                        self.hlist_out(&child, content, cursor)?;
+                        cursor.v = save_v + child.depth as i64;
+                        cursor.h = left_edge;
+                    }
+                }
+                Node::VList(child) => {
+                    if child.list.is_none() {
+                        cursor.v += child.height as i64 + child.depth as i64;
+                    } else {
+                        cursor.v += child.height as i64;
+                        let save_v = cursor.v;
+                        cursor.h = left_edge + child.shift as i64;
+                        self.vlist_out(&child, content, cursor)?;
+                        cursor.v = save_v + child.depth as i64;
+                        cursor.h = left_edge;
+                    }
+                }
+                Node::Rule {
+                    width,
+                    height,
+                    depth,
+                } => {
+                    let rule_wd = if width == NULL_FLAG {
+                        this_box.width as i64
+                    } else {
+                        width as i64
+                    };
+                    let thickness = height as i64 + depth as i64;
+                    cursor.v += thickness;
+                    if thickness > 0 && rule_wd > 0 {
+                        content
+                            .set_rule(cursor.h, cursor.v, rule_wd, thickness)
+                            .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                        cursor.h = left_edge;
+                    }
+                }
+                Node::Glue { spec, leader, .. } => {
+                    if leader.is_some() {
+                        return Err(ShipoutError::UnsupportedNode {
+                            node: "leaders",
+                            at: id,
+                        });
+                    }
+                    let height =
+                        effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
+                    cursor.v += height;
+                }
+                Node::Kern { width, .. } => {
+                    cursor.v += width as i64;
+                }
+                Node::Math { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "math in vertical list",
+                        at: id,
+                    });
+                }
+                Node::Whatsit(w) => self.out_whatsit(id, w, content)?,
+                Node::Ins { .. }
+                | Node::Mark { .. }
+                | Node::Adjust(_)
+                | Node::Disc { .. }
+                | Node::Penalty { .. } => {}
+                Node::Unset(_)
+                | Node::Noad(_)
+                | Node::Style { .. }
+                | Node::Choice { .. }
+                | Node::Span { .. } => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: node_name(&self.nodes, id),
+                        at: id,
+                    });
+                }
+            }
+            p = self.nodes.link(id);
+        }
+        cursor.h = left_edge;
+        Ok(())
+    }
+
+    fn out_whatsit(
+        &mut self,
+        id: NodeId,
+        w: Whatsit,
+        _content: &mut ContentBuilder,
+    ) -> Result<(), ShipoutError> {
+        match w {
+            Whatsit::Open { .. } | Whatsit::Write { .. } | Whatsit::Close { .. } => {
+                self.out_what(id);
+                Ok(())
+            }
+            Whatsit::Language { .. } => Ok(()),
+            Whatsit::Special { .. } => Err(ShipoutError::UnsupportedSpecial {
+                at: id,
+                bytes: Vec::new(),
+            }),
+            Whatsit::Pdf(_) => Err(ShipoutError::UnsupportedWhatsit {
+                node: "pdf whatsit",
+                at: id,
+            }),
+        }
+    }
+}
+
+/// `round_glue`'s cumulative per-list update (`pdftex.web:18775-18877`).
+fn effective_glue(
+    spec: &GlueSpec,
+    g_sign: u8,
+    g_order: u8,
+    glue_set: f64,
+    cur_glue: &mut f64,
+    cur_g: &mut i32,
+) -> i64 {
+    let old = *cur_g;
+    if g_sign == crate::nodes::STRETCHING && spec.stretch_order == g_order {
+        *cur_glue += spec.stretch as f64;
+        *cur_g = content::zround(content::vet_glue(glue_set * *cur_glue));
+    } else if g_sign == crate::nodes::SHRINKING && spec.shrink_order == g_order {
+        *cur_glue -= spec.shrink as f64;
+        *cur_g = content::zround(content::vet_glue(glue_set * *cur_glue));
+    }
+    spec.width as i64 - old as i64 + *cur_g as i64
+}
+
+fn node_name(nodes: &crate::nodes::NodeArena, id: NodeId) -> &'static str {
+    match nodes.get(id) {
+        Some(Node::Char { .. }) => "character",
+        Some(Node::HList(_)) => "hlist",
+        Some(Node::VList(_)) => "vlist",
+        Some(Node::Rule { .. }) => "rule",
+        Some(Node::Ins { .. }) => "insertion",
+        Some(Node::Mark { .. }) => "mark",
+        Some(Node::Adjust(_)) => "adjust",
+        Some(Node::Ligature { .. }) => "ligature",
+        Some(Node::Disc { .. }) => "discretionary",
+        Some(Node::Whatsit(_)) => "whatsit",
+        Some(Node::Math { .. }) => "math",
+        Some(Node::Noad(_)) => "noad",
+        Some(Node::Style { .. }) => "style",
+        Some(Node::Choice { .. }) => "choice",
+        Some(Node::Glue { .. }) => "glue",
+        Some(Node::Kern { .. }) => "kern",
+        Some(Node::Penalty { .. }) => "penalty",
+        Some(Node::Unset(_)) => "unset",
+        Some(Node::Span { .. }) => "span",
+        None => "missing node",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cumulative_glue_uses_rounded_deltas_not_per_node_rounding() {
+        // Four 1.111pt stretch steps at glue_set ~ 0.225: each individual
+        // rounding differs from the rounded cumulative position.
+        let spec = GlueSpec {
+            width: 0,
+            stretch: 72_877, // 1.111pt in sp
+            shrink: 0,
+            stretch_order: 1,
+            shrink_order: 0,
+        };
+        let mut glue = 0.0;
+        let mut cur_g = 0;
+        let mut positions = Vec::new();
+        let mut x = 0i64;
+        for _ in 0..4 {
+            x += effective_glue(
+                &spec,
+                crate::nodes::STRETCHING,
+                1,
+                0.225,
+                &mut glue,
+                &mut cur_g,
+            );
+            positions.push(x);
+        }
+        // Rounded cumulative totals, not round(0.225*72877) per node.
+        assert_eq!(cur_g, 65_589);
+        assert_eq!(positions, vec![16_397, 32_795, 49_192, 65_589]);
+    }
+
+    #[test]
+    fn negative_ties_go_away_from_zero_in_glue() {
+        assert_eq!(content::zround(-0.5), -1);
+        assert_eq!(content::zround(-1.5), -2);
+        assert_eq!(content::zround(-2.5), -3);
+    }
+}

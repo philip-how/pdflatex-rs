@@ -6,11 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
-use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -1284,8 +1284,8 @@ impl Vm {
         if k == HMODE {
             // §1057: an hbox appended in vertical mode is an *adjusted*
             // hbox: its closing brace enables adjustment collection.  A
-            // register context and a leader context are at or above
-            // `box_flag`, so they use a plain `hbox_group`.
+            // register, leader or shipout context is at or above
+            // `box_flag`, so it uses a plain `hbox_group`.
             let adjusted = self.mode.abs() == VMODE && context.appends_to_list();
             self.scan_spec(
                 if adjusted {
@@ -1654,6 +1654,13 @@ impl Vm {
                     self.finish_leader(n, kind);
                 }
             }
+            BoxContext::ShipOut => {
+                // `tex.web` §box_end: a void box is a no-op, not a page and
+                // not a dead-cycle reset.
+                if let Some(n) = node {
+                    self.ship_out_box(n, crate::pdf::ShipoutSource::Explicit);
+                }
+            }
         }
     }
 
@@ -1708,10 +1715,10 @@ impl Vm {
             x if x == A_LEADERS as i32 => LeaderKind::Aligned,
             x if x == C_LEADERS as i32 => LeaderKind::Centered,
             x if x == X_LEADERS as i32 => LeaderKind::Expanded,
-            x if x == SHIP_OUT_CHR => {
-                // M3 seam: `\shipout` will be registered with this chr
-                // code and take over here; leaders never call shipout.
-                self.unimplemented_command();
+            x if x == crate::pdf::SHIP_OUT_CODE => {
+                // `\shipout` is `leader_ship` with `a_leaders-1`
+                // (`tex.web:20827`): scan the box into the shipout context.
+                self.scan_box(BoxContext::ShipOut);
                 return;
             }
             _ => {
@@ -2317,7 +2324,12 @@ impl Vm {
     /// §975: `vert_break`.  Finds the best initial segment of `p` whose
     /// height is `h` (with maximum depth `d`), returning that break point and
     /// `best_height_plus_depth` for `fire_up`'s insertion splitting.
-    pub(crate) fn vert_break(&mut self, p: Option<NodeId>, h: i32, d: i32) -> (Option<NodeId>, i32) {
+    pub(crate) fn vert_break(
+        &mut self,
+        p: Option<NodeId>,
+        h: i32,
+        d: i32,
+    ) -> (Option<NodeId>, i32) {
         const INF_PENALTY: i32 = 10_000;
         const EJECT_PENALTY: i32 = -10_000;
         const AWFUL_BAD: i32 = 0x3fff_ffff;
@@ -3238,11 +3250,12 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("penalty", BREAK_PENALTY, 0);
     r.primitive("vrule", VRULE, 0);
     r.primitive("hrule", HRULE, 0);
-    // §1054: the three leader kinds; `\shipout` stays undefined until the
-    // M3 backend registers `LEADER_SHIP` with `SHIP_OUT_CHR`.
+    // §1054: the three leader kinds; `\shipout` is `leader_ship` with
+    // `a_leaders-1` (`tex.web:20827`).
     r.primitive("leaders", LEADER_SHIP, A_LEADERS as i32);
     r.primitive("cleaders", LEADER_SHIP, C_LEADERS as i32);
     r.primitive("xleaders", LEADER_SHIP, X_LEADERS as i32);
+    r.primitive("shipout", LEADER_SHIP, crate::pdf::SHIP_OUT_CODE);
 }
 
 /// `tex.web` §1054: the three `\leaders` kinds.  The discriminants are the
@@ -3281,6 +3294,10 @@ pub enum BoxContext {
     /// §1054).  The finished box or rule becomes the `leader` of the glue
     /// node that must follow it.
     Leader { kind: LeaderKind },
+    /// `\shipout`: hand the completed box to the consuming PDF hook.
+    /// This context is above TeX's `box_flag`, so it does not start an
+    /// adjusted hbox (`tex.web:21015`).
+    ShipOut,
 }
 
 impl BoxContext {

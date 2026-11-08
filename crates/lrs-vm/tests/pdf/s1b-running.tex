@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\pdfcompresslevel=0
+\setbox0=\hbox{\vrule width 5pt}
+\ht0=10pt \dp0=2pt
+\setbox1=\vbox{\hrule height 2pt}
+\wd1=30pt
+\setbox2=\vbox{\hrule height 2pt}
+\wd2=-10pt
+\shipout\vbox{\box0\box1\box2 \hrule width 3pt height 1pt}
+\end

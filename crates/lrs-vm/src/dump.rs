@@ -20,9 +20,11 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 17: the next free combined layout.  Schema 13 added the transient
 // `BoxContext::Leader` variant and `GlueSpec.shared_zero` identity marker;
 // schema 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
-// `PdfState`; schema 16 added the M3.1 rules-only PDF shipout runtime.
-// Schema 17 combines all three and rejects every earlier layout, because a
-// format written without any of these fields must not be misread.
+// `PdfState`; schema 16 added the serialized `BoxContext::ShipOut` variant
+// and the M3.1 rules-only PDF shipout contract.  Schema 17 combines all
+// three and rejects every earlier layout, because a format written without
+// any of these fields must not be misread.  Runtime PDF objects, pages and
+// configured fixed settings are not format state.
 const VERSION: u32 = 17;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
