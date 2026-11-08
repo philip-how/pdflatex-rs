@@ -96,8 +96,16 @@ next.  Keep it short; replace, don't append history.
    M2b first paragraph/line-break slice running (also owns everyhbox/vbox
    hooks and horizontal-finish partokencontext integration), task:
    `node:delegated-task:command%3Amcp%3A3c9d683e-c443-415d-9eb2-95f3f033ace6%3Adelegate-task%3A48d9db83-482e-42b9-a42b-b16c325dd3cf`.
-   M2c first actual math noad/layout slice running to address format blocker,
-   task `node:delegated-task:command%3Amcp%3A43965d1f-9615-4a3e-a877-bcf7abefda34%3Adelegate-task%3Ae519f2f5-f191-4a10-974f-d14a6b137d51`.
+   M2c first math candidate `a01fa21e`, origin/t3/a7cb26b6 (local branch
+   t3/m2c-math-slice), worktree t3-a7cb26b6. Reported PASSING187,
+   schema6. API/gaps in M2-MATH.md. Manager VM/kpse suite independently
+   green, PASSING187; live scripts/ligatures/limits traces match. Manager
+   bounded driver none independently exits3 at missing mathaccent, no pass.
+   Grok review at256k running:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3Aa421c392-16a0-45e6-a408-5643184badbc`.
+   Candidate real-format now stops at fontmath.ltx410, undefined mathaccent;
+   no acceptance or real-format dump/reload. Keep candidate unmerged pending
+   review. Next math slice accents/fractions/delimiters after review; no stubs.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
