@@ -110,8 +110,8 @@ This was formerly the two text/indent gaps of the math slice:
   `disc_stack`; it is not serialized.  A format/checkpoint taken in the
   middle of an equation number would lose it; snapshots are still
   structural, not mid-formula execution continuation.  No serialized
-  layout changed in this slice, so the combined tree stays on schema 9
-  (alignment); a future math serialized change reserves schema 10.
+  layout changed in the math slice. The later text slice requires format
+  version 10 to reject obsolete saved extension meanings; M2e reserves 11.
 - Diagnostic approximation: `GlueSpec` is held by value, so
   `short_display` approximates TeX's `zero_glue` pointer identity (a
   parameter glue with all-zero values prints no space; math-spacing glue
@@ -220,7 +220,7 @@ scanners put all four family/char fields into `Delimiter`.
   `\left...\right` fraction.
 
 `scripts/vm-diff.sh` passes for every one.  The format-reload harness runs
-every gated trace through the combined schema-9 snapshot; the new math
+every gated trace through the current combined format snapshot; the new math
 traces preserve it because no serialized layout changed.
 
 ## Verified next failures

@@ -306,6 +306,8 @@ pub struct Vm {
     /// scanned (`tex.web` §1173).  Transient like `disc_stack`; it never
     /// spans a format checkpoint.
     pub(crate) eqno: Vec<u8>,
+    /// Assignment-scanning interlock for accent/display preambles (not saved).
+    pub(crate) set_box_allowed: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -470,6 +472,7 @@ impl Vm {
             cancel_boundary: false,
             disc_stack: Vec::new(),
             eqno: Vec::new(),
+            set_box_allowed: true,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;

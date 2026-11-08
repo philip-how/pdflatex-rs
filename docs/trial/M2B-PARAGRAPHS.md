@@ -172,7 +172,7 @@ explicitly.
   are M2e; line boxes are appended to the current vertical list only.
 
 Next concrete blocker for full M2b/document parity: M2c math/display
-completion plus the pdfTeX expansion/protrusion pass in `hpack`.
+completion/page building plus the pdfTeX expansion/protrusion pass in `hpack`.
 
 ## Text-accent/setlanguage integration notes
 
@@ -183,7 +183,8 @@ restricted hboxes (`\hbox{a b}`).  The case is now dispatched by
 still ignored.  `\setlanguage` uses `extension` code 6 and `\immediate`
 code 5, matching pdftex.web §1341; the print table was corrected to the
 same numbering.  No serialized node or state layout changed, so the
-combined tree remains schema **9**.
+format must nevertheless use version **10**: saved extension meanings
+from version 9 encode a different immediate command number.
 
 ## Review corrections
 
@@ -196,3 +197,14 @@ paragraph tracing, initial language 256, transitions from 255, and -1).
 Their showlists repro also exposed stale diagnostic depth/breadth limits;
 show_activities now initializes those limits as TeX's show_box does.
 Full VM/kpse checks gate 201 traces after these corrections.
+
+## Sol-high text-slice review corrections
+
+Sol verified two blockers. Format version 10 now rejects schema-9 files,
+including saved immediate aliases with the obsolete extension code. The
+new layout is unchanged, but its primitive meanings are incompatible.
+Accent do_assignments now disables setbox while running assignments; the
+handler scans the register and optional equals, reports Improper setbox,
+and leaves the box token for TeX's normal accent recovery. A new live
+oracle proves recovery and a subsequent legal setbox. PASSING=265. The
+assignment interlock is transient and restored after each command.

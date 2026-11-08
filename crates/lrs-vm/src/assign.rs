@@ -40,7 +40,9 @@ impl Vm {
             if self.cur_cmd <= MAX_NON_PREFIXED_COMMAND {
                 return;
             }
+            self.set_box_allowed = false;
             self.run_prefixed_command();
+            self.set_box_allowed = true;
             if self.done {
                 return;
             }
@@ -811,7 +813,17 @@ impl Vm {
         self.scan_register_num();
         let n = self.cur_val.int() as u16;
         self.scan_optional_equals();
-        self.scan_box(BoxContext::Register { index: n, global });
+        if self.set_box_allowed {
+            self.scan_box(BoxContext::Register { index: n, global });
+        } else {
+            self.print_err("Improper ");
+            self.print_esc("setbox");
+            self.help(&[
+                "Sorry, \\setbox is not allowed after \\halign in a display,",
+                "or between \\accent and an accented character.",
+            ]);
+            self.error();
+        }
     }
 
     // §1296: \uppercase / \lowercase.
