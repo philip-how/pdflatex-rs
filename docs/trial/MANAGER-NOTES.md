@@ -17,10 +17,15 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  **Reviews default to GPT-6.1 Sol through available Codex, explicitly
-  reasoningEffort=high.** User prefers Sol most of the time because Terra
-  can leave reviews incomplete; reserve Terra for a specific reason. Both
-  must use explicit high effort, never inherited/default effort. User
+  **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
+  DeepSeek can miss defects. Reduce cost by batching coherent implementation
+  changes into fewer substantive reviews, with focused rechecks of unresolved
+  findings rather than repeated broad audits. DeepSeek handles implementation,
+  fixes and routine verification. The manager directs work, inspects evidence
+  and keeps turns brief; avoid manager engineering and duplicate test runs.**
+  Prefer Sol for reviews because Terra can leave reviews
+  incomplete; reserve Terra for a specific reason. Both must use explicit
+  reasoningEffort=high, never inherited/default effort. User
   reported Grok balance **25%** on 2026-11-08 and explicitly requested
   switching from now on; no new Grok reviews, regardless of prior 10% guard.
   Gemini 3.8 Flash High is authorized as an optional backup/limited trial,
@@ -30,8 +35,7 @@ next.  Keep it short; replace, don't append history.
   infer it from task counts. Earlier personal Codex provider is disabled;
   current available Codex provider can review. Verify reviewer findings,
   especially consequential or disputed decisions. Reviews are read-only,
-  capped, file:line + verified repros. Keep one after each merged milestone
-  chunk and before every fan-out. Historical Grok reviews used explicit
+  capped, file:line + verified repros. Historical Grok reviews used explicit
   256k context; never use its costly 500k default if later reauthorized.
 - Push back on reviewers too: they lack context (e.g. flagged work already
   in flight, wanted to drop the compact `u32` token).
@@ -45,9 +49,10 @@ next.  Keep it short; replace, don't append history.
 - After a failure: check the branch and the worktree (`git worktree list`),
   commit uncommitted WIP as `wip: ... (unverified)`, push, and relaunch with
   "review the WIP critically".
-- Verify every hand-off yourself before merging: `cargo test -p lrs-vm
-  -p lrs-kpse`, `wc -l crates/lrs-vm/tests/trace/PASSING`, and spot-check
-  claims.  Agents' scores were honest so far, but merges broke things twice.
+- Require final-head verification before merging: `cargo test -p lrs-vm
+  -p lrs-kpse`, gate counts and meaningful live-oracle checks. Delegate routine
+  execution and independent checks to DeepSeek; inspect evidence and spot-check
+  consequential claims without routinely duplicating entire runs.
 - Parallel tracks branched from the same base cost one merge-resolution task
   each.  Tell tracks to `git merge origin/tex-engine-trial` and go green
   before hand-off; keep shared files (scan.rs, nodes.rs, eqtb.rs, print.rs,
@@ -88,12 +93,17 @@ next.  Keep it short; replace, don't append history.
    laterpagesattr unsupported, prepare_mag restoration, IO fatalexit, actual
    MediaBox coordinates independent of CropBox. Shared VMdefault/explicit
    shipout consumesonce; fonts/leaderreplication stillunsupported. NoPDFparity.
-4. **Next task:** integrate mainleaders13 + correctedglyphmap14 + corrected
-   PDF16 on isolatedDeepSeekbranch; freshcombinedformat17, exhaustiveDTO and
+4. **Active integration:** DeepSeek task
+   `node:delegated-task:command%3Amcp%3A2a893cca-eeb5-450d-ae49-9d3f73834a16%3Adelegate-task%3A03ec044d-d00f-4d56-977a-ffe3e8bab469`
+   merges mainleaders13 + correctedglyphmap14 + correctedPDF16 on isolated
+   featurebranch; freshcombinedformat17, exhaustiveDTO and
    commandseam LEADER_SHIP99shipout vs100..102leaders. Allparentoracles preserved,
    actualrealformat/reload andfreshPDFcrosschecks. Get SolHIGH focusedcombined
    review beforemainmerge/fanout. NarrowM3.1design now approved andmerged in
    M3-PDF-DESIGN.md, after finalhugecheckordering/defaultBox255 corrections.
+   Pricing pause scheduledtask75b3 verified enabled next2026-11-09T00:55Z;
+   integrationagent told self-stop+checkpoint beforedeadline evenifmanager
+   quotablocked. CurrentSol review launches succeeded, noquotameter claimed.
    Nextimplementationafterreviewedintegration is M3.2 Type1 glyph/fonts/
    ToUnicode, then linebrokentext andlaterleadersrendering. No oldDocument
    route/calibration; runtimePDFobjects/caches outsideformatstate.
