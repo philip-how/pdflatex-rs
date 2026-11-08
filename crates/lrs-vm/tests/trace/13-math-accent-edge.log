@@ -1,0 +1,108 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-accent-edge.tex
+(./13-math-accent-edge.tex (./prelude.tex)
+> \box0=
+\hbox(9.47221+0.0)x21.66669
+.\mathon
+.\vbox(9.47221+0.0)x21.66669
+..\hbox(6.94444+0.0)x0.0, shifted 8.33334
+...\tenrm ^
+..\kern-4.30554
+..\hbox(6.83331+0.0)x21.66669
+...\teni W
+...\kern1.3889
+...\teni W
+...\kern1.3889
+.\mathoff
+
+
+! OK.
+l.11 \showbox0
+              
+
+> \box0=
+\hbox(9.47221+0.0)x7.50002
+.\mathon
+.\vbox(9.47221+0.0)x7.50002
+..\hbox(6.94444+0.0)x0.0, shifted 2.63893
+...\tenrm ^
+..\kern-4.30554
+..\hbox(6.83331+0.0)x7.50002
+...\teni A
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+> \box0=
+\hbox(9.47221+0.0)x8.05556
+.\mathon
+.\vbox(9.47221+0.0)x8.05556
+..\hbox(6.94444+0.0)x0.0, shifted 1.52777
+...\tenrm ^
+..\kern-4.30554
+..\hbox(6.83331+0.0)x8.05556
+...\teni V
+.\mathoff
+
+! OK.
+l.15 \showbox0
+              
+
+> \box0=
+\hbox(9.58334+0.0)x5.28589
+.\mathon
+.\vbox(9.58334+0.0)x5.28589
+..\hbox(6.94444+0.0)x0.0, shifted 0.14294
+...\tenrm ^
+..\kern-4.30554
+..\vbox(6.94444+0.0)x5.28589
+...\hbox(6.94444+0.0)x0.0, shifted 0.14294
+....\tenrm ^
+...\kern-4.30554
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+.\mathoff
+
+! OK.
+l.17 \showbox0
+              
+
+! \textfont 15 is undefined (character 
+).
+l.18 \setbox0=\hbox{$\mathaccent"7F00 a$
+                                        }
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+> \box0=
+\hbox(4.30554+0.0)x5.28589
+.\mathon
+.\teni a
+.\mathoff
+
+! OK.
+l.19 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x0.0
+.\mathon
+.\vbox(6.94444+0.0)x0.0
+..\hbox(6.94444+0.0)x0.0, shifted -2.5
+...\tenrm ^
+..\kern0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.21 \showbox0
+              
+
+ )
+No pages of output.

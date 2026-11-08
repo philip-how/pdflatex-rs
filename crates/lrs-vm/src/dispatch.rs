@@ -76,7 +76,16 @@ impl Vm {
                     self.math_shift();
                 }
             }
-            LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
+            LEFT_BRACE => {
+                // tex.web §1120: `mmode+left_brace` starts an Ord wrapper
+                // whose nucleus is a braced subformula; elsewhere a left
+                // brace opens a simple group.
+                if self.mode.abs() == MMODE {
+                    self.math_left_brace();
+                } else {
+                    self.new_save_level(SIMPLE_GROUP);
+                }
+            }
             RIGHT_BRACE => self.handle_right_brace(),
             BEGIN_GROUP => self.new_save_level(SEMI_SIMPLE_GROUP),
             END_GROUP => {
@@ -311,9 +320,49 @@ impl Vm {
             MATH_CHOICE => self.append_choices(),
             NON_SCRIPT => self.non_script(),
             SUB_MARK | SUP_MARK => self.sub_sup(),
+            MATH_ACCENT => {
+                if self.mode.abs() == MMODE {
+                    self.math_ac();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            RADICAL => {
+                if self.mode.abs() == MMODE {
+                    self.math_radical();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            ABOVE => {
+                if self.mode.abs() == MMODE {
+                    self.math_fraction();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            LEFT_RIGHT => {
+                if self.mode.abs() == MMODE {
+                    self.math_left_right();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            VCENTER => {
+                if self.mode.abs() == MMODE {
+                    self.vcenter();
+                } else {
+                    self.off_save_math();
+                }
+            }
+            EQ_NO => match self.mode.abs() {
+                MMODE => self.eq_no(),
+                HMODE | VMODE => self.off_save_math(),
+                _ => self.illegal_case(),
+            },
             // Typesetting and other later-milestone areas.
             MARK | REMOVE_ITEM | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
-            | ACCENT | MATH_ACCENT | EQ_NO | LEFT_RIGHT | ABOVE | VCENTER => {
+            | ACCENT => {
                 self.unimplemented_command();
             }
             _ => {
@@ -381,6 +430,7 @@ impl Vm {
             SEMI_SIMPLE_GROUP => self.extra_right_brace("endgroup"),
             MATH_GROUP => self.finish_math_group(),
             MATH_CHOICE_GROUP => self.build_choices(),
+            VCENTER_GROUP => self.finish_vcenter(),
             MATH_SHIFT_GROUP => self.extra_right_brace("$"),
             MATH_LEFT_GROUP => self.extra_right_brace("right"),
             _ => self.extra_right_brace(""),

@@ -69,6 +69,12 @@ pub const LEFT_RIGHT: u16 = 49;
 pub const MATH_COMP: u16 = 50;
 pub const LIMIT_SWITCH: u16 = 51;
 pub const ABOVE: u16 = 52;
+/// §1155: `\above`/`\over`/`\atop` and their `withdelims` variants
+/// (`tex.web` §1155 `above_code`..`delimited_code`).
+pub const ABOVE_CODE: i32 = 0;
+pub const OVER_CODE: i32 = 1;
+pub const ATOP_CODE: i32 = 2;
+pub const DELIMITED_CODE: i32 = 3;
 pub const MATH_STYLE: u16 = 53;
 pub const MATH_CHOICE: u16 = 54;
 pub const NON_SCRIPT: u16 = 55;

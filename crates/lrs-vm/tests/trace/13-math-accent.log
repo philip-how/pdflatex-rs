@@ -1,0 +1,91 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-accent.tex
+(./13-math-accent.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.0)x5.28589
+.\mathon
+.\vbox(6.94444+0.0)x5.28589
+..\hbox(6.94444+0.0)x0.0, shifted 0.14294
+...\tenrm ^
+..\kern-4.30554
+..\hbox(4.30554+0.0)x5.28589
+...\teni a
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(8.14003+0.0)x9.27202
+.\mathon
+.\vbox(8.14003+0.0)x9.27202
+..\kern1.19559
+..\hbox(6.94444+0.0)x0.0, shifted 0.14294
+...\tenrm ^
+..\kern-8.14003
+..\hbox(8.14003+0.0)x9.27202
+...\teni a
+...\hbox(4.51111+0.0)x3.98613, shifted -3.62892
+....\sevenrm 2
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+3.50002)x9.57755
+.\mathon
+.\vbox(6.94444+3.50002)x9.57755
+..\hbox(6.94444+0.0)x0.0, shifted 2.28877
+...\tenrm ^
+..\kern-4.30554
+..\hbox(4.30554+3.50002)x9.57755
+...\teni a
+...\hbox(6.94444+0.0)x4.29166, shifted 3.50002
+....\teni b
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+> \box0=
+\hbox(6.94444+0.0)x5.28589
+.\mathon
+.\vbox(6.94444+0.0)x5.28589
+..\hbox(6.94444+0.0)x0.0, shifted 0.14294
+...\tenrm ^
+..\kern-4.30554
+..\hbox(4.30554+0.0)x5.28589
+...\teni a
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+> \box0=
+\hbox(8.68053+0.0)x21.66669
+.\mathon
+.\vbox(8.68053+0.0)x21.66669
+..\hbox(4.8611+0.0)x0.0, shifted 8.84029
+...\sevenrm ^
+..\kern-3.01389
+..\hbox(6.83331+0.0)x21.66669
+...\teni W
+...\kern1.3889
+...\teni W
+...\kern1.3889
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+ )
+No pages of output.

@@ -14,7 +14,7 @@
 use crate::arith;
 use crate::cmd::*;
 use crate::eqtb::*;
-use crate::fonts::{CharInfo, LIG_TAG, LIST_TAG};
+use crate::fonts::{CharInfo, Exten, EXT_TAG, LIG_TAG, LIST_TAG};
 use crate::ids::{CsId, FontId, NodeId};
 use crate::nodes::*;
 use crate::registry::Registry;
@@ -82,6 +82,21 @@ fn sup_style(style: u8) -> u8 {
     2 * (style / 4) + SCRIPT_STYLE + (style % 2)
 }
 
+/// §680: `cramped_style`.
+fn cramped_style(style: u8) -> u8 {
+    2 * (style / 2) + 1
+}
+
+/// §680: `num_style`.
+fn num_style(style: u8) -> u8 {
+    style + 2 - 2 * (style / 6)
+}
+
+/// §680: `denom_style`.
+fn denom_style(style: u8) -> u8 {
+    2 * (style / 2) + 3 - 2 * (style / 6)
+}
+
 impl Vm {
     // -----------------------------------------------------------------
     // Math mode entry and exit (§1136-1137, §1173).
@@ -107,20 +122,361 @@ impl Vm {
     fn init_math(&mut self) {
         self.get_token();
         if self.cur_cmd == MATH_SHIFT && self.mode > 0 {
-            // Display math finishing needs M2b's paragraph builder
-            // (`new_graf`, `line_break`) to measure the interrupted
-            // paragraph.  Do not fake a display box.
-            self.unimplemented("display math ($$...$$) builder");
-            return;
-        }
-        self.back_input();
-        self.push_math(MATH_SHIFT_GROUP);
-        self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
-        let every = self.eqtb.toks_par(EVERY_MATH_LOC);
-        if !every.is_empty() {
-            self.begin_token_list(every, EVERY_MATH_TEXT);
+            self.begin_display_math();
+        } else {
+            self.back_input();
+            self.push_math(MATH_SHIFT_GROUP);
+            self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
+            let every = self.eqtb.toks_par(EVERY_MATH_LOC);
+            if !every.is_empty() {
+                self.begin_token_list(every, EVERY_MATH_TEXT);
+            }
         }
     }
+
+    /// §1137: the `$$` branch of `init_math`.
+    fn begin_display_math(&mut self) {
+        let w;
+        if self.cur_list.head.is_none() {
+            // `\noindent$$` or `${ }$$`: no partial paragraph.
+            self.pop_nest();
+            w = -MAX_DIMEN;
+        } else {
+            let widow = self.eqtb.int_par(DISPLAY_WIDOW_PENALTY_CODE);
+            let just_box = self.line_break(widow);
+            w = match just_box {
+                Some(b) => self.pre_display_size(b),
+                None => -MAX_DIMEN,
+            };
+        }
+        let (l, s) = self.display_line_shape();
+        self.push_math(MATH_SHIFT_GROUP);
+        self.mode = MMODE;
+        self.cur_list.mode = MMODE;
+        self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
+        self.eqtb
+            .assign_dimen_par(PRE_DISPLAY_SIZE_CODE, w, false);
+        self.eqtb.assign_dimen_par(DISPLAY_WIDTH_CODE, l, false);
+        self.eqtb.assign_dimen_par(DISPLAY_INDENT_CODE, s, false);
+        let every = self.eqtb.toks_par(EVERY_DISPLAY_LOC);
+        if !every.is_empty() {
+            self.begin_token_list(every, EVERY_DISPLAY_TEXT);
+        }
+        // `if nest_ptr=1 then build_page` belongs to M2e.
+    }
+
+    /// §1137: the natural width `w` by which the interrupted paragraph's
+    /// final line extends past the reference point, plus two ems.
+    fn pre_display_size(&mut self, just_box: NodeId) -> i32 {
+        let (shift, list, sign, order) = match self.nodes.get(just_box) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => {
+                (b.shift, b.list, b.glue_sign, b.glue_order)
+            }
+            _ => (0, None, NORMAL, NORMAL),
+        };
+        let mut v = shift + 2 * self.quad();
+        let mut w = -MAX_DIMEN;
+        let mut p = list;
+        while let Some(id) = p {
+            let next = self.nodes.link(id);
+            let (d, visible) = match self.nodes.get(id).cloned() {
+                Some(Node::Char { font, character }) => (self.font(font).char_width(character), true),
+                Some(Node::HList(b)) | Some(Node::VList(b)) => (b.width, true),
+                Some(Node::Rule { width, .. }) => (width, true),
+                Some(Node::Ligature {
+                    font, character, ..
+                }) => (self.font(font).char_width(character), true),
+                Some(Node::Kern { width, .. }) | Some(Node::Math { width, .. }) => (width, false),
+                Some(Node::Glue { spec, subtype, .. }) => {
+                    let mut stretch = false;
+                    if sign == STRETCHING
+                        && order == spec.stretch_order
+                        && spec.stretch != 0
+                    {
+                        stretch = true;
+                    } else if sign == SHRINKING
+                        && order == spec.shrink_order
+                        && spec.shrink != 0
+                    {
+                        stretch = true;
+                    }
+                    if stretch {
+                        v = MAX_DIMEN;
+                    }
+                    (spec.width, subtype >= A_LEADERS)
+                }
+                _ => (0, false),
+            };
+            if visible {
+                if v < MAX_DIMEN {
+                    v += d;
+                    w = v;
+                } else {
+                    w = MAX_DIMEN;
+                    break;
+                }
+            } else if v < MAX_DIMEN {
+                v += d;
+            }
+            p = next;
+        }
+        w
+    }
+
+    /// §1137: length and shift of the display lines (`prev_graf+2`).
+    fn display_line_shape(&self) -> (i32, i32) {
+        let hsize = self.eqtb.dimen_par(HSIZE_CODE);
+        let pg = self.cur_list.prev_graf;
+        match self.eqtb.par_shape() {
+            None => {
+                let indent = self.eqtb.dimen_par(HANG_INDENT_CODE);
+                let after = self.eqtb.int_par(HANG_AFTER_CODE);
+                if indent != 0
+                    && (((after >= 0) && (pg + 2 > after)) || (pg + 1 < -after))
+                {
+                    let l = hsize - indent.abs();
+                    let s = if indent > 0 { indent } else { 0 };
+                    (l, s)
+                } else {
+                    (hsize, 0)
+                }
+            }
+            Some(shape) => {
+                if shape.is_empty() {
+                    (hsize, 0)
+                } else {
+                    let n = shape.len() as i32;
+                    let idx = if pg + 2 >= n {
+                        shape.len() - 1
+                    } else {
+                        (pg + 2) as usize
+                    };
+                    let (s, l) = shape[idx];
+                    (l, s)
+                }
+            }
+        }
+    }
+
+    /// §1173: `check that another $ follows`.
+    fn check_another_dollar(&mut self) {
+        self.get_x_token();
+        if self.cur_cmd != MATH_SHIFT {
+            self.print_err("Display math should end with $$");
+            self.help(&[
+                "The `$' that I just saw supposedly matches a previous `$$'.",
+                "So I shall assume that you typed `$$' both times.",
+            ]);
+            self.back_error();
+        }
+    }
+
+    // §1173: after_math.
+    fn after_math(&mut self) {
+        let mut danger = self.check_math_fonts();
+        let mut m = self.mode;
+        let mut l = false;
+        let mut a: Option<NodeId> = None;
+        let mut p = self.fin_mlist(None);
+        if self.mode == -m {
+            // End of an equation number (\eqno/\leqno).
+            self.check_another_dollar();
+            let list = self.mlist_to_hlist(p, TEXT_STYLE, false);
+            a = Some(self.hpack(list, 0, PackMode::Additional));
+            if let Some(num) = a {
+                if let Some(Node::HList(b)) = self.nodes.get_mut(num) {
+                    b.subtype = DLIST;
+                }
+            }
+            self.unsave();
+            l = self.eqno == Some(1);
+            self.eqno = None;
+            danger = false;
+            danger = self.check_math_fonts();
+            m = self.mode;
+            p = self.fin_mlist(None);
+        }
+        if m < 0 {
+            self.finish_math_in_text(p);
+        } else {
+            if a.is_none() {
+                self.check_another_dollar();
+            }
+            self.finish_displayed_math(p, a, l, danger);
+            self.resume_after_display();
+        }
+    }
+
+    /// §1173: `finish displayed math`.
+    fn finish_displayed_math(
+        &mut self,
+        p: Option<NodeId>,
+        a: Option<NodeId>,
+        l: bool,
+        danger: bool,
+    ) {
+        let list = self.mlist_to_hlist(p, DISPLAY_STYLE, false);
+        self.adjust_active = true;
+        self.adjust_head = None;
+        self.adjust_tail = None;
+        let mut b = self.hpack(list, 0, PackMode::Additional);
+        // §1173: migrating material leaves the formula list during hpack.
+        let adjustments = self.adjust_head.take();
+        self.adjust_tail = None;
+        self.adjust_active = false;
+        let mut inner = match self.nodes.get(b) {
+            Some(Node::HList(x)) => x.list,
+            _ => None,
+        };
+        let mut w = box_width(self, b);
+        let z = self.eqtb.dimen_par(DISPLAY_WIDTH_CODE);
+        let s = self.eqtb.dimen_par(DISPLAY_INDENT_CODE);
+        let mut e = 0;
+        let mut q = 0;
+        if let (Some(num), false) = (a, danger) {
+            e = box_width(self, num);
+            q = e + self.math_sy(6, TEXT_SIZE);
+        }
+        if w + q > z {
+            let shrink = self.list_total_shrink(inner);
+            if e != 0
+                && (w - shrink[0] + q <= z
+                    || shrink[1] != 0
+                    || shrink[2] != 0
+                    || shrink[3] != 0)
+            {
+                self.nodes.free_node(b);
+                b = self.hpack(inner, z - q, PackMode::Exactly);
+            } else {
+                e = 0;
+                if w > z {
+                    self.nodes.free_node(b);
+                    b = self.hpack(inner, z, PackMode::Exactly);
+                }
+            }
+            w = box_width(self, b);
+            inner = match self.nodes.get(b) {
+                Some(Node::HList(x)) => x.list,
+                _ => None,
+            };
+        }
+        let mut d = half(z - w);
+        if e > 0 && d < 2 * e {
+            d = half(z - w - e);
+            if let Some(first) = inner {
+                if matches!(self.nodes.get(first), Some(Node::Glue { .. })) {
+                    d = 0;
+                }
+            }
+        }
+        let pre_size = self.eqtb.dimen_par(PRE_DISPLAY_SIZE_CODE);
+        // pdftex.web: `set_box_lr(b)(dlist)` for the display box.
+        if let Some(Node::HList(x)) = self.nodes.get_mut(b) {
+            x.subtype = DLIST;
+        }
+        let (g1, g2) = if d + s <= pre_size || l {
+            (ABOVE_DISPLAY_SKIP_CODE, BELOW_DISPLAY_SKIP_CODE)
+        } else {
+            (
+                ABOVE_DISPLAY_SHORT_SKIP_CODE,
+                BELOW_DISPLAY_SHORT_SKIP_CODE,
+            )
+        };
+        let pre_pen = self.eqtb.int_par(PRE_DISPLAY_PENALTY_CODE);
+        let pen = self.nodes.alloc(Node::Penalty {
+            penalty: pre_pen,
+        });
+        self.tail_append(pen);
+        let mut g2 = g2;
+        if l && e == 0 {
+            if let Some(num) = a {
+                self.set_shift(num, s);
+                self.append_to_vlist(num);
+                let inf = self.nodes.alloc(Node::Penalty { penalty: INF_PENALTY });
+                self.tail_append(inf);
+            }
+        } else {
+            let glue = self.new_param_glue(g1);
+            self.tail_append(glue);
+        }
+        if e != 0 {
+            let kern = self.new_kern(z - w - e - d, NORMAL);
+            if l {
+                if let Some(num) = a {
+                    self.nodes.set_link(num, Some(kern));
+                    self.nodes.set_link(kern, Some(b));
+                    b = num;
+                }
+                d = 0;
+            } else {
+                self.nodes.set_link(b, Some(kern));
+                if let Some(num) = a {
+                    self.nodes.set_link(kern, Some(num));
+                }
+            }
+            b = self.hpack(Some(b), 0, PackMode::Additional);
+        }
+        self.set_shift(b, s + d);
+        self.append_to_vlist(b);
+        if let (Some(num), true, false) = (a, e == 0, l) {
+            let inf = self.nodes.alloc(Node::Penalty { penalty: INF_PENALTY });
+            self.tail_append(inf);
+            let shift = s + z - box_width(self, num);
+            self.set_shift(num, shift);
+            self.append_to_vlist(num);
+            g2 = 0;
+        }
+        if let Some(head) = adjustments {
+            self.append_list(Some(head));
+        }
+        let post_pen = self.eqtb.int_par(POST_DISPLAY_PENALTY_CODE);
+        let pen = self.nodes.alloc(Node::Penalty {
+            penalty: post_pen,
+        });
+        self.tail_append(pen);
+        if g2 > 0 {
+            let glue = self.new_param_glue(g2);
+            self.tail_append(glue);
+        }
+    }
+
+    /// §1173: `resume_after_display`.
+    fn resume_after_display(&mut self) {
+        if self.eqtb.cur_group != MATH_SHIFT_GROUP {
+            self.print_err("This can't happen (display)");
+            self.help(&["I'm broken. Please show this to someone who can fix it."]);
+            self.error();
+        }
+        self.unsave();
+        self.cur_list.prev_graf += 3;
+        self.push_nest();
+        self.mode = HMODE;
+        self.cur_list.mode = HMODE;
+        self.cur_list.space_factor = 1000;
+        let language = self.eqtb.int_par(LANGUAGE_CODE);
+        self.hyph.set_cur_lang(language);
+        let l = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE)) as i32;
+        let r = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE)) as i32;
+        let lang = if (0..=255).contains(&language) {
+            language
+        } else {
+            0
+        };
+        self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
+        self.scan_optional_space();
+    }
+
+    fn list_total_shrink(&self, mut p: Option<NodeId>) -> [i32; 4] {
+        let mut total = [0i32; 4];
+        while let Some(id) = p {
+            if let Some(Node::Glue { spec, .. }) = self.nodes.get(id) {
+                total[(spec.shrink_order as usize).min(3)] += spec.shrink;
+            }
+            p = self.nodes.link(id);
+        }
+        total
+    }
+
 
     // §1136: push_math.
     pub(crate) fn push_math(&mut self, group: u8) {
@@ -130,19 +486,6 @@ impl Vm {
         self.cur_list.incompleat_noad = None;
         self.cur_list.math_target = None;
         self.new_save_level(group);
-    }
-
-    // §1173: after_math.
-    fn after_math(&mut self) {
-        let m = self.mode;
-        let danger = self.check_math_fonts();
-        let p = self.fin_mlist(None);
-        let _ = danger;
-        if m < 0 {
-            self.finish_math_in_text(p);
-        } else {
-            self.unimplemented("display math ($$...$$) builder");
-        }
     }
 
     /// §1173: the font checks that delete a formula with insufficient symbol
@@ -189,21 +532,52 @@ impl Vm {
     }
 
     /// §1173: `fin_mlist`.  The optional `p` is a right noad supplied by
-    /// `\right` (not implemented in this slice).
+    /// `\right`.
     fn fin_mlist(&mut self, p: Option<NodeId>) -> Option<NodeId> {
         let inc = self.cur_list.incompleat_noad.take();
         if let Some(frac) = inc {
-            // Compleat the incompleat noad (§1173).
+            // Compleat the incompleat noad (§1173): the denominator is the
+            // mlist scanned since `\over`.
             let denominator = self.cur_list.head.take();
             self.cur_list.tail = None;
             if let Some(Node::Noad(n)) = self.nodes.get_mut(frac) {
                 n.subscr = MathField::SubMlist(denominator);
             }
-            if p.is_some() {
-                self.unimplemented("\\left delimiters around fractions");
-            }
+            let q = match p {
+                None => Some(frac),
+                Some(p) => {
+                    let numerator = match self.nodes.get(frac) {
+                        Some(Node::Noad(n)) => n.nucleus.clone(),
+                        _ => MathField::Empty,
+                    };
+                    let first = match numerator {
+                        MathField::SubMlist(list) => list,
+                        _ => None,
+                    };
+                    let Some(first) = first else {
+                        self.print_err("This can't happen (right)");
+                        self.help(&["I'm broken. Please show this to someone who can fix it."]);
+                        self.error();
+                        self.pop_nest();
+                        return None;
+                    };
+                    if !matches!(self.nodes.get(first), Some(Node::Noad(n)) if n.kind == LEFT_NOAD)
+                    {
+                        self.print_err("This can't happen (right)");
+                        self.help(&["I'm broken. Please show this to someone who can fix it."]);
+                        self.error();
+                    }
+                    let rest = self.nodes.link(first);
+                    if let Some(Node::Noad(n)) = self.nodes.get_mut(frac) {
+                        n.nucleus = MathField::SubMlist(rest);
+                    }
+                    self.nodes.set_link(first, Some(frac));
+                    self.nodes.set_link(frac, Some(p));
+                    Some(first)
+                }
+            };
             self.pop_nest();
-            return Some(frac);
+            return q;
         }
         let tail = self.cur_list.tail;
         let mut head = self.cur_list.head.take();
@@ -422,6 +796,284 @@ impl Vm {
         self.set_math_char(c);
     }
 
+    /// §1120: `math_ac` for `\mathaccent` (also `\accent` in math mode).
+    pub(crate) fn math_ac(&mut self) {
+        if self.mode.abs() != MMODE {
+            self.off_save_math();
+            return;
+        }
+        if self.cur_cmd == ACCENT {
+            self.print_err("Please use ");
+            self.print_esc("mathaccent");
+            self.print_str(" for accents in math mode");
+            self.help(&[
+                "I'm changing \\accent to \\mathaccent here; wish me luck.",
+                "(Accents are not the same in formulas as they are in text.)",
+            ]);
+            self.error();
+        }
+        let n = self.new_noad(ACCENT_NOAD);
+        self.tail_append(n);
+        self.scan_fifteen_bit_int();
+        let c = self.cur_val.int();
+        let fam = if c >= VAR_CODE && self.fam_in_range() {
+            self.eqtb.int_par(CUR_FAM_CODE) as u8
+        } else {
+            ((c / 256) % 16) as u8
+        };
+        self.set_field(
+            n,
+            NoadField::Accent,
+            MathField::MathChar {
+                fam,
+                character: (c & 0xFF) as u8,
+            },
+        );
+        self.scan_math(MathTarget::Field {
+            noad: n,
+            field: NoadField::Nucleus,
+        });
+    }
+
+    /// §1120: `math_radical`.
+    pub(crate) fn math_radical(&mut self) {
+        if self.mode.abs() != MMODE {
+            self.off_save_math();
+            return;
+        }
+        let n = self.new_noad(RADICAL_NOAD);
+        self.tail_append(n);
+        let d = self.scan_delimiter(true);
+        if let Some(Node::Noad(noad)) = self.nodes.get_mut(n) {
+            noad.left_delimiter = d;
+        }
+        self.scan_math(MathTarget::Field {
+            noad: n,
+            field: NoadField::Nucleus,
+        });
+    }
+
+    /// §1120/§1173: `math_fraction` for `\above`, `\over`, `\atop` and the
+    /// three `withdelims` variants.
+    pub(crate) fn math_fraction(&mut self) {
+        if self.mode.abs() != MMODE {
+            self.off_save_math();
+            return;
+        }
+        let c = self.cur_chr;
+        if self.cur_list.incompleat_noad.is_some() {
+            if c >= DELIMITED_CODE {
+                self.scan_delimiter(false);
+                self.scan_delimiter(false);
+            }
+            if c % DELIMITED_CODE == ABOVE_CODE {
+                self.scan_normal_dimen();
+            }
+            self.print_err("Ambiguous; you need another { and }");
+            self.help(&[
+                "I'm ignoring this fraction specification, since I don't",
+                "know whether a construction like `x \\over y \\over z'",
+                "means `{x \\over y} \\over z' or `x \\over {y \\over z}'.",
+            ]);
+            self.error();
+            return;
+        }
+        let frac = self.new_noad(FRACTION_NOAD);
+        // §1173: the numerator is the mlist scanned so far.
+        let numerator = self.cur_list.head.take();
+        self.cur_list.tail = None;
+        if let Some(Node::Noad(noad)) = self.nodes.get_mut(frac) {
+            noad.nucleus = MathField::SubMlist(numerator);
+        }
+        self.cur_list.incompleat_noad = Some(frac);
+        let mut left = Delimiter::default();
+        let mut right = Delimiter::default();
+        if c >= DELIMITED_CODE {
+            left = self.scan_delimiter(false);
+            right = self.scan_delimiter(false);
+        }
+        let thickness = match c % DELIMITED_CODE {
+            ABOVE_CODE => {
+                self.scan_normal_dimen();
+                self.cur_val.int()
+            }
+            OVER_CODE => DEFAULT_CODE,
+            _ => 0,
+        };
+        if let Some(Node::Noad(noad)) = self.nodes.get_mut(frac) {
+            noad.left_delimiter = left;
+            noad.right_delimiter = right;
+            noad.thickness = thickness;
+        }
+    }
+
+    /// §1120: `math_left_right` for `\left` and `\right`.
+    pub(crate) fn math_left_right(&mut self) {
+        if self.mode.abs() != MMODE {
+            self.off_save_math();
+            return;
+        }
+        let t = self.cur_chr as u8;
+        if t == RIGHT_NOAD && self.eqtb.cur_group != MATH_LEFT_GROUP {
+            if self.eqtb.cur_group == MATH_SHIFT_GROUP {
+                self.scan_delimiter(false);
+                self.print_err("Extra ");
+                self.print_esc("right");
+                self.help(&["I'm ignoring a \\right that had no matching \\left."]);
+                self.error();
+            } else {
+                self.off_save();
+            }
+            return;
+        }
+        let p = self.new_noad(t);
+        let d = self.scan_delimiter(false);
+        if let Some(Node::Noad(noad)) = self.nodes.get_mut(p) {
+            noad.left_delimiter = d;
+        }
+        if t == LEFT_NOAD {
+            self.push_math(MATH_LEFT_GROUP);
+            self.cur_list.head = Some(p);
+            self.cur_list.tail = Some(p);
+        } else {
+            let list = self.fin_mlist(Some(p));
+            self.unsave();
+            let inner = self.new_noad(INNER_NOAD);
+            self.set_field(inner, NoadField::Nucleus, MathField::SubMlist(list));
+            self.tail_append(inner);
+        }
+    }
+
+    /// §1120: a bare left brace in math mode (Ord wrapper).
+    pub(crate) fn math_left_brace(&mut self) {
+        let n = self.new_noad(ORD_NOAD);
+        self.tail_append(n);
+        self.back_input();
+        self.scan_math(MathTarget::Field {
+            noad: n,
+            field: NoadField::Nucleus,
+        });
+    }
+
+    /// §1155: `scan_delimiter`.
+    pub(crate) fn scan_delimiter(&mut self, radical: bool) -> Delimiter {
+        let val;
+        if radical {
+            self.scan_twenty_seven_bit_int();
+            val = self.cur_val.int();
+        } else {
+            loop {
+                self.get_x_token();
+                if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
+                    break;
+                }
+            }
+            val = match self.cur_cmd {
+                LETTER | OTHER_CHAR => self.eqtb.del_code(self.cur_chr as u8),
+                DELIM_NUM => {
+                    self.scan_twenty_seven_bit_int();
+                    self.cur_val.int()
+                }
+                _ => -1,
+            };
+            if val < 0 {
+                self.print_err("Missing delimiter (. inserted)");
+                self.help(&[
+                    "I was expecting to see something like `(' or `\\{' or",
+                    "`\\}' here. If you typed, e.g., `{' instead of `\\{', you",
+                    "should probably delete the `{' by typing `1' now, so that",
+                    "braces don't get unbalanced. Otherwise just proceed.",
+                    "Acceptable delimiters are characters whose \\delcode is",
+                    "nonnegative, or you can use `\\delimiter <delimiter code>'.",
+                ]);
+                self.back_error();
+                return Delimiter::default();
+            }
+        }
+        Delimiter {
+            small_fam: ((val / 0x10_0000) % 16) as u8,
+            small_char: ((val / 0x1000) % 256) as u8,
+            large_fam: ((val / 256) % 16) as u8,
+            large_char: (val % 256) as u8,
+        }
+    }
+
+    /// §1120: `\eqno`/`\leqno` (`start_eq_no`).
+    pub(crate) fn eq_no(&mut self) {
+        if !self.privileged() {
+            return;
+        }
+        if self.eqtb.cur_group != MATH_SHIFT_GROUP {
+            self.off_save();
+            return;
+        }
+        self.eqno = Some(self.cur_chr as u8);
+        // §1173: "Go into ordinary math mode" for the equation number.
+        self.push_math(MATH_SHIFT_GROUP);
+        self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
+        let every = self.eqtb.toks_par(EVERY_MATH_LOC);
+        if !every.is_empty() {
+            self.begin_token_list(every, EVERY_MATH_TEXT);
+        }
+    }
+
+    /// §1120: `\vcenter` starts an internal vlist in a new semantic level.
+    pub(crate) fn vcenter(&mut self) {
+        if self.mode.abs() != MMODE {
+            self.off_save_math();
+            return;
+        }
+        self.scan_spec(VCENTER_GROUP, false);
+        self.normal_paragraph();
+        self.push_nest();
+        self.mode = -VMODE;
+        self.cur_list.mode = -VMODE;
+        self.cur_list.prev_depth = IGNORE_DEPTH;
+        let every = self.eqtb.toks_par(EVERY_VBOX_LOC);
+        if !every.is_empty() {
+            self.begin_token_list(every, EVERY_VBOX_TEXT);
+        }
+    }
+
+    /// §1120: the `vcenter_group` closing brace.
+    pub(crate) fn finish_vcenter(&mut self) {
+        self.end_graf();
+        self.unsave();
+        let (code, val) = self.box_specs.pop().unwrap_or((1, 0));
+        let list = self.take_current_list();
+        self.pop_nest();
+        let b = self.vpack(list, val, PackMode::from_spec_code(code), MAX_DIMEN);
+        let n = self.new_noad(VCENTER_NOAD);
+        self.set_field(n, NoadField::Nucleus, MathField::SubBox(b));
+        self.tail_append(n);
+    }
+
+    /// §1120: `fam_in_range`.
+    fn fam_in_range(&self) -> bool {
+        (0..16).contains(&self.eqtb.int_par(CUR_FAM_CODE))
+    }
+
+    /// §1173: `privileged` reports an illegal case in an internal mode.
+    fn privileged(&mut self) -> bool {
+        if self.mode > 0 {
+            true
+        } else {
+            self.report_illegal_case();
+            false
+        }
+    }
+
+    fn report_illegal_case(&mut self) {
+        self.you_cant();
+        self.help(&[
+            "Sorry, but I'm not programmed to handle this case;",
+            "I'll just pretend that you didn't ask for it.",
+            "If you're in the wrong mode, you might be able to",
+            "return to the right one by typing `I}' or `I$' or `I\\par'.",
+        ]);
+        self.error();
+    }
+
     /// §1120: `\mathchar` from a token list (the `math_given` meaning).
     pub(crate) fn math_char_token(&mut self) {
         if self.mode.abs() != MMODE {
@@ -559,6 +1211,32 @@ impl Vm {
             }
             return;
         };
+        // §1173: a braced group that is exactly one accent noad replaces
+        // the Ord wrapper whose nucleus it was scanning.
+        if let Some(p) = p {
+            if field == NoadField::Nucleus
+                && self.nodes.link(p).is_none()
+                && matches!(self.nodes.get(p), Some(Node::Noad(n)) if n.kind == ACCENT_NOAD)
+                && matches!(self.cur_list.tail, Some(t) if t == noad)
+                && matches!(self.nodes.get(noad), Some(Node::Noad(n)) if n.kind == ORD_NOAD)
+            {
+                let mut prev = None;
+                let mut walk = self.cur_list.head;
+                while let Some(w) = walk {
+                    if w == noad {
+                        break;
+                    }
+                    prev = Some(w);
+                    walk = self.nodes.link(w);
+                }
+                match prev {
+                    Some(pr) => self.nodes.set_link(pr, Some(p)),
+                    None => self.cur_list.head = Some(p),
+                }
+                self.cur_list.tail = Some(p);
+                return;
+            }
+        }
         let value = self.math_group_field(noad, p);
         if let Some(Node::Noad(n)) = self.nodes.get_mut(noad) {
             *n.field_mut(field) = value;
@@ -677,7 +1355,7 @@ impl Vm {
             self.print_char(b' ' as i32);
             self.print_int(fam as i32);
             self.print_str(" is undefined (character ");
-            self.print_char(character as i32);
+            self.print_byte_public(character as i32);
             self.print_char(b')' as i32);
             self.help(&[
                 "Somewhere in the math formula just ended, you used the",
@@ -892,29 +1570,561 @@ impl Vm {
         self.hpack(Some(left), w, PackMode::Exactly)
     }
 
-    /// §680: `make_over` (not reachable until overlines are scanned).
-    fn make_over(&mut self, _q: NodeId, _ctx: MathCtx) {
-        self.unimplemented("\\overline");
+    /// §680: `make_math_accent`.
+    fn make_math_accent(&mut self, q: NodeId, ctx: MathCtx) {
+        let accent_field = self.take_field(q, NoadField::Accent);
+        let Some((f, mut c, mut info)) = self.fetch(&accent_field, ctx) else {
+            self.set_field(q, NoadField::Accent, MathField::Empty);
+            return;
+        };
+        let mut s = 0;
+        let nucleus = self.field_value(q, NoadField::Nucleus);
+        if matches!(nucleus, MathField::MathChar { .. }) {
+            match self.fetch(&nucleus, ctx) {
+                Some((nf, _nc, ni)) => {
+                    if ni.tag == LIG_TAG {
+                        s = self.math_accent_skew(nf, ni);
+                    }
+                }
+                None => {
+                    // fetch forgets an unavailable character.
+                    self.set_field(q, NoadField::Nucleus, MathField::Empty);
+                }
+            }
+        }
+        let cramped = cramped_style(ctx.style);
+        let mut x = self.clean_box(self.field_value(q, NoadField::Nucleus), cramped);
+        let w = box_width(self, x);
+        let mut h = box_height(self, x);
+        // Switch to a larger accent if the font's list chain has one that
+        // is not wider than the accentee.
+        while info.tag == LIST_TAG {
+            let y = info.remainder;
+            if !self.font(f).char_exists(y) || self.font(f).char_width(y) > w {
+                break;
+            }
+            c = y;
+            info = self.font(f).char_info(y);
+        }
+        let x_height = self.font_param(f, 5).unwrap_or(0);
+        let mut delta = if h < x_height { h } else { x_height };
+        let has_scripts =
+            !self.field_empty(q, NoadField::Sup) || !self.field_empty(q, NoadField::Sub);
+        if has_scripts && matches!(self.field_value(q, NoadField::Nucleus), MathField::MathChar { .. })
+        {
+            // §680: swap the subscript and superscript into box x.
+            self.nodes.flush_node_list(Some(x));
+            let scripted = self.new_noad(ORD_NOAD);
+            let (nucleus, sup, sub) = match self.nodes.get(q) {
+                Some(Node::Noad(n)) => (n.nucleus.clone(), n.supscr.clone(), n.subscr.clone()),
+                _ => (MathField::Empty, MathField::Empty, MathField::Empty),
+            };
+            if let Some(Node::Noad(n)) = self.nodes.get_mut(scripted) {
+                n.nucleus = nucleus;
+                n.supscr = sup;
+                n.subscr = sub;
+            }
+            self.set_field(q, NoadField::Sup, MathField::Empty);
+            self.set_field(q, NoadField::Sub, MathField::Empty);
+            self.set_field(
+                q,
+                NoadField::Nucleus,
+                MathField::SubMlist(Some(scripted)),
+            );
+            x = self.clean_box(MathField::SubMlist(Some(scripted)), ctx.style);
+            delta += box_height(self, x) - h;
+            h = box_height(self, x);
+        }
+        let y = self.char_box(f, c);
+        let shift = s + half(w - box_width(self, y));
+        self.set_shift(y, shift);
+        if let Some(Node::HList(b)) | Some(Node::VList(b)) = self.nodes.get_mut(y) {
+            b.width = 0;
+        }
+        let p = self.new_kern(-delta, NORMAL);
+        self.nodes.set_link(p, Some(x));
+        self.nodes.set_link(y, Some(p));
+        let vb = self.vpack(Some(y), 0, PackMode::Additional, MAX_DIMEN);
+        let xw = box_width(self, x);
+        if let Some(Node::VList(b)) = self.nodes.get_mut(vb) {
+            b.width = xw;
+        }
+        if box_height(self, vb) < h {
+            let k = self.new_kern(h - box_height(self, vb), NORMAL);
+            let list = match self.nodes.get(vb) {
+                Some(Node::VList(b)) => b.list,
+                _ => None,
+            };
+            self.nodes.set_link(k, list);
+            if let Some(Node::VList(b)) = self.nodes.get_mut(vb) {
+                b.list = Some(k);
+                b.height = h;
+            }
+        }
+        self.set_field(q, NoadField::Nucleus, MathField::SubBox(vb));
     }
 
-    /// §680: `make_under` (not reachable until underlines are scanned).
-    fn make_under(&mut self, _q: NodeId, _ctx: MathCtx) {
-        self.unimplemented("\\underline");
+    /// §680: the skew-char kern lookup in `make_math_accent`.
+    fn math_accent_skew(&mut self, f: FontId, info: CharInfo) -> i32 {
+        let skew = self.font(f).skew_char;
+        let mut a = info.remainder as usize;
+        if let Some(first) = self.font(f).lig_kern.get(a).copied() {
+            if let Some(restart) = first.restart_index() {
+                a = restart;
+            }
+        }
+        loop {
+            let Some(ins) = self.font(f).lig_kern.get(a).copied() else {
+                return 0;
+            };
+            if ins.next_char as i32 == skew {
+                if ins.op_byte >= KERN_FLAG && ins.skip_byte <= STOP_FLAG {
+                    if let Some(idx) = ins.kern_index() {
+                        return self.font(f).kern.get(idx).copied().unwrap_or(0);
+                    }
+                }
+                return 0;
+            }
+            if ins.skip_byte >= STOP_FLAG {
+                return 0;
+            }
+            a += ins.skip_byte as usize + 1;
+        }
     }
 
-    /// §680: `make_vcenter` (not reachable until `\vcenter` is scanned).
-    fn make_vcenter(&mut self, _q: NodeId, _ctx: MathCtx) {
-        self.unimplemented("\\vcenter");
+    fn field_value(&self, q: NodeId, field: NoadField) -> MathField {
+        match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.field(field).clone(),
+            _ => MathField::Empty,
+        }
     }
 
-    /// §680: `make_radical` (not reachable until radicals are scanned).
-    fn make_radical(&mut self, _q: NodeId, _ctx: MathCtx) {
-        self.unimplemented("\\radical");
+    /// §680: `make_over`.
+    fn make_over(&mut self, q: NodeId, ctx: MathCtx) {
+        let nucleus = self.take_field(q, NoadField::Nucleus);
+        let x = self.clean_box(nucleus, cramped_style(ctx.style));
+        let drt = self.default_rule_thickness(ctx.size);
+        let y = self.overbar(x, 3 * drt, drt);
+        self.set_field(q, NoadField::Nucleus, MathField::SubBox(y));
     }
 
-    /// §680: `make_fraction` (not reachable until fractions are scanned).
-    fn make_fraction(&mut self, _q: NodeId, _ctx: MathCtx) {
-        self.unimplemented("\\over/\\above fractions");
+    /// §680: `make_under`.
+    fn make_under(&mut self, q: NodeId, ctx: MathCtx) {
+        let nucleus = self.take_field(q, NoadField::Nucleus);
+        let x = self.clean_box(nucleus, ctx.style);
+        let drt = self.default_rule_thickness(ctx.size);
+        let p = self.new_kern(3 * drt, NORMAL);
+        self.nodes.set_link(x, Some(p));
+        let rule = self.fraction_rule(drt);
+        self.nodes.set_link(p, Some(rule));
+        let y = self.vpack(Some(x), 0, PackMode::Additional, MAX_DIMEN);
+        let delta = box_height(self, y) + box_depth(self, y) + drt;
+        let hx = box_height(self, x);
+        if let Some(Node::VList(b)) = self.nodes.get_mut(y) {
+            b.height = hx;
+            b.depth = delta - b.height;
+        }
+        self.set_field(q, NoadField::Nucleus, MathField::SubBox(y));
+    }
+
+    /// §680: `make_vcenter`.
+    fn make_vcenter(&mut self, q: NodeId, ctx: MathCtx) {
+        let v = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => match n.nucleus {
+                MathField::SubBox(id) => id,
+                _ => {
+                    self.print_err("This can't happen (vcenter)");
+                    self.help(&["I'm broken. Please show this to someone who can fix it."]);
+                    self.error();
+                    return;
+                }
+            },
+            _ => return,
+        };
+        let (height, depth) = match self.nodes.get(v) {
+            Some(Node::VList(b)) => (b.height, b.depth),
+            _ => {
+                self.print_err("This can't happen (vcenter)");
+                self.help(&["I'm broken. Please show this to someone who can fix it."]);
+                self.error();
+                return;
+            }
+        };
+        let delta = height + depth;
+        let axis = self.axis_height(ctx.size);
+        if let Some(Node::VList(b)) = self.nodes.get_mut(v) {
+            b.height = axis + half(delta);
+            b.depth = delta - b.height;
+        }
+    }
+
+    /// §680: `make_radical`.
+    fn make_radical(&mut self, q: NodeId, ctx: MathCtx) {
+        let nucleus = self.take_field(q, NoadField::Nucleus);
+        let x = self.clean_box(nucleus, cramped_style(ctx.style));
+        let drt = self.default_rule_thickness(ctx.size);
+        let mut clr = if ctx.style < TEXT_STYLE {
+            drt + self.math_x_height(ctx.size).abs() / 4
+        } else {
+            drt + drt.abs() / 4
+        };
+        let v = box_height(self, x) + box_depth(self, x) + clr + drt;
+        let delim = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.left_delimiter,
+            _ => Delimiter::default(),
+        };
+        let y = self.var_delimiter(delim, ctx.size, v);
+        let delta = box_depth(self, y) - (box_height(self, x) + box_depth(self, x) + clr);
+        if delta > 0 {
+            clr += half(delta);
+        }
+        self.set_shift(y, -(box_height(self, x) + clr));
+        let bar = self.overbar(x, clr, box_height(self, y));
+        self.nodes.set_link(y, Some(bar));
+        let h = self.hpack(Some(y), 0, PackMode::Additional);
+        self.set_field(q, NoadField::Nucleus, MathField::SubBox(h));
+    }
+
+    /// §680: `make_fraction`.
+    fn make_fraction(&mut self, q: NodeId, ctx: MathCtx) {
+        let mut thickness = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.thickness,
+            _ => 0,
+        };
+        let drt = self.default_rule_thickness(ctx.size);
+        if thickness == DEFAULT_CODE {
+            thickness = drt;
+            if let Some(Node::Noad(n)) = self.nodes.get_mut(q) {
+                n.thickness = thickness;
+            }
+        }
+        let numerator = self.take_field(q, NoadField::Nucleus);
+        let denominator = self.take_field(q, NoadField::Sub);
+        let mut x = self.clean_box(numerator, num_style(ctx.style));
+        let mut z = self.clean_box(denominator, denom_style(ctx.style));
+        if box_width(self, x) < box_width(self, z) {
+            let w = box_width(self, z);
+            x = self.rebox(x, w);
+        } else {
+            let w = box_width(self, x);
+            z = self.rebox(z, w);
+        }
+        let (mut shift_up, mut shift_down);
+        if ctx.style < TEXT_STYLE {
+            shift_up = self.math_sy(8, ctx.size);
+            shift_down = self.math_sy(11, ctx.size);
+        } else {
+            shift_down = self.math_sy(12, ctx.size);
+            shift_up = if thickness != 0 {
+                self.math_sy(9, ctx.size)
+            } else {
+                self.math_sy(10, ctx.size)
+            };
+        }
+        let axis = self.axis_height(ctx.size);
+        let mut delta;
+        if thickness == 0 {
+            let clr = if ctx.style < TEXT_STYLE {
+                7 * drt
+            } else {
+                3 * drt
+            };
+            delta = half(
+                clr - ((shift_up - box_depth(self, x)) - (box_height(self, z) - shift_down)),
+            );
+            if delta > 0 {
+                shift_up += delta;
+                shift_down += delta;
+            }
+        } else {
+            let clr = if ctx.style < TEXT_STYLE {
+                3 * thickness
+            } else {
+                thickness
+            };
+            delta = half(thickness);
+            let delta1 =
+                clr - ((shift_up - box_depth(self, x)) - (axis + delta));
+            let delta2 =
+                clr - ((axis - delta) - (box_height(self, z) - shift_down));
+            if delta1 > 0 {
+                shift_up += delta1;
+            }
+            if delta2 > 0 {
+                shift_down += delta2;
+            }
+        }
+        let mut v = BoxNode::empty(box_width(self, x));
+        v.height = shift_up + box_height(self, x);
+        v.depth = box_depth(self, z) + shift_down;
+        if thickness == 0 {
+            let p = self.new_kern(
+                (shift_up - box_depth(self, x)) - (box_height(self, z) - shift_down),
+                NORMAL,
+            );
+            self.nodes.set_link(p, Some(z));
+            self.nodes.set_link(x, Some(p));
+        } else {
+            let rule = self.fraction_rule(thickness);
+            let p = self.new_kern(
+                (axis - delta) - (box_height(self, z) - shift_down),
+                NORMAL,
+            );
+            self.nodes.set_link(rule, Some(p));
+            self.nodes.set_link(p, Some(z));
+            let p = self.new_kern(
+                (shift_up - box_depth(self, x)) - (axis + delta),
+                NORMAL,
+            );
+            self.nodes.set_link(p, Some(rule));
+            self.nodes.set_link(x, Some(p));
+        }
+        v.list = Some(x);
+        let vb = self.nodes.alloc(Node::VList(v));
+        let delim = if ctx.style < TEXT_STYLE {
+            self.math_ex(10, ctx.size)
+        } else {
+            self.math_ex(11, ctx.size)
+        };
+        let (left, right) = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => (n.left_delimiter, n.right_delimiter),
+            _ => (Delimiter::default(), Delimiter::default()),
+        };
+        let lbox = self.var_delimiter(left, ctx.size, delim);
+        let rbox = self.var_delimiter(right, ctx.size, delim);
+        self.nodes.set_link(lbox, Some(vb));
+        self.nodes.set_link(vb, Some(rbox));
+        let h = self.hpack(Some(lbox), 0, PackMode::Additional);
+        if let Some(Node::Noad(n)) = self.nodes.get_mut(q) {
+            n.new_hlist = Some(h);
+        }
+    }
+
+    /// §680: `fraction_rule`.
+    fn fraction_rule(&mut self, t: i32) -> NodeId {
+        self.nodes.alloc(Node::Rule {
+            width: NULL_FLAG,
+            height: t,
+            depth: 0,
+        })
+    }
+
+    /// §680: `overbar`.
+    fn overbar(&mut self, b: NodeId, k: i32, t: i32) -> NodeId {
+        let p = self.new_kern(k, NORMAL);
+        self.nodes.set_link(p, Some(b));
+        let q = self.fraction_rule(t);
+        self.nodes.set_link(q, Some(p));
+        let p = self.new_kern(t, NORMAL);
+        self.nodes.set_link(p, Some(q));
+        self.vpack(Some(p), 0, PackMode::Additional, MAX_DIMEN)
+    }
+
+    /// §680: `char_box`.
+    fn char_box(&mut self, f: FontId, c: u8) -> NodeId {
+        let width = self.font(f).char_width(c) + self.font(f).char_italic(c);
+        let height = self.font(f).char_height(c);
+        let depth = self.font(f).char_depth(c);
+        let ch = self.nodes.alloc(Node::Char {
+            font: f,
+            character: c,
+        });
+        let b = BoxNode {
+            width,
+            height,
+            depth,
+            list: Some(ch),
+            ..BoxNode::empty(width)
+        };
+        self.nodes.alloc(Node::HList(b))
+    }
+
+    /// §680: `height_plus_depth`.
+    fn height_plus_depth(&self, f: FontId, c: u8) -> i32 {
+        self.font(f).char_height(c) + self.font(f).char_depth(c)
+    }
+
+    /// §680: `var_delimiter`, including TFM extensible recipes.
+    fn var_delimiter(&mut self, d: Delimiter, s: u8, v: i32) -> NodeId {
+        let mut f = FontId::NULL;
+        let mut c = 0u8;
+        let mut chosen_info = CharInfo::default();
+        let mut w = 0i32;
+        let mut large_attempt = false;
+        let mut z = d.small_fam;
+        let mut x = d.small_char;
+        'outer: loop {
+            if z != 0 || x != 0 {
+                z = z.wrapping_add(s).wrapping_add(16);
+                while z >= 16 {
+                    z -= 16;
+                    let sub = match z / 16 {
+                        0 => FontSub::Text,
+                        1 => FontSub::Script,
+                        _ => FontSub::ScriptScript,
+                    };
+                    let g = self.eqtb.math_font(sub, (z % 16) as u16);
+                    if g == FontId::NULL {
+                        continue;
+                    }
+                    let font = self.font(g).clone();
+                    if x < font.bc || x > font.ec {
+                        continue;
+                    }
+                    let mut y = x;
+                    loop {
+                        let q = font.char_info(y);
+                        if !q.exists() {
+                            break;
+                        }
+                        if q.tag == EXT_TAG {
+                            f = g;
+                            c = y;
+                            chosen_info = q;
+                            break 'outer;
+                        }
+                        let u = font.heights[q.height_index as usize]
+                            + font.depths[q.depth_index as usize];
+                        if u > w {
+                            f = g;
+                            c = y;
+                            chosen_info = q;
+                            w = u;
+                            if u >= v {
+                                break 'outer;
+                            }
+                        }
+                        if q.tag == LIST_TAG {
+                            y = q.remainder;
+                            if y < font.bc || y > font.ec {
+                                break;
+                            }
+                            continue;
+                        }
+                        break;
+                    }
+                }
+            }
+            if large_attempt {
+                break;
+            }
+            large_attempt = true;
+            z = d.large_fam;
+            x = d.large_char;
+        }
+        let b = if f != FontId::NULL {
+            if chosen_info.tag == EXT_TAG {
+                let recipe = self.font(f).exten[chosen_info.remainder as usize];
+                self.extensible_box(f, recipe, v)
+            } else {
+                self.char_box(f, c)
+            }
+        } else {
+            let width = self.eqtb.dimen_par(NULL_DELIMITER_SPACE_CODE);
+            self.nodes.alloc(Node::HList(BoxNode::empty(width)))
+        };
+        let h = box_height(self, b);
+        let depth = box_depth(self, b);
+        self.set_shift(b, half(h - depth) - self.axis_height(s));
+        b
+    }
+
+    /// §680: `<Construct an extensible character in a new box>`.
+    fn extensible_box(&mut self, f: FontId, r: Exten, v: i32) -> NodeId {
+        let rep = r.repeat;
+        let u = self.height_plus_depth(f, rep);
+        let width = {
+            let q = self.font(f).char_info(rep);
+            self.font(f).widths[q.width_index as usize]
+                + self.font(f).italics[q.italic_index as usize]
+        };
+        let mut w = 0;
+        if r.bottom != 0 {
+            w += self.height_plus_depth(f, r.bottom);
+        }
+        if r.middle != 0 {
+            w += self.height_plus_depth(f, r.middle);
+        }
+        if r.top != 0 {
+            w += self.height_plus_depth(f, r.top);
+        }
+        let mut n = 0;
+        if u > 0 {
+            while w < v {
+                w += u;
+                n += 1;
+                if r.middle != 0 {
+                    w += u;
+                }
+            }
+        }
+        let mut b = BoxNode::empty(width);
+        if r.bottom != 0 {
+            self.stack_into_box(&mut b, f, r.bottom);
+        }
+        for _ in 0..n {
+            self.stack_into_box(&mut b, f, rep);
+        }
+        if r.middle != 0 {
+            self.stack_into_box(&mut b, f, r.middle);
+            for _ in 0..n {
+                self.stack_into_box(&mut b, f, rep);
+            }
+        }
+        if r.top != 0 {
+            self.stack_into_box(&mut b, f, r.top);
+        }
+        b.depth = w - b.height;
+        self.nodes.alloc(Node::VList(b))
+    }
+
+    /// §680: `stack_into_box`.
+    fn stack_into_box(&mut self, b: &mut BoxNode, f: FontId, c: u8) {
+        let p = self.char_box(f, c);
+        let h = box_height(self, p);
+        let list = b.list;
+        self.nodes.set_link(p, list);
+        b.list = Some(p);
+        b.height = h;
+    }
+
+    /// §680: `make_left_right`.
+    fn make_left_right(&mut self, q: NodeId, style: u8, max_d: i32, max_h: i32) -> u8 {
+        let cur_size = if style < SCRIPT_STYLE {
+            TEXT_SIZE
+        } else {
+            16 * ((style - TEXT_STYLE) / 2)
+        };
+        let axis = self.axis_height(cur_size);
+        let delta2 = max_d + axis;
+        let mut delta1 = max_h + max_d - delta2;
+        if delta2 > delta1 {
+            delta1 = delta2;
+        }
+        let factor = self.eqtb.int_par(DELIMITER_FACTOR_CODE);
+        let shortfall = self.eqtb.dimen_par(DELIMITER_SHORTFALL_CODE);
+        let mut delta = (delta1 / 500) * factor;
+        let delta2 = delta1 + delta1 - shortfall;
+        if delta < delta2 {
+            delta = delta2;
+        }
+        let d = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.left_delimiter,
+            _ => Delimiter::default(),
+        };
+        let b = self.var_delimiter(d, cur_size, delta);
+        if let Some(Node::Noad(n)) = self.nodes.get_mut(q) {
+            n.new_hlist = Some(b);
+        }
+        if match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.kind,
+            _ => LEFT_NOAD,
+        } == LEFT_NOAD
+        {
+            OPEN_NOAD
+        } else {
+            CLOSE_NOAD
+        }
     }
 
     /// §680: `make_op`.
@@ -1401,23 +2611,23 @@ impl Vm {
                             }
                             RADICAL_NOAD => {
                                 self.make_radical(id, ctx);
-                                done_with_noad = true;
+                                self.convert_nucleus_and_scripts(id, ctx, None);
                             }
                             UNDER_NOAD => {
                                 self.make_under(id, ctx);
-                                done_with_noad = true;
+                                self.convert_nucleus_and_scripts(id, ctx, None);
                             }
                             OVER_NOAD => {
                                 self.make_over(id, ctx);
-                                done_with_noad = true;
+                                self.convert_nucleus_and_scripts(id, ctx, None);
                             }
                             ACCENT_NOAD => {
-                                self.unimplemented("math accents");
-                                return None;
+                                self.make_math_accent(id, ctx);
+                                self.convert_nucleus_and_scripts(id, ctx, None);
                             }
                             VCENTER_NOAD => {
                                 self.make_vcenter(id, ctx);
-                                done_with_noad = true;
+                                self.convert_nucleus_and_scripts(id, ctx, None);
                             }
                             OP_NOAD => {
                                 let delta = self.make_op(id, ctx);
@@ -1446,12 +2656,8 @@ impl Vm {
                         }
                         if !done_with_noad {
                             self.check_dimensions(id, &mut max_h, &mut max_d);
-                        } else if matches!(
-                            kind,
-                            FRACTION_NOAD | RADICAL_NOAD | UNDER_NOAD | OVER_NOAD | VCENTER_NOAD
-                        ) {
-                            // The construction procedures above set
-                            // new_hlist directly; account for its dimensions.
+                        } else if kind == FRACTION_NOAD {
+                            // `make_fraction` sets `new_hlist` directly.
                             self.check_dimensions(id, &mut max_h, &mut max_d);
                         }
                     }
@@ -1573,7 +2779,7 @@ impl Vm {
             }
         }
 
-        self.math_second_pass(mlist, style, penalties, ctx)
+        self.math_second_pass(mlist, style, penalties, ctx, max_h, max_d)
     }
 
     fn set_noad_kind(&mut self, id: NodeId, kind: u8) {
@@ -1604,6 +2810,8 @@ impl Vm {
         style: u8,
         penalties: bool,
         _first_ctx: MathCtx,
+        max_h: i32,
+        max_d: i32,
     ) -> Option<NodeId> {
         let mut ctx = MathCtx::new(self, style);
         let mut q = mlist;
@@ -1626,6 +2834,9 @@ impl Vm {
                     let mut pen = INF_PENALTY;
                     match n.kind {
                         OP_NOAD | OPEN_NOAD | CLOSE_NOAD | PUNCT_NOAD | INNER_NOAD => t = n.kind,
+                        LEFT_NOAD | RIGHT_NOAD => {
+                            t = self.make_left_right(id, style, max_d, max_h);
+                        }
                         BIN_NOAD => {
                             t = BIN_NOAD;
                             pen = self.eqtb.int_par(BIN_OP_PENALTY_CODE);
@@ -1639,7 +2850,11 @@ impl Vm {
                     if let Some(rt) = r_type {
                         self.append_math_spacing(&mut head, &mut tail, rt, t, ctx);
                     }
-                    if let Some(h) = n.new_hlist {
+                    let new_hlist = match self.nodes.get(id) {
+                        Some(Node::Noad(noad)) => noad.new_hlist,
+                        _ => None,
+                    };
+                    if let Some(h) = new_hlist {
                         self.out_append_list(&mut head, &mut tail, h);
                     }
                     if penalties {
@@ -1831,6 +3046,21 @@ pub fn register(r: &mut Registry) {
     r.primitive("limits", LIMIT_SWITCH, NOAD_LIMITS as i32);
     r.primitive("nolimits", LIMIT_SWITCH, NOAD_NO_LIMITS as i32);
     r.primitive("displaylimits", LIMIT_SWITCH, NOAD_NORMAL as i32);
+    r.primitive("mathaccent", MATH_ACCENT, 0);
+    r.primitive("overline", MATH_COMP, OVER_NOAD as i32);
+    r.primitive("underline", MATH_COMP, UNDER_NOAD as i32);
+    r.primitive("over", ABOVE, OVER_CODE);
+    r.primitive("atop", ABOVE, ATOP_CODE);
+    r.primitive("above", ABOVE, ABOVE_CODE);
+    r.primitive("overwithdelims", ABOVE, DELIMITED_CODE + OVER_CODE);
+    r.primitive("atopwithdelims", ABOVE, DELIMITED_CODE + ATOP_CODE);
+    r.primitive("abovewithdelims", ABOVE, DELIMITED_CODE + ABOVE_CODE);
+    r.primitive("radical", RADICAL, 0);
+    r.primitive("left", LEFT_RIGHT, LEFT_NOAD as i32);
+    r.primitive("right", LEFT_RIGHT, RIGHT_NOAD as i32);
+    r.primitive("vcenter", VCENTER, 0);
+    r.primitive("eqno", EQ_NO, 0);
+    r.primitive("leqno", EQ_NO, 1);
 }
 
 #[cfg(test)]

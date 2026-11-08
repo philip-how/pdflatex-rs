@@ -1,0 +1,302 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-delimiters.tex
+(./13-math-delimiters.tex (./prelude.tex)
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.9 \setbox0=\hbox{$\left(
+                          \vcenter{\hbox to 4pt{\vrule height 30pt depth 10p...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 9
+|
+
+\hbox(30.0+10.0)x4.0
+.\rule(30.0+10.0)x0.4
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.9 ... 4pt{\vrule height 30pt depth 10pt}}\right)
+                                                  $}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(22.5+17.5)x11.7778
+.\mathon
+.\hbox(22.5+17.5)x7.8889
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm (
+..\vbox(22.5+17.5)x4.0
+...\hbox(30.0+10.0)x4.0
+....\rule(30.0+10.0)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\glue(\thinmuskip) 0.0
+.\tenrm )
+.\mathoff
+
+! OK.
+l.10 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   [
+l.11 \setbox0=\hbox{$\left[
+                           \vcenter{\hbox to 4pt{\vrule height 60pt depth 10...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 11
+|
+
+\hbox(60.0+10.0)x4.0
+.\rule(60.0+10.0)x0.4
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   ]
+l.11 ...4pt{\vrule height 60pt depth 10pt}}\right]
+                                                  $}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(37.5+32.5)x9.55557
+.\mathon
+.\hbox(37.5+32.5)x6.77779
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\tenrm [
+..\vbox(37.5+32.5)x4.0
+...\hbox(60.0+10.0)x4.0
+....\rule(60.0+10.0)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\glue(\thinmuskip) 0.0
+.\tenrm ]
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+! Undefined control sequence.
+l.13 \setbox0=\hbox{$\left\{
+                            \vcenter{\hbox to 4pt{\vrule height 80pt depth 1...
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   \vcenter 
+l.13 \setbox0=\hbox{$\left\{\vcenter
+                                    {\hbox to 4pt{\vrule height 80pt depth 1...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 13
+|
+
+\hbox(80.0+10.0)x4.0
+.\rule(80.0+10.0)x0.4
+
+! Undefined control sequence.
+l.13 ...pt{\vrule height 80pt depth 10pt}}\right\}
+                                                  $}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   $
+l.13 ...t{\vrule height 80pt depth 10pt}}\right\}$
+                                                  }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(47.5+42.5)x4.0
+.\mathon
+.\hbox(47.5+42.5)x4.0
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(47.5+42.5)x4.0
+...\hbox(80.0+10.0)x4.0
+....\rule(80.0+10.0)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+! Undefined control sequence.
+l.15 \setbox0=\hbox{$\left\langle
+                                 \vcenter{\hbox to 4pt{\vrule height 100pt}}...
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   \vcenter 
+l.15 \setbox0=\hbox{$\left\langle\vcenter
+                                         {\hbox to 4pt{\vrule height 100pt}}...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 15
+|
+
+\hbox(100.0+0.0)x4.0
+.\rule(100.0+*)x0.4
+
+! Undefined control sequence.
+l.15 ... to 4pt{\vrule height 100pt}}\right\rangle
+                                                  $}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   $
+l.15 ...to 4pt{\vrule height 100pt}}\right\rangle$
+                                                  }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(52.5+47.5)x4.0
+.\mathon
+.\hbox(52.5+47.5)x4.0
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(52.5+47.5)x4.0
+...\hbox(100.0+0.0)x4.0
+....\rule(100.0+*)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+! \textfont 5 is undefined (character ^^B).
+l.17 ...x0=\hbox{$\left.\delimiter"502F30x\right.$
+                                                  }
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+> \box0=
+\hbox(4.30554+0.0)x5.71527
+.\mathon
+.\hbox(4.30554+0.0)x5.71527
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\teni x
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   (
+l.19 \setbox0=\hbox{$\scriptstyle\left(
+                                       \vcenter{\hbox to 4pt{\vrule height 3...
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+
+Underfull \hbox (badness 10000) detected at line 19
+|
+
+\hbox(30.0+0.0)x4.0
+.\rule(30.0+*)x0.4
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   )
+l.19 ...r{\hbox to 4pt{\vrule height 30pt}}\right)
+                                                  $}
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+> \box0=
+\hbox(17.5+12.5)x10.25003
+.\mathon
+.\hbox(17.5+12.5)x7.12502
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\sevenrm (
+..\vbox(17.5+12.5)x4.0
+...\hbox(30.0+0.0)x4.0
+....\rule(30.0+*)x0.4
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\sevenrm )
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+ )
+No pages of output.
