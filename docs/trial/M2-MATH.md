@@ -185,6 +185,27 @@ change must pick a fresh schema number and update every header assertion.
 - `Vm::math_comp(&mut self)` and the other math handlers are registered
   from `mathmode::register`, additive to the central dispatcher.
 
+## Combined dispatch (M2b + M2c)
+
+The merged `main_control` keeps both owners' behaviour instead of letting
+either side win a shared arm:
+
+- `letter`/`other_char`/`char_given` run the paragraph ligature/kern
+  machine in hmode, `math_character` in mmode, and start a paragraph in
+  vmode.  `char_num` uses `main_loop_char_num` in hmode and `math_char_num`
+  in mmode, preserving the `cur_chr:=cur_val` active-character rule.
+- `hskip` starts a paragraph only in vmode; `vskip` finishes an hmode
+  paragraph, appends glue in vmode, and inserts the missing `$` in mmode.
+  `unhbox`/`unvbox`, `hrule`/`vrule` and `$` use the same mode split.
+- `mkern`/`mskip` are math-only and use `insert_dollar_sign`'s recovery;
+  in vmode that inserted shift now enters the M2b paragraph, so the mu
+  command is rescanned and completes.
+- `par_end` and `stop` in mmode insert the missing `$` before ending the
+  formula; the paragraph builder's wrong-mode paths still report explicit
+  errors instead of appending silently.
+- `print_font_and_char` prints the character byte through
+  `print_byte_public`, so ligature math characters show TeX's `^^K` form.
+
 ## Oracle tests
 
 - `13-math-inline` — math ord characters, `\mathon`/`\mathoff`,
