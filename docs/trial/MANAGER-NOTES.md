@@ -46,14 +46,15 @@ next.  Keep it short; replace, don't append history.
   pdftex and kpsewhich are now on the default PATH; the .tools symlink is no
   longer required.
 
+- GitHub Actions is disabled at repository level at the user's request
+  (temporary account deactivation). Do not enable it; run local checks.
+
 ## Queue (in order)
 
-1. **Review fixes:** original 11 implemented on `vm-review-fixes`;
-   candidate `f4b7e3c`, independently green VM/kpse tests, PASSING=154.
-   Grok's scanner bug and mixed-trace coverage finding are fixed; PLAN now
-   explicitly limits the INITEX-only reload exception. Still outstanding:
-   replace thread-local snapshot identity tables with explicit owned state
-   (PLAN forbids global mutable state), then focused review before merging.
+1. **Review fixes complete:** original 11 plus scanner/reload-test fixes
+   and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
+   `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
+   bound in attach_fraction; PASSING=155 after its regression trace.
 2. **latex.ltx format build driver** (brief in chat), resume from
    `vm-latex-fmt` WIP commit 0429a8d.  Start it after fix 1 (streaming
    output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
