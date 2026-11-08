@@ -587,14 +587,44 @@ impl FontSub {
 
 /// A glue specification (§150).  Kept by value in parameters/registers; the
 /// future node list will use `GlueSpecId` for shared specs.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+///
+/// `shared_zero` records TeX's pointer identity for `zero_glue`: it is true
+/// exactly when the original `glue_ptr` was the one shared
+/// `0pt plus 0pt minus 0pt` specification.  It is only observable through
+/// `short_display`'s `glue_ptr(p)<>zero_glue` test (a diagnostic space), not
+/// through any dimension, so equality below deliberately ignores it.
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct GlueSpec {
     pub width: i32,
     pub stretch: i32,
     pub shrink: i32,
     pub stretch_order: u8,
     pub shrink_order: u8,
+    /// `glue_ptr == zero_glue` in `tex.web`; see the type comment.
+    pub shared_zero: bool,
 }
+
+impl GlueSpec {
+    /// The one shared `zero_glue` specification (`tex.web` §150).
+    pub fn shared_zero() -> GlueSpec {
+        GlueSpec {
+            shared_zero: true,
+            ..GlueSpec::default()
+        }
+    }
+}
+
+impl PartialEq for GlueSpec {
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width
+            && self.stretch == other.stretch
+            && self.shrink == other.shrink
+            && self.stretch_order == other.stretch_order
+            && self.shrink_order == other.shrink_order
+    }
+}
+
+impl Eq for GlueSpec {}
 
 /// The typed payload of a meaning.  The command code chooses which variant
 /// is valid; `as_value` exists only for printing and legacy command codes.
@@ -1508,7 +1538,7 @@ impl Eqtb {
             int_par_levels: [Level::ONE; INT_PARS],
             dimen_pars: [0; DIMEN_PARS],
             dimen_par_levels: [Level::ONE; DIMEN_PARS],
-            glue_pars: [GlueSpec::default(); GLUE_PARS],
+            glue_pars: [GlueSpec::shared_zero(); GLUE_PARS],
             glue_par_levels: [Level::ONE; GLUE_PARS],
             toks_pars: vec![TokenList::default(); TOKS_PARS],
             toks_par_levels: [Level::ONE; TOKS_PARS],
@@ -1520,8 +1550,8 @@ impl Eqtb {
             code_levels: [[Level::ONE; 256]; 6],
             int_regs: RegFile::new(0),
             dimen_regs: RegFile::new(0),
-            glue_regs: RegFile::new(GlueSpec::default()),
-            mu_glue_regs: RegFile::new(GlueSpec::default()),
+            glue_regs: RegFile::new(GlueSpec::shared_zero()),
+            mu_glue_regs: RegFile::new(GlueSpec::shared_zero()),
             toks_regs: RegFile::new(TokenList::default()),
             box_regs: RegFile::new(None),
             par_shape: None,

@@ -286,7 +286,7 @@ impl Vm {
             crate::scan::ValueLevel::Glue
         };
         self.scan_optional_equals();
-        let spec = self.scan_glue(level);
+        let spec = trap_zero_glue(self.scan_glue(level));
         match payload {
             Payload::GlueParam(code) | Payload::MuGlueParam(code) => {
                 self.assign_glue_par(code as usize, spec, global, mu)
@@ -870,6 +870,8 @@ fn add_glue(a: GlueSpec, b: GlueSpec) -> GlueSpec {
         stretch_order: a.stretch_order,
         shrink: a.shrink,
         shrink_order: a.shrink_order,
+        // Arithmetic produces a fresh specification in TeX (`new_spec`).
+        shared_zero: false,
     };
     if out.stretch == 0 {
         out.stretch_order = 0;
@@ -896,9 +898,14 @@ fn add_glue(a: GlueSpec, b: GlueSpec) -> GlueSpec {
 /// so its order fields are normal.
 fn trap_zero_glue(spec: GlueSpec) -> GlueSpec {
     if spec.width == 0 && spec.stretch == 0 && spec.shrink == 0 {
-        GlueSpec::default()
+        GlueSpec::shared_zero()
     } else {
-        spec
+        // Arithmetic may have been seeded by `zero_glue`, but the result is
+        // a fresh specification in TeX.
+        GlueSpec {
+            shared_zero: false,
+            ..spec
+        }
     }
 }
 

@@ -138,12 +138,14 @@ The page box itself is now covered by `\showbox255` in the other traces.
 
 The page slice serializes page/contribution state, page insertion classes,
 held-over insertions, the class-zero and e-TeX class mark token lists and
-the insert stack.  It uses **schema 12**: main schema 10 carries the
+the insert stack.  It used **schema 12**: main schema 10 carries the
 corrected immediate-extension meanings (old schema-9 alias entries would
 misdispatch) and this branch adds the page/mark state.  Schema 11 was the
 standalone page layout written before that semantic change, so it is
-rejected too.  `dump::VERSION` is 12, the header assertion requires 12,
-and the rejection test covers 5-11.  As in tex.web `final_cleanup`,
+rejected too.  The later leaders slice adds the transient
+`BoxContext::Leader` variant and the `GlueSpec.shared_zero` marker and
+takes **schema 13** (`M2-LEADERS.md`); `schema 12` remains the page layout
+and `dump::VERSION` is 13 on the combined tree.  As in tex.web `final_cleanup`,
 `store_fmt_file` discards the current marks and e-TeX class tree before
 the snapshot.
 `snapshot::tests::live_page_state_and_mark_aliases_survive_a_snapshot`
@@ -241,8 +243,9 @@ primitive.
   engine's eight-bit scanner, so numbers beyond 255 are not a missing feature.
   The real kernel allocates its mark classes before the format run stops
   at the unrelated missing pdfglyphtounicode primitive (M3).
-- `\leaders`/`\cleaders`/`\xleaders` remain M2a; `\shipout` leaders share the
-  same M3 gap.
+- `\leaders`/`\cleaders`/`\xleaders` node construction, packing and display
+  are implemented in the leaders slice (schema 13, see `M2-LEADERS.md`);
+  their replication and the `\shipout` leaders share the same M3 gap.
 - Display math/alignment page breaking around `\output` is only exercised
   for ordinary boxes, not display math.
 

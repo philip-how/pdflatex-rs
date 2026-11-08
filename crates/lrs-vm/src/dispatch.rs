@@ -200,7 +200,9 @@ impl Vm {
                 }
             }
             VSKIP => match self.mode.abs() {
-                VMODE => self.append_glue(),
+                VMODE => {
+                    self.append_glue();
+                }
                 HMODE => self.head_for_vmode(),
                 MMODE => self.off_save_math(),
                 _ => self.illegal_case(),
@@ -419,8 +421,9 @@ impl Vm {
                 VMODE => self.illegal_case(),
                 _ => self.illegal_case(),
             },
+            LEADER_SHIP => self.leader_ship(),
             // Typesetting and other later-milestone areas.
-            REMOVE_ITEM | LEADER_SHIP => {
+            REMOVE_ITEM => {
                 self.unimplemented_command();
             }
             _ => {
@@ -444,7 +447,7 @@ impl Vm {
         self.error();
     }
 
-    fn unimplemented_command(&mut self) {
+    pub(crate) fn unimplemented_command(&mut self) {
         self.print_err("lrs-vm: command not implemented in this milestone");
         self.help(&["This part of TeX belongs to a later milestone."]);
         self.error();

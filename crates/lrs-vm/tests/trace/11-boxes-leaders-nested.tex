@@ -1,0 +1,10 @@
+\input prelude
+\showboxdepth=6 \showboxbreadth=100
+\def\leadbox{\hbox to 4pt{\dimen0=1pt\hss\kern\dimen0*\hss}}
+\setbox0=\hbox to 30pt{\leaders\leadbox\hskip 6pt plus 2pt minus 1pt}
+\showbox0
+\setbox1=\hbox{\leaders\hbox{\leaders\hbox{x}\hskip 3pt}\hskip 10pt}
+\showbox1
+\setbox2=\vbox{\leaders\hbox{\leaders\hrule\hskip 2pt}\vskip 5pt}
+\showbox2
+\end

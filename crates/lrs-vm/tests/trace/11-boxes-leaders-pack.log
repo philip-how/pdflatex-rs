@@ -1,0 +1,63 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-pack.tex
+(./11-boxes-leaders-pack.tex (./prelude.tex)
+Underfull \hbox (badness 10000) detected at line 3
+ 
+
+\hbox(0.0+0.0)x40.0, glue set 10.0
+.\leaders 10.0 plus 3.0 minus 2.0
+..\hbox(0.0+0.0)x5.0, glue set 2.5fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+
+> \box0=
+\hbox(0.0+0.0)x40.0, glue set 10.0
+.\leaders 10.0 plus 3.0 minus 2.0
+..\hbox(0.0+0.0)x5.0, glue set 2.5fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+
+! OK.
+l.4 \showbox0
+             
+
+> \box0=
+\hbox(0.0+0.0)x20.0, glue set 6.0fil
+.\cleaders 8.0 plus 2.0fil minus 1.0fil
+..\hbox(0.0+0.0)x4.0, glue set 2.0fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+
+! OK.
+l.6 \showbox0
+             
+
+
+Underfull \vbox (badness 10000) detected at line 7
+
+\vbox(6.0+0.0)x2.0
+.\rule(0.4+0.0)x2.0
+
+> \box0=
+\vbox(40.0+0.0)x2.0, glue set 30.0fill
+.\xleaders 10.0 plus 1.0fill minus 2.0
+..\vbox(6.0+0.0)x2.0
+...\rule(0.4+0.0)x2.0
+
+! OK.
+l.8 \showbox0
+             
+
+> \box0=
+\vbox(20.0+0.0)x0.0, glue set 15.0fil
+.\leaders 5.0 plus 1.0fil
+..\rule(2.0+0.0)x0.0
+
+! OK.
+l.10 \showbox0
+              
+
+ )
+No pages of output.

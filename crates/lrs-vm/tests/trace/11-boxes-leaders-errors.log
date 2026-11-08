@@ -1,0 +1,116 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-errors.tex
+(./11-boxes-leaders-errors.tex (./prelude.tex)
+> \leaders=\leaders.
+l.4 \show\leaders
+                 
+
+> \cleaders=\cleaders.
+l.5 \show\cleaders
+                  
+
+> \xleaders=\xleaders.
+l.6 \show\xleaders
+                  
+
+! A <box> was supposed to be here.
+<to be read again> 
+                   \hskip 
+l.7 \setbox9=\vbox{\leaders\hskip
+                                  5pt\par}
+I was expecting to see \hbox or \vbox or \copy or \box or
+something like that. So you might find something missing in
+your output. But keep trying; you can fix this later.
+
+! Leaders not followed by proper glue.
+<to be read again> 
+                   \hskip 
+l.8 \setbox9=\vbox{\leaders\hbox{x}\hskip
+                                          5pt\par}
+You should say `\leaders <box or rule><hskip or vskip>'.
+I found the <box or rule>, but there's no suitable
+<hskip or vskip>, so I'm ignoring these leaders.
+
+! Leaders not followed by proper glue.
+<to be read again> 
+                   \vskip 
+l.9 \setbox0=\hbox{\leaders\hbox{x}\vskip
+                                          2pt}
+You should say `\leaders <box or rule><hskip or vskip>'.
+I found the <box or rule>, but there's no suitable
+<hskip or vskip>, so I'm ignoring these leaders.
+
+! Missing } inserted.
+<inserted text> 
+                }
+...
+l.9 \setbox0=\hbox{\leaders\hbox{x}\vskip
+                                          2pt}
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+! Too many }'s.
+<recently read> }
+                 
+l.9 \setbox0=\hbox{\leaders\hbox{x}\vskip 2pt}
+                                              
+You've closed more groups than you opened.
+Such booboos are generally harmless, so keep going.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.10 \showbox0
+              
+
+! Leaders not followed by proper glue.
+<to be read again> 
+                   \hskip 
+l.11 \setbox0=\vbox{\leaders\hbox{x}\hskip
+                                           2pt}
+You should say `\leaders <box or rule><hskip or vskip>'.
+I found the <box or rule>, but there's no suitable
+<hskip or vskip>, so I'm ignoring these leaders.
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(0.0+0.0)x2.0
+.\leaders 2.0
+..\hbox(0.0+0.0)x0.0
+
+! OK.
+l.14 \showbox0
+              
+
+> \box255=
+\vbox(0.0+0.0)x0.0
+.\glue(\topskip) 0.0
+.\hbox(0.0+0.0)x0.0
+.\glue 0.0 plus 1.0fill
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.15 \end
+         
+
+ )
+No pages of output.

@@ -29,6 +29,10 @@ the hand-off contract for `crates/lrs-vm/src/nodes.rs`.
 - `unpackage()` — §1076 `\unhbox`/`\unhcopy`/`\unvbox`/`\unvcopy`.
 - `append_glue()` / `append_rule()` — §1049/§1074 h/v skips, `fil`
   variants and rules, including `prev_depth`/`space_factor` updates.
+- `leader_ship()` — §1054 `\leaders`/`\cleaders`/`\xleaders`;
+  `BoxContext::Leader { kind }` carries the typed leader context through
+  the box group.  See `M2-LEADERS.md` for the complete construction,
+  packing, display and M3 shipout contract.
 - `vsplit(n, h)` — §976; `vert_break` §975 and `prune_page_top` §974 are
   private.  Marks in the split-off part become `split_first_mark` /
   `split_bot_mark`.
@@ -70,16 +74,21 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   layout, **version 9**.  Main's text slice takes **version 10** for the
   corrected immediate-extension meanings, and the combined M2e page-builder
   tree takes **version 12** (the standalone page layout 11 is rejected
-  because it predates that semantic change); see `M2-PAGES.md`.  Each
+  because it predates that semantic change); the leaders slice adds the
+  transient `BoxContext::Leader` variant and the `GlueSpec.shared_zero`
+  pointer-identity marker and takes **version 13** (see `M2-LEADERS.md`; a
+  future combined glyph-mapping change must take a fresh version).  Each
   header assertion requires its own version and rejects every older layout
-  (5-7 for schema 8, 5-8 for schema 9, 5-11 for schema 12).
+  (5-7 for schema 8, 5-8 for schema 9, 5-11 for schema 12, 5-12 for
+  schema 13).
 
 ## Source sections
 
 - `tex.web` §108 (badness), §133-141/§173-198 (nodes, display),
   §211-219 (semantic nest), §645-679 (`scan_spec`, `hpack`, `vpackage`,
   `append_to_vlist`), §974-976 (`prune_page_top`, `vert_break`, `vsplit`),
-  §1049/§1074-1076 (`append_glue`, box appending, unbox, lastbox).
+  §1049/§1054/§1074-1076 (`append_glue`, leaders, box appending, unbox,
+  lastbox).
 - `pdftex.web` §hpack (`pre_adjust`, font-expansion hooks): only the
   adjustment-list portion is relevant here; pre-adjust and expansion are
   deferred (M2b).  e-TeX extended box register numbers are used.
@@ -111,18 +120,20 @@ split-mark `Rc` alias identity across a serialized snapshot.
 
 ## Remaining M2a gaps (not claimed complete)
 
-- Inherited `\everyhbox`/`\everyvbox` hooks are defined but not executed by
-  `begin_box`; resolve before M1 acceptance. Integration of `\partokencontext`
-  must insert the paragraph token only when a vbox/vtop closes horizontal
-  mode, not when its list is already vertical.
+- `\everyhbox`/`\everyvbox` are now executed by `begin_box` and the
+  `\partokencontext` box-close rule is implemented (see
+  `M2B-PARAGRAPHS.md`).  Remaining non-box `\partokencontext>1` sites are
+  tracked in `M2B-PARAGRAPHS.md`/`M2-PAGES.md`.
 
 - `pack_begin_line` is plumbed but set by the paragraph/alignment builders
   (M2b/M2d); until then pack diagnostics say "detected at line".
 - `\vadjust`, `\mark`/`\marks<n>` and `\insert` now have primitives and
   page/vsplit integration (see `M2-PAGES.md`); hpack's adjustment transfer
   is exercised by real paragraph traces.  pdfTeX `pre_adjust` is deferred.
-- `\leaders`/`\cleaders`/`\xleaders` (`LEADER_SHIP`) are not wired;
-  hpack/vpack already account for a leader box's dimensions.
+- `\leaders`/`\cleaders`/`\xleaders` construction, box/rule scanning,
+  required-glue validation, packing measurement, copying and display are
+  implemented; see `M2-LEADERS.md`.  Replication/drawing of leaders and
+  rule running-dimension resolution remain the M3 shipout backend.
 - A box in math mode is appended directly instead of becoming a
   `sub_box` noad (M2c).
 - `\vrule` in vertical mode starts a paragraph in TeX (M2b); it is

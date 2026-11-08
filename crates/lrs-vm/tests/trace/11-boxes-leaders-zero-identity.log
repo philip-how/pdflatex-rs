@@ -1,0 +1,36 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-zero-identity.tex
+(./11-boxes-leaders-zero-identity.tex
+Underfull \hbox (badness 10000) detected at line 3
+ 
+
+\hbox(0.0+0.0)x1.0 []
+
+
+Underfull \hbox (badness 10000) detected at line 4
+ 
+
+\hbox(0.0+0.0)x2.0 []
+
+
+Underfull \hbox (badness 10000) detected at line 5
+ 
+
+\hbox(0.0+0.0)x1.0 []
+
+
+Underfull \hbox (badness 10000) detected at line 6
+
+
+\hbox(0.0+0.0)x1.0 []
+
+
+Underfull \hbox (badness 10000) in alignment at lines 7--7
+[][]
+
+\hbox(0.0+0.0)x1.0 []
+
+ )
+No pages of output.

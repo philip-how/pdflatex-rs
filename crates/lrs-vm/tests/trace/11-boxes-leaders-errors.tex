@@ -1,0 +1,15 @@
+\input prelude
+\showboxdepth=3 \showboxbreadth=20
+\output={\showbox255\setbox9=\box255\global\deadcycles=0 }
+\show\leaders
+\show\cleaders
+\show\xleaders
+\setbox9=\vbox{\leaders\hskip 5pt\par}
+\setbox9=\vbox{\leaders\hbox{x}\hskip 5pt\par}
+\setbox0=\hbox{\leaders\hbox{x}\vskip 2pt}
+\showbox0
+\setbox0=\vbox{\leaders\hbox{x}\hskip 2pt}
+\showbox0
+\setbox0=\hbox{\leaders\hbox{x}\hskip 2pt}
+\showbox0
+\end

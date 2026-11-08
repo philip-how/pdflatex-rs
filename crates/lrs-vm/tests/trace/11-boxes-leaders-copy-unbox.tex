@@ -1,0 +1,19 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\setbox0=\hbox{\leaders\hbox to 4pt{\hss*\hss}\hskip 10pt plus 1pt}
+\setbox1=\copy0
+\setbox2=\hbox{\copy1}
+\showbox1
+\showbox2
+\setbox3=\hbox{\unhbox0}
+\showbox3
+\setbox4=\vbox{\leaders\vbox to 3pt{\hrule width 1pt}\vskip 7pt}
+\setbox5=\vbox{\unvcopy4}
+\showbox5
+\setbox6=\hbox to 3pt{\hss+\hss}
+\setbox7=\hbox to 20pt{\leaders\copy6\hskip 4pt plus 1fil}
+\showbox6
+\showbox7
+\setbox8=\hbox{\hbox to 2pt{}\leaders\lastbox\hskip 5pt}
+\showbox8
+\end

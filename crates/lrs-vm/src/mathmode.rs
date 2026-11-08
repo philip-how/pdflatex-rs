@@ -703,7 +703,7 @@ impl Vm {
             return;
         }
         let n = self.nodes.alloc(Node::Glue {
-            spec: GlueSpec::default(),
+            spec: GlueSpec::shared_zero(),
             subtype: COND_MATH_GLUE,
             leader: None,
         });
@@ -1446,6 +1446,7 @@ impl Vm {
             },
             stretch_order: spec.stretch_order,
             shrink_order: spec.shrink_order,
+            shared_zero: false,
         }
     }
 
@@ -1566,6 +1567,7 @@ impl Vm {
             shrink: 65536,
             stretch_order: 1,
             shrink_order: 1,
+            shared_zero: false,
         };
         let left = self.nodes.alloc(Node::Glue {
             spec: ss,

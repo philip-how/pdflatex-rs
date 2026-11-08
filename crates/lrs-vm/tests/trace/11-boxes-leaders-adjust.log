@@ -1,0 +1,29 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-adjust.tex
+(./11-boxes-leaders-adjust.tex (./prelude.tex)
+> \box0=
+\vbox(5.0+0.0)x0.0
+.\leaders 5.0
+..\hbox(0.0+0.0)x0.0
+...\vadjust
+....\kern 1.0
+
+
+! OK.
+l.4 \showbox0
+             
+
+> \box1=
+\vbox(6.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+.\kern 1.0
+.\glue 5.0
+
+! OK.
+l.6 \showbox1
+             
+
+ )
+No pages of output.

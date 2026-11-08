@@ -1,0 +1,53 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-showlists.tex
+(./11-boxes-leaders-showlists.tex (./prelude.tex)
+
+### restricted horizontal mode entered at line 3
+\leaders 4.0 plus 1.0fil
+.\hbox(0.0+0.0)x3.0, glue set 1.5fil
+..\glue 0.0 plus 1.0fil minus 1.0fil
+..\glue 0.0 plus 1.0fil minus 1.0fil
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+
+! OK.
+<recently read> \showlists 
+                           
+l.3 ...pt{\hss*\hss}\hskip 4pt plus 1fil\showlists
+                                                  }
+
+
+Underfull \vbox (badness 10000) detected at line 4
+
+\vbox(3.0+0.0)x1.0
+.\rule(0.4+0.0)x1.0
+
+
+### internal vertical mode entered at line 4
+\leaders 4.0 plus 1.0fil
+.\vbox(3.0+0.0)x1.0
+..\rule(0.4+0.0)x1.0
+prevdepth ignored
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+<recently read> \showlists 
+                           
+l.4 ...le width 1pt}\vskip 4pt plus 1fil\showlists
+                                                  }
+
+
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+l.5 \showlists
+              
+
+ )
+No pages of output.

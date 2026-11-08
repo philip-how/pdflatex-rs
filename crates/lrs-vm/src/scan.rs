@@ -166,6 +166,7 @@ impl ScannedValue {
         match self {
             ScannedValue::Int(v) | ScannedValue::Dimen(v) => *v = -*v,
             ScannedValue::Glue(s) | ScannedValue::MuGlue(s) => {
+                s.shared_zero = false; // §429 allocates a fresh specification.
                 s.width = -s.width;
                 s.stretch = -s.stretch;
                 s.shrink = -s.shrink;
@@ -734,7 +735,7 @@ impl Vm {
                 // has no trailing glue.
                 let mut value = match m {
                     LAST_KERN_CODE => ScannedValue::Dimen(0),
-                    LAST_SKIP_CODE => ScannedValue::Glue(GlueSpec::default()),
+                    LAST_SKIP_CODE => ScannedValue::Glue(GlueSpec::shared_zero()),
                     _ => ScannedValue::Int(0),
                 };
                 match tail {
