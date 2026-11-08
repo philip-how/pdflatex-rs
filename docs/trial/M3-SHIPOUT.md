@@ -115,8 +115,10 @@ are locked once per document.
 
 ## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
 
-17 live fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
-1.40.29 oracles (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
+14 live oracle fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
+1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX.  Together with the
+four negative/boundary checks and the oracle-provenance guard below,
+`pdf_shipout` runs 19 tests. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi
 RGB raster from the same PyMuPDF renderer (whitespace normalization does not
@@ -141,14 +143,16 @@ drop or rewrite operators/numbers).
 - `counts` — `[1.2.0.4]` prints count0 through the last nonzero count;
   counts are never modified.
 - `default-output` — empty `\output` ships box 255 through the shared hook.
+- `output-routine` — user `\output={\shipout\box255}` uses the same consuming
+  hook; the page is committed and `[5]` is printed.
 - `empty-void` — void `\shipout` no-op (dead cycles stays 7), empty hbox is one
   page and resets dead cycles.
 - `zero-dims`, `mag`, `precision-zero` — source fallback, magnification matrix/
   media, `\pdfdecimaldigits=0`.
 - `objcompress` — `\pdfobjcompresslevel=2` still emits a conventional xref
   (semantic page/media/stream/raster equality; no object-stream parity claim).
-- Negative tests — unsupported character, `\pdfoutput=0`, raw `\pdfpageattr`
-  all fail visibly and leave no PDF.
+- Negative tests — unsupported character, `\pdfoutput=0`, `\pdfdraftmode=1`,
+  raw `\pdfpageattr` all fail visibly and leave no PDF.
 
 Unit tests in `pdf/content.rs`/`pdf/shipout.rs` cover `zround` negative ties,
 ±1e9 clamp, cumulative glue deltas, all decimal-digit settings and rule byte

@@ -235,6 +235,18 @@ fn untraced_huge_page_reports_the_deleted_box_diagnostic() {
 }
 
 #[test]
+fn user_output_routine_ships_box255_through_the_same_hook() {
+    let run = run_ok("outputroutine", "output-routine");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+    assert!(
+        run.log.contains("[5]"),
+        "user output shipout lost the count label:\n{}",
+        run.log
+    );
+}
+
+#[test]
 fn default_output_ships_box255() {
     let run = run_ok("default", "default-output");
     verify_against_oracle(&run);
@@ -335,6 +347,18 @@ fn pdfoutput_zero_fails_visibly_without_dvi() {
 }
 
 #[test]
+fn draft_mode_is_an_explicit_first_slice_boundary() {
+    let run = run_fixture("draft", "draft-mode");
+    assert!(
+        run.log
+            .contains("unsupported PDF configuration: \\pdfdraftmode"),
+        "draft mode was silently accepted:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "draft mode wrote a PDF");
+}
+
+#[test]
 fn raw_page_attributes_are_an_explicit_first_slice_boundary() {
     let run = run_fixture("pageattr", "raw-page-attr");
     assert!(
@@ -362,6 +386,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "boundary",
         "huge-untraced",
         "default-output",
+        "output-routine",
         "empty-void",
         "zero-dims",
         "mag",
