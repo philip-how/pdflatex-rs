@@ -114,19 +114,15 @@ impl Vm {
                 }
             }
         } else {
-            // \futurelet: save the token's complete meaning while
-            // looking one token ahead (§1217).
+            // §1221: look one token ahead, then back up.  The meaning that
+            // is assigned is the *second* token's: `back_input` and the
+            // restoration of `cur_tok` do not affect cur_cmd/cur_chr, so
+            // they still describe the token after the intervening one.
             self.get_token();
             let q_tok = self.cur_tok;
-            let q_cs = self.cur_cs;
-            let q_cmd = self.cur_cmd;
-            let q_chr = self.cur_chr;
             self.get_token();
             self.back_input();
             self.cur_tok = q_tok;
-            self.cur_cs = q_cs;
-            self.cur_cmd = q_cmd;
-            self.cur_chr = q_chr;
             self.back_input();
         }
         let meaning = if self.cur_cs != CsId::NONE {
