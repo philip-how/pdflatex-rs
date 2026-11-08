@@ -6,10 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
-use crate::Vm;
+use crate::token::*;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -129,6 +130,8 @@ pub enum Whatsit {
     },
     Language {
         number: i32,
+        left_hyphen_min: u8,
+        right_hyphen_min: u8,
     },
     Pdf(PdfWhatsit),
 }
@@ -192,6 +195,8 @@ pub(crate) enum FormatWhatsit {
     },
     Language {
         number: i32,
+        left_hyphen_min: u8,
+        right_hyphen_min: u8,
     },
     Pdf(FormatPdfWhatsit),
 }
@@ -213,7 +218,15 @@ impl Whatsit {
             Whatsit::Special { tokens } => FormatWhatsit::Special {
                 tokens: capture.intern(&tokens),
             },
-            Whatsit::Language { number } => FormatWhatsit::Language { number },
+            Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => FormatWhatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            },
             Whatsit::Pdf(pdf) => FormatWhatsit::Pdf(pdf.capture_format(capture)),
         }
     }
@@ -234,7 +247,15 @@ impl Whatsit {
             FormatWhatsit::Special { tokens } => Whatsit::Special {
                 tokens: resolver.resolve(tokens)?,
             },
-            FormatWhatsit::Language { number } => Whatsit::Language { number },
+            FormatWhatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            },
             FormatWhatsit::Pdf(pdf) => Whatsit::Pdf(PdfWhatsit::restore_format(pdf, resolver)?),
         })
     }
@@ -624,6 +645,15 @@ impl NodeArena {
             .map(|s| &mut s.node)
     }
 
+    /// Replace a node while keeping its list link.  Used where tex.web
+    /// changes a node's type in place (for example a final glue becoming
+    /// the infinite `\parfillskip` penalty).
+    pub(crate) fn replace_node(&mut self, id: NodeId, node: Node) {
+        if let Some(slot) = self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut()) {
+            slot.node = node;
+        }
+    }
+
     pub fn link(&self, id: NodeId) -> Option<NodeId> {
         self.slots
             .get(id.0 as usize)
@@ -869,8 +899,8 @@ impl Vm {
         if k == HMODE {
             // §1057: an hbox appended in vertical mode is an *adjusted*
             // hbox: its closing brace enables adjustment collection.
-            let adjusted = self.mode.abs() == VMODE
-                && !matches!(context, BoxContext::Register { .. });
+            let adjusted =
+                self.mode.abs() == VMODE && !matches!(context, BoxContext::Register { .. });
             self.scan_spec(
                 if adjusted {
                     ADJUSTED_HBOX_GROUP
@@ -885,13 +915,27 @@ impl Vm {
             self.scan_spec(VTOP_GROUP, true);
             k = VMODE;
         }
+        if k == VMODE {
+            // §1057: internal vertical mode clears the paragraph parameters
+            // that are local to a paragraph.
+            self.normal_paragraph();
+        }
         self.push_nest();
         self.mode = -k;
         self.cur_list.mode = self.mode;
         if k == VMODE {
             self.cur_list.prev_depth = IGNORE_DEPTH;
+            // §1057: `\everyvbox` is contributed after the new level exists.
+            let every = self.eqtb.toks_par(EVERY_VBOX_LOC);
+            if !every.is_empty() {
+                self.begin_token_list(every, EVERY_VBOX_TEXT);
+            }
         } else {
             self.cur_list.space_factor = 1000;
+            let every = self.eqtb.toks_par(EVERY_HBOX_LOC);
+            if !every.is_empty() {
+                self.begin_token_list(every, EVERY_HBOX_TEXT);
+            }
         }
     }
 
@@ -1114,7 +1158,7 @@ impl Vm {
     }
 
     /// Append a whole linked list to the current list (used by `\unbox`).
-    fn append_list(&mut self, list: Option<NodeId>) {
+    pub(crate) fn append_list(&mut self, list: Option<NodeId>) {
         let Some(mut last) = list else { return };
         while let Some(next) = self.nodes.link(last) {
             last = next;
@@ -1272,7 +1316,7 @@ impl Vm {
     }
 
     /// §1074: `new_param_glue`.
-    fn new_param_glue(&mut self, code: usize) -> NodeId {
+    pub(crate) fn new_param_glue(&mut self, code: usize) -> NodeId {
         let spec = self.eqtb.glue_par(code);
         self.nodes.alloc(Node::Glue {
             spec,
@@ -1463,7 +1507,11 @@ impl Vm {
         b.glue_set = glue.2;
         let underfull = excess > 0 && glue.1 == 0 && head.is_some();
         let needed = -excess;
-        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overage = if excess < 0 {
+            needed - total_shrink[0]
+        } else {
+            0
+        };
         let overfull = excess < 0 && overage > 0 && glue.1 == 0 && head.is_some();
         let hfuzz = self.eqtb.dimen_par(HFUZZ_CODE);
         let hbadness = self.eqtb.int_par(HBADNESS_CODE);
@@ -1614,7 +1662,11 @@ impl Vm {
         b.glue_set = glue.2;
         let underfull = excess > 0 && glue.1 == 0 && list.is_some();
         let needed = -excess;
-        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overage = if excess < 0 {
+            needed - total_shrink[0]
+        } else {
+            0
+        };
         let overfull = excess < 0 && overage > 0 && glue.1 == 0 && list.is_some();
         let vfuzz = self.eqtb.dimen_par(VFUZZ_CODE);
         let vbadness = self.eqtb.int_par(VBADNESS_CODE);
@@ -1738,9 +1790,7 @@ impl Vm {
                     prev = Some(id);
                     cur = next;
                 }
-                Some(Node::Glue { .. })
-                | Some(Node::Kern { .. })
-                | Some(Node::Penalty { .. }) => {
+                Some(Node::Glue { .. }) | Some(Node::Kern { .. }) | Some(Node::Penalty { .. }) => {
                     match prev {
                         Some(q) => self.nodes.set_link(q, next),
                         None => head = next,
@@ -1843,10 +1893,8 @@ impl Vm {
                         pending_glue = Some(spec);
                     }
                     Some(Node::Kern { width, .. }) => {
-                        let next_type = self
-                            .nodes
-                            .link(id)
-                            .and_then(|q| self.nodes.get(q).cloned());
+                        let next_type =
+                            self.nodes.link(id).and_then(|q| self.nodes.get(q).cloned());
                         let break_follows = matches!(next_type, Some(Node::Glue { .. }));
                         if !break_follows {
                             cur_height += prev_dp + width;
@@ -2177,7 +2225,7 @@ impl Vm {
         } else {
             self.print_font_id_text(font);
             self.print_char(b' ' as i32);
-            self.print_char(character as i32);
+            self.print_byte(character as i32);
         }
     }
 
@@ -2464,9 +2512,18 @@ impl Vm {
                 self.show_token_list(&list, 0, None, self.error_line);
                 self.print_char(b'}' as i32);
             }
-            Whatsit::Language { number } => {
+            Whatsit::Language {
+                number,
+                left_hyphen_min,
+                right_hyphen_min,
+            } => {
                 self.print_esc("setlanguage");
                 self.print_int(*number);
+                self.print_str(" (hyphenmin ");
+                self.print_int(*left_hyphen_min as i32);
+                self.print_char(b',' as i32);
+                self.print_int(*right_hyphen_min as i32);
+                self.print_char(b')' as i32);
             }
             Whatsit::Pdf(p) => match p {
                 PdfWhatsit::Literal { immediate, tokens } => {

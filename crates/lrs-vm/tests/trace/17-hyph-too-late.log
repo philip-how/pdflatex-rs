@@ -4,8 +4,8 @@ entering extended mode
 **17-hyph-too-late.tex
 (./17-hyph-too-late.tex (./prelude.tex)
 ! Too late for \patterns.
-l.9 \patterns
-             {ab2c}
+l.10 \patterns
+              {ab2c}
 All patterns must be given before typesetting begins.
 
  )

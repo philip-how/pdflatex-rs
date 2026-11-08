@@ -65,7 +65,10 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   `t3/5327de79`, the merged format schema is **version 5**; the
   expected-header tests assert 5 and reject version 2.  Both source tracks
   had independently called their layout version 4, so neither set of old
-  `.lfmt` files is loadable.
+  `.lfmt` files is loadable.  The M2b paragraph slice adds hyphen-minimum
+  fields to language whatsits, so on top of M1 it is **version 7** (see
+  `M2B-PARAGRAPHS.md`); the unmerged M2c candidate independently used
+  version 6, and schema-5/6 files are rejected.
 
 ## Source sections
 

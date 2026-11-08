@@ -15,9 +15,13 @@ impl Vm {
     // §1029: main_control.
     pub fn main_control(&mut self) {
         loop {
-            self.get_x_token();
-            if self.done {
-                return;
+            if self.reswitch {
+                self.reswitch = false;
+            } else {
+                self.get_x_token();
+                if self.done {
+                    return;
+                }
             }
             // tex.web §1030: `if tracing_commands>0 then show_cur_cmd_chr`.
             if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
@@ -36,23 +40,34 @@ impl Vm {
         match self.cur_cmd {
             RELAX => {}
             STOP => {
-                if self.its_all_over() {
+                if self.mode.abs() == HMODE {
+                    self.head_for_vmode();
+                } else if self.its_all_over() {
                     return true;
                 }
             }
             SPACER => {
-                if self.mode == -HMODE {
-                    let spec = self.interword_space();
-                    let n = self.nodes.alloc(crate::nodes::Node::Glue {
-                        spec,
-                        subtype: crate::nodes::NORMAL,
-                        leader: None,
-                    });
-                    self.tail_append(n);
+                if self.mode == HMODE {
+                    self.handle_spacer();
                 }
             }
-            PAR_END => {}
-            MATH_SHIFT => self.math_shift(),
+            PAR_END => match self.mode.abs() {
+                HMODE => {
+                    if self.align_state < 0 {
+                        self.off_save();
+                    }
+                    self.end_graf();
+                }
+                VMODE => self.normal_paragraph(),
+                _ => self.illegal_case(),
+            },
+            MATH_SHIFT => {
+                if self.mode.abs() == VMODE {
+                    self.start_paragraph_from_token();
+                } else {
+                    self.math_shift();
+                }
+            }
             LEFT_BRACE => self.new_save_level(SIMPLE_GROUP),
             RIGHT_BRACE => self.handle_right_brace(),
             BEGIN_GROUP => self.new_save_level(SEMI_SIMPLE_GROUP),
@@ -117,6 +132,7 @@ impl Vm {
             }
             MAKE_BOX => self.begin_box(BoxContext::Append),
             KERN => {
+                // tex.web §1054: `any_mode(kern)`.
                 self.scan_normal_dimen();
                 let width = self.cur_val.int();
                 let n = self.nodes.alloc(crate::nodes::Node::Kern {
@@ -125,39 +141,116 @@ impl Vm {
                 });
                 self.tail_append(n);
             }
-            HSKIP | VSKIP => self.append_glue(),
+            HSKIP => {
+                if self.mode.abs() == VMODE {
+                    self.start_paragraph_from_token();
+                } else {
+                    self.append_glue();
+                }
+            }
+            VSKIP => {
+                if self.mode.abs() == VMODE {
+                    self.append_glue();
+                } else {
+                    self.head_for_vmode();
+                }
+            }
             BREAK_PENALTY => {
                 self.scan_int();
                 let penalty = self.cur_val.int();
                 let n = self.nodes.alloc(crate::nodes::Node::Penalty { penalty });
                 self.tail_append(n);
             }
-            VRULE | HRULE => self.append_rule(),
+            VRULE => {
+                if self.mode.abs() == VMODE {
+                    self.start_paragraph_from_token();
+                } else if self.mode.abs() == HMODE {
+                    self.append_rule();
+                } else {
+                    self.illegal_case();
+                }
+            }
+            HRULE => {
+                if self.mode.abs() == VMODE {
+                    self.append_rule();
+                } else {
+                    self.head_for_vmode();
+                }
+            }
             HMOVE => self.move_box(false),
             VMOVE => self.move_box(true),
-            UN_HBOX | UN_VBOX => self.unpackage(),
-            LETTER | OTHER_CHAR | EX_SPACE => {
-                if self.mode == -HMODE || self.mode == MMODE {
+            UN_HBOX => match self.mode.abs() {
+                VMODE => self.start_paragraph_from_token(),
+                HMODE | MMODE => self.unpackage(),
+                _ => self.illegal_case(),
+            },
+            UN_VBOX => match self.mode.abs() {
+                VMODE => self.unpackage(),
+                HMODE => self.head_for_vmode(),
+                MMODE => self.illegal_case(),
+                _ => self.illegal_case(),
+            },
+            LETTER | OTHER_CHAR | CHAR_GIVEN => match self.mode.abs() {
+                HMODE => self.main_loop(),
+                VMODE => self.start_paragraph_from_token(),
+                MMODE => {
                     let font = self.eqtb.cur_font();
                     let character = self.cur_chr as u8;
                     let n = self
                         .nodes
                         .alloc(crate::nodes::Node::Char { font, character });
                     self.tail_append(n);
+                }
+                _ => self.illegal_case(),
+            },
+            CHAR_NUM => match self.mode.abs() {
+                HMODE => self.main_loop_char_num(),
+                VMODE => self.start_paragraph_from_token(),
+                MMODE => self.main_loop_char_num(),
+                _ => self.illegal_case(),
+            },
+            EX_SPACE => match self.mode.abs() {
+                HMODE | MMODE => self.append_normal_space(),
+                VMODE => self.start_paragraph_from_token(),
+                _ => self.illegal_case(),
+            },
+            NO_BOUNDARY => {
+                if self.mode.abs() == VMODE {
+                    self.start_paragraph_from_token();
                 } else {
-                    self.print_err(
-                        "lrs-vm: typesetting characters not implemented in this milestone",
-                    );
-                    self.help(&["The interpreter core is complete; box building comes next."]);
-                    self.error();
+                    self.get_x_token();
+                    if matches!(self.cur_cmd, LETTER | OTHER_CHAR | CHAR_GIVEN | CHAR_NUM) {
+                        self.cancel_boundary = true;
+                    }
+                    self.reswitch = true;
                 }
             }
+            START_PAR => match self.mode.abs() {
+                VMODE => self.new_graf(self.cur_chr > 0),
+                HMODE | MMODE => self.indent_in_hmode(),
+                _ => self.illegal_case(),
+            },
+            DISCRETIONARY => match self.mode.abs() {
+                VMODE => self.start_paragraph_from_token(),
+                HMODE | MMODE => self.append_discretionary(),
+                _ => self.illegal_case(),
+            },
+            ITAL_CORR => match self.mode.abs() {
+                HMODE => self.append_italic_correction(),
+                MMODE => {
+                    let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                        width: 0,
+                        subtype: crate::nodes::NORMAL,
+                    });
+                    self.tail_append(n);
+                }
+                _ => self.illegal_case(),
+            },
             // Typesetting and other later-milestone areas.
-            CHAR_NUM | MATH_CHAR_NUM | MARK | REMOVE_ITEM
-            | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
-            | START_PAR | ITAL_CORR | ACCENT | MATH_ACCENT | DISCRETIONARY | EQ_NO | LEFT_RIGHT
-            | MATH_COMP | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT
-            | VCENTER => {
+            MARK | REMOVE_ITEM | MSKIP | MKERN | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN
+            | INSERT | VADJUST | ACCENT | MATH_ACCENT | EQ_NO | LEFT_RIGHT | MATH_COMP
+            | LIMIT_SWITCH | ABOVE | MATH_STYLE | MATH_CHOICE | NON_SCRIPT | VCENTER
+            | MATH_CHAR_NUM => {
                 self.print_err("lrs-vm: command not implemented in this milestone");
                 self.help(&["This part of TeX belongs to a later milestone."]);
                 self.error();
@@ -169,6 +262,15 @@ impl Vm {
             }
         }
         false
+    }
+
+    fn illegal_case(&mut self) {
+        self.print_err("You can't use `");
+        self.print_cmd_chr(self.cur_cmd, self.cur_chr);
+        self.print_str("' in ");
+        self.print_mode(self.mode);
+        self.help(&["Sorry, but I'm not programmed to handle this case; I'll just pretend that you didn't ask for it."]);
+        self.error();
     }
 
     fn its_all_over(&mut self) -> bool {
@@ -185,8 +287,23 @@ impl Vm {
                 self.adjust_active = true;
                 self.package(false);
             }
-            VBOX_GROUP => self.package(false),
-            VTOP_GROUP => self.package(true),
+            VBOX_GROUP => {
+                // partoken.ch: with `\partokencontext>0`, a vbox that
+                // closes in horizontal mode reinserts the paragraph token
+                // and defers packaging until the token has ended the
+                // paragraph; otherwise TeX calls `end_graf` directly.
+                if !self.partoken_box_close() {
+                    self.end_graf();
+                    self.package(false);
+                }
+            }
+            VTOP_GROUP => {
+                if !self.partoken_box_close() {
+                    self.end_graf();
+                    self.package(true);
+                }
+            }
+            DISC_GROUP => self.build_discretionary(),
             SIMPLE_GROUP => self.unsave(),
             BOTTOM_LEVEL => {
                 self.print_err("Too many }'s");
@@ -222,7 +339,7 @@ impl Vm {
         self.align_state += 1;
     }
 
-    fn off_save(&mut self) {
+    pub(crate) fn off_save(&mut self) {
         if self.eqtb.cur_group == BOTTOM_LEVEL {
             self.print_err("Extra ");
             self.print_cmd_chr(self.cur_cmd, self.cur_chr);
@@ -324,6 +441,7 @@ impl Vm {
         crate::fonts::register(&mut r);
         crate::hyph::register(&mut r);
         crate::nodes::register(&mut r);
+        crate::paragraph::register(&mut r);
         crate::tracing::register(&mut r);
         drop(r);
         self.par_loc = self.eqtb.id_lookup(b"par");

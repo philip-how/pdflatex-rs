@@ -101,7 +101,7 @@ impl Vm {
     // §60: print/slow_print.  Characters are printed through their
     // preloaded one-character strings (§38), so unprintable codes appear as
     // `^^X` or `^^xx` in diagnostics unless a new-string is being built.
-    fn print_byte(&mut self, s: i32) {
+    pub(crate) fn print_byte(&mut self, s: i32) {
         if self.selector > PSEUDO {
             self.print_char(s);
             return;

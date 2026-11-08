@@ -431,7 +431,25 @@ impl Vm {
             self.print_nl("### ");
             self.print_mode(level.mode);
             self.print_str(" entered at line ");
-            self.print_int(level.mode_line);
+            self.print_int(level.mode_line.abs());
+            // pdftex.web §314: horizontal levels carry the encoded initial
+            // language and hyphen minima in prev_graf.
+            if level.mode == crate::cmd::HMODE && level.prev_graf != 0o40600000 {
+                self.print_str(" (language");
+                self.print_int(level.prev_graf % 0o200000);
+                self.print_str(":hyphenmin");
+                self.print_int(level.prev_graf / 0o20000000);
+                self.print_char(b',' as i32);
+                self.print_int((level.prev_graf / 0o200000) % 0o100);
+                self.print_char(b')' as i32);
+            }
+            // §314 calls show_box for each semantic level, which reads
+            // the current diagnostic limits rather than stale box state.
+            self.depth_threshold = self.eqtb.int_par(crate::eqtb::SHOW_BOX_DEPTH_CODE);
+            self.breadth_max = self.eqtb.int_par(crate::eqtb::SHOW_BOX_BREADTH_CODE);
+            if self.breadth_max <= 0 {
+                self.breadth_max = 5;
+            }
             self.display_prefix.clear();
             self.show_node_list(level.head);
             self.print_ln();

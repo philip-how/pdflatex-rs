@@ -1,0 +1,15 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\hsize=100pt \parindent=0pt \baselineskip=12pt
+\partokenname\p
+\def\p{\message{PAR-TOKEN}\par}
+\partokencontext=1
+\showboxdepth=3 \showboxbreadth=40
+\setbox0=\vbox{\noindent ab}
+\showbox0
+\setbox1=\vbox{\noindent cd\par}
+\showbox1
+\partokencontext=0
+\setbox2=\vbox{\noindent ef}
+\showbox2
+\end

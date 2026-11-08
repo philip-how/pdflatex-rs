@@ -1,0 +1,62 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**12-paragraphs-emergency.tex
+(./12-paragraphs-emergency.tex (./prelude.tex)
+Overfull \hbox (9.44456pt too wide) in paragraph at lines 6--6
+\tenrm aaaa bbbb
+
+\hbox(6.94444+0.0)x35.0, glue set - 1.0
+.\tenrm a
+.\tenrm a
+.\tenrm a
+.\tenrm a
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm b
+.\tenrm b
+.\tenrm b
+.\tenrm b
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 6--6
+\tenrm cccc
+
+\hbox(4.30554+0.0)x35.0
+.\tenrm c
+.\tenrm c
+.\tenrm c
+.\tenrm c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(11.24998+0.0)x35.0
+.\hbox(6.94444+0.0)x35.0, glue set - 1.0
+..\tenrm a
+..\tenrm a
+..\tenrm a
+..\tenrm a
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\tenrm b
+..\tenrm b
+..\tenrm b
+..\tenrm b
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(4.30554+0.0)x35.0
+..\tenrm c
+..\tenrm c
+..\tenrm c
+..\tenrm c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.7 \showbox0
+             
+
+ )
+No pages of output.

@@ -25,6 +25,7 @@ pub mod io;
 pub mod list_primitives;
 pub mod mathmode;
 pub mod nodes;
+pub mod paragraph;
 pub mod pdfext;
 pub mod pdfstate;
 pub mod pdfutil;
@@ -280,6 +281,15 @@ pub struct Vm {
     /// pdftex.web §51: payload restored by `\pdfprimitive`, valid until the
     /// next token is read (prim_eqtb in the Pascal source).
     pub(crate) primitive_payload: Option<Payload>,
+    /// `main_control`'s `reswitch` label: the current token is already
+    /// fetched and the character loop stopped on it (not saved).
+    pub(crate) reswitch: bool,
+    /// `\noboundary` applies to the next character appended to the current
+    /// horizontal list (`tex.web` §1038, not saved).
+    pub(crate) cancel_boundary: bool,
+    /// The discretionary node and brace stage being assembled by
+    /// `build_discretionary` (`tex.web` §1109, not saved).
+    pub(crate) disc_stack: Vec<(NodeId, u8)>,
 }
 
 impl std::ops::Deref for Vm {
@@ -433,6 +443,9 @@ impl Vm {
             ini: false,
             expr_had_error: false,
             primitive_payload: None,
+            reswitch: false,
+            cancel_boundary: false,
+            disc_stack: Vec::new(),
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
