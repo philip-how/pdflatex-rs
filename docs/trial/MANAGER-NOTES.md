@@ -66,14 +66,14 @@ next.  Keep it short; replace, don't append history.
    `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
    bound in attach_fraction; PASSING=155 after its regression trace.
 2. **latex.ltx format build driver** (brief in chat), recovered on
-   `t3/30cdac9d` at `5039a01` (unverified WIP, includes original 0429a8d).  Start it after fix 1 (streaming
+   `t3/30cdac9d` at `4feeded` (unverified WIP, includes original 0429a8d).  Start it after fix 1 (streaming
    output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
    acceptance loop: first-divergence on `\tracingcommands=3` streams.  Expect
    dozens of small fidelity fixes; it is serial work, one agent.  Possible
    parallel helper: a second agent taking divergences in a disjoint area
    (e.g. expl3 intarray/font, \showtokens/\detokenize printing) only if the
    driver reports a queue of known independent bugs.
-3. M2a recovered on `t3/21bdcc6b` at `7c94328` (unverified WIP).
+3. M2a recovered on `t3/21bdcc6b` at `477d2f6` (unverified WIP).
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
