@@ -3,8 +3,8 @@
 Status: the accent/fraction/delimiter/display slice is implemented on
 `t3/math-accent-noads`, merged with the reviewed alignment schema-9 base
 (`origin/tex-engine-trial` at `6fefdf2`).  The combined tree passes
-`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has **255**
-entries (the 221 pre-slice traces, 15 alignment traces, and 19 new math
+`cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` has **256**
+entries (the 221 pre-slice traces, 15 alignment traces, and 20 new math
 traces).  Every `13-math-*` trace is now gated and was checked live with
 `scripts/vm-diff.sh` against pdfTeX 3.141592653-2.6-1.40.29.
 
@@ -197,6 +197,8 @@ scanners put all four family/char fields into `Delimiter`.
   mode with/without `\parindent`, text after the display.
 - `13-math-display-danger` — insufficient math symbol fonts in inline and
   display formulas, including `\eqno`.
+- `13-math-display-dollar-errors` — missing second `$`, trailing text
+  after `$$`, and `\eqno` without its closing `$$`.
 - `13-math-eqno-errors` — `\eqno` in horizontal and nested internal math
   modes.
 - `13-math-eqno-fraction` — unbraced fractions and radicals with

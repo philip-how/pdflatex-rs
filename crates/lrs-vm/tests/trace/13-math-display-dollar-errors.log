@@ -1,0 +1,88 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display-dollar-errors.tex
+(./13-math-display-dollar-errors.tex (./prelude.tex)
+! Display math should end with $$.
+<to be read again> 
+                   }
+l.9 \setbox0=\vbox{\noindent$$a$}
+                                 
+The `$' that I just saw supposedly matches a previous `$$'.
+So I shall assume that you typed `$$' both times.
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 9
+\teni a
+
+\hbox(4.30554+0.0)x0.0
+.\teni a
+
+> \box0=
+\vbox(4.30554+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x0.0, display
+..\teni a
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.10 \showbox0
+              
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 11
+\teni a
+
+\hbox(4.30554+0.0)x0.0
+.\teni a
+
+> \box0=
+\vbox(4.30554+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x0.0, display
+..\teni a
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.12 \showbox0
+              
+
+! Display math should end with $$.
+<to be read again> 
+                   }
+l.13 \setbox0=\vbox{\noindent$$a\eqno(1)$}
+                                          
+The `$' that I just saw supposedly matches a previous `$$'.
+So I shall assume that you typed `$$' both times.
+
+
+Overfull \hbox (5.28589pt too wide) detected at line 13
+\teni a
+
+\hbox(4.30554+0.0)x0.0
+.\teni a
+
+> \box0=
+\vbox(14.30554+0.0)x0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\hbox(4.30554+0.0)x0.0, display
+..\teni a
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(7.5+2.5)x12.77782, shifted -12.77782, display
+..\tenrm (
+..\tenrm 1
+..\tenrm )
+.\penalty 0
+
+! OK.
+l.14 \showbox0
+              
+
+ )
+No pages of output.

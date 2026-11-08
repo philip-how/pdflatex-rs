@@ -104,5 +104,74 @@ l.19 \showbox0
 l.21 \showbox0
               
 
+! \textfont 15 is undefined (character 
+).
+l.22 \setbox0=\hbox{$\mathaccent"7F00 a^2_3$
+                                            }
+Somewhere in the math formula just ended, you used the
+stated character from an undefined font family. For example,
+plain TeX doesn't allow \it or \sl in subscripts. Proceed,
+and I'll try to forget that I needed that character.
+
+> \box0=
+\hbox(8.14003+2.4821)x9.27202
+.\mathon
+.\teni a
+.\vbox(10.62213+0.0)x3.98613, shifted 2.4821
+..\hbox(4.51111+0.0)x3.98613
+...\sevenrm 2
+..\kern1.59991
+..\hbox(4.51111+0.0)x3.98613
+...\sevenrm 3
+.\mathoff
+
+! OK.
+l.23 \showbox0
+              
+
+> \box0=
+\hbox(10.23337+2.47217)x21.34148
+.\mathon
+.\vbox(9.58334+0.83333)x17.35535
+..\hbox(6.94444+0.0)x0.0, shifted 6.17767
+...\tenrm ^
+..\kern-4.30554
+..\hbox(6.94444+0.83333)x17.35535
+...\teni a
+...\tenrm +
+...\teni b
+.\vbox(12.70554+0.0)x3.98613, shifted 2.47217
+..\hbox(4.51111+0.0)x3.98613
+...\sevenrm 2
+..\kern3.68332
+..\hbox(4.51111+0.0)x3.98613
+...\sevenrm 3
+.\mathoff
+
+! OK.
+l.25 \showbox0
+              
+
+> \box0=
+\hbox(9.47221+2.4821)x11.48615
+.\mathon
+.\vbox(9.47221+2.4821)x11.48615
+..\hbox(6.94444+0.0)x0.0, shifted 2.63893
+...\tenrm ^
+..\kern-5.61226
+..\hbox(8.14003+2.4821)x11.48615
+...\teni A
+...\vbox(10.62213+0.0)x3.98613, shifted 2.4821
+....\hbox(4.51111+0.0)x3.98613
+.....\sevenrm 2
+....\kern1.59991
+....\hbox(4.51111+0.0)x3.98613
+.....\sevenrm 3
+.\mathoff
+
+! OK.
+l.27 \showbox0
+              
+
  )
 No pages of output.
