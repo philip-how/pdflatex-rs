@@ -869,6 +869,7 @@ impl Vm {
         if self.etex {
             self.host.write_term(b"entering extended mode\n");
         }
+        self.host.flush_term(); // tex.web §62: update_terminal
     }
 
     pub fn open_log_file(&mut self) {

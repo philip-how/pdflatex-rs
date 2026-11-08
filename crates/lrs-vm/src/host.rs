@@ -1,12 +1,13 @@
 //! Host services: terminal, log file, other open files, kpathsea lookup and
 //! the clock.  None of this belongs in the serializable interpreter state.
 //!
-//! Output is buffered in memory and flushed at shutdown, so the interpreter
-//! never interleaves host I/O with state updates.
+//! Output goes through bounded `BufWriter`s and is flushed at the points
+//! where tex.web calls `update_terminal` (startup, errors, terminal input),
+//! so a huge transcript streams to disk instead of accumulating in memory.
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write;
+use std::io::{BufWriter, Stdout, Write};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -17,11 +18,10 @@ pub struct ReadStream {
 }
 
 pub struct Host {
-    pub term: Vec<u8>,
-    pub log: Vec<u8>,
-    pub log_file: Option<File>,
+    pub term: BufWriter<Stdout>,
+    pub log_file: Option<BufWriter<File>>,
     /// Output streams opened with `\openout` (stream numbers 0..=17).
-    pub open_out: HashMap<u8, File>,
+    pub open_out: HashMap<u8, BufWriter<File>>,
     /// Input streams opened with `\openin`.
     pub open_in: HashMap<u8, ReadStream>,
     pub year: i32,
@@ -41,8 +41,7 @@ impl Host {
         let (start_secs, start_micros) = Self::now_parts();
         let source_date_epoch = Self::read_source_date_epoch();
         let mut host = Host {
-            term: Vec::new(),
-            log: Vec::new(),
+            term: BufWriter::new(std::io::stdout()),
             log_file: None,
             open_out: HashMap::new(),
             open_in: HashMap::new(),
@@ -137,30 +136,29 @@ impl Host {
 
     #[inline]
     pub fn write_term(&mut self, bytes: &[u8]) {
-        self.term.extend_from_slice(bytes);
+        let _ = self.term.write_all(bytes);
     }
 
     #[inline]
     pub fn write_log(&mut self, bytes: &[u8]) {
-        self.log.extend_from_slice(bytes);
+        if let Some(f) = self.log_file.as_mut() {
+            let _ = f.write_all(bytes);
+        }
     }
 
     pub fn open_log(&mut self, name: &str) -> std::io::Result<()> {
-        self.log_file = Some(File::create(name)?);
+        self.log_file = Some(BufWriter::new(File::create(name)?));
         Ok(())
     }
 
     pub fn flush_log(&mut self) {
         if let Some(f) = self.log_file.as_mut() {
-            let _ = f.write_all(&self.log);
             let _ = f.flush();
         }
     }
 
     pub fn flush_term(&mut self) {
-        let mut out = std::io::stdout();
-        let _ = out.write_all(&self.term);
-        let _ = out.flush();
+        let _ = self.term.flush();
     }
 
     /// `\openin` (§1275): read the whole file now and feed it line by line.
@@ -191,7 +189,7 @@ impl Host {
 
     /// `\openout` (§1370-1374): create a text output stream.
     pub fn open_out_file(&mut self, stream: u8, name: &str) -> std::io::Result<()> {
-        let file = File::create(name)?;
+        let file = BufWriter::new(File::create(name)?);
         self.open_out.insert(stream, file);
         Ok(())
     }

@@ -35,6 +35,9 @@ impl Vm {
 
     // §82: error.
     pub fn error(&mut self) {
+        // tex.web §62: update_terminal, so the user sees the context at once.
+        self.host.flush_term();
+        self.host.flush_log();
         if self.history < ERROR_MESSAGE_ISSUED {
             self.history = ERROR_MESSAGE_ISSUED;
         }
