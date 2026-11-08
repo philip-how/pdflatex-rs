@@ -192,8 +192,11 @@ impl Vm {
     fn change_if_limit(&mut self, l: u8, p: usize) {
         if p == self.cond.depth() {
             self.cond.limit = l;
-        } else if p >= 1 && p <= self.cond.depth() {
-            self.cond.levels[p - 1].limit = l;
+        } else if p >= 1 && p < self.cond.depth() {
+            // The saved limit of level `p` lives at `levels[p]`: pushing
+            // level p+1 stores it there (§510 `type(q)` where
+            // `link(q) == p`).
+            self.cond.levels[p].limit = l;
         }
     }
 
