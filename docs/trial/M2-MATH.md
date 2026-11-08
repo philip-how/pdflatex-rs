@@ -1,18 +1,61 @@
 # M2c math API (first reviewable slice)
 
-Status: first coherent slice implemented and green.  `cargo test -p lrs-vm
--p lrs-kpse` passes; `tests/trace/PASSING` is **187** (177 merged baseline,
-9 gated math traces, and the nullfont box regression fixed here).  The real
-format build (`scripts/vm-latex-fmt.sh none`, release binary, no tracing)
-now executes `fontmath.ltx` past line 189 and stops at line 410
+Status: first coherent slice implemented and green after the seven Grok
+review blockers were fixed.  `cargo test -p lrs-vm -p lrs-kpse` passes;
+`tests/trace/PASSING` is **193** (177 merged baseline, 15 gated math
+traces, and the nullfont box regression fixed here).  Each new math trace
+was also checked live with `scripts/vm-diff.sh`.  The real format build
+(`scripts/vm-latex-fmt.sh none`, release binary, no tracing) still
+executes `fontmath.ltx` past line 189 and stops at line 410
 `\mathaccent` undefined — the next documented gap — so the math-class
 prerequisite is met by real semantics, not placeholders.  Do not describe
 M2c as complete until every gap below is closed and the full `13-*` math
-corpus is gated.
+corpus is gated.  The candidate is not merged and no format/reload
+acceptance is claimed.
 
 This document is the hand-off contract for the math module
 (`crates/lrs-vm/src/mathmode.rs`) and the math node variants in
 `crates/lrs-vm/src/nodes.rs`.
+
+## Review blocker fixes
+
+The first candidate's seven verified edge bugs are fixed against
+`tex.web` §680-767, §1120-1150 and §571, not against oracle output:
+
+1. `make_ord` kern steps index `kern[256*(op_byte-128)+remainder]`
+   (`LigKern::kern_index`), including the `op_byte=128/255` edges; the
+   initial `skip_byte>128` program relocation is
+   `256*op_byte+remainder` in `lig_kern` (`LigKern::restart_index`).
+   cmr10 family 0 `$\fam0 VA$` now kerns -1.11113 (width 13.8889) and
+   `$\fam0 f!$` kerns 0.77779 (width 6.61115).
+2. `make_ord` marks the first noad `math_text_char` as soon as the
+   adjacent same-family unscripted pair exists, before checking
+   `char_tag=lig_tag`.  A font with `space<>0` (cmti10 family 4) thus
+   suppresses the middle italic correction even without a lig/kern
+   program: `$\fam4 BB$` is `B B kern1.0257` (width 15.1034), while a
+   lone `B` keeps its kern.
+3. The active-character escape sets `cur_cs:=active_base+cur_chr`
+   before `x_token`/`back_input`, so `macro_call` expands the current
+   active control sequence instead of an `IMPOSSIBLE` stale `cur_cs`.
+   `{\catcode`\Q=13 \gdef Q{xy}}` plus `\mathcode`\Q="8000` and `$Q$`
+   now expands to `x y` through both main dispatch and `scan_math`.
+4. `math_char_num` sets `cur_chr:=cur_val` before `set_math_char`, so
+   `\char` on an active math code expands that character:
+   `$\char`\Q$`, `$\mathord{\char`\Q}$` and `$x^{\char`\Q}$` match.
+5. `scan_math` implements the `char_num -> char_given -> reswitch` path
+   without fetching a new token and then applies the same active-code
+   check.  `$x^\char`\Q$` therefore puts only `x` in the superscript
+   and leaves `y` in the surrounding mlist, as TeX does.
+6. `main_control` dispatches `char_given` like `letter`/`other_char` in
+   math and horizontal mode.  `\chardef\xx=65` then `$\xx$` gives
+   `\teni A`; `\mathord\xx` and text `A\xx B` also match.
+7. `scan_dimen` applies `attach_sign` (and the optional space) after both
+   `mu` and infinite (`fil`/`fill`) units, without double-negating the
+   glue width that `scan_glue` handles itself.  Negative and positive
+   `\mkern`/`\mskip` widths, `plus`/`minus`, and infinite orders match;
+   `\mskip`/`\mkern` outside math now take the explicit
+   missing-`$`/`insert_dollar_sign` path (offending token backed up,
+   inserted `$` marked as inserted) instead of silently appending glue.
 
 ## Scope of this slice
 
@@ -56,10 +99,11 @@ oracle, and are the next concrete failures:
   are simply not registered.
 - `\eqno`/`\leqno` (display only).
 - Exact `Missing $ inserted` recovery for math-only commands used outside
-  math and for `$` in vertical mode: the pre-existing simplified error path
-  is still used (the vertical-mode case now reports an explicit unsupported
-  error instead of looping).  Proper `insert_dollar_sign`/`off_save`
-  recovery is a diagnostics task, not claimed here.
+  math and for `$` in vertical mode: only `insert_dollar_sign`'s first
+  observable steps are implemented (back up the offending token, insert a
+  marked `$`); the subsequent wrong-mode group recovery is simplified, so
+  it is not claimed.  The vertical-mode case still reports an explicit
+  unsupported error instead of looping.
 
 ## Verified next failures
 
@@ -146,6 +190,23 @@ compatible with this branch.
   math characters, `\mathbin`, scripts and the closing `$`.
 - `13-math-ligatures` — `make_ord`'s cmmi ligature/kern program and the
   cmr10 `''` ligature, including the "change math_type only" restart.
+- `13-math-kerns` — cmr10 family 0 `VA`/`f!` real kern-table steps,
+  including the `256*(op_byte-128)+remainder` indexing that the first
+  candidate got wrong.
+- `13-math-italic-correction` — cmti10 family 4 lone `B` (normal italic
+  kern) versus `BB` (suppressed middle italic correction), plus cmmi
+  `AB`; exercises the `math_text_char` timing fix.
+- `13-math-active-char` — letters blocked by catcode but active in their
+  math code, through main dispatch, `\char`, `\mathord`, braced and
+  unbraced superscripts, and the same paths reached through `\def`
+  macro expansion.
+- `13-math-chardef` — `\chardef\xx=65` in math, `\mathord\xx`, and the
+  horizontal-mode text path.
+- `13-math-mu-signs` — positive/negative `\mkern` and `\mskip` width,
+  `plus`/`minus`, and `fil`/`fill` orders.
+- `13-math-mu-outside` — `\mskip`/`\mkern` in horizontal mode take
+  `insert_dollar_sign`'s missing-`$` path; the trace then closes the
+  inserted math/box groups explicitly so the full log is oracle-checked.
 - `13-math-display` and `13-math-fraction` remain ungated and are the
   named next failures: display needs M2b's `\noindent`/`new_graf` (the
   current first difference is `\noindent` undefined, then display

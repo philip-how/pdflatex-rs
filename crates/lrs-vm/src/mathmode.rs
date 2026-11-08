@@ -1137,10 +1137,11 @@ impl Vm {
         // `256*op_byte+remainder` relative to `lig_kern_base` (§571).
         let mut a = info.remainder as usize;
         match self.font(f).lig_kern.get(a) {
-            Some(first) if first.skip_byte > STOP_FLAG => {
-                a = 256 * first.op_byte as usize + first.remainder as usize;
+            Some(first) => {
+                if let Some(restart) = first.restart_index() {
+                    a = restart;
+                }
             }
-            Some(_) => {}
             None => return,
         }
         loop {
@@ -1151,7 +1152,7 @@ impl Vm {
                 if ins.op_byte >= KERN_FLAG {
                     // §571: in a kern step the value is
                     // `kern[256*(op_byte-128)+remainder]`.
-                    let idx = 256 * (ins.op_byte as usize - 128) + ins.remainder as usize;
+                    let idx = ins.kern_index().expect("kern instruction");
                     let width = self.font(f).kern.get(idx).copied().unwrap_or(0);
                     let k = self.new_kern(width, NORMAL);
                     let after = self.nodes.link(q);
