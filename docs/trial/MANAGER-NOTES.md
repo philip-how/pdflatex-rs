@@ -79,8 +79,8 @@ next.  Keep it short; replace, don't append history.
    suite green; negative-level trace matches live pdfTeX, PASSING=177.
    Mode-000 file lookup and all Python splitlines separator fixtures verified.
    Merged source exactly matches tested candidate; combined snapshot schema5.
-   Format still incomplete: combined reviewed source reaches fontmath.ltx:410,
-   missing actual mathaccent (nextM2c slice). No format/reload acceptance;
+   Format still incomplete: reviewed source passesfontmath and reaches
+   latex.ltx22348/22349,newmarks missing. No format/reload acceptance;
    partokencontext horizontalfinish implemented, other sites remain.
    Earlier suspected noexpand-unless display mismatch was not reproduced
    by Grok re-review (both engines trace relax); don't treat it as a blocker.
@@ -110,19 +110,17 @@ next.  Keep it short; replace, don't append history.
    Debug format run hit45s cap; release independently stops at mathaccent
    fontmath.ltx410 in8s and exits3 honestly. NoM1acceptance/dump/reload.
    Next tracks running, isolated DeepSeekmax, atmost2building:
-   - Math constructions candidate290bc374, origin/t3/math-accent-noads,
-     worktree t3-80a0552e. Accents/fractions/radicals/delimiters/lines/vcenter/
-     displays+eqno, reportedPASSING256, schema9 unchanged after latestmain.
-     Independent VM/kpse/trace/reload checks GREEN, PASSING256;
-     five liveedge/display spotchecks equalpdfTeX. Optimized formatdriver
-     independently exits3(engineexit1), firstdiff934,newmarks22348/22349;
-     noformatacceptance. Handoff saidexit1: that was engine, notdriver.
-     StillUNMERGED pending Sol explicitlyHIGH review:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A76b69c8a-7944-4be1-b31f-e820371cd7db`.
-     Candidate now passesfontmath, nextformatprerequisite markclasses at
-     latex.ltx22349/newmarks. M2e agent steered to genuine e-TeX marks,
-     notjustTeX82class0. Textaccent andvcenter partokencontext stillgaps;
-     reviewer asked to assess introducedvalidsemantic omissions honestly.
+   - Math constructions merged from290bc374 + reviewfix9622360.
+     SolHIGH completed review, found nested eqno direction clobber and
+     vcenter bypassing paragraph token hook. Small fixes use nested transient
+     direction stack and existingpartoken_box_close. Two new oracle regressions
+     matchbothnested directions andcontexts1/0/explicitpar. Full VM/kpse/
+     trace/reload green, PASSING258; merged code equals tested candidate.
+     Schema9 unchanged (ordinarydump rejects open mathgroups; structural
+     snapshots are not midformula executioncontinuation). API/gaps in M2-MATH.md.
+     Realformat now reachesnewmarks atlatex.ltx22348/22349; boundedrelease
+     driver exits3(engineexit1), notacceptance. M2e owns genuine eTeXmarkclasses.
+     Next independenttext slice: accent/setlanguage/mathindent remaininggaps.
    - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
      SolHIGH completed review, found2aux-state defects. Entry now preserves
      spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
