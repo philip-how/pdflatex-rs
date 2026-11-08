@@ -102,7 +102,9 @@ so it uses **schema 9**.  `dump::VERSION` is 9 and the format header
 assertion/rejection test require 9; versions 5/6/7/8 (and all other
 layouts) are rejected.  `FormatState::capture`/`restore` cover the
 alignment stack, all six live pointers, the alignrecord `u_part`/`v_part`
-token lists and the span-node chain.
+token lists and the span-node chain.  The format test
+`previous_combined_format_versions_are_rejected` checks that versions
+5/6/7/8 all fail with `expected 9`.
 `snapshot::tests::live_alignment_state_and_alignrecord_templates_survive_a_snapshot`
 round-trips a live preamble, alignrecord, shared u/v handle and span node.
 
