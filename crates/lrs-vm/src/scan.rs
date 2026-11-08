@@ -176,25 +176,18 @@ impl ScannedValue {
 }
 
 fn token_digit(t: Token, radix: i32) -> Option<i32> {
-    if let Some(b) = t.other_byte() {
-        if b.is_ascii_digit() {
-            let d = (b - b'0') as i32;
-            if d < radix {
-                return Some(d);
-            }
-        }
-        if radix == 16 {
-            if (b'a'..=b'f').contains(&b) {
-                return Some((b - b'a') as i32 + 10);
-            }
+    let (cat, b) = t.as_char()?;
+    // tex.web §404: decimal digits must be `other_token` characters; hex
+    // A-F may be either `letter_token` or `other_token` (expl3's
+    // \tl_to_str output has catcode 12).  Lowercase a-f are not digits.
+    if cat == OTHER_CHAR && b.is_ascii_digit() {
+        let d = (b - b'0') as i32;
+        if d < radix {
+            return Some(d);
         }
     }
-    if radix == 16 {
-        if let Some((cat, b)) = t.as_char() {
-            if cat == LETTER && (b'A'..=b'F').contains(&b) {
-                return Some((b - b'A') as i32 + 10);
-            }
-        }
+    if radix == 16 && (cat == LETTER || cat == OTHER_CHAR) && (b'A'..=b'F').contains(&b) {
+        return Some((b - b'A') as i32 + 10);
     }
     None
 }

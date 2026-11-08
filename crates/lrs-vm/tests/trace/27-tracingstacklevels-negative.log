@@ -1,0 +1,11 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**27-tracingstacklevels-negative.tex
+(./27-tracingstacklevels-negative.tex (./prelude.tex)
+\a #1->\relax 
+
+\a #1->\relax 
+#1<-y
+ )
+No pages of output.

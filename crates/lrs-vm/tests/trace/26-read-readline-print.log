@@ -1,0 +1,15 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**26-read-readline-print.tex
+(./26-read-readline-print.tex (./prelude.tex)
+> \read=\read.
+l.2 \show\read
+              
+
+> \readline=\readline.
+l.3 \show\readline
+                  
+
+ )
+No pages of output.

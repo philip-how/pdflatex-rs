@@ -58,7 +58,11 @@ for tex in "${files[@]}"; do
 
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-oracle.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    cp "$tex" "$tmp/$base"
+    # Copy every sibling .tex: traces may \input helper files from the same
+    # directory, and the Rust runner does the same.
+    for f in "$dir"/*.tex; do
+        cp "$f" "$tmp/"$(basename "$f")
+    done
     if [ -f "$TRACE/prelude.tex" ]; then
         cp "$TRACE/prelude.tex" "$tmp/prelude.tex"
     fi
@@ -83,6 +87,11 @@ for tex in "${files[@]}"; do
         exit 1
     fi
     python3 "$NORMALIZE" <"$log" >"$out"
+    # A trace whose only evidence is a generated data file can name it
+    # NAME.out; it is compared byte-for-byte by the Rust runner.
+    if [ -f "$tmp/$name.out" ]; then
+        cp "$tmp/$name.out" "$dir/$name.out"
+    fi
     printf '%-45s %s\n' "$name.log" "$format"
     rm -rf "$tmp"
     trap - EXIT

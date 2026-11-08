@@ -1,0 +1,11 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**26-tracingstacklevels-input.tex
+(./26-tracingstacklevels-input.tex (./prelude.tex) (./26-tracingstacklevels-child.tex
+~.INPUT 26-tracingstacklevels-child.tex
+ (./26-tracingstacklevels-grandchild.tex
+~~INPUT 26-tracingstacklevels-grandchild.tex
+~~\g 
+)) )
+No pages of output.

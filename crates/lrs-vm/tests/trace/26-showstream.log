@@ -1,0 +1,31 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**26-showstream.tex
+(./26-showstream.tex (./prelude.tex)
+\openout0 = `26-showstream.out'.
+
+{vertical mode: \count}
+{\tracingcommands}
+
+\redirected #1->\relax 
+#1<-x
+
+> \relax=\relax.
+l.20 \show\relax
+                
+
+> 1.
+l.22 \showthe\count0
+                    
+
+> \relax=\relax.
+l.24 \show\relax
+                
+
+> \relax=\relax.
+l.26 \show\relax
+                
+
+ )
+No pages of output.

@@ -1,0 +1,13 @@
+\input prelude
+\tracingmacros=1
+\tracingstacklevels=3
+\def\d#1{\relax}
+\def\c#1{\d{#1}\relax}
+\def\b#1{\c{#1}\relax}
+\def\a#1{\b{#1}\relax}
+\a{x}
+\tracingstacklevels=0
+\a{y}
+\tracingstacklevels=1
+\b{z}
+\end

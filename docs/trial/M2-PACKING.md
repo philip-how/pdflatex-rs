@@ -61,8 +61,11 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   dump/load; no addresses are serialized.  State is exhausted by the
   snapshot: new fields (`pack_begin_line`, `adjust_active`,
   `adjust_head/tail`, page builder skeleton, `split_first/bot_mark`) are
-  in `FormatState`.  Format schema is now **version 4**; the
-  expected-header tests assert 4 and reject version 2.
+  in `FormatState`.  Combined with the M1 integer-parameter additions on
+  `t3/5327de79`, the merged format schema is **version 5**; the
+  expected-header tests assert 5 and reject version 2.  Both source tracks
+  had independently called their layout version 4, so neither set of old
+  `.lfmt` files is loadable.
 
 ## Source sections
 

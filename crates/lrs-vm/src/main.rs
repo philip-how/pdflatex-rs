@@ -10,6 +10,9 @@ fn main() -> ExitCode {
     let mut ini = false;
     let mut list_primitives = false;
     let mut format: Option<String> = None;
+    let mut jobname: Option<String> = None;
+    let mut progname: Option<String> = None;
+    let mut translate_file: Option<String> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -23,6 +26,18 @@ fn main() -> ExitCode {
             format = args.next();
         } else if let Some(name) = arg.strip_prefix("-fmt=") {
             format = Some(name.to_string());
+        } else if arg == "-jobname" {
+            jobname = args.next();
+        } else if let Some(name) = arg.strip_prefix("-jobname=") {
+            jobname = Some(name.to_string());
+        } else if arg == "-progname" {
+            progname = args.next();
+        } else if let Some(name) = arg.strip_prefix("-progname=") {
+            progname = Some(name.to_string());
+        } else if arg == "-translate-file" {
+            translate_file = args.next();
+        } else if let Some(name) = arg.strip_prefix("-translate-file=") {
+            translate_file = Some(name.to_string());
         } else if let Some(mode) = arg.strip_prefix("-interaction=") {
             interaction = match mode {
                 "batchmode" => BATCH_MODE,
@@ -64,14 +79,31 @@ fn main() -> ExitCode {
         }
     }
     let Some(file) = positional.into_iter().next() else {
-        eprintln!("Usage: lrs-vm [-ini] [-etex] [-fmt=NAME] [-interaction=...] FILE");
+        eprintln!(
+            "Usage: lrs-vm [-ini] [-etex] [-fmt=NAME] [-jobname=NAME] [-progname=NAME] \
+             [-translate-file=FILE] [-interaction=...] FILE"
+        );
         return ExitCode::FAILURE;
     };
+    // etex.ch §53a: an INITEX run whose first input line begins with `*`
+    // enters extended mode (the `*` stays on the first line for the log).
+    if ini && file.starts_with('*') {
+        etex = true;
+    }
     if let Some(name) = &format {
         first_line = Some(format!("&{name} {file}"));
     }
+    if let Some(name) = &progname {
+        lrs_vm::host::set_program_name(name);
+    }
     let mut vm = Vm::new(interaction, etex);
     vm.ini = ini;
+    if let Some(name) = &jobname {
+        vm.job_name = name.clone();
+    }
+    if let Some(tcx) = &translate_file {
+        vm.host.set_translate_file(tcx);
+    }
     if let (Some(name), None) = (&format, &first_line) {
         if let Err(e) = vm.load_format(name) {
             eprintln!("{e}");

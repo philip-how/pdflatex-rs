@@ -1,0 +1,11 @@
+% find_input_file/texmfmp.c + kpathsea accept any readable non-directory:
+% \pdffilesize{/dev/null} is "0", while a missing file is empty.  The
+% expl3 platform check branches on \file_if_exist:nF { /dev/null }.
+\input prelude
+\tracingcommands=3
+\edef\a{\pdffilesize{/dev/null}}
+\edef\b{\pdffilesize{nul:}}
+\edef\c{\pdffilesize{no-such-file-for-lrs-vm-test}}
+\message{[\a][\b][\c]}
+\tracingcommands=0
+\end
