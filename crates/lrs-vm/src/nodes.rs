@@ -450,7 +450,8 @@ impl Vm {
         let chr = self.cur_chr;
         if chr == BOX_CODE || chr == COPY_CODE || chr == LAST_BOX_CODE {
             let n = if chr == BOX_CODE || chr == COPY_CODE {
-                self.scan_eight_bit_int();
+                // etex.ch §47.1079: extended register numbers.
+                self.scan_register_num();
                 self.cur_val.int() as u16
             } else {
                 0

@@ -762,9 +762,10 @@ impl Vm {
             self.fonts[fi].skew_char = value;
         }
     }
-    /// §1208-1280 handler for `SET_BOX`.
+    /// §1208-1280 handler for `SET_BOX`; etex.ch §49.1241 scans an extended
+    /// register number (0..32767).
     fn assign_set_box(&mut self, _a: i32, global: bool) {
-        self.scan_eight_bit_int();
+        self.scan_register_num();
         let n = self.cur_val.int() as u16;
         self.scan_optional_equals();
         self.scan_box(BoxContext::Register { index: n, global });

@@ -22,7 +22,8 @@ impl Vm {
                 self.print_meaning();
             }
             1 => {
-                self.scan_eight_bit_int();
+                // etex.ch §49.1296: \showbox scans an extended register.
+                self.scan_register_num();
                 let n = self.cur_val.int();
                 self.begin_diagnostic();
                 self.print_nl("> \\box");
