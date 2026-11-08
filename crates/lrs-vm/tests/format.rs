@@ -68,7 +68,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 1);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 2);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -180,6 +180,43 @@ fn build_pattern_format(dir: &Path) {
         &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
     );
     assert!(out.status.success(), "format build failed");
+}
+
+#[test]
+fn dump_preserves_token_list_sharing() {
+    let dir = temp_dir("tokens");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\\def\\a{x}\n\\let\\b\\a\n\\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    fs::write(
+        dir.join("use.tex"),
+        "\\tracingassigns=1\n\\let\\a\\b\n\\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("{reassigning \\a=macro:->x}"),
+        "macro bodies lost their shared identity across the dump:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

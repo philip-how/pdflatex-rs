@@ -16,7 +16,7 @@ use crate::nodes::SemanticNest;
 use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -55,13 +55,16 @@ impl Vm {
         if self.fatal {
             return;
         }
-        let bytes = match bincode::serialize(&self.state) {
-            Ok(b) => b,
-            Err(e) => {
-                self.fatal_error(&format!("*** (cannot serialize format: {e})"));
-                return;
-            }
-        };
+        // `serialize_into` writes in one pass: `serialize` would run a size
+        // pass first, consuming the token-list identity table twice.
+        let mut bytes = Vec::new();
+        crate::ids::begin_token_list_serialize();
+        let serialized = bincode::serialize_into(&mut bytes, &self.state);
+        crate::ids::end_token_list_serialize();
+        if let Err(e) = serialized {
+            self.fatal_error(&format!("*** (cannot serialize format: {e})"));
+            return;
+        }
         let mut out = Vec::with_capacity(12 + bytes.len());
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&VERSION.to_le_bytes());
@@ -119,8 +122,11 @@ impl Vm {
                 path.display()
             ));
         }
-        let mut state: State = bincode::deserialize(&data[12..])
-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+        crate::ids::begin_token_list_deserialize();
+        let deserialized: Result<State, _> = bincode::deserialize(&data[12..]);
+        crate::ids::end_token_list_deserialize();
+        let mut state: State =
+            deserialized.map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);
         let interaction = state.interaction;
