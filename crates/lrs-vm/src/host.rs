@@ -256,7 +256,10 @@ impl Host {
     // format deciding the search path and default suffixes.
     pub fn find_file(name: &str, format: lrs_kpse::Format) -> Option<(PathBuf, String)> {
         let p = Path::new(name);
-        if p.is_file() {
+        // `find_input_file` (texmfmp.c) and kpathsea accept any readable
+        // non-directory, including device files such as `/dev/null`; the
+        // pdf* file primitives must see those too, not only regular files.
+        if p.exists() && !p.is_dir() {
             let display = local_display(name);
             return Some((p.to_path_buf(), display));
         }

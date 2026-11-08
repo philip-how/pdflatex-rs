@@ -26,6 +26,9 @@ TRACING=${1:-commands}
 LRS_VM=${LRS_VM:-$ROOT/target/release/lrs-vm}
 NORMALIZE="$ROOT/scripts/vm-normalize.py"
 FIRST_DIFF="$ROOT/scripts/vm-first-diff.py"
+# A runaway diagnostic stream (e.g. a conditional loop) can fill the disk;
+# cap each engine.  A killed log is a diagnostic prefix, never a pass.
+ENGINE_TIMEOUT=${ENGINE_TIMEOUT:-45}
 
 command -v pdftex >/dev/null || { echo "error: pdftex not found (TinyTeX?)" >&2; exit 1; }
 [ -x "$LRS_VM" ] || { echo "error: $LRS_VM not built (cargo build -p lrs-vm --release)" >&2; exit 1; }
@@ -56,7 +59,7 @@ echo "work directory: $WORK"
 echo "tracing: $TRACING"
 
 start=$(date +%s.%N)
-(cd "$WORK/oracle" && pdftex "${args[@]}" </dev/null >/dev/null 2>&1) || true
+(cd "$WORK/oracle" && (ulimit -f 1200000; timeout "$ENGINE_TIMEOUT" pdftex "${args[@]}" </dev/null >/dev/null 2>&1)) || true
 mid=$(date +%s.%N)
 echo "pdftex:  $(echo "$mid - $start" | bc) s"
 if [ -f "$WORK/oracle/pdflatex.log" ]; then
@@ -68,7 +71,7 @@ else
 fi
 
 start=$(date +%s.%N)
-(cd "$WORK/ours" && "$LRS_VM" "${args[@]}" </dev/null >/dev/null 2>&1) || true
+(cd "$WORK/ours" && (ulimit -f 1200000; timeout "$ENGINE_TIMEOUT" "$LRS_VM" "${args[@]}" </dev/null >/dev/null 2>&1)) || true
 mid=$(date +%s.%N)
 echo "lrs-vm:  $(echo "$mid - $start" | bc) s"
 if [ -f "$WORK/ours/pdflatex.log" ]; then
@@ -87,5 +90,5 @@ if [ -f "$WORK/oracle/pdflatex.fmt" ]; then
     stat -c 'fmt size:  %s bytes' "$WORK/oracle/pdflatex.fmt"
 fi
 
-python3 "$FIRST_DIFF" "$WORK/ours/normalized.log" "$WORK/oracle/normalized.log" \
+python3 "$FIRST_DIFF" "$WORK/ours/pdflatex.log" "$WORK/oracle/pdflatex.log" \
     ${CONTEXT:+-n "$CONTEXT"}

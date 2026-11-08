@@ -1,0 +1,20 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**25-pdffilesize-dev-null.tex
+(./25-pdffilesize-dev-null.tex (./prelude.tex)
+{vertical mode: \edef}
+{\pdffilesize}
+{blank space  }
+{\edef}
+{\pdffilesize}
+{blank space  }
+{\edef}
+{\pdffilesize}
+{blank space  }
+{\message}
+ [0][][]
+{blank space  }
+{\tracingcommands}
+ )
+No pages of output.

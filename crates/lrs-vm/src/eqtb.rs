@@ -796,8 +796,22 @@ impl Payload {
     /// identity (as TeX compares `def_ref`); every other payload by value.
     pub fn equiv(&self, other: &Payload) -> bool {
         match (self, other) {
+            // `eq_define` (etex.ch §19.277) uses the stored meaning's identity:
+            // two separately scanned identical bodies are *not* the same
+            // assignment target.
             (Payload::Macro(a), Payload::Macro(b))
             | (Payload::ProtectedMacro(a), Payload::ProtectedMacro(b)) => a.ptr_eq(b),
+            _ => self == other,
+        }
+    }
+
+    /// `\ifx` (`tex.web` §510): macro texts are compared token by token.
+    pub fn ifx_equiv(&self, other: &Payload) -> bool {
+        match (self, other) {
+            (Payload::Macro(a), Payload::Macro(b))
+            | (Payload::ProtectedMacro(a), Payload::ProtectedMacro(b)) => {
+                a.as_slice() == b.as_slice()
+            }
             _ => self == other,
         }
     }

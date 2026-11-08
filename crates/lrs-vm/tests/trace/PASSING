@@ -157,3 +157,6 @@
 24-pdftex-tracing-params
 24-tracingcommands-three
 25-if-limit-nested-expandafter
+25-pdffilesize-dev-null
+25-numexpr-hex-other-catcode
+25-ifx-macro-text

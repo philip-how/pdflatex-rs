@@ -507,18 +507,23 @@ impl Vm {
         }
         let second_macro = self.eqtb.meaning(self.cur_cs).payload.macro_list();
         match (first_macro, second_macro) {
-            (Some(a), Some(b)) => {
+            (Some(_), Some(_)) => {
                 // Protected macros carry a different payload variant, so an
                 // unprotected and a protected macro never compare equal.
                 let same_kind = matches!(
-                    (&self.eqtb.meaning(n).payload, &self.eqtb.meaning(self.cur_cs).payload),
+                    (
+                        &self.eqtb.meaning(n).payload,
+                        &self.eqtb.meaning(self.cur_cs).payload
+                    ),
                     (Payload::Macro(_), Payload::Macro(_))
-                        | (
-                            Payload::ProtectedMacro(_),
-                            Payload::ProtectedMacro(_)
-                        )
+                        | (Payload::ProtectedMacro(_), Payload::ProtectedMacro(_))
                 );
-                same_kind && a.as_slice() == b.as_slice()
+                same_kind
+                    && self
+                        .eqtb
+                        .meaning(n)
+                        .payload
+                        .ifx_equiv(&self.eqtb.meaning(self.cur_cs).payload)
             }
             _ => false,
         }
