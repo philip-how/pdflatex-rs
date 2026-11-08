@@ -446,6 +446,7 @@ pub enum GlyphUnicodeValue {
     Undefined,       // present but unusable; blocks fallback
 }
 pub struct GlyphToUnicode { entries: BTreeMap<Vec<u8>, GlyphUnicodeValue> }
+// Persist as Option<GlyphToUnicode> (or an initialized flag): None = no tree.
 ```
 
 `Undefined` is a **present** entry, not deletion.  This is observable:
