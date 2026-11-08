@@ -1,0 +1,70 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-pack-overfull.tex
+(./11-boxes-pack-overfull.tex (./prelude.tex)
+Overfull \hbox (5.0pt too wide) detected at line 4
+||
+
+\hbox(2.0+1.0)x5.0
+.\rule(2.0+1.0)x10.0
+.\rule(*+*)x1.0
+
+> \box0=
+\hbox(2.0+1.0)x5.0
+.\rule(2.0+1.0)x10.0
+.\rule(*+*)x1.0
+
+! OK.
+l.5 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 6
+|
+
+\hbox(2.0+1.0)x20.0
+.\rule(2.0+1.0)x10.0
+
+> \box0=
+\hbox(2.0+1.0)x20.0
+.\rule(2.0+1.0)x10.0
+
+! OK.
+l.7 \showbox0
+             
+
+
+Overfull \vbox (3.0pt too high) detected at line 8
+
+\vbox(5.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
+..\rule(6.0+2.0)x10.0
+
+> \box0=
+\vbox(5.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
+..\rule(6.0+2.0)x10.0
+
+! OK.
+l.9 \showbox0
+             
+
+
+Underfull \vbox (badness 10000) detected at line 10
+
+\vbox(20.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
+..\rule(6.0+2.0)x10.0
+
+> \box0=
+\vbox(20.0+0.0)x10.0
+.\hbox(6.0+2.0)x10.0
+..\rule(6.0+2.0)x10.0
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

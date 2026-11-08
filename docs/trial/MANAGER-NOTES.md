@@ -68,24 +68,33 @@ next.  Keep it short; replace, don't append history.
    and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
    `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
    bound in attach_fraction; PASSING=155 after its regression trace.
-2. **latex.ltx format build driver:** candidate `t3/30cdac9d` at `c4bd351`,
-   independently VM/kpse-green, PASSING=158 (three new live oracle checks).
-   Grok review pending, especially new primitives and driver safety. Current
-   real-format divergence: normalized trace line 10110, expl3-code.tex:3274,
-   repeated else in insert_relax while expanding variant macros/expanded.
-   Next implementation task: reduce and fix this conditional/expansion loop
-   on a separate feature branch based on the candidate; no M1 acceptance yet.  Start it after fix 1 (streaming
-   output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
-   acceptance loop: first-divergence on `\tracingcommands=3` streams.  Expect
-   dozens of small fidelity fixes; it is serial work, one agent.  Possible
-   parallel helper: a second agent taking divergences in a disjoint area
-   (e.g. expl3 intarray/font, \showtokens/\detokenize printing) only if the
-   driver reports a queue of known independent bugs.
-3. M2a recovered on `t3/21bdcc6b` at `477d2f6` (unverified WIP).
-   Recovery must port its code/test tree diff from `b5b456e` into a fresh
-   isolated branch; do not merge the old branch (its base commits were reverted
-   on main). Review full resulting tree against reviewed source, not just
-   the old branch merge-base diff.
+2. **M1 format/conditional candidate:** `t3/5327de79` at `500acf5`
+   includes driver `c4bd351` plus four oracle-backed fixes (conditional saved
+   limit, readable special files, hex catcodes, macro-text ifx). Agent reports
+   PASSING=162; manager VM/kpse tests green 2026-11-08 09:58 UTC;
+   conditional-limit and macro-text traces independently match live pdfTeX.
+   Real-format divergence now expl3-code.tex:31088, missing unhcopy/unhbox;
+   requires reviewed M2a implementation. No M1 acceptance yet.
+   Grok review of driver found actual tracingstacklevels and showstream bugs,
+   plus false-match/double-normalization and unbounded driver. Conditional
+   agent addressed driver bounds/offset; fresh DeepSeek task audits that and
+   fixes diagnostic primitives on isolated branch. Task id:
+   `node:delegated-task:command%3Amcp%3A3c9d683e-c443-415d-9eb2-95f3f033ace6%3Adelegate-task%3Ad7d9a983-54fe-446d-82ea-8e6697e6a801`.
+   Review also notes partokencontext needs actual box-close integration (no
+   silent stubs), and missing tcx warning differs. Still unmerged.
+3. **M2a first packing slice merged:** recovery `d1de4bb` plus Sol review
+   fixes `98b7f91` (defer infinite-shrink repair until after breakpoint
+   decision; print ending diagnostic line). VM/kpse tests green, PASSING=164,
+   new split regression independently matches live pdfTeX, API repro prints
+   both line endpoints. Merged source exactly matches tested candidate.
+   Sol found ownership/API coherent; M2-PACKING.md is the downstream contract.
+   Remaining inherited everyhbox/everyvbox hooks need implementation before
+   M1 acceptance; partokencontext applies only when box close ends horizontal
+   mode. No unconditional insertion on an already vertical list.
+   M1 and packing independently used schema4: combined tree needs schema5
+   and matching header assertions. Diagnostics delegate must merge current
+   trial source before handoff; do not accept conflicting schema4 layouts.
+   Next bounded M2b implementation starts after this reviewed API checkpoint.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
