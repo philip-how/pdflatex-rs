@@ -15,6 +15,8 @@ use crate::Vm;
 pub const NULL_FLAG: i32 = -0x4000_0000;
 // §211: `ignore_depth` for a fresh vertical list.
 pub const IGNORE_DEPTH: i32 = -65_536_000;
+// §108: `max_dimen` = 2^30 - 1.
+pub const MAX_DIMEN: i32 = 0x3fff_ffff;
 // §640: make_box modifiers.
 pub const BOX_CODE: i32 = 0;
 pub const COPY_CODE: i32 = 1;
@@ -1645,12 +1647,14 @@ impl Vm {
         let mut active = [0i32; 7];
         let (mut cur_height, mut prev_dp) = (0i32, 0i32);
         let mut best_place = None;
-        let mut best_place_height = 0;
         let mut cur = p;
         loop {
             let mut pi = INF_PENALTY;
             let mut pending_glue: Option<GlueSpec> = None;
             let mut pending_kern: Option<i32> = None;
+            if cur.is_none() {
+                pi = EJECT_PENALTY;
+            }
             if let Some(id) = cur {
                 let node = self.nodes.get(id).cloned();
                 match node {
@@ -1776,7 +1780,6 @@ impl Vm {
                 if b <= least_cost {
                     best_place = cur;
                     least_cost = b;
-                    best_place_height = cur_height + prev_dp;
                 }
                 if b == AWFUL_BAD || pi <= EJECT_PENALTY {
                     return best_place;
@@ -1798,6 +1801,67 @@ impl Vm {
             prev_p = cur;
             cur = cur.and_then(|id| self.nodes.link(id));
         }
+    }
+
+    /// §976: `vsplit`.  Splits the best initial segment of height `h` off
+    /// box register `n`, replaces the register by the pruned remainder and
+    /// returns the split-off box (or `None` for a void/incompatible box).
+    pub fn vsplit(&mut self, n: u16, h: i32) -> Option<NodeId> {
+        self.split_first_mark = None;
+        self.split_bot_mark = None;
+        let v = self.eqtb.box_regs.get(n)?;
+        let list = match self.nodes.get(v) {
+            Some(Node::VList(b)) => b.list,
+            Some(Node::HList(_)) => {
+                self.print_err("");
+                self.print_esc("vsplit");
+                self.print_str(" needs a ");
+                self.print_esc("vbox");
+                self.help(&[
+                    "The box you are trying to split is an \\hbox.",
+                    "I can't split such a box, so I'll leave it alone.",
+                ]);
+                self.error();
+                return None;
+            }
+            _ => return None,
+        };
+        let max_depth = self.eqtb.dimen_par(SPLIT_MAX_DEPTH_CODE);
+        let q = self.vert_break(list, h, max_depth);
+        let mut first_segment = list;
+        if list == q {
+            first_segment = None;
+        } else if let Some(mut p) = list {
+            loop {
+                if let Some(Node::Mark(tokens)) = self.nodes.get(p) {
+                    let tokens = tokens.clone();
+                    if self.split_first_mark.is_none() {
+                        self.split_first_mark = Some(tokens.clone());
+                        self.split_bot_mark = Some(tokens);
+                    } else {
+                        self.split_bot_mark = Some(tokens);
+                    }
+                }
+                let next = self.nodes.link(p);
+                if next == q {
+                    self.nodes.set_link(p, None);
+                    break;
+                }
+                match next {
+                    Some(node) => p = node,
+                    None => break,
+                }
+            }
+        }
+        let remainder = self.prune_page_top(q);
+        self.nodes.free_node(v);
+        if let Some(remainder) = remainder {
+            let new_box = self.vpack(Some(remainder), 0, PackMode::Additional, MAX_DIMEN);
+            self.eqtb.replace_box_reg(n, Some(new_box));
+        } else {
+            self.eqtb.replace_box_reg(n, None);
+        }
+        Some(self.vpack(first_segment, h, PackMode::Exactly, max_depth))
     }
 
     fn node_box_dims(&self, id: NodeId) -> Option<(i32, i32)> {
