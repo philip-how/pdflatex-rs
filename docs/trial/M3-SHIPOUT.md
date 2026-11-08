@@ -135,8 +135,8 @@ are locked once per document.
 ## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
 
 The standalone rules-only slice had 14 live oracle fixtures (19 tests); the
-combined leaders + glyph-map candidate now has 18 live fixtures and 30
-`pdf_shipout` tests.  Fixtures compare `lrs-vm` PDFs with committed pinned
+combined leaders + glyph-map + M3.2 font candidate now has 26 live fixtures
+and 39 `pdf_shipout` tests (font oracles in `M3-FONTS.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
 pdfTeX 1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi
@@ -192,11 +192,13 @@ pdfTeX, same `-ini -etex` source); verify with
 
 ## Next concrete gap
 
-M3.2 real Type1 fonts: `pdftex.map`/`.enc`, PFB/eexec, TFM widths,
+M3.2 Type 1 fonts are implemented on this combined candidate
+(`M3-FONTS.md`): `pdftex.map`/`.enc`, PFB embedding, TFM widths,
 `/FirstChar`/`/LastChar`/`/Widths`/`/Differences`, glyph/ligature painting and
-per-font `/ToUnicode` from the approved M3.0 map; then line-broken text and
-M3.3, reviewed leaders/M3.3b, resources/links/specials/colour, and the rest of
-the later layers. Chars currently fail visibly by design.
+per-font `/ToUnicode` from the approved M3.0 map.  Remaining layers: line-broken
+text/M3.3, reviewed leaders/M3.3b, resources/links/specials/colour, then the
+rest of the later layers.  VF/TTF/PK, subsetting and runtime map additions
+remain visible boundaries.
 
 ## Sol-high review corrections
 

@@ -533,6 +533,26 @@ fn ligatures_and_kerns_paint_their_own_characters() {
 }
 
 #[test]
+fn null_glyph_map_warns_once_and_omits_cmaps() {
+    let run = run_ok("s2gtunull", "s2-gtu-null");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_eq!(
+        run.log
+            .matches("no GlyphToUnicode entry has been inserted yet!")
+            .count(),
+        1,
+        "writer warning must be emitted once:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        !bytes.windows(b"/ToUnicode".len()).any(|w| w == b"/ToUnicode"),
+        "NULL glyph map emitted a ToUnicode CMap"
+    );
+}
+
+#[test]
 fn missing_map_entry_fails_visibly() {
     let map_dir = std::env::temp_dir().join(format!("lrs-empty-map-{}", std::process::id()));
     let _ = fs::remove_dir_all(&map_dir);

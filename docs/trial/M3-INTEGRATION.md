@@ -1,7 +1,8 @@
 # M3 integration: leaders + glyph map + rules-only shipout
 
-Status: **integration candidate**, not main acceptance and not an M3 or M1
-claim.  Branch `t3/integrate-leader-glyph-pdf`, based on reviewed main
+Status: **integration candidate** extended with the approved M3.2 Type 1
+font/glyph/ToUnicode slice (see `M3-FONTS.md`); not main acceptance and not an
+M3 or M1 claim.  Branch `t3/integrate-leader-glyph-pdf`, based on reviewed main
 `807a88e` (leaders merge `456a24f`, identity fix `151c530`, PASSING 302,
 schema 13), merging the corrected glyph candidate
 `origin/t3/pdfglyphtounicode-persistence` (`0c221c5`) and the corrected
@@ -56,9 +57,11 @@ The combined serialized layout is **schema 17**.
 ## Verified on this candidate
 
 - `cargo test -p lrs-vm -p lrs-kpse`: all test binaries green, including
-  306/306 gated traces, 84 VM unit tests, 11 format tests, 4 glyph tests and
-  26 PDF tests.  The trace suite also runs every gated trace from a reloaded
-  synthetic format.
+  306/306 gated traces, 91 VM unit tests, 11 format tests, 4 glyph tests and
+  39 PDF tests.  The trace suite also runs every gated trace from a reloaded
+  synthetic format.  M3.2 adds live S2/font/CMap oracles described in
+  `M3-FONTS.md`; the font gate compares identity (subset tag ignored),
+  FirstChar/LastChar, TFM widths, Differences and CMap bytes.
 - Live trace guards: leader identity/negation/expression/alignment cases and
   glyph warning/EOF/raw-value cases remain in PASSING.
 - Live PDF fixtures: all committed pinned pdfTeX oracles still match page
@@ -95,9 +98,12 @@ pdfLaTeX format source:
 
 ## Remaining gaps
 
-- Fonts/type1/glyph painting and per-font ToUnicode are M3.2; leaders are
-  constructed, packed, persisted and traversed but explicitly unsupported at
-  painting until M3.3b replication.  No article/PDF parity is claimed.
+- M3.2 Type 1 fonts/glyph painting/ToUnicode are implemented for the default
+  `pdftex.map` (full embedding, no subsetting; VF/TTF/PK, runtime map
+  additions and transformed/non-embedded entries remain visible errors).
+  Leaders are constructed, packed, persisted and traversed but explicitly
+  unsupported at painting until M3.3b replication.  No article/PDF parity is
+  claimed.
 - Runtime PDF object streams, metadata, links, images, specials and full PDF
   primitives remain later layers.  `\pdfobjcompresslevel` still takes the
   documented conventional-xref deviation.

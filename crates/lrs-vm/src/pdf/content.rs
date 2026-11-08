@@ -181,10 +181,6 @@ impl ContentBuilder {
         self.out.extend_from_slice(s.as_bytes());
     }
 
-    fn push_bytes(&mut self, bytes: &[u8]) {
-        self.out.extend_from_slice(bytes);
-    }
-
     /// `pdf_end_string`: close the current TJ array without a newline.
     fn end_string(&mut self) {
         if self.doing_string {
