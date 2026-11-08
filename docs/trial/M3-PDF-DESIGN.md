@@ -1,11 +1,10 @@
 # M3 PDF backend: revised design and `lrs-pdf` reuse audit
 
-Status: **M3.0 approved; M3.1 revised, awaiting focused Sol-high confirmation.**
-The corrected M3.0 contract (genuine `\pdfglyphtounicode`, tagged persistent map,
-format dump/reload) is approved and is being implemented by a separate DeepSeek
-task; this document does not implement it.  M3.1 shipout is **not approved**
-until this revision receives focused Sol-high confirmation.  No engine source,
-test, `PLAN.md` or manager note is changed.
+Status: **M3.0 approved; narrow rules-only M3.1 contract approved after the
+final manager corrections required by Sol-high confirmation.** Genuine glyph
+mapping is being implemented separately. The final corrections put huge-page
+rejection before per-shipout initialization/traversal and permit both scanner
+and default box-255 ownership transfer. This document contains no engine code.
 
 Branch/base: `t3/revise-pdf-design-spec`, based on reviewed main `238cbba`
 (**PASSING=290**, serialized schema **12**), with the documentation-only audit
@@ -162,8 +161,9 @@ pub enum ShipoutError {                 // fatal; no partial page
 }
 ```
 
-`ShipoutBox` is constructed only by the `\shipout` scanner after `scan_box`
-transfers ownership; `take()` returns the root once.  **Single cleanup:** the
+`ShipoutBox` is constructed by either the explicit `\shipout` scanner after
+`scan_box` transfers ownership or the default-output transfer of box 255.
+Both enter the same consuming hook; `take()` returns the root once.  **Single cleanup:** the
 consuming wrapper clears/takes the root *before* the success flush so `Drop`
 cannot double-flush; a recoverable rejection flushes exactly once; a fatal error
 frees it exactly once during unwinding.  Do not promise atomic transactional
@@ -190,21 +190,24 @@ page/contribution lists or count registers.
 4. If `tracing_output > 0`: if a page, print `]`; then
    `begin_diagnostic; show_box(root); end_diagnostic(true)`.  This completed-box
    dump is **before** traversal and deferred writes.
-5. Traverse the box; execute whatsits in exact list order; consume the root.
-6. Huge-page check (`pdftex.web:19153`): reject if `height > max_dimen`,
+5. Check huge-page limits **before per-shipout initialization and traversal**
+   (`pdftex.web:19152-19161`, `15058-15074`): reject if `height > max_dimen`,
    `depth > max_dimen`, `height+depth+v_offset > max_dimen`, or
-   `width+h_offset > max_dimen`.  Report `Huge page cannot be shipped out`.
-   **Recoverable rejection:** no page committed, box consumed/flushed,
-   `dead_cycles=0` (`pdftex.web:19142-19149`), earlier deferred writes not rolled
-   back.
-7. Accepted traversal: increment physical `total_pages` **after** traversal
-   (`pdftex.web:19152-19160`), then finalize page content/resources.
+   `width+h_offset > max_dimen`. Report `Huge page cannot be shipped out`.
+   If `tracing_output <= 0`, also issue `The following box has been deleted:`
+   and its diagnostic box dump. No whatsit inside the rejected box executes.
+   Join the common postlude below: no committed page, box flushed once,
+   `dead_cycles=0`. Do not roll back side effects that actually occurred.
+6. For an accepted box only, initialize per-shipout objects/positions and
+   traverse it, executing whatsits in exact list order. Then increment physical
+   `total_pages` after traversal and finalize page content/resources.
    `PdfDocument`'s committed-page vector is separate from `total_pages`.
-8. eTeX LR-anomaly check.
-9. If `tracing_output <= 0` and a page: print `]`.
-10. `dead_cycles := 0` (success **and** recoverable rejection; fatal abort
-    skips it).
-11. `update_terminal`; flush the box exactly once (show stats when requested).
+7. eTeX LR-anomaly check, where supported by the slice.
+8. Common postlude: if `tracing_output <= 0` and a page, print `]`.
+9. `dead_cycles := 0` (success and recoverable rejection; fatal abort skips it).
+10. `update_terminal`; consume/flush the root exactly once, showing statistics
+    when requested. The earlier first-output document-wide settings step is
+    distinct from the per-shipout initialization guarded by the huge check.
 
 `Output written on ... (N pages, ... bytes)` is document finalization using
 physical `total_pages`, not a backend page label.  A rejected huge page prints
@@ -625,7 +628,7 @@ about our own proposed structures.
 | Step | Scope | Gate |
 |---|---|---|
 | **M3.0** approved glyph map | real `\pdfglyphtounicode`, tagged map, persistence; no writer.  **Approved; separate DeepSeek task; not this revision.** | format past `latex.ltx:22488`, dump/reload, parser cases §8.1, no stub. |
-| **M3.1** revised shipout skeleton | consuming hook, `PdfConfig`, `PdfDocument`/`ObjectStore`, media, h/vlist/rule/glue/kern/shift/depth, default box 255, multiple manual shipouts, counts, huge-page recovery, deferred-write ordering; no fonts | S1 + running-rule/negative-parent + boundary.  Automated assertions: page count and MediaBox **separately**, rule geometry/positions in normalized stream, same-renderer 144dpi raster.  Unsupported node fails visibly. |
+| **M3.1** approved narrow shipout skeleton | consuming hook, `PdfConfig`, `PdfDocument`/`ObjectStore`, media, h/vlist/rule/glue/kern/shift/depth, default box 255, multiple manual shipouts, counts, huge-page recovery, deferred-write ordering; no fonts | S1 + running-rule/negative-parent + boundary.  Automated assertions: page count and MediaBox **separately**, rule geometry/positions in normalized stream, same-renderer 144dpi raster.  Unsupported node fails visibly. |
 | **M3.2** Type1/ToUnicode | `pdftex.map`, Type1 face, built-in/`.enc`, TFM widths, `/FirstChar`/`/LastChar`/`/Widths`, `/Differences`, `/ToUnicode`, glyph codes; full embedding first | **S2 both pages.**  Media separately; font encoding/identity per page (cmr10 builtin vs ecrm1000 map/enc); positions; normalized stream **and** raster.  Hard-coded T1/OT1 fallback fails. |
 | **M3.3** line-broken text/vboxes/glue | line boxes, cumulative glue, interline glue, vbox/vtop, shifts/depth; `\tracingoutput`/`[n]` from shared hook | S3/S4 + fractional-sp multi-glue + negative ties.  Baselines/glue positions exact; normalized stream and raster. |
 | **M3.3b** leaders | `A_LEADERS`/`C_LEADERS`/`X_LEADERS` on reviewed representation | S5; positions/counts exact; **deferred open/write/close suppressed during replication** (`pdftex.web:36179-36198`); stream + raster. |
@@ -652,9 +655,11 @@ Required gate cases besides smoke sources:
   recoverable path.
 - **Count labels:** `[count0...countN]` printed by shared hook, including the
   rejected attempt; backend invents no label; counts never modified.
-- **Deferred-write ordering:** completed-box dump before traversal/deferred
-  writes; `\write` at its list position; earlier writes not rolled back on later
-  rejection.
+- **Deferred-write ordering:** completed-box dump, then huge-page check,
+  then accepted-box traversal and list-position writes. A deferred write in
+  a huge rejected box must not execute. Assert actual output-file bytes (box
+  diagnostics can contain the literal write text), plus subsequent accepted
+  writes. There is no rollback of side effects that actually occurred.
 
 ## 11. Resolved contract and remaining boundaries
 
