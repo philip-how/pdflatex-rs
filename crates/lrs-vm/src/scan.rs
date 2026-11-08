@@ -6,7 +6,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::BACKED_UP;
 use crate::token::*;
-use crate::{ABSORBING, DEFINING, Vm};
+use crate::{Vm, ABSORBING, DEFINING};
 
 pub const INFINITY: i32 = 0x7FFF_FFFF;
 
@@ -63,7 +63,7 @@ pub enum ValueLevel {
 
 /// A scanned internal value.  Glue specifications are owned by value
 /// (`tex.web` §150); token lists are shared handles.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ScannedValue {
     Int(i32),
     Dimen(i32),
@@ -71,6 +71,44 @@ pub enum ScannedValue {
     MuGlue(GlueSpec),
     Font(FontId),
     Toks(TokenList),
+}
+
+/// Format representation of [`ScannedValue`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatScannedValue {
+    Int(i32),
+    Dimen(i32),
+    Glue(GlueSpec),
+    MuGlue(GlueSpec),
+    Font(FontId),
+    Toks(TokenRef),
+}
+
+impl ScannedValue {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatScannedValue {
+        match self {
+            ScannedValue::Int(v) => FormatScannedValue::Int(v),
+            ScannedValue::Dimen(v) => FormatScannedValue::Dimen(v),
+            ScannedValue::Glue(v) => FormatScannedValue::Glue(v),
+            ScannedValue::MuGlue(v) => FormatScannedValue::MuGlue(v),
+            ScannedValue::Font(v) => FormatScannedValue::Font(v),
+            ScannedValue::Toks(v) => FormatScannedValue::Toks(capture.intern(&v)),
+        }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatScannedValue,
+        resolver: &TokenResolver,
+    ) -> Result<ScannedValue, String> {
+        Ok(match value {
+            FormatScannedValue::Int(v) => ScannedValue::Int(v),
+            FormatScannedValue::Dimen(v) => ScannedValue::Dimen(v),
+            FormatScannedValue::Glue(v) => ScannedValue::Glue(v),
+            FormatScannedValue::MuGlue(v) => ScannedValue::MuGlue(v),
+            FormatScannedValue::Font(v) => ScannedValue::Font(v),
+            FormatScannedValue::Toks(v) => ScannedValue::Toks(resolver.resolve(v)?),
+        })
+    }
 }
 
 impl ScannedValue {
@@ -247,6 +285,11 @@ impl Vm {
             if !self.cur_tok.is_other(b'+') {
                 break;
             }
+        }
+        // pdftex.web, scan_int: resolve the frozen primitive and restart
+        // classification before deciding whether this is an internal value.
+        while self.cur_cmd == IGNORE_SPACES && self.cur_chr == 1 {
+            self.resolve_primitive_token();
         }
         let mut val;
         if self.cur_tok.is_other(b'`') {
@@ -429,7 +472,7 @@ impl Vm {
             self.scan_something_internal(level, negative);
             return;
         }
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         match self.cur_cmd {
             DEF_CODE => {
                 let kind = match payload {
@@ -898,10 +941,10 @@ impl Vm {
         match self.cur_val.clone() {
             ScannedValue::Toks(list) => return list,
             // §470: an identifier value becomes a token for the frozen font
-            // identifier (its text is the most recent user name, §1258).
+            // identifier `font_id_base+f`, whose meaning is set_font+f even
+            // if the user's name has since been redefined (§1254).
             ScannedValue::Font(f) => {
-                let name = self.font(f).id_text.clone();
-                let cs = self.id_lookup(name.as_bytes());
+                let cs = CsId((FONT_ID_BASE + f.0 as usize) as u32);
                 return TokenList::new(vec![Token::cs(cs)]);
             }
             _ => {}
@@ -1584,8 +1627,8 @@ pub fn register(_r: &mut crate::registry::Registry) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Vm;
     use crate::cmd::BATCH_MODE;
+    use crate::Vm;
 
     fn vm_with_input(tokens: Vec<Token>) -> Vm {
         let mut vm = Vm::new(BATCH_MODE, true);

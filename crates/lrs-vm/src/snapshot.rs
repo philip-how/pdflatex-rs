@@ -1,0 +1,576 @@
+//! Narrowly scoped format representation (`tex.web` §1299-1329).
+//!
+//! The live [`State`] keeps `TokenList` as an `Rc` handle.  A format needs
+//! to preserve sharing across the whole state (§1213 compares the macro
+//! meaning pointer), so this module converts the state into an owned
+//! [`FormatState`] whose token-list positions are typed [`TokenRef`]s into
+//! one owned table.  Capture and resolution are explicit: no thread-local,
+//! global table, or process-wide serialization mode exists.
+//!
+//! Every field of `State` is represented.  Capture consumes the state and
+//! restores an equivalent one; this is a snapshot boundary, not a runtime
+//! representation change.
+
+use crate::ids::{TokenCapture, TokenRef, TokenResolver, TokenTable};
+use crate::token::Token;
+use crate::{FileData, InputName, InputState, LexState, State};
+
+/// Format representation of [`InputState`].
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatInputState {
+    pub state: LexState,
+    pub index: u32,
+    pub start: usize,
+    pub loc: usize,
+    pub limit: usize,
+    pub list: TokenRef,
+    pub name: InputName,
+    pub line: i32,
+    pub eof_seen: bool,
+}
+
+impl FormatInputState {
+    fn capture(value: InputState, capture: &mut TokenCapture) -> Self {
+        let InputState {
+            state,
+            index,
+            start,
+            loc,
+            limit,
+            list,
+            name,
+            line,
+            eof_seen,
+        } = value;
+        FormatInputState {
+            state,
+            index,
+            start,
+            loc,
+            limit,
+            list: capture.intern(&list),
+            name,
+            line,
+            eof_seen,
+        }
+    }
+
+    fn restore(self, resolver: &TokenResolver) -> Result<InputState, String> {
+        Ok(InputState {
+            state: self.state,
+            index: self.index,
+            start: self.start,
+            loc: self.loc,
+            limit: self.limit,
+            list: resolver.resolve(self.list)?,
+            name: self.name,
+            line: self.line,
+            eof_seen: self.eof_seen,
+        })
+    }
+}
+
+/// The serialized form of the whole interpreter state.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatState {
+    /// Owned token-list table, indexed by [`TokenRef`].
+    pub token_lists: TokenTable,
+    pub eqtb: crate::eqtb::FormatEqtb,
+    pub nodes: crate::nodes::FormatNodeArena,
+    pub nest: Vec<crate::nodes::SemanticNest>,
+    pub cur_list: crate::nodes::SemanticNest,
+    pub box_specs: Vec<(u8, i32)>,
+    pub box_contexts: Vec<crate::nodes::BoxContext>,
+    pub depth_threshold: i32,
+    pub breadth_max: i32,
+    pub display_prefix: Vec<u8>,
+    pub font_in_short_display: crate::ids::FontId,
+    pub fonts: Vec<crate::fonts::FontInfo>,
+    pub hyph: crate::hyph::HyphState,
+    pub param_stack: Vec<TokenRef>,
+    pub cond: crate::cond::CondStack,
+    pub shown_mode: i32,
+    pub is_in_csname: bool,
+    pub pdf: crate::pdfstate::PdfState,
+    pub input_stack: Vec<FormatInputState>,
+    pub buffer: Vec<u8>,
+    pub first: usize,
+    pub in_open: usize,
+    pub files: Vec<FileData>,
+    pub pseudo_files: Vec<Vec<Vec<u8>>>,
+    pub read_open: [u8; 17],
+    pub open_parens: usize,
+    pub force_eof: bool,
+    pub par_loc: crate::ids::CsId,
+    pub temp_head: Vec<Token>,
+    pub pstack: Vec<Vec<Token>>,
+    pub cur_val: crate::scan::FormatScannedValue,
+    pub cur_order: u8,
+    pub radix: u8,
+    pub align_state: i32,
+    pub scanner_status: u8,
+    pub warning_index: crate::ids::CsId,
+    pub long_state: u16,
+    pub name_in_progress: bool,
+    pub cur_cmd: u16,
+    pub cur_chr: i32,
+    pub cur_cs: crate::ids::CsId,
+    pub cur_tok: Token,
+    pub mode: i32,
+    pub interaction: u8,
+    pub history: u8,
+    pub error_count: i32,
+    pub help_line: [String; 6],
+    pub help_ptr: usize,
+    pub use_err_help: bool,
+    pub long_help_seen: bool,
+    pub deletions_allowed: bool,
+    pub done: bool,
+    pub fatal: bool,
+    pub selector: u8,
+    pub old_setting: u8,
+    pub term_offset: usize,
+    pub file_offset: usize,
+    pub tally: usize,
+    pub max_print_line: usize,
+    pub error_line: usize,
+    pub half_error_line: usize,
+    pub trick_buf: Vec<u8>,
+    pub trick_count: usize,
+    pub first_count: usize,
+    pub string_buf: Vec<u8>,
+    pub context_l: usize,
+    pub log_name: String,
+    pub log_opened: bool,
+    pub job_name: String,
+    pub format_ident: String,
+    pub first_input_line: Vec<u8>,
+    pub etex: bool,
+    pub startup_done: bool,
+    pub after_token: Option<Token>,
+    pub dead_cycles: i32,
+    pub total_pages: i32,
+    pub output_active: bool,
+    pub last_penalty: i32,
+    pub last_kern: i32,
+    pub last_glue: Option<crate::eqtb::GlueSpec>,
+    pub last_node_type: i32,
+    pub last_badness: i32,
+    pub insert_penalties: i32,
+    pub mag_set: i32,
+}
+
+impl FormatState {
+    /// Convert a live state into its owned format representation.
+    ///
+    /// Table ids are assigned in the fixed sequence below, so the same state
+    /// always produces the same file.
+    pub(crate) fn capture(state: State) -> FormatState {
+        let State {
+            eqtb,
+            nodes,
+            nest,
+            cur_list,
+            box_specs,
+            box_contexts,
+            depth_threshold,
+            breadth_max,
+            display_prefix,
+            font_in_short_display,
+            fonts,
+            hyph,
+            param_stack,
+            cond,
+            shown_mode,
+            is_in_csname,
+            pdf,
+            input_stack,
+            buffer,
+            first,
+            in_open,
+            files,
+            pseudo_files,
+            read_open,
+            open_parens,
+            force_eof,
+            par_loc,
+            temp_head,
+            pstack,
+            cur_val,
+            cur_order,
+            radix,
+            align_state,
+            scanner_status,
+            warning_index,
+            long_state,
+            name_in_progress,
+            cur_cmd,
+            cur_chr,
+            cur_cs,
+            cur_tok,
+            mode,
+            interaction,
+            history,
+            error_count,
+            help_line,
+            help_ptr,
+            use_err_help,
+            long_help_seen,
+            deletions_allowed,
+            done,
+            fatal,
+            selector,
+            old_setting,
+            term_offset,
+            file_offset,
+            tally,
+            max_print_line,
+            error_line,
+            half_error_line,
+            trick_buf,
+            trick_count,
+            first_count,
+            string_buf,
+            context_l,
+            log_name,
+            log_opened,
+            job_name,
+            format_ident,
+            first_input_line,
+            etex,
+            startup_done,
+            after_token,
+            dead_cycles,
+            total_pages,
+            output_active,
+            last_penalty,
+            last_kern,
+            last_glue,
+            last_node_type,
+            last_badness,
+            insert_penalties,
+            mag_set,
+        } = state;
+
+        let mut capture = TokenCapture::new();
+        let eqtb = eqtb.capture_format(&mut capture);
+        let nodes = nodes.capture_format(&mut capture);
+        let param_stack = param_stack
+            .iter()
+            .map(|list| capture.intern(list))
+            .collect();
+        let input_stack = input_stack
+            .into_iter()
+            .map(|state| FormatInputState::capture(state, &mut capture))
+            .collect();
+        let cur_val = cur_val.capture_format(&mut capture);
+
+        FormatState {
+            token_lists: capture.into_table(),
+            eqtb,
+            nodes,
+            nest,
+            cur_list,
+            box_specs,
+            box_contexts,
+            depth_threshold,
+            breadth_max,
+            display_prefix,
+            font_in_short_display,
+            fonts,
+            hyph,
+            param_stack,
+            cond,
+            shown_mode,
+            is_in_csname,
+            pdf,
+            input_stack,
+            buffer,
+            first,
+            in_open,
+            files,
+            pseudo_files,
+            read_open,
+            open_parens,
+            force_eof,
+            par_loc,
+            temp_head,
+            pstack,
+            cur_val,
+            cur_order,
+            radix,
+            align_state,
+            scanner_status,
+            warning_index,
+            long_state,
+            name_in_progress,
+            cur_cmd,
+            cur_chr,
+            cur_cs,
+            cur_tok,
+            mode,
+            interaction,
+            history,
+            error_count,
+            help_line,
+            help_ptr,
+            use_err_help,
+            long_help_seen,
+            deletions_allowed,
+            done,
+            fatal,
+            selector,
+            old_setting,
+            term_offset,
+            file_offset,
+            tally,
+            max_print_line,
+            error_line,
+            half_error_line,
+            trick_buf,
+            trick_count,
+            first_count,
+            string_buf,
+            context_l,
+            log_name,
+            log_opened,
+            job_name,
+            format_ident,
+            first_input_line,
+            etex,
+            startup_done,
+            after_token,
+            dead_cycles,
+            total_pages,
+            output_active,
+            last_penalty,
+            last_kern,
+            last_glue,
+            last_node_type,
+            last_badness,
+            insert_penalties,
+            mag_set,
+        }
+    }
+
+    /// Rebuild the live state, sharing one `Rc` per table entry.
+    pub(crate) fn restore(self) -> Result<State, String> {
+        let resolver = TokenResolver::new(self.token_lists);
+        let eqtb = crate::eqtb::Eqtb::restore_format(self.eqtb, &resolver)?;
+        let nodes = crate::nodes::NodeArena::restore_format(self.nodes, &resolver)?;
+        let param_stack = self
+            .param_stack
+            .into_iter()
+            .map(|list| resolver.resolve(list))
+            .collect::<Result<Vec<_>, _>>()?;
+        let input_stack = self
+            .input_stack
+            .into_iter()
+            .map(|state| state.restore(&resolver))
+            .collect::<Result<Vec<_>, _>>()?;
+        let cur_val = crate::scan::ScannedValue::restore_format(self.cur_val, &resolver)?;
+
+        Ok(State {
+            eqtb,
+            nodes,
+            nest: self.nest,
+            cur_list: self.cur_list,
+            box_specs: self.box_specs,
+            box_contexts: self.box_contexts,
+            depth_threshold: self.depth_threshold,
+            breadth_max: self.breadth_max,
+            display_prefix: self.display_prefix,
+            font_in_short_display: self.font_in_short_display,
+            fonts: self.fonts,
+            hyph: self.hyph,
+            param_stack,
+            cond: self.cond,
+            shown_mode: self.shown_mode,
+            is_in_csname: self.is_in_csname,
+            pdf: self.pdf,
+            input_stack,
+            buffer: self.buffer,
+            first: self.first,
+            in_open: self.in_open,
+            files: self.files,
+            pseudo_files: self.pseudo_files,
+            read_open: self.read_open,
+            open_parens: self.open_parens,
+            force_eof: self.force_eof,
+            par_loc: self.par_loc,
+            temp_head: self.temp_head,
+            pstack: self.pstack,
+            cur_val,
+            cur_order: self.cur_order,
+            radix: self.radix,
+            align_state: self.align_state,
+            scanner_status: self.scanner_status,
+            warning_index: self.warning_index,
+            long_state: self.long_state,
+            name_in_progress: self.name_in_progress,
+            cur_cmd: self.cur_cmd,
+            cur_chr: self.cur_chr,
+            cur_cs: self.cur_cs,
+            cur_tok: self.cur_tok,
+            mode: self.mode,
+            interaction: self.interaction,
+            history: self.history,
+            error_count: self.error_count,
+            help_line: self.help_line,
+            help_ptr: self.help_ptr,
+            use_err_help: self.use_err_help,
+            long_help_seen: self.long_help_seen,
+            deletions_allowed: self.deletions_allowed,
+            done: self.done,
+            fatal: self.fatal,
+            selector: self.selector,
+            old_setting: self.old_setting,
+            term_offset: self.term_offset,
+            file_offset: self.file_offset,
+            tally: self.tally,
+            max_print_line: self.max_print_line,
+            error_line: self.error_line,
+            half_error_line: self.half_error_line,
+            trick_buf: self.trick_buf,
+            trick_count: self.trick_count,
+            first_count: self.first_count,
+            string_buf: self.string_buf,
+            context_l: self.context_l,
+            log_name: self.log_name,
+            log_opened: self.log_opened,
+            job_name: self.job_name,
+            format_ident: self.format_ident,
+            first_input_line: self.first_input_line,
+            etex: self.etex,
+            startup_done: self.startup_done,
+            after_token: self.after_token,
+            dead_cycles: self.dead_cycles,
+            total_pages: self.total_pages,
+            output_active: self.output_active,
+            last_penalty: self.last_penalty,
+            last_kern: self.last_kern,
+            last_glue: self.last_glue,
+            last_node_type: self.last_node_type,
+            last_badness: self.last_badness,
+            insert_penalties: self.insert_penalties,
+            mag_set: self.mag_set,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ids::TokenList;
+    use crate::Vm;
+
+    #[test]
+    fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let first = TokenList::new(vec![Token::letter(b'x')]);
+        let second = TokenList::new(vec![Token::letter(b'x')]);
+        vm.eqtb.assign_toks_reg(0, first, true);
+        vm.eqtb.assign_toks_reg(1, second, true);
+        let format = FormatState::capture(vm.state);
+        let state = format.restore().unwrap();
+        assert!(!state
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+    }
+
+    #[test]
+    fn aliased_token_registers_share_after_a_snapshot() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'y')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let format = FormatState::capture(vm.state);
+        let state = format.restore().unwrap();
+        assert!(state
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+    }
+
+    #[test]
+    fn snapshot_contexts_do_not_leak_between_calls() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'z')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let first = FormatState::capture(vm.state).restore().unwrap();
+        let second = FormatState::capture(first).restore().unwrap();
+        assert!(second
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&second.eqtb.toks_regs.get(1)));
+    }
+
+    #[test]
+    fn the_same_state_dumps_to_identical_bytes() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'd')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let first = FormatState::capture(vm.state);
+        let first_bytes = bincode::serialize(&first).unwrap();
+        let state = first.restore().unwrap();
+        let second = FormatState::capture(state);
+        let second_bytes = bincode::serialize(&second).unwrap();
+        assert_eq!(first_bytes, second_bytes);
+    }
+
+    #[test]
+    fn repeated_loads_do_not_share_a_context() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'r')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+
+        let first: FormatState = bincode::deserialize(&bytes).unwrap();
+        let second: FormatState = bincode::deserialize(&bytes).unwrap();
+        let first = first.restore().unwrap();
+        let second = second.restore().unwrap();
+        assert!(first
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&first.eqtb.toks_regs.get(1)));
+        assert!(second
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&second.eqtb.toks_regs.get(1)));
+        assert!(!first
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&second.eqtb.toks_regs.get(0)));
+    }
+
+    #[test]
+    fn a_failed_decode_does_not_contaminate_the_next_load() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let list = TokenList::new(vec![Token::letter(b'q')]);
+        vm.eqtb.assign_toks_reg(0, list.clone(), true);
+        vm.eqtb.assign_toks_reg(1, list, true);
+        let format = FormatState::capture(vm.state);
+        let bytes = bincode::serialize(&format).unwrap();
+
+        let truncated = &bytes[..bytes.len() / 2];
+        assert!(bincode::deserialize::<FormatState>(truncated).is_err());
+
+        let reloaded: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = reloaded.restore().unwrap();
+        assert!(state
+            .eqtb
+            .toks_regs
+            .get(0)
+            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+    }
+}

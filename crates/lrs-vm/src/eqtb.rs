@@ -31,10 +31,17 @@ pub const FROZEN_ENDV: usize = FROZEN_CONTROL_SEQUENCE + 6;
 pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
-pub const FROZEN_NULL_FONT: usize = FROZEN_CONTROL_SEQUENCE + 10;
-/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).
-pub const FROZEN_PRIMITIVE: usize = FROZEN_CONTROL_SEQUENCE + 11;
-pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 12;
+/// §220/§1254: `font_id_base + f` is the frozen identifier of font `f`;
+/// `\nullfont` is font 0's identifier.  The 256 slots match `font_base..
+/// undefined_control_sequence` in tex.web.
+pub const FONT_ID_BASE: usize = FROZEN_CONTROL_SEQUENCE + 10;
+pub const FROZEN_NULL_FONT: usize = FONT_ID_BASE;
+pub const FONT_ID_SLOTS: usize = 256;
+/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).  In
+/// pdfTeX this number is `frozen_control_sequence+11`, inside the font-id
+/// range; keep it in the one spare slot so the two cannot collide.
+pub const FROZEN_PRIMITIVE: usize = FONT_ID_BASE + FONT_ID_SLOTS;
+pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_PRIMITIVE + 1;
 /// First dynamically allocated multiletter control sequence.
 pub const HASH_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
 
@@ -579,7 +586,7 @@ pub struct GlueSpec {
 
 /// The typed payload of a meaning.  The command code chooses which variant
 /// is valid; `as_value` exists only for printing and legacy command codes.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Payload {
     None,
     Int(i32),
@@ -605,7 +612,88 @@ pub enum Payload {
     Node(Option<NodeId>),
 }
 
+/// Format representation of [`Payload`]: token lists become table references.
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatPayload {
+    None,
+    Int(i32),
+    Char(i32),
+    Macro(TokenRef),
+    ProtectedMacro(TokenRef),
+    IntParam(u16),
+    DimenParam(u16),
+    GlueParam(u16),
+    MuGlueParam(u16),
+    ToksParam(u16),
+    IntReg(u16),
+    DimenReg(u16),
+    GlueReg(u16),
+    MuGlueReg(u16),
+    ToksReg(u16),
+    BoxReg(u16),
+    Register(RegKind),
+    Code(CodeKind),
+    MathFont(FontSub),
+    Font(FontId),
+    Node(Option<NodeId>),
+}
+
 impl Payload {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatPayload {
+        match self {
+            Payload::None => FormatPayload::None,
+            Payload::Int(v) => FormatPayload::Int(v),
+            Payload::Char(v) => FormatPayload::Char(v),
+            Payload::Macro(list) => FormatPayload::Macro(capture.intern(&list)),
+            Payload::ProtectedMacro(list) => FormatPayload::ProtectedMacro(capture.intern(&list)),
+            Payload::IntParam(v) => FormatPayload::IntParam(v),
+            Payload::DimenParam(v) => FormatPayload::DimenParam(v),
+            Payload::GlueParam(v) => FormatPayload::GlueParam(v),
+            Payload::MuGlueParam(v) => FormatPayload::MuGlueParam(v),
+            Payload::ToksParam(v) => FormatPayload::ToksParam(v),
+            Payload::IntReg(v) => FormatPayload::IntReg(v),
+            Payload::DimenReg(v) => FormatPayload::DimenReg(v),
+            Payload::GlueReg(v) => FormatPayload::GlueReg(v),
+            Payload::MuGlueReg(v) => FormatPayload::MuGlueReg(v),
+            Payload::ToksReg(v) => FormatPayload::ToksReg(v),
+            Payload::BoxReg(v) => FormatPayload::BoxReg(v),
+            Payload::Register(v) => FormatPayload::Register(v),
+            Payload::Code(v) => FormatPayload::Code(v),
+            Payload::MathFont(v) => FormatPayload::MathFont(v),
+            Payload::Font(v) => FormatPayload::Font(v),
+            Payload::Node(v) => FormatPayload::Node(v),
+        }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatPayload,
+        resolver: &TokenResolver,
+    ) -> Result<Payload, String> {
+        Ok(match value {
+            FormatPayload::None => Payload::None,
+            FormatPayload::Int(v) => Payload::Int(v),
+            FormatPayload::Char(v) => Payload::Char(v),
+            FormatPayload::Macro(list) => Payload::Macro(resolver.resolve(list)?),
+            FormatPayload::ProtectedMacro(list) => Payload::ProtectedMacro(resolver.resolve(list)?),
+            FormatPayload::IntParam(v) => Payload::IntParam(v),
+            FormatPayload::DimenParam(v) => Payload::DimenParam(v),
+            FormatPayload::GlueParam(v) => Payload::GlueParam(v),
+            FormatPayload::MuGlueParam(v) => Payload::MuGlueParam(v),
+            FormatPayload::ToksParam(v) => Payload::ToksParam(v),
+            FormatPayload::IntReg(v) => Payload::IntReg(v),
+            FormatPayload::DimenReg(v) => Payload::DimenReg(v),
+            FormatPayload::GlueReg(v) => Payload::GlueReg(v),
+            FormatPayload::MuGlueReg(v) => Payload::MuGlueReg(v),
+            FormatPayload::ToksReg(v) => Payload::ToksReg(v),
+            FormatPayload::BoxReg(v) => Payload::BoxReg(v),
+            FormatPayload::Register(v) => Payload::Register(v),
+            FormatPayload::Code(v) => Payload::Code(v),
+            FormatPayload::MathFont(v) => Payload::MathFont(v),
+            FormatPayload::Font(v) => Payload::Font(v),
+            FormatPayload::Node(v) => Payload::Node(v),
+        })
+    }
+
     /// Build the typed payload for a primitive's command/value pair.
     pub fn for_command(cmd: u16, value: i32) -> Payload {
         match cmd {
@@ -704,14 +792,41 @@ impl Payload {
 }
 
 /// A meaning: command code plus a typed payload and the level that owns it.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Meaning {
     pub cmd: u16,
     pub payload: Payload,
     pub level: Level,
 }
 
+/// Format representation of [`Meaning`].
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatMeaning {
+    pub cmd: u16,
+    pub payload: FormatPayload,
+    pub level: Level,
+}
+
 impl Meaning {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatMeaning {
+        FormatMeaning {
+            cmd: self.cmd,
+            payload: self.payload.capture_format(capture),
+            level: self.level,
+        }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatMeaning,
+        resolver: &TokenResolver,
+    ) -> Result<Meaning, String> {
+        Ok(Meaning {
+            cmd: value.cmd,
+            payload: Payload::restore_format(value.payload, resolver)?,
+            level: value.level,
+        })
+    }
+
     pub const fn undefined() -> Meaning {
         Meaning {
             cmd: cmd::UNDEFINED_CS,
@@ -755,7 +870,7 @@ pub enum Location {
 }
 
 /// The old value stored with a save-stack entry.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum OldValue {
     None,
     Int(i32),
@@ -767,8 +882,49 @@ pub enum OldValue {
     ParShape(Option<Vec<(i32, i32)>>),
 }
 
+/// Format representation of [`OldValue`].
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatOldValue {
+    None,
+    Int(i32),
+    Meaning(FormatMeaning),
+    Glue(GlueSpec),
+    TokenList(TokenRef),
+    Node(Option<NodeId>),
+    Font(FontId),
+    ParShape(Option<Vec<(i32, i32)>>),
+}
+
+impl OldValue {
+    fn capture_format(self, capture: &mut TokenCapture) -> FormatOldValue {
+        match self {
+            OldValue::None => FormatOldValue::None,
+            OldValue::Int(v) => FormatOldValue::Int(v),
+            OldValue::Meaning(v) => FormatOldValue::Meaning(v.capture_format(capture)),
+            OldValue::Glue(v) => FormatOldValue::Glue(v),
+            OldValue::TokenList(v) => FormatOldValue::TokenList(capture.intern(&v)),
+            OldValue::Node(v) => FormatOldValue::Node(v),
+            OldValue::Font(v) => FormatOldValue::Font(v),
+            OldValue::ParShape(v) => FormatOldValue::ParShape(v),
+        }
+    }
+
+    fn restore_format(value: FormatOldValue, resolver: &TokenResolver) -> Result<OldValue, String> {
+        Ok(match value {
+            FormatOldValue::None => OldValue::None,
+            FormatOldValue::Int(v) => OldValue::Int(v),
+            FormatOldValue::Meaning(v) => OldValue::Meaning(Meaning::restore_format(v, resolver)?),
+            FormatOldValue::Glue(v) => OldValue::Glue(v),
+            FormatOldValue::TokenList(v) => OldValue::TokenList(resolver.resolve(v)?),
+            FormatOldValue::Node(v) => OldValue::Node(v),
+            FormatOldValue::Font(v) => OldValue::Font(v),
+            FormatOldValue::ParShape(v) => OldValue::ParShape(v),
+        })
+    }
+}
+
 /// One item on the save stack (§268).
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub enum SaveEntry {
     /// Bottom marker for a group, holding the previous group state.
     LevelBoundary {
@@ -788,14 +944,102 @@ pub enum SaveEntry {
     InsertToken(Token),
 }
 
+/// Format representation of [`SaveEntry`].
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatSaveEntry {
+    LevelBoundary {
+        group: u8,
+        boundary: usize,
+        line: i32,
+        file: usize,
+    },
+    Restore {
+        loc: Location,
+        old: FormatOldValue,
+        level: Level,
+    },
+    InsertToken(Token),
+}
+
+impl SaveEntry {
+    fn capture_format(self, capture: &mut TokenCapture) -> FormatSaveEntry {
+        match self {
+            SaveEntry::LevelBoundary {
+                group,
+                boundary,
+                line,
+                file,
+            } => FormatSaveEntry::LevelBoundary {
+                group,
+                boundary,
+                line,
+                file,
+            },
+            SaveEntry::Restore { loc, old, level } => FormatSaveEntry::Restore {
+                loc,
+                old: old.capture_format(capture),
+                level,
+            },
+            SaveEntry::InsertToken(tok) => FormatSaveEntry::InsertToken(tok),
+        }
+    }
+
+    fn restore_format(
+        value: FormatSaveEntry,
+        resolver: &TokenResolver,
+    ) -> Result<SaveEntry, String> {
+        Ok(match value {
+            FormatSaveEntry::LevelBoundary {
+                group,
+                boundary,
+                line,
+                file,
+            } => SaveEntry::LevelBoundary {
+                group,
+                boundary,
+                line,
+                file,
+            },
+            FormatSaveEntry::Restore { loc, old, level } => SaveEntry::Restore {
+                loc,
+                old: OldValue::restore_format(old, resolver)?,
+                level,
+            },
+            FormatSaveEntry::InsertToken(tok) => SaveEntry::InsertToken(tok),
+        })
+    }
+}
+
 /// Interned control-sequence names, separate from their meanings.
-#[derive(serde::Serialize, serde::Deserialize)]
 pub struct CsTable {
     names: Vec<Option<Vec<u8>>>,
     hash: HashMap<Vec<u8>, CsId>,
 }
 
+/// Format representation of [`CsTable`]: names in id order plus the lookup
+/// map as sorted entries.  Sorting keeps the snapshot deterministic
+/// (`HashMap` iteration order is not), while preserving which names are
+/// deliberately absent from the map (frozen font identifiers).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatCsTable {
+    names: Vec<Option<Vec<u8>>>,
+    hash: Vec<(Vec<u8>, CsId)>,
+}
+
 impl CsTable {
+    fn capture_format(self) -> FormatCsTable {
+        let CsTable { names, hash } = self;
+        let mut hash: Vec<_> = hash.into_iter().collect();
+        hash.sort_by(|a, b| a.0.cmp(&b.0));
+        FormatCsTable { names, hash }
+    }
+
+    fn restore_format(value: FormatCsTable) -> CsTable {
+        CsTable {
+            names: value.names,
+            hash: value.hash.into_iter().collect(),
+        }
+    }
     fn new() -> CsTable {
         let mut names = vec![None; HASH_BASE];
         for (i, name) in [
@@ -822,6 +1066,15 @@ impl CsTable {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
+    }
+
+    /// Set the text of a frozen control sequence (a font identifier).  It is
+    /// deliberately not entered in the hash: font ids are not user names.
+    fn set_name(&mut self, index: usize, name: &[u8]) {
+        if index >= self.names.len() {
+            self.names.resize(index + 1, None);
+        }
+        self.names[index] = Some(name.to_vec());
     }
 
     /// Look up an already-interned name without inserting it.
@@ -861,6 +1114,59 @@ pub struct RegFile<T: Clone> {
     #[serde(with = "serde_arrays")]
     dense_levels: [Level; 256],
     sparse: BTreeMap<u16, (T, Level)>,
+}
+
+/// Format representation of a [`RegFile`] whose values need a conversion
+/// (currently the token-register file).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatRegFile<T> {
+    default: T,
+    dense: Vec<T>,
+    #[serde(with = "serde_arrays")]
+    dense_levels: [Level; 256],
+    sparse: BTreeMap<u16, (T, Level)>,
+}
+
+impl RegFile<TokenList> {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatRegFile<TokenRef> {
+        let RegFile {
+            default,
+            dense,
+            dense_levels,
+            sparse,
+        } = self;
+        FormatRegFile {
+            default: capture.intern(&default),
+            dense: dense.iter().map(|v| capture.intern(v)).collect(),
+            dense_levels,
+            sparse: sparse
+                .into_iter()
+                .map(|(k, (v, level))| (k, (capture.intern(&v), level)))
+                .collect(),
+        }
+    }
+}
+
+impl FormatRegFile<TokenRef> {
+    pub(crate) fn restore_format(
+        self,
+        resolver: &TokenResolver,
+    ) -> Result<RegFile<TokenList>, String> {
+        Ok(RegFile {
+            default: resolver.resolve(self.default)?,
+            dense: self
+                .dense
+                .iter()
+                .map(|v| resolver.resolve(*v))
+                .collect::<Result<_, _>>()?,
+            dense_levels: self.dense_levels,
+            sparse: self
+                .sparse
+                .into_iter()
+                .map(|(k, (v, level))| Ok((k, (resolver.resolve(v)?, level))))
+                .collect::<Result<_, String>>()?,
+        })
+    }
 }
 
 impl<T: Clone> RegFile<T> {
@@ -907,7 +1213,6 @@ impl<T: Clone> RegFile<T> {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
@@ -923,6 +1228,44 @@ pub struct Eqtb {
     pub cur_group: u8,
     pub cur_boundary: usize,
 
+    int_pars: [i32; INT_PARS],
+    int_par_levels: [Level; INT_PARS],
+    dimen_pars: [i32; DIMEN_PARS],
+    dimen_par_levels: [Level; DIMEN_PARS],
+    glue_pars: [GlueSpec; GLUE_PARS],
+    glue_par_levels: [Level; GLUE_PARS],
+    toks_pars: Vec<TokenList>,
+    toks_par_levels: [Level; TOKS_PARS],
+    cur_font: FontId,
+    cur_font_level: Level,
+    math_fonts: [[FontId; 256]; 3],
+    math_font_levels: [[Level; 256]; 3],
+
+    codes: [[i32; 256]; 6],
+    code_levels: [[Level; 256]; 6],
+
+    pub int_regs: RegFile<i32>,
+    pub dimen_regs: RegFile<i32>,
+    pub glue_regs: RegFile<GlueSpec>,
+    pub mu_glue_regs: RegFile<GlueSpec>,
+    pub toks_regs: RegFile<TokenList>,
+    pub box_regs: RegFile<Option<NodeId>>,
+    pub par_shape: Option<Vec<(i32, i32)>>,
+    pub par_shape_level: Level,
+}
+
+/// Format representation of [`Eqtb`]; token-list payloads are table refs.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatEqtb {
+    pub cs: FormatCsTable,
+    pub meanings: Vec<FormatMeaning>,
+    pub primitive_names: BTreeSet<Vec<u8>>,
+    pub primitives: Vec<(Vec<u8>, (u16, i32))>,
+    pub save_stack: Vec<FormatSaveEntry>,
+    pub cur_level: Level,
+    pub cur_group: u8,
+    pub cur_boundary: usize,
+
     #[serde(with = "serde_arrays")]
     int_pars: [i32; INT_PARS],
     #[serde(with = "serde_arrays")]
@@ -933,7 +1276,7 @@ pub struct Eqtb {
     dimen_par_levels: [Level; DIMEN_PARS],
     glue_pars: [GlueSpec; GLUE_PARS],
     glue_par_levels: [Level; GLUE_PARS],
-    toks_pars: Vec<TokenList>,
+    toks_pars: Vec<TokenRef>,
     toks_par_levels: [Level; TOKS_PARS],
     cur_font: FontId,
     cur_font_level: Level,
@@ -951,10 +1294,177 @@ pub struct Eqtb {
     pub dimen_regs: RegFile<i32>,
     pub glue_regs: RegFile<GlueSpec>,
     pub mu_glue_regs: RegFile<GlueSpec>,
-    pub toks_regs: RegFile<TokenList>,
+    pub toks_regs: FormatRegFile<TokenRef>,
     pub box_regs: RegFile<Option<NodeId>>,
     pub par_shape: Option<Vec<(i32, i32)>>,
     pub par_shape_level: Level,
+}
+
+impl Eqtb {
+    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatEqtb {
+        let Eqtb {
+            cs,
+            meanings,
+            primitive_names,
+            primitives,
+            save_stack,
+            cur_level,
+            cur_group,
+            cur_boundary,
+            int_pars,
+            int_par_levels,
+            dimen_pars,
+            dimen_par_levels,
+            glue_pars,
+            glue_par_levels,
+            toks_pars,
+            toks_par_levels,
+            cur_font,
+            cur_font_level,
+            math_fonts,
+            math_font_levels,
+            codes,
+            code_levels,
+            int_regs,
+            dimen_regs,
+            glue_regs,
+            mu_glue_regs,
+            toks_regs,
+            box_regs,
+            par_shape,
+            par_shape_level,
+        } = self;
+        let cs = cs.capture_format();
+        let mut primitives: Vec<_> = primitives.into_iter().collect();
+        primitives.sort_by(|a, b| a.0.cmp(&b.0));
+        let meanings = meanings
+            .into_iter()
+            .map(|m| m.capture_format(capture))
+            .collect();
+        let save_stack = save_stack
+            .into_iter()
+            .map(|e| e.capture_format(capture))
+            .collect();
+        let toks_pars = toks_pars.iter().map(|list| capture.intern(list)).collect();
+        let toks_regs = toks_regs.capture_format(capture);
+        FormatEqtb {
+            cs,
+            meanings,
+            primitive_names,
+            primitives,
+            save_stack,
+            cur_level,
+            cur_group,
+            cur_boundary,
+            int_pars,
+            int_par_levels,
+            dimen_pars,
+            dimen_par_levels,
+            glue_pars,
+            glue_par_levels,
+            toks_pars,
+            toks_par_levels,
+            cur_font,
+            cur_font_level,
+            math_fonts,
+            math_font_levels,
+            codes,
+            code_levels,
+            int_regs,
+            dimen_regs,
+            glue_regs,
+            mu_glue_regs,
+            toks_regs,
+            box_regs,
+            par_shape,
+            par_shape_level,
+        }
+    }
+
+    pub(crate) fn restore_format(
+        value: FormatEqtb,
+        resolver: &TokenResolver,
+    ) -> Result<Eqtb, String> {
+        let FormatEqtb {
+            cs,
+            meanings,
+            primitive_names,
+            primitives,
+            save_stack,
+            cur_level,
+            cur_group,
+            cur_boundary,
+            int_pars,
+            int_par_levels,
+            dimen_pars,
+            dimen_par_levels,
+            glue_pars,
+            glue_par_levels,
+            toks_pars,
+            toks_par_levels,
+            cur_font,
+            cur_font_level,
+            math_fonts,
+            math_font_levels,
+            codes,
+            code_levels,
+            int_regs,
+            dimen_regs,
+            glue_regs,
+            mu_glue_regs,
+            toks_regs,
+            box_regs,
+            par_shape,
+            par_shape_level,
+        } = value;
+        let cs = CsTable::restore_format(cs);
+        let primitives: HashMap<Vec<u8>, (u16, i32)> = primitives.into_iter().collect();
+        let meanings = meanings
+            .into_iter()
+            .map(|m| Meaning::restore_format(m, resolver))
+            .collect::<Result<Vec<_>, _>>()?;
+        let save_stack = save_stack
+            .into_iter()
+            .map(|e| SaveEntry::restore_format(e, resolver))
+            .collect::<Result<Vec<_>, _>>()?;
+        let toks_pars = toks_pars
+            .into_iter()
+            .map(|r| resolver.resolve(r))
+            .collect::<Result<Vec<_>, _>>()?;
+        let toks_regs = toks_regs.restore_format(resolver)?;
+        Ok(Eqtb {
+            cs,
+            meanings,
+            primitive_names,
+            primitives,
+            save_stack,
+            cur_level,
+            cur_group,
+            cur_boundary,
+            int_pars,
+            int_par_levels,
+            dimen_pars,
+            dimen_par_levels,
+            glue_pars,
+            glue_par_levels,
+            toks_pars,
+            toks_par_levels,
+            cur_font,
+            cur_font_level,
+            math_fonts,
+            math_font_levels,
+            codes,
+            code_levels,
+            int_regs,
+            dimen_regs,
+            glue_regs,
+            mu_glue_regs,
+            toks_regs,
+            box_regs,
+            par_shape,
+            par_shape_level,
+        })
+    }
 }
 
 impl Eqtb {
@@ -1072,6 +1582,21 @@ impl Eqtb {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.cs.name(cs)
+    }
+
+    /// §1254/§1257: `eqtb[font_id_base+f]:=eqtb[u]; font_id_text(f):=t`.
+    /// `\the<font>` yields this frozen identifier, not the user's name.
+    pub fn define_font_identifier(&mut self, font: FontId, id_text: &str) {
+        let index = FONT_ID_BASE + font.0 as usize;
+        if index >= self.meanings.len() {
+            self.meanings.resize(index + 1, Meaning::undefined());
+        }
+        self.meanings[index] = Meaning {
+            cmd: cmd::SET_FONT,
+            payload: Payload::Font(font),
+            level: Level::ONE,
+        };
+        self.cs.set_name(index, id_text.as_bytes());
     }
 
     /// Look up a name without creating a control sequence.
@@ -1346,14 +1871,47 @@ impl Eqtb {
         self.glue_par_levels[code] = self.cur_level;
     }
 
-    pub fn assign_box_reg(&mut self, index: u16, node: Option<NodeId>, global: bool) {
+    /// §1079/§1110: `\box n` moves the node out and sets the register void
+    /// in place, without an entry on the save stack (eq_level is unchanged).
+    pub fn void_box_reg(&mut self, index: u16) -> Option<NodeId> {
+        let node = self.box_regs.get(index);
+        let level = self.box_regs.level(index);
+        self.box_regs.set(index, None, level);
+        node
+    }
+
+    /// §275/§1226 `eq_define` for a box register.  Returns the old node
+    /// when it is discarded (not saved), so the caller can flush it.
+    pub fn assign_box_reg(
+        &mut self,
+        index: u16,
+        node: Option<NodeId>,
+        global: bool,
+    ) -> Option<NodeId> {
+        if self.box_regs.get(index) == node {
+            // Same handle: cannot destroy and re-store it.  Keep the value
+            // and just update its level.
+            self.box_regs.set(
+                index,
+                node,
+                if global { Level::ONE } else { self.cur_level },
+            );
+            return None;
+        }
         if global {
+            let old = self.box_regs.get(index);
             self.box_regs.set(index, node, Level::ONE);
+            old
         } else {
             let level = self.box_regs.level(index);
             let old = self.box_regs.get(index);
-            self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
+            let saved = self.save_reg(Location::BoxReg(index), level, OldValue::Node(old));
             self.box_regs.set(index, node, self.cur_level);
+            if saved {
+                None
+            } else {
+                old
+            }
         }
     }
 
@@ -1466,11 +2024,20 @@ impl Eqtb {
         }
     }
 
-    /// Restore a saved location.  Returns false when the current value is
-    /// global and must be retained (`tex.web` §284).
-    pub fn restore_location(&mut self, loc: Location, old: OldValue, old_level: Level) -> bool {
+    /// Restore a saved location (`tex.web` §284).  Returns a box node that
+    /// is discarded: the saved value when a global current value is
+    /// retained, else the current value being replaced.
+    pub fn restore_location(
+        &mut self,
+        loc: Location,
+        old: OldValue,
+        old_level: Level,
+    ) -> Option<NodeId> {
         if self.location_level(&loc).is_global() {
-            return false;
+            return match old {
+                OldValue::Node(node) => node,
+                _ => None,
+            };
         }
         match (loc, old) {
             (Location::Meaning(cs), OldValue::Meaning(m)) => {
@@ -1516,7 +2083,9 @@ impl Eqtb {
                 self.toks_regs.set(i, v, old_level);
             }
             (Location::BoxReg(i), OldValue::Node(v)) => {
+                let discarded = self.box_regs.get(i);
                 self.box_regs.set(i, v, old_level);
+                return discarded;
             }
             (Location::Code(k, i), OldValue::Int(v)) => {
                 self.codes[k as usize][i as usize] = v;
@@ -1526,9 +2095,9 @@ impl Eqtb {
                 self.par_shape = s;
                 self.par_shape_level = old_level;
             }
-            _ => return false,
+            _ => return None,
         }
-        true
+        None
     }
 
     pub fn begin_group(&mut self, group: u8, line: i32, file: usize) -> bool {

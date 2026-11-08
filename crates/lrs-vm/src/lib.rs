@@ -31,6 +31,7 @@ pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
+pub mod snapshot;
 pub mod token;
 pub mod tracing;
 
@@ -80,7 +81,7 @@ pub enum InputName {
     Pseudo(bool),
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct InputState {
     pub state: LexState,
     /// File index (`in_open`) for file levels; token-list type otherwise.
@@ -117,7 +118,6 @@ impl FileName {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub eqtb: Eqtb,
     /// §125: the node arena (all lists and boxes).
@@ -247,6 +247,9 @@ pub struct Vm {
     pub ini: bool,
     /// Transient flag while scanning an e-TeX expression (not saved).
     pub(crate) expr_had_error: bool,
+    /// pdftex.web §51: payload restored by `\pdfprimitive`, valid until the
+    /// next token is read (prim_eqtb in the Pascal source).
+    pub(crate) primitive_payload: Option<Payload>,
 }
 
 impl std::ops::Deref for Vm {
@@ -262,10 +265,11 @@ impl std::ops::DerefMut for Vm {
     }
 }
 
-impl Vm {
-    pub fn new(interaction: u8, etex: bool) -> Vm {
-        let host = Host::new();
-        let state = State {
+impl State {
+    /// A fresh interpreter state, before any primitive is registered.
+    /// Format loading also starts from this shape (see `dump.rs`).
+    pub fn new(interaction: u8, etex: bool) -> State {
+        State {
             eqtb: Eqtb::new(),
             nodes: crate::nodes::NodeArena::new(),
             nest: Vec::new(),
@@ -282,7 +286,7 @@ impl Vm {
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
-            pdf: crate::pdfstate::PdfState::new(&host),
+            pdf: crate::pdfstate::PdfState::default(),
             input_stack: vec![InputState {
                 state: LexState::NewLine,
                 index: 0,
@@ -363,13 +367,22 @@ impl Vm {
             last_badness: 0,
             insert_penalties: 0,
             mag_set: 0,
-        };
+        }
+    }
+}
+
+impl Vm {
+    pub fn new(interaction: u8, etex: bool) -> Vm {
+        let host = Host::new();
+        let mut state = State::new(interaction, etex);
+        state.pdf = crate::pdfstate::PdfState::new(&host);
         let mut vm = Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
             ini: false,
             expr_had_error: false,
+            primitive_payload: None,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -408,6 +421,15 @@ impl Vm {
         self.eqtb
             .primitives
             .insert(name.as_bytes().to_vec(), (ty, value));
+    }
+
+    /// The typed payload of the current token, including a meaning restored
+    /// by `\pdfprimitive` (`prim_eqtb` in pdftex.web §51).
+    pub fn current_payload(&self) -> Payload {
+        match &self.primitive_payload {
+            Some(p) => p.clone(),
+            None => self.eqtb.payload(self.cur_cs).clone(),
+        }
     }
 
     pub fn cs_display_name(&self, cs: CsId) -> Vec<u8> {
@@ -583,7 +605,11 @@ impl Vm {
                 },
             );
         }
-        self.eqtb.assign_box_reg(index, node, global);
+        let discarded = self.eqtb.assign_box_reg(index, node, global);
+        if let Some(old) = discarded {
+            // §275 eq_destroy: box_ref releases its node list.
+            self.nodes.flush_node_list(Some(old));
+        }
         if self.tracing_assigns() > 0 {
             self.trace_assign(loc, "into");
         }
@@ -735,7 +761,11 @@ impl Vm {
                 }
                 SaveEntry::Restore { loc, old, level } => {
                     let restoring = !self.eqtb.location_level(&loc).is_global();
-                    self.eqtb.restore_location(loc, old, level);
+                    let discarded = self.eqtb.restore_location(loc, old, level);
+                    if let Some(node) = discarded {
+                        // §275 eq_destroy for the box_ref that is forgotten.
+                        self.nodes.flush_node_list(Some(node));
+                    }
                     if self.tracing_restores() > 0 {
                         let what = if restoring { "restoring" } else { "retaining" };
                         self.restore_trace(&loc, what);
@@ -869,6 +899,7 @@ impl Vm {
         if self.etex {
             self.host.write_term(b"entering extended mode\n");
         }
+        self.host.flush_term(); // tex.web §62: update_terminal
     }
 
     pub fn open_log_file(&mut self) {

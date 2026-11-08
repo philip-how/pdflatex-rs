@@ -13,10 +13,11 @@ use crate::eqtb::*;
 use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
-use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
+use crate::snapshot::FormatState;
+use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-const VERSION: u32 = 1;
+const VERSION: u32 = 3;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -49,13 +50,34 @@ impl Vm {
         let ident = self.format_ident.clone();
         self.slow_print(&ident);
         self.dump_font_lines();
-        let bytes = match bincode::serialize(&self.state) {
-            Ok(b) => b,
+        // §1300: the dumped hyphenation tables are the packed trie;
+        // `if trie_not_ready then init_trie`.
+        self.ensure_trie();
+        if self.fatal {
+            return;
+        }
+        // Snapshot through the explicit format representation: token-list
+        // sharing lives in the owned table, not in ambient serializer state.
+        // The live state is moved out so capture needs no deep clone; it is
+        // restored afterwards whether or not writing succeeds.
+        let interaction = self.interaction;
+        let etex = self.etex;
+        let live = std::mem::replace(&mut self.state, State::new(interaction, etex));
+        let format = FormatState::capture(live);
+        let mut bytes = Vec::new();
+        let serialized = bincode::serialize_into(&mut bytes, &format);
+        let restored = format.restore();
+        match restored {
+            Ok(state) => self.state = state,
             Err(e) => {
-                self.fatal_error(&format!("*** (cannot serialize format: {e})"));
+                self.fatal_error(&format!("*** (cannot restore after dump: {e})"));
                 return;
             }
-        };
+        }
+        if let Err(e) = serialized {
+            self.fatal_error(&format!("*** (cannot serialize format: {e})"));
+            return;
+        }
         let mut out = Vec::with_capacity(12 + bytes.len());
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&VERSION.to_le_bytes());
@@ -113,7 +135,10 @@ impl Vm {
                 path.display()
             ));
         }
-        let mut state: State = bincode::deserialize(&data[12..])
+        let format: FormatState = bincode::deserialize(&data[12..])
+            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+        let mut state = format
+            .restore()
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);

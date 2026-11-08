@@ -4,6 +4,7 @@
 //! must go through the typed APIs.  They stay plain `u32`/`Rc` data so the
 //! whole interpreter state can be snapshotted later.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::token::Token;
@@ -27,16 +28,112 @@ impl CsId {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TokenList(pub Rc<[Token]>);
 
-impl serde::Serialize for TokenList {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serde::Serialize::serialize(self.0.as_ref(), serializer)
+/// A typed reference to one entry of a snapshot's owned token-list table.
+///
+/// This is the only token-list representation that crosses the format
+/// boundary; it never carries a process address.  Entries are assigned and
+/// resolved by an explicitly owned [`TokenCapture`] or [`TokenResolver`],
+/// so no ambient state or process-wide mode is involved.
+#[derive(
+    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, serde::Serialize, serde::Deserialize,
+)]
+pub struct TokenRef(u64);
+
+impl TokenRef {
+    /// The table entry this handle names.
+    #[inline]
+    pub fn index(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
     }
 }
 
-impl<'de> serde::Deserialize<'de> for TokenList {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<TokenList, D::Error> {
-        let tokens: Vec<Token> = serde::Deserialize::deserialize(deserializer)?;
-        Ok(TokenList::new(tokens))
+/// Owned capture table used while building a format snapshot.
+///
+/// Sharing is detected with the `Rc` address, which lives only in this
+/// in-memory map and is never serialized.  The first occurrence of a list
+/// appends its handle to `lists`; later occurrences reuse the id.  Keeping
+/// the handles alive for the whole capture also means a dropped entry's
+/// allocation cannot be reused by another entry.
+#[derive(Default)]
+pub(crate) struct TokenCapture {
+    ids: HashMap<usize, TokenRef>,
+    lists: Vec<TokenList>,
+}
+
+impl TokenCapture {
+    pub(crate) fn new() -> TokenCapture {
+        TokenCapture::default()
+    }
+
+    /// Assign the id for `list`, recording its handle on first use.
+    pub(crate) fn intern(&mut self, list: &TokenList) -> TokenRef {
+        let key = Rc::as_ptr(&list.0) as *const () as usize;
+        if let Some(&id) = self.ids.get(&key) {
+            return id;
+        }
+        let id = TokenRef(self.lists.len() as u64);
+        self.lists.push(list.clone());
+        self.ids.insert(key, id);
+        id
+    }
+
+    /// Finish the capture and return the table in id order.
+    pub(crate) fn into_table(self) -> TokenTable {
+        TokenTable { lists: self.lists }
+    }
+}
+
+/// Owned token-list table in a format snapshot.
+///
+/// Serialization writes each list once, in id order; resolution recreates
+/// exactly one `TokenList` per entry so every reference shares its `Rc`.
+#[derive(Clone, Debug)]
+pub(crate) struct TokenTable {
+    lists: Vec<TokenList>,
+}
+
+impl serde::Serialize for TokenTable {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq as _;
+        let mut seq = serializer.serialize_seq(Some(self.lists.len()))?;
+        for list in &self.lists {
+            seq.serialize_element(list.as_slice())?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for TokenTable {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<TokenTable, D::Error> {
+        let lists: Vec<Vec<Token>> = serde::Deserialize::deserialize(deserializer)?;
+        Ok(TokenTable {
+            lists: lists.into_iter().map(TokenList::new).collect(),
+        })
+    }
+}
+
+/// Owned resolution table used while restoring a format snapshot.
+///
+/// Every table entry is exactly one `TokenList`; references clone that
+/// handle.
+pub(crate) struct TokenResolver {
+    lists: Vec<TokenList>,
+}
+
+impl TokenResolver {
+    pub(crate) fn new(table: TokenTable) -> TokenResolver {
+        TokenResolver { lists: table.lists }
+    }
+
+    /// Resolve a snapshot reference, reporting a clean error for bad ids.
+    pub(crate) fn resolve(&self, id: TokenRef) -> Result<TokenList, String> {
+        self.lists.get(id.index()).cloned().ok_or_else(|| {
+            format!(
+                "unknown token-list id {} (have {})",
+                id.index(),
+                self.lists.len()
+            )
+        })
     }
 }
 
@@ -138,4 +235,63 @@ pub struct FontId(pub u32);
 
 impl FontId {
     pub const NULL: FontId = FontId(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn token_list(text: &[u8]) -> TokenList {
+        TokenList::new(text.iter().map(|&b| Token::letter(b)).collect())
+    }
+
+    #[test]
+    fn capture_preserves_aliases_and_separates_equal_contents() {
+        let shared = token_list(b"x");
+        let alias = shared.clone();
+        let equal_but_distinct = token_list(b"x");
+        let mut capture = TokenCapture::new();
+        let a = capture.intern(&shared);
+        let b = capture.intern(&alias);
+        let c = capture.intern(&equal_but_distinct);
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+
+        let resolver = TokenResolver::new(capture.into_table());
+        let restored_a = resolver.resolve(a).unwrap();
+        let restored_b = resolver.resolve(b).unwrap();
+        let restored_c = resolver.resolve(c).unwrap();
+        assert!(restored_a.ptr_eq(&restored_b));
+        assert!(!restored_a.ptr_eq(&restored_c));
+        assert_eq!(restored_a.as_slice(), restored_c.as_slice());
+    }
+
+    #[test]
+    fn separate_snapshots_do_not_share_a_context() {
+        let list = token_list(b"y");
+        let mut first = TokenCapture::new();
+        let first_ref = first.intern(&list);
+        let first_bytes = bincode::serialize(&first.into_table()).unwrap();
+
+        let mut second = TokenCapture::new();
+        let second_ref = second.intern(&list);
+        let second_bytes = bincode::serialize(&second.into_table()).unwrap();
+
+        let first_resolver = TokenResolver::new(bincode::deserialize(&first_bytes).unwrap());
+        let second_resolver = TokenResolver::new(bincode::deserialize(&second_bytes).unwrap());
+
+        assert_eq!(first_ref, second_ref);
+        let first_list = first_resolver.resolve(first_ref).unwrap();
+        let second_list = second_resolver.resolve(second_ref).unwrap();
+        assert!(!first_list.ptr_eq(&second_list));
+        assert_eq!(first_list.as_slice(), second_list.as_slice());
+    }
+
+    #[test]
+    fn bad_reference_is_reported_without_poisoning_the_table() {
+        let capture = TokenCapture::new();
+        let resolver = TokenResolver::new(capture.into_table());
+        assert!(resolver.resolve(TokenRef(0)).is_err());
+        assert!(resolver.resolve(TokenRef(7)).is_err());
+    }
 }

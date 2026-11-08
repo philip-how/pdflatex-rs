@@ -999,8 +999,20 @@ impl Vm {
     fn assign_hyph_data(&mut self, _a: i32, _global: bool) {
         if self.cur_chr == 0 {
             self.new_hyph_exceptions();
-        } else {
+        } else if self.ini {
             self.new_patterns();
+        } else {
+            // §960: patterns may only be read by INITEX.  Discard the
+            // brace group so scanning can continue.
+            self.print_err("Patterns can be loaded only by INITEX");
+            self.help(&[]);
+            self.error();
+            loop {
+                self.get_token();
+                if self.done || self.cur_cmd == RIGHT_BRACE {
+                    return;
+                }
+            }
         }
     }
 }
@@ -1049,6 +1061,7 @@ mod tests {
         use crate::ids::TokenList;
         use crate::token::Token;
         let mut vm = Vm::new(BATCH_MODE, true);
+        vm.ini = true;
         let list = TokenList::new(vec![
             Token::left_brace(),
             Token::letter(b'a'),
@@ -1145,6 +1158,7 @@ mod tests {
 
     fn feed_patterns(vm: &mut Vm, body: &str) {
         use crate::cmd::HYPH_DATA;
+        vm.ini = true; // §960: patterns are INITEX-only
         feed(vm, HYPH_DATA, 1, pattern_tokens(body));
     }
 
@@ -1464,6 +1478,7 @@ mod tests {
         };
         let text = strip_comments(&text);
         let mut vm = Vm::new(BATCH_MODE, true);
+        vm.ini = true; // §960: \patterns is INITEX-only
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(crate::eqtb::LEFT_HYPHEN_MIN_CODE, 2);
         vm.eqtb.set_int_par(crate::eqtb::RIGHT_HYPHEN_MIN_CODE, 3);

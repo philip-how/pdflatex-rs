@@ -1,0 +1,44 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**23-extended-box-registers.tex
+(./23-extended-box-registers.tex (./prelude.tex)
+> \box300=
+\hbox(0.0+0.0)x0.0
+
+
+! OK.
+l.3 \showbox300
+               
+
+> 1.0pt.
+l.5 \showthe\wd300 
+                   \showthe\ht300 \showthe\dp300
+
+> 2.0pt.
+l.5 \showthe\wd300 \showthe\ht300 
+                                  \showthe\dp300
+
+> 3.0pt.
+l.5 \showthe\wd300 \showthe\ht300 \showthe\dp300
+                                                
+
+OK-NOT-VOID OK-COPY-KEEPS
+> \box301=
+\hbox(2.0+3.0)x1.0
+
+
+! OK.
+l.9 \showbox301
+               
+
+OK-BOX-VOID
+> \box300=void
+
+
+! OK.
+l.12 \showbox300
+                
+
+ )
+No pages of output.

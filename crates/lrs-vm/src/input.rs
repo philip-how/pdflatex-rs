@@ -208,6 +208,7 @@ impl Vm {
         self.open_parens += 1;
         let disp = display.clone();
         self.slow_print(&disp);
+        self.host.flush_term(); // tex.web §537: update_terminal after the file name
         self.cur_input_mut().state = LexState::NewLine;
         if !self.read_next_line() {
             // An empty file is treated as a single blank line.
@@ -229,6 +230,9 @@ impl Vm {
 
     // §332-365: get_next.
     pub fn get_next(&mut self) {
+        // A substituted primitive meaning only describes the token that was
+        // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
+        self.primitive_payload = None;
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = self.cur_input().state;
@@ -929,6 +933,7 @@ impl Vm {
     fn read_terminal_line(&mut self) -> Vec<u8> {
         use std::io::BufRead;
         self.print_ln();
+        self.host.flush_term(); // tex.web §62: update_terminal before input
         let mut line = String::new();
         let _ = std::io::stdin().lock().read_line(&mut line);
         while line.ends_with('\n') || line.ends_with('\r') {

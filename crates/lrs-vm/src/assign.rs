@@ -114,19 +114,15 @@ impl Vm {
                 }
             }
         } else {
-            // \futurelet: save the token's complete meaning while
-            // looking one token ahead (§1217).
+            // §1221: look one token ahead, then back up.  The meaning that
+            // is assigned is the *second* token's: `back_input` and the
+            // restoration of `cur_tok` do not affect cur_cmd/cur_chr, so
+            // they still describe the token after the intervening one.
             self.get_token();
             let q_tok = self.cur_tok;
-            let q_cs = self.cur_cs;
-            let q_cmd = self.cur_cmd;
-            let q_chr = self.cur_chr;
             self.get_token();
             self.back_input();
             self.cur_tok = q_tok;
-            self.cur_cs = q_cs;
-            self.cur_cmd = q_cmd;
-            self.cur_chr = q_chr;
             self.back_input();
         }
         let meaning = if self.cur_cs != CsId::NONE {
@@ -213,7 +209,7 @@ impl Vm {
     }
     /// §1208-1280 handler for `ASSIGN_INT`.
     fn assign_assign_int(&mut self, _a: i32, global: bool) {
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         self.scan_optional_equals();
         self.scan_int();
         let v = self.cur_val.int();
@@ -225,7 +221,7 @@ impl Vm {
     }
     /// §1208-1280 handler for `ASSIGN_DIMEN`.
     fn assign_assign_dimen(&mut self, _a: i32, global: bool) {
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         self.scan_optional_equals();
         self.scan_normal_dimen();
         let v = self.cur_val.int();
@@ -237,7 +233,7 @@ impl Vm {
     }
     /// §1208-1280 handler for `ASSIGN_GLUE | ASSIGN_MU_GLUE`.
     fn assign_assign_glue(&mut self, _a: i32, global: bool) {
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         let mu = self.cur_cmd == ASSIGN_MU_GLUE;
         let level = if mu {
             crate::scan::ValueLevel::MuGlue
@@ -274,7 +270,7 @@ impl Vm {
         let target = if q != REGISTER {
             self.get_x_token();
             if (ASSIGN_INT..=ASSIGN_MU_GLUE).contains(&self.cur_cmd) {
-                let payload = self.eqtb.payload(self.cur_cs).clone();
+                let payload = self.current_payload().clone();
                 Some(match (self.cur_cmd, payload) {
                     (ASSIGN_INT, Payload::IntParam(c)) => Target::IntPar(c as usize),
                     (ASSIGN_INT, Payload::IntReg(i)) => Target::IntReg(i),
@@ -655,9 +651,9 @@ impl Vm {
             self.scan_register_num();
             ToksTarget::Reg(self.cur_val.int() as u16)
         } else {
-            match self.eqtb.payload(self.cur_cs) {
-                Payload::ToksParam(code) => ToksTarget::Param(*code),
-                Payload::ToksReg(index) => ToksTarget::Reg(*index),
+            match self.current_payload() {
+                Payload::ToksParam(code) => ToksTarget::Param(code),
+                Payload::ToksReg(index) => ToksTarget::Reg(index),
                 _ => ToksTarget::Param(0),
             }
         };
@@ -677,9 +673,9 @@ impl Vm {
                 copied = Some(self.eqtb.toks_regs.get(src));
                 done = true;
             } else if self.cur_cmd == ASSIGN_TOKS {
-                copied = match self.eqtb.payload(self.cur_cs) {
-                    Payload::ToksParam(code) => Some(self.eqtb.toks_par(*code)),
-                    Payload::ToksReg(index) => Some(self.eqtb.toks_regs.get(*index)),
+                copied = match self.current_payload() {
+                    Payload::ToksParam(code) => Some(self.eqtb.toks_par(code)),
+                    Payload::ToksReg(index) => Some(self.eqtb.toks_regs.get(index)),
                     _ => Some(TokenList::default()),
                 };
                 done = true;
@@ -721,9 +717,9 @@ impl Vm {
             self.unimplemented("font selection");
         }
     }
-    /// §1208-1280 handler for `DEF_FONT`.
-    fn assign_def_font(&mut self, _a: i32, _global: bool) {
-        self.new_font()
+    /// §1257 handler for `DEF_FONT`: `define` obeys the `\global` prefix.
+    fn assign_def_font(&mut self, _a: i32, global: bool) {
+        self.new_font(global)
     }
     /// §1208-1280 handler for `DEF_FAMILY`.
     fn assign_def_family(&mut self, _a: i32, global: bool) {
@@ -766,9 +762,10 @@ impl Vm {
             self.fonts[fi].skew_char = value;
         }
     }
-    /// §1208-1280 handler for `SET_BOX`.
+    /// §1208-1280 handler for `SET_BOX`; etex.ch §49.1241 scans an extended
+    /// register number (0..32767).
     fn assign_set_box(&mut self, _a: i32, global: bool) {
-        self.scan_eight_bit_int();
+        self.scan_register_num();
         let n = self.cur_val.int() as u16;
         self.scan_optional_equals();
         self.scan_box(BoxContext::Register { index: n, global });
@@ -776,7 +773,7 @@ impl Vm {
 
     // §1296: \uppercase / \lowercase.
     pub(crate) fn shift_case(&mut self) {
-        let kind = match self.eqtb.payload(self.cur_cs) {
+        let kind = match self.current_payload() {
             Payload::Code(CodeKind::Lc) => CodeKind::Lc,
             _ => CodeKind::Uc,
         };

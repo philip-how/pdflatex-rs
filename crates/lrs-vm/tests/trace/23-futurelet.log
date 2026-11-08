@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**23-futurelet.tex
+(./23-futurelet.tex (./prelude.tex)
+> \next=\relax.
+\inspect ->\show \next 
+                       
+...
+l.3 \futurelet\next\inspect\relax
+                                 
+
+> \next=\relax.
+l.4 \show\next
+              
+
+ )
+No pages of output.

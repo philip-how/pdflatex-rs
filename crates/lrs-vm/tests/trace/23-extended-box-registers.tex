@@ -1,0 +1,13 @@
+\input prelude
+\setbox300=\hbox{}
+\showbox300
+\wd300=1pt \ht300=2pt \dp300=3pt
+\showthe\wd300 \showthe\ht300 \showthe\dp300
+\ifvoid300 \message{BAD-VOID}\else \message{OK-NOT-VOID}\fi
+\setbox301=\copy300
+\ifvoid300 \message{BAD-COPY-VOID}\else \message{OK-COPY-KEEPS}\fi
+\showbox301
+\setbox302=\box300
+\ifvoid300 \message{OK-BOX-VOID}\else \message{BAD-BOX-NOT-VOID}\fi
+\showbox300
+\end
