@@ -82,10 +82,12 @@ next.  Keep it short; replace, don't append history.
    diagnostic probe is NON-GATING and never a production workaround.
    Shipout remains genuinely undefined; default output reports the M3 gap.
 3. **Active DeepSeek tasks:**
-   - M2a leaders scanning/list semantics on existing typed leader fields:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A4a0a786f-15fe-4e85-b48d-1696439aff08`.
-     No shipout implementation; reserve version13 only if serialized layout
-     changes, otherwise keep12. Manager checks and Sol-high review before merge.
+   - Leaders candidate3b9a0dee, origin/t3/bounded-leader-semantics,
+     worktree t3-be38198b. Sourceincludes GlueSpec.shared_zero identity,
+     BoxContextLeader, format13. Reported301gates (290+11). Managerchecks
+     running andfive critical livefixtures equalpdfTeX. StillUNMERGED
+     pending SolHIGH, especially canonicalzero metadata/equality/snapshots:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Affd79dfc-e09c-4ae9-b69e-2cfcca251590`.
    - M3 design10c0ba84 SolHIGH review completed. M3.0 GO onlywithcorrected
      contract; scalar/Vec<u16> rejected. Exactbytekeys + Numeric(u32)/RawHex
      bytes/Undefined, global+persistent, invalidrawpreservesold, out-of-range
@@ -93,21 +95,22 @@ next.  Keep it short; replace, don't append history.
      Genuineglyphmapping implementation running (reserve14):
      `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A14deef90-ee3e-4ff6-9eda-8a694f01a652`.
      Rununstubbedformat+persistedtablereload, noM1acceptanceuntilgatesreal.
-   - M3.1 shipout NO-GO pending designcorrections. SevenresolvedSolfindings:
-     cumulativegluerounding/clamp/negativeties, knownnonvisualnodeignores+
-     mathboundarywidth, recoverablerejectiondcreset/singleflush, countlabels
-     vsphysicalpages, axis-specificrunningrules, configprecision/mag. Reuse
-     boundarysound butfontidentity/ToUnicodefallback/objectslots refined.
-     Reviseddoc d3557e90, origin/t3/revise-pdf-design-spec, worktree
-     t3-da7dcadb,909lines(doc-only). Allresolvedcorrections integratedclaims;
-     pending focusedSolHIGHconfirmation beforeanyM3.1backendcode:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A46c2f6a4-9a63-4e75-a0a6-a6e461db8242`.
-     M3.0implementationcontinues independently underapprovedcorrectedcontract.
-4. **Next gate:** Sol explicitly HIGH design/reuse review before assigning
-   M3 backend implementation. Do not route through old lrs-pdf Document model
-   or reuse calibration code. Real glyph mapping may be the first narrow
-   prerequisite, then genuine shipout/PDF smoke. Future combined serialized
-   changes must take a fresh version and reject obsolete meanings/layouts.
+   - Corrected M3 design merged from4a1beb6 (source doc only). SolHIGH
+     conditional approval completed; manager fixed final huge-page check
+     BEFORE traversal/per-shipout init and defaultBox255 ownership entry.
+     Global first-PDF config initialization remains before huge check per
+     pinnedsource; per-box object/page initialization does not. Rejected
+     hugeboxes execute NO deferred writes, issue deletedbox diagnostic when
+     tracingoutput<=0, then common cleanup resetsdc andflushesonce.
+     Narrow M3.1 rules-only contract is approved; M3.2font/text later.
+     Next M3.1 implementation can run alongside glyphmapping now leaders
+     writerfinished (reviewstillpending). No fullPDF/M1acceptanceclaimed.
+4. **Next gate:** M3.0 code and M3.1 rules-only code each need independent
+   oracle/PDF checks and SolHIGH implementation reviews. Approved design is
+   docs/trial/M3-PDF-DESIGN.md. No oldDocument/LayoutResult route, no calibration.
+   Versions13leaders,14glyphmapping,15combined if needed; shipout mayreserve16
+   for its own layout andfresh17 onlatercombined changes. Keepmeaning/layout
+   compatibility explicit; runtimePDFobjects/caches are not formatstate.
 5. Keep implementation parallelism tied to independent useful work (normally
    two writers, at most two/three building agents). TRIP/e-TRIP harness remains
    deferred until missing output machinery makes it useful; no harness task
