@@ -360,9 +360,39 @@ impl Vm {
                 HMODE | VMODE => self.off_save_math(),
                 _ => self.illegal_case(),
             },
+            HALIGN => match self.mode.abs() {
+                VMODE => self.init_align(),
+                HMODE => self.head_for_vmode(),
+                MMODE => {
+                    // §768: `mmode+halign` requires a privileged mode and
+                    // the math-shift group.  Inline math (negative mmode) is
+                    // TeX's illegal case, not the missing-$ recovery.
+                    if self.mode > 0 && self.eqtb.cur_group == MATH_SHIFT_GROUP {
+                        self.init_align();
+                    } else if self.mode < 0 {
+                        self.illegal_case();
+                    } else {
+                        self.off_save();
+                    }
+                }
+                _ => self.illegal_case(),
+            },
+            VALIGN => match self.mode.abs() {
+                HMODE => self.init_align(),
+                VMODE => self.start_paragraph_from_token(),
+                MMODE => self.off_save_math(),
+                _ => self.illegal_case(),
+            },
+            NO_ALIGN => self.no_align_error(),
+            OMIT => self.omit_error(),
+            CAR_RET | TAB_MARK => self.align_error(),
+            ENDV => match self.mode.abs() {
+                VMODE | HMODE => self.do_endv(),
+                MMODE => self.off_save_math(),
+                _ => self.illegal_case(),
+            },
             // Typesetting and other later-milestone areas.
-            MARK | REMOVE_ITEM | LEADER_SHIP | HALIGN | VALIGN | NO_ALIGN | INSERT | VADJUST
-            | ACCENT => {
+            MARK | REMOVE_ITEM | LEADER_SHIP | INSERT | VADJUST | ACCENT => {
                 self.unimplemented_command();
             }
             _ => {
@@ -418,6 +448,21 @@ impl Vm {
                 }
             }
             DISC_GROUP => self.build_discretionary(),
+            ALIGN_GROUP => {
+                // §768: a right brace inside a row means a missing \cr.
+                self.back_input();
+                self.cur_tok = Token::cs(CsId(FROZEN_CR as u32));
+                self.print_err("Missing ");
+                self.print_esc("cr");
+                self.print_str(" inserted");
+                self.help(&["I'm guessing that you meant to end an alignment here."]);
+                self.ins_error();
+            }
+            NO_ALIGN_GROUP => {
+                self.end_graf();
+                self.unsave();
+                self.align_peek();
+            }
             SIMPLE_GROUP => self.unsave(),
             BOTTOM_LEVEL => {
                 self.print_err("Too many }'s");
@@ -562,6 +607,7 @@ impl Vm {
         crate::pdfext::register(&mut r);
         crate::scan::register(&mut r);
         crate::assign::register(&mut r);
+        crate::align::register(&mut r);
         crate::io::register(&mut r);
         crate::fonts::register(&mut r);
         crate::hyph::register(&mut r);

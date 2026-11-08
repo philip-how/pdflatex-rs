@@ -40,8 +40,14 @@ impl Vm {
             return;
         }
         if self.cur_cmd >= END_TEMPLATE {
+            // §366 `<Insert a token containing frozen_endv>`: insert the
+            // ordinary endv token and leave the endtemplate command current.
+            // `x_token` then completes the conversion on its next get_next;
+            // `get_x_token` has its own direct branch for this case.
             self.cur_cs = CsId(FROZEN_ENDV as u32);
-            self.cur_cmd = ENDV;
+            self.cur_tok = Token::cs(CsId(FROZEN_ENDV as u32));
+            self.back_input();
+            self.cur_cmd = END_TEMPLATE;
             self.cur_chr = 0;
             return;
         }

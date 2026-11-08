@@ -44,8 +44,9 @@ box is already vertical, no token is inserted.
 language whatsit via `fix_language`.  This changes the serialized format
 layout, so the paragraph slice used schema **7**; the independent M2c math
 candidate used schema 6.  The combined integration candidate takes the
-next free version, **8**; the format tests assert 8 and reject older
-files, including schemas 5-7.
+next free version, **8**; the independent M2d alignment branch takes
+**9** on top of it.  Each header assertion requires its own version and
+rejects every older layout (5-7 for the schema-8 tree, 5-8 for schema 9).
 
 ## Source sections
 

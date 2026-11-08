@@ -31,6 +31,11 @@ pub const INVALID_CHAR: u16 = 15;
 pub const DELIM_NUM: u16 = 15;
 pub const MAX_CHAR_CODE: u16 = 15;
 
+// §768: command modifiers that identify \span, \cr and \crcr.
+pub const SPAN_CODE: i32 = 256;
+pub const CR_CODE: i32 = 257;
+pub const CR_CR_CODE: i32 = 258;
+
 // §208: ordinary commands.
 pub const CHAR_NUM: u16 = 16;
 pub const MATH_CHAR_NUM: u16 = 17;

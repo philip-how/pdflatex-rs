@@ -66,8 +66,9 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   paragraph slice added hyphen-minimum fields to language whatsits and
   used **version 7** (see `M2B-PARAGRAPHS.md`); the M2c math candidate
   independently used version 6.  The combined integration candidate is
-  **version 8**, its header assertions require 8, and schema-5/6/7 files
-  are rejected.
+  **version 8**; the M2d alignment slice on top of it takes the next free
+  layout, **version 9**.  Each header assertion requires its own version
+  and rejects every older layout (5-7 for schema 8, 5-8 for schema 9).
 
 ## Source sections
 

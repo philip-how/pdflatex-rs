@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=10 \showboxbreadth=100
+\everycr={\noalign{\kern1pt}}
+\setbox0=\vbox{\tabskip=2pt
+\halign{a#&b#\cr
+  c&d\cr
+  e&f\crcr}}
+\showbox0
+\end

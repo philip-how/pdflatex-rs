@@ -33,5 +33,37 @@ entering extended mode
 l.8 \showbox0
              
 
+
+Overfull \hbox (5.00002pt too wide) in paragraph at lines 9--9
+[]\tenrm a
+
+\hbox(4.30554+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(11.24998+0.0)x10.2778
+.\hbox(4.30554+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x10.2778
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+0.0)x10.2778
+...\tenrm b
+...\kern0.27779
+...\tenrm c
+..\glue(\tabskip) 0.0
+
+! OK.
+l.10 \showbox1
+              
+
  )
 No pages of output.

@@ -720,11 +720,24 @@ impl Vm {
             SUP_MARK => self.chr_cmd("superscript character ", chr_code),
             SUB_MARK => self.chr_cmd("subscript character ", chr_code),
             ENDV => self.print_str("end of alignment template"),
+            TAB_MARK => {
+                if chr_code == crate::cmd::SPAN_CODE {
+                    self.print_esc("span");
+                } else {
+                    self.chr_cmd("alignment tab character ", chr_code);
+                }
+            }
+            CAR_RET => {
+                if chr_code == crate::cmd::CR_CODE {
+                    self.print_esc("cr");
+                } else {
+                    self.print_esc("crcr");
+                }
+            }
             SPACER => self.chr_cmd("blank space ", chr_code),
             LETTER => self.chr_cmd("the letter ", chr_code),
             OTHER_CHAR => self.chr_cmd("the character ", chr_code),
             RELAX => self.print_esc("relax"),
-            LEFT_BRACE..=OTHER_CHAR => {}
             CHAR_GIVEN => {
                 self.print_esc("char");
                 self.print_hex(chr_code);

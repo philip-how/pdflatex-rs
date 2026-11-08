@@ -112,8 +112,20 @@ next.  Keep it short; replace, don't append history.
    Next tracks running, isolated DeepSeekmax, atmost2building:
    - Math accents/fractions/delimiters (startwithmathaccent):
      `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A02ed2e81-c2d7-43b2-95e8-9d983000ea13`.
-   - M2d alignment first slice:
-     `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A8759d3ab-0d42-4e28-8941-f9d5f0adca4c`.
+   - M2d first alignment slice merged from5aaefc9 + reviewfix33eb9cd.
+     SolHIGH completed review, found2aux-state defects. Entry now preserves
+     spacefactor; exit transfers updatedprev_depth/spacefactor. Three exact
+     liveoracle regressions pass, full VM/kpse suite green, PASSING236.
+     Source after merge matches tested candidate. Schema9, API/gaps in
+     M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
+     verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
+   M2e pagebuilder/output-routine first slice now running alongside math:
+   `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3Abc171921-f035-4b49-9fdf-d9fac6351e52`.
+   Verify with genuine customoutput/showbox255 routines; no fake shipout
+   while PDFbackend absent. Math reserves serializedschema10 if needed,
+   pagebuilder11; a futurecombinedlayout uses fresh12. Math agent steered
+   to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
+   Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
@@ -129,8 +141,10 @@ next.  Keep it short; replace, don't append history.
    - M2e page builder §980-1028 + `\output`, inserts, marks, `\vsplit`.
    Order: M2a first (alone, it defines packing APIs), then b/c/d in
    parallel, then e.  Get a strong-model review of M2a's APIs before b-e.
-4. **TRIP/e-TRIP** harness once M2 has packing + line breaking: it is the
-   most complete fidelity check available.  Track as complete-pass, not rate.
+4. **TRIP/e-TRIP** harness: deferred until missing math/alignment/page/output
+   machinery makes it useful. User authorizes effective parallelism but not
+   agents merely to fill slots; no third harness task was launched. Track
+   complete-pass, not rate, when it becomes the next useful conformance step.
 5. M3 PDF back end: start with a design review (lossless shipout interface,
    what of `lrs-pdf` is reusable after audit) before any code.
 

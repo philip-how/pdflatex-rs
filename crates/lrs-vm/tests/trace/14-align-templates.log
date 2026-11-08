@@ -1,0 +1,36 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-templates.tex
+(./14-align-templates.tex (./prelude.tex)
+> \box0=
+\vbox(13.88889+0.0)x22.5556
+.\hbox(6.94444+0.0)x22.5556
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x10.00003
+...\tenrm 1
+...\tenrm a
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x6.55557
+...\kern 1.0
+...\tenrm b
+..\glue(\tabskip) 2.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x22.5556
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x10.00003
+...\tenrm 2
+...\tenrm c
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x6.55557
+...\kern 1.0
+...\tenrm d
+..\glue(\tabskip) 2.0
+
+
+! OK.
+l.11 \showbox0
+              
+
+COUNT=2 )
+No pages of output.

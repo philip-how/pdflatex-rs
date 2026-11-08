@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-after-depth.tex
+(./14-align-after-depth.tex (./prelude.tex)
+> \box0=
+\vbox(19.0+0.0)x2.0
+.\hbox(10.0+3.0)x2.0
+..\glue(\tabskip) 0.0
+..\hbox(10.0+3.0)x2.0
+...\rule(10.0+3.0)x2.0
+..\glue(\tabskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(4.0+2.0)x2.0
+..\rule(4.0+2.0)x2.0
+
+
+! OK.
+l.4 \showbox0
+             
+
+ )
+No pages of output.

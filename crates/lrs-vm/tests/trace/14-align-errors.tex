@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=10 \showboxbreadth=100
+\setbox0=\vbox{\halign{a#&b#\cr x&y&z\cr}}
+\showbox0
+\setbox1=\vbox{\halign{a\cr x\cr}}
+\showbox1
+\setbox2=\vbox{\halign{a#&b#\cr x&y}}
+\showbox2
+\setbox3=\vbox{\noalign{\kern1pt}\omit\cr}
+\showbox3
+\end
