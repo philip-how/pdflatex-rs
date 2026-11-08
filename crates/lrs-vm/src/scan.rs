@@ -898,10 +898,10 @@ impl Vm {
         match self.cur_val.clone() {
             ScannedValue::Toks(list) => return list,
             // §470: an identifier value becomes a token for the frozen font
-            // identifier (its text is the most recent user name, §1258).
+            // identifier `font_id_base+f`, whose meaning is set_font+f even
+            // if the user's name has since been redefined (§1254).
             ScannedValue::Font(f) => {
-                let name = self.font(f).id_text.clone();
-                let cs = self.id_lookup(name.as_bytes());
+                let cs = CsId((FONT_ID_BASE + f.0 as usize) as u32);
                 return TokenList::new(vec![Token::cs(cs)]);
             }
             _ => {}

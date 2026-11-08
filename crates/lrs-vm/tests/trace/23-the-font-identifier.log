@@ -1,0 +1,19 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**23-the-font-identifier.tex
+(./23-the-font-identifier.tex (./prelude.tex)
+> \x=macro:
+->\a .
+l.6 \show\x
+           
+
+[cmr10]
+> \a .
+<recently read> \font 
+                      
+l.9 \showthe\font
+                 
+
+ )
+No pages of output.

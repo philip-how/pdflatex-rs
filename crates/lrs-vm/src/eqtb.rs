@@ -31,10 +31,17 @@ pub const FROZEN_ENDV: usize = FROZEN_CONTROL_SEQUENCE + 6;
 pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
-pub const FROZEN_NULL_FONT: usize = FROZEN_CONTROL_SEQUENCE + 10;
-/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).
-pub const FROZEN_PRIMITIVE: usize = FROZEN_CONTROL_SEQUENCE + 11;
-pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_CONTROL_SEQUENCE + 12;
+/// §220/§1254: `font_id_base + f` is the frozen identifier of font `f`;
+/// `\nullfont` is font 0's identifier.  The 256 slots match `font_base..
+/// undefined_control_sequence` in tex.web.
+pub const FONT_ID_BASE: usize = FROZEN_CONTROL_SEQUENCE + 10;
+pub const FROZEN_NULL_FONT: usize = FONT_ID_BASE;
+pub const FONT_ID_SLOTS: usize = 256;
+/// pdfTeX's internalised `\pdfprimitive` marker (`pdftex.web` §28).  In
+/// pdfTeX this number is `frozen_control_sequence+11`, inside the font-id
+/// range; keep it in the one spare slot so the two cannot collide.
+pub const FROZEN_PRIMITIVE: usize = FONT_ID_BASE + FONT_ID_SLOTS;
+pub const UNDEFINED_CONTROL_SEQUENCE: usize = FROZEN_PRIMITIVE + 1;
 /// First dynamically allocated multiletter control sequence.
 pub const HASH_BASE: usize = UNDEFINED_CONTROL_SEQUENCE + 1;
 
@@ -824,6 +831,15 @@ impl CsTable {
         self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
     }
 
+    /// Set the text of a frozen control sequence (a font identifier).  It is
+    /// deliberately not entered in the hash: font ids are not user names.
+    fn set_name(&mut self, index: usize, name: &[u8]) {
+        if index >= self.names.len() {
+            self.names.resize(index + 1, None);
+        }
+        self.names[index] = Some(name.to_vec());
+    }
+
     /// Look up an already-interned name without inserting it.
     fn lookup(&self, name: &[u8]) -> Option<CsId> {
         if name.len() == 1 {
@@ -1072,6 +1088,21 @@ impl Eqtb {
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.cs.name(cs)
+    }
+
+    /// §1254/§1257: `eqtb[font_id_base+f]:=eqtb[u]; font_id_text(f):=t`.
+    /// `\the<font>` yields this frozen identifier, not the user's name.
+    pub fn define_font_identifier(&mut self, font: FontId, id_text: &str) {
+        let index = FONT_ID_BASE + font.0 as usize;
+        if index >= self.meanings.len() {
+            self.meanings.resize(index + 1, Meaning::undefined());
+        }
+        self.meanings[index] = Meaning {
+            cmd: cmd::SET_FONT,
+            payload: Payload::Font(font),
+            level: Level::ONE,
+        };
+        self.cs.set_name(index, id_text.as_bytes());
     }
 
     /// Look up a name without creating a control sequence.

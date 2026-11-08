@@ -825,7 +825,8 @@ impl crate::Vm {
 
         // §1258 common ending: the frozen identifier's text is updated even
         // when loading failed and `font` is the null font.
-        self.fonts[font.0 as usize].id_text = t;
+        self.fonts[font.0 as usize].id_text = t.clone();
+        self.eqtb.define_font_identifier(font, &t);
         self.assign_meaning(u, Meaning::new(SET_FONT, Payload::Font(font)), global);
     }
 
