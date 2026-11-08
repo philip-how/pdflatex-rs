@@ -67,10 +67,14 @@ invalid (only upper-case A-F is accepted, so `abcd` warns and preserves the
 old value).  Invalid input (empty value, malformed value, empty name,
 `.notdef`) warns and preserves the old entry; it is not a deletion request.
 
-Assignment-time warnings are the only warnings here.  Writer-time
-`no GlyphToUnicode entry has been inserted yet!` belongs to the future font
-writer and is not emitted by this slice.  `\pdfgentounicode` remains the
-existing integer parameter; no font writer or ToUnicode CMap is implemented.
+Assignment-time warnings are the only warnings emitted by the M3.0 slice.
+The M3.2 writer (`M3-FONTS.md`) now emits
+`no GlyphToUnicode entry has been inserted yet!` once when
+`\pdfgentounicode>0` and the map is NULL.  `GlyphToUnicode` has no separate
+initialized flag: an empty map is treated as NULL.  A non-null empty tree is
+unreachable through `deftounicode` (invalid input never materializes the
+tree), and undump count 0 restores NULL, so this is observationally
+equivalent to `tounicode.c` in the pinned source.
 
 ## Format persistence
 
