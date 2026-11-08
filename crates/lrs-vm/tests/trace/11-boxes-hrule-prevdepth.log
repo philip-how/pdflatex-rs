@@ -1,0 +1,21 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-hrule-prevdepth.tex
+(./11-boxes-hrule-prevdepth.tex (./prelude.tex)
+> \box0=
+\vbox(3.0+0.0)x10.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+.\rule(1.0+0.0)x10.0
+.\glue 2.0
+.\hbox(0.0+0.0)x1.0
+..\kern 1.0
+
+
+! OK.
+l.4 \showbox0
+             
+
+ )
+No pages of output.

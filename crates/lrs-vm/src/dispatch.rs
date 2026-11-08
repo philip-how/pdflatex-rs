@@ -128,10 +128,7 @@ impl Vm {
                 let n = self.nodes.alloc(crate::nodes::Node::Penalty { penalty });
                 self.tail_append(n);
             }
-            VRULE | HRULE => {
-                let n = self.scan_rule_spec();
-                self.tail_append(n);
-            }
+            VRULE | HRULE => self.append_rule(),
             HMOVE => self.move_box(false),
             VMOVE => self.move_box(true),
             UN_HBOX | UN_VBOX => self.unpackage(),

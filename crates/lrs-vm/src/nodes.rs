@@ -986,6 +986,44 @@ impl Vm {
         self.scan_box(BoxContext::Shifted { amount });
     }
 
+    /// §1074: append `\hrule`/`\vrule` in the modes where tex.web builds
+    /// them directly.  `\hrule` in an hbox is forbidden; `\vrule` in
+    /// vertical mode starts a paragraph, which needs the M2b paragraph
+    /// builder, so it is reported rather than silently appended.
+    pub fn append_rule(&mut self) {
+        let abs_mode = self.mode.abs();
+        if self.cur_cmd == HRULE && abs_mode == HMODE {
+            self.print_err("You can't use `");
+            self.print_esc("hrule");
+            self.print_str("' here except with leaders");
+            self.help(&[
+                "To put a horizontal rule in an hbox or an alignment,",
+                "you should use \\leaders or \\hrulefill (see The TeXbook).",
+            ]);
+            self.error();
+            return;
+        }
+        if self.cur_cmd == VRULE && abs_mode == VMODE {
+            self.print_err("lrs-vm: \\vrule in vertical mode starts a paragraph (M2b)");
+            self.help(&["The paragraph builder is not implemented in this milestone."]);
+            self.error();
+            return;
+        }
+        if self.cur_cmd == HRULE && abs_mode == MMODE {
+            self.print_err("lrs-vm: \\hrule in math mode is not implemented (M2c)");
+            self.help(&["Math mode belongs to a later milestone."]);
+            self.error();
+            return;
+        }
+        let n = self.scan_rule_spec();
+        self.tail_append(n);
+        if abs_mode == VMODE {
+            self.cur_list.prev_depth = IGNORE_DEPTH;
+        } else if abs_mode == HMODE {
+            self.cur_list.space_factor = 1000;
+        }
+    }
+
     /// §1049: `append_glue` for `\hskip`, `\hfil`, `\vskip`, `\vss`, etc.
     /// `cur_chr` selects one of the static glue specs (`fil_code`..) or
     /// `skip_code` (scan an explicit specification).
@@ -1116,16 +1154,18 @@ impl Vm {
 
     /// §1058: `package`.  Called at the closing brace of a box group.
     pub fn package(&mut self, vtop: bool) {
-        self.unsave();
         let (spec_code, spec_val) = self.box_specs.pop().unwrap_or((1, 0));
         let hbox = self.cur_list.mode == -HMODE;
+        // tex.web §1058 reads `box_max_depth` *before* `unsave`, so a
+        // local assignment inside the vbox applies to its own packaging.
+        let max_depth = self.eqtb.dimen_par(BOX_MAX_DEPTH_CODE);
+        self.unsave();
         let list = self.take_current_list();
         self.pop_nest();
         let mode = PackMode::from_spec_code(spec_code);
         let node = if hbox {
             self.hpack(list, spec_val, mode)
         } else {
-            let max_depth = self.eqtb.dimen_par(BOX_MAX_DEPTH_CODE);
             let b = self.vpack(list, spec_val, mode, max_depth);
             if vtop {
                 self.vtop_adjust(b);
@@ -1917,7 +1957,7 @@ impl Vm {
         let v = self.eqtb.box_regs.get(n)?;
         let list = match self.nodes.get(v) {
             Some(Node::VList(b)) => b.list,
-            Some(Node::HList(_)) => {
+            _ => {
                 self.print_err("");
                 self.print_esc("vsplit");
                 self.print_str(" needs a ");
@@ -1929,7 +1969,6 @@ impl Vm {
                 self.error();
                 return None;
             }
-            _ => return None,
         };
         let max_depth = self.eqtb.dimen_par(SPLIT_MAX_DEPTH_CODE);
         let q = self.vert_break(list, h, max_depth);

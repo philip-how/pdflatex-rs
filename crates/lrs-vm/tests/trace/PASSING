@@ -132,6 +132,8 @@
 10-fonts-load
 10-fonts-reuse
 10-fonts-tiny-intarray
+11-boxes-boxmaxdepth
+11-boxes-hrule-prevdepth
 11-boxes-node-display
 11-boxes-pack-glue
 11-boxes-pack-overfull
