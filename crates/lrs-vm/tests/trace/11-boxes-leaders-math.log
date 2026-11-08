@@ -1,0 +1,110 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-math.tex
+(./11-boxes-leaders-math.tex (./prelude.tex)
+
+### math mode entered at line 9
+\leaders 5.0
+.\hbox(0.0+0.0)x3.0, glue set 1.5fil
+..\glue 0.0 plus 1.0fil minus 1.0fil
+..\glue 0.0 plus 1.0fil minus 1.0fil
+### horizontal mode entered at line 9 (language0:hyphenmin1,1)
+\hbox(0.0+0.0)x0.0
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+
+! OK.
+<recently read> \showlists 
+                           
+l.9 ...\hbox to 3pt{\hss*\hss}\hskip 5pt\showlists
+                                                  $
+
+> \box0=
+\hbox(1.0+0.0)x4.0
+.\mathon
+.\leaders 4.0
+..\rule(1.0+0.0)x*
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+
+Overfull \hbox (12.57755pt too wide) in paragraph at lines 12--12
+[]$\teni a b$
+
+\hbox(6.94444+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\teni a
+.\leaders 3.0
+..\hbox(0.0+0.0)x0.0
+.\teni b
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(6.94444+0.0)x0.0
+.\hbox(6.94444+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\teni a
+..\leaders 3.0
+...\hbox(0.0+0.0)x0.0
+..\teni b
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.13 \showbox1
+              
+
+
+Overfull \hbox (5.0pt too wide) in paragraph at lines 9--14
+[]$ $
+
+\hbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\leaders 5.0
+..\hbox(0.0+0.0)x3.0, glue set 1.5fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+.\mathoff
+.\glue(\rightskip) 0.0
+
+> \box255=
+\vbox(0.0+0.0)x0.0
+.\glue(\topskip) 0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\leaders 5.0
+...\hbox(0.0+0.0)x3.0, glue set 1.5fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\mathoff
+..\glue(\rightskip) 0.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x0.0
+..\glue(\rightskip) 0.0
+.\hbox(0.0+0.0)x0.0
+.\glue 0.0 plus 1.0fill
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.14 \end
+         
+
+ )
+No pages of output.

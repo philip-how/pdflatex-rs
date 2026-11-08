@@ -290,13 +290,13 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 13 adds the transient `BoxContext::Leader` variant to schema
-    // 12.  Schema 12 in turn adds the page/contribution split, page
-    // insertion classes, held-over insertions and mark token lists on top
-    // of main schema 10.  Schema 11 was the standalone page layout written
-    // before the immediate-extension meanings changed, so it must be
-    // rejected too.  All older layouts must be rejected rather than
-    // misread under the new field layout.
+    // Schema 13 adds the transient `BoxContext::Leader` variant and the
+    // `GlueSpec.shared_zero` marker to schema 12.  Schema 12 in turn adds
+    // the page/contribution split, page insertion classes, held-over
+    // insertions and mark token lists on top of main schema 10.  Schema 11
+    // was the standalone page layout written before the immediate-extension
+    // meanings changed, so it must be rejected too.  All older layouts must
+    // be rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
     for version in [5u32, 6, 7, 8, 9, 10, 11, 12] {
         let mut bytes = b"LRSFMT01".to_vec();

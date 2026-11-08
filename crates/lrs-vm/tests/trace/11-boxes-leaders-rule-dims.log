@@ -68,5 +68,38 @@ Underfull \vbox (badness 10000) detected at line 9
 l.10 \showbox0
               
 
+
+Underfull \hbox (badness 10000) detected at line 11
+ 
+
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(*+*)x5.0
+
+> \box0=
+\hbox(0.0+0.0)x20.0
+.\leaders 4.0
+..\rule(*+*)x5.0
+
+! OK.
+l.12 \showbox0
+              
+
+
+Underfull \vbox (badness 10000) detected at line 13
+
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+0.0)x*
+
+> \box0=
+\vbox(20.0+0.0)x0.0
+.\leaders 4.0
+..\rule(2.0+0.0)x*
+
+! OK.
+l.14 \showbox0
+              
+
  )
 No pages of output.

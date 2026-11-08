@@ -1,0 +1,74 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-zero-glue.tex
+(./11-boxes-leaders-zero-glue.tex (./prelude.tex)
+Underfull \hbox (badness 10000) detected at line 5
+
+
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+! OK.
+l.6 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 8
+
+
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+! OK.
+l.9 \showbox0
+             
+
+
+Underfull \hbox (badness 10000) detected at line 11
+
+
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+! OK.
+l.12 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 13
+ 
+
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(0.0+0.0)x5.0
+.\leaders 0.0
+..\hbox(0.0+0.0)x0.0
+
+! OK.
+l.14 \showbox0
+              
+
+ )
+No pages of output.

@@ -734,7 +734,7 @@ impl Vm {
                 // has no trailing glue.
                 let mut value = match m {
                     LAST_KERN_CODE => ScannedValue::Dimen(0),
-                    LAST_SKIP_CODE => ScannedValue::Glue(GlueSpec::default()),
+                    LAST_SKIP_CODE => ScannedValue::Glue(GlueSpec::shared_zero()),
                     _ => ScannedValue::Int(0),
                 };
                 match tail {

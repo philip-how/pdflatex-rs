@@ -1695,10 +1695,16 @@ impl Vm {
     /// remains unregistered until the M3 backend exists; an M3 handler can
     /// take that branch without changing leaders construction or packing.
     pub fn leader_ship(&mut self) {
-        let kind = match self.cur_chr as u8 {
-            A_LEADERS => LeaderKind::Aligned,
-            C_LEADERS => LeaderKind::Centered,
-            X_LEADERS => LeaderKind::Expanded,
+        let kind = match self.cur_chr {
+            x if x == A_LEADERS as i32 => LeaderKind::Aligned,
+            x if x == C_LEADERS as i32 => LeaderKind::Centered,
+            x if x == X_LEADERS as i32 => LeaderKind::Expanded,
+            x if x == SHIP_OUT_CHR => {
+                // M3 seam: `\shipout` will be registered with this chr
+                // code and take over here; leaders never call shipout.
+                self.unimplemented_command();
+                return;
+            }
             _ => {
                 self.unimplemented_command();
                 return;
@@ -1756,6 +1762,9 @@ impl Vm {
             } else {
                 let mut spec = self.eqtb.glue_par(BASELINE_SKIP_CODE);
                 spec.width = d;
+                // `new_skip_param` copies the parameter into a fresh spec,
+                // so even an all-zero result is not `zero_glue`.
+                spec.shared_zero = false;
                 self.nodes.alloc(Node::Glue {
                     spec,
                     subtype: BASELINE_SKIP_CODE as u8 + 1,
@@ -2237,6 +2246,8 @@ impl Vm {
                     } else {
                         0
                     };
+                    // §974 `new_skip_param` produces a fresh specification.
+                    spec.shared_zero = false;
                     let glue = self.nodes.alloc(Node::Glue {
                         spec,
                         subtype: SPLIT_TOP_SKIP_CODE as u8 + 1,
@@ -2555,6 +2566,8 @@ impl Vm {
             shrink: p(4),
             stretch_order: 0,
             shrink_order: 0,
+            // Font-backed interword glue is a fresh specification.
+            shared_zero: false,
         }
     }
 
@@ -2620,21 +2633,12 @@ impl Vm {
                 | Some(Node::Adjust(_))
                 | Some(Node::Unset(_)) => self.print_str("[]"),
                 Some(Node::Rule { .. }) => self.print_char(b'|' as i32),
-                Some(Node::Glue { spec, subtype, .. }) => {
-                    // §173: `if glue_ptr(p)<>zero_glue`.  Glue specs are
-                    // held by value here.  Parameter glues whose current
-                    // value is all zero stand in for TeX's shared
-                    // `zero_glue`; the thin/med/thick math-spacing glues
-                    // (subtypes above `thin_mu_skip_code`) are created with
-                    // `new_glue(math_glue(...))` and always print a space,
-                    // even when their values are zero.
-                    let math_spacing = subtype as usize > THIN_MU_SKIP_CODE
-                        && subtype as usize <= THICK_MU_SKIP_CODE + 1;
-                    let zero_param = spec == GlueSpec::default()
-                        && subtype >= 1
-                        && subtype <= 18
-                        && !math_spacing;
-                    if !zero_param && subtype != COND_MATH_GLUE {
+                Some(Node::Glue { spec, .. }) => {
+                    // §173: `if glue_ptr(p)<>zero_glue`.  The value model
+                    // records TeX's pointer identity so an explicit
+                    // `\hskip 0pt` (fresh spec) still prints, while a glue
+                    // register holding `zero_glue` does not.
+                    if !spec.shared_zero {
                         self.print_char(b' ' as i32);
                     }
                 }
@@ -3376,6 +3380,16 @@ mod tests {
             0,
             "leader copy/flush leaked the leader node or its box"
         );
+    }
+
+    #[test]
+    fn glue_spec_equality_ignores_tex_pointer_identity() {
+        // Dimensions and orders are the value; `shared_zero` is only the
+        // `short_display` pointer-identity marker, so code that tests a
+        // parameter against `zero_glue` must still see an all-zero value.
+        assert_eq!(GlueSpec::default(), GlueSpec::shared_zero());
+        assert!(!GlueSpec::default().shared_zero);
+        assert!(GlueSpec::shared_zero().shared_zero);
     }
 
     #[test]

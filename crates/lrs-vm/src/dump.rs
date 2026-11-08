@@ -18,10 +18,11 @@ use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, T
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 13: schema 12 plus the transient `BoxContext::Leader` variant used
-// while a `\leaders` box or rule is being scanned.  Ordinary dumps reject
+// while a `\leaders` box or rule is being scanned, and the
+// `GlueSpec.shared_zero` pointer-identity marker.  Ordinary dumps reject
 // open groups (and therefore never contain a leader context), but the
-// serialized `BoxContext` enum gained a variant, so the layout takes the
-// next free version.  Schema 12: the merged main schema 10 (whose corrected
+// serialized layouts gained a variant/field, so the layout takes the next
+// free version.  Schema 12: the merged main schema 10 (whose corrected
 // immediate-extension meanings make schema 9 unreadable) plus the M2e page
 // builder: page and contribution lists, page insertion classes, held-over
 // insertions, top/first/bot marks, e-TeX mark classes and the open-insertion

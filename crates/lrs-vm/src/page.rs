@@ -1332,6 +1332,8 @@ impl Vm {
         } else {
             0
         };
+        // §980 `new_skip_param` produces a fresh specification.
+        spec.shared_zero = false;
         let q = self.nodes.alloc(Node::Glue {
             spec,
             subtype: TOP_SKIP_CODE as u8 + 1,
