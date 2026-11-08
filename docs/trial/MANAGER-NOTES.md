@@ -113,7 +113,7 @@ next.  Keep it short; replace, don't append history.
    - Math constructions candidate290bc374, origin/t3/math-accent-noads,
      worktree t3-80a0552e. Accents/fractions/radicals/delimiters/lines/vcenter/
      displays+eqno, reportedPASSING256, schema9 unchanged after latestmain.
-     Independentchecks running (session38465/log /tmp/latex-rs-math-constructions-verification.log);
+     Independent VM/kpse/trace/reload checks GREEN, PASSING256;
      five liveedge/display spotchecks equalpdfTeX. Optimized formatdriver
      independently exits3(engineexit1), firstdiff934,newmarks22348/22349;
      noformatacceptance. Handoff saidexit1: that was engine, notdriver.
