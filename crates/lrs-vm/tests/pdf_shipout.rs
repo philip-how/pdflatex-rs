@@ -155,6 +155,12 @@ fn cumulative_glue_rounding_matches_pdftex() {
 }
 
 #[test]
+fn vertical_glue_kerns_raise_and_lower_match_pdftex() {
+    let run = run_ok("s4shift", "s4-shift");
+    verify_against_oracle(&run);
+}
+
+#[test]
 fn huge_page_recovery_counts_and_deferred_write_order() {
     let run = run_ok("boundary", "boundary");
     verify_against_oracle(&run);
@@ -241,6 +247,17 @@ fn default_output_ships_box255() {
 }
 
 #[test]
+fn count_labels_print_through_the_last_nonzero_count() {
+    let run = run_ok("counts", "counts");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains("[1.2.0.4]"),
+        "count label must cover count0..count3:\n{}",
+        run.log
+    );
+}
+
+#[test]
 fn void_shipout_is_a_noop_and_empty_box_is_a_page() {
     let run = run_ok("empty", "empty-void");
     verify_against_oracle(&run);
@@ -275,13 +292,13 @@ fn conventional_xref_is_used_even_when_object_streams_are_requested() {
     verify_against_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
-        bytes
-            .windows(b"/ObjStm".len())
-            .all(|w| w != b"/ObjStm"),
+        bytes.windows(b"/ObjStm".len()).all(|w| w != b"/ObjStm"),
         "first slice must not pretend to emit object streams"
     );
     assert!(
-        bytes.windows(b"/Type /XRef".len()).all(|w| w != b"/Type /XRef"),
+        bytes
+            .windows(b"/Type /XRef".len())
+            .all(|w| w != b"/Type /XRef"),
         "first slice must use the conventional xref table"
     );
 }
@@ -339,7 +356,9 @@ fn committed_oracles_are_pinned_pdftex_files() {
     for name in [
         "s1-rules",
         "s1b-running",
+        "counts",
         "s4b-cumglue",
+        "s4-shift",
         "boundary",
         "huge-untraced",
         "default-output",

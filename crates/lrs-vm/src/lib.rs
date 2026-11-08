@@ -1139,13 +1139,13 @@ impl Vm {
             self.print_nl("Output written on ");
             self.print_str(&name);
             self.print_str(" (");
-            self.print_int(pages as i32);
+            self.print_str(&pages.to_string());
             self.print_str(" page");
             if pages != 1 {
                 self.print_char(b's' as i32);
             }
             self.print_str(", ");
-            self.print_int(bytes as i32);
+            self.print_str(&bytes.to_string());
             self.print_str(" bytes).");
             self.print_ln();
         }

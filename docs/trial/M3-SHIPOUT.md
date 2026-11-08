@@ -115,7 +115,7 @@ are locked once per document.
 
 ## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
 
-15 live fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
+17 live fixtures compare `lrs-vm` PDFs with committed pinned pdfTeX
 1.40.29 oracles (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi
@@ -128,6 +128,8 @@ drop or rewrite operators/numbers).
   uncompressed stream (`\pdfcompresslevel=0`).
 - `s4b-cumglue` — fractional-sp cumulative stretch/shrink, exact rule x
   positions.
+- `s4-shift` — vertical glue with plus/minus, kerns, raised and lowered child
+  boxes/rules with depth.
 - `boundary` — huge page rejected before traversal/writes; `dead_cycles`
   resets, box0 is void, counts stay 42, three `[42]` labels, two accepted
   pages, rejected deferred open/write/close never runs, accepted file is
@@ -136,6 +138,8 @@ drop or rewrite operators/numbers).
 - `huge-untraced` — with `\tracingoutput` off, huge rejection emits both the
   `Huge page` error and `The following box has been deleted:` diagnostic;
   dead cycles reset, box0 is void, one accepted page.
+- `counts` — `[1.2.0.4]` prints count0 through the last nonzero count;
+  counts are never modified.
 - `default-output` — empty `\output` ships box 255 through the shared hook.
 - `empty-void` — void `\shipout` no-op (dead cycles stays 7), empty hbox is one
   page and resets dead cycles.
