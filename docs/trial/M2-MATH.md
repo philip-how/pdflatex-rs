@@ -48,7 +48,10 @@ The first candidate's seven verified edge bugs are fixed against
    and leaves `y` in the surrounding mlist, as TeX does.
 6. `main_control` dispatches `char_given` like `letter`/`other_char` in
    math and horizontal mode.  `\chardef\xx=65` then `$\xx$` gives
-   `\teni A`; `\mathord\xx` and text `A\xx B` also match.
+   `\teni A`; `\mathord\xx` and text `A\xx B` also match.  Vertical-mode
+   `char_given` still follows the pre-existing "typesetting characters"
+   placeholder because starting a paragraph is M2b's `new_graf`, not
+   duplicated here.
 7. `scan_dimen` applies `attach_sign` (and the optional space) after both
    `mu` and infinite (`fil`/`fill`) units, without double-negating the
    glue width that `scan_glue` handles itself.  Negative and positive
