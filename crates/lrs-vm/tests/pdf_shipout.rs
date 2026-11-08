@@ -599,6 +599,44 @@ fn multisize_fonts_share_the_canonical_resource() {
 }
 
 #[test]
+fn cmap_lookahead_at_slot_255_matches_pdftex() {
+    let run = run_ok("font-sentinel", "font-cmap-sentinel");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log.contains("Output written on font-cmap-sentinel.pdf (1 page,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn shared_font_resource_preserves_text_size_switches() {
+    let run = run_ok("font-same-baseline", "font-same-baseline");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.matches("/Type /Font\n").count() == 1,
+        "cmr10 at two sizes must share one canonical font object"
+    );
+}
+
+#[test]
+fn widths_use_the_quantized_pdf_font_size() {
+    let run = run_ok("font-small-width", "font-small-width");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn cmap_ranges_use_current_unicode_and_last_byte() {
+    let run = run_ok("font-cmap-range", "font-cmap-range");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
 fn ligatures_and_kerns_paint_their_own_characters() {
     let run = run_ok("s2liga", "s2-ligature");
     verify_against_oracle(&run);

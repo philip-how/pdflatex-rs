@@ -1034,7 +1034,9 @@ pub fn write_tounicode(
         None => name.push_str("builtin"),
     }
 
-    let mut gtab: [Option<UniRendered>; 256] = std::array::from_fn(|_| None);
+    // `gtab[257]` in tounicode.c: the extra slot is the UNI_UNDEF sentinel
+    // that bounds the lookahead at slot 255.
+    let mut gtab: [Option<UniRendered>; 257] = std::array::from_fn(|_| None);
     for (i, glyph) in encoding.iter().enumerate() {
         gtab[i] = glyph_unicode(glyph.as_deref(), tfm_name, map);
     }
@@ -1051,13 +1053,20 @@ pub fn write_tounicode(
             i += 1;
         } else {
             let j = i;
-            let Some(UniRendered::Numeric(code)) = gtab[i] else {
-                unreachable!()
-            };
-            while i < 256
-                && matches!(gtab[i + 1], Some(UniRendered::Numeric(next)) if code + (i as u32 - j as u32) + 1 == next)
-                && last_byte_valid(j, i, code)
-            {
+            // tounicode.c compares each *current* code with its successor
+            // and validates the last byte at the current position, not the
+            // initial one.  gtab[256] is UNI_UNDEF, so the lookahead fails
+            // there naturally.
+            while i < 256 {
+                let Some(UniRendered::Numeric(current)) = gtab[i] else {
+                    unreachable!()
+                };
+                let Some(UniRendered::Numeric(next)) = gtab[i + 1] else {
+                    break;
+                };
+                if current.checked_add(1) != Some(next) || !last_byte_valid(j, i, current) {
+                    break;
+                }
                 i += 1;
             }
             i += 1;
@@ -1340,6 +1349,49 @@ mod tests {
             "{cmap}"
         );
         assert!(cmap.contains("0 beginbfchar\nendbfchar"));
+    }
+
+    #[test]
+    fn cmap_sentinel_at_255_keeps_lookahead_bounded() {
+        // tounicode.c allocates gtab[257] and sets gtab[256] = UNI_UNDEF.
+        // A numeric entry in the last encoding slot must not read past it.
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        let _ = map.define(b"germandbls", b"00FF");
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        encoding[65] = Some(b"A".to_vec());
+        encoding[255] = Some(b"germandbls".to_vec());
+        let cmap = write_tounicode(&encoding, "ecrm1000", Some("cm-super-t1.enc"), &map);
+        assert!(cmap.contains("<FF> <00FF>"), "{cmap}");
+        // The dummy `A` name has no mapping and must stay absent; the point
+        // is that slot 255 still completes without reading gtab[256].
+        assert!(!cmap.contains("<41>"), "{cmap}");
+    }
+
+    #[test]
+    fn cmap_ranges_use_the_current_code_and_its_last_byte() {
+        // CMap range <41>..<42> increment 00FD..00FE; FF cannot join because
+        // the last byte of <00FF> at position 67 would exceed 255-(67-65),
+        // and <FF> itself is invalid at any width.  pdfTeX emits C and D as
+        // bfchar entries.
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        for (name, value) in [
+            (b"A".as_slice(), b"00FD".as_slice()),
+            (b"B".as_slice(), b"00FE".as_slice()),
+            (b"C".as_slice(), b"00FF".as_slice()),
+            (b"D".as_slice(), b"0100".as_slice()),
+        ] {
+            let _ = map.define(name, value);
+        }
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        for (code, name) in [(65u8, b"A"), (66, b"B"), (67, b"C"), (68, b"D")] {
+            encoding[code as usize] = Some(name.to_vec());
+        }
+        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
+        assert!(cmap.contains("1 beginbfrange\n<41> <42> <00FD>\nendbfrange"), "{cmap}");
+        assert!(
+            cmap.contains("2 beginbfchar\n<43> <00FF>\n<44> <0100>\nendbfchar"),
+            "{cmap}"
+        );
     }
 
     #[test]

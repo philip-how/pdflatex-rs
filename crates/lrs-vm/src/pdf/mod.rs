@@ -18,7 +18,7 @@ use crate::fonts::FontInfo;
 pub use object::{ObjectStore, PdfObjId, PdfRef};
 pub use shipout::{RejectReason, SHIP_OUT_CODE, ShipoutError, ShipoutOutcome, ShipoutSource};
 
-use content::{divide_scaled, format_mag_bp, min_bp_val};
+use content::{divide_scaled, format_mag_bp, min_bp_val, ONE_HUNDRED_BP};
 use font::FontFace;
 
 fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str) {
@@ -335,7 +335,11 @@ impl PdfDocument {
     }
 
     fn write_widths(&mut self, info: &FontInfo, first: u8, last: u8) -> PdfObjId {
-        let size = info.size.max(1);
+        // pdf_use_font sets pdf_font_size[f] to the scaled_out value of
+        // divide_scaled(font_size[f], one_hundred_bp, 6); writefont.c's
+        // create_charwidth_array divides by that quantized size, not the raw
+        // TFM size.  Keep the exact integer projection.
+        let size = divide_scaled(info.size.max(1), ONE_HUNDRED_BP, 6).1.max(1);
         let mut out = String::from("[");
         if first <= last {
             for code in first..=last {

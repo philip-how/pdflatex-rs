@@ -143,6 +143,10 @@ pub struct ContentBuilder {
     doing_string: bool,
     font: Option<u32>,
     font_size6: i32,
+    /// Raw `font_size[f]` of the current text font.  pdfTeX's `pdf_f` is a
+    /// distinct internal font per size, so the text font identity must carry
+    /// the size even when two fonts share one canonical PDF resource.
+    font_size_sp: i32,
     last_font: Option<u32>,
     last_size6: i32,
     /// Current text origin in sp (origin_h) and upward page coordinate.
@@ -164,6 +168,7 @@ impl ContentBuilder {
             doing_string: false,
             font: None,
             font_size6: 0,
+            font_size_sp: 0,
             last_font: None,
             last_size6: 0,
             h: 0,
@@ -202,6 +207,7 @@ impl ContentBuilder {
         self.push_str("BT\n");
         self.doing_text = true;
         self.font = None;
+        self.font_size_sp = 0;
         self.last_font = None;
         self.last_size6 = 0;
         self.doing_string = false;
@@ -225,6 +231,7 @@ impl ContentBuilder {
     /// bp at four decimals (`pdf_font_size` uses `scaled_out`).
     fn set_font(&mut self, font: u32, size_sp: i32) {
         self.font = Some(font);
+        self.font_size_sp = size_sp;
         // pdfTeX compares the raw `font_size` (sp), not the printed value,
         // but advances and TJ adjustments use `pdf_font_size := scaled_out`
         // (the printed bp value projected back into sp).
@@ -277,7 +284,11 @@ impl ContentBuilder {
         if started_text {
             self.begin_text();
         }
-        if self.font != Some(font) {
+        // pdf_begin_string switches when pdf_f <> f.  Our canonical `font`
+        // is a shared resource number, so compare the internal font+size
+        // identity that pdfTeX carries in `f`/`font_size[f]`; the Tf operand
+        // still uses the canonical resource.
+        if self.font != Some(font) || self.font_size_sp != size_sp {
             self.end_string();
             self.set_font(font, size_sp);
         }
@@ -427,6 +438,24 @@ mod tests {
         assert_eq!(divide_scaled(1, 2, 0).0, 1);
         // Negative values are printed with the same magnitude rounding.
         assert_eq!(format_bp(-655_360, 3), "-9.963");
+    }
+
+    #[test]
+    fn shared_resource_identity_still_switches_text_size() {
+        // cmr10 10pt -> 20pt -> 10pt share /F1 but are distinct TeX fonts;
+        // pdf_begin_string compares pdf_f, which carries the size.
+        let mut b = ContentBuilder::new(3, 6_553_600);
+        for size in [655_360, 1_310_720, 655_360] {
+            b.begin_string(655_360, 6_553_600, 1, size).unwrap();
+            b.print_char(b'A');
+            b.advance_char_width(491_520);
+        }
+        b.end_text();
+        let text = String::from_utf8(b.into_bytes()).unwrap();
+        assert_eq!(text.matches("/F1 9.9626 Tf").count(), 2, "{text}");
+        assert_eq!(text.matches("/F1 19.9253 Tf").count(), 1, "{text}");
+        let large = text.find("/F1 19.9253 Tf").unwrap();
+        assert!(text[large..].contains("/F1 9.9626 Tf"), "{text}");
     }
 
     #[test]
