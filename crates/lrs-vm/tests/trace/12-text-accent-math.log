@@ -1,0 +1,67 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**12-text-accent-math.tex
+(./12-text-accent-math.tex (./prelude.tex)
+! Please use \mathaccent for accents in math mode.
+l.6 \setbox0=\hbox{$a\accent
+                            94 b$}
+I'm changing \accent to \mathaccent here; wish me luck.
+(Accents are not the same in formulas as they are in text.)
+
+! Math formula deleted: Insufficient symbol fonts.
+l.6 \setbox0=\hbox{$a\accent94 b$
+                                 }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.7 \showbox0
+             
+
+! Please use \mathaccent for accents in math mode.
+l.8 \setbox0=\hbox{$a\accent
+                            "705E b$}
+I'm changing \accent to \mathaccent here; wish me luck.
+(Accents are not the same in formulas as they are in text.)
+
+! Math formula deleted: Insufficient symbol fonts.
+l.8 \setbox0=\hbox{$a\accent"705E b$
+                                    }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.9 \showbox0
+             
+
+! Math formula deleted: Insufficient symbol fonts.
+l.10 \setbox0=\hbox{$a\mathaccent"705E b$
+                                         }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

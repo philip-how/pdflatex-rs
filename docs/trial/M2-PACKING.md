@@ -67,11 +67,12 @@ glue_order/subtype`; `UnsetNode` now also carries `shift`, matching
   used **version 7** (see `M2B-PARAGRAPHS.md`); the M2c math candidate
   independently used version 6.  The combined integration candidate is
   **version 8**; the M2d alignment slice on top of it takes the next free
-  layout, **version 9**.  The M2e page-builder slice takes **version 11**
-  (the reviewed math track kept 9, so 10 remains unused); see
-  `M2-PAGES.md`.  Each header assertion requires its own version and
-  rejects every older layout (5-7 for schema 8, 5-8 for schema 9, 5-10 for
-  schema 11).
+  layout, **version 9**.  Main's text slice takes **version 10** for the
+  corrected immediate-extension meanings, and the combined M2e page-builder
+  tree takes **version 12** (the standalone page layout 11 is rejected
+  because it predates that semantic change); see `M2-PAGES.md`.  Each
+  header assertion requires its own version and rejects every older layout
+  (5-7 for schema 8, 5-8 for schema 9, 5-11 for schema 12).
 
 ## Source sections
 

@@ -1,0 +1,42 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**12-text-accent-setbox.tex
+(./12-text-accent-setbox.tex (./prelude.tex)
+! Improper \setbox.
+<recently read> =
+                 
+l.4 \setbox0=\hbox{\accent94\setbox1=
+                                     \hbox{x}e}
+Sorry, \setbox is not allowed after \halign in a display,
+or between \accent and an accented character.
+
+> \box0=
+\hbox(6.94444+0.0)x14.72226
+.\f ^
+.\hbox(4.30554+0.0)x5.2778
+..\f x
+.\f e
+
+! OK.
+<to be read again> 
+                   \showbox 
+l.5 \showbox0\showbox
+                     1
+
+> \box1=void
+
+! OK.
+l.5 \showbox0\showbox1
+                      
+
+> \box1=
+\hbox(4.30554+1.94444)x5.2778
+.\f y
+
+! OK.
+l.6 \setbox1=\hbox{y}\showbox1
+                              
+
+ )
+No pages of output.

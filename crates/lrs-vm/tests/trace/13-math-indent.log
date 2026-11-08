@@ -1,0 +1,154 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-indent.tex
+(./13-math-indent.tex (./prelude.tex)
+! Math formula deleted: Insufficient symbol fonts.
+l.7 \setbox0=\hbox{$\indent a$
+                              }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.8 \showbox0
+             
+
+! Math formula deleted: Insufficient symbol fonts.
+l.9 \setbox0=\hbox{$a\indent b$
+                               }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.10 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.11 \setbox0=\hbox{$a\indent b\indent c$
+                                         }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.13 \setbox0=\hbox{$x^{a\indent b}$
+                                    }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.15 \setbox0=\hbox{${a\indent b}$
+                                  }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.16 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.17 \setbox0=\hbox{$\indent\over 2$
+                                    }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 19--19
+[]
+
+\hbox(0.0+0.0)x80.0
+.\hbox(0.0+0.0)x10.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+! Math formula deleted: Insufficient symbol fonts.
+l.19 \setbox0=\vbox{\hsize=80pt $$a\indent b$
+                                             $}
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\vbox(0.0+0.0)x80.0
+.\hbox(0.0+0.0)x80.0
+..\hbox(0.0+0.0)x10.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\baselineskip) 0.0
+.\hbox(0.0+0.0)x0.0, shifted 40.0, display
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+
+! OK.
+l.20 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.21 \setbox0=\hbox{$a\noindent b$
+                                  }
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\mathon
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+ )
+No pages of output.

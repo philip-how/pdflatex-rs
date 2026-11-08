@@ -51,8 +51,11 @@ impl Vm {
                 }
                 _ => {}
             },
+            // tex.web §1030: the case is `hmode+spacer`, which includes
+            // restricted horizontal mode (`abs(mode)`); math and vertical
+            // mode ignore spaces.
             SPACER => {
-                if self.mode == HMODE {
+                if self.mode.abs() == HMODE {
                     self.handle_spacer();
                 }
             }
@@ -146,14 +149,7 @@ impl Vm {
             | ADVANCE | MULTIPLY | DIVIDE | SET_INTERACTION | TOKS_REGISTER | ASSIGN_TOKS
             | READ_TO_CS | SET_BOX | HYPH_DATA | DEF_FAMILY | SET_FONT | DEF_FONT | SET_AUX
             | SET_PREV_GRAF | SET_PAGE_DIMEN | SET_PAGE_INT | SET_BOX_DIMEN | SET_SHAPE => {
-                self.prefixed_command();
-                if let Some(tok) = self.after_token.take() {
-                    self.cur_tok = tok;
-                    self.back_input();
-                    if self.cur_input().state == crate::LexState::TokenList {
-                        self.cur_input_mut().index = INSERTED;
-                    }
-                }
+                self.run_prefixed_command();
             }
             MAKE_BOX => self.begin_box(BoxContext::Append),
             KERN => {
@@ -406,6 +402,16 @@ impl Vm {
                 MMODE => self.off_save_math(),
                 _ => self.illegal_case(),
             },
+            // tex.web §1084/§1120: vertical mode starts a paragraph and
+            // rescans the token; horizontal mode uses the text-accent
+            // construction; math mode routes to `math_ac`, which complains
+            // about the `\accent`/`\mathaccent` mix-up and builds the noad.
+            ACCENT => match self.mode.abs() {
+                VMODE => self.start_paragraph_from_token(),
+                HMODE => self.make_accent(),
+                MMODE => self.math_ac(),
+                _ => self.illegal_case(),
+            },
             MARK => self.make_mark(),
             INSERT => self.begin_insert_or_adjust(),
             VADJUST => match self.mode.abs() {
@@ -414,7 +420,7 @@ impl Vm {
                 _ => self.illegal_case(),
             },
             // Typesetting and other later-milestone areas.
-            REMOVE_ITEM | LEADER_SHIP | ACCENT => {
+            REMOVE_ITEM | LEADER_SHIP => {
                 self.unimplemented_command();
             }
             _ => {

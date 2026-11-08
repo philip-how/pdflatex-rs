@@ -2,8 +2,9 @@
 
 Status: the first reviewable page-builder/output-routine slice is implemented
 on `t3/dbbf88eb`, based on the reviewed schema-9 tree at `f196519` (alignment
-aux-state merge `90fdc43`) and merged with the reviewed math constructions
-(`a5b8fb0`/`main 1b4d304`).  Twenty-one live pdfTeX 3.141592653-2.6-1.40.29
+aux-state merge `90fdc43`), merged with the reviewed math constructions
+(`a5b8fb0`/`main 1b4d304`) and the reviewed text/accent/language slice
+(`47f80eb`/`main dd6597e`).  Twenty-one live pdfTeX 3.141592653-2.6-1.40.29
 traces (`scripts/vm-diff.sh`, exact normalizer) cover pages, contributions,
 inserts, TeX82 marks, e-TeX mark classes, `\vadjust`, output reentrancy and
 error cleanup.  This is **not** a claim that M2e or M2 is complete; the gaps
@@ -137,11 +138,14 @@ The page box itself is now covered by `\showbox255` in the other traces.
 
 The page slice serializes page/contribution state, page insertion classes,
 held-over insertions, the class-zero and e-TeX class mark token lists and
-the insert stack.  It uses **schema 11**.  The reviewed math constructions
-kept schema 9 unchanged, so schema 10 remains unused.  `dump::VERSION` is
-11, the header assertion requires 11, and the rejection test covers 5-10.
-As in tex.web `final_cleanup`, `store_fmt_file` discards the current marks
-and e-TeX class tree before the snapshot.
+the insert stack.  It uses **schema 12**: main schema 10 carries the
+corrected immediate-extension meanings (old schema-9 alias entries would
+misdispatch) and this branch adds the page/mark state.  Schema 11 was the
+standalone page layout written before that semantic change, so it is
+rejected too.  `dump::VERSION` is 12, the header assertion requires 12,
+and the rejection test covers 5-11.  As in tex.web `final_cleanup`,
+`store_fmt_file` discards the current marks and e-TeX class tree before
+the snapshot.
 `snapshot::tests::live_page_state_and_mark_aliases_survive_a_snapshot`
 round-trips a live page, insertion class, held insertion, insert stack and
 aliased marks.  As with earlier tracks, this establishes structural
@@ -196,8 +200,8 @@ by `scripts/vm-normalize.py`:
   exercising the `fin_align` page-builder hook.
 
 `cargo test -p lrs-vm -p lrs-kpse` is green and
-`crates/lrs-vm/tests/trace/PASSING` has **279** entries (258 baseline after
-the reviewed math merge plus 21 page/mark traces).  The format-reload test
+`crates/lrs-vm/tests/trace/PASSING` has **286** entries (265 baseline after
+the reviewed math and text merges plus 21 page/mark traces).  The format-reload test
 runs each gated trace twice.
 
 ### Real-format probe (non-gating)

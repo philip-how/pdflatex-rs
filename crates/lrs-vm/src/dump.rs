@@ -17,13 +17,15 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 11: schema 9 plus the M2e page builder: page/contribution split,
-// page insertion classes, held-over insertions, top/first/bot marks, e-TeX
-// mark classes and the open-insertion stack.  The reviewed math track kept
-// schema 9 unchanged, so schema 10 remains unused; this layout takes 11.
-// Any change to the serialized layout must pick a fresh number; version 11
-// rejects every other layout.
-const VERSION: u32 = 11;
+// Schema 12: the merged main schema 10 (whose corrected immediate-extension
+// meanings make schema 9 unreadable) plus the M2e page builder: page and
+// contribution lists, page insertion classes, held-over insertions,
+// top/first/bot marks, e-TeX mark classes and the open-insertion stack.
+// Schema 11 was the standalone page layout built before the extension
+// meanings changed, so it must be rejected too.  Any change to the
+// serialized layout picks a fresh number; version 12 rejects every other
+// layout.
+const VERSION: u32 = 12;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
