@@ -441,6 +441,6 @@ mod tests {
             vm.pdf.glyph_to_unicode.get(b"A"),
             Some(&GlyphUnicodeValue::Numeric(0x41))
         );
-        assert_eq!(vm.history, crate::cmd::WARNING_ISSUED);
+        assert_eq!(vm.history, crate::cmd::SPOTLESS);
     }
 }

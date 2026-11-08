@@ -36,6 +36,46 @@ fn build_map() -> GlyphToUnicode {
 }
 
 #[test]
+fn warning_terminal_history_invocation_and_truncation_match_pdftex() {
+    use std::process::Command;
+    let dir = temp_dir("warnings");
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    ).unwrap();
+    fs::write(dir.join("warn.tex"), "\\input prelude\n\\pdfglyphtounicode{A}{Z}\\end\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "-progname=latex", "warn.tex"])
+        .output().unwrap();
+    assert!(out.status.success());
+    let terminal = String::from_utf8_lossy(&out.stdout);
+    assert!(terminal.contains("pdfTeX warning: pdftex:"), "{terminal}");
+    assert!(!terminal.contains("see the transcript file"), "{terminal}");
+    assert!(!terminal.contains("pdfTeX warning: latex:"), "{terminal}");
+    fs::write(dir.join("long.tex"), format!("\\input prelude\n\\pdfglyphtounicode{{A}}{{{}}}\\end\n", "Z".repeat(1100))).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "long.tex"])
+        .output().unwrap();
+    assert!(out.status.success());
+    let log = fs::read(dir.join("long.log")).unwrap();
+    assert_eq!(log.iter().filter(|&&b| b == b'Z').count(), 982);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn print_cs_and_sprint_cs_distinguish_the_null_sentinel() {
+    let mut vm = Vm::new(BATCH_MODE, true);
+    vm.selector = lrs_vm::NEW_STRING;
+    vm.print_cs(lrs_vm::ids::CsId::NONE);
+    assert_eq!(vm.string_buf, b"\\IMPOSSIBLE.");
+    vm.string_buf.clear();
+    vm.sprint_cs(lrs_vm::ids::CsId::NONE);
+    assert_eq!(vm.string_buf, b"???");
+}
+
+#[test]
 fn real_format_dump_and_reload_preserves_every_map_variant() {
     let dir = temp_dir("dump");
     let base = dir.join("mapfmt");

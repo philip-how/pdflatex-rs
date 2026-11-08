@@ -143,3 +143,20 @@ the real `pdflatex.ini`:
 - M3.2 must consume the table by glyph name, including `tfm:<font>/<glyph>`,
   suffix/components and `uniXXXX` fallbacks; the storage API exposes exact
   keys and values for that work but does not implement it here.
+
+## Sol-high diagnostic review corrections
+
+The mapping parser, exact-byte table and real format persistence passed the
+completed review. Four diagnostic defects were corrected: pdftex_warn no
+longer changes error history, the emulated pdftex invocation identity is
+independent of the resolver's progname override, warning bodies truncate at
+1023 bytes like vsnprintf, and print_cs(0) prints IMPOSSIBLE while sprint_cs(0)
+retains ???. New terminal/API checks and a long-warning live log regression
+pass; full VM/kpse/trace/reload checks are green (PASSING=294).
+
+Manager independently rebuilt the genuine LaTeX format (both engines exit0,
+comparison exits1 on the dump-statistics tail), measured11317622bytes, and
+loaded that actual file through Vm::load_format:5617entries,5404numeric,
+213raw,953font-qualified,0undefined. A debug load measured376.935ms; this
+is distinct from the earlier release27.937ms and review58.8ms measurements.
+No same-build comparative performance benchmark or PDF/CMap parity is claimed.

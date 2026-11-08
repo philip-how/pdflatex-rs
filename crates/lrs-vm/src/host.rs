@@ -25,9 +25,10 @@ fn program_name() -> &'static str {
     PROGRAM_NAME.get().map(String::as_str).unwrap_or("pdftex")
 }
 
-/// `kpse_invocation_name` for diagnostics (`pdftex_warn`).
+/// The emulated executable's diagnostic identity is pdftex. `-progname`
+/// changes the kpathsea resolver qualifier, not this invocation identity.
 pub fn invocation_name() -> &'static str {
-    program_name()
+    "pdftex"
 }
 
 pub struct ReadStream {

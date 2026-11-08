@@ -92,13 +92,10 @@ impl Vm {
         self.print_str("pdfTeX warning: ");
         self.print_str(crate::host::invocation_name());
         self.print_str(": ");
-        for &b in message {
+        for &b in message.iter().take(1023) {
             self.print_char(b as i32);
         }
         self.print_ln();
-        if self.history == SPOTLESS {
-            self.history = WARNING_ISSUED;
-        }
     }
 
     fn give_err_help(&mut self) {
