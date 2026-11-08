@@ -46,6 +46,11 @@ impl Vm {
             return;
         }
         if self.cur_cmd < CALL {
+            // tex.web §366 `<Expand a nonmacro>`: `if tracing_commands>1
+            // then show_cur_cmd_chr` before the expandable command runs.
+            if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 1 {
+                self.show_cur_cmd_chr();
+            }
             // §366: the expandable commands are table-driven, so the
             // conditional and input modules can register theirs without
             // editing this dispatcher.
@@ -185,11 +190,7 @@ impl Vm {
         let mut n = 0usize;
         let mut pstack: Vec<Vec<Token>> = Vec::new();
         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
-            self.begin_diagnostic();
-            self.print_ln();
-            self.print_cs(self.warning_index);
-            self.token_show(body.clone());
-            self.end_diagnostic(false);
+            self.trace_macro_expansion(body.clone());
         }
         let len = body.len();
         let at = |i: usize| -> Token { body.get(i).copied().unwrap_or(Token::end_match()) };
@@ -236,14 +237,8 @@ impl Vm {
                                 pstack.push(param);
                                 n += 1;
                                 if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
-                                    self.begin_diagnostic();
-                                    self.print_nl("");
-                                    self.print_char(match_chr as i32);
-                                    self.print_int(n as i32);
-                                    self.print_str("<-");
-                                    let pl = pstack[n - 1].clone();
-                                    self.show_token_list(&pl, 0, None, 1000);
-                                    self.end_diagnostic(false);
+                                    let param = pstack[n - 1].clone();
+                                    self.trace_macro_argument(match_chr, n, &param);
                                 }
                             }
                             if at(r).is_end_match() {
@@ -415,14 +410,8 @@ impl Vm {
                         pstack.push(param);
                         n += 1;
                         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
-                            self.begin_diagnostic();
-                            self.print_nl("");
-                            self.print_char(match_chr as i32);
-                            self.print_int(n as i32);
-                            self.print_str("<-");
-                            let pl = pstack[n - 1].clone();
-                            self.show_token_list(&pl, 0, None, 1000);
-                            self.end_diagnostic(false);
+                            let param = pstack[n - 1].clone();
+                            self.trace_macro_argument(match_chr, n, &param);
                         }
                     }
                     if at(r).is_end_match() {

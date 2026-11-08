@@ -1,0 +1,21 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**24-tracingcommands-three.tex
+(./24-tracingcommands-three.tex (./prelude.tex)
+{vertical mode: \countdef}
+{\count22}
+{\def}
+{blank space  }
+{\detokenize}
+{blank space  }
+{\unexpanded}
+{\relax}
+{blank space  }
+{\ifnum}
+{true}
+{\relax}
+{\else}
+{\tracingcommands}
+ )
+No pages of output.

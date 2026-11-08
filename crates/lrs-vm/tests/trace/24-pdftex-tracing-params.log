@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**24-pdftex-tracing-params.tex
+(./24-pdftex-tracing-params.tex (./prelude.tex)
+> 0.
+l.2 \showthe\tracingstacklevels
+                               
+
+> 0.
+l.3 \showthe\partokencontext
+                            
+
+> -1.
+l.4 \showthe\showstream
+                       
+
+> \partokenname=\partokenname.
+l.5 \show\partokenname
+                      
+
+ )
+No pages of output.

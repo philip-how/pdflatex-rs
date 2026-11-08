@@ -1,0 +1,27 @@
+\input prelude
+\immediate\openout0=26-showstream.out
+\showstream=0
+\show\relax
+\showthe\count0
+\showtokens{abc}
+\showbox0
+\showlists
+\begingroup\showgroups\endgroup
+\iftrue\showifs\fi
+\tracingcommands=1
+\count0=1
+\tracingcommands=0
+\tracingmacros=1
+\def\redirected#1{\relax}
+\redirected{x}
+\tracingmacros=0
+\immediate\closeout0
+\showstream=0
+\show\relax
+\showstream=16
+\showthe\count0
+\showstream=1
+\show\relax
+\showstream=-1
+\show\relax
+\end

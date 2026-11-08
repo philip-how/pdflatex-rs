@@ -162,3 +162,16 @@
 17-hyph-pattern-loading
 23-dimension-overflow
 11-boxes-vsplit-shrink-break
+24-register-command-print
+24-pdftex-tracing-params
+24-tracingcommands-three
+25-if-limit-nested-expandafter
+25-pdffilesize-dev-null
+25-numexpr-hex-other-catcode
+25-ifx-macro-text
+26-showstream
+26-tracingstacklevels-input
+26-tracingstacklevels-macros
+26-read-readline-print
+26-unless-print-trace
+27-tracingstacklevels-negative

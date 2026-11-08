@@ -1,0 +1,25 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**25-numexpr-hex-other-catcode.tex
+(./25-numexpr-hex-other-catcode.tex (./prelude.tex)
+{vertical mode: \catcode}
+{\catcode}
+{\catcode}
+{\edef}
+{\csname}
+{\the}
+{blank space  }
+{\message}
+ [\X171 ]
+{blank space  }
+{\edef}
+{\csname}
+{\the}
+{blank space  }
+{\message}
+ [\Y175 ]
+{blank space  }
+{\tracingcommands}
+ )
+No pages of output.

@@ -7,6 +7,10 @@ Only these four rules are applied (see docs/trial/PLAN.md, "Oracle and tests"):
 2. drop date/time-only lines,
 3. replace absolute paths such as /usr/share/texmf/foo.tex with foo.tex,
 4. drop the memory-usage report and everything after it.
+
+Input and output are streamed line by line: a capped 1.2 GB tracing log is
+normalized without loading the whole file (or its normalized form) into
+memory.
 """
 
 import re
@@ -34,8 +38,17 @@ ABSOLUTE_PATH = re.compile(
 MEMORY = "Here is how much of TeX's memory you used:"
 
 
+def text_lines(stream):
+    """Yield logical lines without their newline, like str.splitlines().
+
+    Text-mode stdin translates CRLF. Splitting each physical line also
+    preserves the old treatment of form feeds and Unicode line separators.
+    """
+    for raw in stream:
+        yield from raw.splitlines()
+
+
 def normalize(lines):
-    out = []
     for number, line in enumerate(lines):
         if number == 0:
             continue
@@ -43,15 +56,13 @@ def normalize(lines):
             continue
         if line.lstrip().startswith(MEMORY):
             break
-        out.append(ABSOLUTE_PATH.sub(r"\1", line))
-    return out
+        yield ABSOLUTE_PATH.sub(r"\1", line)
 
 
 def main():
-    lines = sys.stdin.read().splitlines()
-    out = normalize(lines)
-    if out:
-        sys.stdout.write("\n".join(out) + "\n")
+    for line in normalize(text_lines(sys.stdin)):
+        sys.stdout.write(line)
+        sys.stdout.write("\n")
 
 
 if __name__ == "__main__":

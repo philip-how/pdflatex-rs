@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**25-ifx-macro-text.tex
+(./25-ifx-macro-text.tex (./prelude.tex)
+{vertical mode: \def}
+{\def}
+{blank space  }
+{\ifx}
+{true}
+{\message}
+ T
+{\else}
+{\def}
+{\def}
+{blank space  }
+{\ifx}
+{true}
+{\message}
+ T2
+{\else}
+{\protected}
+{\def}
+{\protected}
+{\def}
+{blank space  }
+{\ifx}
+{true}
+{\message}
+ T3
+{\else}
+{\ifx}
+{false}
+{\message}
+ E4
+{\fi}
+{\tracingcommands}
+ )
+No pages of output.

@@ -1,0 +1,13 @@
+% tex.web §404: hex A-F may be letter or other_char tokens.  expl3 stores
+% the byte table as catcode-12 characters and builds csnames such as
+% `c__str_byte_ \int_eval:n {"AB} _tl`; a "catcode-12 A-F must be a digit"
+% bug left the \relax terminator in the \csname and aborted the format.
+\input prelude
+\tracingcommands=3
+\catcode`\A=12 \catcode`\B=12 \catcode`\F=12
+\edef\x{\csname X\the\numexpr "AB\relax\endcsname}
+\message{[\x]}
+\edef\y{\csname Y\the\numexpr "AF\relax\endcsname}
+\message{[\y]}
+\tracingcommands=0
+\end
