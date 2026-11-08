@@ -138,7 +138,8 @@ next.  Keep it short; replace, don't append history.
    `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3Abc171921-f035-4b49-9fdf-d9fac6351e52`.
    Verify with genuine customoutput/showbox255 routines; no fake shipout
    while PDFbackend absent. Math reserves serializedschema10 if needed,
-   pagebuilder11; a futurecombinedlayout uses fresh12. Math agent steered
+   pagebuilder11; final page integration with main10 uses fresh12 to also
+   reject obsolete extension meanings in earlier page11 checkpoints. Agent steered
    to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
    Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
@@ -162,8 +163,13 @@ next.  Keep it short; replace, don't append history.
    machinery makes it useful. User authorizes effective parallelism but not
    agents merely to fill slots; no third harness task was launched. Track
    complete-pass, not rate, when it becomes the next useful conformance step.
-5. M3 PDF back end: start with a design review (lossless shipout interface,
-   what of `lrs-pdf` is reusable after audit) before any code.
+5. **M3 PDF design/reuse audit running, not implementation:** DeepSeek
+   research task `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A818b371a-bb48-4cca-9185-0d38a3fccf26`.
+   Writes M3-PDF-DESIGN.md only: lossless shipout API, integer positioning,
+   font/image/object/compression reuse matrix with verified file:line evidence,
+   probes/smoke oracles and unresolved page interface questions. No backend
+   code or oldDocument-model routing. Get Sol explicitlyHIGH designreview
+   before assigning M3 implementation; M2e still owns page/output/marks.
 
 ## Known debts
 
