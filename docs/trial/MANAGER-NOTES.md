@@ -68,8 +68,13 @@ next.  Keep it short; replace, don't append history.
    and explicit snapshot DTO (schema 3), reviewed by Grok and merged at
    `f9637c0`. Local VM/kpse tests green. Follow-up fixes the octal dimension
    bound in attach_fraction; PASSING=155 after its regression trace.
-2. **latex.ltx format build driver** (brief in chat), recovered on
-   `t3/30cdac9d` at `4feeded` (unverified WIP, includes original 0429a8d).  Start it after fix 1 (streaming
+2. **latex.ltx format build driver:** candidate `t3/30cdac9d` at `c4bd351`,
+   independently VM/kpse-green, PASSING=158 (three new live oracle checks).
+   Grok review pending, especially new primitives and driver safety. Current
+   real-format divergence: normalized trace line 10110, expl3-code.tex:3274,
+   repeated else in insert_relax while expanding variant macros/expanded.
+   Next implementation task: reduce and fix this conditional/expansion loop
+   on a separate feature branch based on the candidate; no M1 acceptance yet.  Start it after fix 1 (streaming
    output) is pushed, and have it merge `vm-review-fixes`.  This is the M1
    acceptance loop: first-divergence on `\tracingcommands=3` streams.  Expect
    dozens of small fidelity fixes; it is serial work, one agent.  Possible
