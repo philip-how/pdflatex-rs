@@ -1347,7 +1347,7 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Penalty { penalty }) => {
                         self.try_break(penalty, false);
                     }
-                    Some(Node::Mark(_)) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
+                    Some(Node::Mark { .. }) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
                     _ => {}
                 }
                 prev_p = Some(p);
@@ -1620,7 +1620,7 @@ impl<'a> LineBreaker<'a> {
                 | Node::VList(_)
                 | Node::Rule { .. }
                 | Node::Ins { .. }
-                | Node::Mark(_)
+                | Node::Mark { .. }
                 | Node::Adjust(_)
                 | Node::Ligature { .. }
                 | Node::Disc { .. }
@@ -2619,7 +2619,7 @@ impl<'a> LineBreaker<'a> {
                 | Node::Penalty { .. }
                 | Node::Ins { .. }
                 | Node::Adjust(_)
-                | Node::Mark(_) => break,
+                | Node::Mark { .. } => break,
                 _ => return,
             }
             match self.vm.nodes.link(cur) {

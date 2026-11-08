@@ -483,7 +483,10 @@ impl Vm {
             if let Some(list) = meaning.payload.macro_list() {
                 self.token_show(list);
             }
-        } else if meaning.cmd == TOP_BOT_MARK {
+        } else if meaning.cmd == TOP_BOT_MARK && meaning.payload.as_value() < 5 {
+            // etex.ch §20.296: only the singular mark primitives get the
+            // colon/newline form; \topmarks<n> etc. print as ordinary
+            // primitives.
             self.print_char(b':' as i32);
             self.print_ln();
         }
@@ -749,7 +752,7 @@ impl Vm {
             CHAR_NUM => self.print_esc("char"),
             MATH_CHAR_NUM => self.print_esc("mathchar"),
             DELIM_NUM => self.print_esc("delimiter"),
-            MARK => self.print_esc("mark"),
+            MARK => self.print_esc(if chr_code == 5 { "marks" } else { "mark" }),
             XRAY => match chr_code {
                 0 => self.print_esc("show"),
                 1 => self.print_esc("showbox"),
@@ -1151,13 +1154,19 @@ impl Vm {
                 1 => "unexpanded",
                 _ => "detokenize",
             }),
-            TOP_BOT_MARK => self.print_esc(match chr_code {
-                1 => "firstmark",
-                2 => "botmark",
-                3 => "splitfirstmark",
-                4 => "splitbotmark",
-                _ => "topmark",
-            }),
+            TOP_BOT_MARK => {
+                let plural = chr_code >= 5;
+                self.print_esc(match chr_code % 5 {
+                    1 => "firstmark",
+                    2 => "botmark",
+                    3 => "splitfirstmark",
+                    4 => "splitbotmark",
+                    _ => "topmark",
+                });
+                if plural {
+                    self.print_char(b's' as i32);
+                }
+            }
             CALL => self.print_str("macro"),
             LONG_CALL => self.print_esc("long macro"),
             OUTER_CALL => self.print_esc("outer macro"),

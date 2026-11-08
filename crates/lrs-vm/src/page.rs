@@ -63,7 +63,115 @@ pub struct PageInsClass {
     pub broken_ins: Option<NodeId>,
 }
 
+/// e-TeX §25.382: the five current marks of one non-zero mark class.  The
+/// token lists are `Rc` handles; the snapshot preserves aliases.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MarkClass {
+    pub top: Option<TokenList>,
+    pub first: Option<TokenList>,
+    pub bot: Option<TokenList>,
+    pub split_first: Option<TokenList>,
+    pub split_bot: Option<TokenList>,
+}
+
 impl Vm {
+    // -----------------------------------------------------------------
+    // e-TeX mark classes (§25.382, §45.1012).
+    // -----------------------------------------------------------------
+
+    /// The five current marks for one non-zero mark class.  Class zero is
+    /// kept in the long-standing `top_mark`/`first_mark`/... fields, as in
+    /// tex.web's `cur_mark` array.
+    fn mark_class_mut(&mut self, class: u16) -> &mut MarkClass {
+        self.mark_classes
+            .entry(class)
+            .or_insert_with(MarkClass::default)
+    }
+
+    fn mark_class(&self, class: u16) -> MarkClass {
+        self.mark_classes
+            .get(&class)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// e-TeX `do_marks(fire_up_init, ...)` for all non-zero classes.
+    fn fire_up_init_marks(&mut self) {
+        for class in self.mark_classes.values_mut() {
+            if let Some(bot) = class.bot.clone() {
+                class.first = None;
+                if bot.is_empty() {
+                    class.bot = None;
+                    class.top = None;
+                } else {
+                    class.top = Some(bot);
+                }
+            }
+        }
+        self.mark_classes
+            .retain(|_, class| class.bot.is_some() || class.split_bot.is_some());
+    }
+
+    /// e-TeX `do_marks(fire_up_done, ...)`.
+    fn fire_up_done_marks(&mut self) {
+        for class in self.mark_classes.values_mut() {
+            if class.top.is_some() && class.first.is_none() {
+                class.first = class.top.clone();
+            }
+        }
+    }
+
+    /// e-TeX `<Update the current marks for |fire_up|>` for class != 0.
+    fn update_fire_up_mark_class(&mut self, class: u16, tokens: TokenList) {
+        let entry = self.mark_class_mut(class);
+        if entry.first.is_none() {
+            entry.first = Some(tokens.clone());
+        }
+        entry.bot = Some(tokens);
+    }
+
+    /// e-TeX `do_marks(vsplit_init, ...)`.
+    pub(crate) fn vsplit_init_marks(&mut self) {
+        for class in self.mark_classes.values_mut() {
+            class.split_first = None;
+            class.split_bot = None;
+        }
+        self.mark_classes
+            .retain(|_, class| class.bot.is_some() || class.split_bot.is_some());
+    }
+
+    /// e-TeX `<Update the current marks for |vsplit|>` for class != 0.
+    pub(crate) fn update_vsplit_mark_class(&mut self, class: u16, tokens: TokenList) {
+        let entry = self.mark_class_mut(class);
+        if entry.split_first.is_none() {
+            entry.split_first = Some(tokens.clone());
+            entry.split_bot = Some(tokens);
+        } else {
+            entry.split_bot = Some(tokens);
+        }
+    }
+
+    fn mark_for_class(&self, class: u16, which: i32) -> Option<TokenList> {
+        let marks = if class == 0 {
+            MarkClass {
+                top: self.top_mark.clone(),
+                first: self.first_mark.clone(),
+                bot: self.bot_mark.clone(),
+                split_first: self.split_first_mark.clone(),
+                split_bot: self.split_bot_mark.clone(),
+            }
+        } else {
+            self.mark_class(class)
+        };
+        match which {
+            0 => marks.top,
+            1 => marks.first,
+            2 => marks.bot,
+            3 => marks.split_first,
+            _ => marks.split_bot,
+        }
+    }
+
     // -----------------------------------------------------------------
     // Outer vertical list (contribution list) helpers.
     // -----------------------------------------------------------------
@@ -288,10 +396,16 @@ impl Vm {
     // Marks, insertions and adjustments (§1057, §1094).
     // -----------------------------------------------------------------
 
-    /// §1057 `make_mark`.
+    /// §1057 `make_mark`, including e-TeX `\marks<n>` (§25.382).
     pub(crate) fn make_mark(&mut self) {
+        let class = if self.cur_chr == 0 {
+            0
+        } else {
+            self.scan_register_num();
+            self.cur_val.int() as u16
+        };
         let tokens = TokenList::new(self.scan_toks(false, true));
-        let p = self.nodes.alloc(Node::Mark(tokens));
+        let p = self.nodes.alloc(Node::Mark { class, tokens });
         self.tail_append(p);
     }
 
@@ -358,17 +472,18 @@ impl Vm {
         }
     }
 
-    /// §366: `\topmark`, `\firstmark`, `\botmark`, `\splitfirstmark`,
-    /// `\splitbotmark` insert the appropriate token list.
+    /// §366: `\topmark`/`\firstmark`/`\botmark`/`\splitfirstmark`/
+    /// `\splitbotmark`, plus e-TeX `\topmarks<n>` etc (§25.386).  Codes
+    /// 0..=4 are class zero; codes 5..=9 scan a mark class.
     pub(crate) fn expand_top_bot_mark(&mut self) {
-        let list = match self.cur_chr {
-            1 => self.first_mark.clone(),
-            2 => self.bot_mark.clone(),
-            3 => self.split_first_mark.clone(),
-            4 => self.split_bot_mark.clone(),
-            _ => self.top_mark.clone(),
+        let which = self.cur_chr % 5;
+        let class = if self.cur_chr >= 5 {
+            self.scan_register_num();
+            self.cur_val.int() as u16
+        } else {
+            0
         };
-        if let Some(list) = list {
+        if let Some(list) = self.mark_for_class(class, which) {
             self.begin_token_list(list, MARK_TEXT);
         }
     }
@@ -898,6 +1013,9 @@ impl Vm {
         } else {
             self.assign_int_par(OUTPUT_PENALTY_CODE, INF_PENALTY, true);
         }
+        // e-TeX §45.1012: discard split marks and promote bot to top for all
+        // non-zero mark classes before the TeX82 class-zero action.
+        self.fire_up_init_marks();
         // Marks at the previous page break become the new top mark.
         if let Some(bot) = self.bot_mark.clone() {
             self.top_mark = Some(bot);
@@ -954,11 +1072,15 @@ impl Vm {
                     p = next;
                     continue;
                 }
-                Some(Node::Mark(tokens)) => {
-                    if self.first_mark.is_none() {
-                        self.first_mark = Some(tokens.clone());
+                Some(Node::Mark { class, tokens }) => {
+                    if class == 0 {
+                        if self.first_mark.is_none() {
+                            self.first_mark = Some(tokens.clone());
+                        }
+                        self.bot_mark = Some(tokens);
+                    } else {
+                        self.update_fire_up_mark_class(class, tokens);
                     }
-                    self.bot_mark = Some(tokens);
                 }
                 _ => {}
             }
@@ -968,6 +1090,7 @@ impl Vm {
 
         self.package_page(prev_p);
 
+        self.fire_up_done_marks();
         if self.top_mark.is_some() && self.first_mark.is_none() {
             self.first_mark = self.top_mark.clone();
         }
@@ -1017,15 +1140,12 @@ impl Vm {
         let boxed = self.eqtb.box_regs.get(255);
         self.eqtb.replace_box_reg(255, None);
         if let Some(boxed) = boxed {
-            self.print_err("lrs-vm: the default output routine needs the PDF backend");
-            self.help(&[
-                "\\shipout and PDF generation are the separate M3 back end.",
-                "Define \\output to inspect and clear box255 without shipping,",
-                "as the page-builder trace tests do.",
-            ]);
-            self.error();
             self.nodes.flush_node_list(Some(boxed));
         }
+        // tex.web would ship box 255 here.  PDF/DVI generation is the M3
+        // backend; report a real dependency instead of pretending a page
+        // was output (or looping on the back-input `\end`).
+        self.fatal_error("*** (lrs-vm: the default output routine needs the M3 PDF backend)");
     }
 
     /// §1028 `<Resume the page builder after an output routine...>`.
@@ -1176,7 +1296,7 @@ impl Vm {
                     }
                     self.contribute(p);
                 }
-                Some(Node::Mark(_)) => self.contribute(p),
+                Some(Node::Mark { .. }) => self.contribute(p),
                 Some(Node::Ins { .. }) => {
                     self.append_insertion(p);
                     self.contribute(p);
@@ -1258,6 +1378,7 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("pagedepth", SET_PAGE_DIMEN, 7);
     r.assign_handler(SET_PAGE_DIMEN, Vm::assign_set_page_dimen);
     r.primitive("mark", MARK, 0);
+    r.primitive("marks", MARK, 5);
     r.primitive("insert", INSERT, 0);
     r.primitive("vadjust", VADJUST, 0);
     r.primitive("topmark", TOP_BOT_MARK, 0);
@@ -1265,5 +1386,10 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("botmark", TOP_BOT_MARK, 2);
     r.primitive("splitfirstmark", TOP_BOT_MARK, 3);
     r.primitive("splitbotmark", TOP_BOT_MARK, 4);
+    r.primitive("topmarks", TOP_BOT_MARK, 5);
+    r.primitive("firstmarks", TOP_BOT_MARK, 6);
+    r.primitive("botmarks", TOP_BOT_MARK, 7);
+    r.primitive("splitfirstmarks", TOP_BOT_MARK, 8);
+    r.primitive("splitbotmarks", TOP_BOT_MARK, 9);
     r.expand_handler(TOP_BOT_MARK, Vm::expand_top_bot_mark);
 }

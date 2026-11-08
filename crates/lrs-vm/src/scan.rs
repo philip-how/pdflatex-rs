@@ -710,7 +710,7 @@ impl Vm {
                             Some(crate::nodes::Node::VList(_)) => 2,
                             Some(crate::nodes::Node::Rule { .. }) => 3,
                             Some(crate::nodes::Node::Ins { .. }) => 4,
-                            Some(crate::nodes::Node::Mark(_)) => 5,
+                            Some(crate::nodes::Node::Mark { .. }) => 5,
                             Some(crate::nodes::Node::Adjust(_)) => 6,
                             Some(crate::nodes::Node::Ligature { .. }) => 7,
                             Some(crate::nodes::Node::Disc { .. }) => 8,

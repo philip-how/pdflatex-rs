@@ -62,6 +62,14 @@ impl Vm {
         if self.fatal {
             return;
         }
+        // §1335/etex.ch §51.1335: final_cleanup discards the current marks
+        // (and their e-TeX class tree) immediately before store_fmt_file.
+        self.top_mark = None;
+        self.first_mark = None;
+        self.bot_mark = None;
+        self.split_first_mark = None;
+        self.split_bot_mark = None;
+        self.mark_classes.clear();
         // Snapshot through the explicit format representation: token-list
         // sharing lives in the owned table, not in ambient serializer state.
         // The live state is moved out so capture needs no deep clone; it is
@@ -274,6 +282,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.top_mark = None;
     state.first_mark = None;
     state.bot_mark = None;
+    state.mark_classes.clear();
     state.insert_stack.clear();
     state.last_penalty = 0;
     state.last_kern = 0;

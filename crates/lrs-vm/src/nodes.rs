@@ -501,7 +501,10 @@ pub enum Node {
         split_top: GlueSpec,
         list: Option<NodeId>,
     },
-    Mark(TokenList),
+    Mark {
+        class: u16,
+        tokens: TokenList,
+    },
     Adjust(Option<NodeId>),
     Ligature {
         font: FontId,
@@ -572,7 +575,10 @@ pub(crate) enum FormatNode {
         split_top: GlueSpec,
         list: Option<NodeId>,
     },
-    Mark(TokenRef),
+    Mark {
+        class: u16,
+        tokens: TokenRef,
+    },
     Adjust(Option<NodeId>),
     Ligature {
         font: FontId,
@@ -649,7 +655,10 @@ impl Node {
                 split_top,
                 list,
             },
-            Node::Mark(tokens) => FormatNode::Mark(capture.intern(&tokens)),
+            Node::Mark { class, tokens } => FormatNode::Mark {
+                class,
+                tokens: capture.intern(&tokens),
+            },
             Node::Adjust(list) => FormatNode::Adjust(list),
             Node::Ligature {
                 font,
@@ -734,7 +743,10 @@ impl Node {
                 split_top,
                 list,
             },
-            FormatNode::Mark(tokens) => Node::Mark(resolver.resolve(tokens)?),
+            FormatNode::Mark { class, tokens } => Node::Mark {
+                class,
+                tokens: resolver.resolve(tokens)?,
+            },
             FormatNode::Adjust(list) => Node::Adjust(list),
             FormatNode::Ligature {
                 font,
@@ -1779,7 +1791,7 @@ impl Vm {
             if self.adjust_active
                 && matches!(
                     node,
-                    Some(Node::Ins { .. }) | Some(Node::Mark(_)) | Some(Node::Adjust(_))
+                    Some(Node::Ins { .. }) | Some(Node::Mark { .. }) | Some(Node::Adjust(_))
                 )
             {
                 match prev {
@@ -2166,7 +2178,7 @@ impl Vm {
                     }
                     return head;
                 }
-                Some(Node::Whatsit(_)) | Some(Node::Mark(_)) | Some(Node::Ins { .. }) => {
+                Some(Node::Whatsit(_)) | Some(Node::Mark { .. }) | Some(Node::Ins { .. }) => {
                     prev = Some(id);
                     cur = next;
                 }
@@ -2203,7 +2215,7 @@ impl Vm {
                 | Node::VList(_)
                 | Node::Rule { .. }
                 | Node::Ins { .. }
-                | Node::Mark(_)
+                | Node::Mark { .. }
                 | Node::Adjust(_)
                 | Node::Ligature { .. }
                 | Node::Disc { .. }
@@ -2258,7 +2270,7 @@ impl Vm {
                         cur = self.nodes.link(id);
                         continue;
                     }
-                    Some(Node::Whatsit(_)) | Some(Node::Mark(_)) | Some(Node::Ins { .. }) => {
+                    Some(Node::Whatsit(_)) | Some(Node::Mark { .. }) | Some(Node::Ins { .. }) => {
                         if prev_dp > d {
                             cur_height += prev_dp - d;
                             prev_dp = d;
@@ -2376,6 +2388,7 @@ impl Vm {
     pub fn vsplit(&mut self, n: u16, h: i32) -> Option<NodeId> {
         self.split_first_mark = None;
         self.split_bot_mark = None;
+        self.vsplit_init_marks();
         let v = self.eqtb.box_regs.get(n)?;
         let list = match self.nodes.get(v) {
             Some(Node::VList(b)) => b.list,
@@ -2400,13 +2413,18 @@ impl Vm {
             first_segment = None;
         } else if let Some(mut p) = list {
             loop {
-                if let Some(Node::Mark(tokens)) = self.nodes.get(p) {
+                if let Some(Node::Mark { class, tokens }) = self.nodes.get(p) {
+                    let class = *class;
                     let tokens = tokens.clone();
-                    if self.split_first_mark.is_none() {
-                        self.split_first_mark = Some(tokens.clone());
-                        self.split_bot_mark = Some(tokens);
+                    if class == 0 {
+                        if self.split_first_mark.is_none() {
+                            self.split_first_mark = Some(tokens.clone());
+                            self.split_bot_mark = Some(tokens);
+                        } else {
+                            self.split_bot_mark = Some(tokens);
+                        }
                     } else {
-                        self.split_bot_mark = Some(tokens);
+                        self.update_vsplit_mark_class(class, tokens);
                     }
                 }
                 let next = self.nodes.link(p);
@@ -2527,7 +2545,7 @@ impl Vm {
                 | Some(Node::VList(_))
                 | Some(Node::Ins { .. })
                 | Some(Node::Whatsit(_))
-                | Some(Node::Mark(_))
+                | Some(Node::Mark { .. })
                 | Some(Node::Adjust(_))
                 | Some(Node::Unset(_)) => self.print_str("[]"),
                 Some(Node::Rule { .. }) => self.print_char(b'|' as i32),
@@ -2868,8 +2886,12 @@ impl Vm {
                 self.print_int(float_cost);
                 self.node_list_display(list);
             }
-            Node::Mark(tokens) => {
+            Node::Mark { class, tokens } => {
                 self.print_esc("mark");
+                if class != 0 {
+                    self.print_char(b's' as i32);
+                    self.print_int(class as i32);
+                }
                 self.print_mark_text(&tokens);
             }
             Node::Adjust(list) => {

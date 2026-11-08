@@ -278,6 +278,9 @@ pub struct State {
     pub top_mark: Option<TokenList>,
     pub first_mark: Option<TokenList>,
     pub bot_mark: Option<TokenList>,
+    /// e-TeX §25.382/§45.1012: current marks for classes 1..=32767.  Class 0
+    /// lives in `top_mark`/`first_mark`/`bot_mark`/`split_*` above.
+    pub mark_classes: std::collections::BTreeMap<u16, crate::page::MarkClass>,
     /// §1057: insertion number of each open `\insert`/`\vadjust` group.
     pub insert_stack: Vec<u16>,
 
@@ -458,6 +461,7 @@ impl State {
             top_mark: None,
             first_mark: None,
             bot_mark: None,
+            mark_classes: std::collections::BTreeMap::new(),
             insert_stack: Vec::new(),
             last_penalty: 0,
             last_kern: 0,
