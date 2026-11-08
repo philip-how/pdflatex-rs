@@ -1,0 +1,49 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-showlists.tex
+(./13-math-showlists.tex (./prelude.tex)
+
+### math mode entered at line 8
+\mathord
+.\fam1 a
+^\fam0 2
+_\fam1 i
+\mathbin
+.\fam1 c
+\mathinner
+.\mathrel
+..\fam1 d
+### restricted horizontal mode entered at line 8
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+
+! OK.
+l.8 ...mathbin{c}\mathinner{\mathrel{d}}\showlists
+                                                  $}
+
+> \box0=
+\hbox(10.07336+4.56624)x19.81833
+.\mathon
+.\teni a
+.\vbox(14.6396+0.0)x5.00002, shifted 4.56624
+..\hbox(6.44444+0.0)x5.00002
+...\tenrm 2
+..\kern1.59991
+..\hbox(6.59525+0.0)x3.44513
+...\teni i
+.\glue(\medmuskip) 0.0
+.\teni c
+.\glue(\medmuskip) 0.0
+.\hbox(6.94444+0.0)x5.20486
+..\teni d
+.\mathoff
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.

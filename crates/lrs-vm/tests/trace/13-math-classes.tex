@@ -1,0 +1,17 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\setbox0=\hbox{$\mathord{a}\mathop{b}\mathbin{c}\mathrel{d}\mathopen{e}\mathclose{f}\mathpunct{g}\mathinner{h}$}
+\showbox0
+\setbox0=\hbox{$\scriptstyle x+\scriptscriptstyle y$}
+\showbox0
+\setbox0=\hbox{$\mathchoice{D}{T}{S}{s}$}
+\showbox0
+\show\mathord \show\mathop \show\mathbin \show\mathrel
+\show\mathopen \show\mathclose \show\mathpunct \show\mathinner
+\end

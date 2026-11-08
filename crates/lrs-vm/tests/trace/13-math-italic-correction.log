@@ -1,0 +1,43 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-italic-correction.tex
+(./13-math-italic-correction.tex (./prelude.tex)
+> \box0=
+\hbox(6.83331+0.0)x8.06454
+.\mathon
+.\tenit B
+.\kern1.0257
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(6.83331+0.0)x15.1034
+.\mathon
+.\tenit B
+.\tenit B
+.\kern1.0257
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(6.83331+0.0)x15.58682
+.\mathon
+.\teni A
+.\teni B
+.\kern0.50172
+.\mathoff
+
+! OK.
+l.14 \showbox0
+              
+
+ )
+No pages of output.

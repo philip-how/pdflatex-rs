@@ -54,6 +54,31 @@ pub struct LigKern {
     pub remainder: u8,
 }
 
+impl LigKern {
+    /// §571: a kern step (`op_byte>=128`) names
+    /// `kern[256*(op_byte-128)+remainder]`.  TeX's `char_kern` macro
+    /// includes the `kern_base_offset`, which cancels `kern_flag*256`
+    /// in `kern_base`; relative to the `kern` table the index starts at 0.
+    pub fn kern_index(self) -> Option<usize> {
+        if self.op_byte >= 128 {
+            Some(256 * (self.op_byte as usize - 128) + self.remainder as usize)
+        } else {
+            None
+        }
+    }
+
+    /// §571: if the first instruction of a character's program has
+    /// `skip_byte>128`, the program begins at `256*op_byte+remainder`
+    /// relative to the `lig_kern` array.
+    pub fn restart_index(self) -> Option<usize> {
+        if self.skip_byte > 128 {
+            Some(256 * self.op_byte as usize + self.remainder as usize)
+        } else {
+            None
+        }
+    }
+}
+
 /// One extensible-character recipe (§571).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Exten {
@@ -938,6 +963,79 @@ mod tests {
         assert_eq!(
             parse_tfm(&data, "test", "", -1000),
             Err(TfmError::BadMetric)
+        );
+    }
+
+    #[test]
+    fn lig_kern_instruction_indexes_match_tex_571() {
+        // Kern steps use 256*(op_byte-128)+remainder.  The edge values are
+        // op_byte=128 (index 0..255) and op_byte=255 (index 32512..32767).
+        let base = LigKern {
+            skip_byte: 0,
+            next_char: b'A',
+            op_byte: 128,
+            remainder: 0,
+        };
+        assert_eq!(base.kern_index(), Some(0));
+        assert_eq!(
+            LigKern {
+                op_byte: 128,
+                remainder: 200,
+                ..base
+            }
+            .kern_index(),
+            Some(200)
+        );
+        assert_eq!(
+            LigKern {
+                op_byte: 129,
+                remainder: 0,
+                ..base
+            }
+            .kern_index(),
+            Some(256)
+        );
+        assert_eq!(
+            LigKern {
+                op_byte: 255,
+                remainder: 255,
+                ..base
+            }
+            .kern_index(),
+            Some(32767)
+        );
+        assert_eq!(
+            LigKern {
+                op_byte: 0,
+                remainder: 200,
+                ..base
+            }
+            .kern_index(),
+            None
+        );
+
+        // skip_byte=128 is the STOP flag, not a relocation; 129..255
+        // relocate to 256*op_byte+remainder within `lig_kern`.
+        assert_eq!(LigKern { skip_byte: 128, ..base }.restart_index(), None);
+        assert_eq!(
+            LigKern {
+                skip_byte: 129,
+                op_byte: 0,
+                remainder: 7,
+                ..base
+            }
+            .restart_index(),
+            Some(7)
+        );
+        assert_eq!(
+            LigKern {
+                skip_byte: 255,
+                op_byte: 2,
+                remainder: 3,
+                ..base
+            }
+            .restart_index(),
+            Some(515)
         );
     }
 }

@@ -1,0 +1,32 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-kerns.tex
+(./13-math-kerns.tex (./prelude.tex)
+> \box0=
+\hbox(6.83331+0.0)x13.8889
+.\mathon
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\mathoff
+
+
+! OK.
+l.9 \showbox0
+             
+
+> \box0=
+\hbox(6.94444+0.0)x6.61115
+.\mathon
+.\tenrm f
+.\kern0.77779
+.\tenrm !
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+ )
+No pages of output.

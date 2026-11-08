@@ -425,6 +425,11 @@ impl Vm {
     pub fn show_activities(&mut self) {
         let mut levels = self.nest.clone();
         levels.push(self.cur_list.clone());
+        self.depth_threshold = self.eqtb.int_par(crate::eqtb::SHOW_BOX_DEPTH_CODE);
+        self.breadth_max = self.eqtb.int_par(crate::eqtb::SHOW_BOX_BREADTH_CODE);
+        if self.breadth_max <= 0 {
+            self.breadth_max = 5;
+        }
         self.print_nl("");
         self.print_ln();
         for level in levels.iter().rev() {
@@ -464,9 +469,9 @@ impl Vm {
             } else if level.mode.abs() == crate::cmd::HMODE {
                 self.print_nl("spacefactor ");
                 self.print_int(level.space_factor);
-            } else {
-                self.print_nl("prevdepth ");
-                self.print_str("ignored");
+            } else if let Some(frac) = level.incompleat_noad {
+                self.print_str("this will begin denominator of:");
+                self.show_box(frac);
             }
         }
     }

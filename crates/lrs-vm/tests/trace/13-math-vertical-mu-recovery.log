@@ -1,0 +1,104 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-vertical-mu-recovery.tex
+(./13-math-vertical-mu-recovery.tex (./prelude.tex)
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.9 \setbox0=\vbox{\mkern
+                         18mu\message{REACHED-MKERN}\mskip18mu\message{REACH...
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+REACHED-MKERN REACHED-MSKIP
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.9 ...MKERN}\mskip18mu\message{REACHED-MSKIP}\par
+                                                  }
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+[]$ $
+
+\hbox(0.0+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\kern 9.99976
+.\glue 9.99976
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(0.0+0.0)x100.0
+.\hbox(0.0+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\kern 9.99976
+..\glue 9.99976
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.10 \showbox0
+              
+
+AFTER-MU-PAR
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.12 \setbox1=\vbox{\mkern
+                          9mu\message{REACHED-VBOX-MKERN}\par}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+REACHED-VBOX-MKERN
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.12 ...{\mkern9mu\message{REACHED-VBOX-MKERN}\par
+                                                  }
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 12--12
+[]$$
+
+\hbox(0.0+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\kern 4.99988
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(0.0+0.0)x100.0
+.\hbox(0.0+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\kern 4.99988
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.13 \showbox1
+              
+
+ )
+No pages of output.

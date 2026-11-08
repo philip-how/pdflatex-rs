@@ -1,0 +1,15 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\hsize=100pt \parindent=0pt \baselineskip=12pt
+\setbox0=\vbox{$A$\par}
+\showbox0
+\message{REACHED-DOLLAR-VBOX}
+\setbox1=\vbox{$B$}
+\showbox1
+\message{REACHED-DOLLAR-VBOX-CLOSE}
+\end
