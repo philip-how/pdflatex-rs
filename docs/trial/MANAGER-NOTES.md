@@ -93,9 +93,17 @@ next.  Keep it short; replace, don't append history.
    M1/packing combined tree now uses schema5 and matching header assertions.
    Subsequent serialized changes require a new version; reconcile collisions
    when integrating independently developed schemas.
-   M2b first paragraph/line-break slice running (also owns everyhbox/vbox
-   hooks and horizontal-finish partokencontext integration), task:
-   `node:delegated-task:command%3Amcp%3A3c9d683e-c443-415d-9eb2-95f3f033ace6%3Adelegate-task%3A48d9db83-482e-42b9-a42b-b16c325dd3cf`.
+   M2b candidate `c85050c` (source `2490ba5`), origin/t3/paragraph-linebreaking,
+   worktree t3-0b9680f1. Reported PASSING199, schema7 (distinct from unmerged
+   math6). API/gaps in M2B-PARAGRAPHS.md. Manager independent VM/kpse
+   checks green, PASSING199; live partokencontext/hyphenation/emergency/
+   every-hooks comparisons match pdfTeX. Prior fixture inputs retained;
+   INITEX-only marker addition is also under reviewer scrutiny.
+   Includes real hooks, vbox horizontal finish/partokencontext, character
+   ligatures/kerns, Knuth-Plass and hyphenation/reconstitution. Keep unmerged
+   pending Codex Terra review:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A0277e79c-f3c0-44c2-a98e-b4bd59974d16`.
+   Review explicitly checks changed prior fixtures preserve original coverage.
    M2c first math candidate `a01fa21e`, origin/t3/a7cb26b6 (local branch
    t3/m2c-math-slice), worktree t3-a7cb26b6. Reported PASSING187,
    schema6. API/gaps in M2-MATH.md. Manager VM/kpse suite independently
