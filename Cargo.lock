@@ -430,6 +430,7 @@ name = "lrs-vm"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "flate2",
  "libc",
  "lrs-kpse",
  "serde",

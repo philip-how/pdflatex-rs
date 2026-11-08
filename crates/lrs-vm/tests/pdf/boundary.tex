@@ -1,0 +1,16 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\tracingoutput=1 \count0=42
+\deadcycles=9
+\setbox0=\vbox to16000pt{\openout1=rejected.txt\write1{HUGE}\closeout1}
+\dp0=1000pt \shipout\box0
+\message{AFTER-HUGE-DC=\the\deadcycles,BOX=\ifvoid0 VOID\else LIVE\fi}
+\shipout\vbox{%
+  \openout2=accepted.txt\write2{OK}\closeout2
+  \write16{AFTER-DRAWL}
+  \hrule width5pt}
+\shipout\hbox{\vrule height5pt}
+\message{COUNT=\the\count0}
+\end

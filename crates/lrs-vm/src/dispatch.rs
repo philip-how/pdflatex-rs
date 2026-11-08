@@ -9,7 +9,7 @@ use crate::ids::*;
 use crate::nodes::BoxContext;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{Vm, INSERTED, TERM_AND_LOG, TERM_ONLY};
+use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
 
 impl Vm {
     // §1029: main_control.
@@ -420,7 +420,15 @@ impl Vm {
                 _ => self.illegal_case(),
             },
             // Typesetting and other later-milestone areas.
-            REMOVE_ITEM | LEADER_SHIP => {
+            LEADER_SHIP => {
+                if self.cur_chr == crate::pdf::SHIP_OUT_CODE {
+                    self.scan_box(BoxContext::ShipOut);
+                } else {
+                    // 100..102 are the reviewed leaders slice (M3.3b).
+                    self.unimplemented_command();
+                }
+            }
+            REMOVE_ITEM => {
                 self.unimplemented_command();
             }
             _ => {

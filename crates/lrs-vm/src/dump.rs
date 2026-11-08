@@ -17,15 +17,13 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 12: the merged main schema 10 (whose corrected immediate-extension
-// meanings make schema 9 unreadable) plus the M2e page builder: page and
-// contribution lists, page insertion classes, held-over insertions,
-// top/first/bot marks, e-TeX mark classes and the open-insertion stack.
-// Schema 11 was the standalone page layout built before the extension
-// meanings changed, so it must be rejected too.  Any change to the
-// serialized layout picks a fresh number; version 12 rejects every other
-// layout.
-const VERSION: u32 = 12;
+// Schema 16: M3.1 adds the serialized `BoxContext::ShipOut` variant used by
+// the explicit \shipout scanner.  Versions 13 (reviewed leaders), 14
+// (glyph mapping) and 15 (their combined layout) are allocated by the
+// manager-owned merge order; this feature branch must not reuse them.  The
+// runtime PDF document/object bytes are not format state.  Any serialized
+// layout change takes a fresh number; version 16 rejects every other layout.
+const VERSION: u32 = 16;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

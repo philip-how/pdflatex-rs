@@ -6,11 +6,11 @@
 //! `None`.  The arena reuses freed slots (a free list) exactly like TeX's
 //! `get_avail`/`free_node` storage.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::*;
-use crate::Vm;
 
 // §134: rule dimensions marked "running".
 pub const NULL_FLAG: i32 = -0x4000_0000;
@@ -1279,8 +1279,8 @@ impl Vm {
         if k == HMODE {
             // §1057: an hbox appended in vertical mode is an *adjusted*
             // hbox: its closing brace enables adjustment collection.
-            let adjusted =
-                self.mode.abs() == VMODE && !matches!(context, BoxContext::Register { .. });
+            let adjusted = self.mode.abs() == VMODE
+                && matches!(context, BoxContext::Append | BoxContext::Shifted { .. });
             self.scan_spec(
                 if adjusted {
                     ADJUSTED_HBOX_GROUP
@@ -1633,6 +1633,13 @@ impl Vm {
                 if let Some(n) = node {
                     self.set_box_shift(n, amount);
                     self.append_box(n);
+                }
+            }
+            BoxContext::ShipOut => {
+                // `tex.web` §box_end: a void box is a no-op, not a page and
+                // not a dead-cycle reset.
+                if let Some(n) = node {
+                    self.ship_out_box(n, crate::pdf::ShipoutSource::Explicit);
                 }
             }
         }
@@ -2228,7 +2235,12 @@ impl Vm {
     /// §975: `vert_break`.  Finds the best initial segment of `p` whose
     /// height is `h` (with maximum depth `d`), returning that break point and
     /// `best_height_plus_depth` for `fire_up`'s insertion splitting.
-    pub(crate) fn vert_break(&mut self, p: Option<NodeId>, h: i32, d: i32) -> (Option<NodeId>, i32) {
+    pub(crate) fn vert_break(
+        &mut self,
+        p: Option<NodeId>,
+        h: i32,
+        d: i32,
+    ) -> (Option<NodeId>, i32) {
         const INF_PENALTY: i32 = 10_000;
         const EJECT_PENALTY: i32 = -10_000;
         const AWFUL_BAD: i32 = 0x3fff_ffff;
@@ -3156,6 +3168,9 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("penalty", BREAK_PENALTY, 0);
     r.primitive("vrule", VRULE, 0);
     r.primitive("hrule", HRULE, 0);
+    // `\shipout` is `leader_ship` with `a_leaders-1` (`tex.web:20827`);
+    // the leaders codes 100..102 remain the reviewed leaders slice.
+    r.primitive("shipout", LEADER_SHIP, crate::pdf::SHIP_OUT_CODE);
 }
 
 /// The context of a box construction (`tex.web` §640).
@@ -3169,6 +3184,10 @@ pub enum BoxContext {
     /// `\moveleft`/`\moveright` supply a `box_context` below `box_flag`
     /// (§1075), stored as the box's `shift_amount`.
     Shifted { amount: i32 },
+    /// `\shipout`: hand the completed box to the consuming PDF hook.
+    /// This context is above TeX's `box_flag`, so it does not start an
+    /// adjusted hbox (`tex.web:21015`).
+    ShipOut,
 }
 
 #[cfg(test)]
