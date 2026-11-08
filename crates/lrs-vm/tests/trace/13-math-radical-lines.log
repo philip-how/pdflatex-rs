@@ -199,5 +199,51 @@ Underfull \vbox (badness 10000) detected at line 29
 l.30 \showbox0
               
 
+
+Underfull \vbox (badness 10000) detected at line 31
+
+\vbox(5.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(5.0+0.0)x0.0
+.\mathon
+.\vbox(5.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.32 \showbox0
+              
+
+
+Underfull \vbox (badness 10000) detected at line 33
+
+\vbox(30.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+> \box0=
+\hbox(17.5+12.5)x0.0
+.\mathon
+.\vbox(17.5+12.5)x0.0
+..\hbox(0.0+0.0)x0.0
+.\mathoff
+
+! OK.
+l.34 \showbox0
+              
+
+> \box0=
+\hbox(4.0+0.0)x0.0
+.\mathon
+.\vbox(4.0+-1.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\glue 3.0
+.\mathoff
+
+! OK.
+l.36 \showbox0
+              
+
  )
 No pages of output.
