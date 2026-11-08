@@ -170,6 +170,11 @@ each gated trace twice (INITEX and reloaded format) in
 - Deep error recovery after interwoven alignments: the fatal
   `(interwoven alignment preambles are not allowed)` guards and the
   basic misplaced-delimiter paths are ported, but exact recovery for
-  arbitrary unbalanced-brace nests is not claimed.
+  arbitrary unbalanced-brace nests is not claimed.  Empty preambles and
+  malformed combinations of `\span`, extra tabs and the last column hit
+  explicit internal guards instead of TeX's undefined/impossible paths;
+  those recoveries are not oracle-gated.
+- The `\span`-in-preamble expansion path is ported from
+  `get_preamble_token`, but no separate oracle trace exercises it yet.
 - The full format build still stops at `fontmath.ltx:410 \mathaccent`
   (M2c accent gap); alignment does not change the M1 acceptance status.
