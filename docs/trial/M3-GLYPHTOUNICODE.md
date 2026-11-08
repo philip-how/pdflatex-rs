@@ -127,7 +127,7 @@ the real `pdflatex.ini`:
   `ff` is `RawHex("00660066")`, `Digamma` is `RawHex("D875DFCB")`, and
   `tfm:cmbsy10/heart` is `Numeric(0x2661)`.
 - Measured reload time of that file in the release scratch inspector:
-  **26.365 ms**.  This is one measured load on this machine, not a promise
+  **27.937 ms**.  This is one measured load on this machine, not a promise
   about format-load performance.
 
 ## Remaining gap
