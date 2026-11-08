@@ -1562,6 +1562,9 @@ impl Vm {
     pub fn scan_box(&mut self, context: BoxContext) {
         loop {
             self.get_x_token();
+            if self.done {
+                return;
+            }
             if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
                 break;
             }
@@ -1662,6 +1665,12 @@ impl Vm {
     fn finish_leader(&mut self, leader_box: NodeId, kind: LeaderKind) {
         loop {
             self.get_x_token();
+            if self.done {
+                // `get_x_token` already issued TeX's emergency stop; there
+                // is no token left to validate the glue command.
+                self.nodes.flush_node_list(Some(leader_box));
+                return;
+            }
             if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
                 break;
             }
