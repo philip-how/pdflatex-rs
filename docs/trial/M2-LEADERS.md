@@ -250,3 +250,14 @@ trace twice.
   but rendered output cannot be compared until M3 exists.
 - Font expansion/protrusion and microtype interaction with leaders remain
   M2b/M3/other-track work and are not touched by this slice.
+
+## Sol-high identity review corrections
+
+The completed review found three local canonical-zero marker defects.
+Negating a glue value now clears shared_zero, and expression arithmetic
+clears it at the e-TeX new_spec boundary; a bare glue expression still
+preserves identity. Alignment nullification now uses canonical shared zero.
+The combined live oracle covers negation, addition, multiplication, the bare
+expression control and empty spanned alignment. Full VM/kpse/reload checks
+pass, PASSING=302. The review found no other verified leaders construction,
+packing, ownership or snapshot blocker. Rendering remains M3 work.

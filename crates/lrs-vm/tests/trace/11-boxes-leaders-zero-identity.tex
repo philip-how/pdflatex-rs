@@ -1,0 +1,8 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\&=4
+\hbadness=0
+\setbox0=\hbox to 1pt{\leaders\hbox{}\hskip-\skip0}
+\setbox0=\hbox to 2pt{\leaders\hbox{}\hskip\glueexpr\skip0+1pt\relax}
+\setbox0=\hbox to 1pt{\leaders\hbox{}\hskip\glueexpr\skip0*2\relax}
+\setbox0=\hbox to 1pt{\leaders\hbox{}\hskip\glueexpr\skip0\relax}
+\setbox0=\vbox{\halign to 1pt{#&#\cr\omit\span\omit\cr}}
+\end

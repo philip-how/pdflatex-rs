@@ -166,6 +166,7 @@ impl ScannedValue {
         match self {
             ScannedValue::Int(v) | ScannedValue::Dimen(v) => *v = -*v,
             ScannedValue::Glue(s) | ScannedValue::MuGlue(s) => {
+                s.shared_zero = false; // §429 allocates a fresh specification.
                 s.width = -s.width;
                 s.stretch = -s.stretch;
                 s.shrink = -s.shrink;

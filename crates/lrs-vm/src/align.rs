@@ -887,7 +887,7 @@ impl Vm {
                 self.set_align_width(rec, 0);
                 if let Some(glue) = self.nodes.link(rec) {
                     if let Some(Node::Glue { spec, .. }) = self.nodes.get_mut(glue) {
-                        *spec = GlueSpec::default();
+                        *spec = GlueSpec::shared_zero();
                     }
                 }
             }

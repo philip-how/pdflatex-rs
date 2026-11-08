@@ -393,6 +393,7 @@ impl Vm {
                 EXPR_NONE => {
                     if level >= ValueLevel::Glue && o != EXPR_NONE {
                         let mut g = f.glue();
+                        g.shared_zero = false; // e-TeX new_spec before arithmetic.
                         normalize_glue(&mut g);
                         t = Val::Glue(g);
                     } else {
