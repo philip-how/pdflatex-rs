@@ -2196,7 +2196,7 @@ impl Vm {
         } else {
             self.print_font_id_text(font);
             self.print_char(b' ' as i32);
-            self.print_char(character as i32);
+            self.print_byte(character as i32);
         }
     }
 

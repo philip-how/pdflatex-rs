@@ -101,7 +101,8 @@ impl Vm {
         let l = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE)) as i32;
         let r = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE)) as i32;
         let lang = language.clamp(0, 255);
-        self.cur_list.prev_graf = (l * 100 + r) * 200_000 + lang;
+        // tex.web `@'100` and `@'200000` are octal 64 and 65536.
+        self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
         if indented {
             let indent = self.eqtb.dimen_par(PAR_INDENT_CODE);
             let b = self.nodes.alloc(Node::HList(BoxNode::empty(indent)));
@@ -246,12 +247,12 @@ impl Vm {
             };
         } else {
             // `goto main_loop_move+2`: place the first character directly.
+            cur_q = self.cur_list.tail;
             cur_l = chars[0] as u16;
             if !self.append_char_node(main_f, chars[0]) {
                 return;
             }
             pos = 1;
-            cur_q = self.cur_list.tail;
             push_pending(
                 chars,
                 main_f,
@@ -501,7 +502,9 @@ impl Vm {
             return false;
         }
         let item = stack.pop().unwrap();
-        *cur_q = self.cur_list.tail;
+        if !keep_cur_l {
+            *cur_q = self.cur_list.tail;
+        }
         match item {
             LigItem::Char { font, character } => {
                 if !keep_cur_l {
@@ -1056,7 +1059,12 @@ struct LineBreaker<'a> {
 }
 
 impl<'a> LineBreaker<'a> {
-    fn new(vm: &'a mut Vm, temp_head: NodeId, prev_graf: i32) -> LineBreaker<'a> {
+    fn new(
+        vm: &'a mut Vm,
+        temp_head: NodeId,
+        encoded_prev_graf: i32,
+        line_base: i32,
+    ) -> LineBreaker<'a> {
         let mut sentinel = Entry::Active {
             link: 0,
             break_node: None,
@@ -1066,13 +1074,15 @@ impl<'a> LineBreaker<'a> {
             total_demerits: 0,
         };
         let entries = vec![std::mem::replace(&mut sentinel, Entry::Free)];
-        let init_cur_lang = (prev_graf % 200_000).clamp(0, 255) as u8;
-        let init_l_hyf = ((prev_graf / 20_000_000) as u8).min(63);
-        let init_r_hyf = (((prev_graf / 200_000) % 100) as u8).min(63);
+        // tex.web §813: `prev_graf mod @'200000` (65536), div @'20000000
+        // (4194304), and (div @'200000) mod @'100 (mod 64).
+        let init_cur_lang = (encoded_prev_graf % 65_536).clamp(0, 255) as u8;
+        let init_l_hyf = ((encoded_prev_graf / 4_194_304) as u8).min(63);
+        let init_r_hyf = (((encoded_prev_graf / 65_536) % 64) as u8).min(63);
         LineBreaker {
             vm,
             temp_head,
-            prev_graf,
+            prev_graf: line_base,
             entries,
             passives: Vec::new(),
             passive: None,
@@ -1198,7 +1208,7 @@ impl<'a> LineBreaker<'a> {
                             break;
                         };
                         self.active_width[0] += spec.width;
-                        self.active_width[2 + spec.stretch_order as usize] += spec.stretch;
+                        self.active_width[1 + spec.stretch_order as usize] += spec.stretch;
                         self.active_width[5] += spec.shrink;
                         if self.second_pass && auto_breaking {
                             self.try_hyphenate(p);
@@ -1420,8 +1430,8 @@ impl<'a> LineBreaker<'a> {
         background[2] = 0;
         background[3] = 0;
         background[4] = 0;
-        background[2 + left.stretch_order as usize] += left.stretch;
-        background[2 + right.stretch_order as usize] += right.stretch;
+        background[1 + left.stretch_order as usize] += left.stretch;
+        background[1 + right.stretch_order as usize] += right.stretch;
         background[5] = left.shrink + right.shrink;
         self.background = background;
         self.active_width = background;
@@ -1439,6 +1449,7 @@ impl<'a> LineBreaker<'a> {
         self.passive = None;
         self.printed_node = Some(self.temp_head);
         self.pass_number = 0;
+        self.vm.font_in_short_display = FontId::NULL;
         self.minimum_demerits = AWFUL_BAD;
         self.minimal_demerits = [AWFUL_BAD; 4];
         let q = self.entries.len();
@@ -1891,7 +1902,7 @@ impl<'a> LineBreaker<'a> {
                 Node::Char { .. } => break,
                 Node::Glue { spec, .. } => {
                     self.break_width[0] -= spec.width;
-                    self.break_width[2 + spec.stretch_order as usize] -= spec.stretch;
+                    self.break_width[1 + spec.stretch_order as usize] -= spec.stretch;
                     self.break_width[5] -= spec.shrink;
                 }
                 Node::Penalty { .. } => {}
@@ -2036,6 +2047,7 @@ impl<'a> LineBreaker<'a> {
         let mut q = self.passives[passive].cur_break;
         let mut disc_break = false;
         let mut post_disc_break = false;
+        let mut add_rightskip = true;
         if let Some(id) = q {
             match self.vm.nodes.get(id).cloned() {
                 Some(Node::Glue { .. }) => {
@@ -2044,10 +2056,13 @@ impl<'a> LineBreaker<'a> {
                         *spec = right;
                         *subtype = RIGHT_SKIP_CODE as u8 + 1;
                     }
+                    add_rightskip = false;
                 }
                 Some(Node::Disc { .. }) => {
                     let (head, post) = self.change_disc_to_compulsory(id);
-                    let _ = head;
+                    if head.is_some() {
+                        q = head;
+                    }
                     post_disc_break = post;
                     disc_break = true;
                 }
@@ -2068,17 +2083,20 @@ impl<'a> LineBreaker<'a> {
             q = Some(t);
         }
         let mut q = q.unwrap();
-        // §868: append \rightskip after q.
-        let right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
-        let rs = self.vm.nodes.alloc(Node::Glue {
-            spec: right,
-            subtype: RIGHT_SKIP_CODE as u8 + 1,
-            leader: None,
-        });
-        let next = self.vm.nodes.link(q);
-        self.vm.nodes.set_link(q, Some(rs));
-        self.vm.nodes.set_link(rs, next);
-        q = rs;
+        // §868: a break at glue has already become \rightskip; otherwise
+        // append a fresh \rightskip after q.
+        if add_rightskip {
+            let right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
+            let rs = self.vm.nodes.alloc(Node::Glue {
+                spec: right,
+                subtype: RIGHT_SKIP_CODE as u8 + 1,
+                leader: None,
+            });
+            let next = self.vm.nodes.link(q);
+            self.vm.nodes.set_link(q, Some(rs));
+            self.vm.nodes.set_link(rs, next);
+            q = rs;
+        }
 
         // §869: put \leftskip at the left and detach this line.
         let rest = self.vm.nodes.link(q);
@@ -2254,7 +2272,7 @@ impl<'a> LineBreaker<'a> {
             Some(Node::Math { .. }) => self.vm.print_esc("math"),
             _ => self.vm.print_esc("math"),
         }
-        self.vm.print_str(" via @");
+        self.vm.print_str(" via @@");
         match self.break_node(r) {
             None => self.vm.print_char(b'0' as i32),
             Some(p) => self.vm.print_int(self.passives[p].serial),
@@ -2294,7 +2312,7 @@ impl<'a> LineBreaker<'a> {
         }
         self.vm.print_str(" t=");
         self.vm.print_int(demerits);
-        self.vm.print_str(" -> @");
+        self.vm.print_str(" -> @@");
         match self.passives[passive].prev_break {
             None => self.vm.print_char(b'0' as i32),
             Some(p) => self.vm.print_int(self.passives[p].serial),
