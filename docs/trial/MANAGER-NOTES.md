@@ -134,14 +134,20 @@ next.  Keep it short; replace, don't append history.
      Source after merge matches tested candidate. Schema9, API/gaps in
      M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
      verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
-   M2e pagebuilder/output-routine first slice now running alongside math:
-   `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3Abc171921-f035-4b49-9fdf-d9fac6351e52`.
-   Verify with genuine customoutput/showbox255 routines; no fake shipout
-   while PDFbackend absent. Math reserves serializedschema10 if needed,
-   pagebuilder11; final page integration with main10 uses fresh12 to also
-   reject obsolete extension meanings in earlier page11 checkpoints. Agent steered
-   to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
-   Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
+   M2e candidate75fe849, origin/t3/dbbf88eb (localt3/m2e-page-builder),
+   worktree t3-dbbf88eb. Schema12 rejects5..11 incl obsoleteextension11.
+   Manager independent VM/kpse/trace/reload GREEN, PASSING286=265+21;
+   seven live page/output/insert/mark crosscases equalpdfTeX. Unstubbedrelease
+   driver exits3 at pdfglyphtounicode, firstdiff957 (9.2s VM). StillUNMERGED
+   pending SolHIGH:
+   `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A84f05515-ce08-401a-8299-0458f0b5a115`.
+   Actualmarks/classes nowreal, nextUNSTUBBEDformatgap pdfglyphtounicode.
+   Temporaryno-opglyphinputprobe is NON-GATING, not formatacceptance; source
+   checked no registeredglyphstub. Shipout trulyundefined, defaultoutput
+   explicitfatalM3dependency. API/gaps in M2-PAGES.md; review output token
+   wrapping/recovery, insertion/mark stateownership andsnapshotcompleteness.
+   M3audit steered to genuineglyphmapping storage/persistence/ToUnicode
+   contract; no backendcode until designreview. Keep atmost2building.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Next useful preparation: M3 PDF design/reuse audit only, before code;
    M2e still owns marks/output/page construction.
