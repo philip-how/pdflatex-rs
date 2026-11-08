@@ -112,7 +112,7 @@ impl Vm {
         }
         let nl = self.new_line_char();
         self.eqtb.set_int_par(NEW_LINE_CHAR_CODE, -1);
-        if (32..=126).contains(&s) {
+        if self.host.printable(s) {
             self.print_char(s);
         } else if s >= 0 && s < 256 {
             let c = s as u8;
@@ -172,7 +172,11 @@ impl Vm {
     }
 
     pub fn print_nl(&mut self, s: &str) {
-        if ((self.term_offset > 0) && (self.selector & 1 != 0))
+        // `showstream.ch`: while selector is a write stream, always begin the
+        // requested string on a fresh line (the offset counters are only
+        // maintained for the terminal and log).
+        if self.selector < NO_PRINT
+            || ((self.term_offset > 0) && (self.selector & 1 != 0))
             || ((self.file_offset > 0) && self.selector >= LOG_ONLY)
         {
             self.print_ln();
@@ -856,6 +860,7 @@ impl Vm {
                 3 => "special",
                 4 => "immediate",
                 5 => "setlanguage",
+                _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
                 _ => "extension",
             }),
             IN_STREAM => self.print_esc(if chr_code == 0 { "closein" } else { "openin" }),
@@ -904,7 +909,10 @@ impl Vm {
             }),
             TOKS_REGISTER => self.print_esc("toks"),
             ASSIGN_TOKS => {
-                if chr < TOKS_PARS {
+                if let Payload::ToksReg(n) = self.current_payload() {
+                    self.print_esc("toks");
+                    self.print_int(n as i32);
+                } else if chr < TOKS_PARS {
                     let name = match chr_code as u16 {
                         OUTPUT_ROUTINE_LOC => "output",
                         EVERY_PAR_LOC => "everypar",
@@ -929,29 +937,49 @@ impl Vm {
                 }
             }
             ASSIGN_INT => {
-                if chr < INT_PARS {
-                    self.print_param(chr);
-                } else {
-                    self.print_esc("count");
-                    self.print_int(chr as i32);
+                // A `\countdef` meaning is an `IntReg` payload; TeX encodes
+                // it as `count_base+n`, which is not a parameter code
+                // (§1225, §227).  The bare value would alias `\month` etc.
+                match self.current_payload() {
+                    Payload::IntReg(n) => {
+                        self.print_esc("count");
+                        self.print_int(n as i32);
+                    }
+                    _ if chr < INT_PARS => self.print_param(chr),
+                    _ => {
+                        self.print_esc("count");
+                        self.print_int(chr as i32);
+                    }
                 }
             }
             ASSIGN_DIMEN => {
-                if chr < DIMEN_PARS {
-                    self.print_length_param(chr);
-                } else {
-                    self.print_esc("dimen");
-                    self.print_int(chr as i32);
+                match self.current_payload() {
+                    Payload::DimenReg(n) => {
+                        self.print_esc("dimen");
+                        self.print_int(n as i32);
+                    }
+                    _ if chr < DIMEN_PARS => self.print_length_param(chr),
+                    _ => {
+                        self.print_esc("dimen");
+                        self.print_int(chr as i32);
+                    }
                 }
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
-                if chr < GLUE_PARS {
-                    self.print_skip_param(chr);
-                } else if chr_code as u16 == chr as u16 && chr < 256 {
+                if let Payload::GlueReg(n) = self.current_payload() {
                     self.print_esc("skip");
-                    self.print_int(chr as i32);
-                } else {
+                    self.print_int(n as i32);
+                } else if let Payload::MuGlueReg(n) = self.current_payload() {
                     self.print_esc("muskip");
+                    self.print_int(n as i32);
+                } else if chr < GLUE_PARS {
+                    self.print_skip_param(chr);
+                } else {
+                    self.print_esc(if cmd == ASSIGN_MU_GLUE {
+                        "muskip"
+                    } else {
+                        "skip"
+                    });
                     self.print_int(chr as i32);
                 }
             }
@@ -1036,7 +1064,7 @@ impl Vm {
                 5 => "muskipdef",
                 _ => "toksdef",
             }),
-            READ_TO_CS => self.print_esc("read"),
+            READ_TO_CS => self.print_esc(if chr_code == 1 { "readline" } else { "read" }),
             DEF => self.print_esc(match chr_code {
                 0 => "def",
                 1 => "gdef",
@@ -1058,7 +1086,11 @@ impl Vm {
                 _ => "interactionmode",
             }),
             UNDEFINED_CS => self.print_str("undefined"),
-            EXPAND_AFTER => self.print_esc("expandafter"),
+            EXPAND_AFTER => self.print_esc(if chr_code == 0 {
+                "expandafter"
+            } else {
+                "unless"
+            }),
             NO_EXPAND => self.print_esc("noexpand"),
             INPUT => self.print_esc(if chr_code == 0 { "input" } else { "endinput" }),
             IF_TEST => {
@@ -1099,7 +1131,13 @@ impl Vm {
                 30 => "pdfnormaldeviate",
                 _ => "jobname",
             }),
-            THE => self.print_esc("the"),
+            THE => self.print_esc(match chr_code {
+                // etex.ch §18.266: `\the`, `\unexpanded`, `\detokenize`
+                // share the `the` command; chr 5 is `show_tokens`.
+                0 => "the",
+                1 => "unexpanded",
+                _ => "detokenize",
+            }),
             TOP_BOT_MARK => self.print_esc(match chr_code {
                 1 => "firstmark",
                 2 => "botmark",

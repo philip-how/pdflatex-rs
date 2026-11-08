@@ -937,9 +937,24 @@ impl Vm {
             lvl.limit = limit - 1;
         }
 
+        // pdfTeX opens the log as soon as the job name is known: either
+        // `-jobname` from the command line or the first input file
+        // (`start_input` below).  §537.
+        if !self.job_name.is_empty() {
+            self.open_log_file();
+        }
+
         // §1309: if the first line does not start with an escape character,
         // `\input` is assumed.
-        let first_char = self.buffer.get(1).copied().unwrap_or(0);
+        // etex.ch §53a `<Enable eTeX, if requested>`: in INITEX a leading
+        // `*` on the first line enters extended mode and is skipped.
+        if self.ini && self.format_ident == " (INITEX)" && bytes.first() == Some(&b'*') {
+            self.etex = true;
+            let lvl = self.input_stack.first_mut().unwrap();
+            lvl.loc = 2;
+        }
+        let loc = self.input_stack.first().map(|l| l.loc).unwrap_or(1);
+        let first_char = self.buffer.get(loc).copied().unwrap_or(0);
         if !bytes.is_empty() && self.eqtb.cat_code(first_char) != ESCAPE {
             self.start_input();
         }
@@ -959,6 +974,9 @@ impl Vm {
         // opened, so that the `**file` line follows it.
         self.host.write_term(format!("{banner}\n").as_bytes());
         self.host.write_term(b" restricted \\write18 enabled.\n");
+        if let Some(tcx) = self.host.translate_display.clone() {
+            self.host.write_term(format!(" ({tcx})\n").as_bytes());
+        }
         if self.etex {
             self.host.write_term(b"entering extended mode\n");
         }
@@ -989,6 +1007,9 @@ impl Vm {
                     self.write_log_line("entering extended mode");
                     self.write_log_line(" restricted \\write18 enabled.");
                     self.write_log_line(" %&-line parsing enabled.");
+                }
+                if let Some(tcx) = self.host.translate_display.clone() {
+                    self.write_log_line(&format!(" ({tcx})"));
                 }
                 self.host.write_log(b"**");
                 self.file_offset = 2;

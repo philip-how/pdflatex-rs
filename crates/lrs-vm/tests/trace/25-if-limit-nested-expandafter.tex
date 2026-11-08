@@ -1,0 +1,11 @@
+% §510 change_if_limit while a nested conditional is still open.
+% The outer \if's operand scan expands \expandafter, which opens the inner
+% \iftrue.  The outer condition then finishes while the inner level is still
+% open, so its \else limit must be written into the saved (not top) entry.
+% Before the fix, the outer level came back with if_code and its \else
+% re-entered insert_relax forever.
+\input prelude
+\tracingcommands=3 \tracingifs=1
+\if x\expandafter x\iftrue\else\fi\else\fi
+\tracingifs=0 \tracingcommands=0
+\end

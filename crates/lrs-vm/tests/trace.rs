@@ -317,7 +317,7 @@ fn trace_logs() {
 
         let log_path = temp.join(format!("{stem}.log"));
         let mut detail = String::new();
-        let ok = match fs::read(&log_path) {
+        let mut ok = match fs::read(&log_path) {
             Ok(bytes) => {
                 let actual = normalize(&String::from_utf8_lossy(&bytes));
                 let expected = fs::read_to_string(trace_dir.join(format!("{stem}.log")))
@@ -355,6 +355,34 @@ fn trace_logs() {
                 false
             }
         };
+        // `NAME.out` is a generated data file (e.g. `\showstream` output)
+        // that the log alone cannot verify.  Compare it byte-for-byte with
+        // the committed pdfTeX oracle.
+        let sidecar = trace_dir.join(format!("{stem}.out"));
+        if ok && sidecar.is_file() {
+            let expected = fs::read(&sidecar).expect("read expected output file");
+            match fs::read(temp.join(format!("{stem}.out"))) {
+                Ok(actual) if actual == expected => {}
+                Ok(actual) => {
+                    let first = actual
+                        .iter()
+                        .zip(expected.iter())
+                        .position(|(a, b)| a != b)
+                        .unwrap_or(actual.len().min(expected.len()));
+                    detail.push_str(&format!(
+                        "  output file {stem}.out differs at byte {first} \
+                         (expected {} bytes, actual {} bytes)\n",
+                        expected.len(),
+                        actual.len()
+                    ));
+                    ok = false;
+                }
+                Err(e) => {
+                    detail.push_str(&format!("  no output file {stem}.out ({e})\n"));
+                    ok = false;
+                }
+            }
+        }
         let _ = fs::remove_dir_all(&temp);
 
         if ok {

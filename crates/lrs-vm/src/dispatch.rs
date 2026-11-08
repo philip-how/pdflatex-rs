@@ -23,6 +23,10 @@ impl Vm {
                     return;
                 }
             }
+            // tex.web §1030: `if tracing_commands>0 then show_cur_cmd_chr`.
+            if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+                self.show_cur_cmd_chr();
+            }
             if self.dispatch() {
                 return;
             }

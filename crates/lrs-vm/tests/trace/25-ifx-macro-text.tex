@@ -1,0 +1,14 @@
+% tex.web §510: \ifx compares macro texts token by token.  Two macros
+% defined separately with the same body are equal; a protected and an
+% unprotected macro with the same text are not.
+\input prelude
+\tracingcommands=3
+\def\a{x}\def\b{x}
+\ifx\a\b\message{T}\else\message{E}\fi
+\def\c{x y}\def\d{x y}
+\ifx\c\d\message{T2}\else\message{E2}\fi
+\protected\def\p{x}\protected\def\q{x}
+\ifx\p\q\message{T3}\else\message{E3}\fi
+\ifx\p\a\message{T4}\else\message{E4}\fi
+\tracingcommands=0
+\end

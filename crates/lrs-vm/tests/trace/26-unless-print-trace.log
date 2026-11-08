@@ -1,0 +1,28 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**26-unless-print-trace.tex
+(./26-unless-print-trace.tex (./prelude.tex)
+> \unless=\unless.
+l.2 \show\unless
+                
+
+> \expandafter=\expandafter.
+l.3 \show\expandafter
+                     
+
+{vertical mode: \expandafter}
+{\ifnum}
+{false}
+{\unless}
+! You can't use `\unless' before `\fi'.
+<to be read again> 
+                   \fi 
+l.5 \expandafter\unless\ifnum 1=2 \else\fi
+                                          
+Continue, and I'll forget that it ever happened.
+
+{\fi}
+{\end}
+ )
+No pages of output.

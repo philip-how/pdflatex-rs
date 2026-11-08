@@ -31,6 +31,7 @@ pub enum Format {
     Mft,
     Ofm,
     Ovf,
+    Web2c,
 }
 
 #[derive(Debug)]
@@ -183,6 +184,12 @@ impl Format {
             known: &[".ovf", ".vf"],
             search_only_with_suffix: true,
         };
+        static WEB2C: FormatSpec = FormatSpec {
+            vars: &["WEB2C"],
+            suffixes: &[".tcx"],
+            known: &[".tcx"],
+            search_only_with_suffix: false,
+        };
         match self {
             Tex => &TEX,
             Tfm => &TFM,
@@ -205,6 +212,7 @@ impl Format {
             Mft => &MFT,
             Ofm => &OFM,
             Ovf => &OVF,
+            Web2c => &WEB2C,
         }
     }
 
@@ -276,6 +284,7 @@ impl FromStr for Format {
             "mft" => Mft,
             "ofm" => Ofm,
             "ovf" => Ovf,
+            "web2c" => Web2c,
             _ => return Err(()),
         })
     }
@@ -305,6 +314,7 @@ impl std::fmt::Display for Format {
             Format::Mft => "mft",
             Format::Ofm => "ofm",
             Format::Ovf => "ovf",
+            Format::Web2c => "web2c",
         })
     }
 }

@@ -1,0 +1,35 @@
+
+> \relax=\relax
+
+> 0
+
+> abc
+
+> \box0=void
+
+
+! OK
+
+
+
+### vertical mode entered at line 0
+
+prevdepth ignored
+
+
+! OK
+
+
+
+### semi simple group (level 1) entered at line 9 (\begingroup)
+### bottom level
+
+
+! OK
+
+
+
+### level 1: \iftrue entered on line 10
+
+
+! OK

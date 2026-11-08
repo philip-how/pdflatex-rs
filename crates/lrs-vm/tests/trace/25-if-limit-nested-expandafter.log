@@ -1,0 +1,19 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**25-if-limit-nested-expandafter.tex
+(./25-if-limit-nested-expandafter.tex (./prelude.tex)
+{vertical mode: \tracingifs}
+{\if: (level 1) entered on line 9}
+{\expandafter}
+{\iftrue: (level 2) entered on line 9}
+{true}
+{true}
+{\else: \iftrue (level 2) entered on line 9}
+{\fi: \iftrue (level 2) entered on line 9}
+{\else: \if (level 1) entered on line 9}
+{\fi: \if (level 1) entered on line 9}
+{\tracingifs}
+{\tracingcommands}
+ )
+No pages of output.
