@@ -489,7 +489,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
 \\let\\sout\\shipout
 \\pdfglyphtounicode{tfm:cmr10/A}{0041}
 ";
-    let body = "\\sout\\vbox{\\hrule width 10pt height 2pt \\vskip 3pt \\hrule width 5pt height 1pt}\\end
+    let body = "\\sout\\vbox{\\hrule width 10pt height 2pt \\vskip 3pt \\hrule width 5pt height 1pt}
+\\pdfprimitive\\shipout\\vbox{\\hrule width 7pt height 1pt}\\end
 ";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
     fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
@@ -533,7 +534,10 @@ fn format_reload_alias_shipout_matches_direct_rules() {
         String::from_utf8_lossy(&loaded.stderr)
     );
     let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
-    assert!(loaded_log.contains("Output written on loaded.pdf (1 page,"), "{loaded_log}");
+    assert!(
+        loaded_log.contains("Output written on loaded.pdf (2 pages,"),
+        "{loaded_log}"
+    );
 
     let verify = Command::new("python3")
         .arg(repo_root().join("scripts/pdf-verify.py"))

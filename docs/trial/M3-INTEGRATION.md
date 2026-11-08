@@ -58,7 +58,8 @@ The combined serialized layout is **schema 17**.
   recovery remain covered.
 - New cross oracles: a schema-17 format built by this engine carries an
   aliased `\shipout`, fixed PDF settings and a glyph entry; running it after
-  `-fmt` produces a rules page identical to the direct run.  Leaders still
+  `-fmt` produces two rules pages identical to the direct run, the second
+  through `\pdfprimitive\shipout`, so primitive payloads survive reload.  Leaders still
   fail visibly at shipout (`unsupported shipout node leaders`) and write no
   PDF.
 
