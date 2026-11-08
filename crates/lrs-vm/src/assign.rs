@@ -9,6 +9,44 @@ use crate::token::*;
 use crate::{TERM_ONLY, Vm};
 
 impl Vm {
+    /// §1208: run `prefixed_command` and insert the token saved by
+    /// `\afterassignment`, exactly as `prefixed_command`'s `done` label does.
+    pub fn run_prefixed_command(&mut self) {
+        self.prefixed_command();
+        if let Some(tok) = self.after_token.take() {
+            self.cur_tok = tok;
+            self.back_input();
+            if self.cur_input().state == crate::LexState::TokenList {
+                self.cur_input_mut().index = crate::INSERTED;
+            }
+        }
+    }
+
+    /// §1208 `do_assignments`: skip blanks and `\relax`, then execute any
+    /// prefixed commands until a token that is not an assignment is current.
+    /// Used by `\accent`, which allows assignments between the accent and
+    /// the accented character.
+    pub fn do_assignments(&mut self) {
+        loop {
+            loop {
+                self.get_x_token();
+                if self.done {
+                    return;
+                }
+                if self.cur_cmd != SPACER && self.cur_cmd != RELAX {
+                    break;
+                }
+            }
+            if self.cur_cmd <= MAX_NON_PREFIXED_COMMAND {
+                return;
+            }
+            self.run_prefixed_command();
+            if self.done {
+                return;
+            }
+        }
+    }
+
     // §1208: prefixed_command.
     pub fn prefixed_command(&mut self) {
         let mut a: i32 = 0;
