@@ -1161,11 +1161,7 @@ impl Vm {
                 if ins.op_byte > 3 {
                     return;
                 }
-                self.set_field(
-                    q,
-                    NoadField::Nucleus,
-                    MathField::MathChar { fam, character: c },
-                );
+                self.mark_math_char(q);
                 // Restart the whole ligature search (§680 `goto restart`).
                 self.make_ord(q, ctx);
                 return;
@@ -1174,6 +1170,14 @@ impl Vm {
                 return;
             }
             a += ins.skip_byte as usize + 1;
+        }
+    }
+
+    fn mark_math_char(&mut self, q: NodeId) {
+        if let Some(Node::Noad(n)) = self.nodes.get_mut(q) {
+            if let MathField::MathTextChar { fam, character } = n.nucleus {
+                n.nucleus = MathField::MathChar { fam, character };
+            }
         }
     }
 
