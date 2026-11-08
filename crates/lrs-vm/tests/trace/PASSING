@@ -288,3 +288,6 @@
 15-page-output-partoken
 15-page-inserts-scaled-trace
 15-page-partoken-thresholds
+16-pdf-glyphtounicode-args
+16-pdf-glyphtounicode-warnings
+16-pdf-glyphtounicode-eof

@@ -204,7 +204,9 @@ impl Vm {
     pub fn print_cs(&mut self, p: CsId) {
         let pi = p.0 as usize;
         if pi < ACTIVE_BASE {
-            self.print_esc("IMPOSSIBLE.");
+            // `sprint_cs(0)`/`print_cs(0)` print `print(p-active_base)`;
+            // a negative string number prints `???` (`tex.web` §262, §60).
+            self.print_str("???");
         } else if pi < SINGLE_BASE {
             self.print_byte((pi - ACTIVE_BASE) as i32);
         } else if pi < NULL_CS {
@@ -231,7 +233,7 @@ impl Vm {
     pub fn sprint_cs(&mut self, p: CsId) {
         let pi = p.0 as usize;
         if pi < ACTIVE_BASE {
-            self.print_esc("IMPOSSIBLE.");
+            self.print_str("???");
         } else if pi < SINGLE_BASE {
             self.print_byte((pi - ACTIVE_BASE) as i32);
         } else if pi < NULL_CS {
@@ -883,6 +885,7 @@ impl Vm {
                 3 => "special",
                 5 => "immediate",
                 6 => "setlanguage",
+                _ if chr_code == crate::pdfext::PDF_GLYPH_TO_UNICODE_CODE => "pdfglyphtounicode",
                 _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
                 _ => "extension",
             }),

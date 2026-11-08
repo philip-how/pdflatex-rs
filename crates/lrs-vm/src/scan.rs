@@ -1070,16 +1070,21 @@ impl Vm {
         }
         self.warning_index = self.cur_cs;
         let mut list: Vec<Token> = Vec::new();
+        // §311: `runaway` prints the tokens scanned so far.  Keep a copy of
+        // the innermost scan's list; nested scans save and restore it.
+        let saved_scan_toks_head = std::mem::take(&mut self.scan_toks_head);
         let mut hash_brace: Option<Token> = None;
         let mut t: u8 = 0;
         if macro_def {
             loop {
                 self.get_token();
                 if self.done {
+                    self.scan_toks_head = saved_scan_toks_head;
                     return Vec::new();
                 }
                 if self.cur_tok.is_brace() {
                     list.push(Token::end_match());
+                    self.scan_toks_head.push(Token::end_match());
                     if self.cur_cmd == RIGHT_BRACE {
                         self.print_err("Missing { inserted");
                         self.align_state += 1;
@@ -1088,6 +1093,7 @@ impl Vm {
                             "which I'm going to interpret as `\\def\\a{}'.",
                         ]);
                         self.error();
+                        self.scan_toks_head = saved_scan_toks_head;
                         return list;
                     }
                     break;
@@ -1099,6 +1105,8 @@ impl Vm {
                         hash_brace = Some(self.cur_tok);
                         list.push(self.cur_tok);
                         list.push(Token::end_match());
+                        self.scan_toks_head.push(self.cur_tok);
+                        self.scan_toks_head.push(Token::end_match());
                         break;
                     }
                     if t == 9 {
@@ -1123,6 +1131,7 @@ impl Vm {
                     }
                 }
                 list.push(self.cur_tok);
+                self.scan_toks_head.push(self.cur_tok);
             }
         } else {
             self.scan_left_brace();
@@ -1134,6 +1143,7 @@ impl Vm {
                 loop {
                     self.get_next();
                     if self.done {
+                        self.scan_toks_head = saved_scan_toks_head;
                         return Vec::new();
                     }
                     // etex.ch §27.478: protected macros are not expanded
@@ -1152,16 +1162,19 @@ impl Vm {
                     if self.cur_cmd != THE {
                         self.expand();
                         if self.done {
+                            self.scan_toks_head = saved_scan_toks_head;
                             return Vec::new();
                         }
                     } else {
                         let toks = self.the_toks();
                         list.extend(toks.as_slice().iter().copied());
+                        self.scan_toks_head.extend(toks.as_slice().iter().copied());
                     }
                 }
             } else {
                 self.get_token();
                 if self.done {
+                    self.scan_toks_head = saved_scan_toks_head;
                     return Vec::new();
                 }
             }
@@ -1199,11 +1212,14 @@ impl Vm {
                 }
             }
             list.push(self.cur_tok);
+            self.scan_toks_head.push(self.cur_tok);
         }
         self.scanner_status = crate::NORMAL;
         if let Some(h) = hash_brace {
             list.push(h);
+            self.scan_toks_head.push(h);
         }
+        self.scan_toks_head = saved_scan_toks_head;
         list
     }
 

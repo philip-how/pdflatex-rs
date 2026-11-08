@@ -1,0 +1,23 @@
+\input prelude
+% pdftex.web 35355-35368: both arguments are expanded general text.
+% tounicode.c 61-131: exact-byte names, three value shapes, global table.
+\message{GTU-ARGS}
+\message{GTU-MEANING=\meaning\pdfglyphtounicode}
+\pdfglyphtounicode{A}{0041}
+\pdfglyphtounicode{A}{0042}
+\pdfglyphtounicode{raw}{0041 00}
+\pdfglyphtounicode{raw5}{1F600 0041}
+\pdfglyphtounicode{odd}{1 2}
+\pdfglyphtounicode{surrogate}{D800}
+\pdfglyphtounicode{nonbmp}{1F600}
+\def\g{A}\def\v{0041}
+\pdfglyphtounicode{\g}{\v}
+\pdfglyphtounicode{tfm:cmr10/A}{0043}
+\pdfglyphtounicode{A }{0044}
+\immediate\pdfglyphtounicode{imm}{0045}
+{\pdfglyphtounicode{grouped}{0046}}
+\let\gtu\pdfglyphtounicode
+\gtu{alias}{0047}
+\pdfprimitive\pdfglyphtounicode{primitive}{0048}
+\message{GTU-ARGS-DONE}
+\end

@@ -25,6 +25,11 @@ fn program_name() -> &'static str {
     PROGRAM_NAME.get().map(String::as_str).unwrap_or("pdftex")
 }
 
+/// `kpse_invocation_name` for diagnostics (`pdftex_warn`).
+pub fn invocation_name() -> &'static str {
+    program_name()
+}
+
 pub struct ReadStream {
     pub lines: Vec<Vec<u8>>,
     pub next: usize,

@@ -1,0 +1,21 @@
+\input prelude
+% Assignment-time warnings only.  tounicode.c 61-131: invalid input warns
+% and preserves the previous entry; an out-of-range numeric replaces it
+% with UNI_UNDEF; edge spaces are trimmed and internal spaces make raw hex.
+\message{GTU-WARN}
+\pdfglyphtounicode{A}{0041}
+\pdfglyphtounicode{A}{abcd}
+\pdfglyphtounicode{A}{}
+\pdfglyphtounicode{A}{ZZZZ}
+\pdfglyphtounicode{.notdef}{0041}
+\pdfglyphtounicode{}{0041}
+\pdfglyphtounicode{A}{110000}
+\pdfglyphtounicode{B}{00000110000}
+\pdfglyphtounicode{C}{FFFFFFFFFFFFFFFFF}
+\pdfglyphtounicode{D}{  }
+\pdfglyphtounicode{E}{ 0041 }
+\pdfglyphtounicode{F}{0041  }
+\pdfglyphtounicode{G}{0041  0042}
+\pdfglyphtounicode{H}{0041	0042}
+\message{GTU-WARN-DONE}
+\end

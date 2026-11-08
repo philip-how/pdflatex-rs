@@ -1,0 +1,7 @@
+\input prelude
+% Missing second argument: scan_toks reads to EOF, then deftounicode still
+% receives the runaway text.  tounicode.c 61-93 warns with that value.
+\message{BEFORE}
+\pdfglyphtounicode{A}
+\message{AFTER}
+\end

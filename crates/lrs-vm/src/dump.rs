@@ -17,15 +17,12 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 12: the merged main schema 10 (whose corrected immediate-extension
-// meanings make schema 9 unreadable) plus the M2e page builder: page and
-// contribution lists, page insertion classes, held-over insertions,
-// top/first/bot marks, e-TeX mark classes and the open-insertion stack.
-// Schema 11 was the standalone page layout built before the extension
-// meanings changed, so it must be rejected too.  Any change to the
-// serialized layout picks a fresh number; version 12 rejects every other
-// layout.
-const VERSION: u32 = 12;
+// Schema 14: the merged main schema 12 (corrected immediate-extension
+// meanings and the M2e page builder) plus pdfTeX's persistent
+// `\pdfglyphtounicode` table in `PdfState`.  Version 13 is reserved for the
+// separate leaders layout; version 14 rejects 13 as well, because a format
+// written without the glyph map must not be misread as one with it.
+const VERSION: u32 = 14;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

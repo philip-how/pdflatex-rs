@@ -35,6 +35,8 @@ pub const NORMAL_DEVIATE_CODE: i32 = 30;
 // `extension` codes (`pdftex.web` §51).
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
+/// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
+pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
 /// pdftex manual §partokenname (1.40.24).
 pub const PART_TOKEN_NAME_CODE: i32 = 40;
 
@@ -207,10 +209,28 @@ impl Vm {
         }
     }
 
+    /// `glyph_to_unicode` (`pdftex.web` §51, 35355-35368): two expanded
+    /// general-text arguments converted with `tokens_to_string`.  The update
+    /// is immediate and global; `\immediate` before it is harmless because
+    /// `do_immediate` backs the non-file extension up.
+    fn do_glyph_to_unicode(&mut self) {
+        let glyph = TokenList::new(self.scan_toks(false, true));
+        let glyph = self.tokens_to_string(&glyph);
+        let unistr = TokenList::new(self.scan_toks(false, true));
+        let unistr = self.tokens_to_string(&unistr);
+        if let Some(warning) = self.pdf.glyph_to_unicode.define(&glyph, &unistr) {
+            self.pdftex_warn(&warning.message());
+        }
+    }
+
     /// `extension` commands owned by this module.  Returns false when the
     /// code belongs to another track (write/openout/backend).
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
         match code {
+            PDF_GLYPH_TO_UNICODE_CODE => {
+                self.do_glyph_to_unicode();
+                true
+            }
             RESET_TIMER_CODE => {
                 self.pdf.reset_timer(crate::host::Host::now_parts());
                 true
@@ -270,8 +290,157 @@ pub fn register(r: &mut Registry) {
 
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
+    r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);
     r.primitive("partokenname", EXTENSION, PART_TOKEN_NAME_CODE);
 
     r.primitive("pdfprimitive", NO_EXPAND, 1);
     r.frozen(FROZEN_PRIMITIVE, "pdfprimitive", IGNORE_SPACES, 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::{BATCH_MODE, CALL, EXTENSION};
+    use crate::ids::TokenList;
+    use crate::tounicode::GlyphUnicodeValue;
+    use crate::Vm;
+
+    fn call(vm: &mut Vm, tokens: Vec<Token>) {
+        vm.begin_token_list(TokenList::new(tokens), crate::INSERTED);
+        vm.cur_cmd = EXTENSION;
+        vm.cur_chr = PDF_GLYPH_TO_UNICODE_CODE;
+        assert!(vm.do_pdf_extension(PDF_GLYPH_TO_UNICODE_CODE));
+    }
+
+    #[test]
+    fn primitive_registers_with_the_pdftex_extension_code() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let cs = vm.eqtb.id_lookup(b"pdfglyphtounicode");
+        assert_eq!(
+            vm.primitive_meaning(cs),
+            Some((EXTENSION, PDF_GLYPH_TO_UNICODE_CODE))
+        );
+    }
+
+    #[test]
+    fn expanded_arguments_reach_the_global_map() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let g = vm.id_lookup(b"g");
+        let v = vm.id_lookup(b"v");
+        vm.geq_define(
+            g,
+            Meaning::new(
+                CALL,
+                Payload::Macro(TokenList::new(vec![
+                    Token::end_match(),
+                    Token::letter(b'A'),
+                ])),
+            ),
+        );
+        vm.geq_define(
+            v,
+            Meaning::new(
+                CALL,
+                Payload::Macro(TokenList::new(vec![
+                    Token::end_match(),
+                    Token::other(b'0'),
+                    Token::other(b'0'),
+                    Token::other(b'4'),
+                    Token::other(b'1'),
+                ])),
+            ),
+        );
+        call(
+            &mut vm,
+            vec![
+                Token::left_brace(),
+                Token::cs(g),
+                Token::right_brace(),
+                Token::left_brace(),
+                Token::cs(v),
+                Token::right_brace(),
+            ],
+        );
+        assert_eq!(
+            vm.pdf.glyph_to_unicode.get(b"A"),
+            Some(&GlyphUnicodeValue::Numeric(0x41))
+        );
+    }
+
+    #[test]
+    fn the_update_is_global_across_a_group() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.new_save_level(crate::SIMPLE_GROUP);
+        call(
+            &mut vm,
+            vec![
+                Token::left_brace(),
+                Token::letter(b'A'),
+                Token::right_brace(),
+                Token::left_brace(),
+                Token::other(b'0'),
+                Token::other(b'0'),
+                Token::other(b'4'),
+                Token::other(b'1'),
+                Token::right_brace(),
+            ],
+        );
+        vm.unsave();
+        assert_eq!(
+            vm.pdf.glyph_to_unicode.get(b"A"),
+            Some(&GlyphUnicodeValue::Numeric(0x41))
+        );
+    }
+
+    #[test]
+    fn immediate_before_the_primitive_is_harmless() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let pdfglyph = vm.id_lookup(b"pdfglyphtounicode");
+        vm.begin_token_list(TokenList::new(vec![Token::cs(pdfglyph)]), crate::INSERTED);
+        vm.cur_cmd = EXTENSION;
+        vm.cur_chr = crate::io::IMMEDIATE_CODE;
+        vm.do_extension(false);
+        vm.get_x_token();
+        assert_eq!(vm.cur_cmd, EXTENSION);
+        assert_eq!(vm.cur_chr, PDF_GLYPH_TO_UNICODE_CODE);
+    }
+
+    #[test]
+    fn invalid_argument_prints_the_pdftex_warning_and_preserves_the_map() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        call(
+            &mut vm,
+            vec![
+                Token::left_brace(),
+                Token::letter(b'A'),
+                Token::right_brace(),
+                Token::left_brace(),
+                Token::other(b'0'),
+                Token::other(b'0'),
+                Token::other(b'4'),
+                Token::other(b'1'),
+                Token::right_brace(),
+            ],
+        );
+        vm.history = crate::cmd::SPOTLESS;
+        call(
+            &mut vm,
+            vec![
+                Token::left_brace(),
+                Token::letter(b'A'),
+                Token::right_brace(),
+                Token::left_brace(),
+                Token::letter(b'Z'),
+                Token::letter(b'Z'),
+                Token::letter(b'Z'),
+                Token::letter(b'Z'),
+                Token::right_brace(),
+            ],
+        );
+        assert_eq!(
+            vm.pdf.glyph_to_unicode.get(b"A"),
+            Some(&GlyphUnicodeValue::Numeric(0x41))
+        );
+        assert_eq!(vm.history, crate::cmd::WARNING_ISSUED);
+    }
 }

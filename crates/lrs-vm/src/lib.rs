@@ -36,6 +36,7 @@ pub mod registry;
 pub mod scan;
 pub mod snapshot;
 pub mod token;
+pub mod tounicode;
 pub mod tracing;
 
 use cmd::*;
@@ -328,6 +329,9 @@ pub struct Vm {
     pub(crate) eqno: Vec<u8>,
     /// Assignment-scanning interlock for accent/display preambles (not saved).
     pub(crate) set_box_allowed: bool,
+    /// Tokens collected by the innermost `scan_toks` for `runaway`
+    /// diagnostics (not saved; `tex.web` §311/§473).
+    pub(crate) scan_toks_head: Vec<Token>,
 }
 
 impl std::ops::Deref for Vm {
@@ -499,6 +503,7 @@ impl Vm {
             disc_stack: Vec::new(),
             eqno: Vec::new(),
             set_box_allowed: true,
+            scan_toks_head: Vec::new(),
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
