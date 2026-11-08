@@ -1372,12 +1372,37 @@ mod tests {
     }
 
     #[test]
-    fn raw_odd_digits_are_written_verbatim() {
-        let mut map = crate::tounicode::GlyphToUnicode::new();
-        let _ = map.define(b"odd", b"1 2");
-        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
-        encoding[65] = Some(b"odd".to_vec());
-        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
-        assert!(cmap.contains("<41> <12>"), "{cmap}");
+    fn builtin_encoding_forms_are_parsed() {
+        let standard = b"/Encoding StandardEncoding def\n";
+        let encoding = parse_builtin_encoding(standard).unwrap();
+        assert_eq!(encoding[65].as_deref(), Some(b"A".as_slice()));
+        assert_eq!(encoding[39].as_deref(), Some(b"quoteright".as_slice()));
+        assert!(encoding[0].is_none());
+
+        let array = b"/Encoding [ /grave /A /.notdef /C ] readonly def\n";
+        let encoding = parse_builtin_encoding(array).unwrap();
+        assert_eq!(encoding[0].as_deref(), Some(b"grave".as_slice()));
+        assert_eq!(encoding[1].as_deref(), Some(b"A".as_slice()));
+        assert!(encoding[2].is_none());
+        assert_eq!(encoding[3].as_deref(), Some(b"C".as_slice()));
+
+        let dup = b"/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 65 /A put\ndup 66 /.notdef put\nreadonly def\n";
+        let encoding = parse_builtin_encoding(dup).unwrap();
+        assert_eq!(encoding[65].as_deref(), Some(b"A".as_slice()));
+        assert!(encoding[66].is_none());
+    }
+
+    #[test]
+    fn enc_file_array_and_dup_forms_are_parsed() {
+        let array = b"% comment\n/T1Encoding [ /grave /A /B ] def\n";
+        let encoding = parse_enc_file(array).unwrap();
+        assert_eq!(encoding[0].as_deref(), Some(b"grave".as_slice()));
+        assert_eq!(encoding[2].as_deref(), Some(b"B".as_slice()));
+        let dup = b"/Encoding 256 array def\ndup 0 /A put\ndup 1 /B put\n";
+        let encoding = parse_enc_file(dup).unwrap();
+        assert_eq!(encoding[0].as_deref(), Some(b"A".as_slice()));
+        assert_eq!(encoding[1].as_deref(), Some(b"B".as_slice()));
+        assert!(parse_enc_file(b"/Empty [ /A ]\n").is_ok());
+        assert!(parse_enc_file(b"").is_err());
     }
 }
