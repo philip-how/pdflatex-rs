@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-leaders-missing-glue.tex
+(./11-boxes-leaders-missing-glue.tex (./prelude.tex)
+! Leaders not followed by proper glue.
+<to be read again> 
+                   }
+l.3 \setbox0=\hbox{\leaders\hbox{x}}
+                                    
+You should say `\leaders <box or rule><hskip or vskip>'.
+I found the <box or rule>, but there's no suitable
+<hskip or vskip>, so I'm ignoring these leaders.
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.4 \showbox0
+             
+
+! Leaders not followed by proper glue.
+<to be read again> 
+                   }
+l.5 \setbox0=\vbox{\leaders\hrule}
+                                  
+You should say `\leaders <box or rule><hskip or vskip>'.
+I found the <box or rule>, but there's no suitable
+<hskip or vskip>, so I'm ignoring these leaders.
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+
+! OK.
+l.6 \showbox0
+             
+
+ )
+No pages of output.

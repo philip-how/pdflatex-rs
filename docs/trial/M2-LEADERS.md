@@ -193,7 +193,7 @@ needed for the leader pointer itself.
 
 ## Oracle coverage
 
-Ten live `pdftex -ini -etex` traces (normalized by
+Eleven live `pdftex -ini -etex` traces (normalized by
 `scripts/vm-normalize.py`) were added; all expected logs are generated from
 the pinned pdfTeX 3.141592653-2.6-1.40.29:
 
@@ -226,12 +226,16 @@ the pinned pdfTeX 3.141592653-2.6-1.40.29:
   register (`zero_glue`) prints no short-display space in an underfull
   diagnostic, while an explicit `\hskip 0pt` leader does; this pins the
   shared-zero pointer identity used by §173.
+- `11-boxes-leaders-missing-glue` — a closing brace directly after the
+  leader box/rule is reinserted by `back_error`, the leader box is flushed
+  and the enclosing hbox/vbox still packages; bounded recovery at the box
+  boundary.
 
 Unit tests cover deep copy/flush ownership of the leader box, exact
 subtype mapping, and a structural snapshot round-trip of a leader node and
 an open leader `BoxContext`.  Full `cargo test -p lrs-vm -p lrs-kpse` is
-green and `crates/lrs-vm/tests/trace/PASSING` has **300** entries (290
-baseline + 10 leaders), with the format-reload test running every gated
+green and `crates/lrs-vm/tests/trace/PASSING` has **301** entries (290
+baseline + 11 leaders), with the format-reload test running every gated
 trace twice.
 
 ## Remaining gaps
