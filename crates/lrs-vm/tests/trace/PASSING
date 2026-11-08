@@ -185,3 +185,9 @@
 13-math-tracingcommands
 10-fonts-nullfont
 13-math-ligatures
+13-math-kerns
+13-math-italic-correction
+13-math-active-char
+13-math-chardef
+13-math-mu-signs
+13-math-mu-outside

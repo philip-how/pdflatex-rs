@@ -1,0 +1,67 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-mu-outside.tex
+(./13-math-mu-outside.tex (./prelude.tex)
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.8 \setbox0=\hbox{A\mskip
+                          18mu B}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.8 \setbox0=\hbox{A\mskip18mu B}
+                                 
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(6.83331+0.0)x18.08656
+.\mathon
+.\glue 9.99976
+.\teni B
+.\kern0.50172
+.\mathoff
+
+! OK.
+l.10 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.11 \setbox0=\hbox{A\mkern
+                           18mu B}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Extra }, or forgotten $.
+l.11 \setbox0=\hbox{A\mkern18mu B}
+                                  
+I've deleted a group-closing symbol because it seems to be
+spurious, as in `$x}$'. But perhaps the } is legitimate and
+you forgot something else, as in `\hbox{$x}'. In such cases
+the way to recover is to insert both the forgotten and the
+deleted material, e.g., by typing `I$}'.
+
+> \box0=
+\hbox(6.83331+0.0)x18.08656
+.\mathon
+.\kern 9.99976
+.\teni B
+.\kern0.50172
+.\mathoff
+
+! OK.
+l.13 \showbox0
+              
+
+ )
+No pages of output.

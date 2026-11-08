@@ -1400,6 +1400,10 @@ impl Vm {
             }
             self.cur_val = ScannedValue::Int(val);
             self.attach_fraction(&mut f, &mut arith_error);
+            // §456: an `fil` unit falls through to `done`, the optional
+            // space and the sign, exactly like the other units.
+            self.scan_optional_space();
+            self.attach_sign(negative, arith_error);
         } else {
             // §457: an internal dimension may follow the number.
             let save_cur_val = val;
@@ -1472,6 +1476,12 @@ impl Vm {
                     self.cur_val = ScannedValue::Int(val);
                     self.attach_fraction(&mut f, &mut arith_error);
                 }
+                // §456-459: `mu` units reach `attach_fraction`, then the
+                // common `done` path scans an optional space and applies the
+                // sign.  (scan_glue negates only its outer width; plus/minus
+                // components take their own sign here.)
+                self.scan_optional_space();
+                self.attach_sign(negative, arith_error);
             } else {
                 // §460: true and the ordinary units.
                 if self.scan_keyword("true") {

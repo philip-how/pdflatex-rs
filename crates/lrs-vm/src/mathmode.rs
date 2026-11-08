@@ -238,8 +238,14 @@ impl Vm {
         self.unsave();
     }
 
-    /// §1137: `off_save` for a missing or extra math shift.
+    /// §1137/§1055: `off_save` for a missing or extra math shift, following
+    /// `insert_dollar_sign`'s observable steps: put the offending token
+    /// back, then insert a math shift marked as inserted.  Full wrong-mode
+    /// group recovery is outside this slice.
     pub(crate) fn off_save_math(&mut self) {
+        // insert_dollar_sign (§1055): `back_input; cur_tok:=math_shift_token`;
+        // the offending token is rescanned after the inserted `$`.
+        self.back_input();
         self.print_err("Missing $ inserted");
         self.help(&[
             "I've inserted a begin-math/end-math symbol since I think",
@@ -247,6 +253,9 @@ impl Vm {
         ]);
         self.cur_tok = Token::math_shift();
         self.back_input();
+        if self.cur_input().state == crate::LexState::TokenList {
+            self.cur_input_mut().index = INSERTED;
+        }
         self.error();
     }
 
@@ -378,7 +387,10 @@ impl Vm {
             return;
         }
         self.scan_char_num();
-        let c = self.eqtb.math_code(self.cur_val.int() as u8);
+        // §1120: `cur_chr:=cur_val`, so an active math code expands the
+        // character that was actually scanned.
+        self.cur_chr = self.cur_val.int();
+        let c = self.eqtb.math_code(self.cur_chr as u8);
         self.set_math_char(c);
     }
 
@@ -464,9 +476,11 @@ impl Vm {
     /// §1150: treat `cur_chr` as an active character; the meaning replaces
     /// the token and the scanner restarts.
     fn math_active_char(&mut self) {
-        let cs = CsId((ACTIVE_BASE + self.cur_chr as usize) as u32);
-        self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
-        self.cur_chr = self.eqtb.equiv(cs.0 as usize);
+        // §1150: `cur_cs:=cur_chr+active_base`, then take the meaning and
+        // expand it.  `cur_cs` is what `macro_call` uses to find the body.
+        self.cur_cs = CsId((ACTIVE_BASE + self.cur_chr as usize) as u32);
+        self.cur_cmd = self.eqtb.eq_type(self.cur_cs.0 as usize);
+        self.cur_chr = self.eqtb.equiv(self.cur_cs.0 as usize);
         self.x_token();
         self.back_input();
     }
@@ -474,7 +488,7 @@ impl Vm {
     /// §1150: `scan_math`.  The field is either filled directly or, for a
     /// braced subformula, by the matching `math_group` close.
     pub(crate) fn scan_math(&mut self, target: MathTarget) {
-        loop {
+        'restart: loop {
             // Get the next non-blank non-relax token.
             loop {
                 self.get_x_token();
@@ -482,34 +496,40 @@ impl Vm {
                     break;
                 }
             }
-            let c = match self.cur_cmd {
-                LETTER | OTHER_CHAR | CHAR_GIVEN => {
-                    let c = self.eqtb.math_code(self.cur_chr as u8);
-                    if c == ACTIVE_MATH_CODE {
-                        self.math_active_char();
-                        continue;
+            // `reswitch` (§1150): `char_num` changes the current command to
+            // `char_given` and re-enters the switch without fetching again.
+            let c = 'reswitch: loop {
+                match self.cur_cmd {
+                    LETTER | OTHER_CHAR | CHAR_GIVEN => {
+                        let c = self.eqtb.math_code(self.cur_chr as u8);
+                        if c == ACTIVE_MATH_CODE {
+                            self.math_active_char();
+                            continue 'restart;
+                        }
+                        break 'reswitch c;
                     }
-                    c
-                }
-                CHAR_NUM => {
-                    self.scan_char_num();
-                    self.eqtb.math_code(self.cur_val.int() as u8)
-                }
-                MATH_CHAR_NUM => {
-                    self.scan_fifteen_bit_int();
-                    self.cur_val.int()
-                }
-                MATH_GIVEN => self.cur_chr,
-                DELIM_NUM => {
-                    self.scan_twenty_seven_bit_int();
-                    self.cur_val.int() / 0x1000
-                }
-                _ => {
-                    self.back_input();
-                    self.scan_left_brace();
-                    self.push_math(MATH_GROUP);
-                    self.cur_list.math_target = Some(target);
-                    return;
+                    CHAR_NUM => {
+                        self.scan_char_num();
+                        self.cur_chr = self.cur_val.int();
+                        self.cur_cmd = CHAR_GIVEN;
+                        continue 'reswitch;
+                    }
+                    MATH_CHAR_NUM => {
+                        self.scan_fifteen_bit_int();
+                        break 'reswitch self.cur_val.int();
+                    }
+                    MATH_GIVEN => break 'reswitch self.cur_chr,
+                    DELIM_NUM => {
+                        self.scan_twenty_seven_bit_int();
+                        break 'reswitch self.cur_val.int() / 0x1000;
+                    }
+                    _ => {
+                        self.back_input();
+                        self.scan_left_brace();
+                        self.push_math(MATH_GROUP);
+                        self.cur_list.math_target = Some(target);
+                        return;
+                    }
                 }
             };
             let (fam, _class) = self.math_char_fields(c);
@@ -1066,11 +1086,14 @@ impl Vm {
 
     /// §680: `make_ord`'s ligature/kern program.
     fn make_ord(&mut self, q: NodeId, ctx: MathCtx) {
-        let fam = match self.nodes.get(q) {
-            Some(Node::Noad(n)) => match n.nucleus.math_char() {
-                Some((fam, _)) => fam,
-                None => return,
-            },
+        let noad = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n,
+            _ => return,
+        };
+        // §680: the pair is considered only while `nucleus(q)` is a plain
+        // `math_char` (a `math_text_char` has already been marked).
+        let (fam, character) = match noad.nucleus {
+            MathField::MathChar { fam, character } => (fam, character),
             _ => return,
         };
         if !self.field_empty(q, NoadField::Sub) || !self.field_empty(q, NoadField::Sup) {
@@ -1079,39 +1102,56 @@ impl Vm {
         let Some(p) = self.nodes.link(q) else { return };
         let p_char = match self.nodes.get(p) {
             Some(Node::Noad(n)) if (ORD_NOAD..=PUNCT_NOAD).contains(&n.kind) => {
-                match n.nucleus.math_char() {
-                    Some((pfam, ch)) if pfam == fam => ch,
+                match n.nucleus {
+                    MathField::MathChar {
+                        fam: pfam,
+                        character: pch,
+                    } if pfam == fam => pch,
                     _ => return,
                 }
             }
             _ => return,
         };
-        let (f, c, info) = match self.fetch(
-            &match self.nodes.get(q) {
-                Some(Node::Noad(n)) => n.nucleus.clone(),
-                _ => return,
-            },
-            ctx,
-        ) {
+        // §680: mark the first character as `math_text_char` as soon as the
+        // adjacent-noad condition holds, before checking whether this font
+        // actually has a ligature/kern program.  That suppresses the italic
+        // correction in mid-word text fonts even when no program matches.
+        self.set_field(
+            q,
+            NoadField::Nucleus,
+            MathField::MathTextChar { fam, character },
+        );
+        let field = match self.nodes.get(q) {
+            Some(Node::Noad(n)) => n.nucleus.clone(),
+            _ => return,
+        };
+        let (f, _c, info) = match self.fetch(&field, ctx) {
             Some(v) => v,
             None => return,
         };
         if info.tag != LIG_TAG {
             return;
         }
-        self.set_field(
-            q,
-            NoadField::Nucleus,
-            MathField::MathTextChar { fam, character: c },
-        );
+        // §680: `a:=lig_kern_start`; if the first instruction relocates the
+        // program (`skip_byte>stop_flag`), restart at
+        // `256*op_byte+remainder` relative to `lig_kern_base` (§571).
         let mut a = info.remainder as usize;
+        match self.font(f).lig_kern.get(a) {
+            Some(first) if first.skip_byte > STOP_FLAG => {
+                a = 256 * first.op_byte as usize + first.remainder as usize;
+            }
+            Some(_) => {}
+            None => return,
+        }
         loop {
             let Some(ins) = self.font(f).lig_kern.get(a).copied() else {
                 return;
             };
             if ins.next_char == p_char && ins.skip_byte <= STOP_FLAG {
                 if ins.op_byte >= KERN_FLAG {
-                    let idx = 256 * ins.op_byte as usize + ins.remainder as usize;
+                    // §571: in a kern step the value is
+                    // `kern[256*(op_byte-128)+remainder]`.
+                    let idx = 256 * (ins.op_byte as usize - 128) + ins.remainder as usize;
                     let width = self.font(f).kern.get(idx).copied().unwrap_or(0);
                     let k = self.new_kern(width, NORMAL);
                     let after = self.nodes.link(q);

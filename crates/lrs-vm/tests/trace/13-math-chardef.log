@@ -1,0 +1,35 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-chardef.tex
+(./13-math-chardef.tex (./prelude.tex)
+> \box0=
+\hbox(6.83331+0.0)x7.50002
+.\mathon
+.\teni A
+.\mathoff
+
+
+! OK.
+l.10 \showbox0
+              
+
+> \box0=
+\hbox(6.83331+0.0)x7.50002
+.\mathon
+.\teni A
+.\mathoff
+
+! OK.
+l.12 \showbox0
+              
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.14 \showbox0
+              
+
+ )
+No pages of output.

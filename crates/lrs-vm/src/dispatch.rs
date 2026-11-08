@@ -126,22 +126,30 @@ impl Vm {
                 self.tail_append(n);
             }
             MKERN => {
-                self.scan_dimen(true, false, false);
-                let width = self.cur_val.int();
-                let n = self.nodes.alloc(crate::nodes::Node::Kern {
-                    width,
-                    subtype: crate::nodes::MU_GLUE,
-                });
-                self.tail_append(n);
+                if self.mode.abs() != MMODE {
+                    self.off_save_math();
+                } else {
+                    self.scan_dimen(true, false, false);
+                    let width = self.cur_val.int();
+                    let n = self.nodes.alloc(crate::nodes::Node::Kern {
+                        width,
+                        subtype: crate::nodes::MU_GLUE,
+                    });
+                    self.tail_append(n);
+                }
             }
             MSKIP => {
-                let spec = self.scan_glue(crate::scan::ValueLevel::MuGlue);
-                let n = self.nodes.alloc(crate::nodes::Node::Glue {
-                    spec,
-                    subtype: crate::nodes::MU_GLUE,
-                    leader: None,
-                });
-                self.tail_append(n);
+                if self.mode.abs() != MMODE {
+                    self.off_save_math();
+                } else {
+                    let spec = self.scan_glue(crate::scan::ValueLevel::MuGlue);
+                    let n = self.nodes.alloc(crate::nodes::Node::Glue {
+                        spec,
+                        subtype: crate::nodes::MU_GLUE,
+                        leader: None,
+                    });
+                    self.tail_append(n);
+                }
             }
             HSKIP | VSKIP => self.append_glue(),
             BREAK_PENALTY => {
@@ -164,7 +172,7 @@ impl Vm {
                 self.tail_append(n);
                 self.cur_list.space_factor = 1000;
             }
-            LETTER | OTHER_CHAR => {
+            LETTER | OTHER_CHAR | CHAR_GIVEN => {
                 if self.mode.abs() == MMODE {
                     self.math_character();
                 } else if self.mode == -HMODE {
