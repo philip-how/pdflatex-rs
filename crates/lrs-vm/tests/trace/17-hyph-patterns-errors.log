@@ -4,22 +4,22 @@ entering extended mode
 **17-hyph-patterns-errors.tex
 (./17-hyph-patterns-errors.tex (./prelude.tex)
 ! Duplicate pattern.
-l.4 \patterns{ab2c}
+l.5 \patterns{ab2c}
                    
 (See Appendix H.)
 
 ! Nonletter.
-l.5 \patterns{ab!
+l.6 \patterns{ab!
                  c}
 (See Appendix H.)
 
 ! Bad \patterns.
-l.6 \patterns{ab\relax
+l.7 \patterns{ab\relax
                        c}
 (See Appendix H.)
 
 ! Duplicate pattern.
-l.6 \patterns{ab\relax c}
+l.7 \patterns{ab\relax c}
                          
 (See Appendix H.)
 
