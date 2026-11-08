@@ -474,3 +474,90 @@ fn committed_oracles_are_pinned_pdftex_files() {
         );
     }
 }
+
+/// Cross-slice gate: a format written by this engine carries aliases and
+/// fixed PDF settings, reloads at schema 17, and still ships pure rules.
+#[test]
+fn format_reload_alias_shipout_matches_direct_rules() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1
+\\pdfpagewidth=200bp \\pdfpageheight=100bp
+\\let\\sout\\shipout
+\\pdfglyphtounicode{tfm:cmr10/A}{0041}
+";
+    let body = "\\sout\\vbox{\\hrule width 10pt height 2pt \\vskip 3pt \\hrule width 5pt height 1pt}\\end
+";
+    fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
+    fs::write(dir.join("loaded.tex"), body).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("engine format file");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        17,
+        "combined format must use schema 17"
+    );
+
+    let direct = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
+        .output()
+        .unwrap();
+    assert!(direct.status.success(), "{}", String::from_utf8_lossy(&direct.stderr));
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "loaded-format run failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(loaded_log.contains("Output written on loaded.pdf (1 page,"), "{loaded_log}");
+
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(dir.join("direct.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "format-reload rules differ:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn leaders_remain_explicitly_unsupported_at_shipout() {
+    let run = run_inline(
+        "leader-shipout",
+        "\\setbox0=\\hbox{\\leaders\\hrule height 1pt\\hskip 5pt}\\shipout\\box0",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(run.log.contains("unsupported shipout node leaders"), "{}", run.log);
+    assert!(!run.pdf().exists(), "leaders wrote a PDF page");
+}

@@ -719,15 +719,19 @@ mod tests {
         vm.box_contexts.push(BoxContext::Leader {
             kind: LeaderKind::Centered,
         });
+        vm.box_contexts.push(BoxContext::ShipOut);
 
         let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
         let format: FormatState = bincode::deserialize(&bytes).unwrap();
         let state = format.restore().unwrap();
         assert_eq!(
             state.box_contexts,
-            vec![BoxContext::Leader {
-                kind: LeaderKind::Centered
-            }]
+            vec![
+                BoxContext::Leader {
+                    kind: LeaderKind::Centered
+                },
+                BoxContext::ShipOut,
+            ]
         );
         let Some(boxed) = state.eqtb.box_regs.get(7) else {
             panic!("leader box register did not survive");

@@ -161,6 +161,10 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
+        // Runtime PDF objects, committed pages and emitted bytes are not
+        // format state (design §4.2).  A format load starts a fresh document
+        // while the persistent glyph table and font IDs above.
+        self.pdf_doc = None;
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);
@@ -297,4 +301,55 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
         state.selector = crate::NO_PRINT;
     }
     debug_assert!(state.interaction <= ERROR_STOP_MODE);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+
+    #[test]
+    fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
+        let mut source = Vm::new(BATCH_MODE, false);
+        source
+            .pdf
+            .glyph_to_unicode
+            .define(b"tfm:cmr10/A", b"0041");
+        source
+            .eqtb
+            .assign_glue_reg(3, crate::eqtb::GlueSpec::shared_zero(), true, false);
+        let bytes = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "lrs-vm-runtime-reset-{}.lfmt",
+            std::process::id()
+        ));
+        let mut data = MAGIC.to_vec();
+        data.extend_from_slice(&VERSION.to_le_bytes());
+        data.extend_from_slice(&bytes);
+        std::fs::write(&path, data).unwrap();
+
+        let mut vm = Vm::new(BATCH_MODE, false);
+        vm.pdf_doc = Some(crate::pdf::PdfDocument::new(
+            "runtime-reset.pdf".to_string(),
+            crate::pdf::PdfConfig {
+                output_mode: 1,
+                decimal_digits: 3,
+                compress_level: 0,
+                major_version: 1,
+                minor_version: 4,
+                mag: 1000,
+            },
+        ));
+        vm.load_format(&path.to_string_lossy()).unwrap();
+        assert!(vm.pdf_doc.is_none(), "format load must drop runtime PDF state");
+        assert_eq!(
+            vm.pdf.glyph_to_unicode.get(b"tfm:cmr10/A"),
+            Some(&crate::tounicode::GlyphUnicodeValue::Numeric(0x41))
+        );
+        assert!(
+            vm.eqtb.glue_regs.get(3).shared_zero,
+            "canonical zero-glue identity must survive format reload"
+        );
+        let _ = std::fs::remove_file(path);
+    }
 }
