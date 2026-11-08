@@ -1,0 +1,41 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**23-dimension-overflow.tex
+(./23-dimension-overflow.tex (./prelude.tex) [MAX=16383.99998pt]
+! Dimension too large.
+l.3 \dimen0=16384pt 
+                    \message{[BOUNDARY=\the\dimen0]}
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+[BOUNDARY=16383.99998pt]
+! Dimension too large.
+l.4 \dimen0=65536pt 
+                    \message{[WRAP=\the\dimen0]}
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+[WRAP=16383.99998pt]
+! Dimension too large.
+l.5 \dimen0=196608pt 
+                     \message{[LARGE=\the\dimen0]}
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+[LARGE=16383.99998pt]
+! Dimension too large.
+l.6 \dimen0=-196608pt 
+                      \message{[NEGATIVE=\the\dimen0]}
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+[NEGATIVE=-16383.99998pt]
+! Dimension too large.
+l.7 \skip0=196608pt 
+                    plus 1pt minus 2pt \message{[GLUE=\the\skip0]}
+I can't work with sizes bigger than about 19 feet.
+Continue and I'll use the largest value I can.
+
+[GLUE=16383.99998pt plus 1.0pt minus 2.0pt] )
+No pages of output.

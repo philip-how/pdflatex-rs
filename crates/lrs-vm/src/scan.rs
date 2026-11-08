@@ -1538,7 +1538,8 @@ impl Vm {
 
     fn attach_fraction(&mut self, f: &mut i64, arith_error: &mut bool) {
         let v = self.cur_val.int();
-        if v >= 0x40000 {
+        // pdftex.web scan_dimen, attach_fraction: @'40000 is octal.
+        if v >= 0o40000 {
             *arith_error = true;
         } else {
             self.cur_val = ScannedValue::Dimen((v as i64 * 65536 + *f) as i32);
