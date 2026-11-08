@@ -84,8 +84,8 @@ next.  Keep it short; replace, don't append history.
 3. **Active DeepSeek tasks:**
    - Leaders candidate3b9a0dee, origin/t3/bounded-leader-semantics,
      worktree t3-be38198b. Sourceincludes GlueSpec.shared_zero identity,
-     BoxContextLeader, format13. Reported301gates (290+11). Managerchecks
-     running andfive critical livefixtures equalpdfTeX. StillUNMERGED
+     BoxContextLeader, format13. Manager independent fullchecks GREEN,
+     PASSING301(290+11); five critical livefixtures equalpdfTeX. StillUNMERGED
      pending SolHIGH, especially canonicalzero metadata/equality/snapshots:
      `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Affd79dfc-e09c-4ae9-b69e-2cfcca251590`.
    - M3 design10c0ba84 SolHIGH review completed. M3.0 GO onlywithcorrected
@@ -103,8 +103,11 @@ next.  Keep it short; replace, don't append history.
      hugeboxes execute NO deferred writes, issue deletedbox diagnostic when
      tracingoutput<=0, then common cleanup resetsdc andflushesonce.
      Narrow M3.1 rules-only contract is approved; M3.2font/text later.
-     Next M3.1 implementation can run alongside glyphmapping now leaders
-     writerfinished (reviewstillpending). No fullPDF/M1acceptanceclaimed.
+     M3.1 rules-only implementation now running alongsideglyphmapping:
+     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A051a7ee7-6d7d-4bdc-9f47-4ddd67e3cf09`.
+     ActualPDFmedia/rules/streams/rasteroracles required, defaultBox255hook
+     included, fatalunsupportedfonts alloweduntilM3.2. Leadersreviewpending.
+     No fullPDF/M1acceptanceclaimed.
 4. **Next gate:** M3.0 code and M3.1 rules-only code each need independent
    oracle/PDF checks and SolHIGH implementation reviews. Approved design is
    docs/trial/M3-PDF-DESIGN.md. No oldDocument/LayoutResult route, no calibration.
