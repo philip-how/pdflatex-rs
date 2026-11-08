@@ -1,0 +1,37 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**16-pdf-glyphtounicode-eof.tex
+(./16-pdf-glyphtounicode-eof.tex (./prelude.tex) BEFORE
+! Missing { inserted.
+<to be read again> 
+                   \message 
+l.6 \message
+            {AFTER}
+A left brace was mandatory here, so I've put one in.
+You might want to delete and/or insert some corrections
+so that I will find a matching right brace soon.
+(If you're confused by all this, try typing `I}' now.)
+
+)
+Runaway text?
+\message {AFTER} \end 
+! File ended while scanning text of ???.
+<inserted text> 
+                }
+<*> 16-pdf-glyphtounicode-eof.tex
+                                 
+I suspect you have forgotten a `}', causing me
+to read past where you wanted me to stop.
+I'll try to recover; but if the error is serious,
+you'd better type `E' or `X' now and fix your file.
+
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `\message {AFTER} \end '
+! Emergency stop.
+<*> 16-pdf-glyphtounicode-eof.tex
+                                 
+*** (job aborted, no legal \end found)
+
+No pages of output.

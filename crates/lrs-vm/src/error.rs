@@ -83,6 +83,21 @@ impl Vm {
         self.error();
     }
 
+    /// `pdftex_warn` (`utils.c:258-273`): two fresh lines, the
+    /// `pdfTeX warning: <invocation name>: ` prefix, the raw message bytes,
+    /// and a newline.  Parser warnings pass bytes, not formatted UTF-8.
+    pub fn pdftex_warn(&mut self, message: &[u8]) {
+        self.print_ln();
+        self.print_ln();
+        self.print_str("pdfTeX warning: ");
+        self.print_str(crate::host::invocation_name());
+        self.print_str(": ");
+        for &b in message.iter().take(1023) {
+            self.print_char(b as i32);
+        }
+        self.print_ln();
+    }
+
     fn give_err_help(&mut self) {
         let list = self.eqtb.toks_par(ERR_HELP_LOC);
         if !list.is_empty() {
@@ -158,9 +173,9 @@ impl Vm {
             self.print_nl("Runaway ");
             let (what, list) = match self.scanner_status {
                 MATCHING => ("argument", self.temp_head.clone()),
-                DEFINING => ("definition", Vec::new()),
+                DEFINING => ("definition", self.scan_toks_head.clone()),
                 ALIGNING => ("preamble", Vec::new()),
-                ABSORBING => ("text", Vec::new()),
+                ABSORBING => ("text", self.scan_toks_head.clone()),
                 _ => ("text", Vec::new()),
             };
             self.print_str(what);

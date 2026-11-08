@@ -300,3 +300,7 @@
 11-boxes-leaders-zero-glue
 11-boxes-leaders-missing-glue
 11-boxes-leaders-zero-identity
+16-pdf-glyphtounicode-args
+16-pdf-glyphtounicode-warnings
+16-pdf-glyphtounicode-eof
+16-pdf-glyphtounicode-long-warning

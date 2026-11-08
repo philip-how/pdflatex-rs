@@ -1,0 +1,39 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**16-pdf-glyphtounicode-warnings.tex
+(./16-pdf-glyphtounicode-warnings.tex (./prelude.tex) GTU-WARN
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `abcd'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `ZZZZ'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `.notdef' => `0041'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `' => `0041'
+
+
+pdfTeX warning: pdftex: ToUnicode: value out of range [0,10FFFF]: 110000
+
+
+pdfTeX warning: pdftex: ToUnicode: value out of range [0,10FFFF]: 110000
+
+
+pdfTeX warning: pdftex: ToUnicode: value out of range [0,10FFFF]: FFFFFFFFFFFFFFFF
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `D' => `'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `I' => `0041 ZZZZ'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `J' => `0041	0042'
+GTU-WARN-DONE )
+No pages of output.

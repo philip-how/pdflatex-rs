@@ -857,6 +857,46 @@ mod tests {
     }
 
     #[test]
+    fn glyph_to_unicode_map_survives_a_snapshot_with_all_variants() {
+        use crate::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let _ = vm.pdf.glyph_to_unicode.define(b"numeric", b"1F600");
+        let _ = vm.pdf.glyph_to_unicode.define(b"raw", b"0041 00");
+        let _ = vm.pdf.glyph_to_unicode.define(b"undefined", b"110000");
+        let _ = vm.pdf.glyph_to_unicode.define(b"tfm:cmr10/A", b"0042");
+        let _ = vm.pdf.glyph_to_unicode.define(b"byte\x80key", b"0043");
+        let expected: GlyphToUnicode = vm.pdf.glyph_to_unicode.clone();
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+
+        assert_eq!(state.pdf.glyph_to_unicode, expected);
+        assert_eq!(
+            state.pdf.glyph_to_unicode.get(b"numeric"),
+            Some(&GlyphUnicodeValue::Numeric(0x1F600))
+        );
+        assert_eq!(
+            state.pdf.glyph_to_unicode.get(b"raw"),
+            Some(&GlyphUnicodeValue::RawHex(b"004100".to_vec()))
+        );
+        assert_eq!(
+            state.pdf.glyph_to_unicode.get(b"undefined"),
+            Some(&GlyphUnicodeValue::Undefined)
+        );
+        assert_eq!(
+            state.pdf.glyph_to_unicode.get(b"tfm:cmr10/A"),
+            Some(&GlyphUnicodeValue::Numeric(0x42))
+        );
+        assert_eq!(
+            state.pdf.glyph_to_unicode.get(b"byte\x80key"),
+            Some(&GlyphUnicodeValue::Numeric(0x43))
+        );
+        assert_eq!(state.pdf.glyph_to_unicode.len(), 5);
+    }
+
+    #[test]
     fn snapshot_contexts_do_not_leak_between_calls() {
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
         let list = TokenList::new(vec![Token::letter(b'z')]);

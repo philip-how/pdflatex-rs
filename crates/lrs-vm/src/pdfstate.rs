@@ -207,7 +207,8 @@ fn ab_vs_cd(a: i32, b: i32, c: i32, d: i32) -> i32 {
     }
 }
 
-/// pdfTeX's random-number and timer state (`pdftex.web` §8, §51).
+/// pdfTeX's random-number, timer and persistent font-map state
+/// (`pdftex.web` §8, §51; `tounicode.c`).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct PdfState {
     pub random_seed: i32,
@@ -217,6 +218,9 @@ pub struct PdfState {
     pub timer_secs: i64,
     pub timer_micros: i64,
     pub start_epoch: i64,
+    /// `\pdfglyphtounicode`'s global table.  It is part of the format
+    /// (`tounicode.c:497-556`), not a backend/Host cache.
+    pub glyph_to_unicode: crate::tounicode::GlyphToUnicode,
 }
 
 impl Default for PdfState {
@@ -228,6 +232,7 @@ impl Default for PdfState {
             timer_secs: 0,
             timer_micros: 0,
             start_epoch: 0,
+            glyph_to_unicode: crate::tounicode::GlyphToUnicode::default(),
         }
     }
 }
@@ -244,6 +249,7 @@ impl PdfState {
             timer_secs: secs,
             timer_micros: micros,
             start_epoch,
+            glyph_to_unicode: crate::tounicode::GlyphToUnicode::default(),
         };
         state.init_randoms(seed);
         state

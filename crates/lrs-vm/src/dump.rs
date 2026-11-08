@@ -17,20 +17,13 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 13: schema 12 plus the transient `BoxContext::Leader` variant used
-// while a `\leaders` box or rule is being scanned, and the
-// `GlueSpec.shared_zero` pointer-identity marker.  Ordinary dumps reject
-// open groups (and therefore never contain a leader context), but the
-// serialized layouts gained a variant/field, so the layout takes the next
-// free version.  Schema 12: the merged main schema 10 (whose corrected
-// immediate-extension meanings make schema 9 unreadable) plus the M2e page
-// builder: page and contribution lists, page insertion classes, held-over
-// insertions, top/first/bot marks, e-TeX mark classes and the open-insertion
-// stack.  Schema 11 was the standalone page layout built before the extension
-// meanings changed, so it must be rejected too.  Any change to the
-// serialized layout picks a fresh number; version 13 rejects every other
-// layout.
-const VERSION: u32 = 13;
+// Schema 17: the next free combined layout.  Schema 13 added the transient
+// `BoxContext::Leader` variant and `GlueSpec.shared_zero` identity marker;
+// schema 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
+// `PdfState`; schema 16 added the M3.1 rules-only PDF shipout runtime.
+// Schema 17 combines all three and rejects every earlier layout, because a
+// format written without any of these fields must not be misread.
+const VERSION: u32 = 17;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
