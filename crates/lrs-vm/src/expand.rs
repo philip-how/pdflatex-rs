@@ -46,6 +46,11 @@ impl Vm {
             return;
         }
         if self.cur_cmd < CALL {
+            // tex.web §366 `<Expand a nonmacro>`: `if tracing_commands>1
+            // then show_cur_cmd_chr` before the expandable command runs.
+            if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 1 {
+                self.show_cur_cmd_chr();
+            }
             // §366: the expandable commands are table-driven, so the
             // conditional and input modules can register theirs without
             // editing this dispatcher.

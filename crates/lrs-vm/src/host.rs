@@ -12,6 +12,19 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Program name used for kpathsea's `$progname` qualifier.  The CLI's
+/// `-progname` sets it before anything looks a file up (`texmfmp.c`).
+static PROGRAM_NAME: OnceLock<String> = OnceLock::new();
+
+pub fn set_program_name(name: &str) {
+    let base = name.rsplit('/').next().unwrap_or(name);
+    let _ = PROGRAM_NAME.set(base.to_string());
+}
+
+fn program_name() -> &'static str {
+    PROGRAM_NAME.get().map(String::as_str).unwrap_or("pdftex")
+}
+
 pub struct ReadStream {
     pub lines: Vec<Vec<u8>>,
     pub next: usize,
@@ -34,6 +47,11 @@ pub struct Host {
     start_micros: i64,
     /// `SOURCE_DATE_EPOCH`, which fixes the PDF creation date.
     source_date_epoch: Option<i64>,
+    /// `-translate-file`: the resolved `.tcx` path printed in the log, and
+    /// its external/internal character mapping (`readtcxfile`).
+    pub translate_display: Option<String>,
+    pub xord: [u8; 256],
+    pub xprn: [bool; 256],
 }
 
 impl Host {
@@ -53,18 +71,26 @@ impl Host {
             start_secs,
             start_micros,
             source_date_epoch,
+            translate_display: None,
+            xord: std::array::from_fn(|i| i as u8),
+            xprn: std::array::from_fn(|i| (32..=126).contains(&i)),
         };
         // §134: `\year`, `\month`, `\day` and `\time` come from the start
-        // time.  Compute them in-process; SOURCE_DATE_EPOCH fixes the clock
-        // for reproducible runs, as the other crates do.
-        let secs = source_date_epoch.unwrap_or(start_secs);
-        let days = secs.div_euclid(86_400);
-        let rem = secs.rem_euclid(86_400);
-        let (year, month, day) = civil_from_days(days);
-        host.year = year as i32;
-        host.month = month as i32;
-        host.day = day as i32;
-        host.time = (rem / 60) as i32;
+        // time.  `get_date_and_time` (texmfmp.c) uses `gmtime` only when
+        // `FORCE_SOURCE_DATE=1` (and then `SOURCE_DATE_EPOCH` fixes the
+        // clock); otherwise it uses the current time broken down with
+        // `localtime`, so the source epoch alone does not change them.
+        let force = Self::force_source_date();
+        let clock = if force {
+            source_date_epoch.unwrap_or(start_secs)
+        } else {
+            start_secs
+        };
+        let tm = broken_down_time(clock, force);
+        host.year = tm.tm_year + 1900;
+        host.month = tm.tm_mon + 1;
+        host.day = tm.tm_mday;
+        host.time = tm.tm_hour * 60 + tm.tm_min;
 
         let mut max_print_line = kpse()
             .and_then(|k| k.var_value("max_print_line"))
@@ -166,7 +192,7 @@ impl Host {
         let Ok(data) = std::fs::read(path) else {
             return false;
         };
-        let lines = split_lines(&data, false);
+        let lines = split_lines(&data, false, &self.xord);
         self.open_in.insert(stream, ReadStream { lines, next: 0 });
         true
     }
@@ -239,9 +265,56 @@ impl Host {
         Some((found, display))
     }
 
-    pub fn read_file_lines(path: &Path) -> Vec<Vec<u8>> {
+    /// `-translate-file`: resolve and read a `.tcx` (`readtcxfile`,
+    /// `texmfmp.c`).  The file name is printed in the log before the first
+    /// input line.  Without one, only `xprn`'s web2c defaults apply.
+    pub fn set_translate_file(&mut self, name: &str) {
+        let query = if name.rsplit('/').next().unwrap_or(name).contains('.') {
+            name.to_string()
+        } else {
+            format!("{name}.tcx")
+        };
+        let Some((path, _)) = Host::find_file(&query, lrs_kpse::Format::Web2c) else {
+            return;
+        };
+        self.translate_display = Some(path.to_string_lossy().into_owned());
+        let data = std::fs::read(&path).unwrap_or_default();
+        for (lineno, raw) in data.split(|&b| b == b'\n').enumerate() {
+            let text = String::from_utf8_lossy(raw);
+            let text = text.split('%').next().unwrap_or("");
+            let mut nums = text.split_whitespace().filter_map(|t| {
+                let t = t.trim();
+                let v = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                    u32::from_str_radix(hex, 16).ok()
+                } else {
+                    t.parse::<u32>().ok()
+                };
+                v.filter(|v| *v <= 255)
+            });
+            let Some(first) = nums.next() else { continue };
+            let second = nums.next().unwrap_or(first);
+            let printable = nums.next().map(|v| v != 0).unwrap_or(true);
+            let _ = lineno;
+            self.xord[first as usize] = second as u8;
+            self.xprn[second as usize] = printable || (32..=126).contains(&second);
+        }
+    }
+
+    /// `xord`: external input byte to TeX's internal code.
+    pub fn translate_byte(&self, b: u8) -> u8 {
+        self.xord[b as usize]
+    }
+
+    pub fn printable(&self, b: i32) -> bool {
+        if !(0..256).contains(&b) {
+            return false;
+        }
+        self.xprn[b as usize]
+    }
+
+    pub fn read_file_lines(&self, path: &Path) -> Vec<Vec<u8>> {
         let data = std::fs::read(path).unwrap_or_default();
-        split_lines(&data, true)
+        split_lines(&data, true, &self.xord)
     }
 }
 
@@ -256,8 +329,9 @@ fn local_display(name: &str) -> String {
 }
 
 /// Split a file into lines the way `input_ln` sees it.  CR before LF is
-/// dropped and trailing blanks are not part of a line (§31).
-fn split_lines(data: &[u8], empty_file_is_blank: bool) -> Vec<Vec<u8>> {
+/// dropped, trailing blanks are not part of a line (§31), and every byte is
+/// mapped through the translate table (`xord`).
+fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<Vec<u8>> {
     let mut lines = Vec::new();
     let mut cur = Vec::new();
     for &b in data {
@@ -267,7 +341,7 @@ fn split_lines(data: &[u8], empty_file_is_blank: bool) -> Vec<Vec<u8>> {
             }
             lines.push(std::mem::take(&mut cur));
         } else {
-            cur.push(b);
+            cur.push(xord[b as usize]);
         }
     }
     if !cur.is_empty() {
@@ -284,19 +358,19 @@ fn split_lines(data: &[u8], empty_file_is_blank: bool) -> Vec<Vec<u8>> {
     lines
 }
 
-/// Days since 1970-01-01 to a proleptic Gregorian (year, month, day)
-/// (Howard Hinnant's `civil_from_days`).
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
+/// `gmtime`/`localtime` broken-down time (`get_date_and_time`, texmfmp.c).
+/// `utc` selects `gmtime`, which is used when `FORCE_SOURCE_DATE=1`.
+fn broken_down_time(secs: i64, utc: bool) -> libc::tm {
+    let t = secs as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    unsafe {
+        if utc {
+            libc::gmtime_r(&t, &mut tm);
+        } else {
+            libc::localtime_r(&t, &mut tm);
+        }
+    }
+    tm
 }
 
 fn kpse() -> Option<&'static lrs_kpse::Kpse> {
@@ -305,7 +379,7 @@ fn kpse() -> Option<&'static lrs_kpse::Kpse> {
         let selfdir = std::env::var_os("LRS_TINYTEX_BIN")
             .map(PathBuf::from)
             .or_else(lrs_kpse::default_selfdir)?;
-        lrs_kpse::Kpse::new("pdftex", selfdir).ok()
+        lrs_kpse::Kpse::new(program_name(), selfdir).ok()
     })
     .as_ref()
 }
@@ -313,6 +387,14 @@ fn kpse() -> Option<&'static lrs_kpse::Kpse> {
 #[cfg(test)]
 mod tests {
     use super::Host;
+
+    #[test]
+    fn utc_breakdown_matches_get_date_and_time() {
+        // 2009-02-13 23:31:30 UTC, the clock FORCE_SOURCE_DATE fixes.
+        let tm = super::broken_down_time(1_234_567_890, true);
+        assert_eq!((tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday), (2009, 2, 13));
+        assert_eq!((tm.tm_hour, tm.tm_min, tm.tm_sec), (23, 31, 30));
+    }
 
     #[test]
     fn finds_files_through_the_native_resolver() {
