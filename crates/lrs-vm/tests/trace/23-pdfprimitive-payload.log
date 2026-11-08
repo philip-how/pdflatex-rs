@@ -2,5 +2,5 @@ entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
 **23-pdfprimitive-payload.tex
-(./23-pdfprimitive-payload.tex (./prelude.tex) [INT=123] [DIMEN=2.0pt] )
+(./23-pdfprimitive-payload.tex (./prelude.tex) [INT=123] [COUNT=123] [NEGATIVE=-123] [DIMEN=2.0pt] )
 No pages of output.

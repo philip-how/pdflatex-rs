@@ -248,6 +248,11 @@ impl Vm {
                 break;
             }
         }
+        // pdftex.web, scan_int: resolve the frozen primitive and restart
+        // classification before deciding whether this is an internal value.
+        while self.cur_cmd == IGNORE_SPACES && self.cur_chr == 1 {
+            self.resolve_primitive_token();
+        }
         let mut val;
         if self.cur_tok.is_other(b'`') {
             val = self.scan_alpha_constant();
