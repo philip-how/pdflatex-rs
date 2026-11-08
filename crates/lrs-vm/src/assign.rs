@@ -717,9 +717,9 @@ impl Vm {
             self.unimplemented("font selection");
         }
     }
-    /// §1208-1280 handler for `DEF_FONT`.
-    fn assign_def_font(&mut self, _a: i32, _global: bool) {
-        self.new_font()
+    /// §1257 handler for `DEF_FONT`: `define` obeys the `\global` prefix.
+    fn assign_def_font(&mut self, _a: i32, global: bool) {
+        self.new_font(global)
     }
     /// §1208-1280 handler for `DEF_FAMILY`.
     fn assign_def_family(&mut self, _a: i32, global: bool) {
