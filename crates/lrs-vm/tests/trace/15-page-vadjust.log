@@ -64,5 +64,45 @@ Underfull \hbox (badness 10000) in paragraph at lines 7--7
 l.8 \showbox1
              
 
+
+Underfull \hbox (badness 10000) in paragraph at lines 11--11
+\tenrm ijkl
+
+\hbox(6.94444+1.94444)x100.0
+.\tenrm i
+.\tenrm j
+.\tenrm k
+.\tenrm l
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+[OUT]
+> \box255=
+\vbox(30.0+0.0)x100.0
+.\glue(\topskip) 0.0
+.\hbox(6.94444+1.94444)x100.0
+..\tenrm i
+..\tenrm j
+..\tenrm k
+..\tenrm l
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\hbox(6.83331+0.0)x25.27783
+..\tenrm A
+..\tenrm D
+..\tenrm J
+..\tenrm 2
+.\marks1{L}
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.12 \penalty-10000
+                   
+
  )
 No pages of output.
