@@ -451,6 +451,14 @@ fn format_reload_equivalence() {
         if !tex.is_file() || !trace_dir.join(format!("{stem}.log")).is_file() {
             continue;
         }
+        // §960: only explicitly labelled INITEX-only traces are excluded.
+        // Ordinary parameter checks remain separate and run after reload.
+        if fs::read_to_string(&tex)
+            .map(|s| s.lines().next() == Some("%!initex-only"))
+            .unwrap_or(false)
+        {
+            continue;
+        }
         copy_trace_inputs(&trace_dir, &plain_dir);
         copy_trace_inputs(&trace_dir, &loaded_dir);
 

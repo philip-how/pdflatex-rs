@@ -613,8 +613,8 @@ impl crate::Vm {
         }
         let f = match self.cur_cmd {
             DEF_FONT => self.eqtb.cur_font(),
-            SET_FONT => match self.eqtb.payload(self.cur_cs) {
-                Payload::Font(f) => *f,
+            SET_FONT => match self.current_payload() {
+                Payload::Font(f) => f,
                 _ => FontId::NULL,
             },
             DEF_FAMILY => {
@@ -727,7 +727,7 @@ impl crate::Vm {
     }
 
     /// `new_font` (§1253-1258).
-    pub fn new_font(&mut self) {
+    pub fn new_font(&mut self, global: bool) {
         self.get_r_token();
         let u = self.cur_cs;
         // §1254: the text of the frozen font identifier.
@@ -747,7 +747,7 @@ impl crate::Vm {
         self.assign_meaning(
             u,
             Meaning::new(SET_FONT, Payload::Font(FontId::NULL)),
-            false,
+            global,
         );
         self.scan_optional_equals();
         let file = self.scan_file_name();
@@ -825,8 +825,9 @@ impl crate::Vm {
 
         // §1258 common ending: the frozen identifier's text is updated even
         // when loading failed and `font` is the null font.
-        self.fonts[font.0 as usize].id_text = t;
-        self.assign_meaning(u, Meaning::new(SET_FONT, Payload::Font(font)), false);
+        self.fonts[font.0 as usize].id_text = t.clone();
+        self.eqtb.define_font_identifier(font, &t);
+        self.assign_meaning(u, Meaning::new(SET_FONT, Payload::Font(font)), global);
     }
 
     // ---------------------------------------------------------------

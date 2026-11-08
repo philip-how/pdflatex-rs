@@ -1,0 +1,6 @@
+\input prelude
+\begingroup\global\font\arr=cmr10 at 1sp \endgroup
+\ifdefined\arr \message{GLOBAL-FONT-DEFINED}\else \message{GLOBAL-FONT-LOST}\fi
+\begingroup\font\brr=cmr10 at 1sp \endgroup
+\ifdefined\brr \message{LOCAL-FONT-LEAKED}\else \message{LOCAL-FONT-GONE}\fi
+\end

@@ -95,6 +95,9 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   snapshot taken under INITEX's dump rules; it is distinct from future
   incremental checkpoints and must reload into a state that behaves
   identically (tested by running the trace suite on a reloaded format).
+  INITEX-only operations such as `\patterns` (§960) are tested separately
+  in explicitly labelled INITEX-only traces and loaded-mode rejection tests;
+  ordinary checks in mixed traces must remain covered after format reload.
 - Diagnostics (`\show*`, `\tracing*`, errors) are byte-identical to
   pdfTeX's log.  They are our finest-grained oracle, not a nicety.
 

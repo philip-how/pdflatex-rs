@@ -54,6 +54,7 @@ impl Vm {
         if let Some((cmd, value)) = self.primitive_meaning(self.cur_cs) {
             self.cur_cmd = cmd;
             self.cur_chr = value;
+            self.primitive_payload = Some(Payload::for_command(cmd, value));
         } else {
             self.cur_cmd = RELAX;
             self.cur_chr = 0;
@@ -73,6 +74,7 @@ impl Vm {
         if cmd > MAX_COMMAND {
             self.cur_cmd = cmd;
             self.cur_chr = value;
+            self.primitive_payload = Some(Payload::for_command(cmd, value));
             self.expand_reswitch();
         } else {
             // Push the token back and sneak the internal marker in front of

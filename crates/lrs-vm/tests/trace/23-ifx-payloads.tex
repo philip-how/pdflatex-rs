@@ -1,0 +1,11 @@
+\input prelude
+\countdef\a=0 \dimendef\d=0 \skipdef\s=0 \toksdef\t=0
+\ifx\a\a \message{OK-INT-SAME}\else \message{BAD-INT-SAME}\fi
+\ifx\a\pretolerance \message{BAD-INT-PARAM}\else \message{OK-INT-PARAM}\fi
+\ifx\d\parindent \message{BAD-DIMEN-PARAM}\else \message{OK-DIMEN-PARAM}\fi
+\ifx\s\parskip \message{BAD-GLUE-PARAM}\else \message{OK-GLUE-PARAM}\fi
+\ifx\t\everypar \message{BAD-TOKS-PARAM}\else \message{OK-TOKS-PARAM}\fi
+\countdef\tolerance=1
+\ifpdfprimitive\tolerance \message{BAD-PDFPRIM-REG}\else \message{OK-PDFPRIM-REG}\fi
+\ifpdfprimitive\relax \message{OK-PDFPRIM-RELAX}\else \message{BAD-PDFPRIM-RELAX}\fi
+\end

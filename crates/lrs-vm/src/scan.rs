@@ -248,6 +248,11 @@ impl Vm {
                 break;
             }
         }
+        // pdftex.web, scan_int: resolve the frozen primitive and restart
+        // classification before deciding whether this is an internal value.
+        while self.cur_cmd == IGNORE_SPACES && self.cur_chr == 1 {
+            self.resolve_primitive_token();
+        }
         let mut val;
         if self.cur_tok.is_other(b'`') {
             val = self.scan_alpha_constant();
@@ -429,7 +434,7 @@ impl Vm {
             self.scan_something_internal(level, negative);
             return;
         }
-        let payload = self.eqtb.payload(self.cur_cs).clone();
+        let payload = self.current_payload().clone();
         match self.cur_cmd {
             DEF_CODE => {
                 let kind = match payload {
@@ -898,10 +903,10 @@ impl Vm {
         match self.cur_val.clone() {
             ScannedValue::Toks(list) => return list,
             // §470: an identifier value becomes a token for the frozen font
-            // identifier (its text is the most recent user name, §1258).
+            // identifier `font_id_base+f`, whose meaning is set_font+f even
+            // if the user's name has since been redefined (§1254).
             ScannedValue::Font(f) => {
-                let name = self.font(f).id_text.clone();
-                let cs = self.id_lookup(name.as_bytes());
+                let cs = CsId((FONT_ID_BASE + f.0 as usize) as u32);
                 return TokenList::new(vec![Token::cs(cs)]);
             }
             _ => {}

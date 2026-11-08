@@ -464,6 +464,19 @@ impl Vm {
         }
     }
 
+    /// The typed payload of the token just read.  §510 compares the whole
+    /// eqtb location, so a register (`\countdef\a=0`) differs from a
+    /// parameter (`\pretolerance`) even when their numeric indices match.
+    fn ifx_payload(&self) -> Payload {
+        if let Some(payload) = &self.primitive_payload {
+            payload.clone()
+        } else if self.cur_cs != CsId::NONE {
+            self.eqtb.meaning(self.cur_cs).payload.clone()
+        } else {
+            Payload::for_command(self.cur_cmd, self.cur_chr)
+        }
+    }
+
     fn test_ifx(&mut self) -> bool {
         let save = self.scanner_status;
         self.scanner_status = crate::NORMAL;
@@ -482,7 +495,12 @@ impl Vm {
             return false;
         }
         if self.cur_cmd < CALL {
-            return self.cur_chr == q;
+            let first = if n != CsId::NONE {
+                self.eqtb.meaning(n).payload.clone()
+            } else {
+                Payload::for_command(p, q)
+            };
+            return first.equiv(&self.ifx_payload());
         }
         let second_macro = self.eqtb.meaning(self.cur_cs).payload.macro_list();
         match (first_macro, second_macro) {
@@ -555,7 +573,13 @@ impl Vm {
         let name = self.cs_display_name(self.cur_cs);
         match self.eqtb.primitives.get(&name) {
             Some(&(cmd, value)) => {
-                self.cur_cmd == cmd && self.cur_chr == value
+                // pdftex.web §28 compares the whole primitive meaning, not
+                // just the numeric index: `\countdef\tolerance=1` is not
+                // `\tolerance`, even though both carry chr 1.
+                self.cur_cmd == cmd
+                    && self
+                        .ifx_payload()
+                        .equiv(&Payload::for_command(cmd, value))
             }
             None => false,
         }

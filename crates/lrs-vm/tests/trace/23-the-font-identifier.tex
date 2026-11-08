@@ -1,0 +1,10 @@
+\input prelude
+\font\a=cmr10
+\let\b\a
+\let\a\nullfont
+\edef\x{\the\b}
+\show\x
+\x
+\message{[\fontname\font]}
+\showthe\font
+\end

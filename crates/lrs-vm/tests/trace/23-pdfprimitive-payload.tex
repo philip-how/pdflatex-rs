@@ -1,0 +1,12 @@
+\input prelude
+\let\tolerance\relax
+\pdfprimitive\tolerance=123
+\message{[INT=\the\pdfprimitive\tolerance]}
+\count0=\pdfprimitive\tolerance
+\message{[COUNT=\the\count0]}
+\count0=-\pdfprimitive\tolerance
+\message{[NEGATIVE=\the\count0]}
+\let\parindent\relax
+\pdfprimitive\parindent=2pt
+\message{[DIMEN=\the\pdfprimitive\parindent]}
+\end

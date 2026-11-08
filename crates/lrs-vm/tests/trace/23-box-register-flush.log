@@ -1,0 +1,29 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**23-box-register-flush.tex
+(./23-box-register-flush.tex (./prelude.tex)
+> \box0=
+\hbox(0.0+0.0)x2.0 []
+
+
+! OK.
+l.3 ...ingroup \setbox0=\hbox{\kern2pt} \showbox0 
+                                                  \endgroup
+
+> \box0=
+\hbox(0.0+0.0)x1.0 []
+
+! OK.
+l.4 \showbox0
+             
+
+> \box0=
+\hbox(0.0+0.0)x4.0 []
+
+! OK.
+l.6 \showbox0
+             
+
+ )
+No pages of output.
