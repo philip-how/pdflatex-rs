@@ -1,0 +1,95 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-topskip-depth.tex
+(./15-page-topskip-depth.tex (./prelude.tex)
+! Infinite glue shrinkage found on current page.
+l.13 \hbox{c}
+             
+The page about to be output contains some infinitely
+shrinkable glue, e.g., `\vss' or `\vskip 0pt minus 1fil'.
+Such glue doesn't belong there; but you can safely proceed,
+since the offensive shrinkability has been made finite.
+
+[OUT]
+> 20.0pt.
+<output> {\message {[OUT]}\showthe \pagegoal 
+                                             \showthe \pagetotal \showthe \p...
+l.14 \penalty-10000
+                   
+
+> 22.80554pt.
+<output> ...showthe \pagegoal \showthe \pagetotal 
+                                                  \showthe \pagedepth \showt...
+l.14 \penalty-10000
+                   
+
+> 0.0pt.
+<output> ...howthe \pagetotal \showthe \pagedepth 
+                                                  \showthe \pageshrink \show...
+l.14 \penalty-10000
+                   
+
+> 1.0pt.
+<output> ...owthe \pagedepth \showthe \pageshrink 
+                                                  \showbox 255\setbox 2=\box...
+l.14 \penalty-10000
+                   
+
+> \box255=
+\vbox(20.0+2.0)x10.0
+.\glue(\topskip) 5.69446
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue(\lineskip) 0.0
+.\hbox(2.0+5.0)x10.0
+..\rule(2.0+5.0)x10.0
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.14 \penalty-10000
+                   
+
+[OUT]
+> 20.0pt.
+<output> {\message {[OUT]}\showthe \pagegoal 
+                                             \showthe \pagetotal \showthe \p...
+l.14 \penalty-10000
+                   
+
+> 14.80554pt.
+<output> ...showthe \pagegoal \showthe \pagetotal 
+                                                  \showthe \pagedepth \showt...
+l.14 \penalty-10000
+                   
+
+> 0.0pt.
+<output> ...howthe \pagetotal \showthe \pagedepth 
+                                                  \showthe \pageshrink \show...
+l.14 \penalty-10000
+                   
+
+> 0.0pt.
+<output> ...owthe \pagedepth \showthe \pageshrink 
+                                                  \showbox 255\setbox 2=\box...
+l.14 \penalty-10000
+                   
+
+> \box255=
+\vbox(20.0+0.0)x20.0
+.\glue(\topskip) 9.0
+.\rule(1.0+0.5)x20.0
+.\hbox(4.30554+0.0)x4.44444
+..\tenrm c
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.14 \penalty-10000
+                   
+
+ )
+No pages of output.

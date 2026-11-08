@@ -1,0 +1,57 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-alignment.tex
+(./15-page-alignment.tex (./prelude.tex) [OUT]
+> \box255=
+\vbox(40.0+0.0)x26.83339, glue set 26.11111fil
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x26.83339
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x9.44446
+...\tenrm a
+...\tenrm c
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x11.38893
+...\tenrm b
+...\kern0.27779
+...\tenrm d
+..\glue(\tabskip) 2.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x26.83339
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x9.44446
+...\tenrm a
+...\tenrm e
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x11.38893
+...\tenrm b
+...\tenrm f
+..\glue(\tabskip) 2.0
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.9 \penalty-10000
+                  
+
+[OUT]
+> \box255=
+\vbox(40.0+0.0)x5.00002
+.\glue(\topskip) 0.0
+.\hbox(4.30554+1.94444)x5.00002
+..\tenrm g
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.11 \penalty-10000
+                   
+
+ )
+No pages of output.

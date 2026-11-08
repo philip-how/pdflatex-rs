@@ -1,0 +1,68 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-output-cleanup.tex
+(./15-page-output-cleanup.tex (./prelude.tex)
+! \box255 is not void.
+l.9 \penalty-10000
+                  
+You shouldn't use \box255 except in \output routines.
+Proceed, and I'll discard its present contents.
+
+The following box has been deleted:
+\hbox(6.83331+0.0)x32.50006
+.\tenrm S
+.\tenrm T
+.\kern-0.83334
+.\tenrm A
+.\tenrm L
+.\tenrm E
+
+[OUT]
+> \box255=
+\vbox(20.0+0.0)x5.00002, glue set 15.69446fil
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.9 \penalty-10000
+                  
+
+[OUT]
+> \box255=
+\vbox(20.0+0.0)x5.55557, glue set 13.05556fil
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \global 
+...
+l.12 \penalty-10000
+                   
+
+! Output routine didn't use all of \box255.
+l.12 \penalty-10000
+                   
+Your \output commands should empty \box255,
+e.g., by saying `\shipout\box255'.
+Proceed; I'll discard its present contents.
+
+The following box has been deleted:
+\vbox(20.0+0.0)x5.55557, glue set 13.05556fil
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+.\glue 0.0 plus 1.0fil
+
+ )
+No pages of output.

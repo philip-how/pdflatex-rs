@@ -1,0 +1,120 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-display.tex
+(./15-page-display.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 10--10
+\tenrm A
+
+\hbox(6.83331+0.0)x100.0
+.\tenrm A
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 10--10
+\tenrm B
+
+\hbox(6.83331+0.0)x100.0
+.\tenrm B
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 11--11
+[]\tenrm C
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm C
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+[OUT]
+> \box255=
+\vbox(40.0+0.0)x100.0
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x100.0
+..\tenrm A
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayshortskip) 0.0
+.\glue(\baselineskip) 6.16667
+.\hbox(5.83333+1.94444)x18.75467, shifted 40.62267, display
+..\teni x
+..\tenrm +
+..\teni y
+..\kern0.35878
+.\penalty 0
+.\glue(\belowdisplayshortskip) 0.0
+.\glue(\baselineskip) 3.22224
+.\hbox(6.83331+0.0)x100.0
+..\tenrm B
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.12 \penalty-10000
+                   
+
+[OUT]
+> \box255=
+\vbox(40.0+0.0)x100.0
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\tenrm C
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.12 \penalty-10000
+                   
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--13
+[]\tenrm D
+
+\hbox(6.83331+0.0)x100.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm D
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+[OUT]
+> \box255=
+\vbox(40.0+0.0)x100.0
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x100.0
+..\hbox(0.0+0.0)x0.0
+..\tenrm D
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.14 \penalty-10000
+                   
+
+ )
+No pages of output.

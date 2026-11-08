@@ -1,0 +1,13 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\hsize=100pt \parindent=0pt \baselineskip=12pt
+\showboxdepth=4 \showboxbreadth=50
+\setbox0=\vbox{\noindent ab\vadjust{\hbox{ADJ}}cd\par}
+\showbox0
+\setbox1=\vbox{\noindent ef\mark{M}\marks1{K}gh\par}
+\showbox1
+\vsize=30pt
+\output={\message{[OUT]}\showbox255\setbox2=\box255\global\deadcycles=0}
+\noindent ij\vadjust{\hbox{ADJ2}}\marks1{L}kl\par
+\penalty-10000
+\end

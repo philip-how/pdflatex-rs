@@ -17,10 +17,15 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Version 10: schema-9 layout with corrected extension command meanings.
-// Old eqtb entries (including aliases) encode immediate as 4 rather than 5,
-// so accepting a version-9 format would silently misdispatch those tokens.
-const VERSION: u32 = 10;
+// Schema 12: the merged main schema 10 (whose corrected immediate-extension
+// meanings make schema 9 unreadable) plus the M2e page builder: page and
+// contribution lists, page insertion classes, held-over insertions,
+// top/first/bot marks, e-TeX mark classes and the open-insertion stack.
+// Schema 11 was the standalone page layout built before the extension
+// meanings changed, so it must be rejected too.  Any change to the
+// serialized layout picks a fresh number; version 12 rejects every other
+// layout.
+const VERSION: u32 = 12;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -59,6 +64,14 @@ impl Vm {
         if self.fatal {
             return;
         }
+        // §1335/etex.ch §51.1335: final_cleanup discards the current marks
+        // (and their e-TeX class tree) immediately before store_fmt_file.
+        self.top_mark = None;
+        self.first_mark = None;
+        self.bot_mark = None;
+        self.split_first_mark = None;
+        self.split_bot_mark = None;
+        self.mark_classes.clear();
         // Snapshot through the explicit format representation: token-list
         // sharing lives in the owned table, not in ambient serializer state.
         // The live state is moved out so capture needs no deep clone; it is
@@ -249,6 +262,37 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.dead_cycles = 0;
     state.total_pages = 0;
     state.output_active = false;
+    state.pack_begin_line = 0;
+    state.adjust_active = false;
+    state.adjust_head = None;
+    state.adjust_tail = None;
+    state.page_head = None;
+    state.page_tail = None;
+    state.page_contents = crate::nodes::PAGE_EMPTY;
+    state.page_goal = 0;
+    state.page_total = 0;
+    state.page_depth = 0;
+    state.page_stretch = [0; 4];
+    state.page_shrink = 0;
+    state.page_max_depth = 0;
+    state.best_page_break = None;
+    state.least_page_cost = 0;
+    state.best_size = 0;
+    state.page_ins.clear();
+    state.hold_head = None;
+    state.hold_tail = None;
+    state.top_mark = None;
+    state.first_mark = None;
+    state.bot_mark = None;
+    state.mark_classes.clear();
+    state.insert_stack.clear();
+    state.last_penalty = 0;
+    state.last_kern = 0;
+    state.last_glue = None;
+    state.last_badness = 0;
+    state.insert_penalties = 0;
+    state.split_first_mark = None;
+    state.split_bot_mark = None;
     if state.interaction == BATCH_MODE {
         state.selector = crate::NO_PRINT;
     }

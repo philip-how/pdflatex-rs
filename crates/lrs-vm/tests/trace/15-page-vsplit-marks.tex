@@ -1,0 +1,9 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=2 \showboxbreadth=50
+\setbox0=\vbox{\mark{X}\hbox{a}\mark{Y}\hbox{b}\mark{Z}}
+\setbox1=\vsplit0 to 1pt
+\message{SF=\splitfirstmark SB=\splitbotmark TM=\topmark FM=\firstmark BM=\botmark}
+\showbox1
+\showbox0
+\end

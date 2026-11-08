@@ -1,7 +1,12 @@
 \input prelude
 \font\tenrm=cmr10 \tenrm
 \vsize=15pt \hsize=40pt
-\output={\shipout\box255 \global\advance\count0 by 1 \message{PAGE-MARK=\botmark}}
+\showboxdepth=2 \showboxbreadth=20
+% The PDF backend is M3.  A real output routine inspects box255 and clears
+% it (so TeX's "didn't use all of \box255" check stays honest); marks are
+% verified at both page boundaries.  \deadcycles is reset explicitly because
+% \shipout (the usual reset) is not available before M3.
+\output={\message{PAGE-MARK=\botmark}\showbox255\setbox0=\box255\global\advance\count0 by 1 \global\deadcycles=0}
 \mark{A}
 \hbox{a}
 \vskip 0pt plus 1fil

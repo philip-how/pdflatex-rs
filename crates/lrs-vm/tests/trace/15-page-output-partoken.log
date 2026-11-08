@@ -1,0 +1,53 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-output-partoken.tex
+(./15-page-output-partoken.tex (./prelude.tex)
+> \box255=
+\vbox(100.0+0.0)x5.2778
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.2778
+..\tenrm x
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.7 ...noindent a}\hbox{x}\penalty-10000\showlists
+                                                  \setbox0=\vbox{\unvbox255}...
+
+PAR-TOKEN
+Underfull \hbox (badness 10000) has occurred while \output is active
+\tenrm ab
+
+\hbox(6.94444+0.0)x100.0
+.\tenrm a
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(6.94444+0.0)x100.0
+.\tenrm a
+.\tenrm b
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+\penalty 10000
+total height 6.94444
+ goal height 100.0
+prevdepth 0.0
+
+! OK.
+<recently read> \showlists 
+                           
+l.7 ...noindent a}\hbox{x}\penalty-10000\showlists
+                                                  \setbox0=\vbox{\unvbox255}...
+
+ )
+No pages of output.

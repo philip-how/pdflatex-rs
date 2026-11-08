@@ -1,0 +1,16 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=40pt \hsize=50pt
+\tracingpages=1 \showboxdepth=4 \showboxbreadth=50
+\count1=500 \dimen1=15pt \skip1=2pt
+\output={\message{[OUT]}\showbox255\showbox1\showthe\insertpenalties\setbox2=\box255\global\deadcycles=0}
+\insert1{\hbox{one}\vskip 20pt\hbox{two}}
+\hbox{A}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{B}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{C}
+\penalty-10000
+\end

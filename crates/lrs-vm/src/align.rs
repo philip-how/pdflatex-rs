@@ -863,8 +863,11 @@ impl Vm {
             self.cur_list.space_factor = space_factor;
         }
         self.append_list(list);
-        // \build_page is M2e.  The completed alignment stays on the current
-        // vertical list, exactly as \showbox in the oracle traces observes.
+        // §812: `if mode=vmode then build_page` (external vertical mode
+        // only; an alignment inside a vbox must not drain the main page).
+        if self.mode == VMODE {
+            self.build_page();
+        }
     }
 
     /// §768: dismantle the preamble: destroy templates, resolve spanned

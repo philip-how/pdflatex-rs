@@ -1,0 +1,74 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-partoken-thresholds.tex
+(./15-page-partoken-thresholds.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 7--7
+\tenrm a
+
+\hbox(4.30554+0.0)x100.0
+.\tenrm a
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(4.30554+0.0)x100.0
+.\hbox(4.30554+0.0)x100.0
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.7 \insert1{\noindent a}\hbox{x}\penalty-10000
+                                               
+
+> \box255=
+\vbox(95.69446+0.0)x5.2778
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.2778
+..\tenrm x
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.7 \insert1{\noindent a}\hbox{x}\penalty-10000
+                                               
+
+> \box1=
+\vbox(8.61108+0.0)x100.0
+.\hbox(4.30554+0.0)x100.0
+..\tenrm a
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.9 \insert1{\hbox{a}}\hbox{x}\penalty-10000
+                                            
+
+> \box255=
+\vbox(91.38892+0.0)x5.2778
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.2778
+..\tenrm x
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.9 \insert1{\hbox{a}}\hbox{x}\penalty-10000
+                                            
+
+ )
+No pages of output.

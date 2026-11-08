@@ -1,0 +1,40 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-output-box.tex
+(./15-page-output-box.tex (./prelude.tex) [OUTPUT]
+> \box255=
+\vbox(15.0+0.0)x5.00002, glue set 10.69446fil
+.\mark{A}
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.9 \penalty-10000
+                  
+
+[OUTPUT]
+> \box255=
+\vbox(15.0+0.0)x5.55557, glue set 8.05556fil
+.\mark{B}
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.13 \penalty-10000
+                   
+
+ )
+No pages of output.

@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=25pt \hsize=50pt
+\showboxdepth=3 \showboxbreadth=50
+\count1=1000 \dimen1=100pt \skip1=2pt
+\holdinginserts=1
+\output={\message{[OUT]}\showbox255\showbox1\showthe\insertpenalties\setbox2=\box255\global\deadcycles=0}
+\insert1{\hbox{INS}}
+\hbox{A}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end

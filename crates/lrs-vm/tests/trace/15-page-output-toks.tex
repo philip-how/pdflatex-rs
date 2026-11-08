@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=20pt \hsize=50pt
+\showboxdepth=2 \showboxbreadth=30
+\toks0={{\message{[TOKS-OUT]}\showbox255\setbox2=\box255\global\deadcycles=0}}
+\output=\toks0
+\hbox{a}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end

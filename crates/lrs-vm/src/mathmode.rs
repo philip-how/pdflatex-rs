@@ -164,7 +164,10 @@ impl Vm {
         if !every.is_empty() {
             self.begin_token_list(every, EVERY_DISPLAY_TEXT);
         }
-        // `if nest_ptr=1 then build_page` belongs to M2e.
+        // §1137: `if nest_ptr=1 then build_page`.
+        if self.nest.len() == 1 {
+            self.build_page();
+        }
     }
 
     /// §1137: the natural width `w` by which the interrupted paragraph's
@@ -469,6 +472,10 @@ impl Vm {
         };
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
         self.scan_optional_space();
+        // §1173: `if nest_ptr=1 then build_page`.
+        if self.nest.len() == 1 {
+            self.build_page();
+        }
     }
 
     fn list_total_shrink(&self, mut p: Option<NodeId>) -> [i32; 4] {

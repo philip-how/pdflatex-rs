@@ -1,0 +1,42 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-holdinginserts.tex
+(./15-page-holdinginserts.tex (./prelude.tex) [OUT]
+> \box255=
+\vbox(16.16669+0.0)x7.50002, glue set 9.33337fil
+.\insert1, natural size 6.83331; split(0.0,0.0); float cost 0
+..\hbox(6.83331+0.0)x16.6667
+...\tenrm I
+...\tenrm N
+...\tenrm S
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.50002
+..\tenrm A
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.11 \penalty-10000
+                   
+
+> \box1=void
+
+! OK.
+<to be read again> 
+                   \showthe 
+...
+l.11 \penalty-10000
+                   
+
+> 0.
+<output> ...55\showbox 1\showthe \insertpenalties 
+                                                  \setbox 2=\box 255\global ...
+l.11 \penalty-10000
+                   
+
+ )
+No pages of output.

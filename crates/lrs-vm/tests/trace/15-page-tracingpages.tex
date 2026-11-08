@@ -2,7 +2,10 @@
 \font\tenrm=cmr10 \tenrm
 \vsize=30pt \hsize=50pt
 \showboxdepth=3 \showboxbreadth=50
-\output={\message{[OUTPUT]}\showbox255\shipout\box255}
+% Custom output routine: no \shipout before the M3 PDF backend.  Inspecting
+% and clearing box255 still exercises \tracingpages, the page totals and the
+% contribution list exactly as TeX does.
+\output={\message{[OUTPUT]}\showbox255\setbox0=\box255\global\deadcycles=0}
 \tracingpages=1
 \hbox{abc}
 \showthe\pagegoal \showthe\pagetotal \showthe\pagedepth
