@@ -687,6 +687,92 @@ mod tests {
     }
 
     #[test]
+    fn live_alignment_state_and_alignrecord_templates_survive_a_snapshot() {
+        use crate::align::AlignStackLevel;
+        use crate::eqtb::TAB_SKIP_CODE;
+        use crate::eqtb::GlueSpec;
+        use crate::nodes::{Node, UnsetNode, NULL_FLAG};
+        use crate::token::Token;
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        // Both templates share one token list; the snapshot must preserve
+        // that Rc identity across the format boundary (§1213).
+        let shared = TokenList::new(vec![Token::letter(b'a'), Token::tab()]);
+        let glue = vm.nodes.alloc(Node::Glue {
+            spec: GlueSpec {
+                width: 131072,
+                ..GlueSpec::default()
+            },
+            subtype: TAB_SKIP_CODE as u8 + 1,
+            leader: None,
+        });
+        let span = vm.nodes.alloc(Node::Span { width: 456, span: 1 });
+        let rec = vm.nodes.alloc(Node::Unset(UnsetNode {
+            width: 456,
+            height: 0,
+            depth: 0,
+            shift: 0,
+            list: None,
+            glue_stretch: 0,
+            glue_shrink: 0,
+            glue_order: crate::nodes::NORMAL,
+            glue_sign: crate::nodes::NORMAL,
+            span_count: 0,
+            align_extra: crate::cmd::CR_CODE,
+            u_part: Some(shared.clone()),
+            v_part: Some(shared.clone()),
+            span_head: Some(span),
+        }));
+        vm.nodes.set_link(glue, Some(rec));
+        vm.preamble = Some(glue);
+        vm.cur_align = Some(rec);
+        vm.cur_span = Some(rec);
+        vm.cur_loop = Some(glue);
+        vm.align_state = -1_000_000;
+        vm.pack_begin_line = -7;
+        vm.align_stack.push(AlignStackLevel {
+            cur_align: Some(rec),
+            preamble: Some(glue),
+            cur_span: Some(rec),
+            cur_loop: Some(glue),
+            align_state: 1_000_000,
+            cur_head: None,
+            cur_tail: None,
+        });
+        let _ = NULL_FLAG;
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+
+        assert_eq!(state.preamble, Some(glue));
+        assert_eq!(state.cur_align, Some(rec));
+        assert_eq!(state.cur_span, Some(rec));
+        assert_eq!(state.cur_loop, Some(glue));
+        assert_eq!(state.align_state, -1_000_000);
+        assert_eq!(state.pack_begin_line, -7);
+        assert_eq!(state.align_stack.len(), 1);
+        assert_eq!(state.align_stack[0].cur_align, Some(rec));
+        assert_eq!(state.align_stack[0].align_state, 1_000_000);
+        assert_eq!(state.nodes.link(glue), Some(rec));
+        let Some(Node::Unset(saved)) = state.nodes.get(rec) else {
+            panic!("alignrecord did not survive the snapshot");
+        };
+        assert_eq!(saved.align_extra, crate::cmd::CR_CODE);
+        assert_eq!(saved.width, 456);
+        let u = saved.u_part.as_ref().expect("u template");
+        let v = saved.v_part.as_ref().expect("v template");
+        assert!(u.ptr_eq(v), "u/v sharing was not preserved");
+        assert_eq!(
+            u.as_slice(),
+            &[Token::letter(b'a'), Token::tab()][..]
+        );
+        let Some(Node::Span { width, span: count }) = state.nodes.get(span) else {
+            panic!("span node did not survive the snapshot");
+        };
+        assert_eq!((*width, *count), (456, 1));
+    }
+
+    #[test]
     fn live_mathlists_and_paragraph_nests_survive_a_snapshot() {
         use crate::cmd::{HMODE, MMODE};
         use crate::nodes::{

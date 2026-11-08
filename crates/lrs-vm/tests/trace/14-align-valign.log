@@ -105,5 +105,65 @@ Overfull \hbox (10.00002pt too wide) in paragraph at lines 7--7
 l.8 \showbox0
              
 
+
+Overfull \hbox (10.27782pt too wide) in paragraph at lines 9--9
+[]\tenrm ax
+
+\hbox(4.30554+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\tenrm x
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Overfull \hbox (10.00003pt too wide) in paragraph at lines 9--9
+[]\tenrm ay
+
+\hbox(4.30554+1.94444)x0.0
+.\hbox(0.0+0.0)x0.0
+.\tenrm a
+.\kern-0.27779
+.\tenrm y
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\vbox(6.24998+0.0)x0.0
+.\hbox(6.24998+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\vbox(6.24998+0.0)x0.0
+...\glue(\tabskip) 0.0
+...\vbox(6.24998+0.0)x0.0
+....\hbox(4.30554+0.0)x0.0
+.....\hbox(0.0+0.0)x0.0
+.....\tenrm a
+.....\tenrm x
+.....\penalty 10000
+.....\glue(\parfillskip) 0.0
+.....\glue(\rightskip) 0.0
+...\glue(\tabskip) 0.0
+..\vbox(6.24998+0.0)x0.0
+...\glue(\tabskip) 0.0
+...\vbox(6.24998+0.0)x0.0
+....\hbox(4.30554+1.94444)x0.0
+.....\hbox(0.0+0.0)x0.0
+.....\tenrm a
+.....\kern-0.27779
+.....\tenrm y
+.....\penalty 10000
+.....\glue(\parfillskip) 0.0
+.....\glue(\rightskip) 0.0
+...\glue(\tabskip) 0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.10 \showbox1
+              
+
  )
 No pages of output.

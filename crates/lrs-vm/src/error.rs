@@ -458,8 +458,9 @@ impl Vm {
                 if level.prev_depth <= crate::nodes::IGNORE_DEPTH {
                     self.print_str("ignored");
                 } else {
+                    // tex.web §314 prints the bare scaled value here (no
+                    // unit); the box display routines add units elsewhere.
                     self.print_scaled(level.prev_depth);
-                    self.print_str("pt");
                 }
             } else if level.mode.abs() == crate::cmd::HMODE {
                 self.print_nl("spacefactor ");

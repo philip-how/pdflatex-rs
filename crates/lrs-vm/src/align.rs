@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::nodes::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{ALIGNING, LexState, NORMAL, V_TEMPLATE, Vm};
+use crate::{LexState, Vm, ALIGNING, NORMAL, V_TEMPLATE};
 
 /// §768: `max_quarterword`.
 const MAX_QUARTERWORD: u16 = 255;
@@ -178,7 +178,11 @@ impl Vm {
         self.push_nest();
         // §768: only an outer (positive) mode is negated; internal vertical
         // or horizontal mode already has the restricted sign.
-        let target = if entry_mode > 0 { -entry_mode } else { entry_mode };
+        let target = if entry_mode > 0 {
+            -entry_mode
+        } else {
+            entry_mode
+        };
         self.mode = target;
         self.cur_list.mode = target;
         if target == -VMODE {
@@ -290,9 +294,7 @@ impl Vm {
             if self.cur_cmd == MAC_PARAM {
                 break;
             }
-            if self.cur_cmd <= CAR_RET
-                && self.cur_cmd >= TAB_MARK
-                && self.align_state == -1_000_000
+            if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == -1_000_000
             {
                 if tokens.is_empty() && self.cur_loop.is_none() && self.cur_cmd == TAB_MARK {
                     self.cur_loop = self.cur_align;
@@ -321,9 +323,7 @@ impl Vm {
             if self.done {
                 break;
             }
-            if self.cur_cmd <= CAR_RET
-                && self.cur_cmd >= TAB_MARK
-                && self.align_state == -1_000_000
+            if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == -1_000_000
             {
                 break;
             }
@@ -667,10 +667,9 @@ impl Vm {
             v_part: None,
             span_head: None,
         };
-        self.nodes.free_node(boxed);
-        let u = self.nodes.alloc(Node::Unset(unset));
+        self.nodes.replace_node(boxed, Node::Unset(unset));
         self.pop_nest();
-        self.tail_append(u);
+        self.tail_append(boxed);
     }
 
     /// §768: `<Update width entry for spanned columns>`.
@@ -757,7 +756,13 @@ impl Vm {
     fn make_row_unset(&mut self, packed: NodeId) {
         let (width, height, depth, shift, list, sign, order) = match self.nodes.get(packed) {
             Some(Node::HList(b)) | Some(Node::VList(b)) => (
-                b.width, b.height, b.depth, b.shift, b.list, b.glue_sign, b.glue_order,
+                b.width,
+                b.height,
+                b.depth,
+                b.shift,
+                b.list,
+                b.glue_sign,
+                b.glue_order,
             ),
             _ => (0, 0, 0, 0, None, NORMAL, NORMAL as u8),
         };
@@ -824,10 +829,7 @@ impl Vm {
                     u.height = width;
                     u.width = 0;
                 }
-                q = self
-                    .nodes
-                    .link(rec)
-                    .and_then(|g| self.nodes.link(g));
+                q = self.nodes.link(rec).and_then(|g| self.nodes.link(g));
             }
             let p = self.vpack(preamble, spec_val, mode, 0);
             let mut q = preamble.and_then(|p| self.nodes.link(p));
@@ -837,10 +839,7 @@ impl Vm {
                     u.width = height;
                     u.height = 0;
                 }
-                q = self
-                    .nodes
-                    .link(rec)
-                    .and_then(|g| self.nodes.link(g));
+                q = self.nodes.link(rec).and_then(|g| self.nodes.link(g));
             }
             p
         };
@@ -932,12 +931,11 @@ impl Vm {
                 n = self.target_count(second) + 1;
             }
             let next = self.target_next(s, p);
-            let next_count = self.target_count(next);
             let count = self.span_node(r).map(|(_, c)| c as i32).unwrap_or(0);
-            // `next == Some(p)` is the `end_span` sentinel pointing at the
-            // target alignrecord itself: its "count" is never compared;
-            // an equal-count source widens width(w_jj) directly.
-            if next != Some(p) && next_count > n {
+            // §768 compares `link(r) < n`; equal counts widen the target
+            // entry (including width(w_jj) when the target is the
+            // alignrecord itself, i.e. the `end_span` sentinel case).
+            if count < n {
                 match s {
                     None => {
                         let head = self.span_head(p);
@@ -1002,19 +1000,26 @@ impl Vm {
     /// §768: `<Package the preamble list...>` then `<Set the glue in all
     /// the unset boxes of the current list>`.
     fn set_alignment_glue(&mut self, prototype: NodeId, o: i32, horizontal: bool) {
-        let Some((proto_width, proto_height, proto_depth, proto_sign, proto_order, proto_set, proto_list)) =
-            (match self.nodes.get(prototype) {
-                Some(Node::HList(b)) | Some(Node::VList(b)) => Some((
-                    b.width,
-                    b.height,
-                    b.depth,
-                    b.glue_sign,
-                    b.glue_order,
-                    b.glue_set,
-                    b.list,
-                )),
-                _ => None,
-            })
+        let Some((
+            proto_width,
+            proto_height,
+            proto_depth,
+            proto_sign,
+            proto_order,
+            proto_set,
+            proto_list,
+        )) = (match self.nodes.get(prototype) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => Some((
+                b.width,
+                b.height,
+                b.depth,
+                b.glue_sign,
+                b.glue_order,
+                b.glue_set,
+                b.list,
+            )),
+            _ => None,
+        })
         else {
             self.fatal_error("(this can't happen: alignment prototype is not a box)");
             return;
@@ -1105,7 +1110,14 @@ impl Vm {
         proto_set: f64,
     ) {
         let Some((width, height, depth, list, _sign, _order)) = (match self.nodes.get(row) {
-            Some(Node::Unset(u)) => Some((u.width, u.height, u.depth, u.list, u.glue_sign, u.glue_order)),
+            Some(Node::Unset(u)) => Some((
+                u.width,
+                u.height,
+                u.depth,
+                u.list,
+                u.glue_sign,
+                u.glue_order,
+            )),
             _ => None,
         }) else {
             return;
@@ -1119,10 +1131,7 @@ impl Vm {
         };
         let mut s = prototype_cells.and_then(|g| self.nodes.link(g));
         while let Some(cell) = r {
-            let next_cell = self
-                .nodes
-                .link(cell)
-                .and_then(|g| self.nodes.link(g));
+            let next_cell = self.nodes.link(cell).and_then(|g| self.nodes.link(g));
             let Some(proto) = s else {
                 self.fatal_error("(this can't happen: alignment prototype ran out)");
                 return;
@@ -1138,7 +1147,9 @@ impl Vm {
                 proto_order,
                 proto_set,
             );
-            s = s.and_then(|id| self.nodes.link(id)).and_then(|g| self.nodes.link(g));
+            s = s
+                .and_then(|id| self.nodes.link(id))
+                .and_then(|g| self.nodes.link(g));
             r = next_cell;
         }
         // Replace the row itself by an ordinary hbox or vbox.
@@ -1225,12 +1236,7 @@ impl Vm {
                 subtype: TAB_SKIP_CODE as u8 + 1,
                 leader: None,
             });
-            list_append(
-                &mut self.nodes,
-                &mut held_head,
-                &mut held_tail,
-                new_glue,
-            );
+            list_append(&mut self.nodes, &mut held_head, &mut held_tail, new_glue);
             t += spec.width;
             if proto_sign == STRETCHING {
                 if spec.stretch_order == proto_order {
@@ -1256,12 +1262,7 @@ impl Vm {
                     ..BoxNode::empty(0)
                 }))
             };
-            list_append(
-                &mut self.nodes,
-                &mut held_head,
-                &mut held_tail,
-                empty,
-            );
+            list_append(&mut self.nodes, &mut held_head, &mut held_tail, empty);
             t += size;
         }
 
@@ -1414,16 +1415,6 @@ impl Vm {
     // -----------------------------------------------------------------
     // List/total helpers.
     // -----------------------------------------------------------------
-
-    /// TeX's `info(s)` during the span-width merge: the next span in the
-    /// target list.  `s = None` is the `end_span` sentinel before the first
-    /// target entry.
-    fn next_span(&self, s: Option<NodeId>, head: Option<NodeId>) -> Option<NodeId> {
-        match s {
-            Some(id) => self.nodes.link(id),
-            None => head,
-        }
-    }
 
     fn glue_totals(&self, list: Option<NodeId>) -> ([i32; 4], [i32; 4]) {
         let mut stretch = [0i32; 4];

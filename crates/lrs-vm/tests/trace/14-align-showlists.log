@@ -1,0 +1,60 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-showlists.tex
+(./14-align-showlists.tex (./prelude.tex)
+
+### internal vertical mode entered at line 5
+\unsetbox(6.94444+0.0)x26.83339
+.\glue(\tabskip) 2.0
+.\unsetbox(4.30554+0.0)x9.44446
+..\tenrm a
+..\tenrm c
+.\glue(\tabskip) 2.0
+.\unsetbox(6.94444+0.0)x11.38893
+..\tenrm b
+..\kern0.27779
+..\tenrm d
+.\glue(\tabskip) 2.0
+prevdepth 0.0
+### internal vertical mode entered at line 4
+prevdepth ignored
+### vertical mode entered at line 0
+prevdepth ignored
+
+
+! OK.
+l.7   \noalign{\showlists
+                         }
+
+> \box0=
+\vbox(13.88889+0.0)x26.83339
+.\hbox(6.94444+0.0)x26.83339
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x9.44446
+...\tenrm a
+...\tenrm c
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x11.38893
+...\tenrm b
+...\kern0.27779
+...\tenrm d
+..\glue(\tabskip) 2.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x26.83339
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x9.44446
+...\tenrm a
+...\tenrm e
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x11.38893
+...\tenrm b
+...\tenrm f
+..\glue(\tabskip) 2.0
+
+! OK.
+l.9 \showbox0
+             
+
+ )
+No pages of output.
