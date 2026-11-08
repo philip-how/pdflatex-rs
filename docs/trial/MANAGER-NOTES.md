@@ -5,6 +5,14 @@ next.  Keep it short; replace, don't append history.
 
 ## Operating lessons
 
+- **Pricing guard (UTC):** never run `opencode-go` DeepSeek Monday-Friday
+  during [01:00, 04:00) or [06:00, 10:00). Check UTC before every launch
+  or resume. Stop active paid delegates five minutes before each window
+  with `task_cancel`; preserve uncommitted WIP in their worktrees and resume
+  only after the window ends. Pause implementation instead of switching
+  providers or using the free tier to bypass the pause. Keep the next pricing
+  boundary scheduled in this manager thread using explicit UTC timestamps;
+  recheck the time on delivery (a delayed wake may land in another window).
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   A strong model reviews: read-only, capped length, file:line + verified
