@@ -57,8 +57,8 @@ The combined serialized layout is **schema 17**.
 ## Verified on this candidate
 
 - `cargo test -p lrs-vm -p lrs-kpse`: all test binaries green, including
-  306/306 gated traces, 91 VM unit tests, 11 format tests, 4 glyph tests and
-  39 PDF tests.  The trace suite also runs every gated trace from a reloaded
+  306/306 gated traces, 93 VM unit tests, 11 format tests, 4 glyph tests and
+  40 PDF tests.  The trace suite also runs every gated trace from a reloaded
   synthetic format.  M3.2 adds live S2/font/CMap oracles described in
   `M3-FONTS.md`; the font gate compares identity (subset tag ignored),
   FirstChar/LastChar, TFM widths, Differences and CMap bytes.

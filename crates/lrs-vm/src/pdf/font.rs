@@ -1341,4 +1341,43 @@ mod tests {
         );
         assert!(cmap.contains("0 beginbfchar\nendbfchar"));
     }
+
+    #[test]
+    fn cmap_chunks_at_one_hundred_deterministically() {
+        // 102 two-code ranges (each separated from the next by a gap) must
+        // become `100 beginbfrange` then `2 beginbfrange`.
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        for run in 0..102usize {
+            let code = run * 2;
+            let first = format!("uni{:04X}", 0x100 + 2 * code);
+            let second = format!("uni{:04X}", 0x101 + 2 * code);
+            encoding[code] = Some(first.into_bytes());
+            encoding[code + 1] = Some(second.into_bytes());
+        }
+        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
+        assert!(cmap.contains("100 beginbfrange"), "{cmap}");
+        assert!(cmap.contains("2 beginbfrange"), "{cmap}");
+
+        // 102 single raw entries: `100 beginbfchar` then `2 beginbfchar`.
+        let mut raw_encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        for run in 0..102usize {
+            let name = format!("raw{run}");
+            let _ = map.define(name.as_bytes(), b"0041 0042");
+            raw_encoding[run] = Some(name.into_bytes());
+        }
+        let cmap = write_tounicode(&raw_encoding, "cmr10", None, &map);
+        assert!(cmap.contains("100 beginbfchar"), "{cmap}");
+        assert!(cmap.contains("2 beginbfchar"), "{cmap}");
+    }
+
+    #[test]
+    fn raw_odd_digits_are_written_verbatim() {
+        let mut map = crate::tounicode::GlyphToUnicode::new();
+        let _ = map.define(b"odd", b"1 2");
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        encoding[65] = Some(b"odd".to_vec());
+        let cmap = write_tounicode(&encoding, "cmr10", None, &map);
+        assert!(cmap.contains("<41> <12>"), "{cmap}");
+    }
 }

@@ -589,6 +589,13 @@ fn multisize_fonts_share_the_canonical_resource() {
     let run = run_ok("s2multi", "s2-multisz");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert_eq!(
+        text.matches("/Type /Font\n").count(),
+        1,
+        "10pt and 11pt cmr10 must share one font object"
+    );
 }
 
 #[test]
