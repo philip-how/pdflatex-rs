@@ -17,13 +17,13 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  **Budget policy (2026-11-09): DeepSeek handles routine independent reviews
-  and oracle checks as well as implementation. Batch findings into coherent
-  slices. Reserve GPT-6.1 Sol for occasional, narrowly scoped consequential
-  design/integration checks or disputed findings; do not automatically launch
-  a GPT review for every slice, fix or fan-out. Keep manager turns brief and
-  avoid substantive manager engineering or duplicate verification work.**
-  When GPT review is justified, prefer Sol because Terra can leave reviews
+  **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
+  DeepSeek can miss defects. Reduce cost by batching coherent implementation
+  changes into fewer substantive reviews, with focused rechecks of unresolved
+  findings rather than repeated broad audits. DeepSeek handles implementation,
+  fixes and routine verification. The manager directs work, inspects evidence
+  and keeps turns brief; avoid manager engineering and duplicate test runs.**
+  Prefer Sol for reviews because Terra can leave reviews
   incomplete; reserve Terra for a specific reason. Both must use explicit
   reasoningEffort=high, never inherited/default effort. User
   reported Grok balance **25%** on 2026-11-08 and explicitly requested
