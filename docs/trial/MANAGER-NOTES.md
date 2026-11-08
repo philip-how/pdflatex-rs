@@ -82,14 +82,19 @@ next.  Keep it short; replace, don't append history.
    `node:delegated-task:command%3Amcp%3A3c9d683e-c443-415d-9eb2-95f3f033ace6%3Adelegate-task%3Ad7d9a983-54fe-446d-82ea-8e6697e6a801`.
    Review also notes partokencontext needs actual box-close integration (no
    silent stubs), and missing tcx warning differs. Still unmerged.
-3. **M2a recovery candidate:** `t3/a53f0872` at `d1de4bb`, recovered by tree
-   diff from old reverted work, not by merging the reverted branch. Agent
-   reports PASSING=163 (+8), API in M2-PACKING.md. Manager VM/kpse tests
-   green 09:58 UTC; vsplit-kern-glue and boxmaxdepth match live pdfTeX;
-   native Sol read-only review `/root/packing_review` running for API,
-   ownership and packing correctness. No downstream fan-out until reviewed.
-   Both branches independently use snapshot schema4: combined tree needs
-   schema5 + header assertion updates and faithful partokencontext behavior.
+3. **M2a first packing slice merged:** recovery `d1de4bb` plus Sol review
+   fixes `98b7f91` (defer infinite-shrink repair until after breakpoint
+   decision; print ending diagnostic line). VM/kpse tests green, PASSING=164,
+   new split regression independently matches live pdfTeX, API repro prints
+   both line endpoints. Merged source exactly matches tested candidate.
+   Sol found ownership/API coherent; M2-PACKING.md is the downstream contract.
+   Remaining inherited everyhbox/everyvbox hooks need implementation before
+   M1 acceptance; partokencontext applies only when box close ends horizontal
+   mode. No unconditional insertion on an already vertical list.
+   M1 and packing independently used schema4: combined tree needs schema5
+   and matching header assertions. Diagnostics delegate must merge current
+   trial source before handoff; do not accept conflicting schema4 layouts.
+   Next bounded M2b implementation starts after this reviewed API checkpoint.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
    - M2a box packing: full hpack/vpack §649-679 with badness, over/underfull
