@@ -256,3 +256,9 @@
 13-math-display-dollar-errors
 13-math-nested-eqno-direction
 13-math-vcenter-partoken
+12-text-accent
+12-text-accent-fonts
+12-text-accent-math
+12-paragraphs-setlanguage
+12-paragraphs-setlanguage-hyphenation
+13-math-indent

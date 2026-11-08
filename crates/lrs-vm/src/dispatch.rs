@@ -51,8 +51,11 @@ impl Vm {
                 }
                 _ => {}
             },
+            // tex.web §1030: the case is `hmode+spacer`, which includes
+            // restricted horizontal mode (`abs(mode)`); math and vertical
+            // mode ignore spaces.
             SPACER => {
-                if self.mode == HMODE {
+                if self.mode.abs() == HMODE {
                     self.handle_spacer();
                 }
             }

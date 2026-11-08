@@ -1,0 +1,23 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont2=\tenrm \scriptfont2=\tenrm \scriptscriptfont2=\tenrm
+\hsize=80pt \parindent=10pt
+\showboxdepth=10 \showboxbreadth=50
+\setbox0=\hbox{$\indent a$}
+\showbox0
+\setbox0=\hbox{$a\indent b$}
+\showbox0
+\setbox0=\hbox{$a\indent b\indent c$}
+\showbox0
+\setbox0=\hbox{$x^{a\indent b}$}
+\showbox0
+\setbox0=\hbox{${a\indent b}$}
+\showbox0
+\setbox0=\hbox{$\indent\over 2$}
+\showbox0
+\setbox0=\vbox{\hsize=80pt $$a\indent b$$}
+\showbox0
+\setbox0=\hbox{$a\noindent b$}
+\showbox0
+\end
