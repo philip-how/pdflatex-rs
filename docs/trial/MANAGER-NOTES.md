@@ -29,11 +29,11 @@ next.  Keep it short; replace, don't append history.
   Always give: spec sections, a repro, a pass/fail command.  Never let it
   choose direction; its PLAN objections are worth reading (several were
   right).
-- The machine has 8 cores and 6 GB RAM.  The kernel OOM-killed rustc during
-  parallel agent builds and the box restarted under memory pressure; run at
-  most two building agents at once (~/.cargo/config.toml caps jobs = 3).
-  Some "disconnects" were probably this.  System cc, pdftex and kpsewhich are
-  now on the default PATH; the .tools symlink is no longer required.
+- The machine has 8 cores and 6 GB RAM.  No OOM kills happened during the
+  trial so far, but rustc was OOM-killed here before it; keep building agents
+  to two or three at once (~/.cargo/config.toml caps jobs = 3).  System cc,
+  pdftex and kpsewhich are now on the default PATH; the .tools symlink is no
+  longer required.
 
 ## Queue (in order)
 
