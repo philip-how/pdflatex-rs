@@ -1675,6 +1675,7 @@ impl Vm {
             }
             self.print_int(self.pack_begin_line.abs());
             self.print_str("--");
+            self.print_int(self.current_line());
         } else {
             self.print_str(") detected at line ");
             self.print_int(self.current_line());
@@ -1836,37 +1837,10 @@ impl Vm {
                         continue;
                     }
                     Some(Node::Glue { spec, .. }) => {
-                        let legal_break = self.precedes_break(prev_p);
-                        let mut repaired = spec;
-                        if repaired.shrink != 0 && repaired.shrink_order != 0 {
-                            self.print_err("Infinite glue shrinkage found in box being split");
-                            self.help(&[
-                                "The box you are \\vsplitting contains some infinitely",
-                                "shrinkable glue, e.g., `\\vss' or `\\vskip 0pt minus 1fil'.",
-                                "Such glue doesn't belong there; but you can safely proceed,",
-                                "since the offensive shrinkability has been made finite.",
-                            ]);
-                            self.error();
-                            repaired.shrink_order = 0;
-                            if let Some(Node::Glue { spec: s, .. }) = self.nodes.get_mut(id) {
-                                *s = repaired;
-                            }
+                        if self.precedes_break(prev_p) {
+                            pi = 0;
                         }
-                        if !legal_break {
-                            active[2 + repaired.stretch_order as usize] += repaired.stretch;
-                            active[6] += repaired.shrink;
-                            cur_height += prev_dp + repaired.width;
-                            prev_dp = 0;
-                            if prev_dp > d {
-                                cur_height += prev_dp - d;
-                                prev_dp = d;
-                            }
-                            prev_p = cur;
-                            cur = self.nodes.link(id);
-                            continue;
-                        }
-                        pi = 0;
-                        pending_glue = Some(repaired);
+                        pending_glue = Some(spec);
                     }
                     Some(Node::Kern { width, .. }) => {
                         let next_type = self
@@ -1930,7 +1904,25 @@ impl Vm {
                     return best_place;
                 }
             }
-            if let Some(spec) = pending_glue {
+            if let Some(mut spec) = pending_glue {
+                // §975: a breakpoint may return without inspecting this glue.
+                // Repair shrinkage only when continuing past the breakpoint.
+                if spec.shrink != 0 && spec.shrink_order != 0 {
+                    self.print_err("Infinite glue shrinkage found in box being split");
+                    self.help(&[
+                        "The box you are \\vsplitting contains some infinitely",
+                        "shrinkable glue, e.g., `\\vss' or `\\vskip 0pt minus 1fil'.",
+                        "Such glue doesn't belong there; but you can safely proceed,",
+                        "since the offensive shrinkability has been made finite.",
+                    ]);
+                    self.error();
+                    spec.shrink_order = 0;
+                    if let Some(Node::Glue { spec: stored, .. }) =
+                        cur.and_then(|id| self.nodes.get_mut(id))
+                    {
+                        *stored = spec;
+                    }
+                }
                 active[2 + spec.stretch_order as usize] += spec.stretch;
                 active[6] += spec.shrink;
                 cur_height += prev_dp + spec.width;

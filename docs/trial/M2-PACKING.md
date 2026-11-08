@@ -1,7 +1,9 @@
 # M2a box packing API (first reviewable slice)
 
-Status: implementation + oracle traces complete for the box/vertical-list
-packing API; awaiting manager/API review before M2b-e.  This document is
+Status: the first box/vertical-list packing slice passed Sol API/ownership
+review after fixing breakpoint repair ordering and diagnostic line endpoints.
+Manager VM/kpse checks and the new live-pdfTeX split regression pass;
+PASSING=164. The remaining gaps below are still outstanding.  This document is
 the hand-off contract for `crates/lrs-vm/src/nodes.rs`.
 
 ## API
@@ -98,6 +100,11 @@ and group-restore flushing, `\lastbox` discretionary protection, and
 split-mark `Rc` alias identity across a serialized snapshot.
 
 ## Remaining M2a gaps (not claimed complete)
+
+- Inherited `\everyhbox`/`\everyvbox` hooks are defined but not executed by
+  `begin_box`; resolve before M1 acceptance. Integration of `\partokencontext`
+  must insert the paragraph token only when a vbox/vtop closes horizontal
+  mode, not when its list is already vertical.
 
 - `pack_begin_line` is plumbed but set by the paragraph/alignment builders
   (M2b/M2d); until then pack diagnostics say "detected at line".
