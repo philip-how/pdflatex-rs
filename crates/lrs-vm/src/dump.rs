@@ -49,6 +49,12 @@ impl Vm {
         let ident = self.format_ident.clone();
         self.slow_print(&ident);
         self.dump_font_lines();
+        // §1300: the dumped hyphenation tables are the packed trie;
+        // `if trie_not_ready then init_trie`.
+        self.ensure_trie();
+        if self.fatal {
+            return;
+        }
         let bytes = match bincode::serialize(&self.state) {
             Ok(b) => b,
             Err(e) => {

@@ -999,8 +999,20 @@ impl Vm {
     fn assign_hyph_data(&mut self, _a: i32, _global: bool) {
         if self.cur_chr == 0 {
             self.new_hyph_exceptions();
-        } else {
+        } else if self.ini {
             self.new_patterns();
+        } else {
+            // §960: patterns may only be read by INITEX.  Discard the
+            // brace group so scanning can continue.
+            self.print_err("Patterns can be loaded only by INITEX");
+            self.help(&[]);
+            self.error();
+            loop {
+                self.get_token();
+                if self.done || self.cur_cmd == RIGHT_BRACE {
+                    return;
+                }
+            }
         }
     }
 }

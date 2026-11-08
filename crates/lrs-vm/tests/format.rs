@@ -168,6 +168,69 @@ fn dump_outside_initex_is_rejected() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+fn build_pattern_format(dir: &Path) {
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\\patterns{qz1x}\n\\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+}
+
+#[test]
+fn patterns_are_rejected_outside_initex() {
+    let dir = temp_dir("patterns-nonini");
+    build_pattern_format(&dir);
+    fs::write(dir.join("use.tex"), "\\patterns{ab1c}\\end\n").expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("! Patterns can be loaded only by INITEX."),
+        "missing INITEX-only diagnostic:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn dump_finalizes_the_hyphenation_trie() {
+    let dir = temp_dir("patterns-dumped");
+    build_pattern_format(&dir);
+    // With -ini the loaded format still has trie_not_ready=false because
+    // \dump ran init_trie; a second \patterns is therefore too late.
+    fs::write(dir.join("use.tex"), "\\patterns{ab1c}\\end\n").expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("! Too late for \\patterns."),
+        "dumped trie was still marked not ready:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn corrupt_format_is_rejected_with_a_clear_error() {
     let dir = temp_dir("corrupt");
