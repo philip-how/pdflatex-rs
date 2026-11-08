@@ -904,7 +904,10 @@ impl Vm {
             }),
             TOKS_REGISTER => self.print_esc("toks"),
             ASSIGN_TOKS => {
-                if chr < TOKS_PARS {
+                if let Payload::ToksReg(n) = self.current_payload() {
+                    self.print_esc("toks");
+                    self.print_int(n as i32);
+                } else if chr < TOKS_PARS {
                     let name = match chr_code as u16 {
                         OUTPUT_ROUTINE_LOC => "output",
                         EVERY_PAR_LOC => "everypar",
@@ -929,29 +932,49 @@ impl Vm {
                 }
             }
             ASSIGN_INT => {
-                if chr < INT_PARS {
-                    self.print_param(chr);
-                } else {
-                    self.print_esc("count");
-                    self.print_int(chr as i32);
+                // A `\countdef` meaning is an `IntReg` payload; TeX encodes
+                // it as `count_base+n`, which is not a parameter code
+                // (§1225, §227).  The bare value would alias `\month` etc.
+                match self.current_payload() {
+                    Payload::IntReg(n) => {
+                        self.print_esc("count");
+                        self.print_int(n as i32);
+                    }
+                    _ if chr < INT_PARS => self.print_param(chr),
+                    _ => {
+                        self.print_esc("count");
+                        self.print_int(chr as i32);
+                    }
                 }
             }
             ASSIGN_DIMEN => {
-                if chr < DIMEN_PARS {
-                    self.print_length_param(chr);
-                } else {
-                    self.print_esc("dimen");
-                    self.print_int(chr as i32);
+                match self.current_payload() {
+                    Payload::DimenReg(n) => {
+                        self.print_esc("dimen");
+                        self.print_int(n as i32);
+                    }
+                    _ if chr < DIMEN_PARS => self.print_length_param(chr),
+                    _ => {
+                        self.print_esc("dimen");
+                        self.print_int(chr as i32);
+                    }
                 }
             }
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
-                if chr < GLUE_PARS {
-                    self.print_skip_param(chr);
-                } else if chr_code as u16 == chr as u16 && chr < 256 {
+                if let Payload::GlueReg(n) = self.current_payload() {
                     self.print_esc("skip");
-                    self.print_int(chr as i32);
-                } else {
+                    self.print_int(n as i32);
+                } else if let Payload::MuGlueReg(n) = self.current_payload() {
                     self.print_esc("muskip");
+                    self.print_int(n as i32);
+                } else if chr < GLUE_PARS {
+                    self.print_skip_param(chr);
+                } else {
+                    self.print_esc(if cmd == ASSIGN_MU_GLUE {
+                        "muskip"
+                    } else {
+                        "skip"
+                    });
                     self.print_int(chr as i32);
                 }
             }
@@ -1099,7 +1122,13 @@ impl Vm {
                 30 => "pdfnormaldeviate",
                 _ => "jobname",
             }),
-            THE => self.print_esc("the"),
+            THE => self.print_esc(match chr_code {
+                // etex.ch §18.266: `\the`, `\unexpanded`, `\detokenize`
+                // share the `the` command; chr 5 is `show_tokens`.
+                0 => "the",
+                1 => "unexpanded",
+                _ => "detokenize",
+            }),
             TOP_BOT_MARK => self.print_esc(match chr_code {
                 1 => "firstmark",
                 2 => "botmark",

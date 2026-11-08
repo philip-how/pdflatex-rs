@@ -76,16 +76,21 @@ impl Host {
             xprn: std::array::from_fn(|i| (32..=126).contains(&i)),
         };
         // §134: `\year`, `\month`, `\day` and `\time` come from the start
-        // time.  Compute them in-process; SOURCE_DATE_EPOCH fixes the clock
-        // for reproducible runs, as the other crates do.
-        let secs = source_date_epoch.unwrap_or(start_secs);
-        let days = secs.div_euclid(86_400);
-        let rem = secs.rem_euclid(86_400);
-        let (year, month, day) = civil_from_days(days);
-        host.year = year as i32;
-        host.month = month as i32;
-        host.day = day as i32;
-        host.time = (rem / 60) as i32;
+        // time.  `get_date_and_time` (texmfmp.c) uses `gmtime` only when
+        // `FORCE_SOURCE_DATE=1` (and then `SOURCE_DATE_EPOCH` fixes the
+        // clock); otherwise it uses the current time broken down with
+        // `localtime`, so the source epoch alone does not change them.
+        let force = Self::force_source_date();
+        let clock = if force {
+            source_date_epoch.unwrap_or(start_secs)
+        } else {
+            start_secs
+        };
+        let tm = broken_down_time(clock, force);
+        host.year = tm.tm_year + 1900;
+        host.month = tm.tm_mon + 1;
+        host.day = tm.tm_mday;
+        host.time = tm.tm_hour * 60 + tm.tm_min;
 
         let mut max_print_line = kpse()
             .and_then(|k| k.var_value("max_print_line"))
@@ -353,19 +358,19 @@ fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<
     lines
 }
 
-/// Days since 1970-01-01 to a proleptic Gregorian (year, month, day)
-/// (Howard Hinnant's `civil_from_days`).
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
+/// `gmtime`/`localtime` broken-down time (`get_date_and_time`, texmfmp.c).
+/// `utc` selects `gmtime`, which is used when `FORCE_SOURCE_DATE=1`.
+fn broken_down_time(secs: i64, utc: bool) -> libc::tm {
+    let t = secs as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    unsafe {
+        if utc {
+            libc::gmtime_r(&t, &mut tm);
+        } else {
+            libc::localtime_r(&t, &mut tm);
+        }
+    }
+    tm
 }
 
 fn kpse() -> Option<&'static lrs_kpse::Kpse> {

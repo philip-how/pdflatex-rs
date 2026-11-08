@@ -154,7 +154,10 @@ pub const SAVING_VDISCARDS_CODE: usize = 99;
 pub const SAVING_HYPH_CODES_CODE: usize = 100;
 pub const IGNORE_PRIMITIVE_ERROR_CODE: usize = 101;
 pub const TEXXET_STATE_CODE: usize = 102;
-pub const INT_PARS: usize = 103;
+// pdftex.web §1749 / NEWS 1.40.22: `\tracingstacklevels` is an integer
+// parameter, defined only by engines that implement the tracing extension.
+pub const TRACING_STACK_LEVELS_CODE: usize = 103;
+pub const INT_PARS: usize = 104;
 
 // Dimension parameter codes.
 pub const PAR_INDENT_CODE: usize = 0;
@@ -341,6 +344,7 @@ pub const INT_PARAM_NAMES: [&str; INT_PARS] = [
     "savinghyphcodes",
     "ignoreprimitiveerror",
     "TeXXeTstate",
+    "tracingstacklevels",
 ];
 
 /// Dimension-parameter names in code order (`tex.web` §232, `pdftex.web`).
