@@ -504,8 +504,18 @@ impl Vm {
                     continue 'restart;
                 }
             }
-            // §340: if an alignment entry has just ended, take appropriate
-            // action.  Alignments are not part of this milestone.
+            // §340: if an alignment entry has just ended, insert the
+            // \<v_j> template and retry the delimiter token.
+            if self.cur_cmd <= CAR_RET
+                && self.cur_cmd >= TAB_MARK
+                && self.align_state == 0
+            {
+                self.insert_v_template();
+                if self.done {
+                    return;
+                }
+                continue 'restart;
+            }
             return;
         }
     }
@@ -667,6 +677,15 @@ impl Vm {
                     self.param_stack.pop();
                 }
             }
+        } else if token_type == U_TEMPLATE {
+            // §768: the scanner sets align_state to zero when the \<u_j>
+            // template ends; an unbalanced template is an interwoven
+            // preamble.
+            if self.align_state > 500_000 {
+                self.align_state = 0;
+            } else {
+                self.fatal_error("(interwoven alignment preambles are not allowed)");
+            }
         }
         self.pop_input();
     }
@@ -707,6 +726,13 @@ impl Vm {
                     }
                     ALIGNING => {
                         self.print_str("preamble");
+                        // §311: insert `\cr}` and reset align_state so the
+                        // runaway preamble ends at the next row boundary.
+                        let cr = Token::cs(CsId(FROZEN_CR as u32));
+                        let right = Token::right_brace();
+                        let list = TokenList::new(vec![cr, right]);
+                        self.begin_token_list(list, INSERTED);
+                        self.align_state = -1_000_000;
                     }
                     ABSORBING => {
                         self.print_str("text");

@@ -722,7 +722,8 @@ impl Vm {
                             Some(crate::nodes::Node::Unset(_)) => 14,
                             Some(crate::nodes::Node::Noad(_))
                             | Some(crate::nodes::Node::Style { .. })
-                            | Some(crate::nodes::Node::Choice { .. }) => 15,
+                            | Some(crate::nodes::Node::Choice { .. })
+                            | Some(crate::nodes::Node::Span { .. }) => 15,
                             None => -1,
                         },
                     });
