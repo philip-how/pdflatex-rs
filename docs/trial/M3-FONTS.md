@@ -86,6 +86,8 @@ decompressed streams, 144 dpi raster, and the semantic font gate.
   exact TJ bytes.
 - `s2-gtu` — font-qualified `tfm:cmr10/V`, raw `0066 0069`, numeric,
   `Undefined` blocking, builtin and `.enc` CMaps; exact pdfTeX CMap bytes.
+- `s2-gtu-surrogate` — a font-qualified value `1F600` is emitted as the
+  UTF-16BE surrogate pair `D83DDE00` (live).
 - `s2-gtu-zero` — `\pdfgentounicode=0` writes no `/ToUnicode`.
 - `s2-gtu-null` — gentounicode on with a NULL map warns exactly once,
   omits CMaps; page still matches.

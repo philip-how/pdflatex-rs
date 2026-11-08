@@ -135,8 +135,8 @@ are locked once per document.
 ## Automated gates (`cargo test -p lrs-vm --test pdf_shipout`)
 
 The standalone rules-only slice had 14 live oracle fixtures (19 tests); the
-combined leaders + glyph-map + M3.2 font candidate now has 26 live fixtures
-and 40 `pdf_shipout` tests (font oracles in `M3-FONTS.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
+combined leaders + glyph-map + M3.2 font candidate now has 27 live fixtures
+and 41 `pdf_shipout` tests (font oracles in `M3-FONTS.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
 pdfTeX 1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi

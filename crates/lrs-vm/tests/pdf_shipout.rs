@@ -606,6 +606,15 @@ fn ligatures_and_kerns_paint_their_own_characters() {
 }
 
 #[test]
+fn non_bmp_glyph_values_emit_utf16_surrogate_pairs() {
+    let run = run_ok("s2gtusur", "s2-gtu-surrogate");
+    verify_against_oracle(&run);
+    // The font gate compares the decompressed CMap; the oracle contains
+    // `<41> <D83DDE00>`.
+    verify_fonts(&run);
+}
+
+#[test]
 fn null_glyph_map_warns_once_and_omits_cmaps() {
     let run = run_ok("s2gtunull", "s2-gtu-null");
     verify_against_oracle(&run);
