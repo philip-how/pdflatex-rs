@@ -12,7 +12,8 @@ use crate::{FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm,
 pub const OPEN_NODE: i32 = 0;
 pub const WRITE_NODE: i32 = 1;
 pub const CLOSE_NODE: i32 = 2;
-pub const IMMEDIATE_CODE: i32 = 4;
+/// pdftex.web §1341: `immediate_code=5` (4 is `latespecial_node`).
+pub const IMMEDIATE_CODE: i32 = 5;
 /// pdftex.web §1341: `set_language_code=6`.
 pub const SET_LANGUAGE_CODE: i32 = 6;
 
