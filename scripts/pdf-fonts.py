@@ -51,6 +51,7 @@ def font_info(doc, page):
                 tounicode,
             )
         )
+    result.sort(key=lambda entry: entry[0])
     return result
 
 
