@@ -109,8 +109,12 @@ next.  Keep it short; replace, don't append history.
    establish structural restoration, not mid-formula execution continuation.
    Debug format run hit45s cap; release independently stops at mathaccent
    fontmath.ltx410 in8s and exits3 honestly. NoM1acceptance/dump/reload.
-   Next: DeepSeek math accents/fractions/delimiters (startwithmathaccent)
-   and M2d alignment in parallel, isolated feature branches, atmost2building.
+   Next tracks running, isolated DeepSeekmax, atmost2building:
+   - Math accents/fractions/delimiters (startwithmathaccent):
+     `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A02ed2e81-c2d7-43b2-95e8-9d983000ea13`.
+   - M2d alignment first slice:
+     `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A8759d3ab-0d42-4e28-8941-f9d5f0adca4c`.
+   Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Reconcile shared dispatch/nodes additively and snapshotlayoutversions.
    While 2 runs, **start M2 groundwork in parallel** (disjoint modules,
    oracle = `\showbox`/`\showlists` traces, corpus prefixes 11-15):
