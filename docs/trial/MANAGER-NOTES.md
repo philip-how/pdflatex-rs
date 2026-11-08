@@ -88,12 +88,17 @@ next.  Keep it short; replace, don't append history.
    laterpagesattr unsupported, prepare_mag restoration, IO fatalexit, actual
    MediaBox coordinates independent of CropBox. Shared VMdefault/explicit
    shipout consumesonce; fonts/leaderreplication stillunsupported. NoPDFparity.
-4. **Next task:** integrate mainleaders13 + correctedglyphmap14 + corrected
-   PDF16 on isolatedDeepSeekbranch; freshcombinedformat17, exhaustiveDTO and
+4. **Active integration:** DeepSeek task
+   `node:delegated-task:command%3Amcp%3A2a893cca-eeb5-450d-ae49-9d3f73834a16%3Adelegate-task%3A03ec044d-d00f-4d56-977a-ffe3e8bab469`
+   merges mainleaders13 + correctedglyphmap14 + correctedPDF16 on isolated
+   featurebranch; freshcombinedformat17, exhaustiveDTO and
    commandseam LEADER_SHIP99shipout vs100..102leaders. Allparentoracles preserved,
    actualrealformat/reload andfreshPDFcrosschecks. Get SolHIGH focusedcombined
    review beforemainmerge/fanout. NarrowM3.1design now approved andmerged in
    M3-PDF-DESIGN.md, after finalhugecheckordering/defaultBox255 corrections.
+   Pricing pause scheduledtask75b3 verified enabled next2026-11-09T00:55Z;
+   integrationagent told self-stop+checkpoint beforedeadline evenifmanager
+   quotablocked. CurrentSol review launches succeeded, noquotameter claimed.
    Nextimplementationafterreviewedintegration is M3.2 Type1 glyph/fonts/
    ToUnicode, then linebrokentext andlaterleadersrendering. No oldDocument
    route/calibration; runtimePDFobjects/caches outsideformatstate.
