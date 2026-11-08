@@ -1,0 +1,20 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-tracingcommands.tex
+(./13-math-tracingcommands.tex (./prelude.tex)
+{vertical mode: \setbox}
+{restricted horizontal mode: math shift character $}
+{math mode: the letter a}
+{the character +}
+{\mathbin}
+{the letter b}
+{end-group character }}
+{superscript character ^}
+{subscript character _}
+{math shift character $}
+{restricted horizontal mode: end-group character }}
+{vertical mode: blank space  }
+{\tracingcommands}
+ )
+No pages of output.

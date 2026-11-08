@@ -1,8 +1,8 @@
 # M2c math API (first reviewable slice)
 
 Status: first coherent slice implemented and green.  `cargo test -p lrs-vm
--p lrs-kpse` passes; `tests/trace/PASSING` is **184** (177 merged baseline +
-7 gated math traces).  The real format build (`scripts/vm-latex-fmt.sh none`,
+-p lrs-kpse` passes; `tests/trace/PASSING` is **186** (177 merged baseline +
+8 gated math traces + the nullfont box regression fixed here).  The real format build (`scripts/vm-latex-fmt.sh none`,
 release binary, no tracing) now executes `fontmath.ltx` past line 189 and
 stops at line 410 `\mathaccent` undefined — the next documented gap — so the
 math-class prerequisite is met by real semantics, not placeholders.  Do not
@@ -128,6 +128,8 @@ compatible with this branch.
   explicit `\limits`, `\nolimits`, and `big_op_spacing`/`rebox`.
 - `13-math-mu` — `\mskip`/`\mkern` conversion from mu to scaled points
   and `\nonscript` conditional glue in text vs script style.
+- `13-math-tracingcommands` — `\tracingcommands=3` through math shift,
+  math characters, `\mathbin`, scripts and the closing `$`.
 - `13-math-display` and `13-math-fraction` remain ungated and are the
   named next failures: display needs M2b's `\noindent`/`new_graf` (the
   current first difference is `\noindent` undefined, then display
