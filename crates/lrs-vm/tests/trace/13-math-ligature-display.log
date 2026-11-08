@@ -1,0 +1,41 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-ligature-display.tex
+(./13-math-ligature-display.tex (./prelude.tex)
+> \box0=
+\hbox(6.94444+0.0)x94.11127
+.\mathon
+.\tenrm ^^K
+.\tenrm ^^L
+.\tenrm ^^O
+.\tenrm ^^K
+.\kern0.77779
+.\tenrm !
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\kern-1.11113
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\kern-1.11113
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\kern-0.83334
+.\tenrm T
+.\kern-0.83334
+.\tenrm o
+.\tenrm \
+.\tenrm "
+.\tenrm "
+.\mathoff
+
+
+! OK.
+l.8 ...{$\fam0 fffifflff!VAVAVATo``''''$}\showbox0
+                                                  
+
+ )
+No pages of output.

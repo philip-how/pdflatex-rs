@@ -214,3 +214,17 @@ compatible with this branch.
   named next failures: display needs M2b's `\noindent`/`new_graf` (the
   current first difference is `\noindent` undefined, then display
   finishing), and fractions need `\over`/`make_fraction`.
+
+## High-effort re-review corrections
+
+Sol verified the seven original fixes, then found two further blockers.
+An unsupported vertical-mode math entry now terminates instead of retrying
+backed-up mu commands to the 100-error cutoff. Integration with M2b must
+replace that unsupported path with real paragraph entry. A failed make_ord
+font/glyph fetch now clears the actual nucleus, as tex.web fetch does, so
+conversion does not diagnose the same missing character again. The inherited
+font-character printer now uses TeX byte-string printing for ligature codes.
+New missing-family/glyph and ligature-display traces match live pdfTeX;
+PASSING=195 after these corrections. Vertical-mode mkern/mskip both terminate
+with exactly one missing-dollar and one unsupported-feature error before
+paragraph integration. This is not full math acceptance.

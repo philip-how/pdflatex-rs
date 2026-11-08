@@ -98,6 +98,10 @@ impl Vm {
             // retrying; that is M2b's `new_graf`.  Do not loop on error
             // recovery here.
             self.unimplemented("$ starting a paragraph in vertical mode (M2b new_graf)");
+            // The backed-up math command cannot be retried until vertical
+            // paragraph entry exists. Stop this unsupported path explicitly.
+            self.done = true;
+            self.fatal = true;
         } else {
             self.off_save_math();
         }
@@ -1127,7 +1131,12 @@ impl Vm {
         };
         let (f, _c, info) = match self.fetch(&field, ctx) {
             Some(v) => v,
-            None => return,
+            None => {
+                // fetch (§680) forgets an unavailable character, so nucleus
+                // conversion must not diagnose that same character again.
+                self.set_field(q, NoadField::Nucleus, MathField::Empty);
+                return;
+            }
         };
         if info.tag != LIG_TAG {
             return;
