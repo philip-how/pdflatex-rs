@@ -1061,6 +1061,7 @@ mod tests {
         use crate::ids::TokenList;
         use crate::token::Token;
         let mut vm = Vm::new(BATCH_MODE, true);
+        vm.ini = true;
         let list = TokenList::new(vec![
             Token::left_brace(),
             Token::letter(b'a'),
@@ -1157,6 +1158,7 @@ mod tests {
 
     fn feed_patterns(vm: &mut Vm, body: &str) {
         use crate::cmd::HYPH_DATA;
+        vm.ini = true; // §960: patterns are INITEX-only
         feed(vm, HYPH_DATA, 1, pattern_tokens(body));
     }
 
@@ -1476,6 +1478,7 @@ mod tests {
         };
         let text = strip_comments(&text);
         let mut vm = Vm::new(BATCH_MODE, true);
+        vm.ini = true; // §960: \patterns is INITEX-only
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(crate::eqtb::LEFT_HYPHEN_MIN_CODE, 2);
         vm.eqtb.set_int_par(crate::eqtb::RIGHT_HYPHEN_MIN_CODE, 3);
