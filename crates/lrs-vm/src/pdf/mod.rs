@@ -111,12 +111,7 @@ impl PdfDocument {
 
     /// Register a font resource under its canonical VM font number.  The
     /// caller has already decided sharing by map identity + TFM name.
-    pub fn use_font(
-        &mut self,
-        canonical: u32,
-        face: Rc<FontFace>,
-        info: FontInfo,
-    ) -> PdfObjId {
+    pub fn use_font(&mut self, canonical: u32, face: Rc<FontFace>, info: FontInfo) -> PdfObjId {
         if let Some(&index) = self.font_index.get(&canonical) {
             return self.fonts[index].object;
         }
@@ -223,7 +218,21 @@ impl PdfDocument {
     fn write_font_objects(&mut self, gentounicode: bool, map: &crate::tounicode::GlyphToUnicode) {
         let compress = self.config.compress_level;
         for index in 0..self.fonts.len() {
-            let (program, len1, len2, len3, face_encoding, tfm_name, enc_file, ps_name, bbox, italic, info, used, font_object);
+            let (
+                program,
+                len1,
+                len2,
+                len3,
+                face_encoding,
+                tfm_name,
+                enc_file,
+                ps_name,
+                bbox,
+                italic,
+                info,
+                used,
+                font_object,
+            );
             {
                 let font = &self.fonts[index];
                 program = font.face.program.clone();
@@ -246,13 +255,7 @@ impl PdfDocument {
                 filter,
                 &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
             );
-            let descriptor = self.write_descriptor(
-                &ps_name,
-                bbox,
-                italic,
-                &info,
-                fontfile,
-            );
+            let descriptor = self.write_descriptor(&ps_name, bbox, italic, &info, fontfile);
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = self.write_widths(&info, first, last);
             let encoding = if enc_file.is_some() {
@@ -261,12 +264,8 @@ impl PdfDocument {
                 None
             };
             let tounicode = if gentounicode && !map.is_empty() {
-                let cmap = font::write_tounicode(
-                    &face_encoding,
-                    &tfm_name,
-                    enc_file.as_deref(),
-                    map,
-                );
+                let cmap =
+                    font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
                 Some(self.add_stream(cmap.as_bytes()))
             } else {
                 None
@@ -363,7 +362,9 @@ impl PdfDocument {
         let mut previous = -2i32;
         for code in used {
             let code = *code as usize;
-            let Some(name) = &encoding[code] else { continue };
+            let Some(name) = &encoding[code] else {
+                continue;
+            };
             if code as i32 == previous + 1 {
                 out.push('/');
                 out.push_str(&String::from_utf8_lossy(name));

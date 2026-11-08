@@ -260,12 +260,7 @@ impl Vm {
             .pdf_doc
             .as_mut()
             .expect("initialized above")
-            .commit_page(
-                builder.into_bytes(),
-                media_width,
-                media_height,
-                &fonts_used,
-            );
+            .commit_page(builder.into_bytes(), media_width, media_height, &fonts_used);
         self.shipout_postlude(tracing);
         Ok(ShipoutOutcome::Shipped { page })
     }
@@ -273,15 +268,19 @@ impl Vm {
     /// Resolve a VM font to its PDF resource.  Sharing uses the exact TFM
     /// name (hence the same map identity) at any size; `/F<canonical>` is the
     /// first VM font number that introduced the resource.
-    fn pdf_font_for(&mut self, font: FontId, code: u8) -> Result<(u32, i32, PdfObjId), ShipoutError> {
+    fn pdf_font_for(
+        &mut self,
+        font: FontId,
+        code: u8,
+    ) -> Result<(u32, i32, PdfObjId), ShipoutError> {
         let info = self.font(font).clone();
-        let face = self
-            .pdf_font_cache
-            .face(font, &info)
-            .map_err(|e| ShipoutError::MissingFontFace {
-                font,
-                name: e.0.clone(),
-            })?;
+        let face =
+            self.pdf_font_cache
+                .face(font, &info)
+                .map_err(|e| ShipoutError::MissingFontFace {
+                    font,
+                    name: e.0.clone(),
+                })?;
         let doc = self.pdf_doc.as_mut().expect("initialized");
         let canonical = doc.canonical_font(&info.name).unwrap_or(font.0);
         let object = doc.use_font(canonical, face.clone(), info.clone());
@@ -368,15 +367,21 @@ impl Vm {
     fn validate_fixed_pdf_config(&self) -> Result<(), ShipoutError> {
         let fixed = self.pdf_doc.as_ref().expect("initialized").config();
         if self.eqtb.int_par(PDF_OUTPUT_CODE) != fixed.output_mode {
-            return Err(ShipoutError::Setup("\\pdfoutput can only be changed before anything is written to the output"));
+            return Err(ShipoutError::Setup(
+                "\\pdfoutput can only be changed before anything is written to the output",
+            ));
         }
         if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
-            return Err(ShipoutError::Setup("\\pdfdraftmode can only be changed before anything is written to the output"));
+            return Err(ShipoutError::Setup(
+                "\\pdfdraftmode can only be changed before anything is written to the output",
+            ));
         }
         if self.eqtb.int_par(PDF_MAJOR_VERSION_CODE) != fixed.major_version
             || self.eqtb.int_par(PDF_MINOR_VERSION_CODE) != fixed.minor_version
         {
-            return Err(ShipoutError::Setup("PDF version cannot be changed after data is written to the PDF file"));
+            return Err(ShipoutError::Setup(
+                "PDF version cannot be changed after data is written to the PDF file",
+            ));
         }
         Ok(())
     }

@@ -102,9 +102,19 @@ fn run_inline_env(
     let dir = std::env::temp_dir().join(format!("lrs-pdf-review-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
-    fs::write(dir.join("case.tex"), format!("\\input prelude\n\\pdfoutput=1\n{body}\n\\end\n")).unwrap();
-    if block_pdf_path { fs::create_dir(dir.join("case.pdf")).unwrap(); }
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("case.tex"),
+        format!("\\input prelude\n\\pdfoutput=1\n{body}\n\\end\n"),
+    )
+    .unwrap();
+    if block_pdf_path {
+        fs::create_dir(dir.join("case.pdf")).unwrap();
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_lrs-vm"));
     command
         .current_dir(&dir)
@@ -114,7 +124,12 @@ fn run_inline_env(
     }
     let out = command.output().unwrap();
     let log = fs::read_to_string(dir.join("case.log")).unwrap();
-    FixtureRun { dir, name: "case".into(), log, success: out.status.success() }
+    FixtureRun {
+        dir,
+        name: "case".into(),
+        log,
+        success: out.status.success(),
+    }
 }
 
 fn verify_fonts(run: &FixtureRun) {
@@ -139,9 +154,21 @@ fn verify_fonts(run: &FixtureRun) {
 fn changed_fixed_settings_abort_without_a_pdf() {
     let ship = "\\shipout\\hbox{\\vrule width3pt height2pt}";
     for (tag, change, message) in [
-        ("minor", "\\pdfminorversion=2", "PDF version cannot be changed"),
-        ("major", "\\pdfmajorversion=2", "PDF version cannot be changed"),
-        ("draft", "\\pdfdraftmode=1", "\\pdfdraftmode can only be changed"),
+        (
+            "minor",
+            "\\pdfminorversion=2",
+            "PDF version cannot be changed",
+        ),
+        (
+            "major",
+            "\\pdfmajorversion=2",
+            "PDF version cannot be changed",
+        ),
+        (
+            "draft",
+            "\\pdfdraftmode=1",
+            "\\pdfdraftmode can only be changed",
+        ),
         ("mode", "\\pdfoutput=2", "\\pdfoutput can only be changed"),
     ] {
         let run = run_inline(tag, &format!("{ship}{change}{ship}"), false);
@@ -153,22 +180,42 @@ fn changed_fixed_settings_abort_without_a_pdf() {
 
 #[test]
 fn later_pages_attributes_are_an_explicit_unsupported_boundary() {
-    let run = run_inline("late-attr", "\\shipout\\hbox{\\vrule width3pt height2pt}\\pdfpagesattr{/Rotate 90}\\shipout\\hbox{\\vrule width3pt height2pt}", false);
-    assert!(!run.success && run.log.contains("non-empty \\pdfpagesattr"), "{}", run.log);
+    let run = run_inline(
+        "late-attr",
+        "\\shipout\\hbox{\\vrule width3pt height2pt}\\pdfpagesattr{/Rotate 90}\\shipout\\hbox{\\vrule width3pt height2pt}",
+        false,
+    );
+    assert!(
+        !run.success && run.log.contains("non-empty \\pdfpagesattr"),
+        "{}",
+        run.log
+    );
     assert!(!run.pdf().exists());
 }
 
 #[test]
 fn magnification_changes_restore_the_previous_value() {
     let run = run_ok("mag-late", "mag-late");
-    assert!(run.log.contains("Incompatible magnification") && run.log.contains("MAG=1000"), "{}", run.log);
+    assert!(
+        run.log.contains("Incompatible magnification") && run.log.contains("MAG=1000"),
+        "{}",
+        run.log
+    );
     verify_against_oracle(&run);
 }
 
 #[test]
 fn pdf_file_write_failure_is_fatal() {
-    let run = run_inline("io-fail", "\\shipout\\hbox{\\vrule width3pt height2pt}", true);
-    assert!(!run.success && run.log.contains("cannot write"), "{}", run.log);
+    let run = run_inline(
+        "io-fail",
+        "\\shipout\\hbox{\\vrule width3pt height2pt}",
+        true,
+    );
+    assert!(
+        !run.success && run.log.contains("cannot write"),
+        "{}",
+        run.log
+    );
     assert!(!run.pdf().is_file());
 }
 
@@ -176,18 +223,33 @@ fn pdf_file_write_failure_is_fatal() {
 fn verifier_checks_media_independently_of_crop() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-media-check-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    let out = Command::new("python3").args(["-c", r#"
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
 import fitz, pathlib, sys
 root=pathlib.Path(sys.argv[1])
 for name,width in [('a',200),('b',300)]:
     doc=fitz.open();page=doc.new_page(width=width,height=200)
     page.set_cropbox(fitz.Rect(0,0,100,100));doc.save(root/(name+'.pdf'))
-"#]).arg(&dir).output().unwrap();
+"#,
+        ])
+        .arg(&dir)
+        .output()
+        .unwrap();
     assert!(out.status.success());
-    let out = Command::new("python3").arg(repo_root().join("scripts/pdf-verify.py"))
-        .arg(dir.join("a.pdf")).arg(dir.join("b.pdf")).output().unwrap();
+    let out = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("a.pdf"))
+        .arg(dir.join("b.pdf"))
+        .output()
+        .unwrap();
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("MediaBox"), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("MediaBox"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -380,7 +442,8 @@ fn end_after_a_forced_rule_page_ships_the_final_page() {
     let run = run_ok("endafter", "end-after-page");
     verify_against_oracle(&run);
     assert!(
-        run.log.contains("Output written on end-after-page.pdf (2 pages,"),
+        run.log
+            .contains("Output written on end-after-page.pdf (2 pages,"),
         "trailing glue after an explicit page must ship a second page:\n{}",
         run.log
     );
@@ -479,7 +542,8 @@ fn s2_builtin_and_map_encoding_pages_match_pdftex() {
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert!(
-        run.log.contains("Output written on s2-glyphs.pdf (2 pages,"),
+        run.log
+            .contains("Output written on s2-glyphs.pdf (2 pages,"),
         "S2 must ship both pages:\n{}",
         run.log
     );
@@ -501,7 +565,9 @@ fn gentounicode_zero_suppresses_cmaps() {
     verify_fonts(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
-        !bytes.windows(b"/ToUnicode".len()).any(|w| w == b"/ToUnicode"),
+        !bytes
+            .windows(b"/ToUnicode".len())
+            .any(|w| w == b"/ToUnicode"),
         "\\pdfgentounicode=0 emitted a ToUnicode CMap"
     );
 }
@@ -547,8 +613,32 @@ fn null_glyph_map_warns_once_and_omits_cmaps() {
     );
     let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
-        !bytes.windows(b"/ToUnicode".len()).any(|w| w == b"/ToUnicode"),
+        !bytes
+            .windows(b"/ToUnicode".len())
+            .any(|w| w == b"/ToUnicode"),
         "NULL glyph map emitted a ToUnicode CMap"
+    );
+}
+
+#[test]
+fn fatal_font_after_an_accepted_page_leaves_no_pdf() {
+    let map_dir = std::env::temp_dir().join(format!("lrs-partial-map-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&map_dir);
+    fs::create_dir_all(&map_dir).unwrap();
+    fs::write(map_dir.join("pdftex.map"), b"cmr10 CMR10 <cmr10.pfb\n").unwrap();
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let body = "\\font\\tenrm=cmr10\\font\\tentt=ecrm1000
+\\shipout\\hbox{\\tenrm A}
+\\shipout\\hbox{\\tentt B}";
+    let run = run_inline_env("fatal-after-page", body, false, &env);
+    assert!(
+        !run.success && run.log.contains("not in pdftex.map"),
+        "second-page missing face must be fatal:\n{}",
+        run.log
+    );
+    assert!(
+        !run.pdf().exists(),
+        "fatal font error after an accepted page wrote a partial PDF"
     );
 }
 
@@ -599,7 +689,11 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-font-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
     let setup = "\\input prelude
 \\pdfoutput=1
 \\pdfpagewidth=200pt \\pdfpageheight=100pt
@@ -609,7 +703,7 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
 \\pdfglyphtounicode{tfm:cmr10/V}{0056}
 \\pdfglyphtounicode{fi}{0066 0069}
 \\font\\tenrm=cmr10
-\\def\\sout{\\pdfprimitive\\shipout\\hbox{\\tenrm AVI f\\/i}}
+\\def\\sout{\\pdfprimitive\\shipout\\vbox{\\hrule width 20pt height 2pt\\hbox{\\tenrm AVI f\\/i}}}
 ";
     let body = "\\sout\\end\n";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
@@ -663,8 +757,14 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
         "{loaded_log}"
     );
     for (checker, args) in [
-        ("scripts/pdf-verify.py", vec![dir.join("loaded.pdf"), dir.join("direct.pdf")]),
-        ("scripts/pdf-fonts.py", vec![dir.join("loaded.pdf"), dir.join("direct.pdf")]),
+        (
+            "scripts/pdf-verify.py",
+            vec![dir.join("loaded.pdf"), dir.join("direct.pdf")],
+        ),
+        (
+            "scripts/pdf-fonts.py",
+            vec![dir.join("loaded.pdf"), dir.join("direct.pdf")],
+        ),
     ] {
         let out = Command::new("python3")
             .arg(repo_root().join(checker))
@@ -756,14 +856,19 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::copy(pdf_dir().join("../trace/prelude.tex"), dir.join("prelude.tex")).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
     let setup = "\\input prelude
 \\pdfoutput=1
 \\pdfpagewidth=200bp \\pdfpageheight=100bp
 \\let\\sout\\shipout
 \\pdfglyphtounicode{tfm:cmr10/A}{0041}
 ";
-    let body = "\\sout\\vbox{\\hrule width 10pt height 2pt \\vskip 3pt \\hrule width 5pt height 1pt}
+    let body =
+        "\\sout\\vbox{\\hrule width 10pt height 2pt \\vskip 3pt \\hrule width 5pt height 1pt}
 \\pdfprimitive\\shipout\\vbox{\\hrule width 7pt height 1pt}\\end
 ";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
@@ -795,7 +900,11 @@ fn format_reload_alias_shipout_matches_direct_rules() {
         .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
         .output()
         .unwrap();
-    assert!(direct.status.success(), "{}", String::from_utf8_lossy(&direct.stderr));
+    assert!(
+        direct.status.success(),
+        "{}",
+        String::from_utf8_lossy(&direct.stderr)
+    );
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -836,6 +945,10 @@ fn leaders_remain_explicitly_unsupported_at_shipout() {
         false,
     );
     assert!(!run.success, "{}", run.log);
-    assert!(run.log.contains("unsupported shipout node leaders"), "{}", run.log);
+    assert!(
+        run.log.contains("unsupported shipout node leaders"),
+        "{}",
+        run.log
+    );
     assert!(!run.pdf().exists(), "leaders wrote a PDF page");
 }

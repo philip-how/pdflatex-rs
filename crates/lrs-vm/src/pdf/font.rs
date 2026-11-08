@@ -95,10 +95,7 @@ impl FontCache {
             if let Some(error) = map.error_for(&info.name) {
                 FontError::new(error.to_string())
             } else {
-                FontError::new(format!(
-                    "font {} is not in pdftex.map",
-                    display_name(info)
-                ))
+                FontError::new(format!("font {} is not in pdftex.map", display_name(info)))
             }
         })?;
         let face = load_face(entry)?;
@@ -186,17 +183,17 @@ fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
             "SlantFont" | "ExtendFont" => {
                 return Err(FontError::new(format!(
                     "transformed fonts are unsupported ({option}): {line}"
-                )))
+                )));
             }
             "NoEmbed" => {
                 return Err(FontError::new(format!(
                     "non-embedded font is unsupported: {line}"
-                )))
+                )));
             }
             "Synthetic" | "Pid" | "Cid" | "UCS" | "Imported" | "NoSubset" => {
                 return Err(FontError::new(format!(
                     "unsupported map option {option}: {line}"
-                )))
+                )));
             }
             other => unknown_options.push(other.to_string()),
         }
@@ -209,9 +206,7 @@ fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
         }
     }
     let Some(font_file) = font_file else {
-        return Err(FontError::new(format!(
-            "map line has no font file: {line}"
-        )));
+        return Err(FontError::new(format!("map line has no font file: {line}")));
     };
     if reencode && encoding_file.is_none() {
         return Err(FontError::new(format!(
@@ -297,9 +292,7 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     let (bbox, italic_angle) = parse_descriptor_keys(clear);
     let encoding = if let Some(enc) = &entry.encoding_file {
         let Some((enc_path, _)) = Host::find_file(enc, lrs_kpse::Format::Enc) else {
-            return Err(FontError::new(format!(
-                "encoding file not found: {enc}"
-            )));
+            return Err(FontError::new(format!("encoding file not found: {enc}")));
         };
         let enc_data = Host::read_file(&enc_path)
             .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
@@ -478,7 +471,10 @@ fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontEr
         return Err(FontError::new("Type 1 program has no /Encoding"));
     };
     let first = trim(lines[start]);
-    if first.windows(b"StandardEncoding".len()).any(|w| w == b"StandardEncoding") {
+    if first
+        .windows(b"StandardEncoding".len())
+        .any(|w| w == b"StandardEncoding")
+    {
         return Ok(standard_encoding());
     }
     let mut text = Vec::new();
@@ -509,17 +505,17 @@ fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontEr
     Ok(encoding)
 }
 
-fn parse_dup_encoding(
-    text: &[u8],
-    encoding: &mut [Option<Vec<u8>>; 256],
-) -> Result<(), FontError> {
+fn parse_dup_encoding(text: &[u8], encoding: &mut [Option<Vec<u8>>; 256]) -> Result<(), FontError> {
     let mut found = false;
     for line in text.split(|&b| b == b'\n') {
         let line = trim(line);
         let Some(rest) = line.strip_prefix(b"dup ") else {
             continue;
         };
-        let fields: Vec<&[u8]> = rest.split(|b| b.is_ascii_whitespace()).filter(|f| !f.is_empty()).collect();
+        let fields: Vec<&[u8]> = rest
+            .split(|b| b.is_ascii_whitespace())
+            .filter(|f| !f.is_empty())
+            .collect();
         // `dup <code> /<name> put`; the `dup dup` copy forms are not needed
         // by the pinned Type 1 programs in this slice but are rejected
         // visibly rather than misread.
@@ -543,7 +539,9 @@ fn parse_dup_encoding(
         }
     }
     if !found {
-        return Err(FontError::new("Type 1 /Encoding is not an array or dup vector"));
+        return Err(FontError::new(
+            "Type 1 /Encoding is not an array or dup vector",
+        ));
     }
     Ok(())
 }
@@ -587,7 +585,11 @@ fn names(bytes: &[u8]) -> Vec<Vec<u8>> {
         if bytes[i] == b'/' {
             i += 1;
             let start = i;
-            while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b']' && bytes[i] != b'/' {
+            while i < bytes.len()
+                && !bytes[i].is_ascii_whitespace()
+                && bytes[i] != b']'
+                && bytes[i] != b'/'
+            {
                 i += 1;
             }
             out.push(bytes[start..i].to_vec());
@@ -617,53 +619,277 @@ fn standard_encoding() -> [Option<Vec<u8>>; 256] {
 /// Adobe StandardEncoding (`writet1.c:52`).
 const STANDARD_ENCODING: [&str; 256] = [
     // 0x00
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0x10
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0x20
-    "space", "exclam", "quotedbl", "numbersign", "dollar", "percent", "ampersand", "quoteright",
-    "parenleft", "parenright", "asterisk", "plus", "comma", "hyphen", "period", "slash",
+    "space",
+    "exclam",
+    "quotedbl",
+    "numbersign",
+    "dollar",
+    "percent",
+    "ampersand",
+    "quoteright",
+    "parenleft",
+    "parenright",
+    "asterisk",
+    "plus",
+    "comma",
+    "hyphen",
+    "period",
+    "slash",
     // 0x30
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "colon",
-    "semicolon", "less", "equal", "greater", "question",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "colon",
+    "semicolon",
+    "less",
+    "equal",
+    "greater",
+    "question",
     // 0x40
-    "at", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+    "at",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
     // 0x50
-    "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "bracketleft", "backslash",
-    "bracketright", "asciicircum", "underscore",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "bracketleft",
+    "backslash",
+    "bracketright",
+    "asciicircum",
+    "underscore",
     // 0x60
-    "quoteleft", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o",
+    "quoteleft",
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
     // 0x70
-    "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "braceleft", "bar", "braceright",
-    "asciitilde", ".notdef",
+    "p",
+    "q",
+    "r",
+    "s",
+    "t",
+    "u",
+    "v",
+    "w",
+    "x",
+    "y",
+    "z",
+    "braceleft",
+    "bar",
+    "braceright",
+    "asciitilde",
+    ".notdef",
     // 0x80
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0x90
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0xa0
-    ".notdef", "exclamdown", "cent", "sterling", "fraction", "yen", "florin", "section",
-    "currency", "quotesingle", "quotedblleft", "guillemotleft", "guilsinglleft",
-    "guilsinglright", "fi", "fl",
+    ".notdef",
+    "exclamdown",
+    "cent",
+    "sterling",
+    "fraction",
+    "yen",
+    "florin",
+    "section",
+    "currency",
+    "quotesingle",
+    "quotedblleft",
+    "guillemotleft",
+    "guilsinglleft",
+    "guilsinglright",
+    "fi",
+    "fl",
     // 0xb0
-    ".notdef", "endash", "dagger", "daggerdbl", "periodcentered", ".notdef", "paragraph",
-    "bullet", "quotesinglbase", "quotedblbase", "quotedblright", "guillemotright", "ellipsis",
-    "perthousand", ".notdef", "questiondown",
+    ".notdef",
+    "endash",
+    "dagger",
+    "daggerdbl",
+    "periodcentered",
+    ".notdef",
+    "paragraph",
+    "bullet",
+    "quotesinglbase",
+    "quotedblbase",
+    "quotedblright",
+    "guillemotright",
+    "ellipsis",
+    "perthousand",
+    ".notdef",
+    "questiondown",
     // 0xc0
-    ".notdef", "grave", "acute", "circumflex", "tilde", "macron", "breve", "dotaccent",
-    "dieresis", ".notdef", "ring", "cedilla", ".notdef", "hungarumlaut", "ogonek", "caron",
+    ".notdef",
+    "grave",
+    "acute",
+    "circumflex",
+    "tilde",
+    "macron",
+    "breve",
+    "dotaccent",
+    "dieresis",
+    ".notdef",
+    "ring",
+    "cedilla",
+    ".notdef",
+    "hungarumlaut",
+    "ogonek",
+    "caron",
     // 0xd0
-    "emdash", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
-    ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
+    "emdash",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0xe0
-    ".notdef", "AE", ".notdef", "ordfeminine", ".notdef", ".notdef", ".notdef", ".notdef",
-    "Lslash", "Oslash", "OE", "ordmasculine", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    "AE",
+    ".notdef",
+    "ordfeminine",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    "Lslash",
+    "Oslash",
+    "OE",
+    "ordmasculine",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
     // 0xf0
-    ".notdef", "ae", ".notdef", ".notdef", ".notdef", "dotlessi", ".notdef", ".notdef",
-    "lslash", "oslash", "oe", "germandbls", ".notdef", ".notdef", ".notdef", ".notdef",
+    ".notdef",
+    "ae",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    "dotlessi",
+    ".notdef",
+    ".notdef",
+    "lslash",
+    "oslash",
+    "oe",
+    "germandbls",
+    ".notdef",
+    ".notdef",
+    ".notdef",
+    ".notdef",
 ];
 
 /// The `\pdfgentounicode`-driven ToUnicode contract (`tounicode.c`).
@@ -913,7 +1139,10 @@ pub fn write_tounicode(
             }
             match &gtab[i] {
                 Some(UniRendered::Hex(digits)) => {
-                    out.push_str(&format!("<{i:02X}> <{}>\n", String::from_utf8_lossy(digits)));
+                    out.push_str(&format!(
+                        "<{i:02X}> <{}>\n",
+                        String::from_utf8_lossy(digits)
+                    ));
                 }
                 Some(UniRendered::Numeric(code)) => {
                     out.push_str(&format!("<{i:02X}> <{}>\n", utf16be(*code)));
@@ -1106,7 +1335,10 @@ mod tests {
             encoding[code as usize] = Some(name.to_vec());
         }
         let cmap = write_tounicode(&encoding, "cmr10", None, &map);
-        assert!(cmap.contains("1 beginbfrange\n<41> <43> <0041>\nendbfrange"), "{cmap}");
+        assert!(
+            cmap.contains("1 beginbfrange\n<41> <43> <0041>\nendbfrange"),
+            "{cmap}"
+        );
         assert!(cmap.contains("0 beginbfchar\nendbfchar"));
     }
 }

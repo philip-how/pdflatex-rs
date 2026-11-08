@@ -101,6 +101,30 @@ decompressed streams, 144 dpi raster, and the semantic font gate.
   document loaded with `-fmt` paints cmr10 as `/F32` (the persisted real
   font number) and emits a genuine cmr10 CMap from that table.
 
+## Real article smoke (manual, retained format)
+
+With the retained schema-17 `pdflatex.lfmt` from the integration measurement:
+
+```sh
+cp pdflatex.lfmt /tmp/opencode/m3realfmt/
+cd /tmp/opencode/m3realfmt
+# \documentclass{article}\begin{document}Hello world.\end{document}
+lrs-vm -fmt=./pdflatex.lfmt -interaction=nonstopmode article.tex
+pdflatex -interaction=nonstopmode article.tex   # oracle copy elsewhere
+python3 scripts/pdf-verify.py .../article.pdf .../article-oracle.pdf
+python3 scripts/pdf-fonts.py  .../article.pdf .../article-oracle.pdf
+```
+
+Both gates pass: one page, MediaBox `595.276 x 841.89`, `CMR10` as
+`/F32` (the persisted real font number), normalized stream
+`BT /F32 9.9626 Tf 148.712 707.125 Td [(Hello)-333(w)27(orld.)]TJ ...`,
+same 144 dpi raster, and the real-format ToUnicode CMap.  The run also logs
+three recoverable `Undefined control sequence` errors for `\tex_unskip:D`
+during LaTeX's `para/end` and output-box reinsertion hooks.  Exact next
+blocker: `\unskip` is not a registered primitive (`PRIMITIVES.md` status
+`missing`), so the expl3 alias is undefined; this is not stubbed or hidden.
+No article/PDF parity is claimed beyond this smoke.
+
 ## Scope boundaries / debts
 
 - No subsetting: font files are fully embedded and `/BaseFont` has no subset
