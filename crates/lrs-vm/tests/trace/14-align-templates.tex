@@ -1,0 +1,13 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=10 \showboxbreadth=100
+\count0=0
+\def\step{\global\advance\count0 by1 \the\count0}
+\def\post{\kern1pt}
+\setbox0=\vbox{\tabskip=2pt
+\halign{\step #&\post #\cr
+  a&b\cr
+  c&d\cr}}
+\showbox0
+\message{COUNT=\the\count0}
+\end

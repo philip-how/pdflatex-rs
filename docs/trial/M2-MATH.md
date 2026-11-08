@@ -6,7 +6,8 @@ merged with the reviewed M2b paragraph track in the integration candidate
 branch `t3/integrate-math-paragraph-tracks`.  The combined tree passes
 `cargo test -p lrs-vm -p lrs-kpse`; `tests/trace/PASSING` is **221** and
 the format-reload harness replays every gated trace through the combined
-schema-8 snapshot.  Each math trace was also checked live with
+schema-8 snapshot; the independent M2d alignment branch takes the next
+free layout, schema 9.  Each math trace was also checked live with
 `scripts/vm-diff.sh`.  The real format build (`scripts/vm-latex-fmt.sh
 none`, release binary, no tracing) still executes `fontmath.ltx` past
 line 189 and stops at line 410 `\mathaccent` undefined — the next

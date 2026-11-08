@@ -96,7 +96,12 @@ impl BoxNode {
 }
 
 /// An unset box (`tex.web` §141): alignment entries before shifting.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+///
+/// The last four fields are TeX's reuse of an alignrecord's box fields
+/// (`tex.web` §768): `align_extra` is `info(q+list_offset)` (the command
+/// that ended the cell), `u_part`/`v_part` are the \<u_j>/\<v_j> templates,
+/// and `span_head` is `info(q)` (the span-node list; `None` is `end_span`).
+#[derive(Clone, Debug, PartialEq)]
 pub struct UnsetNode {
     pub width: i32,
     pub height: i32,
@@ -108,6 +113,70 @@ pub struct UnsetNode {
     pub glue_order: u8,
     pub glue_sign: u8,
     pub span_count: u16,
+    pub align_extra: i32,
+    pub u_part: Option<TokenList>,
+    pub v_part: Option<TokenList>,
+    pub span_head: Option<NodeId>,
+}
+
+/// Format representation of [`UnsetNode`]: token-list positions become
+/// snapshot references.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatUnsetNode {
+    pub width: i32,
+    pub height: i32,
+    pub depth: i32,
+    pub shift: i32,
+    pub list: Option<NodeId>,
+    pub glue_stretch: i32,
+    pub glue_shrink: i32,
+    pub glue_order: u8,
+    pub glue_sign: u8,
+    pub span_count: u16,
+    pub align_extra: i32,
+    pub u_part: Option<TokenRef>,
+    pub v_part: Option<TokenRef>,
+    pub span_head: Option<NodeId>,
+}
+
+impl UnsetNode {
+    fn capture_format(self, capture: &mut TokenCapture) -> FormatUnsetNode {
+        FormatUnsetNode {
+            width: self.width,
+            height: self.height,
+            depth: self.depth,
+            shift: self.shift,
+            list: self.list,
+            glue_stretch: self.glue_stretch,
+            glue_shrink: self.glue_shrink,
+            glue_order: self.glue_order,
+            glue_sign: self.glue_sign,
+            span_count: self.span_count,
+            align_extra: self.align_extra,
+            u_part: self.u_part.as_ref().map(|list| capture.intern(list)),
+            v_part: self.v_part.as_ref().map(|list| capture.intern(list)),
+            span_head: self.span_head,
+        }
+    }
+
+    fn restore_format(value: FormatUnsetNode, resolver: &TokenResolver) -> Result<Self, String> {
+        Ok(UnsetNode {
+            width: value.width,
+            height: value.height,
+            depth: value.depth,
+            shift: value.shift,
+            list: value.list,
+            glue_stretch: value.glue_stretch,
+            glue_shrink: value.glue_shrink,
+            glue_order: value.glue_order,
+            glue_sign: value.glue_sign,
+            span_count: value.span_count,
+            align_extra: value.align_extra,
+            u_part: value.u_part.map(|id| resolver.resolve(id)).transpose()?,
+            v_part: value.v_part.map(|id| resolver.resolve(id)).transpose()?,
+            span_head: value.span_head,
+        })
+    }
 }
 
 // §1120/§1130: noad classes (`ord_noad` .. `inner_noad`) and the other
@@ -473,6 +542,12 @@ pub enum Node {
         penalty: i32,
     },
     Unset(UnsetNode),
+    /// §768: one entry of an alignrecord's span-width list.  `link` is the
+    /// next span, `span` is the number of extra columns spanned.
+    Span {
+        width: i32,
+        span: u16,
+    },
 }
 
 /// Format representation of [`Node`]: token-list-bearing variants use refs.
@@ -537,7 +612,11 @@ pub(crate) enum FormatNode {
     Penalty {
         penalty: i32,
     },
-    Unset(UnsetNode),
+    Unset(FormatUnsetNode),
+    Span {
+        width: i32,
+        span: u16,
+    },
 }
 
 impl Node {
@@ -618,7 +697,8 @@ impl Node {
             },
             Node::Kern { width, subtype } => FormatNode::Kern { width, subtype },
             Node::Penalty { penalty } => FormatNode::Penalty { penalty },
-            Node::Unset(u) => FormatNode::Unset(u),
+            Node::Unset(u) => FormatNode::Unset(u.capture_format(capture)),
+            Node::Span { width, span } => FormatNode::Span { width, span },
         }
     }
 
@@ -702,7 +782,8 @@ impl Node {
             },
             FormatNode::Kern { width, subtype } => Node::Kern { width, subtype },
             FormatNode::Penalty { penalty } => Node::Penalty { penalty },
-            FormatNode::Unset(u) => Node::Unset(u),
+            FormatNode::Unset(u) => Node::Unset(UnsetNode::restore_format(u, resolver)?),
+            FormatNode::Span { width, span } => Node::Span { width, span },
         })
     }
 }
@@ -861,6 +942,45 @@ impl NodeArena {
         }
     }
 
+    /// Copy an alignrecord's span-node list (§768).  This is never part of a
+    /// user-visible box list, but a copied unset node must not share storage
+    /// with the original.
+    fn copy_span_list(&mut self, id: Option<NodeId>) -> Option<NodeId> {
+        let mut head = None;
+        let mut tail = None;
+        let mut p = id;
+        while let Some(cur) = p {
+            let Some(slot) = self
+                .slots
+                .get(cur.0 as usize)
+                .and_then(|s| s.as_ref())
+                .cloned()
+            else {
+                break;
+            };
+            let Node::Span { width, span } = slot.node else {
+                break;
+            };
+            let new = self.alloc(Node::Span { width, span });
+            match tail {
+                Some(t) => self.set_link(t, Some(new)),
+                None => head = Some(new),
+            }
+            tail = Some(new);
+            p = slot.link;
+        }
+        head
+    }
+
+    fn flush_span_list(&mut self, id: Option<NodeId>) {
+        let mut p = id;
+        while let Some(cur) = p {
+            let next = self.link(cur);
+            self.free_node(cur);
+            p = next;
+        }
+    }
+
     /// `copy_node_list` (§204): a deep copy of a list and all its sublists.
     /// Token lists are shared handles, as in TeX's reference counts.
     pub fn copy_node_list(&mut self, id: Option<NodeId>) -> Option<NodeId> {
@@ -883,6 +1003,7 @@ impl NodeArena {
                 }
                 Node::Unset(u) => {
                     u.list = self.copy_node_list(u.list);
+                    u.span_head = self.copy_span_list(u.span_head);
                 }
                 Node::Ins { list, .. } => {
                     *list = self.copy_node_list(*list);
@@ -952,7 +1073,10 @@ impl NodeArena {
             };
             match &slot.node {
                 Node::HList(b) | Node::VList(b) => self.flush_node_list(b.list),
-                Node::Unset(u) => self.flush_node_list(u.list),
+                Node::Unset(u) => {
+                    self.flush_node_list(u.list);
+                    self.flush_span_list(u.span_head);
+                }
                 Node::Ins { list, .. } => self.flush_node_list(*list),
                 Node::Adjust(list) => self.flush_node_list(*list),
                 Node::Ligature { list, .. } => self.flush_node_list(*list),
@@ -2695,6 +2819,11 @@ impl Vm {
                     self.print_glue(u.glue_shrink, u.glue_sign, "");
                 }
                 self.node_list_display(u.list);
+            }
+            Node::Span { .. } => {
+                // Span nodes exist only in the alignrecord preamble and are
+                // never part of a user-visible box list.
+                self.print_str("[]");
             }
             Node::Rule {
                 width,

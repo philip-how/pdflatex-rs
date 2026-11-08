@@ -6,6 +6,7 @@
 //! plain data (vecs, integers, handles) so that the whole interpreter state
 //! can be serialized into a format file later.
 
+pub mod align;
 pub mod arith;
 pub mod assign;
 pub mod cmd;
@@ -170,6 +171,17 @@ pub struct State {
     pub cur_order: u8,
     pub radix: u8,
     pub align_state: i32,
+    /// §768: saved and current alignment state.  `preamble` is the first
+    /// tabskip glue; `cur_align` names an alignrecord and `cur_loop` the
+    /// tabskip glue whose following templates are copied by a periodic
+    /// preamble.  `cur_head`/`cur_tail` collect cell-level adjustments.
+    pub align_stack: Vec<crate::align::AlignStackLevel>,
+    pub preamble: Option<NodeId>,
+    pub cur_align: Option<NodeId>,
+    pub cur_span: Option<NodeId>,
+    pub cur_loop: Option<NodeId>,
+    pub cur_head: Option<NodeId>,
+    pub cur_tail: Option<NodeId>,
     pub scanner_status: u8,
     pub warning_index: CsId,
     pub long_state: u16,
@@ -353,6 +365,13 @@ impl State {
             cur_order: 0,
             radix: 0,
             align_state: 1_000_000,
+            align_stack: Vec::new(),
+            preamble: None,
+            cur_align: None,
+            cur_span: None,
+            cur_loop: None,
+            cur_head: None,
+            cur_tail: None,
             scanner_status: NORMAL,
             warning_index: CsId::NONE,
             long_state: CALL,

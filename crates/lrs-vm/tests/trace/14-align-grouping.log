@@ -1,0 +1,32 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-grouping.tex
+(./14-align-grouping.tex (./prelude.tex)
+> \box0=
+\vbox(13.38889+0.0)x24.55562
+.\hbox(6.44444+0.0)x24.55562
+..\glue(\tabskip) 2.0
+..\hbox(6.44444+0.0)x20.55562
+...\tenrm 1
+...\tenrm 0
+...\tenrm 1
+...\tenrm a
+..\glue(\tabskip) 2.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x24.55562
+..\glue(\tabskip) 2.0
+..\hbox(6.94444+0.0)x20.55562
+...\tenrm 1
+...\tenrm 0
+...\tenrm 1
+...\tenrm b
+..\glue(\tabskip) 2.0
+
+
+! OK.
+l.10 \showbox0
+              
+
+COUNT=100 )
+No pages of output.

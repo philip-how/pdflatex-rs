@@ -1,0 +1,119 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-errors.tex
+(./14-align-errors.tex (./prelude.tex)
+! Extra alignment tab has been changed to \cr.
+<recently read> \endtemplate 
+                             
+...
+l.4 \setbox0=\vbox{\halign{a#&b#\cr x&y&
+                                        z\cr}}
+You have given more \span or & marks than there were
+in the preamble to the \halign or \valign now in progress.
+So I'll assume that you meant to type \cr instead.
+
+> \box0=
+\vbox(13.19443+0.0)x20.8334
+.\hbox(6.94444+1.94444)x20.8334
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.27782
+...\tenrm a
+...\tenrm x
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.55559
+...\tenrm b
+...\kern-0.27779
+...\tenrm y
+..\glue(\tabskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(4.30554+0.0)x20.8334
+..\glue(\tabskip) 0.0
+..\hbox(4.30554+0.0)x10.27782
+...\tenrm a
+...\tenrm z
+..\glue(\tabskip) 0.0
+
+! OK.
+l.5 \showbox0
+             
+
+! Missing # inserted in alignment preamble.
+<to be read again> 
+                   \cr 
+l.6 \setbox1=\vbox{\halign{a\cr
+                                x\cr}}
+There should be exactly one # between &'s, when an
+\halign or \valign is being set up. In this case you had
+none, so I've put one in; maybe that will work.
+
+> \box1=
+\vbox(4.30554+0.0)x10.27782
+.\hbox(4.30554+0.0)x10.27782
+..\glue(\tabskip) 0.0
+..\hbox(4.30554+0.0)x10.27782
+...\tenrm a
+...\tenrm x
+..\glue(\tabskip) 0.0
+
+! OK.
+l.7 \showbox1
+             
+
+! Missing \cr inserted.
+<inserted text> 
+                \cr 
+...
+l.8 \setbox2=\vbox{\halign{a#&b#\cr x&y}
+                                        }
+I'm guessing that you meant to end an alignment here.
+
+> \box2=
+\vbox(8.88889+0.0)x20.8334
+.\hbox(6.94444+1.94444)x20.8334
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.27782
+...\tenrm a
+...\tenrm x
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x10.55559
+...\tenrm b
+...\kern-0.27779
+...\tenrm y
+..\glue(\tabskip) 0.0
+
+! OK.
+l.9 \showbox2
+             
+
+! Misplaced \noalign.
+l.10 \setbox3=\vbox{\noalign
+                            {\kern1pt}\omit\cr}
+I expect to see \noalign only after the \cr of
+an alignment. Proceed, and I'll ignore this case.
+
+! Misplaced \omit.
+l.10 \setbox3=\vbox{\noalign{\kern1pt}\omit
+                                           \cr}
+I expect to see \omit only after tab marks or the \cr of
+an alignment. Proceed, and I'll ignore this case.
+
+! Misplaced \cr.
+l.10 \setbox3=\vbox{\noalign{\kern1pt}\omit\cr
+                                              }
+I can't figure out why you would want to use a tab mark
+or \cr or \span just now. If something like a right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+> \box3=
+\vbox(1.0+0.0)x0.0
+.\kern 1.0
+
+! OK.
+l.11 \showbox3
+              
+
+ )
+No pages of output.

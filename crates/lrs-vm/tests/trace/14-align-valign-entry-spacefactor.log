@@ -1,0 +1,22 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-align-valign-entry-spacefactor.tex
+(./14-align-valign-entry-spacefactor.tex (./prelude.tex)
+> 2000.
+l.4 ...00\valign{#\cr\noalign{\showthe\spacefactor
+                                                  }}\showthe\spacefactor}\sh...
+
+> 2000.
+l.4 ...{\showthe\spacefactor}}\showthe\spacefactor
+                                                  }\showbox0
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.4 ...spacefactor}}\showthe\spacefactor}\showbox0
+                                                  
+
+ )
+No pages of output.

@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=10 \showboxbreadth=100
+\count0=100
+\def\bump{\advance\count0 by1 \the\count0}
+\setbox0=\vbox{\tabskip=2pt
+\halign{\bump #\cr
+  a\cr
+  b\cr}}
+\showbox0
+\message{COUNT=\the\count0}
+\end
