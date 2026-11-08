@@ -317,7 +317,10 @@ impl Vm {
                         mark_rt,
                         &stack,
                     );
-                    let width = font.kern.get(inst.remainder as usize).copied().unwrap_or(0);
+                    let kern_index =
+                        256 * (inst.op_byte as usize - KERN_FLAG as usize)
+                            + inst.remainder as usize;
+                    let width = font.kern.get(kern_index).copied().unwrap_or(0);
                     let k = self.nodes.alloc(Node::Kern {
                         width,
                         subtype: crate::nodes::NORMAL,
@@ -583,7 +586,7 @@ impl Vm {
         };
         let first = *font.lig_kern.get(k)?;
         if first.skip_byte > STOP_FLAG {
-            k = 256 + first.remainder as usize + 1;
+            k = 256 * first.op_byte as usize + first.remainder as usize;
         }
         loop {
             let inst = *font.lig_kern.get(k)?;
@@ -3020,7 +3023,7 @@ impl<'a> LineBreaker<'a> {
                     break;
                 };
                 if q.skip_byte > STOP_FLAG {
-                    let k1 = 256 + q.remainder as usize + 1;
+                    let k1 = 256 * q.op_byte as usize + q.remainder as usize;
                     let Some(q1) = self.vm.font(ctx.hf).lig_kern.get(k1).copied() else {
                         break;
                     };
@@ -3164,7 +3167,10 @@ impl<'a> LineBreaker<'a> {
                         .vm
                         .font(ctx.hf)
                         .kern
-                        .get(q_inst.remainder as usize)
+                        .get(
+                            256 * (q_inst.op_byte as usize - KERN_FLAG as usize)
+                                + q_inst.remainder as usize,
+                        )
                         .copied()
                         .unwrap_or(0);
                     break;
