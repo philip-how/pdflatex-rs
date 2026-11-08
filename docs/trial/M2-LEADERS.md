@@ -5,8 +5,10 @@ Status: the leaders construction/packing slice is implemented on
 primitives, scans a box or rule, attaches it to the required glue command,
 measures it in `hpack`/`vpack`, preserves it through copy/unbox/flush and
 prints it with TeX's `\leaders`/`\cleaders`/`\xleaders` node forms.  This is
-**not** a shipout implementation: `\shipout` is still undefined and the
-replicated leader boxes are produced by the M3 output backend.
+**not** a shipout implementation: on this slice `\shipout` was still
+undefined; the combined M3 integration branch registers chr 99 as the
+consuming shipout seam (`M3-INTEGRATION.md`) and leader replication remains
+future M3.3b work.
 
 ## API
 

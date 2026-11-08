@@ -1,7 +1,9 @@
 # M3.1 rules-only PDF shipout (first slice)
 
 Status: implemented on `t3/rules-only-pdf-shipout` from reviewed main
-`45ecc9e` (merged with docs `ddc4c99`), serialized schema **16**. This is the
+`45ecc9e` (merged with docs `ddc4c99`), serialized schema **16** standalone;
+the combined leaders + glyph-map + shipout tree uses fresh schema **17**
+(`M3-INTEGRATION.md`). This is the
 narrow approved M3.1 slice: genuine PDF pages/objects/media/content/xref/
 trailer for rules, h/vboxes, kerns, glue, shifts and depth. It is **not** an
 M3 claim, not M1 acceptance, and not font/text parity. Glyph mapping (M3.0),

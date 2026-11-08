@@ -335,3 +335,52 @@ fn corrupt_format_is_rejected_with_a_clear_error() {
     assert!(stderr.contains("not an lrs-vm format"), "{stderr}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Diagnostic gate for a genuine pdfLaTeX format built by `lrs-vm`.
+/// Run explicitly:
+/// `LRS_REAL_FORMAT=/path/pdflatex.lfmt cargo test -p lrs-vm --test format
+///  actual_real_format_map_and_primitives -- --ignored --nocapture`
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a genuine .lfmt"]
+fn actual_real_format_map_and_primitives() {
+    use lrs_vm::tounicode::GlyphUnicodeValue;
+
+    let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let mut vm = lrs_vm::Vm::new(lrs_vm::cmd::NONSTOP_MODE, true);
+    vm.load_format(&path).expect("load real format");
+
+    let mut numeric = 0usize;
+    let mut raw = 0usize;
+    let mut undefined = 0usize;
+    let mut tfm_keys = 0usize;
+    for (key, value) in vm.pdf.glyph_to_unicode.entries() {
+        if key.starts_with(b"tfm:") {
+            tfm_keys += 1;
+        }
+        match value {
+            GlyphUnicodeValue::Numeric(_) => numeric += 1,
+            GlyphUnicodeValue::RawHex(_) => raw += 1,
+            GlyphUnicodeValue::Undefined => undefined += 1,
+        }
+    }
+    let total = vm.pdf.glyph_to_unicode.len();
+    eprintln!(
+        "real-format glyph map: {total} unique entries ({numeric} numeric, {raw} raw, \
+         {undefined} undefined; {tfm_keys} tfm keys)"
+    );
+    assert_eq!(total, numeric + raw + undefined);
+    assert!(total > 5000, "real pdflatex format lost its glyph table: {total}");
+
+    for name in [b"leaders".as_slice(), b"cleaders", b"xleaders", b"shipout"] {
+        let cs = vm.eqtb.id_lookup(name);
+        eprintln!(
+            "primitive {}: {:?}",
+            String::from_utf8_lossy(name),
+            vm.eqtb.meaning(cs)
+        );
+    }
+    let shipout = vm.eqtb.id_lookup(b"shipout");
+    let leaders = vm.eqtb.id_lookup(b"leaders");
+    assert!(!vm.eqtb.meaning(shipout).is_undefined());
+    assert!(!vm.eqtb.meaning(leaders).is_undefined());
+}

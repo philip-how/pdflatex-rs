@@ -1,6 +1,8 @@
 # M3.0: persistent `\pdfglyphtounicode` map
 
-Status: **M3.0 implemented and verified on this branch, no PDF writer.**
+Status: **M3.0 implemented and verified on this slice, no PDF writer.**
+Combined integration: `M3-INTEGRATION.md`; the merged tree takes fresh
+schema 17, while this standalone slice recorded schema 14.
 Branch `t3/pdfglyphtounicode-persistence`, based on reviewed main `238cbba`
 (format schema 12, PASSING=290).  The persistent map uses **format schema
 14**; schema 13 is reserved for the separate leaders layout and is rejected
@@ -74,8 +76,9 @@ existing integer parameter; no font writer or ToUnicode CMap is implemented.
 
 `PdfState` gained `glyph_to_unicode`; `FormatState` already captures the
 whole `PdfState`, so the table is serialized with every value variant and
-exact key bytes.  `dump::VERSION` is **14** and the header check rejects
-every other version.  The rejection test covers 0 through 13, including the
+exact key bytes.  On this standalone slice `dump::VERSION` was **14**; the
+combined leaders + map + shipout tree takes **17** and rejects 0..=16.  In
+both layouts the header check rejects every other version.  The rejection test covers 0 through 13, including the
 reviewed schema 12 and the reserved leaders schema 13.  A future combined
 leaders + map layout must take a fresh version (15), not reuse 14.
 

@@ -318,6 +318,7 @@ mod tests {
         source
             .eqtb
             .assign_glue_reg(3, crate::eqtb::GlueSpec::shared_zero(), true, false);
+        source.total_pages = 7;
         let bytes = bincode::serialize(&FormatState::capture(source.state)).unwrap();
         let path = std::env::temp_dir().join(format!(
             "lrs-vm-runtime-reset-{}.lfmt",
@@ -349,6 +350,10 @@ mod tests {
         assert!(
             vm.eqtb.glue_regs.get(3).shared_zero,
             "canonical zero-glue identity must survive format reload"
+        );
+        assert_eq!(
+            vm.total_pages, 0,
+            "physical PDF page counter is runtime state and must restart at zero"
         );
         let _ = std::fs::remove_file(path);
     }
