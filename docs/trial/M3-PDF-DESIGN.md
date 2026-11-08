@@ -148,19 +148,419 @@ copied/adapted only after isolation and revalidation.
 
 ## 4. Proposed module/API contract
 
-TBD.
+### 4.1 Placement
+
+Put the backend in a new module tree owned by `lrs-vm`, for example:
+
+```text
+crates/lrs-vm/src/pdf/
+    mod.rs          PdfDocument, PdfConfig, ShipoutRequest/Outcome/Error
+    object.rs       PdfObjId, PdfRef, ObjectStore, xref/trailer
+    shipout.rs      ShipoutBox/Job, list traversal, page finalization
+    content.rs      PdfPageBuilder, integer position writer, rule/glue/leader emission
+    page.rs         PageResources, PdfPage, media/attrs
+    font/
+        mod.rs      FontRegistry, PdfFontFace, FontResource
+        map.rs      pdftex.map parser
+        enc.rs      .enc, Type1 built-in and StandardEncoding
+        type1.rs    PFB/eexec/CharStrings and optional subsetting
+        tounicode.rs GlyphToUnicode and ToUnicode CMap generation
+    image.rs        later layer
+    link.rs         later layer
+    form.rs         later layer
+    special.rs      later layer, SpecialHandler
+```
+
+No `lrs-pdf`, `lrs-tex`, `lrs-layout` or `lrs-engine` dependency.  The
+backend may call `lrs-kpse` (already a `lrs-vm` dependency) and `flate2`.
+New code in `lrs-vm` is GPL-2.0-or-later.  If low-level `lrs-pdf` code is
+copied, preserve its MIT/Apache attribution; MIT/Apache code can be included
+in a GPL crate.
+
+### 4.2 Core types
+
+```rust
+// page/object identity
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct PdfObjId(u32);          // 1..; 0 means null
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PdfRef(PdfObjId);
+
+pub struct ObjectStore { /* slots: Vec<Option<Vec<u8>>>; next: u32 */ }
+impl ObjectStore {
+    pub fn reserve(&mut self) -> PdfObjId;
+    pub fn put(&mut self, id: PdfObjId, body: Vec<u8>);
+    pub fn add(&mut self, body: Vec<u8>) -> PdfObjId;
+    pub fn finish(self, catalog: PdfObjId, info: PdfObjId) -> Vec<u8>;
+}
+
+// one shipout request; root is consumed, not borrowed
+pub struct ShipoutBox(Option<NodeId>);      // private constructor
+pub struct ShipoutRequest {
+    pub root: ShipoutBox,
+    pub source: ShipoutSource,              // Direct | OutputRoutine | DefaultOutput
+}
+
+pub struct ShipoutOutcome {
+    pub page: PdfObjId,
+    pub page_number: i32,                   // for `[n]` log/`\count`
+}
+
+pub enum ShipoutError {
+    PdfOutputDisabled,
+    UnsupportedNode { node: &'static str, at: NodeId },
+    UnsupportedWhatsit { node: &'static str, at: NodeId },
+    UnsupportedSpecial { at: NodeId, bytes: Vec<u8> },
+    MissingFontFace { font: FontId, name: String },
+    DimensionOverflow { at: NodeId },
+    InvalidPageBox,
+    Io(String),
+}
+```
+
+`ShipoutBox` is constructed only by the `\shipout` scanner after `scan_box`
+has transferred ownership.  It has `take()` returning the root once; a
+second call is `None`.  `Vm::ship_out` takes `ShipoutRequest` by value and is
+the only code that may consume the root.  `NodeId` itself remains a Copy
+handle; this wrapper makes ownership mistakes visible at the API boundary,
+not in the arena.
+
+### 4.3 Backend state and font snapshot
+
+The backend state is **not** format state and must not be serialized into
+`.lfmt`:
+
+```rust
+pub struct PdfBackend {
+    pub document: PdfDocument,
+    pub fonts: FontRegistry,                // loaded from map/PFB on demand
+    pub page_attrs: Option<TokenList>,      // copied at shipout
+}
+
+pub struct PdfDocument {
+    objects: ObjectStore,
+    pages: Vec<PdfObjId>,
+    catalog: CatalogState,
+    info: InfoState,
+    destinations: BTreeMap<Vec<u8>, Destination>,
+    images: BTreeMap<PdfImageKey, PdfObjId>,
+    forms: BTreeMap<PdfFormKey, PdfObjId>,
+}
+
+pub struct PdfFontFace {
+    pub ps_name: Vec<u8>,                   // pdftex.map / PFB name
+    pub program: Arc<Type1Program>,         // exact PFB bytes
+    pub afm: Option<Arc<Afm>>,
+    pub encoding: Encoding,                 // built-in / .enc / Standard
+    pub map: FontMapEntry,                  // map flags and names
+}
+
+pub struct FontRegistry {
+    // keyed by FontInfo.name/area and face, not by Unicode
+    faces: BTreeMap<FontFaceKey, Arc<PdfFontFace>>,
+}
+impl FontRegistry {
+    pub fn prepare(&mut self, vm: &Vm) -> Result<(), ShipoutError>;
+    pub fn face_for(&self, font: FontId) -> Option<&PdfFontFace>;
+}
+```
+
+`FontInfo` remains the authoritative TFM record: `char_width/height/depth/
+italic` are already scaled `i32` sp (`crates/lrs-vm/src/fonts.rs:136-208`).
+`PdfFontFace` carries only the exact Type1 program and encoding metadata.
+The registry is rebuilt from `FontInfo.name/area/size` and `pdftex.map`
+after a format load; no PFB blob, `Arc`, or `RefCell` enters the format
+snapshot.  The snapshot only needs the `\pdfglyphtounicode` mapping and the
+normal eqtb parameters (section 8).
+
+### 4.4 Page builder and resources
+
+```rust
+pub struct PdfPageBuilder {
+    content: Vec<u8>,                       // PDF content stream bytes
+    resources: PageResources,
+    annotations: Vec<Annotation>,
+    attrs: Option<TokenList>,               // \pdfpageattr
+    group: Option<TransparencyGroup>,
+}
+
+pub struct PageResources {
+    fonts: BTreeMap<FontResourceKey, PdfName>,
+    xobjects: BTreeMap<XObjectKey, PdfName>,
+    ext_gstates: BTreeMap<ExtGStateKey, PdfName>,
+    colorspaces: BTreeMap<ColorSpaceKey, PdfName>,
+    patterns: BTreeMap<PatternKey, PdfName>,
+    shadings: BTreeMap<ShadingKey, PdfName>,
+}
+
+pub struct FontResourceKey {
+    pub face: FontFaceKey,                  // ps name + encoding + program
+    // size is a `Tf` operand, not a separate font object
+}
+```
+
+`PageResources::font_name` allocates `/F<n>` deterministically.  The
+observed pdfTeX names are the internal font number (`/F1`, `/F4`, `/F20`,
+`/F51`) and one PDF font object is shared by the same Type1 face at
+different `\font ... at` sizes; the `Tf` size varies in the content stream.
+The exact first-use/name rule must be ported and oracle-checked, but it must
+not use arbitrary old `FontId`s.  xref object numbering is allowed to
+differ; **resource names in content streams are not** for the target
+(normalized-content) gate.
+
+`PdfDocument::finish` writes page objects, resource dictionaries, the
+catalog, info, xref and trailer.  Font/image/form objects may be finalized
+after all pages so used-code unions and widths are complete.  A failed
+shipout does not append a page; unreferenced staged objects are harmless
+and are not written into the final catalog.
 
 ## 5. Coordinate and rounding boundary
 
-TBD.
+### 5.1 Units and representation
+
+- TeX dimensions stay `i32` scaled points (`sp`) for as long as possible.
+  Never convert a box position to `f64` and back.
+- The only shipout floating-point value is `BoxNode::glue_set: f64`; it is
+  used only to compute glue adjustments, exactly where `tex.web` uses
+  `glue_ratio` (§625/§634).  It is never stored as a coordinate.
+- Internal position type:
+
+```rust
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SpPoint { pub x: i64, pub y: i64 }  // x right, y down; page top-left origin
+```
+
+Use `i64` intermediates and checked arithmetic; a final coordinate must fit
+`i32` sp or be reported as `DimensionOverflow`.  Do not wrap.
+
+### 5.2 TeX to PDF mapping
+
+Let:
+
+```text
+H  = \pdfpageheight (sp)
+W  = \pdfpagewidth  (sp)
+XO = \pdfhorigin + \hoffset (sp)
+YO = \pdfvorigin + \voffset (sp)
+```
+
+A point measured from the page top-left is `(x, y)`.  The PDF user-space
+point is:
+
+```text
+pdf_x = XO + x
+pdf_y = H - (YO + y)          // compute the subtraction in sp, then convert
+```
+
+This is important: convert `H - (YO + y)` once, not `H_bp - y_bp`; otherwise
+a 0.001bp boundary can shift.  The probe with `pdfpageheight=100pt`,
+`pdfvorigin=20pt` and a rule top at 20pt from the page top gave the expected
+`99.626 - 22.914 = 76.712`-family values, and the `pdfpageheight=200pt`
+paragraph's first baseline matched the same rule.
+
+`sp -> bp` uses TeX's 72.27/72 factor and pdfTeX's `divide_scaled`:
+
+```rust
+const SP_PER_BP_SCALED: i64 = 6_578_176; // 65781.76 sp/bp * 100
+
+// Returns milli-bp (1/1000 bp), matching pdf_decimaldigits=3.
+pub fn sp_to_millibp(sp: i64, digits: u8) -> Result<i64, ShipoutError>;
+```
+
+The implementation should be an integer port of `divide_scaled(s, m, dd)`
+with `dd = 5` for coordinates (`s/m * 10^5`; because `m` includes the
+factor 100, the result is 1/1000bp) and `round-half-up` exactly as pdfTeX.
+The existing `lrs-pdf::divide_scaled` (`writer.rs:557-584`) is a useful
+cross-check, but its callers use `f64`; do not copy the callers.  Font
+sizes print with four decimals (`9.9626`), positions with
+`\pdfdecimaldigits` (default 3), and dimensions with the same bp raster.
+
+### 5.3 Traversal arithmetic
+
+`ShipoutCursor` holds `x`/`y` in sp and the current enclosing box:
+
+```rust
+struct ShipoutCursor {
+    pos: SpPoint,             // current reference point
+    parent: Option<BoxDims>,  // for running rules and leaders
+    glue_sign: u8,
+    glue_order: u8,
+    glue_set: f64,
+}
+```
+
+- **HList**: iterate child list left-to-right.  A char/ligature advances
+  `x` by `FontInfo::char_width(code)`.  A kern advances by its integer
+  width.  A glue advances by `width + adjustment`, where adjustment is
+  `round(glue_set * stretch)` or `-round(glue_set * shrink)` according to
+  `glue_sign/glue_order`.  A child `HList`/`VList`/rule advances by its
+  width; `BoxNode.shift` is vertical in an hlist (TeX `\raise`/`\lower`).
+- **VList**: iterate top-to-bottom.  Place each box/rule at the current
+  top, advance the top by `height + depth`, then apply the item's glue/kern
+  in source order.  `BoxNode.shift` is horizontal in a vlist (TeX
+  `\moveleft`/`\moveright`).  `\baselineskip` glue is already in the list;
+  shipout must not add interline glue again.
+- **Rules**: resolve `NULL_FLAG` from the enclosing box: a running width
+  uses the parent width; running height/depth use the parent height/depth.
+  A missing/negative parent makes the rule an explicit error, not a silent
+  zero.  Emit pdfTeX's thin-rule optimization rather than always a filled
+  rectangle; until that is ported, the gate oracle is the 144dpi raster,
+  and normalized-stream equality for thin rules is a later target item.
+- **Shift/depth**: apply `shift` with TeX's sign; a box's baseline is
+  `top + height`, and its depth extends below.  For `\vtop`, the box's
+  post-`vtop_adjust` height/depth are authoritative; do not special-case
+  the subtype in shipout.
+- **Leaders**: after glue adjustment, repeat the leader box according to
+  `A_LEADERS`/`C_LEADERS`/`X_LEADERS`; port the exact count/offset rule from
+  `tex.web` §625.  `lrs-vm` currently reports `LEADER_SHIP` unimplemented
+  (`dispatch.rs:403-406`), so no such node reaches shipout until M2a wires
+  it.  M3.3 can implement the traversal, but the smoke S4 leader case is a
+  later-layer oracle.
+- **Whatsits**: execute at their exact list position.  Deferred
+  `\write`/`\openout`/`\closeout` call the existing `out_what`; `\special`
+  and PDF whatsits call the new sink.  A whatsit never changes the cursor
+  unless its own specification says so.
+- **Disc/Unset/Noad/Style/Choice/Math/Ins/Mark/Adjust/Span**: these must
+  have been eliminated by paragraph/alignment/math/page construction.  An
+  unexpected one is `UnsupportedNode` with its `\showbox` name, never a
+  silent skip.
+
+Overflow rules: every `x/y` addition uses `checked_add`; the glue adjustment
+uses `round(glue_set * total)` with a finite `f64` check and an `i64` range
+check; a result outside `i32` sp is `DimensionOverflow`.  A negative glue
+width is legal and moves the cursor backward.  A page dimension outside
+`i32` sp is `InvalidPageBox`.
+
+### 5.4 Glue rounding
+
+TeX's `glue_set` is `f64` in web2c; round with `floor(x + 0.5)` (the
+web2c `round` semantics), not Rust's ties-away-from-zero `f64::round`, and
+test negative values against pdfTeX.  The adjusted glue is computed once
+per glue node; do not accumulate a floating coordinate.  The existing
+`BoxNode` already carries `glue_set`, `glue_sign` and `glue_order`
+(`nodes.rs:72-82`), so no new packing state is needed.
 
 ## 6. Traversal, ownership, and error paths
 
-TBD.
+### 6.1 Ownership sequence
+
+`\shipout <box>` is a consuming box scan.  The scanner uses the existing
+`scan_box`/`box_end` ownership machinery and constructs `ShipoutBox` from
+the resulting `NodeId`.  `\box255` voids the register; `\copy255` deep-copies
+it first.  The backend never touches the box register directly.
+
+`Vm::ship_out` builds a `ShipoutJob`:
+
+```rust
+struct ShipoutJob<'a> {
+    vm: &'a mut Vm,
+    root: Option<NodeId>,
+    page: PdfPageBuilder,
+    committed: bool,
+}
+```
+
+- The root is the single owner.  The job frees it with
+  `vm.nodes.flush_node_list(Some(root))` after the content stream and all
+  resource references have been generated.  `flush_node_list` already
+  descends into box lists, ligature diagnostic lists, discretionaries,
+  leaders, noads, choices, adjustments and insertions
+  (`nodes.rs:1065-1109`).
+- `ShipoutJob`'s `Drop` flushes the root if it is still owned.  The success
+  path flushes and sets `root = None` before committing the page; therefore
+  a later drop cannot double-free.  An error path drops the page builder and
+  flushes the root exactly once.
+- A page is committed only after the whole box has been traversed.  If a
+  deferred write already happened and a later node fails, the side effect is
+  not rolled back (TeX would already have executed it), but the PDF page is
+  not committed and the root is freed.  This is the documented partial
+  failure behaviour.
+- `Ligature.list` is diagnostic component text, not painted; it is still
+  owned and freed by `flush_node_list`.  Do not recurse into it as a content
+  list.  `Language` whatsit has no PDF output and is explicitly consumed,
+  not silently dropped.  `Special` and `Pdf` are never ignored: they call a
+  handler or produce `UnsupportedWhatsit`/`UnsupportedSpecial`.
+
+### 6.2 Error policy
+
+Use exhaustive matches on `Node` and `Whatsit`; no wildcard that drops a
+future variant.  For the first slice:
+
+- `Ins`, `Mark`, `Adjust` in a shipped box: `UnsupportedNode` with the node
+  name.  The pagebuilder must remove them (or define `\holdinginserts`
+  behaviour) before `\shipout`.  This is an open M2e interface question.
+- `Disc`, `Unset`, `Span`, `Noad`, `Style`, `Choice`, `Math`: construction
+  bug or invalid user box; report, do not guess.
+- Unknown `PdfWhatsit`/`Special`: report.  A first-slice document using
+  `\special` or `\pdfliteral` fails visibly rather than producing a PDF with
+  missing content.
+- A missing font face/map entry: `MissingFontFace`; never fall back to AFM
+  widths, T1 names, or another face.
+- `\pdfoutput=0`: `PdfOutputDisabled` (DVI output is not M3).  Do not write
+  a PDF or silently ignore `\shipout`.
+
+The error is an engine diagnostic (with the source position if available),
+not a panic.  A panic in shipout is a bug; the ownership drop guard still
+runs during unwinding, but normal paths return `Result`.
 
 ## 7. Pagebuilder/output/dead-cycle boundary
 
-TBD.
+The M2e candidate is the reference for page state, but is **read only** and
+not a dependency of this design.  Its `M2-PAGES.md` establishes:
+
+- `fire_up` packs the page into box 255 and invokes the user's `\output`
+  routine; `resume_after_output` checks that box 255 was emptied and folds
+  held-over insertions back into the contribution list.
+- Inserts, marks and `\vadjust` are page/contribution state; the page
+  builder, not the PDF writer, owns them.
+- `\shipout` is deliberately undefined; `default_output` is an honest error
+  until M3.  The page tests manually reset `\deadcycles` because a real
+  `\shipout` would do it.
+- `\tracingoutput`'s "Completed box being shipped out" diagnostic and the
+  `[n]` page counter are M3 work; `15-page-tracingoutput` is ungated for
+  that reason.
+
+Therefore the contract is:
+
+| Owner | Responsibility |
+|---|---|
+| Pagebuilder (`page.rs`, M2e) | page/contribution lists, breakpoints, inserts, marks, `\vadjust`, box 255 packing, `dead_cycles`, output routine execution, `\output` group, hold/restore insertions, page counters |
+| Output routine / `\shipout` scanner | choose and consume the box; `\box255` ownership; `\shipout` invocation; page-level counter/log line |
+| M3 shipout | consume that box only; traverse nodes; resolve rules/glue/leaders; emit content/resources; execute deferred whatsits; build a page object; report unsupported nodes; reset `dead_cycles` only after successful shipout |
+
+Concrete rules:
+
+1. `Vm::ship_out` must not run `\output`, `build_page`, `fire_up`, or
+   `resume_after_output`.  It is called *from* that machinery (or from an
+   explicit user `\shipout`) and must be reentrant-safe only to the extent
+   that the pagebuilder already governs output activity.
+2. `\shipout` consumes the box argument exactly once.  A successful shipout
+   sets `dead_cycles = 0` (pdfTeX behaviour; the M2e tests currently emulate
+   this manually) and does **not** modify the page/contribution lists.  The
+   exact reset point on an error is an open question; the default proposal
+   is reset on success only, then let the pagebuilder's error path decide.
+3. `box255` with `\holdinginserts>0` may still contain `Ins` nodes.  The
+   pagebuilder/output routine must remove or account for them before M3
+   shipout; otherwise M3 returns `UnsupportedNode`.  The same applies to
+   `Mark`/`Adjust` if they survive.  This is the most important unresolved
+   ownership question because M2e explicitly documents held insertion nodes
+   in box 255.
+4. The pagebuilder owns page numbers and `\count`/log bookkeeping; M3
+   returns `ShipoutOutcome.page_number` and must not print/alter page
+   counters by itself.  `\tracingoutput`'s box dump should be emitted at
+   the start of the shipout hook, before deferred content-writing whatsits,
+   but the exact pdfTeX ordering is an oracle item.
+5. `default_output`: once M2e is merged, the default routine should call the
+   same `ship_out` path on box 255 rather than flushing it.  Until then,
+   direct user `\shipout` is the only supported entry and default output
+   remains an honest error.
+6. A user output routine may call `\shipout` multiple times; each call is an
+   independent page object and consumes its argument.  The pagebuilder
+   decides whether this is legal output activity; M3 does not lock a global
+   `output_active` flag.
+
+Open pagebuilder questions are listed in section 12; they must be answered
+before assigning M3.1 code.
 
 ## 8. Fonts, encodings, and ToUnicode
 
