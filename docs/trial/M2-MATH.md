@@ -1,9 +1,17 @@
 # M2c math API (first reviewable slice)
 
-Status: work in progress.  This document is the hand-off contract for the
-math module (`crates/lrs-vm/src/mathmode.rs`) and the math node variants in
-`crates/lrs-vm/src/nodes.rs`.  Do not describe M2c as complete until every
-gap listed below is closed and the full `13-*` math corpus is gated.
+Status: first coherent slice implemented and green.  `cargo test -p lrs-vm
+-p lrs-kpse` passes; `tests/trace/PASSING` is **184** (177 merged baseline +
+7 gated math traces).  The real format build (`scripts/vm-latex-fmt.sh none`,
+release binary, no tracing) now executes `fontmath.ltx` past line 189 and
+stops at line 410 `\mathaccent` undefined — the next documented gap — so the
+math-class prerequisite is met by real semantics, not placeholders.  Do not
+describe M2c as complete until every gap below is closed and the full `13-*`
+math corpus is gated.
+
+This document is the hand-off contract for the math module
+(`crates/lrs-vm/src/mathmode.rs`) and the math node variants in
+`crates/lrs-vm/src/nodes.rs`.
 
 ## Scope of this slice
 
@@ -46,6 +54,11 @@ oracle, and are the next concrete failures:
   implemented” error if such a noad is ever present; scanning primitives
   are simply not registered.
 - `\eqno`/`\leqno` (display only).
+- Exact `Missing $ inserted` recovery for math-only commands used outside
+  math and for `$` in vertical mode: the pre-existing simplified error path
+  is still used (the vertical-mode case now reports an explicit unsupported
+  error instead of looping).  Proper `insert_dollar_sign`/`off_save`
+  recovery is a diagnostics task, not claimed here.
 
 ## Node representation
 
@@ -73,7 +86,9 @@ be added without raw pointers.
 All owners are typed `NodeId`s.  `flush_node_list`/`copy_node_list`
 descend into noad fields and choice lists; `free_node` on a noad after
 `mlist_to_hlist` has moved its fields does not recurse (TeX's
-`free_node(q,noad_size)`).
+`free_node(q,noad_size)`).  Unit tests cover copy/flush ownership, the
+math-code bit layout (class/family/char and `\fam`), the preloaded
+spacing table, and second-pass `\relpenalty` insertion plus a leak check.
 
 ## Format schema
 

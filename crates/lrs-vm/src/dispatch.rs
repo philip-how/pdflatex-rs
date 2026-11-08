@@ -251,7 +251,8 @@ impl Vm {
         self.mode > 0 && !self.output_active && self.dead_cycles == 0
     }
 
-    fn handle_right_brace(&mut self) {        match self.eqtb.cur_group {
+    fn handle_right_brace(&mut self) {
+        match self.eqtb.cur_group {
             HBOX_GROUP => self.package(false),
             ADJUSTED_HBOX_GROUP => {
                 // §1057: `adjust_tail:=adjust_head; package(0)`.

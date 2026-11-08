@@ -2939,6 +2939,45 @@ mod tests {
     use crate::cmd::BATCH_MODE;
 
     #[test]
+    fn math_nodes_copy_and_flush_own_their_fields() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let char_kern = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: NORMAL,
+        });
+        let sub_box = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(char_kern),
+            ..BoxNode::empty(65536)
+        }));
+        let script = vm.nodes.alloc(Node::Penalty { penalty: 3 });
+        let noad = vm.nodes.alloc(Node::Noad(NoadNode {
+            nucleus: MathField::SubBox(sub_box),
+            supscr: MathField::SubMlist(Some(script)),
+            ..NoadNode::new(ORD_NOAD)
+        }));
+        let copy = vm.nodes.copy_node_list(Some(noad)).unwrap();
+        assert_ne!(copy, noad);
+        let Node::Noad(c) = vm.nodes.get(copy).unwrap() else {
+            panic!("copy is not a noad");
+        };
+        let MathField::SubBox(copy_box) = c.nucleus else {
+            panic!("copy lost the sub_box");
+        };
+        assert_ne!(copy_box, sub_box);
+        let MathField::SubMlist(Some(copy_script)) = c.supscr else {
+            panic!("copy lost the sub_mlist");
+        };
+        assert_ne!(copy_script, script);
+        vm.nodes.flush_node_list(Some(noad));
+        vm.nodes.flush_node_list(Some(copy));
+        assert_eq!(
+            vm.nodes.live_count(),
+            0,
+            "math node copy/flush leaked nodes"
+        );
+    }
+
+    #[test]
     fn arena_reuses_freed_slots() {
         let mut arena = NodeArena::new();
         let a = arena.alloc(Node::Penalty { penalty: 1 });

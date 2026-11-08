@@ -39,8 +39,7 @@ const KERN_FLAG: u8 = 128;
 /// `(effective_type(left)*8 + effective_type(right))`, with noad classes
 /// 0=ord .. 7=inner.  Digits have TeX's meaning: 0 none, 1 conditional
 /// thin, 2 thin, 3 conditional medium, 4 conditional thick, `*` impossible.
-const MATH_SPACING: [u8; 64] =
-    *b"0234000122*4000133**3**344*0400400*000000234000111*1111112341011";
+const MATH_SPACING: [u8; 64] = *b"0234000122*4000133**3**344*0400400*000000234000111*1111112341011";
 
 /// §680: style/size/mu at one point of a math list.
 #[derive(Clone, Copy, Debug)]
@@ -551,10 +550,7 @@ impl Vm {
         if let Some(id) = p {
             if self.nodes.link(id).is_none() {
                 if let Some(Node::Noad(n)) = self.nodes.get(id) {
-                    if n.kind == ORD_NOAD
-                        && n.subscr.is_empty()
-                        && n.supscr.is_empty()
-                    {
+                    if n.kind == ORD_NOAD && n.subscr.is_empty() && n.supscr.is_empty() {
                         let value = n.nucleus.clone();
                         self.nodes.free_node(id);
                         return value;
@@ -733,12 +729,7 @@ impl Vm {
         }
         let mu_mult = |v: i32| -> i32 {
             let mut err = false;
-            arith::nx_plus_y(
-                n,
-                v,
-                arith::xn_over_d(v, f, 0x10000, &mut err).0,
-                &mut err,
-            )
+            arith::nx_plus_y(n, v, arith::xn_over_d(v, f, 0x10000, &mut err).0, &mut err)
         };
         GlueSpec {
             width: mu_mult(spec.width),
@@ -848,11 +839,10 @@ impl Vm {
             _ => None,
         };
         if let Some(p) = p {
-            if matches!(self.nodes.get(p), Some(Node::Char { .. })) && self.nodes.link(p).is_none() {
+            if matches!(self.nodes.get(p), Some(Node::Char { .. })) && self.nodes.link(p).is_none()
+            {
                 let v = match self.nodes.get(p) {
-                    Some(Node::Char { font, character }) => {
-                        self.font(*font).char_width(*character)
-                    }
+                    Some(Node::Char { font, character }) => self.font(*font).char_width(*character),
                     _ => 0,
                 };
                 if v != width {
@@ -957,10 +947,7 @@ impl Vm {
                 }
                 delta = self.font(f).char_italic(character);
                 let _ = info;
-                let x = self.clean_box(
-                    MathField::MathChar { fam, character },
-                    ctx.style,
-                );
+                let x = self.clean_box(MathField::MathChar { fam, character }, ctx.style);
                 if !self.field_empty(q, NoadField::Sub) && subtype != NOAD_LIMITS {
                     if let Some(Node::HList(b)) | Some(Node::VList(b)) = self.nodes.get_mut(x) {
                         b.width -= delta;
@@ -1035,24 +1022,22 @@ impl Vm {
         let mut depth = box_depth(self, y);
         let mut list = Some(y);
         if has_sup {
-            let shift_up = (self.math_ex(11, ctx.size) - box_depth(self, x))
-                .max(self.math_ex(9, ctx.size));
+            let shift_up =
+                (self.math_ex(11, ctx.size) - box_depth(self, x)).max(self.math_ex(9, ctx.size));
             let k1 = self.new_kern(shift_up, NORMAL);
             self.nodes.set_link(k1, Some(y));
             self.nodes.set_link(x, Some(k1));
             let k5 = self.new_kern(self.math_ex(13, ctx.size), NORMAL);
             self.nodes.set_link(k5, Some(x));
             list = Some(k5);
-            height += self.math_ex(13, ctx.size)
-                + box_height(self, x)
-                + box_depth(self, x)
-                + shift_up;
+            height +=
+                self.math_ex(13, ctx.size) + box_height(self, x) + box_depth(self, x) + shift_up;
         } else {
             self.nodes.free_node(x);
         }
         if has_sub {
-            let shift_down = (self.math_ex(12, ctx.size) - box_height(self, z))
-                .max(self.math_ex(10, ctx.size));
+            let shift_down =
+                (self.math_ex(12, ctx.size) - box_height(self, z)).max(self.math_ex(10, ctx.size));
             let mut tail = list.expect("limits list");
             while let Some(next) = self.nodes.link(tail) {
                 tail = next;
@@ -1062,10 +1047,8 @@ impl Vm {
             self.nodes.set_link(k2, Some(z));
             let k5 = self.new_kern(self.math_ex(13, ctx.size), NORMAL);
             self.nodes.set_link(z, Some(k5));
-            depth += self.math_ex(13, ctx.size)
-                + box_height(self, z)
-                + box_depth(self, z)
-                + shift_down;
+            depth +=
+                self.math_ex(13, ctx.size) + box_height(self, z) + box_depth(self, z) + shift_down;
         } else {
             self.nodes.free_node(z);
         }
@@ -1195,8 +1178,8 @@ impl Vm {
 
     fn set_math_field_char(&mut self, q: NodeId, c: u8) {
         if let Some(Node::Noad(n)) = self.nodes.get_mut(q) {
-            if let MathField::MathChar { character, .. } | MathField::MathTextChar { character, .. } =
-                &mut n.nucleus
+            if let MathField::MathChar { character, .. }
+            | MathField::MathTextChar { character, .. } = &mut n.nucleus
             {
                 *character = c;
             }
@@ -1308,8 +1291,7 @@ impl Vm {
                 add_box_width(self, y, script_space);
                 shift_down = shift_down.max(self.math_sy(17, ctx.size));
                 let mut clr = 4 * self.default_rule_thickness(ctx.size)
-                    - ((shift_up - box_depth(self, x))
-                        - (box_height(self, y) - shift_down));
+                    - ((shift_up - box_depth(self, x)) - (box_height(self, y) - shift_down));
                 if clr > 0 {
                     shift_down += clr;
                     clr = (self.math_x_height(ctx.size).abs() * 4) / 5
@@ -1411,11 +1393,7 @@ impl Vm {
                                 if subtype == NOAD_LIMITS {
                                     done_with_noad = true;
                                 } else {
-                                    self.convert_nucleus_and_scripts(
-                                        id,
-                                        ctx,
-                                        Some(delta),
-                                    );
+                                    self.convert_nucleus_and_scripts(id, ctx, Some(delta));
                                 }
                             }
                             ORD_NOAD => {
@@ -1433,7 +1411,10 @@ impl Vm {
                         }
                         if !done_with_noad {
                             self.check_dimensions(id, &mut max_h, &mut max_d);
-                        } else if matches!(kind, FRACTION_NOAD | RADICAL_NOAD | UNDER_NOAD | OVER_NOAD | VCENTER_NOAD) {
+                        } else if matches!(
+                            kind,
+                            FRACTION_NOAD | RADICAL_NOAD | UNDER_NOAD | OVER_NOAD | VCENTER_NOAD
+                        ) {
                             // The construction procedures above set
                             // new_hlist directly; account for its dimensions.
                             self.check_dimensions(id, &mut max_h, &mut max_d);
@@ -1470,9 +1451,7 @@ impl Vm {
                     let old_next = self.nodes.link(id);
                     if let Some(Node::Choice { .. }) = self.nodes.get(id) {
                         if let Some(slot) = self.nodes.get_mut(id) {
-                            *slot = Node::Style {
-                                subtype: ctx.style,
-                            };
+                            *slot = Node::Style { subtype: ctx.style };
                         }
                     }
                     let mut tail = id;
@@ -1499,9 +1478,7 @@ impl Vm {
                     if subtype == MU_GLUE {
                         let spec = self.math_glue(spec, ctx.mu);
                         if let Some(Node::Glue {
-                            spec: s,
-                            subtype,
-                            ..
+                            spec: s, subtype, ..
                         }) = self.nodes.get_mut(id)
                         {
                             *s = spec;
@@ -1612,9 +1589,7 @@ impl Vm {
                     let mut t = ORD_NOAD;
                     let mut pen = INF_PENALTY;
                     match n.kind {
-                        OP_NOAD | OPEN_NOAD | CLOSE_NOAD | PUNCT_NOAD | INNER_NOAD => {
-                            t = n.kind
-                        }
+                        OP_NOAD | OPEN_NOAD | CLOSE_NOAD | PUNCT_NOAD | INNER_NOAD => t = n.kind,
                         BIN_NOAD => {
                             t = BIN_NOAD;
                             pen = self.eqtb.int_par(BIN_OP_PENALTY_CODE);
@@ -1706,12 +1681,7 @@ impl Vm {
         }
     }
 
-    fn out_append(
-        &mut self,
-        head: &mut Option<NodeId>,
-        tail: &mut Option<NodeId>,
-        id: NodeId,
-    ) {
+    fn out_append(&mut self, head: &mut Option<NodeId>, tail: &mut Option<NodeId>, id: NodeId) {
         self.nodes.set_link(id, None);
         match *tail {
             Some(t) => self.nodes.set_link(t, Some(id)),
@@ -1814,11 +1784,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("displaystyle", MATH_STYLE, DISPLAY_STYLE as i32);
     r.primitive("textstyle", MATH_STYLE, TEXT_STYLE as i32);
     r.primitive("scriptstyle", MATH_STYLE, SCRIPT_STYLE as i32);
-    r.primitive(
-        "scriptscriptstyle",
-        MATH_STYLE,
-        SCRIPT_SCRIPT_STYLE as i32,
-    );
+    r.primitive("scriptscriptstyle", MATH_STYLE, SCRIPT_SCRIPT_STYLE as i32);
     r.primitive("mathchoice", MATH_CHOICE, 0);
     r.primitive("nonscript", NON_SCRIPT, 0);
     r.primitive("char", CHAR_NUM, 0);
@@ -1829,4 +1795,70 @@ pub fn register(r: &mut Registry) {
     r.primitive("limits", LIMIT_SWITCH, NOAD_LIMITS as i32);
     r.primitive("nolimits", LIMIT_SWITCH, NOAD_NO_LIMITS as i32);
     r.primitive("displaylimits", LIMIT_SWITCH, NOAD_NORMAL as i32);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn math_code_fields_use_tex_bit_layout() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        // INITEX digits are ord/family 0; letters are ord/family 1.
+        assert_eq!(vm.math_char_fields(0x7030), (0, 0));
+        // Entering math sets \fam=-1; only then is the encoded family used.
+        vm.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
+        assert_eq!(vm.math_char_fields(0x7161), (1, 0));
+        // "1350 is class 1 (op), family 3, character "50.
+        assert_eq!(vm.math_char_fields(0x1350), (3, 1));
+        // Values at/above var_code use \fam when it is in range.
+        vm.eqtb.assign_int_par(CUR_FAM_CODE, 5, false);
+        assert_eq!(vm.math_char_fields(0x7161), (5, 0));
+        vm.eqtb.assign_int_par(CUR_FAM_CODE, 16, false);
+        assert_eq!(vm.math_char_fields(0x7161), (1, 0));
+    }
+
+    #[test]
+    fn second_pass_inserts_rel_penalty_and_frees_mlist() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.eqtb.assign_int_par(REL_PENALTY_CODE, 501, false);
+        let a = vm.nodes.alloc(Node::Noad(NoadNode::new(ORD_NOAD)));
+        let rel = vm.nodes.alloc(Node::Noad(NoadNode::new(REL_NOAD)));
+        let b = vm.nodes.alloc(Node::Noad(NoadNode::new(ORD_NOAD)));
+        vm.nodes.set_link(a, Some(rel));
+        vm.nodes.set_link(rel, Some(b));
+        let out = vm.mlist_to_hlist(Some(a), TEXT_STYLE, true).unwrap();
+        let mut found = false;
+        let mut p = Some(out);
+        while let Some(id) = p {
+            if let Some(Node::Penalty { penalty }) = vm.nodes.get(id) {
+                if *penalty == 501 {
+                    found = true;
+                }
+            }
+            p = vm.nodes.link(id);
+        }
+        assert!(found, "rel penalty missing from second pass");
+        vm.nodes.flush_node_list(Some(out));
+        assert_eq!(vm.nodes.live_count(), 0, "mlist_to_hlist leaked nodes");
+    }
+
+    #[test]
+    fn math_spacing_table_is_the_tex_table() {
+        assert_eq!(MATH_SPACING.len(), 64);
+        // ord-bin is a conditional medium space, rel-ord a conditional
+        // thick space, bin-op is impossible.
+        assert_eq!(
+            MATH_SPACING[ORD_NOAD as usize * 8 + BIN_NOAD as usize],
+            b'3'
+        );
+        assert_eq!(
+            MATH_SPACING[REL_NOAD as usize * 8 + ORD_NOAD as usize],
+            b'4'
+        );
+        assert_eq!(
+            MATH_SPACING[BIN_NOAD as usize * 8 + BIN_NOAD as usize],
+            b'*'
+        );
+    }
 }
