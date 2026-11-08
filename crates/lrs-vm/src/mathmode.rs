@@ -1236,6 +1236,7 @@ impl Vm {
                     None => self.cur_list.head = Some(p),
                 }
                 self.cur_list.tail = Some(p);
+                self.nodes.free_node(noad);
                 return;
             }
         }
@@ -1884,9 +1885,9 @@ impl Vm {
         v.list = Some(x);
         let vb = self.nodes.alloc(Node::VList(v));
         let delim = if ctx.style < TEXT_STYLE {
-            self.math_ex(10, ctx.size)
+            self.math_sy(20, ctx.size)
         } else {
-            self.math_ex(11, ctx.size)
+            self.math_sy(21, ctx.size)
         };
         let (left, right) = match self.nodes.get(q) {
             Some(Node::Noad(n)) => (n.left_delimiter, n.right_delimiter),

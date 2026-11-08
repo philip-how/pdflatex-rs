@@ -3,106 +3,95 @@ entering extended mode
  %&-line parsing enabled.
 **13-math-delimiters.tex
 (./13-math-delimiters.tex (./prelude.tex)
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.9 \setbox0=\hbox{$\left(
-                          \vcenter{\hbox to 4pt{\vrule height 30pt depth 10p...
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-
-Underfull \hbox (badness 10000) detected at line 9
+Underfull \hbox (badness 10000) detected at line 15
 |
 
 \hbox(30.0+10.0)x4.0
 .\rule(30.0+10.0)x0.4
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   )
-l.9 ... 4pt{\vrule height 30pt depth 10pt}}\right)
-                                                  $}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(22.5+17.5)x11.7778
+\hbox(23.5002+18.5002)x21.50003
 .\mathon
-.\hbox(22.5+17.5)x7.8889
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-..\tenrm (
+.\hbox(23.5002+18.5002)x21.50003
+..\vbox(0.39998+41.60042)x8.75002, shifted -23.10022
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 0
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex @
 ..\vbox(22.5+17.5)x4.0
 ...\hbox(30.0+10.0)x4.0
 ....\rule(30.0+10.0)x0.4
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-.\glue(\thinmuskip) 0.0
-.\tenrm )
+..\vbox(0.39998+41.60042)x8.75002, shifted -23.10022
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 1
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex A
 .\mathoff
 
 ! OK.
-l.10 \showbox0
+l.16 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   [
-l.11 \setbox0=\hbox{$\left[
-                           \vcenter{\hbox to 4pt{\vrule height 60pt depth 10...
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
 
-
-Underfull \hbox (badness 10000) detected at line 11
+Underfull \hbox (badness 10000) detected at line 17
 |
 
 \hbox(60.0+10.0)x4.0
 .\rule(60.0+10.0)x0.4
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   ]
-l.11 ...4pt{\vrule height 60pt depth 10pt}}\right]
-                                                  $}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(37.5+32.5)x9.55557
+\hbox(38.50035+33.50035)x17.33337
 .\mathon
-.\hbox(37.5+32.5)x6.77779
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-..\tenrm [
+.\hbox(38.50035+33.50035)x17.33337
+..\vbox(0.39998+71.60072)x6.66669, shifted -38.10037
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 2
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 6
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 4
 ..\vbox(37.5+32.5)x4.0
 ...\hbox(60.0+10.0)x4.0
 ....\rule(60.0+10.0)x0.4
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-.\glue(\thinmuskip) 0.0
-.\tenrm ]
+..\vbox(0.39998+71.60072)x6.66669, shifted -38.10037
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 3
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.0+6.00006)x6.66669
+....\tenex 7
+...\hbox(0.39998+17.60019)x6.66669
+....\tenex 5
 .\mathoff
 
 ! OK.
-l.12 \showbox0
+l.18 \showbox0
               
 
 ! Undefined control sequence.
-l.13 \setbox0=\hbox{$\left\{
+l.19 \setbox0=\hbox{$\left\{
                             \vcenter{\hbox to 4pt{\vrule height 80pt depth 1...
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -113,7 +102,7 @@ and I'll forget about whatever was undefined.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    \vcenter 
-l.13 \setbox0=\hbox{$\left\{\vcenter
+l.19 \setbox0=\hbox{$\left\{\vcenter
                                     {\hbox to 4pt{\vrule height 80pt depth 1...
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -123,14 +112,14 @@ Acceptable delimiters are characters whose \delcode is
 nonnegative, or you can use `\delimiter <delimiter code>'.
 
 
-Underfull \hbox (badness 10000) detected at line 13
+Underfull \hbox (badness 10000) detected at line 19
 |
 
 \hbox(80.0+10.0)x4.0
 .\rule(80.0+10.0)x0.4
 
 ! Undefined control sequence.
-l.13 ...pt{\vrule height 80pt depth 10pt}}\right\}
+l.19 ...pt{\vrule height 80pt depth 10pt}}\right\}
                                                   $}
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -141,7 +130,7 @@ and I'll forget about whatever was undefined.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    $
-l.13 ...t{\vrule height 80pt depth 10pt}}\right\}$
+l.19 ...t{\vrule height 80pt depth 10pt}}\right\}$
                                                   }
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -162,75 +151,35 @@ nonnegative, or you can use `\delimiter <delimiter code>'.
 .\mathoff
 
 ! OK.
-l.14 \showbox0
+l.20 \showbox0
               
 
-! Undefined control sequence.
-l.15 \setbox0=\hbox{$\left\langle
-                                 \vcenter{\hbox to 4pt{\vrule height 100pt}}...
-The control sequence at the end of the top line
-of your error message was never \def'ed. If you have
-misspelled it (e.g., `\hobx'), type `I' and the correct
-spelling (e.g., `I\hbox'). Otherwise just continue,
-and I'll forget about whatever was undefined.
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   \vcenter 
-l.15 \setbox0=\hbox{$\left\langle\vcenter
-                                         {\hbox to 4pt{\vrule height 100pt}}...
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-
-Underfull \hbox (badness 10000) detected at line 15
+Underfull \hbox (badness 10000) detected at line 21
 |
 
 \hbox(100.0+0.0)x4.0
 .\rule(100.0+*)x0.4
 
-! Undefined control sequence.
-l.15 ... to 4pt{\vrule height 100pt}}\right\rangle
-                                                  $}
-The control sequence at the end of the top line
-of your error message was never \def'ed. If you have
-misspelled it (e.g., `\hobx'), type `I' and the correct
-spelling (e.g., `I\hbox'). Otherwise just continue,
-and I'll forget about whatever was undefined.
-
-! Missing delimiter (. inserted).
-<to be read again> 
-                   $
-l.15 ...to 4pt{\vrule height 100pt}}\right\rangle$
-                                                  }
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(52.5+47.5)x4.0
+\hbox(52.5+47.5)x20.11118
 .\mathon
-.\hbox(52.5+47.5)x4.0
-..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\hbox(52.5+47.5)x20.11118
+..\hbox(0.39998+29.60031)x8.05559, shifted -17.10016
+...\tenex *
 ..\vbox(52.5+47.5)x4.0
 ...\hbox(100.0+0.0)x4.0
 ....\rule(100.0+*)x0.4
-..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+29.60031)x8.05559, shifted -17.10016
+...\tenex +
 .\mathoff
 
 ! OK.
-l.16 \showbox0
+l.22 \showbox0
               
 
 ! \textfont 5 is undefined (character ^^B).
-l.17 ...x0=\hbox{$\left.\delimiter"502F30x\right.$
+l.23 ...x0=\hbox{$\left.\delimiter"502F30x\right.$
                                                   }
 Somewhere in the math formula just ended, you used the
 stated character from an undefined font family. For example,
@@ -247,55 +196,31 @@ and I'll try to forget that I needed that character.
 .\mathoff
 
 ! OK.
-l.18 \showbox0
+l.24 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.19 \setbox0=\hbox{$\scriptstyle\left(
-                                       \vcenter{\hbox to 4pt{\vrule height 3...
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
 
-
-Underfull \hbox (badness 10000) detected at line 19
+Underfull \hbox (badness 10000) detected at line 25
 |
 
 \hbox(30.0+0.0)x4.0
 .\rule(30.0+*)x0.4
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   )
-l.19 ...r{\hbox to 4pt{\vrule height 30pt}}\right)
-                                                  $}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(17.5+12.5)x10.25003
+\hbox(17.50014+12.50015)x19.83337
 .\mathon
-.\hbox(17.5+12.5)x7.12502
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-..\sevenrm (
+.\hbox(17.50014+12.50015)x19.83337
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex  
 ..\vbox(17.5+12.5)x4.0
 ...\hbox(30.0+0.0)x4.0
 ....\rule(30.0+*)x0.4
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-.\sevenrm )
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex !
 .\mathoff
 
 ! OK.
-l.20 \showbox0
+l.26 \showbox0
               
 
  )

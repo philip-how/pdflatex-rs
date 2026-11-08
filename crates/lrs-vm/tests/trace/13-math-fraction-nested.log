@@ -24,7 +24,7 @@ entering extended mode
 
 
 ! OK.
-l.10 \showbox0
+l.16 \showbox0
               
 
 > \box0=
@@ -49,7 +49,7 @@ l.10 \showbox0
 .\mathoff
 
 ! OK.
-l.12 \showbox0
+l.18 \showbox0
               
 
 > \box0=
@@ -74,7 +74,7 @@ l.12 \showbox0
 .\mathoff
 
 ! OK.
-l.14 \showbox0
+l.20 \showbox0
               
 
 > \box0=
@@ -100,39 +100,15 @@ l.14 \showbox0
 .\mathoff
 
 ! OK.
-l.16 \showbox0
+l.22 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.17 \setbox0=\hbox{$\left(
-                           {a\over b}\right)^{2}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-! Missing delimiter (. inserted).
-<to be read again> 
-                   )
-l.17 \setbox0=\hbox{$\left({a\over b}\right)
-                                            ^{2}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(8.24286+5.04442)x17.04982
+\hbox(12.1501+6.50009)x21.21648
 .\mathon
-.\hbox(8.24286+5.04442)x9.17479
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-..\tenrm (
+.\hbox(11.50008+6.50009)x17.23035
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
 ..\hbox(8.24286+5.04442)x5.28589
 ...\hbox(8.24286+5.04442)x5.28589
 ....\hbox(0.0+0.0)x0.0, shifted -2.5
@@ -147,15 +123,14 @@ nonnegative, or you can use `\delimiter <delimiter code>'.
 ......\teni b
 ......\glue 0.0 plus 1.0fil minus 1.0fil
 ....\hbox(0.0+0.0)x0.0, shifted -2.5
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-.\glue(\thinmuskip) 0.0
-.\tenrm )
-.\hbox(4.51111+0.0)x3.98613, shifted -3.62892
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\hbox(4.51111+0.0)x3.98613, shifted -7.63899
 ..\sevenrm 2
 .\mathoff
 
 ! OK.
-l.18 \showbox0
+l.24 \showbox0
               
 
 > \box0=
@@ -180,7 +155,7 @@ l.18 \showbox0
 .\mathoff
 
 ! OK.
-l.20 \showbox0
+l.26 \showbox0
               
 
 > \box0=
@@ -203,7 +178,7 @@ l.20 \showbox0
 .\mathoff
 
 ! OK.
-l.22 \showbox0
+l.28 \showbox0
               
 
 > \box0=
@@ -226,7 +201,7 @@ l.22 \showbox0
 .\mathoff
 
 ! OK.
-l.24 \showbox0
+l.30 \showbox0
               
 
  )

@@ -23,7 +23,7 @@ entering extended mode
 
 
 ! OK.
-l.10 \showbox0
+l.16 \showbox0
               
 
 > \box0=
@@ -43,7 +43,7 @@ l.10 \showbox0
 .\mathoff
 
 ! OK.
-l.12 \showbox0
+l.18 \showbox0
               
 
 > \box0=
@@ -65,60 +65,37 @@ l.12 \showbox0
 .\mathoff
 
 ! OK.
-l.14 \showbox0
+l.20 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.15 \setbox0=\hbox{${a\overwithdelims(
-                                       )b}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.15 \setbox0=\hbox{${a\overwithdelims(
-                                       )b}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(8.24286+6.79442)x10.54169
+\hbox(8.50005+5.04442)x14.4526
 .\mathon
-.\hbox(8.24286+6.79442)x10.54169
-..\hbox(8.24286+6.79442)x10.54169
-...\hbox(0.0+0.0)x0.0, shifted -2.5
-...\vbox(8.24286+6.79442)x10.54169
-....\hbox(4.30554+0.0)x10.54169, glue set 2.6279fil
-.....\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(8.50005+5.04442)x14.4526
+..\hbox(8.50005+5.04442)x14.4526
+...\hbox(0.39998+11.60013)x4.58336, shifted -8.10007
+....\tenex 
+
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
 .....\teni a
-.....\glue 0.0 plus 1.0fil minus 1.0fil
 ....\kern1.23732
 ....\rule(0.39998+0.0)x*
 ....\kern0.39998
-....\hbox(6.94444+1.75)x10.54169
-.....\sevenrm (
-.....\sevenrm )
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
 .....\teni b
-...\hbox(0.0+0.0)x0.0, shifted -2.5
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.39998+11.60013)x4.58336, shifted -8.10007
+....\tenex ^^A
 .\mathoff
 
 ! OK.
-l.16 \showbox0
+l.22 \showbox0
               
 
 ! Undefined control sequence.
-l.17 \setbox0=\hbox{${a\atopwithdelims\{
+l.23 \setbox0=\hbox{${a\atopwithdelims\{
                                         \}b}$}
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -127,7 +104,7 @@ spelling (e.g., `I\hbox'). Otherwise just continue,
 and I'll forget about whatever was undefined.
 
 ! Undefined control sequence.
-l.17 \setbox0=\hbox{${a\atopwithdelims\{\}
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}
                                           b}$}
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -138,7 +115,7 @@ and I'll forget about whatever was undefined.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    b
-l.17 \setbox0=\hbox{${a\atopwithdelims\{\}b
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}b
                                            }$}
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -150,7 +127,7 @@ nonnegative, or you can use `\delimiter <delimiter code>'.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    b
-l.17 \setbox0=\hbox{${a\atopwithdelims\{\}b
+l.23 \setbox0=\hbox{${a\atopwithdelims\{\}b
                                            }$}
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -177,78 +154,32 @@ nonnegative, or you can use `\delimiter <delimiter code>'.
 .\mathoff
 
 ! OK.
-l.18 \showbox0
+l.24 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   [
-l.19 \setbox0=\hbox{${a\abovewithdelims[
-                                        ]3pt b}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-! Missing delimiter (. inserted).
-<to be read again> 
-                   [
-l.19 \setbox0=\hbox{${a\abovewithdelims[
-                                        ]3pt b}$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-! Missing number, treated as zero.
-<to be read again> 
-                   [
-l.19 \setbox0=\hbox{${a\abovewithdelims[
-                                        ]3pt b}$}
-A number should have been here; I inserted `0'.
-(If you can't figure out why I needed to see a number,
-look up `weird error' in the index to The TeXbook.)
-
-! Illegal unit of measure (pt inserted).
-<to be read again> 
-                   [
-l.19 \setbox0=\hbox{${a\abovewithdelims[
-                                        ]3pt b}$}
-Dimensions can be in units of em, ex, in, pt, pc,
-cm, mm, dd, cc, nd, nc, bp, or sp; but yours is a new one!
-I'll assume that you meant to say pt, for printer's points.
-To recover gracefully from this error, it's best to
-delete the erroneous units; e.g., type `2' to delete
-two letters. (See Chapter 27 of The TeXbook.)
-
 > \box0=
-\hbox(8.87218+5.52219)x21.44795
+\hbox(11.30554+8.94444)x13.61926
 .\mathon
-.\hbox(8.87218+5.52219)x21.44795
-..\hbox(8.87218+5.52219)x21.44795
-...\hbox(0.0+0.0)x0.0, shifted -2.5
-...\vbox(8.87218+5.52219)x21.44795
-....\hbox(4.30554+0.0)x21.44795, glue set 8.08104fil
-.....\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(11.30554+8.94444)x13.61926
+..\hbox(11.30554+8.94444)x13.61926
+...\hbox(0.39998+11.60013)x4.16669, shifted -8.10007
+....\tenex ^^B
+...\vbox(11.30554+8.94444)x5.28589
+....\hbox(4.30554+0.0)x5.28589
 .....\teni a
+....\kern3.0
+....\rule(3.0+0.0)x*
+....\kern3.0
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
 .....\glue 0.0 plus 1.0fil minus 1.0fil
-....\kern1.19994
-....\hbox(6.94444+1.94444)x21.44795
-.....\sevenrm [
-.....\sevenrm ]
-.....\sevenrm 3
-.....\teni p
-.....\teni t
 .....\teni b
-...\hbox(0.0+0.0)x0.0, shifted -2.5
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.39998+11.60013)x4.16669, shifted -8.10007
+....\tenex ^^C
 .\mathoff
 
 ! OK.
-l.20 \showbox0
+l.26 \showbox0
               
 
 > \box0=
@@ -271,7 +202,7 @@ l.20 \showbox0
 .\mathoff
 
 ! OK.
-l.22 \showbox0
+l.28 \showbox0
               
 
 > \box0=
@@ -294,63 +225,38 @@ l.22 \showbox0
 .\mathoff
 
 ! OK.
-l.24 \showbox0
+l.30 \showbox0
               
 
-! Missing delimiter (. inserted).
-<to be read again> 
-                   (
-l.25 \setbox0=\hbox{$\left(
-                           a\over b\right)$}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
-! Missing delimiter (. inserted).
-<to be read again> 
-                   )
-l.25 \setbox0=\hbox{$\left(a\over b\right)
-                                          $}
-I was expecting to see something like `(' or `\{' or
-`\}' here. If you typed, e.g., `{' instead of `\{', you
-should probably delete the `{' by typing `1' now, so that
-braces don't get unbalanced. Otherwise just proceed.
-Acceptable delimiters are characters whose \delcode is
-nonnegative, or you can use `\delimiter <delimiter code>'.
-
 > \box0=
-\hbox(10.09998+5.04442)x12.2998
+\hbox(11.50008+6.50009)x17.23035
 .\mathon
-.\hbox(10.09998+5.04442)x8.4109
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-..\hbox(10.09998+5.04442)x8.4109
+.\hbox(11.50008+6.50009)x17.23035
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
 ...\hbox(0.0+0.0)x0.0, shifted -2.5
-...\vbox(10.09998+5.04442)x8.4109
-....\hbox(5.25+1.75)x8.4109
-.....\sevenrm (
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
 .....\teni a
-....\kern0.39998
+....\kern1.23732
 ....\rule(0.39998+0.0)x*
 ....\kern0.39998
-....\hbox(6.94444+0.0)x8.4109, glue set 2.05963fil
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
 .....\glue 0.0 plus 1.0fil minus 1.0fil
 .....\teni b
 .....\glue 0.0 plus 1.0fil minus 1.0fil
 ...\hbox(0.0+0.0)x0.0, shifted -2.5
-..\hbox(0.0+0.0)x0.0, shifted -2.5
-.\glue(\thinmuskip) 0.0
-.\tenrm )
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
 .\mathoff
 
 ! OK.
-l.26 \showbox0
+l.32 \showbox0
               
 
 ! Undefined control sequence.
-l.27 \setbox0=\hbox{$\left\{
+l.33 \setbox0=\hbox{$\left\{
                             x\right\}$}
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -361,7 +267,7 @@ and I'll forget about whatever was undefined.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    x
-l.27 \setbox0=\hbox{$\left\{x
+l.33 \setbox0=\hbox{$\left\{x
                              \right\}$}
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -371,7 +277,7 @@ Acceptable delimiters are characters whose \delcode is
 nonnegative, or you can use `\delimiter <delimiter code>'.
 
 ! Undefined control sequence.
-l.27 \setbox0=\hbox{$\left\{x\right\}
+l.33 \setbox0=\hbox{$\left\{x\right\}
                                      $}
 The control sequence at the end of the top line
 of your error message was never \def'ed. If you have
@@ -382,7 +288,7 @@ and I'll forget about whatever was undefined.
 ! Missing delimiter (. inserted).
 <to be read again> 
                    $
-l.27 \setbox0=\hbox{$\left\{x\right\}$
+l.33 \setbox0=\hbox{$\left\{x\right\}$
                                       }
 I was expecting to see something like `(' or `\{' or
 `\}' here. If you typed, e.g., `{' instead of `\{', you
@@ -401,7 +307,7 @@ nonnegative, or you can use `\delimiter <delimiter code>'.
 .\mathoff
 
 ! OK.
-l.28 \showbox0
+l.34 \showbox0
               
 
  )

@@ -2400,11 +2400,18 @@ impl Vm {
                 Some(Node::Rule { .. }) => self.print_char(b'|' as i32),
                 Some(Node::Glue { spec, subtype, .. }) => {
                     // §173: `if glue_ptr(p)<>zero_glue`.  Glue specs are
-                    // held by value here, so a parameter glue whose current
-                    // value is all zero stands in for TeX's shared
-                    // `zero_glue`; every other glue node prints a space.
-                    let zero_param =
-                        spec == GlueSpec::default() && subtype >= 1 && subtype <= 18;
+                    // held by value here.  Parameter glues whose current
+                    // value is all zero stand in for TeX's shared
+                    // `zero_glue`; the thin/med/thick math-spacing glues
+                    // (subtypes above `thin_mu_skip_code`) are created with
+                    // `new_glue(math_glue(...))` and always print a space,
+                    // even when their values are zero.
+                    let math_spacing = subtype as usize > THIN_MU_SKIP_CODE
+                        && subtype as usize <= THICK_MU_SKIP_CODE + 1;
+                    let zero_param = spec == GlueSpec::default()
+                        && subtype >= 1
+                        && subtype <= 18
+                        && !math_spacing;
                     if !zero_param && subtype != COND_MATH_GLUE {
                         self.print_char(b' ' as i32);
                     }
