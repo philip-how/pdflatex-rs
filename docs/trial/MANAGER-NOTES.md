@@ -17,19 +17,19 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  Grok 4.7 reviews MUST explicitly set contextWindow=256k on Cursor
-  (the tool offers 256k/500k, not the requested 270k; default is costly 500k).
-  Never use 500k. At <=10% remaining in the Composer/Grok usage bucket,
-  switch ALL reviews to GPT-6.1 Terra/Sol through the personal Codex provider.
-  No account quota meter is exposed by the available tools: never claim to
-  monitor the balance or infer it from task counts. While remaining quota is
-  unknown, use Codex reviews conservatively; resume Grok only with a known
-  balance above 10%. Latest user-reported balance: **62%**, 2026-11-08 08:12 UTC;
-  Grok at 256k is enabled again. User will provide periodic balance updates.
-  Verify reviewer findings and use Sol/Terra for consequential
-  or disputed decisions. Reviews are read-only, capped, file:line + verified
-  repros. Reviews were high-value every time (found 30+ real bugs); keep
-  one after each merged milestone chunk and before every fan-out.
+  **Reviews now use GPT-6.1 Sol/Terra through available Codex.** User
+  reported Grok balance **25%** on 2026-11-08 and explicitly requested
+  switching from now on; no new Grok reviews, regardless of prior 10% guard.
+  Gemini 3.8 Flash High is authorized as an optional backup/limited trial,
+  not a default. Verify any Gemini finding independently before relying
+  on it; judge usefulness by reproducible findings, not confident prose.
+  No account quota meter is exposed: never claim to monitor balance or
+  infer it from task counts. Earlier personal Codex provider is disabled;
+  current available Codex provider can review. Verify reviewer findings,
+  especially consequential or disputed decisions. Reviews are read-only,
+  capped, file:line + verified repros. Keep one after each merged milestone
+  chunk and before every fan-out. Historical Grok reviews used explicit
+  256k context; never use its costly 500k default if later reauthorized.
 - Push back on reviewers too: they lack context (e.g. flagged work already
   in flight, wanted to drop the compact `u32` token).
 - Every brief: commit+push after each step AND every 5 minutes (recent streams
