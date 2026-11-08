@@ -17,19 +17,19 @@ next.  Keep it short; replace, don't append history.
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
-  Grok 4.7 reviews MUST explicitly set contextWindow=256k on Cursor
-  (the tool offers 256k/500k, not the requested 270k; default is costly 500k).
-  Never use 500k. At <=10% remaining in the Composer/Grok usage bucket,
-  switch ALL reviews to GPT-6.1 Terra/Sol through the personal Codex provider.
-  No account quota meter is exposed by the available tools: never claim to
-  monitor the balance or infer it from task counts. While remaining quota is
-  unknown, use Codex reviews conservatively; resume Grok only with a known
-  balance above 10%. Latest user-reported balance: **62%**, 2026-11-08 08:12 UTC;
-  Grok at 256k is enabled again. User will provide periodic balance updates.
-  Verify reviewer findings and use Sol/Terra for consequential
-  or disputed decisions. Reviews are read-only, capped, file:line + verified
-  repros. Reviews were high-value every time (found 30+ real bugs); keep
-  one after each merged milestone chunk and before every fan-out.
+  **Reviews now use GPT-6.1 Sol/Terra through available Codex.** User
+  reported Grok balance **25%** on 2026-11-08 and explicitly requested
+  switching from now on; no new Grok reviews, regardless of prior 10% guard.
+  Gemini 3.8 Flash High is authorized as an optional backup/limited trial,
+  not a default. Verify any Gemini finding independently before relying
+  on it; judge usefulness by reproducible findings, not confident prose.
+  No account quota meter is exposed: never claim to monitor balance or
+  infer it from task counts. Earlier personal Codex provider is disabled;
+  current available Codex provider can review. Verify reviewer findings,
+  especially consequential or disputed decisions. Reviews are read-only,
+  capped, file:line + verified repros. Keep one after each merged milestone
+  chunk and before every fan-out. Historical Grok reviews used explicit
+  256k context; never use its costly 500k default if later reauthorized.
 - Push back on reviewers too: they lack context (e.g. flagged work already
   in flight, wanted to drop the compact `u32` token).
 - Every brief: commit+push after each step AND every 5 minutes (recent streams
@@ -101,11 +101,17 @@ next.  Keep it short; replace, don't append history.
    schema6. API/gaps in M2-MATH.md. Manager VM/kpse suite independently
    green, PASSING187; live scripts/ligatures/limits traces match. Manager
    bounded driver none independently exits3 at missing mathaccent, no pass.
-   Grok review at256k running:
-   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3Aa421c392-16a0-45e6-a408-5643184badbc`.
+   Grok review at256k found SEVEN verified blockers, do not merge:
+   make_ord kern index needs op_byte-128; textchar assignment before no-lig
+   early return; active-math cur_cs; char_num current char; scan_math char_num
+   active expansion/reswitch; missing main-loop CHAR_GIVEN; mu signs plus
+   mskip/mkern mode guard. Schema6/ownership accepted. New isolated DeepSeek
+   correction task owns all seven and oracle regressions:
+   `node:delegated-task:command%3Amcp%3Acb7e974c-92dd-4e17-8832-fd651a6b4fe9%3Adelegate-task%3A1a742df1-a59d-4b84-a711-655f9d9eb6e3`.
+   M2b was steered to avoid math/scanner overlap. Get fresh strong review
+   after corrections; accents/fractions/delimiters wait until this passes.
    Candidate real-format now stops at fontmath.ltx410, undefined mathaccent;
-   no acceptance or real-format dump/reload. Keep candidate unmerged pending
-   review. Next math slice accents/fractions/delimiters after review; no stubs.
+   no acceptance or real-format dump/reload. No fake primitive meanings.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
