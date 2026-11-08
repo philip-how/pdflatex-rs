@@ -110,7 +110,7 @@ impl Vm {
             // Display math finishing needs M2b's paragraph builder
             // (`new_graf`, `line_break`) to measure the interrupted
             // paragraph.  Do not fake a display box.
-            self.unimplemented("display math ($$...$$) needs M2b paragraph building");
+            self.unimplemented("display math ($$...$$) builder");
             return;
         }
         self.back_input();
@@ -141,7 +141,7 @@ impl Vm {
         if m < 0 {
             self.finish_math_in_text(p);
         } else {
-            self.unimplemented("display math ($$...$$) needs M2b paragraph building");
+            self.unimplemented("display math ($$...$$) builder");
         }
     }
 

@@ -39,13 +39,18 @@ impl Vm {
     fn dispatch(&mut self) -> bool {
         match self.cur_cmd {
             RELAX => {}
-            STOP => {
-                if self.mode.abs() == HMODE {
-                    self.head_for_vmode();
-                } else if self.its_all_over() {
-                    return true;
+            STOP => match self.mode.abs() {
+                HMODE => self.head_for_vmode(),
+                // tex.web §1055: `mmode+stop` first closes the formula with
+                // the inserted missing `$`.
+                MMODE => self.off_save_math(),
+                VMODE => {
+                    if self.its_all_over() {
+                        return true;
+                    }
                 }
-            }
+                _ => {}
+            },
             SPACER => {
                 if self.mode == HMODE {
                     self.handle_spacer();

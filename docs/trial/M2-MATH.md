@@ -95,9 +95,10 @@ Oracle-backed, end-to-end semantics for:
 These are undefined (not fake primitives) until implemented against the
 oracle, and are the next concrete failures:
 
-- Display math (`$$...$$`) finishing.  It needs M2b's paragraph builder
-  (`\noindent`/`new_graf`, `line_break`) for the general case; the
-  `13-math-display` trace stays ungated until then.
+- Display math (`$$...$$`) scanning/finishing.  M2b now supplies
+  `\noindent`/`new_graf` and `line_break`, but the display builder
+  (`init_math`/`after_math` display branches, `eqno`, display skips and
+  the page/output side) is not ported; `13-math-display` stays ungated.
 - Fractions (`\over`, `\atop`, `\above`, `...withdelims`), radicals
   (`\radical`, `\sqrt`), delimiters (`\left`, `\right`, `\delimiter` as a
   delimiter field), accents (`\mathaccent`, `\accent` in math), over/under
@@ -125,9 +126,10 @@ oracle, and are the next concrete failures:
 - `13-math-fraction` first difference: `\over` is undefined (fractions are
   out of this slice; registration would be a fake until `math_fraction` and
   `make_fraction` exist).
-- `13-math-display` first difference: `\noindent` is undefined (M2b's
-  `new_graf`); every remaining display-math step is also gated on M2b's
-  paragraph/line-breaking interface.
+- `13-math-display` first difference: the display builder branch reports
+  `lrs-vm: unimplemented in this milestone: display math ($$...$$)
+  builder`; the trace then shows an empty vbox instead of pdfTeX's
+  `\abovedisplayshortskip`/shifted display line.
 
 ## Node representation
 
