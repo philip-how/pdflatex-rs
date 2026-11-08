@@ -1,13 +1,15 @@
 # M3 PDF backend: design and `lrs-pdf` reuse audit
 
-Status: **WIP outline**, no implementation. This document is the design
+Status: **design complete, no implementation.** This document is the design
 input for the manager's Sol-high review before any M3 backend code is
 assigned. It does not modify `PLAN.md`, engine source, tests, or the active
 M2e pagebuilder branch.
 
-Branch: `t3/2cc3058c`, based on the reviewed `dd6597e` tree
-(`PASSING=265`, format schema 10). Only this document is intended to be
-committed.
+Branch: `t3/m3-pdf-design-audit`, based on the reviewed `dd6597e` tree
+(`PASSING=265`, format schema 10).  M2e's candidate
+`origin/t3/dbbf88eb` at `75fe849` (schema 12, 286 gates) was read as a
+document (`docs/trial/M2-PAGES.md`) for interface questions only; none of
+its source is imported or required. Only this document is committed.
 
 ## 1. Scope and non-goals
 
@@ -924,16 +926,322 @@ works, and leave undefined primitives undefined (`\ifdefined` truth).
 
 ## 10. First implementation milestone and ordering
 
-TBD.
+The ordering is deliberately bottom-up.  Each layer has a live pdfTeX
+oracle; no layer is accepted by a test that merely asserts our own proposed
+data structures.
+
+| Step | Scope | Pass/fail oracle |
+|---|---|---|
+| **M3.0** glyph map prerequisite | real `\pdfglyphtounicode`, `GlyphToUnicode` storage, format schema 13, dump/reload; no PDF writer | `scripts/vm-latex-fmt.sh none` gets past `latex.ltx:22488`, reaches `Beginning to dump`, and reload works; map parser cases equal pdfTeX outputs; a full 5,505+132-entry format map survives dump/load; no-op/stub is a fail.  M3.2 verifies actual ToUnicode consumption. |
+| **M3.1** shipout skeleton, page, rules | `\shipout` consuming a box, `PdfConfig`, `PdfDocument`/`ObjectStore`, media box, hlist/vlist/rule/glue/kern/shift/depth, **no fonts** | S1: exactly 1 page; MediaBox `199.253 x 99.626`; normalized content stream equals pdfTeX's S1 stream; 144dpi PNG is byte-identical with the same renderer.  A page with a missing/unsupported node fails visibly. |
+| **M3.2** Type1 glyphs and ToUnicode | `pdftex.map`, Type1 face, built-in/`.enc` encoding, TFM widths, `/FirstChar`/`LastChar`/`/Widths`, `/Differences`, `/ToUnicode`, glyph codes; full embedding first, subsetting a separate follow-up | S2: 2 pages, media exact; same face/glyph code/position for both cmr10 and ecrm1000; `/Encoding`/width semantics match; ToUnicode map equality for cmr10/ecrm1000 with maps loaded; normalized stream and 144dpi raster equal.  A hard-coded T1/OT1 fallback is a fail. |
+| **M3.3** line-broken text, vboxes, glue | paragraph line boxes from `line_break`, `glue_set`, interline glue, vbox/vtop, shifts/depth; `\tracingoutput`/`[n]` only if its ordering is settled | S3 and S4: page count/media exact; line baselines and glue-adjusted positions exact; normalized streams equal; 144dpi rasters equal.  Leaders (S5) may remain a separate M3.3b if `LEADER_SHIP` is not wired by M2a. |
+| **M3.3b** leaders | `A_LEADERS`/`C_LEADERS`/`X_LEADERS` traversal after M2a creates leader nodes | S5: page count/media exact; repeated-leader positions/counts exact; normalized stream + raster equal. |
+| **M3.4** resources/links/dests/specials/colour | page resources, named destinations, URI/internal links, annotations, `\special` handler, colour stack, `\pdfliteral` | hyperref/color/graphicx small sources; page count/media/content stream/annotations/destinations/raster; unknown special fails, never drops silently. |
+| **M3.5** images/forms/metadata/outlines | `\pdfximage`/`\pdfrefximage`, `\pdfxform`/`\pdfrefxform`, page/catalog attrs, `\pdfinfo`, `\pdfcatalog`, outlines | Image/form/outline/link small sources; XObject/annotation/outline graph equality at the semantic/gate level; raster; no old `lrs-layout` types. |
+
+The first **coherent implementation milestone** is M3.1 plus M3.2 and
+M3.3 for S1-S4.  It is not M3.4/M3.5 and it is not "all pdfTeX primitives".
+The glyph-map prerequisite M3.0 should land first because it is required to
+build the real LaTeX format honestly and because every later ToUnicode
+test depends on it.
 
 ## 11. Smoke sources and oracle commands
 
-TBD.
+These are small, self-contained plain pdfTeX sources.  `s1`-`s4` are the
+first-milestone set; `s5` is the leaders follow-up.  They were all compiled
+with the pinned binary.  The source files live only in the untracked scratch
+directory during this audit; the text below is the complete source.
+
+### S1: page media, rules, shifts, depth
+
+```tex
+% s1-rules.tex
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\shipout\vbox{%
+  \hrule width 30pt height 2pt depth 1pt
+  \vskip 5pt
+  \hbox{\vrule width 10pt height 3pt depth 2pt\hskip 4pt
+        \raise 2pt\hbox{\vrule width 1.5pt height 1pt depth 0pt}}%
+}
+\end
+```
+
+Observed reference: 1 page, MediaBox `[0 0 199.253 99.626]`, stream begins
+`q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q ...`, and the third rule
+is a stroked 1.494 x 0.996 rectangle.  This catches the rule-centre/half-
+width and running-rule issues.
+
+### S2: Type1 built-in encoding and map/enc encoding
+
+```tex
+% s2-glyphs.tex
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\font\tenrm=cmr10
+\font\tentt=ecrm1000
+\shipout\hbox{\tenrm AVI f\/i}
+\shipout\hbox{\tentt AVIf\/i}
+\end
+```
+
+Observed reference: 2 pages, same media; page 1 uses `/F1 9.9626 Tf` and
+`[(A)111(VI)-333(f)-78(i)]TJ`; page 2 uses `/F51` (ecrm1000 face) and
+`[(A)111(VIf)-78(i)]TJ`.  cmr10 has no `/Encoding` object (built-in); ecrm1000
+has `/Differences [65 /A 73 /I 86 /V 102 /f 105 /i]` from the map/`cm-super-t1.enc`.
+
+### S3: line-broken paragraph
+
+```tex
+% s3-lines.tex
+\pdfpagewidth=200pt \pdfpageheight=200pt
+\pdfhorigin=20pt \pdfvorigin=20pt
+\shipout\vbox{\hsize=150pt \parindent=0pt \baselineskip=12pt
+  \noindent The quick brown fox jumps over the lazy dog.
+  The quick brown fox jumps over the lazy dog.\par}%
+\end
+```
+
+Observed reference: 1 page, MediaBox `199.253 x 199.253`; three text lines;
+first baseline `19.925 172.409 Td`; subsequent `0 -11.955 Td`; no
+overfull/underfull diagnostic.
+
+### S4: glue setting, shift, depth (first-milestone)
+
+```tex
+% s4-glue.tex
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{\hsize=100pt \parindent=0pt
+  \hbox to 100pt{a\hfil b}
+  \vskip 10pt plus 5pt minus 2pt
+  \hbox{\raise 3pt\hbox{raised}\kern 2pt\lower 2pt\hbox{lowered}}%
+}
+\end
+```
+
+Observed reference: 1 page, MediaBox `199.253 x 119.552`; `a` at x=9.963,
+`b` at the far side (`[(a)-8944(b)]TJ`), raised/lowered baselines separated
+by 4.981bp, no overfull.
+
+### S5: leaders (follow-up)
+
+```tex
+% s5-leaders.tex
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{\hbox to 80pt{\leaders\hrule height 1pt\hfil}
+  \hbox to 80pt{\cleaders\hbox{\vrule width 2pt height 2pt}\hfil}
+  \hbox to 80pt{\xleaders\hbox{\vrule width 2pt height 2pt}\hfil}}
+\end
+```
+
+Observed reference: 1 page, leader rules/boxes at x=9.963, 11.955, 13.948,
+... and exact 1.993bp squares.  This must not be claimed until M2a's
+`LEADER_SHIP` path exists.
+
+### Commands
+
+```sh
+cd /tmp/opencode/m3probes
+for f in s1-rules s2-glyphs s3-lines s4-glue s5-leaders; do
+  pdftex -interaction=nonstopmode "$f.tex"
+done
+
+pdfinfo s1-rules.pdf | grep -E 'Pages|Page size|PDF version'
+pdftotext -bbox s2-glyphs.pdf -          # word boxes; page widths too
+pdftoppm -r 144 -png -singlefile s1-rules.pdf s1-rules-144
+pdftoppm -r 144 -png -singlefile s3-lines.pdf s3-lines-144
+pdftoppm -r 144 -png -singlefile s5-leaders.pdf s5-leaders-144
+```
+
+To compare a candidate PDF with the reference (object IDs and subset tags
+are excluded; content operators and numeric positions are retained):
+
+```sh
+python3 - "$REF.pdf" "$OURS.pdf" <<'PY'
+import re, sys, fitz
+def streams(path):
+    return [[l.strip() for l in p.read_contents().decode("latin1").splitlines() if l.strip()]
+            for p in fitz.open(path)]
+r, o = streams(sys.argv[1]), streams(sys.argv[2])
+if len(r) != len(o):
+    raise SystemExit(f"page count {len(r)} != {len(o)}")
+for i, (a, b) in enumerate(zip(r, o), 1):
+    a = [re.sub(r"[ \t]+", " ", l) for l in a]
+    b = [re.sub(r"[ \t]+", " ", l) for l in b]
+    if a != b:
+        print(f"page {i} differs")
+        print("REF:", *a, sep="\n")
+        print("OURS:", *b, sep="\n")
+        raise SystemExit(1)
+print("normalized streams equal")
+PY
+```
+
+For font/encoding inspection, use PyMuPDF (`fitz`) rather than an extra
+dependency:
+
+```sh
+python3 - <<'PY'
+import fitz
+d = fitz.open("s2-glyphs.pdf")
+for x in range(1, d.xref_length()):
+    obj = d.xref_object(x)
+    if any(k in obj for k in ("/Type /Font", "/Encoding", "/ToUnicode")):
+        print(x, obj[:800])
+    if d.xref_is_stream(x):
+        s = d.xref_stream(x)
+        if b"beginbfchar" in s:
+            print(x, s[:800].decode("latin1"))
+PY
+```
+
+`pdftotext -bbox` gives word boxes, not per-glyph origins; the content stream
+(or PyMuPDF rawdict character boxes) is the exact position oracle.  Raster
+comparison must use the same `pdftoppm` binary and 144dpi settings for both
+files; object-stream/xref differences do not affect the rendered pixels.
 
 ## 12. Open questions for M2e/manager
 
-TBD.
+These are the decisions that should be settled by the Sol-high design review
+before M3 code is assigned.  They are interface questions, not implementation
+requests.
+
+1. **Box 255 with held insertions.**  M2e documents that
+   `\holdinginserts>0` leaves `Ins` nodes in box 255.  Does M2e's output
+   path remove/relocate them before `\shipout`, or must M3 shipout ignore
+   them?  If ignore, what is the pdfTeX-observable rule (annotation? page
+   content? log?) and how is "no silent drop" satisfied?  Same question for
+   `Mark` and `Adjust`.
+2. **Dead-cycle reset point.**  Is `\deadcycles=0` set at the start of
+   `ship_out`, after a successful page commit, or by the output routine?  M2e
+   tests currently set it manually.  The answer affects error recovery and
+   repeated `\shipout` calls.
+3. **Default output.**  After M2e merge, should `default_output` call the M3
+   `ship_out` on box 255, or remain an honest error until a later layer?
+   What page counter/`[n]` and `\tracingoutput` ordering does pdfTeX use?
+4. **`\tracingoutput` ownership.**  Does the "Completed box being shipped
+   out" dump happen before or after executing deferred writes/specials in
+   the box?  M3 owns `15-page-tracingoutput`, but the pagebuilder owns the
+   box; define the hook.
+5. **Page counter / log.**  Who increments the printed page number `[n]`,
+   and does a failed/unsupported shipout increment it?  Keep this out of the
+   backend if the pagebuilder already has the counter.
+6. **Multiple shipouts in one output routine.**  Is it supported for an
+   output routine to call `\shipout` several times?  Does M3 commit each
+   page independently, and what does `dead_cycles` do?
+7. **Running rules.**  Confirm that M3 shipout resolves `NULL_FLAG` from
+   the enclosing box dimensions (TeX's `hlist_out`/`vlist_out`), while
+   `hpack`/`vpack` deliberately ignore running dimensions.  If M2a plans to
+   resolve them earlier, the shipout contract must change; otherwise M3
+   owns it and needs a `\showbox`/raster oracle.
+8. **Font resource identity.**  The observed `/F1`/`/F4`/`/F20`/`/F51`
+   names appear to be pdfTeX's internal font numbers, and one PDF font
+   object is shared by a face at multiple `at` sizes.  Confirm the exact
+   face/encoding/first-use rule with a LaTeX-format probe before M3.2; this
+   is content-stream-visible.
+9. **Glyph-map schema.**  M2e candidate is schema 12; M3.0 needs a
+   persistent glyph map.  Confirm the merge order and use exactly one new
+   version (proposed 13), not parallel 11/12/13 trees.  Should the map live
+   in serialized `PdfState` or a new `PdfFontState`?  (Recommended:
+   dedicated field, persisted through `FormatState`.)
+10. **Map timing.**  If `\pdfglyphtounicode` changes after a font resource
+    has already been emitted in the same document, does pdfTeX update that
+    font's ToUnicode or only later resources?  The first implementation can
+    defer all font-object finalization to document end; confirm that this
+    does not change observable behavior.
+11. **`\pdfgentounicode`/warnings.**  Confirm the exact warning count and
+    timing for an empty/missing map, including `\pdfsuppresswarningdupmap`
+    and `\pdfomitcharset`; the first slice should not emit extra warnings.
+12. **Zero page dimensions / draft mode.**  Is the pdfTeX fallback for
+    `\pdfpagewidth=0`/`\pdfpageheight=0` required by the corpus, or may M3
+    reject it?  Same for `\pdfdraftmode>0`: reject or implement pdfTeX's
+    bookkeeping.
+13. **Object streams.**  Is a conventional xref with no `/ObjStm` acceptable
+    for the first slice when `pdfobjcompresslevel=2` is the default?  The
+    content-stream target is unaffected, but the manager should accept the
+    structural deviation explicitly (or force it to 0 in the first slice).
+14. **Subsetting.**  Is full Type1 embedding acceptable for M3.2's first
+    pass, with subsetting as a separate layer?  The gate does not compare
+    subset tags/sizes, but later font-object tests might.
+15. **Raw page resources/attrs.**  `\pdfpageresources`, `\pdfpageattr` and
+    `\pdfpagesattr` can contain arbitrary PDF syntax.  Should M3.1 reject
+    non-empty values, or parse them?  Rejecting is honest and safer than
+    silently losing hyperref/color resources.
+16. **M2e basis.**  M3.0/M3.1 should branch from the reviewed M2e merge,
+    not the unreviewed `75fe849`; this document intentionally does not
+    require any M2e source.  If the manager wants M3.0 work before that
+    merge, state the schema/merge plan first.
 
 ## 13. Evidence and available tools
 
-TBD.
+### 13.1 Scratch evidence
+
+All temporary probes are under `/tmp/opencode/m3probes` (untracked; not part
+of the handoff).  They include the five smoke sources, the `gtu*.tex`
+glyph-map probes, `mapdump2.tex`/`mapuse2.tex` format-persistence probe,
+`fonts.tex`/`fontids.tex`, and `rules2.tex`.  No repository source, test or
+PLAN file was changed.
+
+### 13.2 Tool availability (checked on this machine)
+
+Present:
+
+- `pdftex` 3.141592653-2.6-1.40.29 (TinyTeX; oracle only)
+- `pdfinfo`, `pdftotext`, `pdftoppm` (Poppler)
+- `gs` (Ghostscript)
+- `python3` with `fitz`/PyMuPDF and `zlib`
+- `perl`
+
+Absent: `mutool`, `qpdf`, `pdftk`, `zlib-flate`; Python `pypdf`, `PyPDF2`
+and `pdfminer` are not installed.  Do not write tests that assume them.
+
+Useful decompression/inspection command:
+
+```sh
+python3 - <<'PY'
+import fitz
+d = fitz.open("s1-rules.pdf")
+print(d.metadata)
+for i, p in enumerate(d):
+    print("page", i + 1, p.mediabox)
+    print(p.read_contents().decode("latin1"))
+PY
+```
+
+Raw object/xref inspection (the reference PDF is compressed with object
+streams and an xref stream; fitz decompresses object streams):
+
+```sh
+python3 - <<'PY'
+import fitz
+d = fitz.open("s1-rules.pdf")
+for x in range(1, d.xref_length()):
+    print("OBJ", x, d.xref_object(x)[:500])
+PY
+```
+
+### 13.3 Verification boundary
+
+- The 144dpi raster and page count/media checks are gate-level and do not
+  depend on object numbering or subset tags.
+- Normalized content-stream equality is a target; it includes resource
+  names and text operators, so it must not be claimed until the font/text
+  emission layer is exact.
+- Whole-file byte equality is explicitly not a goal (PLAN:20-29).
+- No external TeX subprocess is used by the backend in production; pdfTeX
+  is only the test oracle.
+- This audit did not run the corpus, benchmarks, or any large download.
+
+### 13.4 Handoff
+
+The deliverable is this document.  The design review should decide the
+open questions in section 12, especially the box-255 held-insertion rule,
+dead-cycle reset point, and glyph-map schema/merge order, before any M3
+backend code is assigned.  The proposed first code task is **M3.0**, not a
+PDF writer: a real `\pdfglyphtounicode` implementation with format
+persistence.  If the review accepts the shipout contract, M3.1 (rules and
+page) follows; M3.2 (Type1/glyphs/ToUnicode) and M3.3 (line-broken text)
+are the first coherent PDF milestone.
