@@ -2,5 +2,39 @@ entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
 **15-page-marks.tex
-(./15-page-marks.tex (./prelude.tex) [0] PAGE-MARK=A [1] PAGE-MARK=B )
-Output written on 15-page-marks.dvi (2 pages, 232 bytes).
+(./15-page-marks.tex (./prelude.tex) PAGE-MARK=A
+> \box255=
+\vbox(15.0+0.0)x5.00002, glue set 10.69446fil
+.\mark{A}
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.13 \penalty-10000
+                   
+
+PAGE-MARK=B
+> \box255=
+\vbox(15.0+0.0)x5.55557, glue set 8.05556fil
+.\mark{B}
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.17 \penalty-10000
+                   
+
+ )
+No pages of output.

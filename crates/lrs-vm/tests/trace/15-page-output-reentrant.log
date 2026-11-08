@@ -1,0 +1,44 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-output-reentrant.tex
+(./15-page-output-reentrant.tex (./prelude.tex) [OUT] DC=1
+> \box255=
+\vbox(20.0+0.0)x5.00002, glue set 15.69446fil
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.8 \penalty-10000
+                  
+
+[OUT] DC=1
+> \box255=
+\vbox(20.0+0.0)x22.50005, glue set 6.22224fil
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x22.50005
+..\tenrm O
+..\tenrm U
+..\tenrm T
+.\penalty 10000
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.11 \penalty-10000
+                   
+
+ )
+No pages of output.

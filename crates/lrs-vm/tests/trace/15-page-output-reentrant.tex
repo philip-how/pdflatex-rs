@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=20pt \hsize=50pt
+\showboxdepth=3 \showboxbreadth=50
+\output={\message{[OUT] DC=\the\deadcycles}\showbox255\setbox2=\box255\ifnum\count5=0 \hbox{OUT}\global\count5=1 \fi\global\deadcycles=0}
+\hbox{a}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{b}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end

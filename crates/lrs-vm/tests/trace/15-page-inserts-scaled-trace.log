@@ -1,0 +1,139 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-inserts-scaled-trace.tex
+(./15-page-inserts-scaled-trace.tex (./prelude.tex)
+%% goal height=40.0, max depth=0.0
+% split1 to 15.0,4.30554 p=0
+% t=0.0 g=35.84851 b=10000 p=0 c=100000#
+% t=6.83331 g=35.84851 b=10000 p=0 c=100000#
+% t=6.83331 plus 1.0fil g=35.84851 b=0 p=-10000 c=-10000#
+ [OUT]
+> \box255=
+\vbox(35.84851+0.0)x7.50002, glue set 29.0152fil
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.50002
+..\tenrm A
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.10 \penalty-10000
+                   
+
+> \box1=
+\vbox(4.30554+0.0)x15.00003
+.\hbox(4.30554+0.0)x15.00003
+..\tenrm o
+..\tenrm n
+..\tenrm e
+
+! OK.
+<to be read again> 
+                   \showthe 
+...
+l.10 \penalty-10000
+                   
+
+> 1.
+<output> ...55\showbox 1\showthe \insertpenalties 
+                                                  \setbox 2=\box 255\global ...
+l.10 \penalty-10000
+                   
+
+%% goal height=40.0, max depth=0.0
+% t=0.0 g=32.77386 b=10000 p=0 c=100000#
+% t=6.83331 g=32.77386 b=10000 p=0 c=100000#
+% t=6.83331 plus 1.0fil g=32.77386 b=0 p=-10000 c=-10000#
+[OUT]
+> \box255=
+\vbox(32.77386+0.0)x7.08336, glue set 25.94055fil
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.08336
+..\tenrm B
+.\glue 0.0 plus 1.0fil
+
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.13 \penalty-10000
+                   
+
+> \box1=
+\vbox(10.45633+0.0)x15.55557
+.\hbox(4.30554+0.0)x15.00003
+..\tenrm o
+..\tenrm n
+..\tenrm e
+.\glue(\splittopskip) 0.0
+.\hbox(6.15079+0.0)x15.55557
+..\tenrm t
+..\kern-0.27779
+..\tenrm w
+..\kern-0.27779
+..\tenrm o
+
+! OK.
+<to be read again> 
+                   \showthe 
+...
+l.13 \penalty-10000
+                   
+
+> 0.
+<output> ...55\showbox 1\showthe \insertpenalties 
+                                                  \setbox 2=\box 255\global ...
+l.13 \penalty-10000
+                   
+
+%% goal height=40.0, max depth=0.0
+% t=6.83331 g=40.0 b=10000 p=-10000 c=-10000#
+[OUT]
+> \box255=
+\vbox(40.0+0.0)x7.22223
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.22223
+..\tenrm C
+
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.15 \penalty-10000
+                   
+
+> \box1=
+\vbox(10.45633+0.0)x15.55557
+.\hbox(4.30554+0.0)x15.00003
+..\tenrm o
+..\tenrm n
+..\tenrm e
+.\glue(\splittopskip) 0.0
+.\hbox(6.15079+0.0)x15.55557
+..\tenrm t
+..\kern-0.27779
+..\tenrm w
+..\kern-0.27779
+..\tenrm o
+
+! OK.
+<to be read again> 
+                   \showthe 
+...
+l.15 \penalty-10000
+                   
+
+> 0.
+<output> ...55\showbox 1\showthe \insertpenalties 
+                                                  \setbox 2=\box 255\global ...
+l.15 \penalty-10000
+                   
+
+ )
+No pages of output.

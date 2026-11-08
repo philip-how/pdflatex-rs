@@ -630,7 +630,7 @@ impl Vm {
                 });
             }
             SET_PAGE_DIMEN => {
-                self.cur_val = ScannedValue::Dimen(0);
+                self.cur_val = ScannedValue::Dimen(self.page_dimension(self.cur_chr));
             }
             SET_BOX_DIMEN => {
                 // Save the field: scanning the register number reads one
@@ -710,7 +710,7 @@ impl Vm {
                             Some(crate::nodes::Node::VList(_)) => 2,
                             Some(crate::nodes::Node::Rule { .. }) => 3,
                             Some(crate::nodes::Node::Ins { .. }) => 4,
-                            Some(crate::nodes::Node::Mark(_)) => 5,
+                            Some(crate::nodes::Node::Mark { .. }) => 5,
                             Some(crate::nodes::Node::Adjust(_)) => 6,
                             Some(crate::nodes::Node::Ligature { .. }) => 7,
                             Some(crate::nodes::Node::Disc { .. }) => 8,

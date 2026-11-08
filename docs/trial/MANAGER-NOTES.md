@@ -79,8 +79,8 @@ next.  Keep it short; replace, don't append history.
    suite green; negative-level trace matches live pdfTeX, PASSING=177.
    Mode-000 file lookup and all Python splitlines separator fixtures verified.
    Merged source exactly matches tested candidate; combined snapshot schema5.
-   Format still incomplete: reviewed source passesfontmath and reaches
-   latex.ltx22348/22349,newmarks missing. No format/reload acceptance;
+   Format still incomplete: reviewed source passes fontmath and markclasses,
+   stops at genuine pdfglyphtounicode gap. No format/reload acceptance;
    partokencontext horizontalfinish implemented, other sites remain.
    Earlier suspected noexpand-unless display mismatch was not reproduced
    by Grok re-review (both engines trace relax); don't treat it as a blocker.
@@ -134,13 +134,18 @@ next.  Keep it short; replace, don't append history.
      Source after merge matches tested candidate. Schema9, API/gaps in
      M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
      verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
-   M2e pagebuilder/output-routine first slice now running alongside math:
-   `node:delegated-task:command%3Amcp%3A2035a0d2-7704-47f4-aed5-2a371906f145%3Adelegate-task%3Abc171921-f035-4b49-9fdf-d9fac6351e52`.
-   Verify with genuine customoutput/showbox255 routines; no fake shipout
-   while PDFbackend absent. Math reserves serializedschema10 if needed,
-   pagebuilder11; a futurecombinedlayout uses fresh12. Math agent steered
-   to merge reviewed alignment/schema9 and preserve new scanner/auxstate.
-   Keep atmost2building; review APIs/ownership before newfanout. TRIP deferred.
+   M2e first slice merged from75fe849 + reviewfixa98bd44. SolHIGH completed
+   review; insertion/outputhook thresholds and scaleddiagnostic2bugs fixed.
+   Four new exactliveoracle cases pass; full VM/kpse/trace/reload GREEN,
+   mainPASSING290. Merged crates/scripts exactly match tested candidate.
+   Schema12 rejects5..11 inclobsoleteextensionmeanings. Page/output/mark/
+   insertion ownership and snapshots reviewed, bounded customoutput oracles
+   genuine; defaultoutput explicitfatal untilM3shipout. API M2-PAGES.md.
+   NextUNSTUBBEDformatgap remains pdfglyphtounicode, firstdiff957. Temporary
+   no-opglyphinputprobe is NON-GATING, not acceptance. M3audit owns realglyph
+   mapping/persistence/ToUnicodecontract; no backendcode until designreview.
+   Pagebuilder has residual invalidrecovery/floatintegration gaps, not fullM2
+   acceptance. Keep atmost2building; TRIP stilldeferred untiluseful.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Next useful preparation: M3 PDF design/reuse audit only, before code;
    M2e still owns marks/output/page construction.
@@ -162,8 +167,13 @@ next.  Keep it short; replace, don't append history.
    machinery makes it useful. User authorizes effective parallelism but not
    agents merely to fill slots; no third harness task was launched. Track
    complete-pass, not rate, when it becomes the next useful conformance step.
-5. M3 PDF back end: start with a design review (lossless shipout interface,
-   what of `lrs-pdf` is reusable after audit) before any code.
+5. **M3 PDF design/reuse audit running, not implementation:** DeepSeek
+   research task `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A818b371a-bb48-4cca-9185-0d38a3fccf26`.
+   Writes M3-PDF-DESIGN.md only: lossless shipout API, integer positioning,
+   font/image/object/compression reuse matrix with verified file:line evidence,
+   probes/smoke oracles and unresolved page interface questions. No backend
+   code or oldDocument-model routing. Get Sol explicitlyHIGH designreview
+   before assigning M3 implementation; M2e still owns page/output/marks.
 
 ## Known debts
 

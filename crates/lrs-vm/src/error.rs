@@ -427,11 +427,15 @@ impl Vm {
         levels.push(self.cur_list.clone());
         self.print_nl("");
         self.print_ln();
-        for level in levels.iter().rev() {
+        let last = levels.len().saturating_sub(1);
+        for (index, level) in levels.iter().rev().enumerate() {
             self.print_nl("### ");
             self.print_mode(level.mode);
             self.print_str(" entered at line ");
             self.print_int(level.mode_line.abs());
+            if level.mode_line < 0 {
+                self.print_str(" (\\output routine)");
+            }
             // pdftex.web §314: horizontal levels carry the encoded initial
             // language and hyphen minima in prev_graf.
             if level.mode == crate::cmd::HMODE && level.prev_graf != 0o40600000 {
@@ -442,6 +446,14 @@ impl Vm {
                 self.print_char(b',' as i32);
                 self.print_int((level.prev_graf / 0o200000) % 0o100);
                 self.print_char(b')' as i32);
+            }
+            // §314: at the outermost level, show the current page and then
+            // the recent contributions (the list shown by show_box below).
+            if index == last {
+                self.show_page_status();
+                if self.outer_head().is_some() {
+                    self.print_nl("### recent contributions:");
+                }
             }
             // §314 calls show_box for each semantic level, which reads
             // the current diagnostic limits rather than stale box state.

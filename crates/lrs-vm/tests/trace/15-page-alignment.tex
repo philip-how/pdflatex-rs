@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=40pt \hsize=100pt
+\showboxdepth=3 \showboxbreadth=40
+\output={\message{[OUT]}\showbox255\setbox0=\box255\global\deadcycles=0}
+\tabskip=2pt
+\halign{a#&b#\cr c&d\cr e&f\cr}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{g}
+\penalty-10000
+\end

@@ -1,0 +1,15 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\vsize=40pt \hsize=100pt \parindent=0pt \baselineskip=12pt
+\showboxdepth=3 \showboxbreadth=40
+\output={\message{[OUT]}\showbox255\setbox0=\box255\global\deadcycles=0}
+\noindent A $$x+y$$ B\par
+C\par
+\penalty-10000
+D\par
+\penalty-10000
+\end

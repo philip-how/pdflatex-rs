@@ -1,0 +1,55 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-mark-scanning.tex
+(./15-page-mark-scanning.tex (./prelude.tex)
+! Bad register code (-1).
+<to be read again> 
+                   {
+l.4 \setbox0=\vbox{\marks-1{
+                            A}\marks32768{B}\marks32767{C}\marks0{D}}
+A register number must be between 0 and 32767.
+I changed this one to zero.
+
+! Bad register code (32768).
+<to be read again> 
+                   {
+l.4 \setbox0=\vbox{\marks-1{A}\marks32768{
+                                          B}\marks32767{C}\marks0{D}}
+A register number must be between 0 and 32767.
+I changed this one to zero.
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\mark{A}
+.\mark{B}
+.\marks32767{C}
+.\mark{D}
+
+! OK.
+l.5 \showbox0
+             
+
+! Bad register code (-1).
+l.6 \topmarks-1
+               
+A register number must be between 0 and 32767.
+I changed this one to zero.
+
+! Bad register code (32768).
+l.7 \topmarks32768
+                  
+A register number must be between 0 and 32767.
+I changed this one to zero.
+
+MARKS-GUARD=defined
+> \marks=\marks.
+l.10 \show\marks
+                
+
+> \topmarks=\topmarks.
+l.11 \show\topmarks
+                   
+
+MARKS=YES )
+No pages of output.

@@ -1,0 +1,14 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=12pt \hsize=50pt \showboxdepth=2 \showboxbreadth=40
+\output={\message{[OUT] T1=[\topmarks1] F1=[\firstmarks1] B1=[\botmarks1] T2=[\topmarks2] F2=[\firstmarks2] B2=[\botmarks2] T0=[\topmark] F0=[\firstmark] B0=[\botmark] TP0=[\topmarks0] FP0=[\firstmarks0] BP0=[\botmarks0]}\showbox255\setbox3=\box255\global\deadcycles=0}
+\marks1{}
+\marks0{Z}
+\hbox{a}
+\penalty-10000
+\marks1{B}
+\marks2{Q}
+\hbox{b}
+\penalty-10000
+\message{END T1=[\topmarks1] F1=[\firstmarks1] B1=[\botmarks1] T2=[\topmarks2] F2=[\firstmarks2] B2=[\botmarks2] T0=[\topmark] B0=[\botmark] BP0=[\botmarks0]}
+\end

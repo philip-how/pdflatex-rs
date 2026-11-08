@@ -1,0 +1,12 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=30pt \hsize=50pt \showboxdepth=3 \showboxbreadth=40
+\count1=500 \dimen1=50pt \skip1=5pt plus 2pt minus 1pt
+\output={\message{[OUT]}\showthe\pagegoal\showthe\pagetotal\showbox255\showbox1\setbox2=\box255\global\deadcycles=0}
+\insert1{\hbox{INS1}\hbox{INS2}}
+\hbox{A}
+\penalty-10000
+\hbox{B}
+\insert1{\hbox{INS3}}
+\penalty-10000
+\end

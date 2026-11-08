@@ -1,0 +1,10 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\showboxdepth=2 \showboxbreadth=40
+\chardef\mc=1
+\setbox0=\vbox{\marks\mc{X}\hbox{a}\marks\mc{Y}\hbox{b}\marks2{Z}\hbox{c}}
+\setbox1=\vsplit0 to 1pt
+\message{SF1=[\splitfirstmarks\mc] SB1=[\splitbotmarks\mc] SF2=[\splitfirstmarks2] SB2=[\splitbotmarks2] SF0=[\splitfirstmark]}
+\showbox1
+\showbox0
+\end

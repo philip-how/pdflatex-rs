@@ -115,7 +115,10 @@ impl Vm {
         if !every.is_empty() {
             self.begin_token_list(every, EVERY_PAR_TEXT);
         }
-        // §1092: `if nest_ptr=1 then build_page` is M2e.
+        // §1092: `if nest_ptr=1 then build_page` (put parskip glue on page).
+        if self.nest.len() == 1 {
+            self.build_page();
+        }
     }
 
     /// §1084: `normal_paragraph`.
@@ -1121,7 +1124,13 @@ impl Vm {
     /// directly.  Returns true when the caller must leave the box open so
     /// the reinserted token can finish the paragraph first.
     pub fn partoken_box_close(&mut self) -> bool {
-        if self.eqtb.int_par(PART_TOKEN_CONTEXT_CODE) > 0 && self.mode == HMODE {
+        self.partoken_close(1)
+    }
+
+    /// Defer closure while the configured paragraph token ends horizontal
+    /// mode. Insertions and output routines require context 2, boxes use 1.
+    pub(crate) fn partoken_close(&mut self, minimum_context: i32) -> bool {
+        if self.eqtb.int_par(PART_TOKEN_CONTEXT_CODE) >= minimum_context && self.mode == HMODE {
             self.back_input();
             self.cur_tok = Token::cs(self.par_loc);
             self.cur_cs = self.par_loc;
@@ -1480,7 +1489,7 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Penalty { penalty }) => {
                         self.try_break(penalty, false);
                     }
-                    Some(Node::Mark(_)) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
+                    Some(Node::Mark { .. }) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
                     _ => {}
                 }
                 prev_p = Some(p);
@@ -1753,7 +1762,7 @@ impl<'a> LineBreaker<'a> {
                 | Node::VList(_)
                 | Node::Rule { .. }
                 | Node::Ins { .. }
-                | Node::Mark(_)
+                | Node::Mark { .. }
                 | Node::Adjust(_)
                 | Node::Ligature { .. }
                 | Node::Disc { .. }
@@ -2753,7 +2762,7 @@ impl<'a> LineBreaker<'a> {
                 | Node::Penalty { .. }
                 | Node::Ins { .. }
                 | Node::Adjust(_)
-                | Node::Mark(_) => break,
+                | Node::Mark { .. } => break,
                 _ => return,
             }
             match self.vm.nodes.link(cur) {

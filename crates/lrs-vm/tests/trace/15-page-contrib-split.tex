@@ -1,0 +1,18 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=12pt \hsize=50pt
+\showboxdepth=2 \showboxbreadth=50
+\output={\message{[OUT]}\message{TOP=\topmark FIRST=\firstmark BOT=\botmark}\showbox255\setbox2=\box255\global\deadcycles=0}
+\mark{A}
+\hbox{a}\hbox{a2}
+\penalty-10000
+\mark{B}
+\hbox{b}
+\hbox{trigger}
+\penalty-10000
+\hbox{c}
+\mark{C}
+\hbox{c2}
+\penalty-10000
+\message{END-TOP=\topmark END-FIRST=\firstmark END-BOT=\botmark}
+\end

@@ -1,0 +1,40 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-mark-classes.tex
+(./15-page-mark-classes.tex (./prelude.tex) [OUT] T1=[] F1=[] B1=[] T2=[] F2=[] B2=[] T0=[] F0=[Z] B0=[Z] TP0=[] FP0=[Z] BP0=[Z]
+> \box255=
+\vbox(12.0+0.0)x5.00002
+.\marks1{}
+.\mark{Z}
+.\glue(\topskip) 0.0
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.8 \penalty-10000
+                  
+
+[OUT] T1=[] F1=[B] B1=[B] T2=[] F2=[Q] B2=[Q] T0=[Z] F0=[Z] B0=[Z] TP0=[Z] FP0=[Z] BP0=[Z]
+> \box255=
+\vbox(12.0+0.0)x5.55557
+.\marks1{B}
+.\marks2{Q}
+.\glue(\topskip) 0.0
+.\hbox(6.94444+0.0)x5.55557
+..\tenrm b
+
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.12 \penalty-10000
+                   
+
+END T1=[] F1=[B] B1=[B] T2=[] F2=[Q] B2=[Q] T0=[Z] B0=[Z] BP0=[Z] )
+No pages of output.

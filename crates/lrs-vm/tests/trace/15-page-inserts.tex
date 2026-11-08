@@ -1,0 +1,14 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=30pt \hsize=50pt
+\showboxdepth=3 \showboxbreadth=50
+\count1=1000 \dimen1=100pt \skip1=0pt
+\output={\message{[OUT]}\showbox255\showbox1\setbox2=\box255\global\deadcycles=0}
+\insert1{\hbox{INS}}
+\hbox{A}
+\vskip 0pt plus 1fil
+\penalty-10000
+\hbox{B}
+\vskip 0pt plus 1fil
+\penalty-10000
+\end

@@ -1,0 +1,105 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**15-page-inserts-scale.tex
+(./15-page-inserts-scale.tex (./prelude.tex) [OUT]
+> 18.17169pt.
+<output> {\message {[OUT]}\showthe \pagegoal 
+                                             \showthe \pagetotal \showbox 25...
+l.8 \penalty-10000
+                  
+
+> 6.83331pt.
+<output> ...showthe \pagegoal \showthe \pagetotal 
+                                                  \showbox 255\showbox 1\set...
+l.8 \penalty-10000
+                  
+
+> \box255=
+\vbox(18.17169+0.0)x7.50002
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.50002
+..\tenrm A
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.8 \penalty-10000
+                  
+
+> \box1=
+\vbox(13.66663+0.0)x21.66672
+.\hbox(6.83331+0.0)x21.66672
+..\tenrm I
+..\tenrm N
+..\tenrm S
+..\tenrm 1
+.\glue(\lineskip) 0.0
+.\hbox(6.83331+0.0)x21.66672
+..\tenrm I
+..\tenrm N
+..\tenrm S
+..\tenrm 2
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.8 \penalty-10000
+                  
+
+[OUT]
+> 14.76135pt.
+<output> {\message {[OUT]}\showthe \pagegoal 
+                                             \showthe \pagetotal \showbox 25...
+l.11 \penalty-10000
+                   
+
+> 6.83331pt.
+<output> ...showthe \pagegoal \showthe \pagetotal 
+                                                  \showbox 255\showbox 1\set...
+l.11 \penalty-10000
+                   
+
+> \box255=
+\vbox(14.76135+0.0)x7.08336
+.\glue(\topskip) 0.0
+.\hbox(6.83331+0.0)x7.08336
+..\tenrm B
+
+! OK.
+<to be read again> 
+                   \showbox 
+...
+l.11 \penalty-10000
+                   
+
+> \box1=
+\vbox(20.49994+0.0)x21.66672
+.\hbox(6.83331+0.0)x21.66672
+..\tenrm I
+..\tenrm N
+..\tenrm S
+..\tenrm 1
+.\glue(\lineskip) 0.0
+.\hbox(6.83331+0.0)x21.66672
+..\tenrm I
+..\tenrm N
+..\tenrm S
+..\tenrm 2
+.\hbox(6.83331+0.0)x21.66672
+..\tenrm I
+..\tenrm N
+..\tenrm S
+..\tenrm 3
+
+! OK.
+<to be read again> 
+                   \setbox 
+...
+l.11 \penalty-10000
+                   
+
+ )
+No pages of output.

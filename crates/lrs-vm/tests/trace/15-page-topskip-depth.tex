@@ -1,0 +1,15 @@
+\input prelude
+\font\tenrm=cmr10 \tenrm
+\vsize=20pt \hsize=50pt \maxdepth=2pt \topskip=10pt
+\showboxdepth=4 \showboxbreadth=50
+\output={\message{[OUT]}\showthe\pagegoal\showthe\pagetotal\showthe\pagedepth\showthe\pageshrink\showbox255\setbox2=\box255\global\deadcycles=0}
+\vskip 5pt
+\kern 3pt
+\penalty 250
+\hbox{a}
+\hbox{\vrule height 2pt depth 5pt width 10pt}
+\vss
+\hrule width 20pt height 1pt depth 0.5pt
+\hbox{c}
+\penalty-10000
+\end

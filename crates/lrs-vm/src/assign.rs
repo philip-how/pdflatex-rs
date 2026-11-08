@@ -729,7 +729,18 @@ impl Vm {
         if !done {
             self.back_input();
             self.cur_cs = q_cs;
-            let list = self.scan_toks(false, false);
+            let mut list = self.scan_toks(false, false);
+            let is_output =
+                matches!(&target, ToksTarget::Param(code) if *code == OUTPUT_ROUTINE_LOC);
+            if is_output && !list.is_empty() {
+                // §1221: `\output` is stored with enclosing braces, because
+                // `fire_up` starts it with `scan_left_brace`.
+                let mut wrapped = Vec::with_capacity(list.len() + 2);
+                wrapped.push(Token::left_brace());
+                wrapped.append(&mut list);
+                wrapped.push(Token::right_brace());
+                list = wrapped;
+            }
             copied = Some(TokenList::new(list));
         }
         let id = copied.unwrap_or_default();
