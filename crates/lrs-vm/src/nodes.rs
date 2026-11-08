@@ -15,6 +15,8 @@ use crate::Vm;
 pub const NULL_FLAG: i32 = -0x4000_0000;
 // §211: `ignore_depth` for a fresh vertical list.
 pub const IGNORE_DEPTH: i32 = -65_536_000;
+// §108: `max_dimen` = 2^30 - 1.
+pub const MAX_DIMEN: i32 = 0x3fff_ffff;
 // §640: make_box modifiers.
 pub const BOX_CODE: i32 = 0;
 pub const COPY_CODE: i32 = 1;
@@ -35,6 +37,30 @@ pub const ACC_KERN: u8 = 2;
 // §284: glue sign.
 pub const STRETCHING: u8 = 1;
 pub const SHRINKING: u8 = 2;
+// §976: value of `page_contents` (`empty` is zero).
+pub const PAGE_EMPTY: u8 = 0;
+pub const PAGE_INSERTS_ONLY: u8 = 1;
+pub const PAGE_BOX_THERE: u8 = 2;
+
+/// §645: the `to`/`spread` modifier of a box specification.  `Exactly`
+/// and `Additional` are TeX's `exactly` and `additional`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackMode {
+    Exactly,
+    Additional,
+}
+
+impl PackMode {
+    /// Convert the `spec_code` stored by `scan_spec` (snapshot-compatible
+    /// `u8`: 0 = `to`, 1 = `spread`).
+    pub fn from_spec_code(code: u8) -> PackMode {
+        if code == 0 {
+            PackMode::Exactly
+        } else {
+            PackMode::Additional
+        }
+    }
+}
 
 /// A box's common fields (`tex.web` §133-134, §140).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -72,6 +98,7 @@ pub struct UnsetNode {
     pub width: i32,
     pub height: i32,
     pub depth: i32,
+    pub shift: i32,
     pub list: Option<NodeId>,
     pub glue_stretch: i32,
     pub glue_shrink: i32,
@@ -801,23 +828,36 @@ impl Vm {
     /// §649: `begin_box`.
     pub fn begin_box(&mut self, context: BoxContext) {
         let chr = self.cur_chr;
-        if chr == BOX_CODE || chr == COPY_CODE || chr == LAST_BOX_CODE {
-            let n = if chr == BOX_CODE || chr == COPY_CODE {
-                // etex.ch §47.1079: extended register numbers.
+        if chr == BOX_CODE || chr == COPY_CODE || chr == LAST_BOX_CODE || chr == VSPLIT_CODE {
+            let boxed = if chr == VSPLIT_CODE {
                 self.scan_register_num();
-                self.cur_val.int() as u16
-            } else {
-                0
-            };
-            let boxed = match chr {
-                BOX_CODE => self.eqtb.void_box_reg(n),
-                COPY_CODE => {
-                    let b = self.eqtb.box_regs.get(n);
-                    self.nodes.copy_node_list(b)
+                let n = self.cur_val.int() as u16;
+                if !self.scan_keyword("to") {
+                    self.print_err("Missing `to' inserted");
+                    self.help(&[
+                        "I'm working on `\\vsplit<box number> to <dimen>';",
+                        "will look for the <dimen> next.",
+                    ]);
+                    self.error();
                 }
-                _ => {
-                    self.unimplemented("\\lastbox");
-                    None
+                self.scan_normal_dimen();
+                let h = self.cur_val.int();
+                self.vsplit(n, h)
+            } else {
+                let n = if chr == BOX_CODE || chr == COPY_CODE {
+                    // etex.ch §47.1079: extended register numbers.
+                    self.scan_register_num();
+                    self.cur_val.int() as u16
+                } else {
+                    0
+                };
+                match chr {
+                    BOX_CODE => self.eqtb.void_box_reg(n),
+                    COPY_CODE => {
+                        let b = self.eqtb.box_regs.get(n);
+                        self.nodes.copy_node_list(b)
+                    }
+                    _ => self.last_box(),
                 }
             };
             self.box_end(boxed, context);
@@ -842,6 +882,199 @@ impl Vm {
         } else {
             self.cur_list.space_factor = 1000;
         }
+    }
+
+    /// §1075: `\lastbox`.  Removes the last box from the current list unless
+    /// it is part of a discretionary replacement.  Returns the detached box
+    /// (whose shift is reset to zero) or `None` for a void result.
+    pub fn last_box(&mut self) -> Option<NodeId> {
+        if self.mode.abs() == MMODE {
+            self.you_cant();
+            self.help(&["Sorry; this \\lastbox will be void."]);
+            self.error();
+            return None;
+        }
+        if self.mode == VMODE && self.cur_list.head.is_none() {
+            self.you_cant();
+            self.help(&[
+                "Sorry...I usually can't take things from the current page.",
+                "This \\lastbox will therefore be void.",
+            ]);
+            self.error();
+            return None;
+        }
+        let head = self.cur_list.head?;
+        let tail = self.cur_list.tail?;
+        let is_box = matches!(
+            self.nodes.get(tail),
+            Some(Node::HList(_)) | Some(Node::VList(_))
+        );
+        if !is_box {
+            return None;
+        }
+        if head == tail {
+            self.cur_list.head = None;
+            self.cur_list.tail = None;
+            self.set_box_shift(tail, 0);
+            return Some(tail);
+        }
+        // §1075: walk to the node before `tail`, honouring `replace_count`
+        // of discretionary nodes; if the walk lands on `tail` the last box
+        // is part of a replacement list and stays put.
+        let mut q = head;
+        loop {
+            let mut p = q;
+            if let Some(Node::Disc { replace_count, .. }) = self.nodes.get(q) {
+                for _ in 0..*replace_count {
+                    if let Some(next) = self.nodes.link(p) {
+                        p = next;
+                    }
+                }
+                if p == tail {
+                    return None;
+                }
+            }
+            let next = self.nodes.link(p);
+            match next {
+                Some(n) if n == tail => break,
+                Some(n) => q = n,
+                None => return None,
+            }
+        }
+        let prev = q;
+        let boxed = tail;
+        if !matches!(
+            self.nodes.get(boxed),
+            Some(Node::HList(_)) | Some(Node::VList(_))
+        ) {
+            return None;
+        }
+        self.nodes.set_link(prev, None);
+        self.cur_list.tail = Some(prev);
+        self.set_box_shift(boxed, 0);
+        Some(boxed)
+    }
+
+    /// §1075: `\raise`, `\lower`, `\moveleft`, `\moveright`.  `chr_code` 1
+    /// negates the scanned displacement (`\raise`/`\moveleft`).
+    pub fn move_box(&mut self, vertical: bool) {
+        let chr = self.cur_chr;
+        let abs_mode = self.mode.abs();
+        let forbidden = (vertical && abs_mode == VMODE)
+            || (!vertical && (abs_mode == HMODE || abs_mode == MMODE));
+        if forbidden {
+            self.you_cant();
+            self.help(&[
+                "Sorry, but I'm not programmed to handle this case;",
+                "I'll just pretend that you didn't ask for it.",
+                "If you're in the wrong mode, you might be able to",
+                "return to the right one by typing `I}' or `I$' or `I\\par'.",
+            ]);
+            self.error();
+            return;
+        }
+        self.scan_normal_dimen();
+        let d = self.cur_val.int();
+        let amount = if chr == 0 { d } else { -d };
+        self.scan_box(BoxContext::Shifted { amount });
+    }
+
+    /// §1049: `append_glue` for `\hskip`, `\hfil`, `\vskip`, `\vss`, etc.
+    /// `cur_chr` selects one of the static glue specs (`fil_code`..) or
+    /// `skip_code` (scan an explicit specification).
+    pub fn append_glue(&mut self) {
+        let s = self.cur_chr;
+        let spec = match s {
+            0 => GlueSpec {
+                stretch: 65536,
+                stretch_order: 1,
+                ..GlueSpec::default()
+            },
+            1 => GlueSpec {
+                stretch: 65536,
+                stretch_order: 2,
+                ..GlueSpec::default()
+            },
+            2 => GlueSpec {
+                stretch: 65536,
+                stretch_order: 1,
+                shrink: 65536,
+                shrink_order: 1,
+                ..GlueSpec::default()
+            },
+            3 => GlueSpec {
+                stretch: -65536,
+                stretch_order: 1,
+                ..GlueSpec::default()
+            },
+            _ => self.scan_glue(crate::scan::ValueLevel::Glue),
+        };
+        let n = self.nodes.alloc(Node::Glue {
+            spec,
+            subtype: NORMAL,
+            leader: None,
+        });
+        self.tail_append(n);
+    }
+
+    /// §82: `you_cant` without a following help/error decision.
+    fn you_cant(&mut self) {
+        self.print_err("You can't use `");
+        self.print_cmd_chr(self.cur_cmd, self.cur_chr);
+        self.print_str("' in ");
+        self.print_mode(self.mode);
+    }
+
+    /// §1076: `\unhbox`, `\unhcopy`, `\unvbox`, `\unvcopy`.  A copy keeps
+    /// the register; the non-copy form empties it and frees the box node.
+    pub fn unpackage(&mut self) {
+        let copy = self.cur_chr == COPY_CODE as i32;
+        self.scan_register_num();
+        let n = self.cur_val.int() as u16;
+        let Some(p) = self.eqtb.box_regs.get(n) else {
+            return;
+        };
+        let is_vlist = matches!(self.nodes.get(p), Some(Node::VList(_)));
+        let compatible = match self.mode.abs() {
+            HMODE => !is_vlist,
+            VMODE => is_vlist,
+            _ => false,
+        };
+        if !compatible {
+            self.print_err("Incompatible list can't be unboxed");
+            self.help(&[
+                "Sorry, Pandora. (You sneaky devil.)",
+                "I refuse to unbox an \\hbox in vertical mode or vice versa.",
+                "And I can't open any boxes in math mode.",
+            ]);
+            self.error();
+            return;
+        }
+        let list = match self.nodes.get(p) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
+            _ => None,
+        };
+        if copy {
+            let copied = self.nodes.copy_node_list(list);
+            self.append_list(copied);
+        } else {
+            self.eqtb.void_box_reg(n);
+            self.nodes.free_node(p);
+            self.append_list(list);
+        }
+    }
+
+    /// Append a whole linked list to the current list (used by `\unbox`).
+    fn append_list(&mut self, list: Option<NodeId>) {
+        let Some(mut last) = list else { return };
+        while let Some(next) = self.nodes.link(last) {
+            last = next;
+        }
+        match self.cur_list.tail {
+            Some(tail) => self.nodes.set_link(tail, list),
+            None => self.cur_list.head = list,
+        }
+        self.cur_list.tail = Some(last);
     }
 
     /// §644: `scan_box`.
@@ -877,11 +1110,12 @@ impl Vm {
         let hbox = self.cur_list.mode == -HMODE;
         let list = self.take_current_list();
         self.pop_nest();
+        let mode = PackMode::from_spec_code(spec_code);
         let node = if hbox {
-            self.hpack(list, spec_val, spec_code)
+            self.hpack(list, spec_val, mode)
         } else {
             let max_depth = self.eqtb.dimen_par(BOX_MAX_DEPTH_CODE);
-            let b = self.vpack(list, spec_val, spec_code, max_depth);
+            let b = self.vpack(list, spec_val, mode, max_depth);
             if vtop {
                 self.vtop_adjust(b);
             }
@@ -917,9 +1151,91 @@ impl Vm {
             }
             BoxContext::Append => {
                 if let Some(n) = node {
-                    self.tail_append(n);
+                    self.append_box(n);
                 }
             }
+            BoxContext::Shifted { amount } => {
+                if let Some(n) = node {
+                    self.set_box_shift(n, amount);
+                    self.append_box(n);
+                }
+            }
+        }
+    }
+
+    /// §1075: append a finished box to the current list, inserting interline
+    /// glue in vertical mode.
+    fn append_box(&mut self, node: NodeId) {
+        if self.mode.abs() == VMODE {
+            self.append_to_vlist(node);
+            // §1075: adjustment material collected by hpack is contributed
+            // immediately after the box.
+            if let (Some(head), Some(_)) = (self.adjust_head, self.adjust_tail) {
+                self.append_list(Some(head));
+            }
+            self.adjust_head = None;
+            self.adjust_tail = None;
+            // `build_page` is M2e; the current page list stays in the main
+            // vertical list until then.
+        } else if self.mode.abs() == HMODE {
+            self.cur_list.space_factor = 1000;
+            self.tail_append(node);
+        } else {
+            // Math boxes become `sub_box` noads in M2c; until noads exist the
+            // box is appended directly so later math work has the node.
+            self.tail_append(node);
+        }
+    }
+
+    /// §1074: `append_to_vlist` (§679): baseline-skip glue before `b`, then
+    /// `b`, and record its depth as the new `prev_depth`.
+    pub fn append_to_vlist(&mut self, b: NodeId) {
+        let prev_depth = self.cur_list.prev_depth;
+        if prev_depth > IGNORE_DEPTH {
+            let height = match self.nodes.get(b) {
+                Some(Node::HList(n)) | Some(Node::VList(n)) => n.height,
+                Some(Node::Rule { height, .. }) => *height,
+                _ => 0,
+            };
+            let d = self.eqtb.glue_par(BASELINE_SKIP_CODE).width - prev_depth - height;
+            let glue = if d < self.eqtb.dimen_par(LINE_SKIP_LIMIT_CODE) {
+                self.new_param_glue(LINE_SKIP_CODE)
+            } else {
+                let mut spec = self.eqtb.glue_par(BASELINE_SKIP_CODE);
+                spec.width = d;
+                self.nodes.alloc(Node::Glue {
+                    spec,
+                    subtype: BASELINE_SKIP_CODE as u8 + 1,
+                    leader: None,
+                })
+            };
+            self.tail_append(glue);
+        }
+        self.tail_append(b);
+        self.cur_list.prev_depth = match self.nodes.get(b) {
+            Some(Node::HList(n)) | Some(Node::VList(n)) => n.depth,
+            Some(Node::Rule { depth, .. }) => *depth,
+            _ => 0,
+        };
+    }
+
+    /// §1074: `new_param_glue`.
+    fn new_param_glue(&mut self, code: usize) -> NodeId {
+        let spec = self.eqtb.glue_par(code);
+        self.nodes.alloc(Node::Glue {
+            spec,
+            subtype: code as u8 + 1,
+            leader: None,
+        })
+    }
+
+    /// §1075: store `box_context` as the box's shift amount.  Boxes and
+    /// unset nodes carry a shift; rules never do.
+    fn set_box_shift(&mut self, id: NodeId, amount: i32) {
+        match self.nodes.get_mut(id) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => b.shift = amount,
+            Some(Node::Unset(u)) => u.shift = amount,
+            _ => {}
         }
     }
 
@@ -927,12 +1243,7 @@ impl Vm {
     // hpack / vpack (§649-679).
     // ---------------------------------------------------------------
 
-    /// Fill `total_stretch`/`total_shrink` for one glue spec.
-    fn count_glue(spec: &GlueSpec, stretch: &mut [i32; 4], shrink: &mut [i32; 4]) {
-        stretch[(spec.stretch_order as usize).min(3)] += spec.stretch;
-        shrink[(spec.shrink_order as usize).min(3)] += spec.shrink;
-    }
-
+    /// `last_stretch_order` of §668: the largest order with a nonzero total.
     fn stretch_order(total: &[i32; 4]) -> u8 {
         if total[3] != 0 {
             3
@@ -945,19 +1256,78 @@ impl Vm {
         }
     }
 
-    /// §649: `hpack`.
-    pub fn hpack(&mut self, list: Option<NodeId>, w: i32, m: u8) -> NodeId {
+    /// Append one node to the adjustment list enabled by `adjust_tail`.
+    fn append_to_adjust(&mut self, id: NodeId) {
+        self.nodes.set_link(id, None);
+        match self.adjust_tail {
+            Some(tail) => {
+                self.nodes.set_link(tail, Some(id));
+                self.adjust_tail = Some(id);
+            }
+            None => {
+                self.adjust_head = Some(id);
+                self.adjust_tail = Some(id);
+            }
+        }
+    }
+
+    /// Append a whole (already linked) list to the adjustment list, as
+    /// `\vadjust` material is transferred by §649.
+    fn append_adjust_list(&mut self, list: Option<NodeId>) {
+        let Some(mut last) = list else { return };
+        while let Some(next) = self.nodes.link(last) {
+            last = next;
+        }
+        match self.adjust_tail {
+            Some(tail) => {
+                self.nodes.set_link(tail, list);
+                self.adjust_tail = Some(last);
+            }
+            None => {
+                self.adjust_head = list;
+                self.adjust_tail = Some(last);
+            }
+        }
+    }
+
+    /// §649: `hpack`.  Consumes `list` (its nodes are either linked into the
+    /// result or moved to the adjustment list) and returns the new hlist.
+    /// `w` is in scaled points; `last_badness` is left as TeX leaves it.
+    pub fn hpack(&mut self, list: Option<NodeId>, w: i32, m: PackMode) -> NodeId {
+        self.last_badness = 0;
         let mut total_stretch = [0i32; 4];
         let mut total_shrink = [0i32; 4];
         let (mut h, mut d, mut x) = (0i32, 0i32, 0i32);
+        let mut head = list;
+        let mut prev: Option<NodeId> = None;
         let mut p = list;
         while let Some(id) = p {
             let next = self.nodes.link(id);
-            match self.nodes.get(id) {
+            let node = self.nodes.get(id).cloned();
+            // §649: ins/mark/adjust move to the adjustment list when one is
+            // active; otherwise they are simply ignored for dimensions.
+            if self.adjust_tail.is_some()
+                && matches!(
+                    node,
+                    Some(Node::Ins { .. }) | Some(Node::Mark(_)) | Some(Node::Adjust(_))
+                )
+            {
+                match prev {
+                    Some(q) => self.nodes.set_link(q, next),
+                    None => head = next,
+                }
+                match node {
+                    Some(Node::Adjust(inner)) => {
+                        self.append_adjust_list(inner);
+                        self.nodes.free_node(id);
+                    }
+                    _ => self.append_to_adjust(id),
+                }
+                p = next;
+                continue;
+            }
+            match node {
                 Some(Node::Char { font, character }) => {
-                    let (font, character) = (*font, *character);
-                    let info = self.font(font).char_info(character);
-                    let _ = info;
                     x += self.font(font).char_width(character);
                     h = h.max(self.font(font).char_height(character));
                     d = d.max(self.font(font).char_depth(character));
@@ -977,9 +1347,9 @@ impl Vm {
                     height,
                     depth,
                 }) => {
-                    x += *width;
-                    h = h.max(*height);
-                    d = d.max(*depth);
+                    x += width;
+                    h = h.max(height);
+                    d = d.max(depth);
                 }
                 Some(Node::Glue {
                     spec,
@@ -987,74 +1357,124 @@ impl Vm {
                     leader,
                 }) => {
                     x += spec.width;
-                    Self::count_glue(spec, &mut total_stretch, &mut total_shrink);
-                    if *subtype >= A_LEADERS {
+                    total_stretch[(spec.stretch_order as usize).min(3)] += spec.stretch;
+                    total_shrink[(spec.shrink_order as usize).min(3)] += spec.shrink;
+                    if subtype >= A_LEADERS {
                         if let Some(l) = leader {
-                            if let Some(lb) = self.node_box_dims(*l) {
-                                h = h.max(lb.0);
-                                d = d.max(lb.1);
+                            if let Some((lh, ld)) = self.node_box_dims(l) {
+                                h = h.max(lh);
+                                d = d.max(ld);
                             }
                         }
                     }
                 }
-                Some(Node::Kern { width, .. }) => x += *width,
-                Some(Node::Math { width, .. }) => x += *width,
+                Some(Node::Kern { width, .. }) => x += width,
+                Some(Node::Math { width, .. }) => x += width,
                 Some(Node::Ligature {
                     font, character, ..
                 }) => {
-                    let (font, character) = (*font, *character);
                     x += self.font(font).char_width(character);
                     h = h.max(self.font(font).char_height(character));
                     d = d.max(self.font(font).char_depth(character));
                 }
                 _ => {}
             }
+            prev = Some(id);
             p = next;
         }
         let mut b = BoxNode::empty(0);
-        b.width = if m == 1 { x + w } else { w };
         b.height = h;
         b.depth = d;
+        b.width = if m == PackMode::Additional { x + w } else { w };
         let excess = b.width - x;
-        if excess > 0 {
-            let o = Self::stretch_order(&total_stretch);
-            b.glue_order = o;
-            if total_stretch[o as usize] != 0 {
-                b.glue_sign = STRETCHING;
-                b.glue_set = excess as f64 / total_stretch[o as usize] as f64;
+        let glue = if excess > 0 {
+            let order = Self::stretch_order(&total_stretch);
+            let total = total_stretch[order as usize];
+            if total != 0 {
+                (STRETCHING, order, excess as f64 / total as f64)
             } else {
-                b.glue_sign = NORMAL;
-                b.glue_set = 0.0;
-            };
+                (NORMAL, order, 0.0)
+            }
         } else if excess < 0 {
-            let o = Self::stretch_order(&total_shrink);
-            b.glue_order = o;
-            let shrink = total_shrink[o as usize];
-            if shrink != 0 {
-                b.glue_sign = SHRINKING;
-                b.glue_set = (-excess) as f64 / shrink as f64;
+            let order = Self::stretch_order(&total_shrink);
+            let total = total_shrink[order as usize];
+            if total != 0 {
+                (SHRINKING, order, (-excess) as f64 / total as f64)
             } else {
-                b.glue_sign = NORMAL;
-                b.glue_set = 0.0;
-            };
-            if shrink < -excess && o == 0 {
-                b.glue_set = 1.0;
+                (NORMAL, order, 0.0)
+            }
+        } else {
+            (NORMAL, 0, 0.0)
+        };
+        b.glue_sign = glue.0;
+        b.glue_order = glue.1;
+        b.glue_set = glue.2;
+        let underfull = excess > 0 && glue.1 == 0 && head.is_some();
+        let needed = -excess;
+        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overfull = excess < 0 && overage > 0 && glue.1 == 0 && head.is_some();
+        let hfuzz = self.eqtb.dimen_par(HFUZZ_CODE);
+        let hbadness = self.eqtb.int_par(HBADNESS_CODE);
+        if underfull {
+            self.last_badness = crate::arith::badness(excess, total_stretch[0]);
+        } else if overfull {
+            self.last_badness = 1_000_000;
+            b.glue_set = 1.0;
+            if overage > hfuzz || hbadness < 100 {
+                let rule = self.eqtb.dimen_par(OVERFULL_RULE_CODE);
+                if rule > 0 && overage > hfuzz {
+                    let new_rule = self.nodes.alloc(Node::Rule {
+                        width: rule,
+                        height: NULL_FLAG,
+                        depth: NULL_FLAG,
+                    });
+                    let mut tail = head.expect("overfull rules need a list");
+                    while let Some(next) = self.nodes.link(tail) {
+                        tail = next;
+                    }
+                    self.nodes.set_link(tail, Some(new_rule));
+                }
+            }
+        } else if excess < 0 && glue.1 == 0 && head.is_some() {
+            self.last_badness = crate::arith::badness(needed, total_shrink[0]);
+        }
+        b.list = head;
+        let id = self.nodes.alloc(Node::HList(b));
+        if underfull {
+            if self.last_badness > hbadness {
+                self.print_ln();
+                self.print_nl(if self.last_badness > 100 {
+                    "Underfull"
+                } else {
+                    "Loose"
+                });
+                self.print_str(" \\hbox (badness ");
+                self.print_int(self.last_badness);
+                self.finish_pack_message(id);
+            }
+        } else if overfull {
+            if overage > hfuzz || hbadness < 100 {
+                self.print_ln();
+                self.print_nl("Overfull \\hbox (");
+                self.print_scaled(overage);
+                self.print_str("pt too wide");
+                self.finish_pack_message(id);
+            }
+        } else if excess < 0 && glue.1 == 0 && head.is_some() {
+            if self.last_badness > hbadness {
+                self.print_ln();
+                self.print_nl("Tight \\hbox (badness ");
+                self.print_int(self.last_badness);
+                self.finish_pack_message(id);
             }
         }
-        b.list = list;
-        self.nodes.alloc(Node::HList(b))
+        id
     }
 
-    fn node_box_dims(&self, id: NodeId) -> Option<(i32, i32)> {
-        match self.nodes.get(id)? {
-            Node::HList(b) | Node::VList(b) => Some((b.height, b.depth)),
-            Node::Rule { height, depth, .. } => Some((*height, *depth)),
-            _ => None,
-        }
-    }
-
-    /// §668: `vpackage`.
-    pub fn vpack(&mut self, list: Option<NodeId>, h: i32, m: u8, max_depth: i32) -> NodeId {
+    /// §668: `vpackage`.  `l` is the maximum depth (`\boxmaxdepth` for
+    /// `\vbox`, `\splitmaxdepth` for `\vsplit`).
+    pub fn vpack(&mut self, list: Option<NodeId>, h: i32, m: PackMode, max_depth: i32) -> NodeId {
+        self.last_badness = 0;
         let mut total_stretch = [0i32; 4];
         let mut total_shrink = [0i32; 4];
         let (mut w, mut d, mut x) = (0i32, 0i32, 0i32);
@@ -1086,9 +1506,11 @@ impl Vm {
                     subtype,
                     leader,
                 }) => {
-                    x += d + spec.width;
+                    x += d;
                     d = 0;
-                    Self::count_glue(spec, &mut total_stretch, &mut total_shrink);
+                    x += spec.width;
+                    total_stretch[(spec.stretch_order as usize).min(3)] += spec.stretch;
+                    total_shrink[(spec.shrink_order as usize).min(3)] += spec.shrink;
                     if *subtype >= A_LEADERS {
                         if let Some(l) = leader {
                             if let Some((_, _, lw)) = self.node_box_dims3(*l) {
@@ -1114,35 +1536,406 @@ impl Vm {
             d
         };
         b.depth = used_d;
-        b.height = if m == 1 { x + h } else { h };
+        b.height = if m == PackMode::Additional { x + h } else { h };
         let excess = b.height - x;
-        if excess > 0 {
-            let o = Self::stretch_order(&total_stretch);
-            b.glue_order = o;
-            if total_stretch[o as usize] != 0 {
-                b.glue_sign = STRETCHING;
-                b.glue_set = excess as f64 / total_stretch[o as usize] as f64;
+        let glue = if excess > 0 {
+            let order = Self::stretch_order(&total_stretch);
+            let total = total_stretch[order as usize];
+            if total != 0 {
+                (STRETCHING, order, excess as f64 / total as f64)
             } else {
-                b.glue_sign = NORMAL;
-                b.glue_set = 0.0;
-            };
-        } else if excess < 0 {
-            let o = Self::stretch_order(&total_shrink);
-            b.glue_order = o;
-            let shrink = total_shrink[o as usize];
-            if shrink != 0 {
-                b.glue_sign = SHRINKING;
-                b.glue_set = (-excess) as f64 / shrink as f64;
-            } else {
-                b.glue_sign = NORMAL;
-                b.glue_set = 0.0;
-            };
-            if shrink < -excess && o == 0 {
-                b.glue_set = 1.0;
+                (NORMAL, order, 0.0)
             }
+        } else if excess < 0 {
+            let order = Self::stretch_order(&total_shrink);
+            let total = total_shrink[order as usize];
+            if total != 0 {
+                (SHRINKING, order, (-excess) as f64 / total as f64)
+            } else {
+                (NORMAL, order, 0.0)
+            }
+        } else {
+            (NORMAL, 0, 0.0)
+        };
+        b.glue_sign = glue.0;
+        b.glue_order = glue.1;
+        b.glue_set = glue.2;
+        let underfull = excess > 0 && glue.1 == 0 && list.is_some();
+        let needed = -excess;
+        let overage = if excess < 0 { needed - total_shrink[0] } else { 0 };
+        let overfull = excess < 0 && overage > 0 && glue.1 == 0 && list.is_some();
+        let vfuzz = self.eqtb.dimen_par(VFUZZ_CODE);
+        let vbadness = self.eqtb.int_par(VBADNESS_CODE);
+        if underfull {
+            self.last_badness = crate::arith::badness(excess, total_stretch[0]);
+        } else if overfull {
+            self.last_badness = 1_000_000;
+            b.glue_set = 1.0;
+        } else if excess < 0 && glue.1 == 0 && list.is_some() {
+            self.last_badness = crate::arith::badness(needed, total_shrink[0]);
         }
         b.list = list;
-        self.nodes.alloc(Node::VList(b))
+        let id = self.nodes.alloc(Node::VList(b));
+        if underfull {
+            if self.last_badness > vbadness {
+                self.print_ln();
+                self.print_nl(if self.last_badness > 100 {
+                    "Underfull"
+                } else {
+                    "Loose"
+                });
+                self.print_str(" \\vbox (badness ");
+                self.print_int(self.last_badness);
+                self.finish_pack_message(id);
+            }
+        } else if overfull {
+            if overage > vfuzz || vbadness < 100 {
+                self.print_ln();
+                self.print_nl("Overfull \\vbox (");
+                self.print_scaled(overage);
+                self.print_str("pt too high");
+                self.finish_pack_message(id);
+            }
+        } else if excess < 0 && glue.1 == 0 && list.is_some() {
+            if self.last_badness > vbadness {
+                self.print_ln();
+                self.print_nl("Tight \\vbox (badness ");
+                self.print_int(self.last_badness);
+                self.finish_pack_message(id);
+            }
+        }
+        id
+    }
+
+    /// `common_ending` of §649/§668: finish the `) ...` part of an
+    /// over/underfull message, then show the offending box in a diagnostic.
+    fn finish_pack_message(&mut self, id: NodeId) {
+        if self.output_active {
+            self.print_str(") has occurred while \\output is active");
+        } else if self.pack_begin_line != 0 {
+            if self.pack_begin_line > 0 {
+                self.print_str(") in paragraph at lines ");
+            } else {
+                self.print_str(") in alignment at lines ");
+            }
+            self.print_int(self.pack_begin_line.abs());
+            self.print_str("--");
+        } else {
+            self.print_str(") detected at line ");
+            self.print_int(self.current_line());
+        }
+        let list = match self.nodes.get(id) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
+            _ => None,
+        };
+        self.print_ln();
+        self.font_in_short_display = FontId::NULL;
+        self.short_display(list);
+        self.print_ln();
+        self.begin_diagnostic();
+        self.show_box(id);
+        self.end_diagnostic(true);
+    }
+
+    // ---------------------------------------------------------------
+    // Breaking vertical lists (§976-§982).
+    // ---------------------------------------------------------------
+
+    /// §974: `prune_page_top`.  Delete glue/kern/penalty before the first
+    /// box or rule, inserting fresh `\splittopskip` glue (reduced by the
+    /// first box's height) before that box.
+    fn prune_page_top(&mut self, p: Option<NodeId>) -> Option<NodeId> {
+        let mut head = p;
+        let mut prev: Option<NodeId> = None;
+        let mut cur = p;
+        while let Some(id) = cur {
+            let next = self.nodes.link(id);
+            let node = self.nodes.get(id).cloned();
+            match node {
+                Some(Node::HList(_)) | Some(Node::VList(_)) | Some(Node::Rule { .. }) => {
+                    let height = match node {
+                        Some(Node::HList(ref b)) | Some(Node::VList(ref b)) => b.height,
+                        Some(Node::Rule { height, .. }) => height,
+                        _ => 0,
+                    };
+                    let mut spec = self.eqtb.glue_par(SPLIT_TOP_SKIP_CODE);
+                    spec.width = if spec.width > height {
+                        spec.width - height
+                    } else {
+                        0
+                    };
+                    let glue = self.nodes.alloc(Node::Glue {
+                        spec,
+                        subtype: SPLIT_TOP_SKIP_CODE as u8 + 1,
+                        leader: None,
+                    });
+                    self.nodes.set_link(glue, Some(id));
+                    match prev {
+                        Some(q) => self.nodes.set_link(q, Some(glue)),
+                        None => head = Some(glue),
+                    }
+                    return head;
+                }
+                Some(Node::Whatsit(_)) | Some(Node::Mark(_)) | Some(Node::Ins { .. }) => {
+                    prev = Some(id);
+                    cur = next;
+                }
+                Some(Node::Glue { .. })
+                | Some(Node::Kern { .. })
+                | Some(Node::Penalty { .. }) => {
+                    match prev {
+                        Some(q) => self.nodes.set_link(q, next),
+                        None => head = next,
+                    }
+                    self.nodes.set_link(id, None);
+                    self.nodes.flush_node_list(Some(id));
+                    cur = next;
+                }
+                _ => {
+                    prev = Some(id);
+                    cur = next;
+                }
+            }
+        }
+        head
+    }
+
+    /// §975: `vert_break`.  Finds the best initial segment of `p` whose
+    /// height is `h` (with maximum depth `d`), or `None` when the artificial
+    /// forced break at the end is best.
+    fn vert_break(&mut self, p: Option<NodeId>, h: i32, d: i32) -> Option<NodeId> {
+        const INF_PENALTY: i32 = 10_000;
+        const EJECT_PENALTY: i32 = -10_000;
+        const AWFUL_BAD: i32 = 0x3fff_ffff;
+        const DEPLORABLE: i32 = 100_000;
+        let mut prev_p = p;
+        let mut least_cost = AWFUL_BAD;
+        let mut active = [0i32; 7];
+        let (mut cur_height, mut prev_dp) = (0i32, 0i32);
+        let mut best_place = None;
+        let mut cur = p;
+        loop {
+            let mut pi = INF_PENALTY;
+            let mut pending_glue: Option<GlueSpec> = None;
+            let mut pending_kern: Option<i32> = None;
+            if cur.is_none() {
+                pi = EJECT_PENALTY;
+            }
+            if let Some(id) = cur {
+                let node = self.nodes.get(id).cloned();
+                match node {
+                    Some(Node::HList(ref b)) | Some(Node::VList(ref b)) => {
+                        cur_height += prev_dp + b.height;
+                        prev_dp = b.depth;
+                        if prev_dp > d {
+                            cur_height += prev_dp - d;
+                            prev_dp = d;
+                        }
+                        prev_p = cur;
+                        cur = self.nodes.link(id);
+                        continue;
+                    }
+                    Some(Node::Rule { height, depth, .. }) => {
+                        cur_height += prev_dp + height;
+                        prev_dp = depth;
+                        if prev_dp > d {
+                            cur_height += prev_dp - d;
+                            prev_dp = d;
+                        }
+                        prev_p = cur;
+                        cur = self.nodes.link(id);
+                        continue;
+                    }
+                    Some(Node::Whatsit(_)) | Some(Node::Mark(_)) | Some(Node::Ins { .. }) => {
+                        if prev_dp > d {
+                            cur_height += prev_dp - d;
+                            prev_dp = d;
+                        }
+                        prev_p = cur;
+                        cur = self.nodes.link(id);
+                        continue;
+                    }
+                    Some(Node::Glue { spec, .. }) => {
+                        let preceding_glue =
+                            matches!(prev_p.and_then(|q| self.nodes.get(q)), Some(Node::Glue { .. }));
+                        let mut repaired = spec;
+                        if repaired.shrink != 0 && repaired.shrink_order != 0 {
+                            self.print_err("Infinite glue shrinkage found in box being split");
+                            self.help(&[
+                                "The box you are \\vsplitting contains some infinitely",
+                                "shrinkable glue, e.g., `\\vss' or `\\vskip 0pt minus 1fil'.",
+                                "Such glue doesn't belong there; but you can safely proceed,",
+                                "since the offensive shrinkability has been made finite.",
+                            ]);
+                            self.error();
+                            repaired.shrink_order = 0;
+                            if let Some(Node::Glue { spec: s, .. }) = self.nodes.get_mut(id) {
+                                *s = repaired;
+                            }
+                        }
+                        if preceding_glue {
+                            active[2 + repaired.stretch_order as usize] += repaired.stretch;
+                            active[6] += repaired.shrink;
+                            cur_height += prev_dp + repaired.width;
+                            prev_dp = 0;
+                            if prev_dp > d {
+                                cur_height += prev_dp - d;
+                                prev_dp = d;
+                            }
+                            prev_p = cur;
+                            cur = self.nodes.link(id);
+                            continue;
+                        }
+                        pi = 0;
+                        pending_glue = Some(repaired);
+                    }
+                    Some(Node::Kern { width, .. }) => {
+                        let next_type = self
+                            .nodes
+                            .link(id)
+                            .and_then(|q| self.nodes.get(q).cloned());
+                        let break_follows = matches!(next_type, Some(Node::Glue { .. }));
+                        if !break_follows {
+                            cur_height += prev_dp + width;
+                            prev_dp = 0;
+                            if prev_dp > d {
+                                cur_height += prev_dp - d;
+                                prev_dp = d;
+                            }
+                            prev_p = cur;
+                            cur = self.nodes.link(id);
+                            continue;
+                        }
+                        pi = 0;
+                        pending_kern = Some(width);
+                    }
+                    Some(Node::Penalty { penalty }) => pi = penalty,
+                    _ => {
+                        if prev_dp > d {
+                            cur_height += prev_dp - d;
+                            prev_dp = d;
+                        }
+                        prev_p = cur;
+                        cur = self.nodes.link(id);
+                        continue;
+                    }
+                }
+            }
+            if pi < INF_PENALTY {
+                let badness = if cur_height < h {
+                    if active[3] != 0 || active[4] != 0 || active[5] != 0 {
+                        0
+                    } else {
+                        crate::arith::badness(h - cur_height, active[2])
+                    }
+                } else if cur_height - h > active[6] {
+                    AWFUL_BAD
+                } else {
+                    crate::arith::badness(cur_height - h, active[6])
+                };
+                let mut b = badness;
+                if b < AWFUL_BAD {
+                    if pi <= EJECT_PENALTY {
+                        b = pi;
+                    } else if b < INF_PENALTY {
+                        b += pi;
+                    } else {
+                        b = DEPLORABLE;
+                    }
+                }
+                if b <= least_cost {
+                    best_place = cur;
+                    least_cost = b;
+                }
+                if b == AWFUL_BAD || pi <= EJECT_PENALTY {
+                    return best_place;
+                }
+            }
+            if let Some(spec) = pending_glue {
+                active[2 + spec.stretch_order as usize] += spec.stretch;
+                active[6] += spec.shrink;
+                cur_height += prev_dp + spec.width;
+                prev_dp = 0;
+            } else if let Some(width) = pending_kern {
+                cur_height += prev_dp + width;
+                prev_dp = 0;
+            }
+            if prev_dp > d {
+                cur_height += prev_dp - d;
+                prev_dp = d;
+            }
+            prev_p = cur;
+            cur = cur.and_then(|id| self.nodes.link(id));
+        }
+    }
+
+    /// §976: `vsplit`.  Splits the best initial segment of height `h` off
+    /// box register `n`, replaces the register by the pruned remainder and
+    /// returns the split-off box (or `None` for a void/incompatible box).
+    pub fn vsplit(&mut self, n: u16, h: i32) -> Option<NodeId> {
+        self.split_first_mark = None;
+        self.split_bot_mark = None;
+        let v = self.eqtb.box_regs.get(n)?;
+        let list = match self.nodes.get(v) {
+            Some(Node::VList(b)) => b.list,
+            Some(Node::HList(_)) => {
+                self.print_err("");
+                self.print_esc("vsplit");
+                self.print_str(" needs a ");
+                self.print_esc("vbox");
+                self.help(&[
+                    "The box you are trying to split is an \\hbox.",
+                    "I can't split such a box, so I'll leave it alone.",
+                ]);
+                self.error();
+                return None;
+            }
+            _ => return None,
+        };
+        let max_depth = self.eqtb.dimen_par(SPLIT_MAX_DEPTH_CODE);
+        let q = self.vert_break(list, h, max_depth);
+        let mut first_segment = list;
+        if list == q {
+            first_segment = None;
+        } else if let Some(mut p) = list {
+            loop {
+                if let Some(Node::Mark(tokens)) = self.nodes.get(p) {
+                    let tokens = tokens.clone();
+                    if self.split_first_mark.is_none() {
+                        self.split_first_mark = Some(tokens.clone());
+                        self.split_bot_mark = Some(tokens);
+                    } else {
+                        self.split_bot_mark = Some(tokens);
+                    }
+                }
+                let next = self.nodes.link(p);
+                if next == q {
+                    self.nodes.set_link(p, None);
+                    break;
+                }
+                match next {
+                    Some(node) => p = node,
+                    None => break,
+                }
+            }
+        }
+        let remainder = self.prune_page_top(q);
+        self.nodes.free_node(v);
+        if let Some(remainder) = remainder {
+            let new_box = self.vpack(Some(remainder), 0, PackMode::Additional, MAX_DIMEN);
+            self.eqtb.replace_box_reg(n, Some(new_box));
+        } else {
+            self.eqtb.replace_box_reg(n, None);
+        }
+        Some(self.vpack(first_segment, h, PackMode::Exactly, max_depth))
+    }
+
+    fn node_box_dims(&self, id: NodeId) -> Option<(i32, i32)> {
+        match self.nodes.get(id)? {
+            Node::HList(b) | Node::VList(b) => Some((b.height, b.depth)),
+            Node::Rule { height, depth, .. } => Some((*height, *depth)),
+            _ => None,
+        }
     }
 
     fn node_box_dims3(&self, id: NodeId) -> Option<(i32, i32, i32)> {
@@ -1641,8 +2434,26 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("box", MAKE_BOX, BOX_CODE);
     r.primitive("copy", MAKE_BOX, COPY_CODE);
     r.primitive("kern", KERN, 0);
-    r.primitive("hskip", HSKIP, 0);
-    r.primitive("vskip", VSKIP, 0);
+    r.primitive("hskip", HSKIP, 4);
+    r.primitive("hfil", HSKIP, 0);
+    r.primitive("hfill", HSKIP, 1);
+    r.primitive("hss", HSKIP, 2);
+    r.primitive("hfilneg", HSKIP, 3);
+    r.primitive("vskip", VSKIP, 4);
+    r.primitive("vfil", VSKIP, 0);
+    r.primitive("vfill", VSKIP, 1);
+    r.primitive("vss", VSKIP, 2);
+    r.primitive("vfilneg", VSKIP, 3);
+    r.primitive("moveleft", HMOVE, 1);
+    r.primitive("moveright", HMOVE, 0);
+    r.primitive("raise", VMOVE, 1);
+    r.primitive("lower", VMOVE, 0);
+    r.primitive("lastbox", MAKE_BOX, LAST_BOX_CODE);
+    r.primitive("vsplit", MAKE_BOX, VSPLIT_CODE);
+    r.primitive("unhbox", UN_HBOX, 0);
+    r.primitive("unhcopy", UN_HBOX, 1);
+    r.primitive("unvbox", UN_VBOX, 0);
+    r.primitive("unvcopy", UN_VBOX, 1);
     r.primitive("penalty", BREAK_PENALTY, 0);
     r.primitive("vrule", VRULE, 0);
     r.primitive("hrule", HRULE, 0);
@@ -1655,6 +2466,10 @@ pub enum BoxContext {
     Register { index: u16, global: bool },
     /// `\hbox{...}` / `\vbox{...}` used as an ordinary item.
     Append,
+    /// Append shifted by `amount` s.p.  `\raise`/`\lower` and
+    /// `\moveleft`/`\moveright` supply a `box_context` below `box_flag`
+    /// (§1075), stored as the box's `shift_amount`.
+    Shifted { amount: i32 },
 }
 
 #[cfg(test)]
@@ -1706,7 +2521,7 @@ mod tests {
     fn replacing_a_box_register_flushes_the_old_box() {
         let mut vm = Vm::new(BATCH_MODE, true);
         for _ in 0..1000 {
-            let boxed = vm.hpack(None, 0, 0);
+            let boxed = vm.hpack(None, 0, PackMode::Exactly);
             vm.assign_box_reg(0, Some(boxed), false);
         }
         assert!(
@@ -1723,7 +2538,7 @@ mod tests {
         let mut vm = Vm::new(BATCH_MODE, true);
         for _ in 0..1000 {
             vm.new_save_level(0);
-            let boxed = vm.hpack(None, 0, 0);
+            let boxed = vm.hpack(None, 0, PackMode::Exactly);
             vm.assign_box_reg(0, Some(boxed), false);
             vm.unsave();
         }
