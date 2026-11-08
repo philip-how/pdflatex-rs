@@ -41,11 +41,11 @@ MEMORY = "Here is how much of TeX's memory you used:"
 def text_lines(stream):
     """Yield logical lines without their newline, like str.splitlines().
 
-    Text-mode stdin already translates CRLF; only the final LF is removed so
-    that a lone CR inside a line is preserved as before.
+    Text-mode stdin translates CRLF. Splitting each physical line also
+    preserves the old treatment of form feeds and Unicode line separators.
     """
     for raw in stream:
-        yield raw[:-1] if raw.endswith("\n") else raw
+        yield from raw.splitlines()
 
 
 def normalize(lines):

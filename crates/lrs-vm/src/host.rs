@@ -259,11 +259,14 @@ impl Host {
         // `find_input_file` (texmfmp.c) and kpathsea accept any readable
         // non-directory, including device files such as `/dev/null`; the
         // pdf* file primitives must see those too, not only regular files.
-        if p.exists() && !p.is_dir() {
+        if readable_input(p) {
             let display = local_display(name);
             return Some((p.to_path_buf(), display));
         }
         let found = kpse()?.find(name, format)?;
+        if !readable_input(&found) {
+            return None;
+        }
         let display = local_display(&found.to_string_lossy());
         Some((found, display))
     }
@@ -416,5 +419,25 @@ mod tests {
         assert!(display.ends_with("article.cls"));
         let (path, _) = Host::find_file("cmr10.tfm", lrs_kpse::Format::Tfm).expect("cmr10.tfm");
         assert!(path.ends_with("cmr10.tfm"));
+    }
+}
+
+// Match kpathsea's readability check without opening a device or FIFO.
+fn readable_input(path: &Path) -> bool {
+    if path.is_dir() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(name) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+            return false;
+        };
+        // SAFETY: name is NUL-terminated and access does not retain its pointer.
+        unsafe { libc::access(name.as_ptr(), libc::R_OK) == 0 }
+    }
+    #[cfg(not(unix))]
+    {
+        File::open(path).is_ok()
     }
 }

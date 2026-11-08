@@ -18,7 +18,7 @@ impl Vm {
     /// the input nesting level reaches `\tracingstacklevels`.
     fn tracing_stack_visible(&self) -> bool {
         let levels = self.eqtb.int_par(TRACING_STACK_LEVELS_CODE);
-        levels == 0 || self.input_ptr() < levels as usize
+        levels == 0 || (levels > 0 && self.input_ptr() < levels as usize)
     }
 
     /// `tracingstacklevels.ch` <Show the text of the macro being expanded>:

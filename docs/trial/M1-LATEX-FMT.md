@@ -18,7 +18,7 @@ Each engine is capped by `ENGINE_TIMEOUT` (default 45 s) and `ulimit -f`
 memory.  A nonzero engine status is reported as `ENGINE FAILED` and the
 driver exits 3 even when the two truncated prefixes happen to match.
 
-## Status (2026-11-08 21:25 UTC)
+## Status (2026-11-08)
 
 Furthest reached after the diagnostic fixes: normalized line **23,261,588**
 of the traced real format build, first difference at **23,261,589**:
@@ -107,7 +107,14 @@ were developed independently as schema 4, and bincode layout differs from
 both; all older `.lfmt` files must be rebuilt (the test suite builds fresh
 formats).
 
-Regression suite: `cargo test -p lrs-vm -p lrs-kpse`, PASSING=176
+Regression suite: `cargo test -p lrs-vm -p lrs-kpse`, PASSING=177
 (`26-tracingstacklevels-macros`, `26-tracingstacklevels-input`,
 `26-showstream`, `26-unless-print-trace`, `26-read-readline-print` are the
 new live pdfTeX checks; `26-showstream.out` is compared byte-for-byte).
+
+Grok re-review found no merge blockers. Manager follow-ups also correct
+negative tracing-stack argument suppression (`27-tracingstacklevels-negative`),
+require readable input paths (a mode-000 file now matches pdfTeX's empty
+filesize result), and preserve the old normalizer's splitlines behavior for
+form feeds and other line separators while streaming. The primitive-status
+table has been refreshed. The full VM/kpse suite remains green.
