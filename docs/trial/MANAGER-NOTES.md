@@ -79,8 +79,8 @@ next.  Keep it short; replace, don't append history.
    suite green; negative-level trace matches live pdfTeX, PASSING=177.
    Mode-000 file lookup and all Python splitlines separator fixtures verified.
    Merged source exactly matches tested candidate; combined snapshot schema5.
-   Format still incomplete: reviewed source passesfontmath and reaches
-   latex.ltx22348/22349,newmarks missing. No format/reload acceptance;
+   Format still incomplete: reviewed source passes fontmath and markclasses,
+   stops at genuine pdfglyphtounicode gap. No format/reload acceptance;
    partokencontext horizontalfinish implemented, other sites remain.
    Earlier suspected noexpand-unless display mismatch was not reproduced
    by Grok re-review (both engines trace relax); don't treat it as a blocker.
@@ -134,20 +134,18 @@ next.  Keep it short; replace, don't append history.
      Source after merge matches tested candidate. Schema9, API/gaps in
      M2-ALIGNMENT.md. Prior snapshot fields/ownership reviewed without other
      verified blocker; displayalign/pageoutput/leaders/microtype still gaps.
-   M2e candidate75fe849, origin/t3/dbbf88eb (localt3/m2e-page-builder),
-   worktree t3-dbbf88eb. Schema12 rejects5..11 incl obsoleteextension11.
-   Manager independent VM/kpse/trace/reload GREEN, PASSING286=265+21;
-   seven live page/output/insert/mark crosscases equalpdfTeX. Unstubbedrelease
-   driver exits3 at pdfglyphtounicode, firstdiff957 (9.2s VM). StillUNMERGED
-   pending SolHIGH:
-   `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A84f05515-ce08-401a-8299-0458f0b5a115`.
-   Actualmarks/classes nowreal, nextUNSTUBBEDformatgap pdfglyphtounicode.
-   Temporaryno-opglyphinputprobe is NON-GATING, not formatacceptance; source
-   checked no registeredglyphstub. Shipout trulyundefined, defaultoutput
-   explicitfatalM3dependency. API/gaps in M2-PAGES.md; review output token
-   wrapping/recovery, insertion/mark stateownership andsnapshotcompleteness.
-   M3audit steered to genuineglyphmapping storage/persistence/ToUnicode
-   contract; no backendcode until designreview. Keep atmost2building.
+   M2e first slice merged from75fe849 + reviewfixa98bd44. SolHIGH completed
+   review; insertion/outputhook thresholds and scaleddiagnostic2bugs fixed.
+   Four new exactliveoracle cases pass; full VM/kpse/trace/reload GREEN,
+   mainPASSING290. Merged crates/scripts exactly match tested candidate.
+   Schema12 rejects5..11 inclobsoleteextensionmeanings. Page/output/mark/
+   insertion ownership and snapshots reviewed, bounded customoutput oracles
+   genuine; defaultoutput explicitfatal untilM3shipout. API M2-PAGES.md.
+   NextUNSTUBBEDformatgap remains pdfglyphtounicode, firstdiff957. Temporary
+   no-opglyphinputprobe is NON-GATING, not acceptance. M3audit owns realglyph
+   mapping/persistence/ToUnicodecontract; no backendcode until designreview.
+   Pagebuilder has residual invalidrecovery/floatintegration gaps, not fullM2
+   acceptance. Keep atmost2building; TRIP stilldeferred untiluseful.
    Each candidate gets independentchecks and Sol explicitlyHIGHreview.
    Next useful preparation: M3 PDF design/reuse audit only, before code;
    M2e still owns marks/output/page construction.
