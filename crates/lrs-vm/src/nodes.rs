@@ -1170,10 +1170,8 @@ impl Vm {
             self.append_to_vlist(node);
             // §1075: adjustment material collected by hpack is contributed
             // immediately after the box.
-            if let (Some(head), Some(tail)) = (self.adjust_head, self.adjust_tail) {
-                if head != tail {
-                    self.append_list(Some(head));
-                }
+            if let (Some(head), Some(_)) = (self.adjust_head, self.adjust_tail) {
+                self.append_list(Some(head));
             }
             self.adjust_head = None;
             self.adjust_tail = None;

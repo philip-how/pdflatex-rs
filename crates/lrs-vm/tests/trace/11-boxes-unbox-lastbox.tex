@@ -1,0 +1,15 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=50
+\setbox0=\vbox{\hbox{\kern1pt}\hbox{\kern2pt}}
+\setbox1=\vbox{\unvbox0}
+\showbox1 \showbox0
+\setbox0=\vbox{\hbox{\kern1pt}\hbox{\kern2pt}}
+\setbox1=\vbox{\unvcopy0}
+\showbox1 \showbox0
+\setbox0=\vbox{\hbox{\kern1pt}\hbox{\kern2pt}}
+\setbox1=\vbox{\unvbox0\setbox2=\lastbox}
+\showbox1 \showbox2
+\setbox0=\hbox{\kern1pt\hbox{\kern2pt}}
+\setbox1=\hbox{\unhcopy0}
+\showbox1 \showbox0
+\end

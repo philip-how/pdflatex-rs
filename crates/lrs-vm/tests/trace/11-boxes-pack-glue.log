@@ -1,0 +1,54 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-pack-glue.tex
+(./11-boxes-pack-glue.tex (./prelude.tex)
+> \box0=
+\hbox(0.0+0.0)x50.0, glue set 10.0fil
+.\kern 5.0
+.\glue 10.0 plus 1.0fil
+.\glue 5.0 plus 2.0fil
+
+
+! OK.
+l.4 \showbox0
+             
+
+
+Underfull \hbox (badness 3701) detected at line 5
+ 
+
+\hbox(0.0+0.0)x17.0, glue set 3.33333
+.\kern 5.0
+.\glue 2.0 plus 3.0
+
+> \box0=
+\hbox(0.0+0.0)x17.0, glue set 3.33333
+.\kern 5.0
+.\glue 2.0 plus 3.0
+
+! OK.
+l.6 \showbox0
+             
+
+> \box0=
+\vbox(30.0+0.0)x0.0, glue set 15.0fil
+.\kern 5.0
+.\glue 10.0 plus 1.0fil
+
+! OK.
+l.8 \showbox0
+             
+
+> \box0=
+\vbox(0.0+3.0)x2.0
+.\hbox(0.0+0.0)x2.0
+..\kern 2.0
+.\glue 3.0
+
+! OK.
+l.10 \showbox0
+              
+
+ )
+No pages of output.
