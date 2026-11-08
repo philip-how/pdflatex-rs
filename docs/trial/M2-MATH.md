@@ -12,7 +12,7 @@ The M1 format build no longer stops at `fontmath.ltx:410`: the real
 `scripts/vm-latex-fmt.sh none` run (release, 8-10 s) executes
 `\mathaccent` definitions and proceeds to `\newmarks`/`\marks` in
 `latex.ltx` (`\NewMarkClass`, first normalized difference at line 934,
-engine exit status 3).  Marks are the next M1 blocker, not math.  No
+engine exit status 1).  Marks are the next M1 blocker, not math.  No
 format acceptance, dump/reload acceptance, or article parity is claimed.
 
 This document is the hand-off contract for the math module
@@ -89,7 +89,9 @@ Oracle-backed, end-to-end semantics for:
 - General wrong-mode group recovery, `\vadjust`, marks, inserts,
   alignments inside displays, and `\end` inside math remain outside this
   slice.  `\eqno` in non-math modes takes the forbidden-case diagnostic,
-  not missing-`$` insertion.
+  not missing-`$` insertion.  `\partokencontext>0` at the `\vcenter`
+  close is still one of M2b's unwired >1 sites; no silent fallback is
+  claimed.
 - pdfTeX font expansion/protrusion in `hpack`/`line_break` belongs to
   M2b.
 - `\eqno`'s saved `leqno` flag is a transient `Vm` field, like
@@ -210,7 +212,7 @@ traces preserve it because no serialized layout changed.
 - `scripts/vm-latex-fmt.sh none` (release): first normalized difference at
   line 934, `\newmarks` undefined at `latex.ltx:22349`
   (`\NewMarkClass {2e-right}`); pdfTeX logs `\marks1`/`\marks2`/`\marks3`
-  in the oracle from line 935.  Engine exit status 3.  This is the e-TeX
+  in the oracle from line 935.  Engine exit status 1.  This is the e-TeX
   mark-class primitive group (M2e owns marks/inserts), not a math failure.
 - A top-level display outside any box would additionally need M2e's page
   builder (`build_page` at `nest_ptr=1`); gated display traces stay inside
