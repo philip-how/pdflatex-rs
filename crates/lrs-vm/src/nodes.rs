@@ -1151,16 +1151,84 @@ impl Vm {
             }
             BoxContext::Append => {
                 if let Some(n) = node {
-                    self.tail_append(n);
+                    self.append_box(n);
                 }
             }
             BoxContext::Shifted { amount } => {
                 if let Some(n) = node {
                     self.set_box_shift(n, amount);
-                    self.tail_append(n);
+                    self.append_box(n);
                 }
             }
         }
+    }
+
+    /// §1075: append a finished box to the current list, inserting interline
+    /// glue in vertical mode.
+    fn append_box(&mut self, node: NodeId) {
+        if self.mode.abs() == VMODE {
+            self.append_to_vlist(node);
+            // §1075: adjustment material collected by hpack is contributed
+            // immediately after the box.
+            if let (Some(head), Some(tail)) = (self.adjust_head, self.adjust_tail) {
+                if head != tail {
+                    self.append_list(Some(head));
+                }
+            }
+            self.adjust_head = None;
+            self.adjust_tail = None;
+            // `build_page` is M2e; the current page list stays in the main
+            // vertical list until then.
+        } else if self.mode.abs() == HMODE {
+            self.cur_list.space_factor = 1000;
+            self.tail_append(node);
+        } else {
+            // Math boxes become `sub_box` noads in M2c; until noads exist the
+            // box is appended directly so later math work has the node.
+            self.tail_append(node);
+        }
+    }
+
+    /// §1074: `append_to_vlist` (§679): baseline-skip glue before `b`, then
+    /// `b`, and record its depth as the new `prev_depth`.
+    pub fn append_to_vlist(&mut self, b: NodeId) {
+        let prev_depth = self.cur_list.prev_depth;
+        if prev_depth > IGNORE_DEPTH {
+            let height = match self.nodes.get(b) {
+                Some(Node::HList(n)) | Some(Node::VList(n)) => n.height,
+                Some(Node::Rule { height, .. }) => *height,
+                _ => 0,
+            };
+            let d = self.eqtb.glue_par(BASELINE_SKIP_CODE).width - prev_depth - height;
+            let glue = if d < self.eqtb.dimen_par(LINE_SKIP_LIMIT_CODE) {
+                self.new_param_glue(LINE_SKIP_CODE)
+            } else {
+                let mut spec = self.eqtb.glue_par(BASELINE_SKIP_CODE);
+                spec.width = d;
+                self.nodes.alloc(Node::Glue {
+                    spec,
+                    subtype: BASELINE_SKIP_CODE as u8 + 1,
+                    leader: None,
+                })
+            };
+            self.tail_append(glue);
+        }
+        self.tail_append(b);
+        self.cur_list.prev_depth = match self.nodes.get(b) {
+            Some(Node::HList(n)) | Some(Node::VList(n)) => n.depth,
+            Some(Node::Rule { depth, .. }) => *depth,
+            _ => 0,
+        };
+    }
+
+    /// §1074: `new_param_glue`.
+    fn new_param_glue(&mut self, code: usize) -> NodeId {
+        let spec = self.eqtb.glue_par(code);
+        self.nodes.alloc(Node::Glue {
+            spec,
+            subtype: code as u8 + 1,
+            leader: None,
+        })
     }
 
     /// §1075: store `box_context` as the box's shift amount.  Boxes and
