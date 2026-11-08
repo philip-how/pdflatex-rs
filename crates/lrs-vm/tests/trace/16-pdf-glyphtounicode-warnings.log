@@ -29,5 +29,11 @@ pdfTeX warning: pdftex: ToUnicode: value out of range [0,10FFFF]: FFFFFFFFFFFFFF
 
 
 pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `D' => `'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `I' => `0041 ZZZZ'
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `J' => `0041	0042'
 GTU-WARN-DONE )
 No pages of output.

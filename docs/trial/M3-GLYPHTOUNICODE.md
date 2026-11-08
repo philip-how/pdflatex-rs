@@ -118,7 +118,10 @@ the real `pdflatex.ini`:
   dump memory-statistics block (`31005 strings ...`, `437592 memory
   locations ...`, `29237 multiletter control sequences`, ...) and this
   engine does not.  This is the previously known dump-statistics gap, not a
-  `\pdfglyphtounicode` error.
+  `\pdfglyphtounicode` error.  Later normalized differences are the same
+  dump tail (font-info words, hyphenation-trie lines, `No pages of output`
+  and PDF statistics) and the expected `.lfmt` versus `.fmt` filename; they
+  are not glyph-map errors either.
 - Loading that actual `.lfmt` through the public `load_format` API and
   inspecting `vm.pdf.glyph_to_unicode` gave **5,617 unique entries**:
   5,404 `Numeric`, 213 `RawHex`, 0 `Undefined`, 953 `tfm:` keys.  This is
