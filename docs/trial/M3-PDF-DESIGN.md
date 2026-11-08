@@ -816,7 +816,7 @@ leaders, deferred writes are suppressed (`pdftex.web:36179-36198`).
 \pdfpagewidth=200pt \pdfpageheight=100pt
 \pdfhorigin=10pt \pdfvorigin=10pt
 \shipout\vbox{%
- \hbox to 100pt{\kern 10pt
+ \hbox to 122pt{\kern 10pt
    \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
    \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
    \vrule width 1pt height 1pt\hskip 0pt plus 1.111pt
