@@ -996,23 +996,6 @@ impl Vm {
             self.print_str("No pages of output.");
             self.print_ln();
         }
-        // pdftex.web §1735 `close_files_and_terminate`: PDF statistics go
-        // straight to the log; `pdf_mem_ptr` starts at 1 (pdftex.web
-        // §1425) and no objects or destinations have been created yet.
-        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0
-            && self.history != FATAL_ERROR_STOP
-            && self.log_opened
-        {
-            self.host.write_log(b"PDF statistics:\n");
-            self.host
-                .write_log(b" 0 PDF objects out of 1000 (max. 8388607)\n");
-            self.host
-                .write_log(b" 0 named destinations out of 1000 (max. 500000)\n");
-            self.host.write_log(
-                b" 1 words of extra memory for PDF output out of 10000 (max. 10000000)\n",
-            );
-            self.host.write_log(b"\n");
-        }
         self.host.flush_log();
         if self.log_opened {
             self.selector = self.selector.saturating_sub(2);
