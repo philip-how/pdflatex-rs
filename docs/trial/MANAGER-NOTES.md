@@ -102,14 +102,23 @@ next.  Keep it short; replace, don't append history.
    Full VM/kpse suite green, PASSING201, merged code matches tested tree.
    Schema7; API/gaps in M2B-PARAGRAPHS.md. INITEX-only fixture changes
    reviewed appropriate but do not establish reload hyphenation coverage.
-   M2c corrected candidate `8d0c0bd`/`a6f472b`, origin/t3/fix-m2c-math-review-blockers,
-   worktree t3-7c08cc74, schema6. Seven Grok blockers addressed with six
-   new oracle traces; manager VM/kpse suite independently green, PASSING193.
-   Fresh Sol high review completed; integration candidate is
-   `t3/integrate-math-paragraph-tracks` (schema8, PASSING221) and awaits a
-   fresh Sol/Terra HIGH combined review before fan-out/merge.
-   No fake primitives; next real-format blocker remains mathaccent at
-   fontmath.ltx410. Accents/fractions/delimiters after reviewed integration.
+   M2c corrected candidate now `a6f472b` on
+   origin/t3/fix-m2c-math-review-blockers, schema6, independently VM/kpse
+   green PASSING195. Sol HIGH verified original7fixes but found2more:
+   unsupported vertical math retryloop and failedfetch duplicate diagnostics.
+   Manager fixed small defects plus inherited ligature byte printing;
+   live missingfamily/glyph + ligature-display regressions equal pdfTeX.
+   Both vertical mu-command repros now terminate after1missing-dollar and
+   1unsupported error. Combined code must replace unsupported entry with
+   actual M2b paragraph entry, not retain that interim fatal path.
+   Integration complete on `t3/integrate-math-paragraph-tracks` from reviewed
+   main `81a32e7`: schema8, PASSING221, combined VM/kpse suite green.
+   Unsupported vertical entry is replaced by M2b
+   `start_paragraph_from_token`/`new_graf`; new vertical math/mu and
+   partokencontext+math cross-track traces equal pdfTeX. Awaiting fresh
+   Sol/Terra explicitly HIGH combined review before main merge/fanout.
+   No fake primitives; next format blocker remains mathaccentfontmath410.
+   Accents/fractions/delimiters wait.
    Both implementations started from reviewed packing/main. Diagnostics
    are now reviewed/merged: merge latest main before handoff; reconcile schemas.
    M2d alignment not started yet (keep compiling agents to two/three).
