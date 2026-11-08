@@ -67,53 +67,36 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed main checkpoint:** source merge `f6eda68`, page fixes
-   `a98bd44`; main **PASSING=290**, format version **12**. Packing,
-   paragraph/hyphenation, first math + constructions/display, alignment,
-   text accent/language/math-indent, and first page/output/mark/insert slice
-   merged after independent checks and Sol-high reviews. Small verified
-   review fixes covered by live oracle regressions; merged source exactly
-   matches tested candidates. API/gaps: M2-PACKING.md, M2B-PARAGRAPHS.md,
-   M2-MATH.md, M2-ALIGNMENT.md, M2-PAGES.md. Full M2 is not claimed.
-2. **M1 acceptance still incomplete.** Genuine unstubbed format driver now
-   passes fontmath and e-TeX mark allocations, fails at pdfglyphtounicode
-   (normalized first diff957, release driver exit3/engineexit1). No real
-   format dump/reload/article acceptance. A temporary no-op glyph-input
-   diagnostic probe is NON-GATING and never a production workaround.
-   Shipout remains genuinely undefined; default output reports the M3 gap.
-3. **Active DeepSeek tasks:**
-   - Leaders candidate3b9a0dee, origin/t3/bounded-leader-semantics,
-     worktree t3-be38198b. Sourceincludes GlueSpec.shared_zero identity,
-     BoxContextLeader, format13. Manager independent fullchecks GREEN,
-     PASSING301(290+11); five critical livefixtures equalpdfTeX. StillUNMERGED
-     pending SolHIGH, especially canonicalzero metadata/equality/snapshots:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3Affd79dfc-e09c-4ae9-b69e-2cfcca251590`.
-   - M3 design10c0ba84 SolHIGH review completed. M3.0 GO onlywithcorrected
-     contract; scalar/Vec<u16> rejected. Exactbytekeys + Numeric(u32)/RawHex
-     bytes/Undefined, global+persistent, invalidrawpreservesold, out-of-range
-     numericreplacesUndefined. Actualnumeric-vs-raw andsurrogates matter.
-     Genuineglyphmapping implementation running (reserve14):
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A14deef90-ee3e-4ff6-9eda-8a694f01a652`.
-     Rununstubbedformat+persistedtablereload, noM1acceptanceuntilgatesreal.
-   - Corrected M3 design merged from4a1beb6 (source doc only). SolHIGH
-     conditional approval completed; manager fixed final huge-page check
-     BEFORE traversal/per-shipout init and defaultBox255 ownership entry.
-     Global first-PDF config initialization remains before huge check per
-     pinnedsource; per-box object/page initialization does not. Rejected
-     hugeboxes execute NO deferred writes, issue deletedbox diagnostic when
-     tracingoutput<=0, then common cleanup resetsdc andflushesonce.
-     Narrow M3.1 rules-only contract is approved; M3.2font/text later.
-     M3.1 rules-only implementation now running alongsideglyphmapping:
-     `node:delegated-task:command%3Amcp%3Ae342b003-4f2f-4f65-86a5-f3f0445faa10%3Adelegate-task%3A051a7ee7-6d7d-4bdc-9f47-4ddd67e3cf09`.
-     ActualPDFmedia/rules/streams/rasteroracles required, defaultBox255hook
-     included, fatalunsupportedfonts alloweduntilM3.2. Leadersreviewpending.
-     No fullPDF/M1acceptanceclaimed.
-4. **Next gate:** M3.0 code and M3.1 rules-only code each need independent
-   oracle/PDF checks and SolHIGH implementation reviews. Approved design is
-   docs/trial/M3-PDF-DESIGN.md. No oldDocument/LayoutResult route, no calibration.
-   Versions13leaders,14glyphmapping,15combined if needed; shipout mayreserve16
-   for its own layout andfresh17 onlatercombined changes. Keepmeaning/layout
-   compatibility explicit; runtimePDFobjects/caches are not formatstate.
+1. **Reviewed main:** leaders merge456a24f with Sol-high identity fixes
+   151c530; PASSING302, format13. Full VM/kpse/trace/reload green, merged
+   source equals tested candidate. Negation/expression new_spec nowclear
+   canonicalzero, alignmentnullification uses canonicalzero. All earlier
+   packing/paragraph/math/alignment/text/page slices reviewed and merged.
+2. **M1 genuine format breakthrough is candidate-only:** glyph-map candidate
+   cfac2c4 + diagnosticfix0c221c5 on origin/t3/pdfglyphtounicode-persistence,
+   worktree t3-ebf968d3. SolHIGH parser/storage/realpersistence review complete;
+   warninghistory/prefix/truncation + print_cs0 fixes nowverified. Full checks
+   GREEN, PASSING294 (290+4), schema14. Unstubbedrealformat bothenginesexit0,
+   lfmt11317622bytes; comparisonexit1 on dumpstatistics tail, nofullM1acceptance.
+   Manager independently loaded actualfile:5617unique(5404numeric,213raw),
+   953tfmkeys,0undefined. Debugload376.935ms; earlierrelease/reviewloadtimes
+   separate measurements, no comparativebenchmark claim. Never stubglyphinput.
+3. **Rules-only PDF candidate:** 087823d + SolHIGH reviewfixf08c414 on
+   origin/t3/rules-only-pdf-shipout, worktree t3-434ab916, schema16. Full checks
+   GREEN,290traces+24PDFtests. Manager14freshlivePDFs match media/streams/raster;
+   new15thoracle coverslate magrecovery. Fivefixes: frozenconfig fatalguards,
+   laterpagesattr unsupported, prepare_mag restoration, IO fatalexit, actual
+   MediaBox coordinates independent of CropBox. Shared VMdefault/explicit
+   shipout consumesonce; fonts/leaderreplication stillunsupported. NoPDFparity.
+4. **Next task:** integrate mainleaders13 + correctedglyphmap14 + corrected
+   PDF16 on isolatedDeepSeekbranch; freshcombinedformat17, exhaustiveDTO and
+   commandseam LEADER_SHIP99shipout vs100..102leaders. Allparentoracles preserved,
+   actualrealformat/reload andfreshPDFcrosschecks. Get SolHIGH focusedcombined
+   review beforemainmerge/fanout. NarrowM3.1design now approved andmerged in
+   M3-PDF-DESIGN.md, after finalhugecheckordering/defaultBox255 corrections.
+   Nextimplementationafterreviewedintegration is M3.2 Type1 glyph/fonts/
+   ToUnicode, then linebrokentext andlaterleadersrendering. No oldDocument
+   route/calibration; runtimePDFobjects/caches outsideformatstate.
 5. Keep implementation parallelism tied to independent useful work (normally
    two writers, at most two/three building agents). TRIP/e-TRIP harness remains
    deferred until missing output machinery makes it useful; no harness task
@@ -127,7 +110,8 @@ next.  Keep it short; replace, don't append history.
 
 - Hot-path allocation (macro args cloned, back_input allocates); measured
   ~1.4x slower than pdfTeX on \csname/\ifx.  M5, but don't let it get worse.
-- `.lfmt` of the real LaTeX format: size/load time unknown until 2 lands;
-  target << pdfTeX's fmt load.
+- Realformat candidate:11.3MB lfmt vs2.31MB pdfTeXfmt; measuredreloads vary
+  bybuild/machine(about28/59ms release/review,377msdebug). No controlled
+  head-to-head benchmark yet; size/load dedup/performance remain M5 work.
 - `docs/trial/PRIMITIVES.md` status regenerates from `lrs-vm
   --list-primitives` (`scripts/primitives/`); regenerate on each merge.
