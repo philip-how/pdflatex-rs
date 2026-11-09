@@ -15,8 +15,8 @@ use lopdf::{Dictionary, Object, Stream};
 
 use super::import::{SourceDocument, resolve_in};
 use super::source_encoding::{
-    CFF_STANDARD_STRINGS, EXPERTENCODING, MACEXPERTENCODING, MACROMANENCODING,
-    STANDARDENCODING, WINANSIENCODING, ZAPFDINGBATSENCODING,
+    CFF_STANDARD_STRINGS, EXPERTENCODING, MACEXPERTENCODING, MACROMANENCODING, STANDARDENCODING,
+    WINANSIENCODING, ZAPFDINGBATSENCODING,
 };
 
 pub type SourceEncoding = [Option<Vec<u8>>; 256];
@@ -246,12 +246,9 @@ fn parse_top_dict(data: &[u8]) -> TopDict {
             }
             29 => {
                 if i + 4 <= data.len() {
-                    stack.push(i32::from_be_bytes([
-                        data[i],
-                        data[i + 1],
-                        data[i + 2],
-                        data[i + 3],
-                    ]) as f64);
+                    stack.push(
+                        i32::from_be_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]) as f64,
+                    );
                     i += 4;
                 }
             }
@@ -296,12 +293,8 @@ fn parse_top_dict(data: &[u8]) -> TopDict {
             }
             255 => {
                 if i + 4 <= data.len() {
-                    let value = i32::from_be_bytes([
-                        data[i],
-                        data[i + 1],
-                        data[i + 2],
-                        data[i + 3],
-                    ]);
+                    let value =
+                        i32::from_be_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
                     stack.push(value as f64 / 65_536.0);
                     i += 4;
                 }
@@ -312,11 +305,7 @@ fn parse_top_dict(data: &[u8]) -> TopDict {
     top
 }
 
-fn parse_charset(
-    data: &[u8],
-    offset: usize,
-    glyph_count: usize,
-) -> Option<Vec<usize>> {
+fn parse_charset(data: &[u8], offset: usize, glyph_count: usize) -> Option<Vec<usize>> {
     let mut sids = vec![0usize; glyph_count];
     if offset == 0 {
         for (gid, sid) in sids.iter_mut().enumerate().take(229) {
@@ -331,7 +320,10 @@ fn parse_charset(
     match *data.get(offset)? {
         0 => {
             while gid < glyph_count {
-                let sid = u16::from_be_bytes([*data.get(offset + 1 + gid * 2 - 2)?, *data.get(offset + 1 + gid * 2 - 1)?]) as usize;
+                let sid = u16::from_be_bytes([
+                    *data.get(offset + 1 + gid * 2 - 2)?,
+                    *data.get(offset + 1 + gid * 2 - 1)?,
+                ]) as usize;
                 sids[gid] = sid;
                 gid += 1;
             }

@@ -1,13 +1,17 @@
 # M3.11 native PDF-page inclusion (`\pdfximage`)
 
-Status: implemented on `t3/native-pdf-page-inclusion` on the isolated
-checkout base `origin/tex-engine-trial` `97e9da9` (reviewed source `fe45ab1`).
-Serialized schema **27**. This is ordinary unencrypted PDF-page import: a
-real PDF object/stream parser, page-tree/box/rotation selection, and the
-selected page emitted as a genuine Form XObject with copied resources,
-content streams, font programs, nested XObjects and transparency. It is not
-output object streams, PDF font replacement, JBIG2, external rendering,
-general `\special` handling or a full corpus claim.
+Status: implemented on `t3/pdf-import-font-replacement` on the isolated
+checkout base `origin/tex-engine-trial` `2a98d43`, merged with the reviewed
+page-inclusion feature `fcc7403` (base `97e9da9`, reviewed source `fe45ab1`).
+Serialized schema **27** is unchanged. This is ordinary unencrypted PDF-page
+import: a real PDF object/stream parser, page-tree/effective-box/rotation
+selection, lossless Contents decoding, and the selected page emitted as a
+genuine Form XObject with copied resources, content streams, font programs,
+nested XObjects and transparency. Default `\pdfinclusioncopyfonts=0` also
+performs genuine embedded Type 1/Type 1C map replacement through
+`pdftex.map`; `\pdfinclusioncopyfonts=1` copies the source program. It is not
+output object streams, JBIG2, external rendering, general `\special`
+handling or a full corpus claim.
 
 Authoritative source: `.spec/pdftex.web` SHA256
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
@@ -23,11 +27,17 @@ pdfTeX 3.141592653-2.6-1.40.29 / TinyTeX 2026.
   object streams and indirect references. This is a suitable library under
   the task's parser allowance, not the old `lrs-layout` import/placement
   policy. `pdf::import::SourceDocument` owns page selection and copying.
-- Page numbers use the real `/Pages` tree. `/MediaBox`, `/CropBox`,
-  `/BleedBox`, `/TrimBox`, `/ArtBox`, `/Resources` and `/Rotate` are inherited
-  up the page tree; Crop defaults to Media, and Bleed/Trim/Art default to
-  Crop. Descending boxes are normalized like `read_pdf_info` (origin is the
-  lower coordinate, width/height positive).
+- Page numbers use the real `/Pages` tree. Poppler `PageAttrs` semantics are
+  ported for boxes: MediaBox and CropBox inherit up the tree, an invalid or
+  all-zero local box leaves the inherited value in effect, and an absent
+  MediaBox defaults to US Letter. The page's CropBox extents are clamped to
+  MediaBox before selection; Bleed/Trim/Art are *not* inherited, each starts
+  from the effective CropBox and a valid local box replaces it; finally
+  `clipBoxes()` clamps every box to MediaBox. Descending boxes are swapped by
+  `readBox`, so the selected origin is the lower coordinate and width/height
+  stay positive. `/Resources` and `/Rotate` inherit; `PageAttrs` normalizes
+  rotation modulo 360 (negative and >360 values included), and the
+  normalized value drives both dimensions and the inclusion `/Matrix`.
 - Named selection resolves catalog `/Dests` and `/Names << /Dests ... >>`
   name trees; a missing name is `PDF inclusion: invalid destination <name>`
   and a resolved non-page is `destination is not a page`.
@@ -72,21 +82,29 @@ read/scale. Raster pagebox keywords remain scanned no-ops, as before.
   indirect object. `\pdfsuppressptexinfo` masks 2/4/8 remove the three keys;
   `\pdfptexuseunderscore` (or PDF >= 2) selects `PTEX_` names.
 - Page resources are copied with the source namespace and order. `/Font`
-  entries are indirect copied font dictionaries (or direct dicts); `/ProcSet`
-  names are copied verbatim; other resource values must resolve to a
-  dictionary, otherwise the source warning is emitted and the entry ignored.
-  Font programs, descriptors, encodings, widths and ToUnicode CMaps are the
-  original source objects, not new native TFM metrics.
+  entries use `copyFont`: with the default policy an eligible indirect
+  embedded Type 1 or Type 1C font is replaced (see the font policy below);
+  every other entry is a copied font dictionary (or direct dict) with the
+  original source program/descriptor/encoding/widths/CMap. `/ProcSet` names
+  are copied verbatim; other resource values must resolve to a dictionary,
+  otherwise the source warning is emitted and the entry ignored.
 - A page `/Group` becomes one separate page-group object and the Form and Page
   refer to it. A later included PDF with a group on the same page copies its
   group inline and emits the source multiple-page-group warning unless
   `\pdfsuppresswarningpagegroup` is set.
 - A single `/Contents` stream is copied byte-for-byte with `/Length`,
-  `/Filter` and `/DecodeParms`; `/F` external streams are fatal. An array or
-  missing contents is decoded, concatenated with the source newline rule and
-  re-compressed under the live `\pdfcompresslevel`. Nested Form/Image
-  XObjects, ExtGState, colour spaces, SMasks/transparency groups and CMap
-  streams are copied through the same indirect-object graph.
+  `/Filter` and `/DecodeParms`; `/F` external streams are fatal. An array is
+  decoded through the complete `/Filter` chain with per-filter `/DecodeParms`,
+  concatenated with the source newline rule and re-compressed under the live
+  `\pdfcompresslevel`. Decoders cover Flate, LZW, ASCII85, ASCIIHex and
+  RunLength. ASCIIHex follows the source xpdf stream semantics (ASCII
+  whitespace ignored, optional `>` terminator, odd final nibble padded with
+  zero); RunLength uses literal/repeat runs and 0x80 EOD. An unfiltered stream
+  is copied as content bytes; a present but undecodable/unsupported filter is
+  a typed error, never permission to emit encoded bytes as unfiltered
+  operators. Nested Form/Image XObjects, ExtGState, colour spaces,
+  SMasks/transparency groups and CMap streams are copied through the same
+  indirect-object graph.
 - The source-object -> destination-object map is keyed by `(object number,
   generation)`, writes objects once and is shared across inclusions of the
   same file while that document remains open (`epdf_delete` only releases
@@ -94,17 +112,61 @@ read/scale. Raster pagebox keywords remain scanned no-ops, as before.
   copied wholesale; only the page dictionary subset above and reachable
   resources are imported.
 
+## Embedded-font replacement policy
+
+`fixed_inclusion_copy_font` is frozen from `\pdfinclusioncopyfonts` at the
+source `check_pdfversion` point: the first PDF output object or the first
+`read_pdf_info`, whichever happens first. Later changes do not affect that
+run. The fixed value is a C global in pdfTeX and is not dumped; after a
+format load the first PDF operation freezes the restored integer parameter
+again. The schema-27 dump/load gate exercises exactly that recheck.
+
+With value 0 (default), `copyFont` replaces a font only when all source
+conditions hold: indirect font dictionary, `/Subtype /Type1`, `/BaseFont`
+name, indirect `/FontDescriptor` dictionary with a `/FontFile` stream or a
+`/FontFile3` stream whose `/Subtype` is `/Type1C`, and a map hit for the
+BaseFont through `lookup_fontmap` (six-letter subset tag skipped). A map
+entry whose program file is unavailable is not a hit and the source font is
+copied. Everything else is copied verbatim; there is no substitution based
+on a TFM name, glyph stream rewrite or warning-only fallback.
+
+A hit allocates a replacement font dictionary, `/Encoding` and descriptor
+using the actual map program (PFB/PFA Type 1). The dictionary keeps the
+source `/Widths`, `/ToUnicode`, `FirstChar`/`LastChar` and every other
+non-replaced key, while `/BaseFont`, `/FontDescriptor` and `/Encoding` are
+rewritten exactly like `copyFontDict`. The descriptor uses the source
+`/StemV` only as fallback and takes FontBBox/metrics from the map program
+(`fix_fontmetrics` supplies the source FontBBox fallback); `/Encoding` is
+`epdf_write_enc`'s `/Differences` built from the source `Gfx8BitFont` code
+to glyph-name mapping. Source base encoding priority is the font dictionary
+`BaseEncoding`, then the embedded Type 1 program encoding or the Type 1C CFF
+built-in encoding (with StandardEncoding gap fill), then StandardEncoding,
+followed by `/Differences`. Type 1C is replaced by the map's Type 1 program,
+as source `REPLACE_TYPE1C`. The local fixture map is ordinary `pdftex.map`
+configuration; no package is patched and no `\pdfmapline` is required.
+
+This port full-embeds the map program (no subset tag, `/CharSet` or
+re-encrypted CharStrings). That is the permitted full-embedding difference:
+the selected face, source glyph names, source widths, ToUnicode and rendered
+glyphs are the source contract, and the bold CMR10 -> CMBX10 fixture matches
+page/form streams, extracted text, font identity/encoding/widths/CMap and the
+144 dpi raster. With `\pdfinclusioncopyfonts=1`, or when no map hit applies,
+the original source program/descriptor/encoding/CMap objects are copied and
+shared exactly by the source reference identity.
+
+Replacement object identity is shared per source font reference (the `InObj`
+map), so repeated selections, pages and imports reference one font
+dictionary/encoding. Descriptor, font-file and `/BaseFont` name objects are
+cached per PostScript face in the `SourceDocument` runtime, analogous to the
+source `fd_tree`. The cache lives only while the document is open; it is not
+dumped, and the native TFM font writer keeps its own descriptor objects.
+
 ## Profile boundaries (explicit)
 
-- `\pdfinclusioncopyfonts=0` in pdfTeX may replace an embedded Type1/Type1C
-  font through `pdftex.map`, `epdf_write_enc` and a new font descriptor. This
-  slice does **not** implement that replacement: every font is copied with
-  its original source program/encoding/CMap, which preserves glyphs,
-  positions, widths and rendering. `\pdfinclusioncopyfonts=1` (verbatim copy)
-  is exactly the implemented path. With the default 0 the engine reports this
-  as a one-time `PDF inclusion: font replacement is not implemented; copying
-  source font program` warning; both values take the documented source-program
-  copy path, and no silent TFM substitution occurs.
+- Replacement is Type 1 and Type 1C only, matching `copyFont`; TrueType,
+  CID-keyed CFF, transformed/no-embed map entries and non-Type1 formats are
+  copied or rejected by the existing font-map parser, never silently
+  substituted. Full program embedding is used instead of subsetting.
 - Encrypted PDFs that require a password are not supported; empty-user-password
   handling is whatever the pinned `lopdf` security handler can decode and is
   not claimed as a password profile.
@@ -130,6 +192,18 @@ origins; version warnings are emitted with the source file prefix, and
 restored from the dumped value, including a positive page-group object number
 after writing. Schema 27 rejects every header `0..=26` with
 `has format version N, expected 27`; the DTOs remain exhaustive.
+
+The source-open document, replacement object map, descriptor/program/name
+caches, decoded bodies and map-file state are runtime-only. `fixed_inclusion_copy_font`
+is not persisted: like the C global, it is recomputed when the reloaded
+engine first checks `pdfversion`, from the restored integer parameter. The
+dumped image record keeps the source file name, selected page and page-box
+code; the file is reopened at load and replacement is resolved at the next
+write. No serialized layout or meaning changed, so schema 27 stays current
+and no format rebuild is required. The replacement gate builds a format
+after `\pdfximage` with the fixed value 0, changes the parameter to 1 before
+`\dump`, reloads, and proves the reloaded write copies the source face while
+`LAST=1/P=0/D=0`; its page/raster matches the direct `copyfonts=1` oracle.
 
 ## Evidence
 
@@ -163,14 +237,43 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   ship the persisted PDF image; page streams/raster and object graph equal the
   direct oracle, while `\pdflastximagepages`/colordepth start at zero like the
   C globals that pdfTeX does not dump.
+- `m311-pdf-filters` — a two-page mechanically generated source: page 1 has
+  a Contents array with separate ASCIIHex, RunLength and
+  `/ASCII85Decode /FlateDecode` (array DecodeParms) streams; page 2 has a
+  single ASCIIHex stream copied with its source `/Filter`. Exact decoded Form
+  bytes, page/Form raster and the absence of leaked hex bytes are gated.
+- `m311-pdf-boxes` — MediaBox/CropBox intersection and clamping, descending
+  normalization, local Trim/Art boxes clipped to MediaBox, and default
+  Trim/Art=Bleed=Crop; exact BBoxes and raster are gated.
+- `m311-pdf-negrot` — source `/Rotate -90`, `630` and `270` all produce the
+  normalized 270 inclusion matrix `[0 1 -1 0 80 0]`; the direct oracle also
+  confirms dimensions swap.
+- `m311-pdf-fontlocal` — `pdf-fontsource.pdf` embeds CMR10 with the installed
+  default map; unchanged `m311-pdf-fontlocal.d/pdftex.map` maps source
+  `CMR10` to `CMBX10`/`cmbx10.pfb`. The gate checks extracted text/CMap,
+  actual `/Encoding /Differences`, descriptor/program identity CMBX10, source
+  widths and the 144 dpi bold-glyph raster.
+- `m311-pdf-fontcopy` — the `\pdfinclusioncopyfonts=1` control with the same
+  local map; CMR10 program/descriptor/encoding are copied and no CMBX10
+  substitution appears. `pdf_font_replacement_policy_is_rechecked_after_schema27_load`
+  builds a format at fixed 0, changes to 1 before `\dump`, reloads, and
+  matches this direct copy oracle.
+- `m311-pdf-fontcff` / `m311-pdf-fontcffcopy` — an ordinary Type 1C source
+  (raw CFF from a TeX Live OTF). The mapped case proves CFF charset/encoding
+  names are extracted and the local map replaces the program with CMBX10;
+  the `CffFixtureFace` BaseFont is absent from the map, so the unmapped case
+  copies the Type1C program and raster without substitution.
 - Negative gates: missing file, nonexistent page, invalid named destination,
   encrypted PDF, corrupt PDF, version errorlevel 0/-1/1, PTEX suppression,
   underscore names and obsolete pagebox warnings; all are typed, assert the
   source diagnostic, and leave no PDF.
-- `scripts/pdf-page-fixtures.py` mechanically writes `pdf-inherited.pdf`.
-  `pdf-text.pdf`/`pdf-named.pdf` are one-time pinned-pdfLaTeX test fixtures
-  (their `.tex` sources are committed); `pdf-encrypted.pdf`/`pdf-corrupt.pdf`
-  are inert negative assets. No fixture script runs in production or tests.
+- `scripts/pdf-page-fixtures.py` mechanically writes `pdf-inherited.pdf`,
+  `pdf-rotations.pdf`, `pdf-filters.pdf`, `pdf-boxes.pdf` and
+  `pdf-negrot.pdf`. `pdf-text.pdf`/`pdf-named.pdf`/`pdf-fontsource.pdf` are
+  one-time pinned-pdfLaTeX test fixtures (their `.tex` sources are committed);
+  `pdf-fontsource-cff.pdf`/`pdf-fontsource-cffcopy.pdf` are one-time pinned
+  CFF test documents; `pdf-encrypted.pdf`/`pdf-corrupt.pdf` are inert negative
+  assets. No fixture script runs in production or tests.
 
 ## Live evidence (2026-11-09)
 

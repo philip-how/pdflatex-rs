@@ -2155,8 +2155,12 @@ impl Vm {
         {
             if suppress & 8 == 0 {
                 if let Some(info_ref) = info_ref {
-                    let info_id =
-                        import::copy_reference(&mut self.state.pdf_objects, &mut source.map, &mut source.queue, info_ref);
+                    let info_id = import::copy_reference(
+                        &mut self.state.pdf_objects,
+                        &mut source.map,
+                        &mut source.queue,
+                        info_ref,
+                    );
                     body.extend_from_slice(
                         format!("/PTEX{sep}InfoDict {} 0 R\n", info_id.number()).as_bytes(),
                     );
@@ -2211,11 +2215,17 @@ impl Vm {
                 body.push(b'/');
                 body.extend_from_slice(key);
                 body.push(b' ');
-                let text = import::copy_object(&source.doc, &mut self.state.pdf_objects, &mut source.map, &mut source.queue, value)
-                    .map_err(|_error| ShipoutError::PdfError {
-                        primitive: "image",
-                        message: "PDF inclusion: cannot copy page dictionary",
-                    })?;
+                let text = import::copy_object(
+                    &source.doc,
+                    &mut self.state.pdf_objects,
+                    &mut source.map,
+                    &mut source.queue,
+                    value,
+                )
+                .map_err(|_error| ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "PDF inclusion: cannot copy page dictionary",
+                })?;
                 body.extend_from_slice(&text);
             }
             if let Some(group_dict) = &group {
@@ -2282,14 +2292,21 @@ impl Vm {
                         .ok()
                         .cloned()
                         .unwrap_or(lopdf::Object::Integer(stream.content.len() as i64));
-                    let length = import::resolve_in(&source.doc, &length).cloned().unwrap_or(length);
+                    let length = import::resolve_in(&source.doc, &length)
+                        .cloned()
+                        .unwrap_or(length);
                     body.extend_from_slice(b"/Length ");
-                    let text =
-                        import::copy_object(&source.doc, &mut self.state.pdf_objects, &mut source.map, &mut source.queue, &length)
-                            .map_err(|_| ShipoutError::PdfError {
-                                primitive: "image",
-                                message: "PDF inclusion: invalid stream length",
-                            })?;
+                    let text = import::copy_object(
+                        &source.doc,
+                        &mut self.state.pdf_objects,
+                        &mut source.map,
+                        &mut source.queue,
+                        &length,
+                    )
+                    .map_err(|_| ShipoutError::PdfError {
+                        primitive: "image",
+                        message: "PDF inclusion: invalid stream length",
+                    })?;
                     body.extend_from_slice(&text);
                     body.push(b'\n');
                     if let Ok(filter) = stream.dict.get(b"Filter") {

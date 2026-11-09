@@ -27,7 +27,6 @@ fn copy_image_assets(dir: &PathBuf) {
             fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy image asset");
         }
     }
-
 }
 
 fn repo_root() -> PathBuf {
@@ -5998,6 +5997,96 @@ fn pdf_page_table_survives_schema27_dump_load_before_writing() {
         normalized_objects(&loaded_pdf),
         normalized_objects(&oracle),
         "reloaded PDF page object graph differs"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pdf_font_replacement_policy_is_rechecked_after_schema27_load() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-font-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::copy(
+        pdf_dir().join("m311-pdf-fontlocal.d/pdftex.map"),
+        dir.join("pdftex.map"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfminorversion=7 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=150bp \\pdfpageheight=80bp
+\\pdfhorigin=5bp \\pdfvorigin=5bp
+\\pdfinclusioncopyfonts=0
+\\pdfximage{pdf-fontsource.pdf}
+\\setbox0=\\hbox{\\pdfrefximage\\pdflastximage}
+\\pdfinclusioncopyfonts=1
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "PDF font format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("build.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
+\\shipout\\vbox{\\box0}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "PDF font format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("LAST=1P=0D=0"),
+        "PDF image queries did not follow dump rules:\n{loaded_log}"
+    );
+    let pdf = fs::read(dir.join("loaded.pdf")).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("CMR10") && !text.contains("CMBX10"),
+        "the restored pdfinclusioncopyfonts=1 must copy the source face:\n{text}"
+    );
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(pdf_dir().join("oracle/m311-pdf-fontcopy.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "reloaded font copy differs from direct oracle:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
     );
     let _ = fs::remove_dir_all(&dir);
 }

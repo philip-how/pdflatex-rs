@@ -2,6 +2,7 @@
 //! Generated from poppler/FontEncodingTables.cc and FoFiEncodings.cc;
 //! names remain byte strings.  A `None` entry is `.notdef`.
 
+#[rustfmt::skip]
 pub const MACROMANENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -37,6 +38,7 @@ pub const MACROMANENCODING: [Option<&str>; 256] = [
     Some("macron"), Some("breve"), Some("dotaccent"), Some("ring"), Some("cedilla"), Some("hungarumlaut"), Some("ogonek"), Some("caron"),
 ];
 
+#[rustfmt::skip]
 pub const MACEXPERTENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -72,6 +74,7 @@ pub const MACEXPERTENCODING: [Option<&str>; 256] = [
     Some("commasuperior"), Some("periodsuperior"), Some("Dotaccentsmall"), Some("Ringsmall"), None, None, None, None,
 ];
 
+#[rustfmt::skip]
 pub const WINANSIENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -107,6 +110,7 @@ pub const WINANSIENCODING: [Option<&str>; 256] = [
     Some("oslash"), Some("ugrave"), Some("uacute"), Some("ucircumflex"), Some("udieresis"), Some("yacute"), Some("thorn"), Some("ydieresis"),
 ];
 
+#[rustfmt::skip]
 pub const STANDARDENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -142,6 +146,7 @@ pub const STANDARDENCODING: [Option<&str>; 256] = [
     Some("lslash"), Some("oslash"), Some("oe"), Some("germandbls"), None, None, None, None,
 ];
 
+#[rustfmt::skip]
 pub const EXPERTENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -177,7 +182,7 @@ pub const EXPERTENCODING: [Option<&str>; 256] = [
     Some("Oslashsmall"), Some("Ugravesmall"), Some("Uacutesmall"), Some("Ucircumflexsmall"), Some("Udieresissmall"), Some("Yacutesmall"), Some("Thornsmall"), Some("Ydieresissmall"),
 ];
 
-
+#[rustfmt::skip]
 pub const ZAPFDINGBATSENCODING: [Option<&str>; 256] = [
     None, None, None, None, None, None, None, None,
     None, None, None, None, None, None, None, None,
@@ -213,6 +218,7 @@ pub const ZAPFDINGBATSENCODING: [Option<&str>; 256] = [
     Some("a186"), Some("a195"), Some("a187"), Some("a188"), Some("a189"), Some("a190"), Some("a191"), None,
 ];
 
+#[rustfmt::skip]
 pub const CFF_STANDARD_STRINGS: [Option<&str>; 391] = [
     Some(".notdef"), Some("space"), Some("exclam"), Some("quotedbl"), Some("numbersign"), Some("dollar"),
     Some("percent"), Some("ampersand"), Some("quoteright"), Some("parenleft"), Some("parenright"), Some("asterisk"),

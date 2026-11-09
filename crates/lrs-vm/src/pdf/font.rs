@@ -45,9 +45,7 @@ impl FontMap {
     /// non-Type1 formats are absent from this table, as in the source
     /// `ps_tree`.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
-        self.entries
-            .values()
-            .find(|entry| entry.ps_name == ps_name)
+        self.entries.values().find(|entry| entry.ps_name == ps_name)
     }
 }
 
@@ -351,12 +349,13 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name.clone());
     let (bbox, italic_angle) = parse_descriptor_keys(clear);
     let private = if parts.len2 > 0 {
-        type1_decrypt_private(&parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize])
+        type1_decrypt_private(
+            &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
+        )
     } else {
         Vec::new()
     };
-    let (ascent, cap_height, descent, stroke_width, x_height) =
-        parse_metric_keys(clear, &private);
+    let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
     let encoding = if let Some(enc) = &entry.encoding_file {
         let Some((enc_path, _)) = Host::find_file(enc, lrs_kpse::Format::Enc) else {
             return Err(FontError::new(format!("encoding file not found: {enc}")));
@@ -515,7 +514,13 @@ fn parse_metric_int(line: &[u8], key: &[u8]) -> Option<i32> {
 fn parse_metric_keys(
     clear: &[u8],
     private: &[u8],
-) -> (Option<i32>, Option<i32>, Option<i32>, Option<i32>, Option<i32>) {
+) -> (
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+) {
     let mut ascent = None;
     let mut cap_height = None;
     let mut descent = None;
@@ -1521,7 +1526,10 @@ mod tests {
             encoding[code as usize] = Some(name.to_vec());
         }
         let cmap = write_tounicode(&encoding, "cmr10", None, &map);
-        assert!(cmap.contains("1 beginbfrange\n<41> <42> <00FD>\nendbfrange"), "{cmap}");
+        assert!(
+            cmap.contains("1 beginbfrange\n<41> <42> <00FD>\nendbfrange"),
+            "{cmap}"
+        );
         assert!(
             cmap.contains("2 beginbfchar\n<43> <00FF>\n<44> <0100>\nendbfchar"),
             "{cmap}"

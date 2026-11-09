@@ -901,8 +901,7 @@ fn decode_filter(
                 b"A85" => b"ASCII85Decode".as_slice(),
                 other => other,
             };
-            temp.dict
-                .set("Filter", Object::Name(filter_name.to_vec()));
+            temp.dict.set("Filter", Object::Name(filter_name.to_vec()));
             if let Some(params) = params {
                 temp.dict
                     .set("DecodeParms", Object::Dictionary(params.clone()));
@@ -1154,18 +1153,13 @@ fn write_replacement_font(
             PdfObjectKind::Other,
             crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
         );
-        source
-            .replacement_font_files
-            .insert(ps_name.clone(), id);
+        source.replacement_font_files.insert(ps_name.clone(), id);
         id
     };
     let name_id = if let Some(id) = source.replacement_font_names.get(&ps_name) {
         *id
     } else {
-        let id = objects.add(
-            PdfObjectKind::Other,
-            format!("/{ps_name}").into_bytes(),
-        );
+        let id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
         source.replacement_font_names.insert(ps_name.clone(), id);
         id
     };
@@ -1354,7 +1348,13 @@ pub fn write_page_resources(
             }
             copy_name(key, &mut out);
             out.push(b' ');
-            let text = copy_object(&source.doc, objects, &mut source.map, &mut source.queue, resolved)?;
+            let text = copy_object(
+                &source.doc,
+                objects,
+                &mut source.map,
+                &mut source.queue,
+                resolved,
+            )?;
             out.extend_from_slice(&text);
             out.push(b'\n');
         }
