@@ -282,7 +282,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 19"),
+        stderr.contains("has format version 2, expected 20"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -290,10 +290,10 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 19 adds the graphics-state whatsits.  Every earlier header
+    // Schema 20 adds the save-position whatsit.  Every earlier header
     // must be rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=18 {
+    for version in 0u32..=19 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -312,7 +312,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 19")),
+            stderr.contains(&format!("has format version {version}, expected 20")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }
