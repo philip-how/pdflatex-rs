@@ -2954,3 +2954,16 @@ fn misplaced_endlink_warns_and_still_emits_the_annotation() {
         "misplaced endlink output differs from pinned pdfTeX"
     );
 }
+
+#[test]
+fn transformed_fit_destination_variants_match_pdftex() {
+    let run = run_clean("m38-matrix-dests", "m38-matrix-dests");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-matrix-dests.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "CTM-transformed destination variants differ from pinned pdfTeX"
+    );
+}

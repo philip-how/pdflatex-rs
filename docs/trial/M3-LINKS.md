@@ -124,7 +124,7 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` runs **113** tests (20 new) and
+`cargo test -p lrs-vm --test pdf_shipout` runs **111** tests (18 new) and
 the library suite **117**.  The 307 trace gates and all earlier PDF
 fixtures/normalizers are unchanged; nothing is normalized away beyond
 existing whitespace/token-spacing handling.  Committed pinned oracles:
@@ -147,6 +147,8 @@ existing whitespace/token-spacing handling.  Committed pinned oracles:
 - `m38-link-nesting` — wrong nesting-level warning and emitted annotation.
 - `m38-leader-links` — one link object per leader replica with exact ids,
   page `/Annots` order and action bytes; see the explicit rectangle gap.
+- `m38-matrix-dests` — all destination fit variants under the reviewed
+  CTM, including margin application.
 - `m38-link-text` — real `cmr10` text, colour literal, `\pdfsave`/
   `\pdfsetmatrix` transformed link/annotation/destination geometry, URI
   action and a named FitH destination; compared through MediaBox, streams,

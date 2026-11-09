@@ -248,39 +248,13 @@ impl PdfDocument {
         media_height: i32,
         fonts: &[(u32, PdfObjId)],
         annots: &[PdfObjId],
+        mark_bodies: &[(PdfObjId, Vec<u8>)],
         page_attr: Option<&[u8]>,
         page_resources: Option<&[u8]>,
         total_pages: i32,
     ) -> Result<PdfObjId, String> {
         let (payload, filter) = compress_bytes(&content, self.config.compress_level);
         objects.put(build.stream, stream_body(&payload, filter, ""));
-
-        // `pdf_print_toks_ln` (`pdftex.web:18729-18745`) splices the raw
-        // resource token bytes into the dictionary.  PDF dictionaries are
-        // byte sequences: never decode through UTF-8, which would corrupt
-        // `^^ff`-style names and NUL/whitespace bytes the source prints.
-        let mut resources = b"<<".to_vec();
-        if let Some(raw) = page_resources {
-            if !raw.is_empty() {
-                resources.push(b'\n');
-                resources.extend_from_slice(raw);
-            }
-        }
-        if !fonts.is_empty() {
-            resources.extend_from_slice(b"\n/Font <<");
-            for (resource, object) in fonts {
-                resources.extend_from_slice(
-                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
-                );
-            }
-            resources.extend_from_slice(b" >>");
-        }
-        resources.extend_from_slice(b"\n/ProcSet [ /PDF");
-        if !fonts.is_empty() {
-            resources.extend_from_slice(b" /Text");
-        }
-        resources.extend_from_slice(b" ]\n>>");
-        objects.put(build.resources, resources);
 
         // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
         // object is created when `total_pages mod 6 = 1`.  `ensure_pages` is
@@ -328,7 +302,40 @@ impl PdfDocument {
             body.extend_from_slice(b"]\n");
         }
         body.extend_from_slice(b">>");
+        // Source order is Page object, pending marks, then the resources
+        // dictionary (`pdftex.web:19217-19222`), which matters for the
+        // pathological `useobjnum` case that targets one of those objects.
         objects.put(build.page, body);
+        for (object, mark_body) in mark_bodies {
+            objects.put(*object, mark_body.clone());
+        }
+
+        // `pdf_print_toks_ln` (`pdftex.web:18729-18745`) splices the raw
+        // resource token bytes into the dictionary.  PDF dictionaries are
+        // byte sequences: never decode through UTF-8, which would corrupt
+        // `^^ff`-style names and NUL/whitespace bytes the source prints.
+        let mut resources = b"<<".to_vec();
+        if let Some(raw) = page_resources {
+            if !raw.is_empty() {
+                resources.push(b'\n');
+                resources.extend_from_slice(raw);
+            }
+        }
+        if !fonts.is_empty() {
+            resources.extend_from_slice(b"\n/Font <<");
+            for (resource, object) in fonts {
+                resources.extend_from_slice(
+                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
+                );
+            }
+            resources.extend_from_slice(b" >>");
+        }
+        resources.extend_from_slice(b"\n/ProcSet [ /PDF");
+        if !fonts.is_empty() {
+            resources.extend_from_slice(b" /Text");
+        }
+        resources.extend_from_slice(b" ]\n>>");
+        objects.put(build.resources, resources);
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
@@ -777,6 +784,7 @@ mod tests {
             983_040,
             &[],
             &[],
+            &[],
             None,
             None,
             1,
@@ -811,6 +819,7 @@ mod tests {
             1,
             &[],
             &[],
+            &[],
             None,
             None,
             1,
@@ -839,6 +848,7 @@ mod tests {
                 1,
                 &[],
                 &[],
+                &[],
                 None,
                 None,
                 total_pages,
@@ -861,6 +871,7 @@ mod tests {
             b"q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q\n".to_vec(),
             0,
             0,
+            &[],
             &[],
             &[],
             None,

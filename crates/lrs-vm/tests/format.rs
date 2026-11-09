@@ -290,8 +290,8 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 22 stores raw-object definitions as expanded token lists.
-    // Every earlier header
+    // Schema 23 adds the destination/link/annotation whatsits and persistent
+    // object identifiers.  Every earlier header
     // must be rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
     for version in 0u32..=22 {

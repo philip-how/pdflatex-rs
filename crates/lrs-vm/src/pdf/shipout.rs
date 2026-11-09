@@ -422,7 +422,7 @@ impl Vm {
             .as_mut()
             .expect("initialized above")
             .ensure_pages(&mut self.state.pdf_objects, total_pages);
-        let annots = self.finalize_page_marks(build.page, media_height)?;
+        let (annots, mark_bodies) = self.finalize_page_marks(build.page, media_height)?;
         let page = self
             .pdf_doc
             .as_mut()
@@ -435,6 +435,7 @@ impl Vm {
                 media_height,
                 &fonts_used,
                 &annots,
+                &mark_bodies,
                 page_attr.as_deref(),
                 page_resources.as_deref(),
                 total_pages,
@@ -1600,14 +1601,14 @@ impl Vm {
         if self.pdf_graphics.matrix_used() {
             let (llx, lly, urx, ury) = self.pdf_graphics.transform_rect(
                 left,
-                page_height - bottom,
+                page_height.wrapping_sub(bottom),
                 right,
-                page_height - top,
+                page_height.wrapping_sub(top),
             );
             left = llx;
-            bottom = page_height - lly;
+            bottom = page_height.wrapping_sub(lly);
             right = urx;
-            top = page_height - ury;
+            top = page_height.wrapping_sub(ury);
         }
         let margin = margin as i64;
         Ok(PdfRect {
@@ -1850,10 +1851,10 @@ impl Vm {
                         let (llx, lly, urx, ury) = self.pdf_graphics.recalculate_rect(target);
                         let page_height = self.pdf_graphics_page_height();
                         let rect = &mut self.pdf_marks.links[index].rect;
-                        rect.left = llx - margin;
-                        rect.top = page_height - ury - margin;
-                        rect.right = urx + margin;
-                        rect.bottom = page_height - lly + margin;
+                        rect.left = llx.wrapping_sub(margin);
+                        rect.top = page_height.wrapping_sub(ury).wrapping_sub(margin);
+                        rect.right = urx.wrapping_add(margin);
+                        rect.bottom = page_height.wrapping_sub(lly).wrapping_add(margin);
                     } else {
                         let right = Self::mark_dimension(cursor.h + margin as i64)?;
                         self.pdf_marks.links[index].rect.right = right;
@@ -1995,11 +1996,12 @@ impl Vm {
         &mut self,
         page: PdfObjId,
         page_height: i32,
-    ) -> Result<Vec<PdfObjId>, ShipoutError> {
+    ) -> Result<(Vec<PdfObjId>, Vec<(PdfObjId, Vec<u8>)>), ShipoutError> {
         let annots = std::mem::take(&mut self.pdf_marks.annots);
         let links = std::mem::take(&mut self.pdf_marks.links);
         let dests = std::mem::take(&mut self.pdf_marks.dests);
         let mut refs = Vec::with_capacity(annots.len() + links.len());
+        let mut bodies = Vec::with_capacity(annots.len() + links.len() + dests.len());
         let config = *self.pdf_doc.as_ref().expect("initialized").config();
 
         for annot in annots {
@@ -2011,7 +2013,7 @@ impl Vm {
             }
             Self::push_rect(&mut body, annot.rect, page_height, &config);
             body.extend_from_slice(b">>");
-            self.state.pdf_objects.put(annot.object, body);
+            bodies.push((annot.object, body));
             refs.push(annot.object);
         }
 
@@ -2045,15 +2047,15 @@ impl Vm {
                 }
             }
             body.extend_from_slice(b">>");
-            self.state.pdf_objects.put(link.object, body);
+            bodies.push((link.object, body));
             refs.push(link.object);
         }
 
         for dest in dests {
             let body = self.dest_object_body(&dest, page, page_height, &config);
-            self.state.pdf_objects.put(dest.object, body);
+            bodies.push((dest.object, body));
         }
-        Ok(refs)
+        Ok((refs, bodies))
     }
 
     fn push_mag_bp(out: &mut Vec<u8>, value: i32, config: &PdfConfig) {
@@ -2067,22 +2069,22 @@ impl Vm {
         out.extend_from_slice(b"/Rect [");
         Self::push_mag_bp(out, rect.left, config);
         out.push(b' ');
-        Self::push_mag_bp(out, page_height - rect.bottom, config);
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.bottom), config);
         out.push(b' ');
         Self::push_mag_bp(out, rect.right, config);
         out.push(b' ');
-        Self::push_mag_bp(out, page_height - rect.top, config);
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.top), config);
         out.extend_from_slice(b"]\n");
     }
 
     fn push_rect_spec(out: &mut Vec<u8>, rect: PdfRect, page_height: i32, config: &PdfConfig) {
         Self::push_mag_bp(out, rect.left, config);
         out.push(b' ');
-        Self::push_mag_bp(out, page_height - rect.bottom, config);
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.bottom), config);
         out.push(b' ');
         Self::push_mag_bp(out, rect.right, config);
         out.push(b' ');
-        Self::push_mag_bp(out, page_height - rect.top, config);
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.top), config);
     }
 
     /// `<Write out PDF mark destinations@>` (`pdftex.web:19638-19700`).
@@ -2108,7 +2110,7 @@ impl Vm {
                 out.extend_from_slice(b"/XYZ ");
                 Self::push_mag_bp(&mut out, dest.rect.left, config);
                 out.push(b' ');
-                Self::push_mag_bp(&mut out, page_height - dest.rect.top, config);
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
                 out.push(b' ');
                 match dest.zoom {
                     None => out.extend_from_slice(b"null"),
@@ -2121,7 +2123,7 @@ impl Vm {
             PdfDestType::Fit => out.extend_from_slice(b"/Fit"),
             PdfDestType::FitH => {
                 out.extend_from_slice(b"/FitH ");
-                Self::push_mag_bp(&mut out, page_height - dest.rect.top, config);
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
             }
             PdfDestType::FitV => {
                 out.extend_from_slice(b"/FitV ");
@@ -2130,7 +2132,7 @@ impl Vm {
             PdfDestType::FitB => out.extend_from_slice(b"/FitB"),
             PdfDestType::FitBH => {
                 out.extend_from_slice(b"/FitBH ");
-                Self::push_mag_bp(&mut out, page_height - dest.rect.top, config);
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
             }
             PdfDestType::FitBV => {
                 out.extend_from_slice(b"/FitBV ");
