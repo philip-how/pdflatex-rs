@@ -85,40 +85,33 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** savepos acceptance e20269a merged, schema20,
-   PASSING307, 72 PDF tests. Engine source is byte-identical to reviewed
-   candidate + narrow fixes53b9c0a (tree f503cc19d3fbc79a475a5442f0910a416fb8169e).
-   Final full VM/kpse/reload:216passed,0failed,7ignored, evidence
-   /tmp/schema20-acceptance/full-tests-final.log. No duplicate broad review.
-   All earlier native packing/paragraph/math/alignment/pages/marks/fonts/
-   leaders/text/colour/literals/graphics-state slices reviewed and merged.
-2. **Genuine format/package evidence:** fresh schema20
-   /tmp/lrs-vm-latex-fmt.U9fB9V/ours/pdflatex.lfmt,11318934bytes;
-   5617mappings(5404Numeric,213Raw,953tfmkeys),runtimepositionreset0,0,
-   stablefonts. Both genuine format processes exit0; comparison differs
-   only21contentlines in dump tail (stats/filename/trailing space), not M1.
-   Two-pass real zref-savepos article exits0 with no errors, exact14position
-   pairs and byte-identical aux across engines, stablepass2. Two-page media/
-   streams/144dpi/fonts/CMap pass. Evidence /tmp/schema20-acceptance/.
-   Colour/xcolor/graphicx and ordinary one/two-page articles also verified
-   previously. Opt-in article gates remain environment-gated, not automatic.
-3. **Object/resource candidate NOT merged:** origin/t3/nativepdf-objects-resources
-   0062e806, schema21/89PDFtests/307gates; reportedfullsuiteGREEN. Sol-high
-   review completed NO-MERGE with three verified valid-input defects:
-   raw resources/pageattr/pagesattr corrupt nonUTF8 through lossyString;
-   deferred object definitions store rendered bytes too early (escapechar
-   changes incldump/load); immediate raw streams use stale compression.
-   Evidence /tmp/review-m37/REVIEW.md and bounded cross.py/format-cross.py.
-   DeepSeek must repair byte-oriented dictionaries and persistent expanded
-   tokens/render-at-write lifecycle together, with freshschema22 if layout
-   changes; live compression read at raw-stream write. Preserve raw payloads,
-   CS identities/aliases and all prior oracles, no normalizer weakening.
-   Authoritative source .spec/pdftex.web in t3-43e156a8 (review report hash),
-   not differing cached pdftex2026.web. One batched focused re-review of
-   this substantial storage/lifecycle correction before merge. Hard stop
+1. **Reviewed trial source:** d6a9f86 object/resource lifecycle merged,
+   schema22,307tracegates,93PDFtests. Full final VM/kpse/trace/reload GREEN:
+   /tmp/opencode/m37fix/full-tests-FINAL.log. Focused Sol-high re-review GO,
+   no blockers: /tmp/review-m37-rereview/REVIEW.md. Raw dictionary bytes,
+   expanded TokenList/CS identities with source write-time rendering and
+   live raw-stream compression verified, including actual dump/load.
+   Source written-before-dump crash independently reproduced; documented
+   typed recovery retains real definition. No redundant full checks/review.
+   All previous engine/page/font/text/leader/colour/graphics/savepos merged.
+2. **Genuine format/package evidence:** fresh schema22 format
+   /tmp/lrs-vm-latex-fmt.7TeHRs/ours/pdflatex.lfmt,11319138bytes;
+   5617glyphmappings(5404Numeric,213Raw,953tfmkeys). Both engines exit0;
+   comparison only known dump-statistics/filename/trailing-space tail,
+   no M1-wide claim. Two-pass real zref PDF/aux/font/CMap passes:
+   /tmp/opencode/m37fix/real-zref-FINAL.log. Previous clean color/xcolor,
+   graphicx and one/two-page article proofs remain valid scoped evidence.
+   Full Type1 embedding, no subsetting; nonzero object-compression/ID parity
+   and source-invalid CLOBBERED/freed-token recovery explicitly bounded.
+3. **Next substantive implementation:** destinations/links/annotations,
+   DeepSeek isolated feature, real source object/action/rectangle lifecycle,
+   transformed coordinates and multi-line/page link handling. Raw attrs and
+   expanded payloads must preserve bytes and source render timing. New
+   persistent variants may use schema23; source semantics govern state.
+   One coherent batched Sol-high review before merge. Hard stop before
    2026-11-10T00:55:00.000Z; scheduled pause verified enabled in this thread.
-4. Later: links/destinations/annotations, forms/images/metadata, remaining
-   pdfTeX primitives, font formats/maps/subsetting, microtype and broad
+4. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
+   object streams, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
    Keep manager brief, DeepSeek implementation and batched GPT reviews.
 
