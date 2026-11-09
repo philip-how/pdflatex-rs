@@ -39,9 +39,10 @@ This is not M3 acceptance and does not change `PLAN.md`.
   `\baselineskip=12pt`; three lines with interline glue, first baseline and
   `0 -11.955 Td` steps match the pinned pdfTeX PDF, including fonts and the
   144 dpi raster.
-- `tests/pdf/s3-math-pages.tex`: two pages of line-broken text with inline
-  math, kerns and `fi/ffi/ffl` ligatures; page count, media, decompressed
-  streams, fonts and rasters match.
+- `tests/pdf/s3-math-pages.tex`: two pages of line-broken text with genuinely
+  typeset inline math (cmr10/cmmi10/cmsy10/cmex10 families; no deleted
+  formula), kerns and `fi/ffi/ffl` ligatures; page count, media,
+  decompressed streams, all three fonts and rasters match.
 - `tests/pdf/s3-vtop-glue.tex`: a `\vbox to 150pt` with a fractional
   `\baselineskip` (11.3pt plus 1.7pt minus 0.9pt), interline glue, a vtop,
   raise/lower shifts, `\hfil` glue and ligature glyphs; stream and raster

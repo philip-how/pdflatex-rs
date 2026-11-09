@@ -338,6 +338,16 @@ fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
         "{}",
         run.log
     );
+    assert!(
+        !run.log.contains("Math formula deleted"),
+        "math must be genuinely typeset:\n{}",
+        run.log
+    );
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.contains("/F2"),
+        "cmmi math font was not painted:\n{stream}"
+    );
 }
 
 #[test]
