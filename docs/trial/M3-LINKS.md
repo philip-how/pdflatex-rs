@@ -175,13 +175,16 @@ A fresh genuine schema-23 `pdflatex.lfmt` was built exactly as fmtutil
 does with `KEEP=1 LRS_VM=$PWD/target/release/lrs-vm
 scripts/vm-latex-fmt.sh none`:
 
-- work dir `/tmp/lrs-vm-latex-fmt.KDe9RM`; `ours/pdflatex.lfmt`
+- work dir `/tmp/lrs-vm-latex-fmt.GIoAGx`; `ours/pdflatex.lfmt`
   11,319,439 bytes, header `LRSFMT01` schema 23;
-- pdfTeX 4.71 s, lrs-vm 8.42 s, both exit 0.  Normalized logs differ first
+- pdfTeX 4.71 s, lrs-vm 8.22 s, both exit 0.  Normalized logs differ first
   at line 1399 in the known dump-statistics/filename tail (ours 1439,
   oracle 1457), not in loaded content.
 
-Loading it preserves the 5,617-entry glyph map (5,404 Numeric, 213 RawHex,
+The retained real schema-22 file
+`/tmp/lrs-vm-latex-fmt.7TeHRs/ours/pdflatex.lfmt` is rejected with
+`has format version 22, expected 23`.  Loading the schema-23 format
+preserves the 5,617-entry glyph map (5,404 Numeric, 213 RawHex,
 953 `tfm:` keys) and resets object runtime.  The ignored
 `actual_real_format_map_and_primitives` and
 `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` gates
