@@ -136,9 +136,13 @@ next.  Keep it short; replace, don't append history.
    full VM/kpse/trace/reload GREEN (/tmp/lrs-savepos-full-tests.log).
    Real pdfsavepos and lastxpos/lastypos quantities update exact shipout
    positions, including leaders; live three-page PDF/aux oracle matches.
-   Sol-high review task suffix3945ef7b-8455-4518-981e-6d824a846f5b running;
-   use delivered result, do not poll or duplicate. After allowed resume:
-   handle verified review findings, build genuine fresh schema20 format,
+   Sol-high review completed NO-MERGE: print.rs meaning for pdfsavepos and
+   aliases incorrectly prints extension; shipout.rs unchecked y-coordinate
+   subtraction panics on legal dimensions (oracle exits cleanly). Evidence:
+   /tmp/savepos-independent-review/REVIEW.md and retained bounded repros.
+   Other scoped ownership/schema/position/leader checks passed. No fixes
+   during pricing pause. After allowed resume: correct these source-backed
+   findings with focused regressions, build genuine fresh schema20 format,
    run real zref-savepos probe, then merge verified candidate. Existing
    schema19 formats must remain rejected; no patched/fake meanings.
 7. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
