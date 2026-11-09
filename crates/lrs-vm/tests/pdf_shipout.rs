@@ -1681,13 +1681,14 @@ fn canonical_body(body: &[u8]) -> Vec<u8> {
     out
 }
 
-/// All conventional objects with whitespace collapsed.  The Info dictionary
-/// is excluded here because its Producer/dates/ID are documented volatile
-/// metadata; the `m39-info*` gates compare the entire Info dictionary
-/// separately with a reproducible SOURCE_DATE_EPOCH.  This exemption is not a
-/// general normalizer: every other object, including outline/catalog/name
-/// trees and explicit trailer-related objects, is compared in full.
+/// All conventional objects with whitespace collapsed.  Exactly the object
+/// referenced by trailer `/Info` is excluded because its Producer/dates are
+/// documented volatile metadata; the `m39-info*` gates compare the entire
+/// Info dictionary separately with a reproducible SOURCE_DATE_EPOCH.  This is
+/// not a body-content exemption: every other object, including a catalog or
+/// outline dictionary that happens to contain a `/Producer` key, is compared.
 fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
+    let info_object = info_object_number(pdf);
     let mut objects = std::collections::BTreeMap::new();
     let mut pos = 0usize;
     while let Some(rel) = pdf[pos..]
@@ -1713,7 +1714,7 @@ fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
         };
         let end = start + end_rel;
         let body = &pdf[start..end];
-        if !body.windows(b"/Producer".len()).any(|w| w == b"/Producer") {
+        if info_object != Some(number) {
             let normalized = canonical_body(body);
             objects.insert(number, normalized);
         }
