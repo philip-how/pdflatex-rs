@@ -337,6 +337,22 @@ fn apply_metadata(entry: &mut ImageEntry, parsed: &ParsedImage) {
 /// The expected kind is used by format load; a mismatching replacement file
 /// is a typed failure rather than a silent reinterpretation.
 pub fn parse_image(data: &[u8], expected: Option<PdfImageKind>) -> Result<ParsedImage, ImageError> {
+    parse_image_inner(data, expected, expected)
+}
+
+/// Initial inclusion detects the header before consulting the suffix.
+pub fn parse_initial_image(
+    data: &[u8],
+    fallback: Option<PdfImageKind>,
+) -> Result<ParsedImage, ImageError> {
+    parse_image_inner(data, None, fallback)
+}
+
+fn parse_image_inner(
+    data: &[u8],
+    expected: Option<PdfImageKind>,
+    fallback: Option<PdfImageKind>,
+) -> Result<ParsedImage, ImageError> {
     if data.len() < 8 {
         return Err(ImageError::ReadingFailed);
     }
@@ -360,7 +376,7 @@ pub fn parse_image(data: &[u8], expected: Option<PdfImageKind>) -> Result<Parsed
             kind
         }
         // `checktypebyextension` runs only when the header matched nothing.
-        None => expected.ok_or(ImageError::UnknownType)?,
+        None => fallback.ok_or(ImageError::UnknownType)?,
     };
     match kind {
         PdfImageKind::Png => parse_png(data),

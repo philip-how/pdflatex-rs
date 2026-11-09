@@ -266,3 +266,13 @@ encryption handling.  Until that exists, `page=`, `named` and PDF page-box
 selection remain parse-only grammar for raster files and any `%PDF-` input
 fails visibly.  There is no claim of full `graphicx` image parity beyond the
 genuinely supported PNG/JPEG features above.
+
+## Focused review correction
+
+Initial image detection follows a recognized header before the filename
+extension. The suffix is only a fallback. Saved-format reload separately
+validates the stored image kind; header-priority does not disable changed-file
+validation. The live `m310-header-detection` oracle paints a PNG named .jpg and
+a JPEG named .png. The PDF-import boundary test uses a tracked rules PDF,
+not an ignored local asset. Ordinary rendering/CLI review evidence is under
+/tmp/image-review-09b5; malformed/adversarial validation was outside that review.

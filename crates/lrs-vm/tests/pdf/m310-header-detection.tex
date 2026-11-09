@@ -1,0 +1,9 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=100pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width20pt {renamed.jpg}
+\edef\png{\the\pdflastximage}
+\pdfximage width20pt {renamed.png}
+\shipout\hbox{\pdfrefximage\png\kern5pt\pdfrefximage\pdflastximage}
+\end

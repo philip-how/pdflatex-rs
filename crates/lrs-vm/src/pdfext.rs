@@ -684,7 +684,7 @@ impl Vm {
             None
         };
         // `read_jpg_info` rejects progressive DCT at PDF <= 1.2.
-        let parsed = match crate::pdf::image::parse_image(&bytes, extension_kind) {
+        let parsed = match crate::pdf::image::parse_initial_image(&bytes, extension_kind) {
             Ok(parsed) => parsed,
             Err(crate::pdf::image::ImageError::UnknownType)
                 if lower.ends_with(b".pdf") =>

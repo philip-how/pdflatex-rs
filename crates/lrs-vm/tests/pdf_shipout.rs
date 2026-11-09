@@ -27,6 +27,9 @@ fn copy_image_assets(dir: &PathBuf) {
             fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy image asset");
         }
     }
+    // Use a tracked, valid PDF instead of an ignored local assets/page.pdf.
+    fs::copy(pdf_dir().join("oracle/s1-rules.pdf"), dir.join("page.pdf"))
+        .expect("copy PDF import boundary fixture");
 }
 
 fn repo_root() -> PathBuf {
@@ -5580,4 +5583,10 @@ fn image_in_vlist_advances_height_depth_and_matches_source() {
         stream.contains("/Im1 Do"),
         "vlist image was not painted:\n{stream}"
     );
+}
+
+#[test]
+fn image_headers_override_initial_filename_extensions() {
+    let run = run_clean("image-headers", "m310-header-detection");
+    verify_against_oracle(&run);
 }
