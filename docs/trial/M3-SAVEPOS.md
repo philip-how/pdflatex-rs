@@ -76,8 +76,10 @@ list position.  The first line is the immediate-construction control.
   unsupported state.
 - Forms/xobjects (`pdf_xform_height + pdf_xform_depth - cur_v`) remain out of
   scope with the rest of the form layer.
-- No zref-savepos package-level probe yet: a fresh format containing the new
-  primitive meanings is required first.  Retained schema-19 or older formats
-  are correctly rejected; they cannot supply these meanings.
-- `docs/trial/PRIMITIVES.md` still needs regeneration after a completed
-  milestone.
+- No zref-savepos package-level probe yet: a genuine fresh schema-20
+  format containing the new primitive meanings must be built first.  Retained
+  schema-19 and older formats are correctly rejected; they cannot supply
+  these meanings.  That fresh-format build plus the zref probe is the exact
+  next step after this checkpoint.
+- `docs/trial/PRIMITIVES.md` was regenerated from `--list-primitives`; all
+  three primitives now show `implemented`.
