@@ -292,7 +292,11 @@ impl ObjectStore {
     }
 
     /// `find_obj(t, i, byname)` over the typed identifier table.
-    pub fn find_kind_ident(&self, kind: PdfObjectKind, ident: &PdfObjIdentifier) -> Option<PdfObjId> {
+    pub fn find_kind_ident(
+        &self,
+        kind: PdfObjectKind,
+        ident: &PdfObjIdentifier,
+    ) -> Option<PdfObjId> {
         self.slots
             .iter()
             .position(|slot| slot.kind == kind && slot.ident.as_ref() == Some(ident))
@@ -329,8 +333,7 @@ impl ObjectStore {
     /// appends it to the name tree (`append_dest_name`).
     pub fn get_or_create_named_dest(&mut self, name: Vec<u8>) -> PdfObjId {
         let ident = PdfObjIdentifier::Name(name.clone());
-        let (id, created) =
-            self.get_or_create_kind_ident(PdfObjectKind::Dest, ident);
+        let (id, created) = self.get_or_create_kind_ident(PdfObjectKind::Dest, ident);
         if created {
             self.dest_names.push((name, id));
         }
@@ -343,7 +346,8 @@ impl ObjectStore {
             Some(name) => PdfObjIdentifier::Name(name),
             None => PdfObjIdentifier::Num(num.unwrap_or(0)),
         };
-        self.get_or_create_kind_ident(PdfObjectKind::Thread, ident).0
+        self.get_or_create_kind_ident(PdfObjectKind::Thread, ident)
+            .0
     }
 
     /// Runtime `dest_names` view used to build the name tree.
@@ -731,7 +735,7 @@ mod tests {
         store.mark_annot(numeric);
         assert_eq!(store.dest_names(), &[(b"Na\xffme".to_vec(), named)]);
 
-        let restored = roundtrip(&store);
+        let mut restored = roundtrip(&store);
         assert_eq!(restored.len(), store.len());
         assert_eq!(
             restored.get_or_create_page(3),

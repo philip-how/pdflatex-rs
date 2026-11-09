@@ -1464,7 +1464,10 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     for log in ["direct.log", "loaded.log"] {
         let text = fs::read_to_string(dir.join(log)).unwrap();
         assert!(text.contains("NEXT=5"), "{log}: {text}");
-        assert!(!text.lines().any(|line| line.starts_with('!')), "{log}: {text}");
+        assert!(
+            !text.lines().any(|line| line.starts_with('!')),
+            "{log}: {text}"
+        );
     }
 
     let bytes = fs::read(dir.join("loaded.pdf")).expect("loaded PDF");
@@ -1649,10 +1652,7 @@ fn canonical_body(body: &[u8]) -> Vec<u8> {
         if out.last() != Some(&b' ') && !out.is_empty() {
             out.push(b' ');
         }
-        while index < body.len()
-            && !body[index].is_ascii_whitespace()
-            && !delimiter(body[index])
-        {
+        while index < body.len() && !body[index].is_ascii_whitespace() && !delimiter(body[index]) {
             out.push(body[index]);
             index += 1;
         }
@@ -1668,7 +1668,10 @@ fn canonical_body(body: &[u8]) -> Vec<u8> {
 fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
     let mut objects = std::collections::BTreeMap::new();
     let mut pos = 0usize;
-    while let Some(rel) = pdf[pos..].windows(b" 0 obj\n".len()).position(|w| w == b" 0 obj\n") {
+    while let Some(rel) = pdf[pos..]
+        .windows(b" 0 obj\n".len())
+        .position(|w| w == b" 0 obj\n")
+    {
         let marker = pos + rel;
         let digits_start = pdf[..marker]
             .iter()
@@ -1688,10 +1691,7 @@ fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
         };
         let end = start + end_rel;
         let body = &pdf[start..end];
-        if !body
-            .windows(b"/Producer".len())
-            .any(|w| w == b"/Producer")
-        {
+        if !body.windows(b"/Producer".len()).any(|w| w == b"/Producer") {
             let normalized = canonical_body(body);
             objects.insert(number, normalized);
         }
@@ -2127,7 +2127,8 @@ fn raw_dictionaries_preserve_non_utf8_bytes_and_resource_identity() {
         b"/Rotate 90".as_slice(),
     ] {
         assert!(
-            page.windows(expected.len()).any(|window| window == expected),
+            page.windows(expected.len())
+                .any(|window| window == expected),
             "page dictionary missing {expected:?}: {page:?}"
         );
     }
@@ -2202,10 +2203,7 @@ fn raw_stream_compression_reads_the_live_level_at_write() {
             .any(|window| window == b"/Filter /FlateDecode"),
         "immediate stream ignored the live \\pdfcompresslevel=9: {immediate:?}"
     );
-    assert_eq!(
-        inflate(stream_payload(immediate, 2)),
-        b"HELLO HELLO HELLO"
-    );
+    assert_eq!(inflate(stream_payload(immediate, 2)), b"HELLO HELLO HELLO");
     assert_eq!(
         inflate(stream_payload(immediate, 2)),
         inflate(stream_payload(object_body(&oracle, 2), 2))
@@ -2306,9 +2304,8 @@ fn object_primitive_meanings_print_their_source_names() {
     );
     assert!(run.success, "{}", run.log);
     assert!(
-        run.log.contains(
-            "MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"
-        ),
+        run.log
+            .contains("MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"),
         "{}",
         run.log
     );
@@ -2587,7 +2584,11 @@ fn missing_numeric_named_and_forward_page_references_match_pdftex() {
         "pdfTeX warning (dest): name{NoSuch} has been referenced but does not exist, replaced by a fixed one",
         "pdfTeX warning (dest): num99 has been referenced but does not exist, replaced by a fixed one",
     ] {
-        assert!(run.log.contains(expected), "missing {expected:?}:\n{}", run.log);
+        assert!(
+            run.log.contains(expected),
+            "missing {expected:?}:\n{}",
+            run.log
+        );
     }
     let bytes = fs::read(run.pdf()).expect("read PDF");
     let oracle = fs::read(pdf_dir().join("oracle/m38-missing.pdf")).expect("read oracle");
@@ -2803,8 +2804,7 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
 \\setbox1=\\hbox{\\pdfstartlink attr {/C [0 0 1]} user {/Subtype /Link /A << /S /URI /URI (u) >>}\\vrule width 2pt height 2pt\\pdfendlink}
 \\setbox2=\\vbox{\\pdfdest num 7 fit\\hrule width 3pt height 1pt}
 ";
-    let body =
-        "\\immediate\\write16{LASTA=\\the\\pdflastannot,LASTL=\\the\\pdflastlink}\\shipout\\vbox{\\box0\\box1\\box2}\\end\n";
+    let body = "\\immediate\\write16{LASTA=\\the\\pdflastannot,LASTL=\\the\\pdflastlink}\\shipout\\vbox{\\box0\\box1\\box2}\\end\n";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
     fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
     fs::write(dir.join("loaded.tex"), body).unwrap();
@@ -2898,4 +2898,59 @@ fn loaded_like_page_annots(pdf: &[u8]) -> usize {
         .split_whitespace()
         .filter(|token| *token == "R")
         .count()
+}
+
+#[test]
+fn eight_destination_name_tree_levels_match_pdftex() {
+    let run = run_clean("m38-names8", "m38-names8");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-names8.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "balanced destination name tree differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn cross_page_duplicate_destinations_warn_at_scan_time() {
+    let run = run_ok("m38-dest-crosspage", "m38-dest-crosspage");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (num1) has been already used, duplicate ignored"
+        ) && run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (name{Same}) has been already used, duplicate ignored"
+        ),
+        "missing cross-page duplicate diagnostics:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-dest-crosspage.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "cross-page duplicate handling differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn misplaced_endlink_warns_and_still_emits_the_annotation() {
+    let run = run_ok("m38-link-nesting", "m38-link-nesting");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning: \\pdfendlink ended up in different nesting level than \\pdfstartlink"
+        ),
+        "missing nesting-level warning:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-link-nesting.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "misplaced endlink output differs from pinned pdfTeX"
+    );
 }
