@@ -193,6 +193,9 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
+        for (file, warning) in self.state.pdf_images.take_load_warnings() {
+            self.pdftex_warn_file(&file, &warning);
+        }
         // Runtime PDF objects, committed pages and emitted bytes are not
         // format state (design §4.2).  A format load starts a fresh document
         // and a zero physical page counter, while the persistent glyph table

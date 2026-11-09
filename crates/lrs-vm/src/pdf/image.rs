@@ -126,6 +126,9 @@ pub struct ImageTable {
 /// `undumpimagemeta`, and refreshes the source metadata before use.
 pub struct ImageStore {
     table: ImageTable,
+    /// Warnings produced while reopening PDF images at undump; the caller
+    /// prints them with the source `pdftex_warn` file prefix.
+    load_warnings: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 impl Default for ImageStore {
@@ -138,6 +141,7 @@ impl ImageStore {
     pub fn new() -> ImageStore {
         ImageStore {
             table: ImageTable::default(),
+            load_warnings: Vec::new(),
         }
     }
 
@@ -153,6 +157,7 @@ impl ImageStore {
     ) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
         let mut bytes = Vec::with_capacity(table.entries.len());
         let mut entries = Vec::with_capacity(table.entries.len());
+        let mut load_warnings = Vec::new();
         for mut entry in table.entries {
             let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
                 .ok_or(ImageError::NotFound)?;
@@ -166,16 +171,12 @@ impl ImageStore {
                 let (info, warnings) = source
                     .page_info(None, pdf.selected_page, pdf.page_box, major, minor)
                     .map_err(import_image_error)?;
-                if let Some(warning) = warnings.into_iter().next() {
+                for warning in warnings {
                     if errorlevel > 0 {
                         return Err(import_image_error(warning));
                     }
                     if errorlevel == 0 {
-                        // The source warns at undump; format load has no
-                        // TeX scanner here, so the reopened page keeps the
-                        // same dimensions and the warning remains a runtime
-                        // document concern.  A typed load error is reserved
-                        // for errorlevel > 0, as in read_pdf_info.
+                        load_warnings.push((entry.name.clone(), warning.message()));
                     }
                 }
                 entry.width = info.width;
@@ -187,7 +188,9 @@ impl ImageStore {
                 entry.x_res = 0;
                 entry.y_res = 0;
                 entry.color = 0;
-                entry.group_ref = if info.has_group { -1 } else { 0 };
+                // `img_group_ref` is a dumped field; undump keeps it (-1
+                // before writing, a real group object number after writing).
+                // Do not derive it from the reopened page.
             } else {
                 let parsed = parse_image(&data, Some(entry.kind))?;
                 apply_metadata(&mut entry, &parsed);
@@ -202,6 +205,7 @@ impl ImageStore {
                     count: table.count,
                     last: table.last,
                 },
+                load_warnings,
             },
             bytes,
         ))
@@ -209,6 +213,10 @@ impl ImageStore {
 
     pub fn capture_table(&self) -> ImageTable {
         self.table.clone()
+    }
+
+    pub fn take_load_warnings(&mut self) -> Vec<(Vec<u8>, Vec<u8>)> {
+        std::mem::take(&mut self.load_warnings)
     }
 
     pub fn count(&self) -> i32 {

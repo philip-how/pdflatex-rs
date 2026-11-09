@@ -5531,6 +5531,90 @@ fn image_format_load_reopens_a_changed_file() {
 }
 
 #[test]
+fn pdf_page_table_survives_schema27_dump_load_before_writing() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-page-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfminorversion=7 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=300bp \\pdfpageheight=200bp
+\\pdfhorigin=10bp \\pdfvorigin=10bp
+\\pdfximage page 1 mediabox {pdf-inherited.pdf}
+\\setbox0=\\hbox{\\pdfrefximage\\pdflastximage}
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "PDF page format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("build.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
+\\shipout\\vbox{\\box0}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "PDF page format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("LAST=1P=0D=0"),
+        "PDF image queries did not follow dump rules:\n{loaded_log}"
+    );
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(pdf_dir().join("oracle/m311-pdf-dump.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "reloaded PDF page differs from direct oracle:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let loaded_pdf = fs::read(dir.join("loaded.pdf")).unwrap();
+    let oracle = fs::read(pdf_dir().join("oracle/m311-pdf-dump.pdf")).unwrap();
+    assert_eq!(
+        normalized_objects(&loaded_pdf),
+        normalized_objects(&oracle),
+        "reloaded PDF page object graph differs"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn image_failures_are_typed_and_leave_no_pdf() {
     for (tag, body, expected) in [
         (

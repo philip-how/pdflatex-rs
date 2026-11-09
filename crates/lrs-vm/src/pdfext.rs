@@ -682,8 +682,11 @@ impl Vm {
             pagebox = self.eqtb.int_par(PDF_PAGEBOX_CODE);
         }
         if self.eqtb.int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE) != 0 {
-            self.pdftex_warn(
-                b"PDF inclusion: Primitive \\pdfoptionalwaysusepdfpagebox is obsolete; use \\pdfpagebox instead.",
+            self.pdf_warning_web(
+                "PDF inclusion",
+                b"Primitive \\pdfoptionalwaysusepdfpagebox is obsolete; use \\pdfpagebox instead.",
+                true,
+                true,
             );
             let value = self.eqtb.int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE);
             self.eqtb.set_int_par(PDF_FORCE_PAGEBOX_CODE, value);
@@ -696,8 +699,11 @@ impl Vm {
             .int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE)
             != 0
         {
-            self.pdftex_warn(
-                b"PDF inclusion: Primitive \\pdfoptionpdfinclusionerrorlevel is obsolete; use \\pdfinclusionerrorlevel instead.",
+            self.pdf_warning_web(
+                "PDF inclusion",
+                b"Primitive \\pdfoptionpdfinclusionerrorlevel is obsolete; use \\pdfinclusionerrorlevel instead.",
+                true,
+                true,
             );
             let value = self
                 .eqtb
@@ -710,8 +716,11 @@ impl Vm {
         let force = self.eqtb.int_par(PDF_FORCE_PAGEBOX_CODE);
         if force > 0 {
             if self.pdf_warn_pagebox {
-                self.pdftex_warn(
-                    b"PDF inclusion: Primitive \\pdfforcepagebox is obsolete; use \\pdfpagebox instead.",
+                self.pdf_warning_web(
+                    "PDF inclusion",
+                    b"Primitive \\pdfforcepagebox is obsolete; use \\pdfpagebox instead.",
+                    true,
+                    true,
                 );
                 self.pdf_warn_pagebox = false;
             }
@@ -752,31 +761,42 @@ impl Vm {
                 && !bytes.starts_with(b"\xFF\xD8")
                 && extension_pdf);
         if is_pdf {
-            let source = match crate::pdf::import::SourceDocument::open(&bytes) {
-                Ok(source) => source,
-                Err(error) => {
-                    self.image_failed(
-                        &name,
-                        crate::pdf::image::ImageError::Import(error.message()),
-                    );
-                    return;
+            // `find_add_document` reuses the open document (and its copied
+            // object identity map) when the same file is included again.
+            let opened = if self.state.pdf_imports.contains_key(&name) {
+                None
+            } else {
+                match crate::pdf::import::SourceDocument::open(&bytes) {
+                    Ok(source) => Some(source),
+                    Err(error) => {
+                        self.image_failed(
+                            &name,
+                            crate::pdf::image::ImageError::Import(error.message()),
+                        );
+                        return;
+                    }
                 }
             };
             let errorlevel = self.eqtb.int_par(PDF_INCLUSION_ERRORLEVEL_CODE);
-            let (page_info, warnings) = match source.page_info(
-                named.as_deref(),
-                page,
-                pagebox,
-                config.major,
-                config.minor,
-            ) {
-                Ok(value) => value,
-                Err(error) => {
-                    self.image_failed(
-                        &name,
-                        crate::pdf::image::ImageError::Import(error.message()),
-                    );
-                    return;
+            let (page_info, warnings) = {
+                let source = opened
+                    .as_ref()
+                    .unwrap_or_else(|| self.state.pdf_imports.get(&name).expect("cached PDF"));
+                match source.page_info(
+                    named.as_deref(),
+                    page,
+                    pagebox,
+                    config.major,
+                    config.minor,
+                ) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        self.image_failed(
+                            &name,
+                            crate::pdf::image::ImageError::Import(error.message()),
+                        );
+                        return;
+                    }
                 }
             };
             for warning in warnings {
@@ -790,7 +810,7 @@ impl Vm {
                     );
                     return;
                 }
-                self.pdftex_warn(&warning.message());
+                self.pdftex_warn_file(&name, &warning.message());
             }
             let parsed = crate::pdf::image::ParsedImage {
                 kind: crate::pdf::image::PdfImageKind::Pdf,
@@ -855,7 +875,9 @@ impl Vm {
             self.pdf_last_ximage_pages = parsed.pages;
             self.pdf_last_ximage_colordepth = 0;
             self.pdf_image_data.insert(index, bytes);
-            self.state.pdf_imports.insert(name, source);
+            if let Some(source) = opened {
+                self.state.pdf_imports.insert(name, source);
+            }
             return;
         }
         let extension_kind = if header_jbig2 || lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") {

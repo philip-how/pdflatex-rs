@@ -30,17 +30,18 @@ def stream(body: bytes, extra: bytes = b"") -> bytes:
 
 def build_inherited() -> bytes:
     page1 = b"q /GS1 gs 0 0 40 20 re f Q q 1 0 0 1 50 10 cm /Fm1 Do Q BT /F1 12 Tf 0 40 Td (Inherited one) Tj ET"
-    page2 = b"BT /F1 12 Tf 10 10 Td (Page two) Tj ET"
+    page2a = b"BT /F1 12 Tf 10 10 Td (Page two) Tj ET"
+    page2b = b"0 0 8 8 re f"
     form = b"0 0 10 10 re f BT /F1 6 Tf 0 12 Td (Fm) Tj ET"
     objects = [
-        b"<< /Type /Catalog /Pages 2 0 R /Names << /Dests 21 0 R >> /Dests 20 0 R >>",
+        b"<< /Type /Catalog /Pages 2 0 R /Names << /Dests 13 0 R >> /Dests 12 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
         b"/MediaBox [-20 -30 180 70] /CropBox [-10 -20 170 60] "
         b"/Resources << /Font << /F1 6 0 R >> /XObject << /Fm1 7 0 R >> "
         b"/ExtGState << /GS1 8 0 R >> >> /Rotate 90 >>",
         b"<< /Type /Page /Parent 2 0 R /Contents 9 0 R "
         b"/Group << /S /Transparency /CS /DeviceRGB /I true >> >>",
-        b"<< /Type /Page /Parent 2 0 R /Contents 10 0 R /Rotate 270 /UserUnit 2 >>",
+        b"<< /Type /Page /Parent 2 0 R /Contents [10 0 R 11 0 R] /Rotate 270 /UserUnit 2 >>",
         b"<< /Unused true >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         b"<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 20 20] "
@@ -51,7 +52,8 @@ def build_inherited() -> bytes:
         + b"\nendstream",
         b"<< /Type /ExtGState /ca 0.5 /CA 0.5 >>",
         stream(page1),
-        stream(page2),
+        stream(page2a),
+        stream(page2b),
         b"<< /Second [4 0 R /Fit] >>",
         b"<< /Names [(Second) [4 0 R /Fit]] >>",
     ]

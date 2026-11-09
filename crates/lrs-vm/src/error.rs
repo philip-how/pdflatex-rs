@@ -98,6 +98,24 @@ impl Vm {
         self.print_ln();
     }
 
+    /// `pdftex_warn` with `cur_file_name` active (`utils.c:258-273`), used by
+    /// PDF inclusion metadata warnings.
+    pub fn pdftex_warn_file(&mut self, file: &[u8], message: &[u8]) {
+        self.print_ln();
+        self.print_ln();
+        self.print_str("pdfTeX warning: ");
+        self.print_str(crate::host::invocation_name());
+        self.print_str(" (file ");
+        for &b in file {
+            self.print_char(b as i32);
+        }
+        self.print_str("): ");
+        for &b in message.iter().take(1023) {
+            self.print_char(b as i32);
+        }
+        self.print_ln();
+    }
+
     /// `pdf_warning(t, p, prepend_nl, append_nl)` from `pdftex.web:15640`
     /// (the web routine, not the C `pdftex_warn`): no invocation name.
     pub(crate) fn pdf_warning_web(

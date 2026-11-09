@@ -2217,7 +2217,8 @@ impl Vm {
                     );
                 } else if entry.group_ref != 0 {
                     if self.eqtb.int_par(PDF_SUPPRESS_WARNING_PAGE_GROUP_CODE) == 0 {
-                        self.pdftex_warn(
+                        self.pdftex_warn_file(
+                            &entry.name,
                             b"PDF inclusion: multiple pdfs with page group included in a single page",
                         );
                     }
@@ -2340,10 +2341,13 @@ impl Vm {
         }
         self.state.pdf_objects.put(id, body);
         for warning in warnings {
-            self.pdftex_warn(&warning);
+            self.pdftex_warn_file(&entry.name, &warning);
         }
         if metadata_invalid {
-            self.pdftex_warn(b"PDF inclusion: /Metadata must be indirect object");
+            self.pdftex_warn_file(
+                &entry.name,
+                b"PDF inclusion: /Metadata must be indirect object",
+            );
         }
         if let (Some(group_id), Some(group_dict)) = (group_ref, separate_group) {
             let group_body;
@@ -2373,12 +2377,11 @@ impl Vm {
                 ),
             }
         })?;
-        // `epdf_delete` frees the per-inclusion `InObj` list; keep the parsed
-        // document cached for a later inclusion, but reallocate destination
-        // objects next time like the source does.
-        source.map.clear();
-        source.queue.clear();
-        source.written.clear();
+        // `epdf_delete` releases the document only when its occurrence count
+        // is negative.  Scans increment and writes decrement, so the normal
+        // include/write cycle leaves the document and its `InObj` identity
+        // map live; later inclusions of the same file reuse the copied fonts,
+        // resources and objects.  Keep both the parsed document and map.
         self.state.pdf_imports.insert(entry.name.clone(), source);
         for (object, body) in extra_objects.drain(..) {
             self.state.pdf_objects.put(object, body);
