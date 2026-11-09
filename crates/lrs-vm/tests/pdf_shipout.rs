@@ -1160,6 +1160,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "m37-object-leaders",
         "m37-object-compressed",
         "m37-immediate-digits",
+        "m37-seven-pages",
     ] {
         let path = pdf_dir().join("oracle").join(format!("{name}.pdf"));
         let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -1723,6 +1724,17 @@ fn object_lifecycle_queries_streams_and_file_payloads_match_pdftex() {
     );
     assert!(text.contains("9 0 obj\n<<\n/Length 49"), "{text}");
     assert!(text.contains("10 0 obj\n<< /Type /Pages"), "{text}");
+}
+
+#[test]
+fn seven_page_document_allocates_a_new_pages_object_at_the_source_point() {
+    let run = run_clean("m37-seven-pages", "m37-seven-pages");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains("LAST=1") && run.log.contains("AFTER=25"),
+        "object 25 must follow the page-7 Pages object:\n{}",
+        run.log
+    );
 }
 
 #[test]

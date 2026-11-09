@@ -1,0 +1,15 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=100pt \pdfpageheight=100pt
+\pdfobj{<< /First 1 >>}
+\shipout\hbox{\vrule width 1pt height 1pt}
+\shipout\hbox{\vrule width 2pt height 1pt}
+\shipout\hbox{\vrule width 3pt height 1pt}
+\shipout\hbox{\vrule width 4pt height 1pt}
+\shipout\hbox{\vrule width 5pt height 1pt}
+\shipout\hbox{\vrule width 6pt height 1pt}
+\shipout\hbox{\vrule width 7pt height 1pt}
+\immediate\write16{LAST=\the\pdflastobj}
+\pdfobj{<< /After 2 >>}
+\immediate\write16{AFTER=\the\pdflastobj}
+\end
