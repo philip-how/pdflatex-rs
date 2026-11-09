@@ -104,14 +104,19 @@ next.  Keep it short; replace, don't append history.
    aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
    link/active~ package proofs remain scoped evidence, not broad parity.
    Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **Next implementation:** native PDF-page image import through pdfximage,
-   ordinary unencrypted PDF profile, real parser/page tree/selected boxes/
-   rotation/resource object remapping/fonts/transparency. No raster/external
-   renderer workaround or old LayoutResult calibration. Compressed INPUT
-   xref/object streams are ordinary source PDFs, distinct from deferred output
-   object-stream support. DeepSeek isolated feature, schema27 available for
-   persistence changes; one batched correctness review before merge.
-   Hardstop BEFORE2026-11-10T00:55:00.000Z, scheduled pause verified enabled.
+3. **PDF import candidate NOT merged:** origin/t3/native-pdf-page-inclusion
+   f35383cf + narrow normalized-rotation fix (see feature HEAD).
+   Schema27/190PDFtests, reportedfullsuiteGREEN. Sol ordinary-PDF review
+   /tmp/pdf-review-focused/REVIEW.md found four valid-input incompatibilities:
+   ASCIIHex contents arrays silently copied encoded bytes on decoder error;
+   rawnegativeRotate omittedMatrix (now usesnormalizedrotation, needsregression);
+   CropBox lacked MediaBox intersection; defaultcopyfonts0 ignored realmap
+   replacement, CMR10vsCMBX10 different raster. DeepSeek must implement actual
+   filter chain decoding/effectivepageboxes and eligible imported-font map/
+   encoding/descriptor pipeline, not warning+copy fallback. Preserve ordinary
+   copied fonts when source requires, no forcedcopyfonts1 or gate weakening.
+   One batched focused re-review after corrections. Hardstop BEFORE
+   2026-11-10T00:55:00.000Z; scheduled pause verified enabled.
 4. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
