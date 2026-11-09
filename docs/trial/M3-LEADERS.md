@@ -50,6 +50,9 @@ in list order.  Unknown/PDF whatsits and specials remain visible errors.
   font gate against pinned pdfTeX 1.40.29.
 - `s5v-leaders` — vertical A/C/X columns: rule leaders painting the full
   adjusted glue height and box leaders replicating height+depth boxes.
+- `s5t-leaders` — text/ligature leader boxes (two `office` boxes with the
+  ff/ffi ligature, two cmr10 sizes sharing one canonical `/F1` resource) and
+  a nested leader box that itself replicates 14 rule pairs.  Font/CMap gate.
 - Tests assert independent MediaBox/stream facts (80 squares at exact source
   x positions; three full-height rule strokes; 51 vertical box replicas), not
   merely a mirror of renderer internals.
@@ -61,10 +64,11 @@ in list order.  Unknown/PDF whatsits and specials remain visible errors.
 
 ## Remaining gaps
 
-- No new fixture yet for mixed-direction A/C/X text/ligature leader boxes,
-  expanded fractional rounding as a standalone gate, explicit `xleaders`
-  quotient/remainder edge table, or leader shift stored on the leader box
-  itself (nested `\raise` replicas are exercised).
+- No new fixture yet for expanded fractional glue rounding as a standalone
+  gate, an explicit `xleaders` quotient/remainder edge table, or leader shift
+  stored on the leader box itself (nested `\raise` replicas are exercised).
+  Horizontal A/C/X rules/boxes and aligned non-zero origins are covered;
+  vertical A/C/X rules/boxes are covered.
 - Resources/links/images/specials/subsetting/map-scope creep is intentionally
   out of scope; PDF whatsits still fail visibly.
 - `\leaders` in output routines/inserts uses the same renderer but has no
