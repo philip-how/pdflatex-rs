@@ -277,7 +277,13 @@ Each positive fixture is checked by `scripts/pdf-verify.py` (page count,
 MediaBox, whitespace-normalized page streams, same-renderer 144 dpi raster)
 and, where text is present, `scripts/pdf-fonts.py` (identity/encoding/widths/
 ToUnicode). Fontless fixtures additionally compare every conventional object
-body except the volatile Info dictionary.
+body except the volatile Info dictionary. Live final-head evidence is in
+`/tmp/opencode/forms-fix-final/`: the three huge-form ours/oracle runs (source
+exit 1, candidate exit 0, equal conventional object graphs, free xref `[1]`,
+matching MediaBox/streams/raster), `corrupt1/` (typed load failure, no PDF),
+`full-tests.log`, both real-format gate logs, and the genuine TikZ
+shading/form run against the retained schema-25 format (`tikz/`, PDF and font
+gates pass).
 
 ## Fresh real format and package evidence
 
