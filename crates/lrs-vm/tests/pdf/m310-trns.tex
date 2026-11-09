@@ -1,0 +1,9 @@
+% M3.10 PNG tRNS transparency for grayscale and RGB inputs.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=100pt \pdfpageheight=60pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{%
+  \hbox{\pdfximage width 20pt height 20pt {gray1_trns.png}\pdfrefximage\pdflastximage
+        \pdfximage width 20pt height 20pt {rgb_trns.png}\pdfrefximage\pdflastximage}}
+\end

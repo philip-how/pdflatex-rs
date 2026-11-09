@@ -5522,3 +5522,20 @@ fn raster_page_pagebox_and_colorspace_grammar_matches_source() {
         "colorspace object body differs:\n{text}"
     );
 }
+
+#[test]
+fn png_grayscale_and_rgb_trns_match_source_smask_paths() {
+    let run = run_clean("m310-trns", "m310-trns");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.matches("/SMask").count() >= 2,
+        "tRNS gray/RGB did not both emit SMasks:\n{text}"
+    );
+    assert!(
+        text.contains("/ColorSpace /DeviceGray") && text.contains("/ColorSpace /DeviceRGB"),
+        "tRNS colour spaces differ:\n{text}"
+    );
+}

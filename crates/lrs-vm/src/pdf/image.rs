@@ -1194,6 +1194,15 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         data.resize(row_start + (info.width as usize * out_depth as usize + 7) / 8, 0);
                         pack_sample(&mut data[row_start..], x as usize, out_depth, gray);
                     } else {
+                        // libpng expands sub-byte gray to 8 bits with full
+                        // range scaling when a transformation (tRNS/gamma)
+                        // forces the non-copy path.
+                        let gray = if samples.bit_depth < 8 && out_depth == 8 {
+                            let mask = (1u16 << samples.bit_depth) - 1;
+                            gray * 255 / mask
+                        } else {
+                            gray
+                        };
                         write_source_sample(
                             &mut data,
                             gray,

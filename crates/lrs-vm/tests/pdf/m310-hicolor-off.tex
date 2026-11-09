@@ -5,6 +5,7 @@
 \pdfimagehicolor=0
 \pdfpagewidth=80pt \pdfpageheight=60pt
 \pdfhorigin=10pt \pdfvorigin=10pt
-\pdfximage width 20pt height 20pt {rgb16.png}
-\shipout\hbox{\pdfrefximage\pdflastximage}
+\pdfximage width 20pt height 20pt {rgb16.png}\edef\imone{\the\pdflastximage}
+\pdfximage width 10pt height 10pt {rgba16.png}\edef\imtwo{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\imone\pdfrefximage\imtwo}
 \end
