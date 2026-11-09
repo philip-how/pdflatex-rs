@@ -28,6 +28,10 @@ pub struct MapEntry {
 #[derive(Clone, Debug, Default)]
 pub struct FontMap {
     entries: HashMap<String, MapEntry>,
+    /// First map entry per PostScript name, in file order, restricted to
+    /// embedded Type 1 programs.  This is the source `ps_tree` used by
+    /// `lookup_fontmap` for PDF font replacement.
+    ps_entries: HashMap<String, MapEntry>,
     invalid: HashMap<String, String>,
 }
 
@@ -211,6 +215,11 @@ pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
         let first = line.split_whitespace().next().unwrap_or("");
         match parse_map_line(line) {
             Ok(Some(entry)) => {
+                if is_type1_program(&entry.font_file) {
+                    map.ps_entries
+                        .entry(entry.ps_name.clone())
+                        .or_insert_with(|| entry.clone());
+                }
                 map.entries.entry(entry.tfm_name.clone()).or_insert(entry);
             }
             Ok(None) => {}
@@ -220,6 +229,11 @@ pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
         }
     }
     Ok(map)
+}
+
+fn is_type1_program(file: &str) -> bool {
+    let ext = file.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    ext == "pfb" || ext == "pfa"
 }
 
 /// One map line: `tfm psname [options] <enc? <fontfile`.
