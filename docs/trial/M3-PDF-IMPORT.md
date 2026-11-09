@@ -356,7 +356,7 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   duplicate-map, same-name/different-program, multi-document and native
   dictionary/descriptor sharing gates), 13 format, 4 glyph-map, 2 trace-suite
   tests, 12 kpse library tests and 1 kpse oracle test; the 308 trace gates are
-  unchanged. Log: `/tmp/opencode/fix-fontcache-full-tests.log`; the focused
+  unchanged. Log: `/tmp/opencode/fix-fontcache-final-tests.log`; the focused
   PDF suite is `/tmp/opencode/pdf-shipout-new.log`.
 - The shared-identity correction was rechecked against the retained ordinary
   repros: six `mapdup` process runs and the `sharing` same-`FontName` case
