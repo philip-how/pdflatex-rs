@@ -85,41 +85,35 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** metadata/core/startup stack305bfa3 merged,
-   schema24,308gatedtraces,140PDFtests; full final VM/kpse/trace/reload GREEN
-   /tmp/lrs-m39-force-full-tests.log. Sol focused review passed epoch/core
-   and outline-parent fixes, found only invalidFORCE warning. Source warning
-   now exact at interpreter date-init sites (INITEX2,normalfmt1), regression
-   + independent live source/candidate normalfmt proof; no history/exit error.
-   Prior metadatareview /tmp/review-m39/REVIEW.md and focusedreview
-   /tmp/review-m39-focused/REVIEW.md. All older PDF/engine slices merged.
-2. **Genuine format/package evidence:** fresh corrected-active-CS schema24
-   /tmp/lrs-vm-latex-fmt.b86A4X/ours/pdflatex.lfmt,11324417bytes,
-   glyphmap5617(5404Numeric,213Raw,953tfmkeys); active~ matches pdfTeX
-   ifincsname/nobreakspace body. Real two-pass hyperref+xcolor+graphicx
-   article uses NBSPs in titles/references/body, TOC/nestedbookmarks/URI;
-   both exit0/no!errors, byte-identical pass2aux, PDF/font/CMap and semantic
-   link/annotation/dest/outline checks match. Evidence
-   /tmp/opencode/m39-fixed-article/FINAL.log. Source epoch invalid inputs
-   structuredfatal before banner/log/PDF; public Host/Vm constructors Result.
-   Known dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **Forms candidate NOT merged:** origin/t3/pdf-form-xobject-support
-   5e0bd8f + zero-ID index guard70a626e, schema25/157PDFtests/308gates,
-   fullsuite reportedGREEN. Sol review /tmp/forms-review/REVIEW.md found
-   missing huge-form rejection (recoverable source error; later page must
-   survive) and corrupt saved RefXform ID accepted then panic. Zero-ID
-   lookups now safe locally; DeepSeek must implement source shared size
-   rejection/owned-tree discard without stale handles and validate ALL
-   persisted form references, then exact regressions/fullchecks.
-   Other 48targeted/source/live/form-state/dump/package checks passed,
-   source written-before-dump crash independently confirmed typed boundary.
-   Keep candidate unmerged until lifecycle correction verified/reviewed.
-   Source25 realfmt retained /tmp/lrs-vm-latex-fmt.PiuHVS/ours/pdflatex.lfmt.
-   Hardstop BEFORE2026-11-10T00:55:00.000Z, scheduled pause verified enabled.
-4. Later: raster/PDF images, threads/structure destinations, object streams,
-   general specials, font formats/maps/subsetting, microtype and broad
-   conformance. PLAN.md governs order. No PRs or Actions; local checks only.
-   Keep manager brief, DeepSeek implementation and batched GPT reviews.
+1. **Reviewed trial source:** formfix970c31c merged, schema25,
+   308tracegates/164PDFtests, full VM/kpse/trace/reload GREEN. Sol focused
+   re-review GO /tmp/forms-rereview-970c31c/REVIEW.md: both missing huge-form
+   rejection and corrupt persisted-reference blockers fixed; 21 targeted
+   tests/live graphs/PDF gates passed. Typed rejected FormDef owns no stale
+   box, slots/counters/free xref preserved, later pages survive; corrupt
+   refs rejected across arena at LOAD. No repeated broad checks/review.
+   All prior engine/font/PDF/link/metadata/core-case slices merged.
+2. **Genuine format/package evidence:** schema25 retained
+   /tmp/lrs-vm-latex-fmt.PiuHVS/ours/pdflatex.lfmt,11324631bytes,
+   5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real TikZ shading form
+   and hyperref+xcolor+graphicx two-pass articles independently match PDF/
+   fonts/aux/toc. Source written-before-dump freed-form crash independently
+   proven; retained-definition typed recovery bounded to that unsafe edge.
+   No whole-M1/PDF-parity claim; dump-statistics tail still differs.
+3. **Next implementation:** image XObjects, genuine pdfximage/refximage/
+   queries with first PNG/JPEG slice and explicit later PDF-import boundary.
+   DeepSeek isolated feature, schema26 allocated if persistence changes.
+   First isolated checkpoint fixes inherited CLI recovered-error status:
+   source errors exit1 but preserve later PDF; current engine exits0. Don't
+   confuse failed status with fatal abort/PDF removal; positive test helpers
+   must stay strict and recovered cases explicit. Then native image resources,
+   source dimensions/resolution/bytes/alpha and real graphicx inclusion proof.
+   One coherent batched Sol-high review before merge. Hardstop BEFORE
+   2026-11-10T00:55:00.000Z; scheduled pause enabled and verified.
+4. Later: PDF-page image import, threads/structure destinations, object
+   streams, general specials, font formats/maps/subsetting, microtype and
+   broad conformance. PLAN.md governs order. No PRs/Actions; local checks.
+   Manager brief, DeepSeek implementation, batched GPT reviews.
 
 ## Known debts
 
