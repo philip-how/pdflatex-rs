@@ -68,7 +68,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 23);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 24);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -282,7 +282,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 23"),
+        stderr.contains("has format version 2, expected 24"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -290,11 +290,10 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 23 adds the destination/link/annotation whatsits and persistent
-    // object identifiers.  Every earlier header
-    // must be rejected rather than misread under the new field layout.
+    // Schema 24 adds the outline object kind.  Every earlier header must be
+    // rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=22 {
+    for version in 0u32..=23 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -313,7 +312,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 23")),
+            stderr.contains(&format!("has format version {version}, expected 24")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

@@ -57,8 +57,19 @@ pub const PDF_START_LINK_NODE: i32 = 16;
 pub const PDF_END_LINK_NODE: i32 = 17;
 /// `pdf_dest_node` (`pdftex.web:33782`): extension code 19.
 pub const PDF_DEST_NODE: i32 = 19;
+/// `pdf_outline_code` (`pdftex.web:33781`): extension code 18.
+pub const PDF_OUTLINE_CODE: i32 = 18;
 /// `pdf_save_pos_node` (`pdftex.web:33786`): `pdftex_first_extension_code+16`.
 pub const PDF_SAVE_POS_NODE: i32 = 23;
+/// `pdf_info_code`/`pdf_catalog_code`/`pdf_names_code` (`pdftex.web:33787-33789`):
+/// extension codes 24/25/26.
+pub const PDF_INFO_CODE: i32 = 24;
+pub const PDF_CATALOG_CODE: i32 = 25;
+pub const PDF_NAMES_CODE: i32 = 26;
+/// `pdf_trailer_code`/`pdf_trailer_id_code` (`pdftex.web:33793-33794`):
+/// extension codes 31/32.
+pub const PDF_TRAILER_CODE: i32 = 31;
+pub const PDF_TRAILER_ID_CODE: i32 = 32;
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
@@ -270,15 +281,36 @@ impl Vm {
         }
     }
 
-    /// `check_pdfoutput` (`pdftex.web:34148`): backend primitives are errors
-    /// in DVI mode.
+    /// `check_pdfoutput` (`pdftex.web:34148-34157`).  `is_error` is true for
+    /// backend primitives that cannot be ignored; `\pdfinfo`/`\pdfcatalog`/
+    /// trailer primitives only warn and leave their state alone in DVI mode.
     fn check_pdfoutput(&mut self, name: &str) {
-        if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
+        self.check_pdfoutput_mode(name, true);
+    }
+
+    fn check_pdfoutput_mode(&mut self, name: &str, is_error: bool) {
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+            return;
+        }
+        if is_error {
             self.normalize_selector();
             self.print_err("pdfTeX error (");
             self.print_str(name);
             self.print_str("): not allowed in DVI mode (\\pdfoutput <= 0)");
             self.succumb();
+        } else {
+            if self.interaction == crate::cmd::ERROR_STOP_MODE {
+                self.host.flush_term();
+            }
+            self.print_ln();
+            self.print_str("pdfTeX warning (");
+            self.print_str(name);
+            self.print_str("): not allowed in DVI mode (\\pdfoutput <= 0); ignoring it");
+            self.print_ln();
+            self.print_ln();
+            if self.history == crate::cmd::SPOTLESS {
+                self.history = crate::cmd::WARNING_ISSUED;
+            }
         }
     }
 
@@ -537,6 +569,170 @@ impl Vm {
             return None;
         }
         Some(action)
+    }
+
+    /// Allocate and immediately write one action object
+    /// (`pdf_new_obj(obj_type_others, 0, 1); write_action(p); pdf_end_obj`).
+    /// The object number exists before `write_action` allocates any
+    /// destination/page objects it references, exactly as the source order.
+    fn write_action_object(
+        &mut self,
+        action: &crate::pdf::link::PdfAction,
+    ) -> Option<crate::pdf::PdfObjId> {
+        let object = self
+            .state
+            .pdf_objects
+            .reserve(crate::pdf::PdfObjectKind::Other);
+        match self.write_action(action) {
+            Ok(body) => {
+                self.state.pdf_objects.put(object, body);
+                Some(object)
+            }
+            Err(crate::pdf::ShipoutError::PdfError { primitive, message }) => {
+                self.pdf_error_scan(&primitive, &message);
+                None
+            }
+            Err(_) => {
+                self.pdf_error_scan("ext1", "action could not be written");
+                None
+            }
+        }
+    }
+
+    /// `@<Implement \\pdfinfo@>` (`pdftex.web:35254-35260`): expanded tokens
+    /// are concatenated; they are rendered only by `pdf_print_info` at
+    /// document finalization.
+    fn do_pdfinfo(&mut self) {
+        self.check_pdfoutput_mode("\\pdfinfo", false);
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+            crate::pdf::meta::concat_tokens(&mut self.pdf_meta.info_toks, tokens);
+        }
+    }
+
+    /// `@<Implement \\pdfcatalog@>` (`pdftex.web:35262-35281`).  The optional
+    /// `openaction` action is scanned after the general text and written
+    /// immediately; its action object owns any destination/page objects it
+    /// creates.
+    fn do_pdfcatalog(&mut self) {
+        self.check_pdfoutput_mode("\\pdfcatalog", false);
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+            crate::pdf::meta::concat_tokens(&mut self.pdf_meta.catalog_toks, tokens);
+        }
+        if self.scan_keyword("openaction") {
+            if self.pdf_meta.catalog_openaction.is_some() {
+                self.pdf_error_scan("ext1", "duplicate of openaction");
+                return;
+            }
+            let Some(action) = self.scan_action() else {
+                return;
+            };
+            if let Some(object) = self.write_action_object(&action) {
+                if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+                    self.pdf_meta.catalog_openaction = Some(object);
+                }
+            }
+        }
+    }
+
+    /// `@<Implement \\pdfnames@>` (`pdftex.web:35283-35288`).
+    fn do_pdfnames(&mut self) {
+        self.check_pdfoutput("\\pdfnames");
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        crate::pdf::meta::concat_tokens(&mut self.pdf_meta.names_toks, tokens);
+    }
+
+    /// `@<Implement \\pdftrailer@>` (`pdftex.web:35290-35296`).
+    fn do_pdftrailer(&mut self) {
+        self.check_pdfoutput_mode("\\pdftrailer", false);
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+            crate::pdf::meta::concat_tokens(&mut self.pdf_meta.trailer_toks, tokens);
+        }
+    }
+
+    /// `@<Implement \\pdftrailerid@>` (`pdftex.web:35298-35304`).
+    fn do_pdftrailerid(&mut self) {
+        self.check_pdfoutput_mode("\\pdftrailerid", false);
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) > 0 {
+            crate::pdf::meta::concat_tokens(&mut self.pdf_meta.trailer_id_toks, tokens);
+        }
+    }
+
+    /// `@<Implement \\pdfoutline@>` (`pdftex.web:34959-35031`).  Every entry
+    /// allocates its action object, title object and outline entry object
+    /// immediately; the linked list/counts are finalized at document end.
+    fn do_pdfoutline(&mut self) {
+        self.check_pdfoutput("\\pdfoutline");
+        if self.done {
+            return;
+        }
+        let attr = if self.scan_keyword("attr") {
+            Some(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            None
+        };
+        let Some(action) = self.scan_action() else {
+            return;
+        };
+        let count = if self.scan_keyword("count") {
+            self.scan_int();
+            self.cur_val.int()
+        } else {
+            0
+        };
+        let title = TokenList::new(self.scan_toks(false, true));
+
+        let Some(action_object) = self.write_action_object(&action) else {
+            return;
+        };
+        let object = self
+            .state
+            .pdf_objects
+            .reserve(crate::pdf::PdfObjectKind::Outline);
+        let title_object = self
+            .state
+            .pdf_objects
+            .reserve(crate::pdf::PdfObjectKind::Other);
+        let title_bytes = self.tokens_to_string(&title);
+        let mut title_body = Vec::new();
+        crate::pdf::meta::push_pdf_string(&mut title_body, &title_bytes);
+        title_body.push(b'\n');
+        self.state.pdf_objects.put(title_object, title_body);
+
+        self.pdf_meta.outlines.insert(
+            object,
+            crate::pdf::meta::OutlineEntry {
+                object,
+                action: action_object,
+                title: title_object,
+                count,
+                parent: None,
+                prev: None,
+                next: None,
+                first: None,
+                last: None,
+                attr,
+            },
+        );
+        self.pdf_meta.add_outline(object);
     }
 
     /// `@<Implement \\pdfannot@>` (`pdftex.web:34903-34922`).
@@ -935,6 +1131,30 @@ impl Vm {
                 self.do_pdfdest();
                 true
             }
+            PDF_OUTLINE_CODE => {
+                self.do_pdfoutline();
+                true
+            }
+            PDF_INFO_CODE => {
+                self.do_pdfinfo();
+                true
+            }
+            PDF_CATALOG_CODE => {
+                self.do_pdfcatalog();
+                true
+            }
+            PDF_NAMES_CODE => {
+                self.do_pdfnames();
+                true
+            }
+            PDF_TRAILER_CODE => {
+                self.do_pdftrailer();
+                true
+            }
+            PDF_TRAILER_ID_CODE => {
+                self.do_pdftrailerid();
+                true
+            }
             PDF_LITERAL_NODE => {
                 self.do_pdfliteral();
                 true
@@ -1038,6 +1258,12 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfstartlink", EXTENSION, PDF_START_LINK_NODE);
     r.primitive("pdfendlink", EXTENSION, PDF_END_LINK_NODE);
     r.primitive("pdfdest", EXTENSION, PDF_DEST_NODE);
+    r.primitive("pdfoutline", EXTENSION, PDF_OUTLINE_CODE);
+    r.primitive("pdfinfo", EXTENSION, PDF_INFO_CODE);
+    r.primitive("pdfcatalog", EXTENSION, PDF_CATALOG_CODE);
+    r.primitive("pdfnames", EXTENSION, PDF_NAMES_CODE);
+    r.primitive("pdftrailer", EXTENSION, PDF_TRAILER_CODE);
+    r.primitive("pdftrailerid", EXTENSION, PDF_TRAILER_ID_CODE);
     r.primitive("pdfliteral", EXTENSION, PDF_LITERAL_NODE);
     r.primitive("pdfcolorstack", EXTENSION, PDF_COLORSTACK_NODE);
     r.primitive("pdfsetmatrix", EXTENSION, PDF_SETMATRIX_NODE);

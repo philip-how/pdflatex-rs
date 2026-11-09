@@ -45,6 +45,23 @@ impl Drop for FixtureRun {
     }
 }
 
+/// Optional `NAME.env` sidecar used by both this runner and
+/// `scripts/pdf-oracle.sh`, so SOURCE_DATE_EPOCH/FORCE_SOURCE_DATE metadata
+/// oracles are reproducible without hard-coding dates in the engine.
+fn fixture_envs(name: &str) -> Vec<(String, String)> {
+    let path = pdf_dir().join(format!("{name}.env"));
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        .map(|line| {
+            let (key, value) = line.split_once('=').expect("NAME.env KEY=VALUE");
+            (key.trim().to_string(), value.trim().to_string())
+        })
+        .collect()
+}
+
 fn run_fixture(tag: &str, name: &str) -> FixtureRun {
     let dir = std::env::temp_dir().join(format!("lrs-vm-pdf-{tag}-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -68,16 +85,17 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
             }
         }
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
-        .current_dir(&dir)
-        .args([
-            "-ini",
-            "-etex",
-            "-interaction=nonstopmode",
-            &format!("{name}.tex"),
-        ])
-        .output()
-        .expect("run lrs-vm");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lrs-vm"));
+    command.current_dir(&dir).args([
+        "-ini",
+        "-etex",
+        "-interaction=nonstopmode",
+        &format!("{name}.tex"),
+    ]);
+    for (key, value) in fixture_envs(name) {
+        command.env(key, value);
+    }
+    let output = command.output().expect("run lrs-vm");
     let log = fs::read_to_string(dir.join(format!("{name}.log"))).expect("read fixture log");
     FixtureRun {
         dir,
@@ -1037,8 +1055,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        23,
-        "combined format must use schema 23"
+        24,
+        "combined format must use schema 24"
     );
 
     let direct = Command::new(bin)
@@ -1176,7 +1194,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 23, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 24, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1217,8 +1235,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        23,
-        "combined format must use schema 23"
+        24,
+        "combined format must use schema 24"
     );
 
     let direct = Command::new(bin)
@@ -1319,8 +1337,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        23,
-        "object table requires schema 23"
+        24,
+        "object table requires schema 24"
     );
 
     let direct = Command::new(bin)
@@ -1436,8 +1454,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        23,
-        "raw object token lists require schema 23"
+        24,
+        "raw object token lists require schema 24"
     );
 
     let direct = Command::new(bin)
@@ -1663,8 +1681,12 @@ fn canonical_body(body: &[u8]) -> Vec<u8> {
     out
 }
 
-/// All conventional objects with whitespace collapsed, excluding pdfTeX's
-/// Info dictionary (this slice deliberately emits no Info object).
+/// All conventional objects with whitespace collapsed.  The Info dictionary
+/// is excluded here because its Producer/dates/ID are documented volatile
+/// metadata; the `m39-info*` gates compare the entire Info dictionary
+/// separately with a reproducible SOURCE_DATE_EPOCH.  This exemption is not a
+/// general normalizer: every other object, including outline/catalog/name
+/// trees and explicit trailer-related objects, is compared in full.
 fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
     let mut objects = std::collections::BTreeMap::new();
     let mut pos = 0usize;
@@ -2896,8 +2918,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        23,
-        "link/annotation whatsits require schema 23"
+        24,
+        "link/annotation whatsits require schema 24"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -3077,4 +3099,540 @@ fn running_annotation_link_and_fitr_dimensions_match_pdftex() {
         normalized_objects(&oracle),
         "running mark rectangles differ from pinned pdfTeX"
     );
+}
+
+/// The conventional-trailer bytes (the last `trailer` dictionary).
+fn trailer_bytes(pdf: &[u8]) -> &[u8] {
+    let at = pdf
+        .windows(b"trailer\n".len())
+        .rposition(|window| window == b"trailer\n")
+        .unwrap_or_else(|| panic!("no trailer"));
+    &pdf[at..]
+}
+
+/// `/Info N 0 R` object number from the conventional trailer.
+fn info_object_number(pdf: &[u8]) -> Option<u32> {
+    let trailer = trailer_bytes(pdf);
+    let at = trailer.windows(b"/Info ".len()).position(|w| w == b"/Info ")? + b"/Info ".len();
+    let digits = trailer[at..]
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    std::str::from_utf8(&trailer[at..at + digits])
+        .ok()?
+        .parse()
+        .ok()
+}
+
+/// The two `/ID` hex strings from the trailer, if present.
+fn trailer_id_hex(pdf: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let trailer = trailer_bytes(pdf);
+    let at = trailer.windows(b"/ID [<".len()).position(|w| w == b"/ID [<")? + b"/ID [<".len();
+    let first_end = trailer[at..].iter().position(|&b| b == b'>')? + at;
+    let second_at = first_end + b"> <".len();
+    let second_end = trailer[second_at..].iter().position(|&b| b == b'>')? + second_at;
+    Some((
+        trailer[at..first_end].to_vec(),
+        trailer[second_at..second_end].to_vec(),
+    ))
+}
+
+fn rendered_info(run: &FixtureRun) -> Vec<u8> {
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let number = info_object_number(&bytes).expect("Info reference in trailer");
+    object_body(&bytes, number).to_vec()
+}
+
+#[test]
+fn info_explicit_fields_duplicates_and_defaults_match_pdftex() {
+    let run = run_clean("m39-info", "m39-info");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-info.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "explicit Info/catalog object graph differs from pinned pdfTeX"
+    );
+    let info = rendered_info(&run);
+    assert!(
+        info.windows(b"/Title (T\xff)".len())
+            .any(|w| w == b"/Title (T\xff)"),
+        "raw non-UTF-8 title bytes missing: {:?}",
+        String::from_utf8_lossy(&info)
+    );
+    assert!(
+        info.windows(b"/Title (Second)".len())
+            .any(|w| w == b"/Title (Second)"),
+        "duplicate user key was cleaned up: {:?}",
+        String::from_utf8_lossy(&info)
+    );
+    for expected in [
+        b"/Author (A)".as_slice(),
+        b"/Producer (Custom)".as_slice(),
+        b"/Creator (C)".as_slice(),
+        b"/Subject (S)".as_slice(),
+        b"/Trapped /False".as_slice(),
+        b"/PTEX.Fullbanner (".as_slice(),
+    ] {
+        assert!(
+            info.windows(expected.len()).any(|w| w == expected),
+            "Info lost {expected:?}: {:?}",
+            String::from_utf8_lossy(&info)
+        );
+    }
+    assert!(
+        !info
+            .windows(b"/Producer (pdfTeX-1.40.29)".len())
+            .any(|w| w == b"/Producer (pdfTeX-1.40.29)"),
+        "default Producer must be suppressed by the user key"
+    );
+    let expected_date = format!(
+        "/CreationDate ({})",
+        lrs_vm::pdfutil::pdf_date(0, true)
+    );
+    assert!(
+        info.windows(expected_date.len())
+            .any(|w| w == expected_date.as_bytes()),
+        "CreationDate is not SOURCE_DATE_EPOCH-derived: {:?}",
+        String::from_utf8_lossy(&info)
+    );
+    let oracle_info = {
+        let number = info_object_number(&oracle).expect("oracle Info reference");
+        object_body(&oracle, number)
+    };
+    assert_eq!(
+        canonical_body(&info),
+        canonical_body(oracle_info),
+        "Info dictionary bytes differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn default_info_producer_creator_dates_and_ptex_match_pdftex() {
+    let run = run_clean("m39-info-default", "m39-info-default");
+    verify_against_oracle(&run);
+    let info = rendered_info(&run);
+    for expected in [
+        b"/Producer (pdfTeX-1.40.29)".as_slice(),
+        b"/Creator (TeX)".as_slice(),
+        b"/Trapped /False".as_slice(),
+    ] {
+        assert!(
+            info.windows(expected.len()).any(|w| w == expected),
+            "default Info lost {expected:?}: {:?}",
+            String::from_utf8_lossy(&info)
+        );
+    }
+    let date = lrs_vm::pdfutil::pdf_date(0, true);
+    for key in ["CreationDate", "ModDate"] {
+        let expected = format!("/{key} ({date})");
+        assert!(
+            info.windows(expected.len())
+                .any(|w| w == expected.as_bytes()),
+            "default Info lost {key}: {:?}",
+            String::from_utf8_lossy(&info)
+        );
+    }
+    let banner = format!("(This is {})", "pdfTeX");
+    assert!(
+        info.windows(b"/PTEX.Fullbanner ".len())
+            .any(|w| w == b"/PTEX.Fullbanner "),
+        "banner key missing"
+    );
+    assert!(
+        info.windows(lrs_vm::pdfutil::PDFTEX_BANNER.len())
+            .any(|w| w == lrs_vm::pdfutil::PDFTEX_BANNER.as_bytes()),
+        "banner payload missing: {:?}",
+        banner
+    );
+
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-info-default.pdf")).expect("read oracle");
+    let number = info_object_number(&oracle).expect("oracle Info reference");
+    assert_eq!(
+        canonical_body(&info),
+        canonical_body(object_body(&oracle, number)),
+        "default Info dictionary differs from pinned pdfTeX"
+    );
+    assert!(
+        info_object_number(&bytes).is_some(),
+        "default document must emit an Info object"
+    );
+    let default_id = lrs_vm::pdfutil::md5_hex(
+        format!("{}m39-info-default.pdf", lrs_vm::pdfutil::pdf_date(0, true)).as_bytes(),
+    );
+    assert_eq!(
+        trailer_id_hex(&bytes),
+        Some((default_id.clone(), default_id.clone())),
+        "default /ID must hash the source start-time string and output name"
+    );
+    assert_eq!(
+        trailer_id_hex(&oracle),
+        Some((default_id.clone(), default_id)),
+        "default /ID differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn info_omitdate_and_ptex_suppression_match_pdftex() {
+    let run = run_clean("m39-info-omit", "m39-info-omit");
+    verify_against_oracle(&run);
+    let info = rendered_info(&run);
+    for absent in [
+        b"/CreationDate".as_slice(),
+        b"/ModDate".as_slice(),
+        b"/PTEX.".as_slice(),
+        b"/PTEX_".as_slice(),
+    ] {
+        assert!(
+            !info.windows(absent.len()).any(|w| w == absent),
+            "suppressed Info key {absent:?} was emitted: {:?}",
+            String::from_utf8_lossy(&info)
+        );
+    }
+    assert!(
+        info.windows(b"/Producer (pdfTeX-1.40.29)".len())
+            .any(|w| w == b"/Producer (pdfTeX-1.40.29)"),
+        "Producer missing"
+    );
+    let oracle = fs::read(pdf_dir().join("oracle/m39-info-omit.pdf")).expect("read oracle");
+    let number = info_object_number(&oracle).expect("oracle Info reference");
+    assert_eq!(
+        canonical_body(&info),
+        canonical_body(object_body(&oracle, number)),
+        "omitdate/suppressptexinfo Info bytes differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn pdfomitinfodict_removes_the_info_object_and_trailer_reference() {
+    let run = run_clean("m39-omitinfo", "m39-omitinfo");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-omitinfo.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "omitinfodict object graph differs from pinned pdfTeX"
+    );
+    assert_eq!(info_object_number(&bytes), None);
+    assert_eq!(info_object_number(&oracle), None);
+    assert!(
+        !trailer_bytes(&bytes)
+            .windows(b"/Info ".len())
+            .any(|w| w == b"/Info "),
+        "trailer still references an omitted Info dictionary"
+    );
+}
+
+#[test]
+fn catalog_tokens_and_openaction_object_order_match_pdftex() {
+    let run = run_clean("m39-catalog", "m39-catalog");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-catalog.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "catalog/openaction object graph differs from pinned pdfTeX"
+    );
+    let catalog_number = {
+        let trailer = trailer_bytes(&bytes);
+        let at = trailer
+            .windows(b"/Root ".len())
+            .position(|w| w == b"/Root ")
+            .expect("Root")
+            + b"/Root ".len();
+        let digits = trailer[at..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        std::str::from_utf8(&trailer[at..at + digits])
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
+    let catalog = object_body(&bytes, catalog_number);
+    for expected in [
+        b"/PageMode /UseOutlines".as_slice(),
+        b"/Custom (C\xff)".as_slice(),
+        b"/PageMode /UseNone".as_slice(),
+        b"/OpenAction 1 0 R".as_slice(),
+    ] {
+        assert!(
+            catalog.windows(expected.len()).any(|w| w == expected),
+            "catalog lost {expected:?}: {:?}",
+            String::from_utf8_lossy(catalog)
+        );
+    }
+    let oracle_catalog_number = {
+        let trailer = trailer_bytes(&oracle);
+        let at = trailer
+            .windows(b"/Root ".len())
+            .position(|w| w == b"/Root ")
+            .expect("oracle Root")
+            + b"/Root ".len();
+        let digits = trailer[at..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        std::str::from_utf8(&trailer[at..at + digits])
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
+    assert_eq!(
+        canonical_body(catalog),
+        canonical_body(object_body(&oracle, oracle_catalog_number)),
+        "catalog bytes differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn pdfnames_tokens_merge_with_the_destination_name_tree() {
+    let run = run_clean("m39-names", "m39-names");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-names.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "Names/Dests merge differs from pinned pdfTeX"
+    );
+    // The Names dictionary is the object referenced by catalog `/Names`.
+    let catalog_number = {
+        let trailer = trailer_bytes(&bytes);
+        let at = trailer
+            .windows(b"/Root ".len())
+            .position(|w| w == b"/Root ")
+            .unwrap()
+            + b"/Root ".len();
+        let digits = trailer[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+        std::str::from_utf8(&trailer[at..at + digits])
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
+    let catalog = object_body(&bytes, catalog_number);
+    let at = catalog
+        .windows(b"/Names ".len())
+        .position(|w| w == b"/Names ")
+        .unwrap()
+        + b"/Names ".len();
+    let digits = catalog[at..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    let names_number: u32 = std::str::from_utf8(&catalog[at..at + digits])
+        .unwrap()
+        .parse()
+        .unwrap();
+    let names = object_body(&bytes, names_number);
+    for expected in [
+        b"/Dests ".as_slice(),
+        b"/CustomNames << /Foo [1 2 3] >>".as_slice(),
+        b"/Other (X\xff)".as_slice(),
+    ] {
+        assert!(
+            names.windows(expected.len()).any(|w| w == expected),
+            "Names lost {expected:?}: {:?}",
+            String::from_utf8_lossy(names)
+        );
+    }
+}
+
+#[test]
+fn metadata_does_not_change_text_streams_or_font_cmaps() {
+    let run = run_clean("m39-meta-text", "m39-meta-text");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-meta-text.pdf")).expect("read oracle");
+    // Font programs legitimately differ until subsetting exists; compare the
+    // metadata objects themselves instead of the embedded font stream.
+    let catalog_number = |pdf: &[u8]| {
+        let trailer = trailer_bytes(pdf);
+        let at = trailer
+            .windows(b"/Root ".len())
+            .position(|w| w == b"/Root ")
+            .unwrap()
+            + b"/Root ".len();
+        let digits = trailer[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+        std::str::from_utf8(&trailer[at..at + digits])
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
+    assert_eq!(
+        canonical_body(object_body(&bytes, catalog_number(&bytes))),
+        canonical_body(object_body(&oracle, catalog_number(&oracle))),
+        "catalog/outline/name metadata differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn empty_pdfnames_still_allocates_the_source_names_dictionary() {
+    let run = run_clean("m39-names-empty", "m39-names-empty");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-names-empty.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "empty Names dictionary differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn outline_titles_counts_actions_and_nesting_match_pdftex() {
+    let run = run_clean("m39-outlines", "m39-outlines");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-outlines.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "outline object graph/counts/actions differ from pinned pdfTeX"
+    );
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys, json
+doc = fitz.open(sys.argv[1])
+toc = doc.get_toc(simple=False)
+for item in toc:
+    meta = item[3]
+    for key in ("xref", "page", "nameddest", "to", "view"):
+        meta.pop(key, None)
+print(json.dumps(toc, sort_keys=True))
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run PyMuPDF toc reader");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let out_oracle = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys, json
+doc = fitz.open(sys.argv[1])
+toc = doc.get_toc(simple=False)
+for item in toc:
+    meta = item[3]
+    for key in ("xref", "page", "nameddest", "to", "view"):
+        meta.pop(key, None)
+print(json.dumps(toc, sort_keys=True))
+"#,
+        ])
+        .arg(pdf_dir().join("oracle/m39-outlines.pdf"))
+        .output()
+        .expect("run PyMuPDF toc reader");
+    assert!(
+        out_oracle.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out_oracle.stderr)
+    );
+    assert_eq!(
+        out.stdout, out_oracle.stdout,
+        "outline hierarchy/actions/titles differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn explicit_trailer_tokens_and_id_match_pdftex() {
+    let run = run_clean("m39-trailer", "m39-trailer");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-trailer.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "explicit-trailer object graph differs from pinned pdfTeX"
+    );
+    let trailer = trailer_bytes(&bytes);
+    for expected in [b"/Dup 1".as_slice(), b"/Dup 2".as_slice(), b"/Custom (\xff)".as_slice()] {
+        assert!(
+            trailer.windows(expected.len()).any(|w| w == expected),
+            "trailer lost {expected:?}: {:?}",
+            String::from_utf8_lossy(trailer)
+        );
+    }
+    let expected = lrs_vm::pdfutil::md5_hex(b"stable seed \xff");
+    let (first, second) = trailer_id_hex(&bytes).expect("/ID missing");
+    assert_eq!(first, expected);
+    assert_eq!(second, expected);
+    assert_eq!(
+        trailer_id_hex(&oracle),
+        Some((expected.clone(), expected)),
+        "explicit ID differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn empty_pdftrailerid_omits_the_id_entry() {
+    let run = run_inline(
+        "m39-no-id",
+        "\\pdfpagewidth=100pt\\pdfpageheight=100pt\\pdftrailerid{}%\n\\shipout\\hbox{\\vrule width10pt height10pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        trailer_id_hex(&bytes).is_none(),
+        "empty \\pdftrailerid must omit /ID: {:?}",
+        String::from_utf8_lossy(trailer_bytes(&bytes))
+    );
+}
+
+#[test]
+fn metadata_primitives_register_source_codes_and_meanings() {
+    let run = run_inline(
+        "m39-meta-meanings",
+        "\\immediate\\write16{MEANINGS=\\meaning\\pdfoutline,\\meaning\\pdfinfo,\\meaning\\pdfcatalog,\\meaning\\pdfnames,\\meaning\\pdftrailer,\\meaning\\pdftrailerid}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "MEANINGS=\\pdfoutline,\\pdfinfo,\\pdfcatalog,\\pdfnames,\\pdftrailer,\\pdftrailerid"
+        ),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn duplicate_openaction_is_a_fatal_source_error() {
+    let run = run_inline(
+        "m39-dup-openaction",
+        "\\pdfcatalog{/A 1} openaction goto page 1 {/Fit}\\pdfcatalog{/A 2} openaction goto page 1 {/Fit}\\shipout\\hbox{\\vrule width5pt height5pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("pdfTeX error (ext1): duplicate of openaction."),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "error wrote a PDF");
+}
+
+#[test]
+fn invalid_outline_action_reports_the_source_error_without_a_pdf() {
+    let run = run_inline(
+        "m39-bad-outline",
+        "\\pdfoutline goto page 0 {/Fit} {Bad}\\shipout\\hbox{\\vrule width5pt height5pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("pdfTeX error (ext1): page number must be positive."),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "error wrote a PDF");
 }

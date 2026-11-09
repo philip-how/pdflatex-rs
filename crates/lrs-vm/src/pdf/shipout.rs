@@ -2253,7 +2253,10 @@ impl Vm {
 
     /// `write_action` (`pdftex.web:36290-36431`).  Token lists are rendered
     /// here, at the mark write point, with the live escape/printer state.
-    fn write_action(&mut self, action: &PdfAction) -> Result<Vec<u8>, ShipoutError> {
+    pub(crate) fn write_action(
+        &mut self,
+        action: &PdfAction,
+    ) -> Result<Vec<u8>, ShipoutError> {
         let mut out = Vec::new();
         if let PdfActionKind::User { tokens } = &action.kind {
             let data = self.tokens_to_string(tokens);

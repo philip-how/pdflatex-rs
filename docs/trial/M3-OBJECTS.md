@@ -235,6 +235,7 @@ still matches the pinned two-pass zref PDF/aux and font/CMap gates
   object written before a format dump keeps its real expanded definition in
   this port; the source has freed the token list and a later reference is
   undefined (`\CLOBBERED.`/crash, confirmed with pinned pdfTeX).
-- Info dictionary/`/ID`, links/destinations/annotations, images, forms,
-  metadata/outlines, general `\special`, runtime map additions, DVI output
-  and font subsetting remain later layers.
+- Links/destinations/annotations are documented in `M3-LINKS.md`; Info,
+  catalog, names, trailer `/ID` and outlines in `M3-METADATA.md` (schema 24).
+  Images, forms, general `\special`, runtime map additions, DVI output and
+  font subsetting remain later layers.

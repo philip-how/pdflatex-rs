@@ -1,0 +1,22 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfoutline goto name{chap1} count 2 {Chap^^ff}
+\pdfoutline goto name{sec1} count 0 {Section 1}
+\pdfoutline goto num 2 count -1 {Section 2}
+\pdfoutline goto page 1 {/Fit} count 0 {Deep}
+\pdfoutline user {/S /URI /URI (https://example.com/a?b=c)} count 0 {External}
+\pdfoutline attr {/C [1 0 0]} goto page 1 {/XYZ 0 0 0} count 0 {\pdfescapestring{A(B)}}
+\pdfoutline goto name{chap2} count 0 {Null^^@Title}
+\pdfoutline goto name{hex} count 0 {<4142>}
+\pdfoutline goto name{empty} count 0 {}
+\shipout\vbox{%
+  \pdfdest name{chap1} xyz
+  \pdfdest name{sec1} fit
+  \pdfdest name{chap2} fit
+  \pdfdest name{hex} fit
+  \pdfdest name{empty} fit
+  \pdfdest num 2 fitv
+  \hbox{\vrule width 20pt height 20pt}%
+}
+\end

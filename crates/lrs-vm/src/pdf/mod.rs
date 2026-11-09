@@ -1,6 +1,6 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 23); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 24); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
@@ -8,6 +8,7 @@ pub mod content;
 pub mod font;
 pub mod graphics;
 pub mod link;
+pub mod meta;
 pub mod object;
 mod shipout;
 
@@ -532,32 +533,74 @@ impl PdfDocument {
         objects.add(PdfObjectKind::Other, out)
     }
 
-    /// Fill the page tree and catalog, serialize the objects and write the
-    /// file.  The caller prints the final summary from the returned length.
-    /// `pages_attr` is read at this document-finalization point, so a late
-    /// `\pdfpagesattr` applies to the root Pages object as in pdfTeX.
+    /// Fill the page tree, outlines, name tree, catalog and Info dictionary,
+    /// then serialize the objects and write the file.  The caller prints the
+    /// final summary from the returned length.  `pages_attr` is read at this
+    /// document-finalization point, so a late `\pdfpagesattr` applies to the
+    /// root Pages object as in pdfTeX.
     pub fn finish(
         mut self,
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
         pages_attr: Option<&[u8]>,
+        metadata: crate::pdf::meta::PdfMetaRender,
     ) -> Result<(String, usize, usize), String> {
         self.write_font_objects(objects, gentounicode, map);
         let root = self.build_pages_tree(objects, pages_attr)?;
+
+        // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline
+        // object is allocated after the pages tree and before the name tree.
+        let outlines = metadata
+            .outline
+            .as_ref()
+            .map(|outline| Self::write_outlines(objects, outline));
+
         let dest_names: Vec<(Vec<u8>, PdfObjId)> = objects.dest_names().to_vec();
-        let names_tree = Self::build_name_tree(objects, &dest_names);
-        let catalog_body = if let Some(names) = names_tree {
-            format!(
-                "<< /Type /Catalog\n/Pages {} 0 R\n/Names {} 0 R >>",
-                root.0, names.0
-            )
+        let names_tree =
+            Self::build_name_tree(objects, &dest_names, metadata.names_toks.as_deref());
+
+        // `<Output the catalog object@>` (`pdftex.web:20307-20324`).  Raw
+        // catalog token bytes are spliced verbatim; duplicate keys are the
+        // caller's responsibility, exactly as the source documents.
+        let mut catalog_body =
+            format!("<< /Type /Catalog\n/Pages {} 0 R\n", root.0).into_bytes();
+        if let Some(outlines) = outlines {
+            catalog_body.extend_from_slice(format!("/Outlines {} 0 R\n", outlines.0).as_bytes());
+        }
+        if let Some(names) = names_tree {
+            catalog_body.extend_from_slice(format!("/Names {} 0 R\n", names.0).as_bytes());
+        }
+        if let Some(toks) = metadata.catalog_toks.as_deref() {
+            if !toks.is_empty() {
+                catalog_body.extend_from_slice(toks);
+                catalog_body.push(b'\n');
+            }
+        }
+        if let Some(openaction) = metadata.openaction {
+            catalog_body
+                .extend_from_slice(format!("/OpenAction {} 0 R\n", openaction.0).as_bytes());
+        }
+        catalog_body.extend_from_slice(b">>");
+        let catalog = objects.add(PdfObjectKind::Other, catalog_body);
+
+        // `pdf_print_info` is the last candidate before the xref/object stream
+        // (`pdftex.web:19978`).  It allocates the final ordinary object.
+        let info = if metadata.omit_info {
+            None
         } else {
-            format!("<< /Type /Catalog\n/Pages {} 0 R >>", root.0)
+            let body = crate::pdf::meta::info_body(
+                &metadata,
+                crate::pdfutil::PDFTEX_BANNER.as_bytes(),
+            );
+            Some(objects.add(PdfObjectKind::Other, body))
         };
-        let catalog = objects.add(PdfObjectKind::Other, catalog_body.into_bytes());
+
         let bytes = objects.finish(
             catalog,
+            info,
+            metadata.trailer_toks.as_deref(),
+            metadata.trailer_id.as_deref(),
             self.config.major_version,
             self.config.minor_version,
         )?;
@@ -568,14 +611,67 @@ impl PdfDocument {
         Ok((self.output_name, pages, length))
     }
 
+    /// `<Output outlines>`/`<Output PDF outline entries>` (`pdftex.web`).
+    /// `open_subentries` has already rewritten counts and parent/first/last.
+    fn write_outlines(
+        objects: &mut ObjectStore,
+        outline: &crate::pdf::meta::PreparedOutline,
+    ) -> PdfObjId {
+        let root = objects.reserve(PdfObjectKind::Other);
+        let mut root_body = b"<<\n/Type /Outlines\n".to_vec();
+        root_body.extend_from_slice(
+            format!(
+                "/First {} 0 R\n/Last {} 0 R\n/Count {}\n>>",
+                outline.first.0, outline.last.0, outline.count
+            )
+            .as_bytes(),
+        );
+        objects.put(root, root_body);
+
+        for entry in &outline.entries {
+            let mut body = b"<<\n".to_vec();
+            body.extend_from_slice(format!("/Title {} 0 R\n", entry.title.0).as_bytes());
+            body.extend_from_slice(format!("/A {} 0 R\n", entry.action.0).as_bytes());
+            let parent = entry.parent.unwrap_or(root);
+            body.extend_from_slice(format!("/Parent {} 0 R\n", parent.0).as_bytes());
+            if let Some(prev) = entry.prev {
+                body.extend_from_slice(format!("/Prev {} 0 R\n", prev.0).as_bytes());
+            }
+            if let Some(next) = entry.next {
+                body.extend_from_slice(format!("/Next {} 0 R\n", next.0).as_bytes());
+            }
+            if let Some(first) = entry.first {
+                body.extend_from_slice(format!("/First {} 0 R\n", first.0).as_bytes());
+            }
+            if let Some(last) = entry.last {
+                body.extend_from_slice(format!("/Last {} 0 R\n", last.0).as_bytes());
+            }
+            if entry.count != 0 {
+                body.extend_from_slice(format!("/Count {}\n", entry.count).as_bytes());
+            }
+            if let Some(attr) = entry.attr.as_deref() {
+                if !attr.is_empty() {
+                    body.extend_from_slice(attr);
+                    body.push(b'\n');
+                }
+            }
+            body.extend_from_slice(b">>");
+            objects.put(entry.object, body);
+        }
+        root
+    }
+
     /// `<Output name tree>` (`pdftex.web:20213-20303`): sorted leaves hold up
     /// to six names; internal levels group up to six children.  A single leaf
     /// is the root (the source allocates no extra parent in that case).
+    /// `names_toks` is the raw `\pdfnames` token bytes; `Some(&[])` still
+    /// allocates the source's non-null empty Names dictionary.
     fn build_name_tree(
         objects: &mut ObjectStore,
         dest_names: &[(Vec<u8>, PdfObjId)],
+        names_toks: Option<&[u8]>,
     ) -> Option<PdfObjId> {
-        if dest_names.is_empty() {
+        if dest_names.is_empty() && names_toks.is_none() {
             return None;
         }
         let mut names = dest_names.to_vec();
@@ -607,8 +703,10 @@ impl PdfDocument {
                 sort_dest_names(names, i, right);
             }
         }
-        let last = names.len() as isize - 1;
-        sort_dest_names(&mut names, 0, last);
+        if !names.is_empty() {
+            let last = names.len() as isize - 1;
+            sort_dest_names(&mut names, 0, last);
+        }
 
         #[derive(Clone)]
         struct NameNode {
@@ -660,12 +758,19 @@ impl PdfDocument {
             }
             level = next;
         }
-        let root = level.pop().expect("non-empty");
-        let dict = objects.add(
-            PdfObjectKind::Other,
-            format!("<<\n/Dests {} 0 R\n>>", root.id.0).into_bytes(),
-        );
-        Some(dict)
+        let dests = level.pop().map(|node| node.id);
+        let mut dict = b"<<\n".to_vec();
+        if let Some(dests) = dests {
+            dict.extend_from_slice(format!("/Dests {} 0 R\n", dests.0).as_bytes());
+        }
+        if let Some(toks) = names_toks {
+            if !toks.is_empty() {
+                dict.extend_from_slice(toks);
+                dict.push(b'\n');
+            }
+        }
+        dict.extend_from_slice(b">>");
+        Some(objects.add(PdfObjectKind::Other, dict))
     }
 
     fn build_pages_tree(

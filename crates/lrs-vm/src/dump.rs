@@ -37,10 +37,15 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // flags, page-mark lists, running-link stacks, color/graphics stacks and
 // fixed output settings remain runtime state.  The live link/annotation
 // rectangle words are omitted from this DTO, whose layout remains unchanged.
-// Source formats DO dump node memory. In the supported command set, shipped
-// mutable trees are consumed/flushed; surviving registered boxes keep scanned
-// dimensions. This argument excludes forms and arbitrary internal snapshots.
-const VERSION: u32 = 23;
+// Schema 24 adds the `PdfObjectKind::Outline` slot used by `\pdfoutline`
+// entries (the source `obj_type_outline`).  Info/catalog/names/trailer token
+// lists and the outline linked list stay runtime-only because pdfTeX does not
+// dump those C globals; only `obj_tab`/`pdf_mem` are dumped.  Every 0..=23
+// header is rejected.  Source formats DO dump node memory. In the supported
+// command set, shipped mutable trees are consumed/flushed; surviving
+// registered boxes keep scanned dimensions. This argument excludes forms and
+// arbitrary internal snapshots.
+const VERSION: u32 = 24;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -185,6 +190,13 @@ impl Vm {
         self.pdf_color = crate::pdf::color::ColorStacks::default();
         self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
         self.pdf_marks = crate::pdf::link::PdfMarks::default();
+        // `pdf_info_toks`, catalog/names/trailer token lists and the outline
+        // list are runtime C globals not written by `store_fmt_file`.  The
+        // source also initializes `start_time` per process (`init_start_time`),
+        // so metadata dates/IDs use this run's `SOURCE_DATE_EPOCH`/clock, not
+        // the values captured when the format was dumped.
+        self.pdf_meta = crate::pdf::meta::PdfMetadata::default();
+        self.pdf.start_epoch = self.host.start_epoch();
         self.pdf_last_annot = 0;
         self.pdf_last_link = 0;
         self.pdf_aborted = false;
@@ -381,6 +393,23 @@ mod tests {
         vm.pdf_graphics
             .set_matrix(1, 2, 2.0, 0.0, 0.0, 2.0);
         assert!(vm.pdf_graphics.matrix_used());
+        vm.pdf_meta.info_toks = Some(TokenList::new(vec![crate::token::Token::letter(b'A')]));
+        vm.pdf_meta.catalog_openaction = Some(crate::pdf::PdfObjId(9));
+        vm.pdf_meta.outlines.insert(
+            crate::pdf::PdfObjId(10),
+            crate::pdf::meta::OutlineEntry {
+                object: crate::pdf::PdfObjId(10),
+                action: crate::pdf::PdfObjId(11),
+                title: crate::pdf::PdfObjId(12),
+                count: 1,
+                parent: None,
+                prev: None,
+                next: None,
+                first: None,
+                last: None,
+                attr: None,
+            },
+        );
         vm.load_format(&path.to_string_lossy()).unwrap();
         assert!(vm.pdf_doc.is_none(), "format load must drop runtime PDF state");
         assert!(
@@ -392,6 +421,12 @@ mod tests {
             vm.pdf_color.used(),
             1,
             "color stacks are pdfTeX C globals and must reset on format load"
+        );
+        assert!(
+            vm.pdf_meta.info_toks.is_none()
+                && vm.pdf_meta.catalog_openaction.is_none()
+                && vm.pdf_meta.outlines.is_empty(),
+            "metadata token lists and the outline list are not dumped C globals"
         );
         assert_eq!(
             vm.pdf.glyph_to_unicode.get(b"tfm:cmr10/A"),

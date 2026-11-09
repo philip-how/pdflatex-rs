@@ -1,0 +1,7 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfnames{/CustomNames << /Foo [1 2 3] >>}
+\pdfnames{/Other (X^^ff)}
+\shipout\hbox{\pdfdest name{A} fit\vrule width 20pt height 20pt}
+\end
