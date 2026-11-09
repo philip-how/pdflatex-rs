@@ -125,7 +125,11 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     let out = run_env(
         &dir,
         &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
-        &[("SOURCE_DATE_EPOCH", "0"), ("FORCE_SOURCE_DATE", "1"), ("TZ", "UTC")],
+        &[
+            ("SOURCE_DATE_EPOCH", "0"),
+            ("FORCE_SOURCE_DATE", "1"),
+            ("TZ", "UTC"),
+        ],
     );
     assert!(out.status.success(), "format build failed");
 
@@ -143,7 +147,11 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
             "-fmt=fmtbuild",
             "use.tex",
         ],
-        &[("SOURCE_DATE_EPOCH", "86400"), ("FORCE_SOURCE_DATE", "1"), ("TZ", "UTC")],
+        &[
+            ("SOURCE_DATE_EPOCH", "86400"),
+            ("FORCE_SOURCE_DATE", "1"),
+            ("TZ", "UTC"),
+        ],
     );
     assert!(
         out.status.success(),
@@ -165,7 +173,8 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     let id_hex = String::from_utf8_lossy(&expected_id).into_owned();
     let marker = format!("/ID [<{}> <{}>]", id_hex, id_hex);
     assert!(
-        pdf.windows(marker.len()).any(|window| window == marker.as_bytes()),
+        pdf.windows(marker.len())
+            .any(|window| window == marker.as_bytes()),
         "loaded default /ID did not hash the load-time start-time string and output name"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -183,11 +192,12 @@ fn ampersand_first_line_selects_the_format() {
     assert!(out.status.success(), "&name run failed");
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(log.contains("Hello"));
-    assert!(log
-        .lines()
-        .next()
-        .unwrap_or("")
-        .contains("preloaded format=fmtbuild"));
+    assert!(
+        log.lines()
+            .next()
+            .unwrap_or("")
+            .contains("preloaded format=fmtbuild")
+    );
 
     // The same convention with the whole first line in one argument.
     let _ = fs::remove_file(dir.join("use.log"));
@@ -501,7 +511,8 @@ fn actual_real_format_map_and_primitives() {
     use lrs_vm::tounicode::GlyphUnicodeValue;
 
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
-    let mut vm = lrs_vm::Vm::new(lrs_vm::cmd::NONSTOP_MODE, true).expect("test startup environment");
+    let mut vm =
+        lrs_vm::Vm::new(lrs_vm::cmd::NONSTOP_MODE, true).expect("test startup environment");
     vm.load_format(&path).expect("load real format");
 
     let mut numeric = 0usize;
@@ -551,7 +562,12 @@ fn actual_real_format_map_and_primitives() {
     let leaders = vm.eqtb.id_lookup(b"leaders");
     assert!(!vm.eqtb.meaning(shipout).is_undefined());
     assert!(!vm.eqtb.meaning(leaders).is_undefined());
-    for name in [b"unskip".as_slice(), b"unkern", b"unpenalty", b"tex_unskip:D"] {
+    for name in [
+        b"unskip".as_slice(),
+        b"unkern",
+        b"unpenalty",
+        b"tex_unskip:D",
+    ] {
         let cs = vm.eqtb.id_lookup(name);
         assert!(
             !vm.eqtb.meaning(cs).is_undefined(),

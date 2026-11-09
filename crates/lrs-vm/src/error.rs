@@ -4,8 +4,8 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
 use crate::{
-    InputName, InputState, LexState, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING,
-    ERROR_STOP_MODE, MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY,
+    ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE, InputName, InputState, LexState,
+    MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY, Vm,
 };
 
 impl Vm {

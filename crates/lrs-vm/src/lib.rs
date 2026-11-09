@@ -170,8 +170,7 @@ pub struct State {
     /// source-object -> destination-object identity map shared by every
     /// inclusion of the same file (`InObj`).  Never serialized; load starts
     /// empty and reopens the file on first use.
-    pub(crate) pdf_imports:
-        std::collections::HashMap<Vec<u8>, crate::pdf::import::SourceDocument>,
+    pub(crate) pdf_imports: std::collections::HashMap<Vec<u8>, crate::pdf::import::SourceDocument>,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -1243,10 +1242,22 @@ impl Vm {
         let mut meta = std::mem::take(&mut self.pdf_meta);
 
         let omit_info = self.eqtb.int_par(PDF_OMIT_INFO_DICT_CODE) != 0;
-        let info_custom = meta.info_toks.take().map(|tokens| self.tokens_to_string(&tokens));
-        let catalog_toks = meta.catalog_toks.take().map(|tokens| self.tokens_to_string(&tokens));
-        let names_toks = meta.names_toks.take().map(|tokens| self.tokens_to_string(&tokens));
-        let trailer_toks = meta.trailer_toks.take().map(|tokens| self.tokens_to_string(&tokens));
+        let info_custom = meta
+            .info_toks
+            .take()
+            .map(|tokens| self.tokens_to_string(&tokens));
+        let catalog_toks = meta
+            .catalog_toks
+            .take()
+            .map(|tokens| self.tokens_to_string(&tokens));
+        let names_toks = meta
+            .names_toks
+            .take()
+            .map(|tokens| self.tokens_to_string(&tokens));
+        let trailer_toks = meta
+            .trailer_toks
+            .take()
+            .map(|tokens| self.tokens_to_string(&tokens));
         let outline = meta.prepare_outline(|tokens| self.tokens_to_string(tokens));
 
         // `print_ID_alt` hashes the rendered token string and omits `/ID`

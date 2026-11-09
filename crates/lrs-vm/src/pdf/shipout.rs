@@ -278,7 +278,11 @@ impl Vm {
                 self.print_str(": ");
                 self.print_int(i32::try_from(*count).unwrap_or(i32::MAX));
                 self.print_str(" unmatched \\pdfsave after ");
-                self.print_str(if *form { "form shipout" } else { "page shipout" });
+                self.print_str(if *form {
+                    "form shipout"
+                } else {
+                    "page shipout"
+                });
                 self.print_nl("");
                 self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
                 self.history = crate::cmd::FATAL_ERROR_STOP;
@@ -1345,10 +1349,7 @@ impl Vm {
     /// `\immediate\pdfxform ...` (`pdftex.web:36222-36226`): start the PDF
     /// output if necessary, then run the form shipout immediately.  Form
     /// output does not increment `total_pages` and prints no page label.
-    pub(crate) fn write_form_object_immediate(
-        &mut self,
-        id: i32,
-    ) -> Result<(), ShipoutError> {
+    pub(crate) fn write_form_object_immediate(&mut self, id: i32) -> Result<(), ShipoutError> {
         self.start_pdf_output()?;
         let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
         if !self
@@ -1462,10 +1463,7 @@ impl Vm {
 
         // Source order: `pdf_last_resources := pdf_new_objnum` first, then
         // the form dictionary/stream and traversal.
-        let resources_object = self
-            .state
-            .pdf_objects
-            .reserve(PdfObjectKind::Other);
+        let resources_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
         let config = *self.pdf_doc.as_ref().expect("started").config();
         let digits = config.decimal_digits;
         let attr = def
@@ -1498,29 +1496,14 @@ impl Vm {
             };
             let mut resources = PdfResources::default();
             if is_vlist {
-                self.vlist_out(
-                    &root,
-                    &mut builder,
-                    &mut cursor,
-                    &mut resources,
-                    -1,
-                )?;
+                self.vlist_out(&root, &mut builder, &mut cursor, &mut resources, -1)?;
             } else {
-                self.hlist_out(
-                    &root,
-                    &mut builder,
-                    &mut cursor,
-                    &mut resources,
-                    -1,
-                )?;
+                self.hlist_out(&root, &mut builder, &mut cursor, &mut resources, -1)?;
             }
             builder.end_text();
             self.pdf_graphics
                 .end_form()
-                .map_err(|count| ShipoutError::UnmatchedPdfSaves {
-                    count,
-                    form: true,
-                })?;
+                .map_err(|count| ShipoutError::UnmatchedPdfSaves { count, form: true })?;
             let local_pending = std::mem::take(&mut self.pdf_pending_objects);
             self.write_pending_raw_objects(&local_pending)?;
             Ok((builder.into_bytes(), resources))
@@ -1580,17 +1563,11 @@ impl Vm {
             }
         }
         header.extend_from_slice(b"/BBox [0 0 ");
-        header.extend_from_slice(
-            content::format_bp(def.width, digits).as_bytes(),
-        );
+        header.extend_from_slice(content::format_bp(def.width, digits).as_bytes());
         header.push(b' ');
-        header.extend_from_slice(
-            content::format_bp(form_height, digits).as_bytes(),
-        );
+        header.extend_from_slice(content::format_bp(form_height, digits).as_bytes());
         header.extend_from_slice(b"]\n/FormType 1\n/Matrix [1 0 0 1 0 0]\n");
-        header.extend_from_slice(
-            format!("/Resources {} 0 R\n", resources_object.0).as_bytes(),
-        );
+        header.extend_from_slice(format!("/Resources {} 0 R\n", resources_object.0).as_bytes());
         let (payload, filter) = crate::pdf::compress_bytes(&content, compress_level);
         let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
         self.state.pdf_objects.put(id, body);
@@ -1617,23 +1594,17 @@ impl Vm {
         if !fonts.is_empty() {
             resources.extend_from_slice(b"\n/Font <<");
             for (resource, object) in fonts {
-                resources.extend_from_slice(
-                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /F{resource} {} 0 R", object.0).as_bytes());
             }
             resources.extend_from_slice(b" >>");
         }
         if !xforms.is_empty() || !images.is_empty() {
             resources.extend_from_slice(b"\n/XObject <<");
             for (info, object) in xforms {
-                resources.extend_from_slice(
-                    format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /Fm{info} {} 0 R", object.0).as_bytes());
             }
             for (info, object) in images {
-                resources.extend_from_slice(
-                    format!(" /Im{info} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /Im{info} {} 0 R", object.0).as_bytes());
             }
             resources.extend_from_slice(b" >>");
         }
@@ -1730,15 +1701,15 @@ impl Vm {
                 primitive: "ext1",
                 message: "cannot find referenced object",
             })?;
-        let entry = self
-            .state
-            .pdf_images
-            .get(def.image)
-            .cloned()
-            .ok_or(ShipoutError::PdfError {
-                primitive: "ext1",
-                message: "cannot find referenced object",
-            })?;
+        let entry =
+            self.state
+                .pdf_images
+                .get(def.image)
+                .cloned()
+                .ok_or(ShipoutError::PdfError {
+                    primitive: "ext1",
+                    message: "cannot find referenced object",
+                })?;
         content.end_text();
         content.push_str("q\n");
         resources.add_image(object);
@@ -1786,7 +1757,11 @@ impl Vm {
                 .checked_sub(crate::arith::ext_xn_over_d(def.width, entry.orig_x, img_w))
                 .ok_or(ShipoutError::DimensionOverflow { at })?;
             y = y
-                .checked_sub(crate::arith::ext_xn_over_d(total_height, entry.orig_y, img_h))
+                .checked_sub(crate::arith::ext_xn_over_d(
+                    total_height,
+                    entry.orig_y,
+                    img_h,
+                ))
                 .ok_or(ShipoutError::DimensionOverflow { at })?;
             (
                 crate::arith::ext_xn_over_d(def.width, 1_000_000, img_w),
@@ -1836,28 +1811,26 @@ impl Vm {
                 primitive: "ext1",
                 message: "cannot find referenced object",
             })?;
-        let entry = self
-            .state
-            .pdf_images
-            .get(def.image)
-            .cloned()
-            .ok_or(ShipoutError::PdfError {
-                primitive: "ext1",
-                message: "cannot find referenced object",
-            })?;
+        let entry =
+            self.state
+                .pdf_images
+                .get(def.image)
+                .cloned()
+                .ok_or(ShipoutError::PdfError {
+                    primitive: "ext1",
+                    message: "cannot find referenced object",
+                })?;
         if entry.kind == crate::pdf::image::PdfImageKind::Pdf {
             return self.write_pdf_page_object(id, &def, &entry);
         }
         let bytes = if let Some(bytes) = self.state.pdf_image_data.remove(&def.image) {
             bytes
         } else {
-            let file =
-                crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex).ok_or(
-                    ShipoutError::PdfError {
-                        primitive: "image",
-                        message: "cannot find image file",
-                    },
-                )?;
+            let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
+                .ok_or(ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "cannot find image file",
+                })?;
             crate::host::Host::read_file(&file.0).ok_or(ShipoutError::PdfError {
                 primitive: "image",
                 message: "cannot find image file",
@@ -1922,11 +1895,7 @@ impl Vm {
                         "/Filter/FlateDecode\n/DecodeParms<</Colors {}/Columns {}/BitsPerComponent {}/Predictor 10>>",
                         copy.colors, copy.columns, copy.bits_per_component
                     );
-                    let body = crate::pdf::stream_body_with_header(
-                        &copy.idat,
-                        &filter,
-                        &header,
-                    );
+                    let body = crate::pdf::stream_body_with_header(&copy.idat, &filter, &header);
                     (body, false)
                 } else {
                     let output = crate::pdf::image::png_output(png, &options).map_err(|error| {
@@ -1968,10 +1937,8 @@ impl Vm {
                             // Palette object is allocated even when an
                             // explicit colorspace ref makes it unreferenced,
                             // exactly as write_png_palette does.
-                            let palette_object = self
-                                .state
-                                .pdf_objects
-                                .reserve(PdfObjectKind::Other);
+                            let palette_object =
+                                self.state.pdf_objects.reserve(PdfObjectKind::Other);
                             if entry.colorspace_ref != 0 {
                                 header.extend_from_slice(
                                     format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
@@ -1994,8 +1961,7 @@ impl Vm {
                         }
                     }
                     if let Some(smask) = output.smask {
-                        let smask_object =
-                            self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                        let smask_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
                         header.extend_from_slice(
                             format!("/SMask {} 0 R\n", smask_object.0).as_bytes(),
                         );
@@ -2007,19 +1973,14 @@ impl Vm {
                             )
                             .as_bytes(),
                         );
-                        let (payload, filter) =
-                            crate::pdf::compress_bytes(&smask, compress_level);
-                        let smask_body = crate::pdf::stream_body_with_header(
-                            &payload,
-                            filter,
-                            &smask_header,
-                        );
+                        let (payload, filter) = crate::pdf::compress_bytes(&smask, compress_level);
+                        let smask_body =
+                            crate::pdf::stream_body_with_header(&payload, filter, &smask_header);
                         extra_objects.push((smask_object, smask_body));
                     }
                     let (payload, filter) =
                         crate::pdf::compress_bytes(&output.data, compress_level);
-                    let body =
-                        crate::pdf::stream_body_with_header(&payload, filter, &header);
+                    let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
                     (body, output.needs_group)
                 };
                 (body, needs_group)
@@ -2072,15 +2033,12 @@ impl Vm {
         let mut source = if let Some(source) = self.state.pdf_imports.remove(&entry.name) {
             source
         } else {
-            let bytes = self
-                .state
-                .pdf_image_data
-                .get(&def.image)
-                .cloned()
-                .ok_or(ShipoutError::PdfError {
+            let bytes = self.state.pdf_image_data.get(&def.image).cloned().ok_or(
+                ShipoutError::PdfError {
                     primitive: "image",
                     message: "cannot find image file",
-                })?;
+                },
+            )?;
             SourceDocument::open(&bytes).map_err(|_error| ShipoutError::PdfError {
                 primitive: "image",
                 message: "xpdf: reading PDF image failed",
@@ -2090,7 +2048,13 @@ impl Vm {
             .pdf_image_config
             .unwrap_or_else(|| self.freeze_image_config());
         let (info, _) = source
-            .page_info(None, pdf.selected_page, pdf.page_box, config.major, config.minor)
+            .page_info(
+                None,
+                pdf.selected_page,
+                pdf.page_box,
+                config.major,
+                config.minor,
+            )
             .map_err(|error| ShipoutError::PdfError {
                 primitive: "image",
                 message: Box::leak(
@@ -2108,12 +2072,11 @@ impl Vm {
                 message: "PDF inclusion: required page does not exist",
             })?;
         let resources = import::page_resources(&source, page_id).cloned();
-        let contents = import::page_contents(&source, page_id).map_err(|_error| {
-            ShipoutError::PdfError {
+        let contents =
+            import::page_contents(&source, page_id).map_err(|_error| ShipoutError::PdfError {
                 primitive: "image",
                 message: "PDF inclusion: invalid content stream",
-            }
-        })?;
+            })?;
         let group = import::page_group(&source, page_id).cloned();
         if entry.group_ref != 0 && group.is_none() {
             return Err(ShipoutError::PdfError {
@@ -2146,22 +2109,33 @@ impl Vm {
             .ok()
             .and_then(|obj| obj.as_reference().ok());
         let suppress = self.eqtb.int_par(PDF_SUPPRESS_PTEX_INFO_CODE);
-        let sep = if self.eqtb.int_par(PDF_PTEX_USE_UNDERSCORE_CODE) > 0
-            || config.major >= 2
-        {
+        let sep = if self.eqtb.int_par(PDF_PTEX_USE_UNDERSCORE_CODE) > 0 || config.major >= 2 {
             "_"
         } else {
             "."
         };
         let mut warnings: Vec<Vec<u8>> = Vec::new();
-        let mut body = b"<<\n/Type /XObject\n/Subtype /Form\n/FormType 1\n".to_vec();
+        // `pdf_write_image` renders the expanded `attr` tokens at the source
+        // write point, before `write_image` starts with `/Type`.  graphicx
+        // uses this for `/Group<</S/Transparency/K false/I false>>`.
+        let mut body = b"<<\n".to_vec();
+        if let Some(tokens) = &def.attr {
+            let attr = self.tokens_to_string(tokens);
+            if !attr.is_empty() {
+                body.extend_from_slice(&attr);
+                body.push(b'\n');
+            }
+        }
+        body.extend_from_slice(b"/Type /XObject\n/Subtype /Form\n/FormType 1\n");
         if suppress & 2 == 0 {
             body.extend_from_slice(format!("/PTEX{sep}FileName (").as_bytes());
             body.extend_from_slice(&import::pdf_string(&entry.name));
             body.extend_from_slice(b")\n");
         }
         if suppress & 4 == 0 {
-            body.extend_from_slice(format!("/PTEX{sep}PageNumber {}\n", info.page_number).as_bytes());
+            body.extend_from_slice(
+                format!("/PTEX{sep}PageNumber {}\n", info.page_number).as_bytes(),
+            );
         }
         let group_ref = if entry.group_ref > 0 {
             Some(PdfObjId(entry.group_ref as u32))
@@ -2170,10 +2144,13 @@ impl Vm {
         };
         let mut separate_group = None;
         {
-            let SourceDocument { doc, map, queue, .. } = &mut source;
+            let SourceDocument {
+                doc, map, queue, ..
+            } = &mut source;
             if suppress & 8 == 0 {
                 if let Some(info_ref) = info_ref {
-                    let info_id = import::copy_reference(&mut self.state.pdf_objects, map, queue, info_ref);
+                    let info_id =
+                        import::copy_reference(&mut self.state.pdf_objects, map, queue, info_ref);
                     body.extend_from_slice(
                         format!("/PTEX{sep}InfoDict {} 0 R\n", info_id.number()).as_bytes(),
                     );
@@ -2182,9 +2159,30 @@ impl Vm {
             let rotate = info.raw_rotate;
             if rotate != 0 && rotate % 90 == 0 {
                 let scale = match rotate {
-                    90 => Some((0.0, -1.0, 1.0, 0.0, info.bbox[0] - info.bbox[1], info.bbox[1] + info.bbox[2])),
-                    180 => Some((-1.0, 0.0, 0.0, -1.0, info.bbox[0] + info.bbox[2], info.bbox[1] + info.bbox[3])),
-                    270 => Some((0.0, 1.0, -1.0, 0.0, info.bbox[0] + info.bbox[3], info.bbox[1] - info.bbox[0])),
+                    90 => Some((
+                        0.0,
+                        -1.0,
+                        1.0,
+                        0.0,
+                        info.bbox[0] - info.bbox[1],
+                        info.bbox[1] + info.bbox[2],
+                    )),
+                    180 => Some((
+                        -1.0,
+                        0.0,
+                        0.0,
+                        -1.0,
+                        info.bbox[0] + info.bbox[2],
+                        info.bbox[1] + info.bbox[3],
+                    )),
+                    270 => Some((
+                        0.0,
+                        1.0,
+                        -1.0,
+                        0.0,
+                        info.bbox[0] + info.bbox[3],
+                        info.bbox[1] - info.bbox[0],
+                    )),
                     _ => None,
                 };
                 if let Some((a, b, c, d, e, f)) = scale {
@@ -2276,21 +2274,14 @@ impl Vm {
                         .ok()
                         .cloned()
                         .unwrap_or(lopdf::Object::Integer(stream.content.len() as i64));
-                    let length = import::resolve_in(doc, &length)
-                        .cloned()
-                        .unwrap_or(length);
+                    let length = import::resolve_in(doc, &length).cloned().unwrap_or(length);
                     body.extend_from_slice(b"/Length ");
-                    let text = import::copy_object(
-                        doc,
-                        &mut self.state.pdf_objects,
-                        map,
-                        queue,
-                        &length,
-                    )
-                    .map_err(|_| ShipoutError::PdfError {
-                        primitive: "image",
-                        message: "PDF inclusion: invalid stream length",
-                    })?;
+                    let text =
+                        import::copy_object(doc, &mut self.state.pdf_objects, map, queue, &length)
+                            .map_err(|_| ShipoutError::PdfError {
+                                primitive: "image",
+                                message: "PDF inclusion: invalid stream length",
+                            })?;
                     body.extend_from_slice(&text);
                     body.push(b'\n');
                     if let Ok(filter) = stream.dict.get(b"Filter") {
@@ -2325,9 +2316,11 @@ impl Vm {
                                         queue,
                                         &params,
                                     )
-                                    .map_err(|_| ShipoutError::PdfError {
-                                        primitive: "image",
-                                        message: "PDF inclusion: invalid decode parameters",
+                                    .map_err(|_| {
+                                        ShipoutError::PdfError {
+                                            primitive: "image",
+                                            message: "PDF inclusion: invalid decode parameters",
+                                        }
                                     })?;
                                     body.extend_from_slice(&text);
                                     body.push(b'\n');
@@ -2340,8 +2333,7 @@ impl Vm {
                     body.extend_from_slice(b"\nendstream");
                 }
                 PageContents::Decoded(payload) => {
-                    let (payload, filter) =
-                        crate::pdf::compress_bytes(&payload, compress_level);
+                    let (payload, filter) = crate::pdf::compress_bytes(&payload, compress_level);
                     body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
                     if !filter.is_empty() {
                         body.extend_from_slice(filter.as_bytes());
@@ -2366,7 +2358,9 @@ impl Vm {
         if let (Some(group_id), Some(group_dict)) = (group_ref, separate_group) {
             let group_body;
             {
-                let SourceDocument { doc, map, queue, .. } = &mut source;
+                let SourceDocument {
+                    doc, map, queue, ..
+                } = &mut source;
                 group_body = import::copy_direct_dictionary(
                     doc,
                     &mut self.state.pdf_objects,
@@ -2646,16 +2640,9 @@ impl Vm {
                 at: id,
                 bytes: Vec::new(),
             }),
-            Whatsit::Pdf(p) => self.out_pdf_whatsit(
-                id,
-                p,
-                content,
-                cursor,
-                resources,
-                level,
-                parent_box,
-                anchor,
-            ),
+            Whatsit::Pdf(p) => {
+                self.out_pdf_whatsit(id, p, content, cursor, resources, level, parent_box, anchor)
+            }
         }
     }
 
@@ -2993,7 +2980,15 @@ impl Vm {
                 (0, 0, 0)
             };
             return self.set_rect_dimens(
-                parent_box, anchor.left_edge, anchor.y, w, h, d, margin, cursor, page_height,
+                parent_box,
+                anchor.left_edge,
+                anchor.y,
+                w,
+                h,
+                d,
+                margin,
+                cursor,
+                page_height,
             );
         }
         let mut rect = PdfRect {
@@ -3020,20 +3015,13 @@ impl Vm {
 
     /// Read the live four words and object number of a source link/annotation
     /// whatsit node.  pdfTeX keeps both in `mem[p+1..p+4]`/`mem[p+6]`.
-    fn mark_node_fields(
-        &self,
-        id: NodeId,
-    ) -> Result<(PdfObjId, PdfMarkGeometry), ShipoutError> {
+    fn mark_node_fields(&self, id: NodeId) -> Result<(PdfObjId, PdfMarkGeometry), ShipoutError> {
         match self.nodes.get(id) {
             Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink {
-                object,
-                geometry,
-                ..
+                object, geometry, ..
             })))
             | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Annot {
-                object,
-                geometry,
-                ..
+                object, geometry, ..
             }))) => Ok((*object, *geometry)),
             _ => Err(ShipoutError::UnsupportedWhatsit {
                 node: "link/annotation marker",
@@ -3078,15 +3066,12 @@ impl Vm {
     fn mark_geometry(&self, node: MarkNodeRef) -> Result<PdfMarkGeometry, ShipoutError> {
         match node {
             MarkNodeRef::Whatsit(id) => Ok(self.mark_node_fields(id)?.1),
-            MarkNodeRef::Appended(index) => self
-                .pdf_marks
-                .appended
-                .get(index)
-                .copied()
-                .ok_or(ShipoutError::UnsupportedWhatsit {
+            MarkNodeRef::Appended(index) => self.pdf_marks.appended.get(index).copied().ok_or(
+                ShipoutError::UnsupportedWhatsit {
                     node: "appended running link node",
                     at: NodeId(0),
-                }),
+                },
+            ),
         }
     }
 
@@ -3143,7 +3128,10 @@ impl Vm {
                 snapshot.words[1],
                 snapshot.words[2],
                 margin,
-                &Cursor { h: left_edge, v: base_line },
+                &Cursor {
+                    h: left_edge,
+                    v: base_line,
+                },
                 page_height,
             )?;
             let appended = self.pdf_marks.appended.len();
@@ -3353,24 +3341,26 @@ impl Vm {
             return Ok(());
         }
         let object = match &id {
-            PdfDestId::Num(number) => {
-                self.state.pdf_objects.get_or_create_num_dest(*number)
-            }
+            PdfDestId::Num(number) => self.state.pdf_objects.get_or_create_num_dest(*number),
             PdfDestId::Name(tokens) => {
                 let name = self.tokens_to_string(tokens);
                 self.state.pdf_objects.get_or_create_named_dest(name)
             }
         };
         if self.state.pdf_objects.is_defined(object) {
-            self.warn_dest_dup(
-                &id,
-                "has been already used, duplicate ignored",
-            );
+            self.warn_dest_dup(&id, "has been already used, duplicate ignored");
             return Ok(());
         }
         self.state.pdf_objects.mark_defined(object);
         let rect = self.dest_rect(
-            dest_type, width, height, depth, parent_box, anchor, cursor, page_height,
+            dest_type,
+            width,
+            height,
+            depth,
+            parent_box,
+            anchor,
+            cursor,
+            page_height,
         )?;
         self.pdf_marks.dests.push(PageDest {
             object,
@@ -3417,11 +3407,7 @@ impl Vm {
         }
 
         // `head_tab[obj_type_dest]` is a prepend list: reverse creation order.
-        let mut dests: Vec<(
-            PdfObjId,
-            Option<crate::pdf::object::PdfObjIdentifier>,
-            bool,
-        )> = self
+        let mut dests: Vec<(PdfObjId, Option<crate::pdf::object::PdfObjIdentifier>, bool)> = self
             .state
             .pdf_objects
             .objects_of_kind(PdfObjectKind::Dest)
@@ -3533,9 +3519,7 @@ impl Vm {
     }
 
     fn push_mag_bp(out: &mut Vec<u8>, value: i32, config: &PdfConfig) {
-        out.extend_from_slice(
-            format_mag_bp(value, config.mag, config.decimal_digits).as_bytes(),
-        );
+        out.extend_from_slice(format_mag_bp(value, config.mag, config.decimal_digits).as_bytes());
     }
 
     /// `pdf_rectangle` (`pdftex.web:16406-16414`).
@@ -3577,7 +3561,11 @@ impl Vm {
             .find(|(id, _, _)| *id == dest.object)
             .and_then(|(_, ident, _)| ident)
             .is_some_and(|ident| matches!(ident, crate::pdf::object::PdfObjIdentifier::Name(_)));
-        let mut out = if named { b"<<\n/D [".to_vec() } else { b"[".to_vec() };
+        let mut out = if named {
+            b"<<\n/D [".to_vec()
+        } else {
+            b"[".to_vec()
+        };
         out.extend_from_slice(format!("{} 0 R ", page.0).as_bytes());
         match dest.dest_type {
             PdfDestType::Xyz => {
@@ -3590,7 +3578,9 @@ impl Vm {
                     None => out.extend_from_slice(b"null"),
                     Some(zoom) => {
                         // Pascal `div`/`mod`: truncation toward zero.
-                        out.extend_from_slice(format!("{}.{}", zoom / 1000, zoom % 1000).as_bytes());
+                        out.extend_from_slice(
+                            format!("{}.{}", zoom / 1000, zoom % 1000).as_bytes(),
+                        );
                     }
                 }
             }
@@ -3627,10 +3617,7 @@ impl Vm {
 
     /// `write_action` (`pdftex.web:36290-36431`).  Token lists are rendered
     /// here, at the mark write point, with the live escape/printer state.
-    pub(crate) fn write_action(
-        &mut self,
-        action: &PdfAction,
-    ) -> Result<Vec<u8>, ShipoutError> {
+    pub(crate) fn write_action(&mut self, action: &PdfAction) -> Result<Vec<u8>, ShipoutError> {
         let mut out = Vec::new();
         if let PdfActionKind::User { tokens } = &action.kind {
             let data = self.tokens_to_string(tokens);
@@ -3688,7 +3675,9 @@ impl Vm {
                     // called before the named branch).  Above, `d` is None
                     // for named; create it now for the local case.
                     if action.file.is_none() {
-                        self.state.pdf_objects.get_or_create_named_dest(name.clone());
+                        self.state
+                            .pdf_objects
+                            .get_or_create_named_dest(name.clone());
                     }
                     out.extend_from_slice(b"/D ");
                     crate::pdf::link::push_pdf_string(&mut out, &name);
@@ -3702,9 +3691,7 @@ impl Vm {
                 }
             }
             PdfActionKind::Thread { named, num } => {
-                let named_bytes = named
-                    .as_ref()
-                    .map(|name| self.tokens_to_string(name));
+                let named_bytes = named.as_ref().map(|name| self.tokens_to_string(name));
                 let d = if action.file.is_none() {
                     out.extend_from_slice(b"/S /Thread ");
                     Some(match &named_bytes {
@@ -3712,10 +3699,7 @@ impl Vm {
                             .state
                             .pdf_objects
                             .get_or_create_thread(Some(name.clone()), None),
-                        None => self
-                            .state
-                            .pdf_objects
-                            .get_or_create_thread(None, *num),
+                        None => self.state.pdf_objects.get_or_create_thread(None, *num),
                     })
                 } else {
                     out.extend_from_slice(b"/S /Thread ");
@@ -3861,7 +3845,12 @@ mod tests {
             }
         );
         assert!(vm.state.pdf_objects.form_is_rejected(form));
-        assert!(vm.state.pdf_objects.form_def(form.number() as i32).is_none());
+        assert!(
+            vm.state
+                .pdf_objects
+                .form_def(form.number() as i32)
+                .is_none()
+        );
         assert!(!vm.state.pdf_objects.form_is_written(form));
         assert_eq!(vm.state.pdf_objects.form_info(form), Some(1));
         assert_eq!(vm.nodes.live_count(), live_before - 2);
@@ -3887,14 +3876,14 @@ mod tests {
         vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
         vm.start_pdf_output().expect("start PDF output");
         let form = vm.state.pdf_objects.reserve_form();
-        let reference = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::RefXform {
+        let reference = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                 object: form,
                 width: 10,
                 height: 10,
                 depth: 0,
-            },
-        )));
+            })));
         let mut body = BoxNode::empty(0);
         body.width = 10;
         body.height = 10;
@@ -3914,10 +3903,7 @@ mod tests {
         ));
         let error = vm.write_form_object(form).unwrap_err();
         match error {
-            ShipoutError::PdfError {
-                primitive,
-                message,
-            } => {
+            ShipoutError::PdfError { primitive, message } => {
                 assert_eq!(primitive, "ext1");
                 assert_eq!(message, "form XObject cycle detected");
             }

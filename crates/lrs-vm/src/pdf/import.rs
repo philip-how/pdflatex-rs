@@ -201,9 +201,7 @@ impl SourceDocument {
         let raw_rotate = self.inherited_int(dict, b"Rotate").unwrap_or(0);
         let rotate = raw_rotate.rem_euclid(360);
         let has_group = dict.get(b"Group").is_ok();
-        let user_unit = self
-            .inherited_number(dict, b"UserUnit")
-            .unwrap_or(1.0);
+        let user_unit = self.inherited_number(dict, b"UserUnit").unwrap_or(1.0);
         Ok((
             PageInfo {
                 page_number,
@@ -262,10 +260,7 @@ impl SourceDocument {
     /// resolve to a page object reference, the subset of `findDest` needed by
     /// page selection.
     fn named_destination_page(&self, name: &[u8]) -> Result<ObjectId, ImportError> {
-        let catalog = self
-            .doc
-            .catalog()
-            .map_err(|_| ImportError::ReadingFailed)?;
+        let catalog = self.doc.catalog().map_err(|_| ImportError::ReadingFailed)?;
         if let Ok(dests) = catalog.get(b"Dests") {
             let dests = self.resolve(dests);
             if let Some(dict) = dests.and_then(|o| o.as_dict().ok()) {
@@ -368,8 +363,14 @@ fn object_number(obj: &Object) -> Option<f64> {
 fn parse_pdf_version(version: &str) -> f64 {
     version.parse::<f64>().unwrap_or_else(|_| {
         let mut parts = version.split('.');
-        let major = parts.next().and_then(|p| p.parse::<f64>().ok()).unwrap_or(1.0);
-        let minor = parts.next().and_then(|p| p.parse::<f64>().ok()).unwrap_or(0.0);
+        let major = parts
+            .next()
+            .and_then(|p| p.parse::<f64>().ok())
+            .unwrap_or(1.0);
+        let minor = parts
+            .next()
+            .and_then(|p| p.parse::<f64>().ok())
+            .unwrap_or(0.0);
         major + minor * 0.1
     })
 }
@@ -388,7 +389,11 @@ pub fn strip_zeros(text: String) -> String {
     let mut start = 0usize;
     let bytes = text.as_bytes();
     while start < bytes.len() {
-        if bytes[start].is_ascii_digit() || (bytes[start] == b'-' && start + 1 < bytes.len() && bytes[start + 1].is_ascii_digit()) {
+        if bytes[start].is_ascii_digit()
+            || (bytes[start] == b'-'
+                && start + 1 < bytes.len()
+                && bytes[start + 1].is_ascii_digit())
+        {
             let mut end = start;
             if bytes[end] == b'-' {
                 end += 1;
@@ -658,7 +663,12 @@ pub fn page_contents(
     let resolved = source.resolve(contents).unwrap_or(contents);
     match resolved {
         Object::Stream(stream) => {
-            if stream.dict.get(b"F").map(|v| !matches!(v, Object::Null)).unwrap_or(false) {
+            if stream
+                .dict
+                .get(b"F")
+                .map(|v| !matches!(v, Object::Null))
+                .unwrap_or(false)
+            {
                 return Err(ImportError::Type(
                     "PDF inclusion: Unsupported external stream".to_string(),
                 ));
@@ -698,10 +708,7 @@ pub fn page_dictionary<'a>(
 }
 
 /// Inherited `/Resources`, or `None` (the source warns and omits the key).
-pub fn page_resources<'a>(
-    source: &'a SourceDocument,
-    page_id: ObjectId,
-) -> Option<&'a Dictionary> {
+pub fn page_resources<'a>(source: &'a SourceDocument, page_id: ObjectId) -> Option<&'a Dictionary> {
     let mut dict = source.doc.get_dictionary(page_id).ok()?;
     for _ in 0..64 {
         if let Ok(value) = dict.get(b"Resources") {
@@ -717,10 +724,7 @@ pub fn page_resources<'a>(
 
 /// `/Group` value is resolved like `pageDict->lookup("Group")`; the caller
 /// copies the direct dictionary into the separate page-group object.
-pub fn page_group<'a>(
-    source: &'a SourceDocument,
-    page_id: ObjectId,
-) -> Option<&'a Dictionary> {
+pub fn page_group<'a>(source: &'a SourceDocument, page_id: ObjectId) -> Option<&'a Dictionary> {
     let page = source.doc.get_dictionary(page_id).ok()?;
     let value = page.get(b"Group").ok()?;
     source.resolve(value)?.as_dict().ok()
@@ -789,7 +793,7 @@ pub fn write_page_resources(
                         return Err(ImportError::Type(format!(
                             "PDF inclusion: invalid font in reference type <{}>",
                             source_type_name(other)
-                        )))
+                        )));
                     }
                 }
             }
@@ -867,11 +871,5 @@ pub fn copy_direct_dictionary(
     queue: &mut Vec<(PdfObjId, ObjectId)>,
     dict: &Dictionary,
 ) -> Result<Vec<u8>, ImportError> {
-    copy_object(
-        doc,
-        objects,
-        map,
-        queue,
-        &Object::Dictionary(dict.clone()),
-    )
+    copy_object(doc, objects, map, queue, &Object::Dictionary(dict.clone()))
 }

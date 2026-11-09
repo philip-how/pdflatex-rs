@@ -539,8 +539,9 @@ impl Vm {
             return;
         };
         let Some((width, height, depth)) = (match self.nodes.get(box_node) {
-            Some(crate::nodes::Node::HList(b))
-            | Some(crate::nodes::Node::VList(b)) => Some((b.width, b.height, b.depth)),
+            Some(crate::nodes::Node::HList(b)) | Some(crate::nodes::Node::VList(b)) => {
+                Some((b.width, b.height, b.depth))
+            }
             _ => None,
         }) else {
             // Box registers cannot hold a non-box through the public TeX
@@ -694,22 +695,15 @@ impl Vm {
                 .set_int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE, 0);
             self.pdf_warn_pagebox = false;
         }
-        if self
-            .eqtb
-            .int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE)
-            != 0
-        {
+        if self.eqtb.int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE) != 0 {
             self.pdf_warning_web(
                 "PDF inclusion",
                 b"Primitive \\pdfoptionpdfinclusionerrorlevel is obsolete; use \\pdfinclusionerrorlevel instead.",
                 true,
                 true,
             );
-            let value = self
-                .eqtb
-                .int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE);
-            self.eqtb
-                .set_int_par(PDF_INCLUSION_ERRORLEVEL_CODE, value);
+            let value = self.eqtb.int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE);
+            self.eqtb.set_int_par(PDF_INCLUSION_ERRORLEVEL_CODE, value);
             self.eqtb
                 .set_int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE, 0);
         }
@@ -782,13 +776,8 @@ impl Vm {
                 let source = opened
                     .as_ref()
                     .unwrap_or_else(|| self.state.pdf_imports.get(&name).expect("cached PDF"));
-                match source.page_info(
-                    named.as_deref(),
-                    page,
-                    pagebox,
-                    config.major,
-                    config.minor,
-                ) {
+                match source.page_info(named.as_deref(), page, pagebox, config.major, config.minor)
+                {
                     Ok(value) => value,
                     Err(error) => {
                         self.image_failed(
@@ -880,16 +869,17 @@ impl Vm {
             }
             return;
         }
-        let extension_kind = if header_jbig2 || lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") {
-            self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedJbig2);
-            return;
-        } else if lower.ends_with(b".png") {
-            Some(crate::pdf::image::PdfImageKind::Png)
-        } else if lower.ends_with(b".jpg") || lower.ends_with(b".jpeg") {
-            Some(crate::pdf::image::PdfImageKind::Jpeg)
-        } else {
-            None
-        };
+        let extension_kind =
+            if header_jbig2 || lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") {
+                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedJbig2);
+                return;
+            } else if lower.ends_with(b".png") {
+                Some(crate::pdf::image::PdfImageKind::Png)
+            } else if lower.ends_with(b".jpg") || lower.ends_with(b".jpeg") {
+                Some(crate::pdf::image::PdfImageKind::Jpeg)
+            } else {
+                None
+            };
         // `read_jpg_info` rejects progressive DCT at PDF <= 1.2.
         let parsed = match crate::pdf::image::parse_initial_image(&bytes, extension_kind) {
             Ok(parsed) => parsed,
@@ -1544,10 +1534,11 @@ impl Vm {
                 crate::pdf::object::PdfObjIdentifier::Name(self.tokens_to_string(tokens))
             }
         };
-        if let Some(existing) = self.state.pdf_objects.find_kind_ident(
-            crate::pdf::PdfObjectKind::Dest,
-            &ident,
-        ) {
+        if let Some(existing) = self
+            .state
+            .pdf_objects
+            .find_kind_ident(crate::pdf::PdfObjectKind::Dest, &ident)
+        {
             if self.state.pdf_objects.is_defined(existing) {
                 self.warn_dest_dup(&id, "has been already used, duplicate ignored");
                 return;
@@ -1848,11 +1839,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
     r.primitive("pdflastxform", LAST_ITEM, PDF_LAST_XFORM_CODE);
     r.primitive("pdflastximage", LAST_ITEM, PDF_LAST_XIMAGE_CODE);
-    r.primitive(
-        "pdflastximagepages",
-        LAST_ITEM,
-        PDF_LAST_XIMAGE_PAGES_CODE,
-    );
+    r.primitive("pdflastximagepages", LAST_ITEM, PDF_LAST_XIMAGE_PAGES_CODE);
     r.primitive(
         "pdflastximagecolordepth",
         LAST_ITEM,

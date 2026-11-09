@@ -167,17 +167,20 @@ fn assert_recovered_error(run: &FixtureRun, expected: &str) {
     assert!(
         !run.log.contains("Emergency stop"),
         "{}: recovered TeX error became fatal:\n{}",
-        run.name, run.log
+        run.name,
+        run.log
     );
     assert!(
         run.log.lines().any(|line| line.starts_with('!')),
         "{}: expected a recoverable TeX error:\n{}",
-        run.name, run.log
+        run.name,
+        run.log
     );
     assert!(
         run.log.contains(expected),
         "{}: missing expected source diagnostic {expected:?}:\n{}",
-        run.name, run.log
+        run.name,
+        run.log
     );
 }
 
@@ -4087,7 +4090,8 @@ fn invalid_outline_action_reports_the_source_error_without_a_pdf() {
 
 #[test]
 fn force_source_date_warnings_match_initex_date_initialization() {
-    let warning = "warning: invalid value (expected 0 or 1) for environment variable $FORCE_SOURCE_DATE:";
+    let warning =
+        "warning: invalid value (expected 0 or 1) for environment variable $FORCE_SOURCE_DATE:";
     for (tag, force, warnings) in [
         ("force-empty", "", 0),
         ("force-zero", "0", 0),
@@ -4107,9 +4111,17 @@ fn force_source_date_warnings_match_initex_date_initialization() {
         );
         assert!(run.success && run.pdf().exists(), "{}", run.log);
         assert_eq!(run.log.matches(warning).count(), warnings, "{}", run.log);
-        assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+        assert!(
+            !run.log.lines().any(|line| line.starts_with('!')),
+            "{}",
+            run.log
+        );
         if warnings != 0 {
-            assert!(run.log.contains(&format!("{warning} {force}.\n")), "{}", run.log);
+            assert!(
+                run.log.contains(&format!("{warning} {force}.\n")),
+                "{}",
+                run.log
+            );
         }
     }
 }
@@ -4208,13 +4220,10 @@ fn immediate_form_is_written_before_the_page_and_reused() {
     let run = run_clean("m39-forms-immediate", "m39-forms-immediate");
     verify_against_oracle(&run);
     assert_object_graph_matches_oracle(&run);
+    assert!(run.log.contains("AFTERIMM=1NAME=1"), "{}", run.log);
     assert!(
-        run.log.contains("AFTERIMM=1NAME=1"),
-        "{}",
         run.log
-    );
-    assert!(
-        run.log.contains("Output written on m39-forms-immediate.pdf (2 pages,"),
+            .contains("Output written on m39-forms-immediate.pdf (2 pages,"),
         "{}",
         run.log
     );
@@ -4236,7 +4245,11 @@ fn form_attributes_and_resources_render_at_the_late_write_point() {
             "missing raw form token bytes {raw:?}"
         );
     }
-    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{}",
+        run.log
+    );
 }
 
 #[test]
@@ -4315,8 +4328,14 @@ fn unused_form_objects_become_free_xref_entries_without_placeholder_bodies() {
     assert_object_graph_matches_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
     let text = String::from_utf8_lossy(&bytes);
-    assert!(!text.contains("1 0 obj"), "unused form was emitted:\n{text}");
-    assert!(text.contains("2 0 obj"), "used form was not emitted:\n{text}");
+    assert!(
+        !text.contains("1 0 obj"),
+        "unused form was emitted:\n{text}"
+    );
+    assert!(
+        text.contains("2 0 obj"),
+        "used form was not emitted:\n{text}"
+    );
 }
 
 #[test]
@@ -4774,11 +4793,7 @@ fn form_box_is_retained_for_dump_after_writing_without_a_source_style_crash() {
 \\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}
 ";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
-    fs::write(
-        dir.join("direct.tex"),
-        format!("{setup}\\end\n"),
-    )
-    .unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}\\end\n")).unwrap();
     fs::write(
         dir.join("loaded.tex"),
         "\\pdfpagewidth=200pt \\pdfpageheight=100pt
@@ -4790,9 +4805,18 @@ fn form_box_is_retained_for_dump_after_writing_without_a_source_style_crash() {
     .unwrap();
     let bin = env!("CARGO_BIN_EXE_lrs-vm");
     for (tag, args) in [
-        ("build", vec!["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"]),
-        ("direct", vec!["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"]),
-        ("loaded", vec!["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"]),
+        (
+            "build",
+            vec!["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+        ),
+        (
+            "direct",
+            vec!["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"],
+        ),
+        (
+            "loaded",
+            vec!["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"],
+        ),
     ] {
         let out = Command::new(bin)
             .current_dir(&dir)
@@ -4917,7 +4941,11 @@ fn malformed_setmatrix_inside_a_form_is_emitted_without_error() {
         false,
     );
     assert!(run.success, "{}", run.log);
-    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{}",
+        run.log
+    );
     assert!(run.pdf().exists(), "{}", run.log);
     let streams = pdf_form_streams(&run.pdf());
     assert!(
@@ -4953,7 +4981,9 @@ fn unmatched_pdfsave_inside_a_form_is_a_fatal_form_shipout_error() {
 // ---------------------------------------------------------------------------
 
 fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack.windows(needle.len()).any(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
 }
 
 #[test]
@@ -4981,10 +5011,7 @@ fn native_png_image_objects_and_decoded_pixels_match_pinned_pdftex() {
     // 16-bit RGB is stripped to 8-bit high bytes at the default PDF 1.4
     // (write_png forces fixedimagehicolor=0 below 1.5).
     assert!(
-        contains_bytes(
-            &pdf,
-            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 128, 64, 32]
-        ),
+        contains_bytes(&pdf, &[255, 0, 0, 0, 255, 0, 0, 0, 255, 128, 64, 32]),
         "16-bit RGB was not source-stripped to its high bytes"
     );
     // Adam7 5x5 row-major pixels.
@@ -5009,10 +5036,7 @@ fn native_png_image_objects_and_decoded_pixels_match_pinned_pdftex() {
     );
     // tRNS palette becomes RGBA plus an 8-bit SMask.
     assert!(
-        contains_bytes(
-            &pdf,
-            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]
-        ),
+        contains_bytes(&pdf, &[255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]),
         "palette tRNS colour bytes differ"
     );
     assert!(
@@ -5055,8 +5079,7 @@ fn jpeg_dct_bytes_are_preserved_and_colour_spaces_are_source_exact() {
         "JPEG grey/RGB dictionaries missing"
     );
     assert!(
-        text.contains("/DeviceCMYK")
-            && text.contains("/Decode [1 0 1 0 1 0 1 0]"),
+        text.contains("/DeviceCMYK") && text.contains("/Decode [1 0 1 0 1 0 1 0]"),
         "JPEG CMYK dictionary/Decode array missing"
     );
     assert!(
@@ -5153,6 +5176,10 @@ fn pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects() {
     assert!(
         text.contains("/BBox [0 0 200 100]"),
         "source MediaBox geometry missing:\n{text}"
+    );
+    assert!(
+        text.contains("/Group<</S/Transparency/K false/I false>>"),
+        "expanded image attr was not rendered before /Type:\n{text}"
     );
     let streams = [0, 1].map(|page| page_stream(&run, page)).join("\n");
     assert!(
@@ -5277,7 +5304,8 @@ fn pdf_page_queries_and_bbox_report_source_values() {
         run.log
     );
     assert!(
-        run.log.contains("B1=-20.075ptB2=-30.1125ptB3=180.675ptB4=70.2625pt"),
+        run.log
+            .contains("B1=-20.075ptB2=-30.1125ptB3=180.675ptB4=70.2625pt"),
         "PDF page-box origins/extents differ:\n{}",
         run.log
     );
@@ -5317,13 +5345,10 @@ fn image_forms_leaders_and_multipage_keep_resource_isolation() {
         "shared image resource was not deduplicated per page/form"
     );
     assert!(
-        text.contains("/ProcSet [ /PDF /ImageB ]")
-            && text.contains("/ProcSet [ /PDF /ImageC ]"),
+        text.contains("/ProcSet [ /PDF /ImageB ]") && text.contains("/ProcSet [ /PDF /ImageC ]"),
         "form/page ProcSets were not isolated:\n{text}"
     );
-    let page_streams = [0, 1, 2]
-        .map(|page| page_stream(&run, page))
-        .join("\n");
+    let page_streams = [0, 1, 2].map(|page| page_stream(&run, page)).join("\n");
     assert!(
         page_streams.contains("/Im1 Do") && page_streams.contains("/Fm1 Do"),
         "direct/form image painting missing:\n{page_streams}"
@@ -5525,11 +5550,7 @@ fn image_format_load_reopens_a_changed_file() {
     // Replace the image with a different same-format PNG after the dump.  The
     // source reopens the file at undump and uses the new pixels/dictionary,
     // while the scanned TeX box dimensions stay as dumped.
-    fs::copy(
-        pdf_dir().join("assets/palette8.png"),
-        dir.join("rgb8.png"),
-    )
-    .unwrap();
+    fs::copy(pdf_dir().join("assets/palette8.png"), dir.join("rgb8.png")).unwrap();
     fs::write(
         dir.join("loaded.tex"),
         "\\shipout\\vbox{\\hbox{\\pdfrefximage1}}\\end
@@ -5656,9 +5677,9 @@ fn pdf_version_error_levels_match_source_warning_error_and_silence() {
     );
     assert!(!fatal.success, "{}", fatal.log);
     assert!(
-        fatal.log.contains(
-            "PDF inclusion: found PDF version <1.5>, but at most version <1.4> allowed"
-        ),
+        fatal
+            .log
+            .contains("PDF inclusion: found PDF version <1.5>, but at most version <1.4> allowed"),
         "version error differs:\n{}",
         fatal.log
     );
@@ -5832,17 +5853,9 @@ fn image_failures_are_typed_and_leave_no_pdf() {
             run.log
         );
     }
-    let dvi = run_inline(
-        "img-dvi",
-        "\\pdfoutput=0\\pdfximage{gray8.png}",
-        false,
-    );
+    let dvi = run_inline("img-dvi", "\\pdfoutput=0\\pdfximage{gray8.png}", false);
     assert!(!dvi.success, "{}", dvi.log);
-    assert!(
-        dvi.log.contains("not allowed in DVI mode"),
-        "{}",
-        dvi.log
-    );
+    assert!(dvi.log.contains("not allowed in DVI mode"), "{}", dvi.log);
 }
 
 #[test]
@@ -5854,7 +5867,8 @@ fn unsupported_png_gamma_application_is_a_visible_boundary() {
     );
     assert!(!run.success, "{}", run.log);
     assert!(
-        run.log.contains("\\pdfimageapplygamma PNG gamma application is not implemented"),
+        run.log
+            .contains("\\pdfimageapplygamma PNG gamma application is not implemented"),
         "{}",
         run.log
     );
@@ -5869,8 +5883,7 @@ fn image_hicolor_keeps_16_bit_only_when_source_knob_and_version_allow() {
     let on_bytes = fs::read(on.pdf()).expect("read PDF");
     let on_text = String::from_utf8_lossy(&on_bytes);
     assert!(
-        on_text.contains("/BitsPerComponent 16")
-            && on_text.contains("/Predictor 10"),
+        on_text.contains("/BitsPerComponent 16") && on_text.contains("/Predictor 10"),
         "PDF 1.5 hicolor image did not keep 16-bit components:\n{on_text}"
     );
     let off = run_clean("m310-hicolor-off", "m310-hicolor-off");
@@ -5879,8 +5892,7 @@ fn image_hicolor_keeps_16_bit_only_when_source_knob_and_version_allow() {
     let off_bytes = fs::read(off.pdf()).expect("read PDF");
     let off_text = String::from_utf8_lossy(&off_bytes);
     assert!(
-        off_text.contains("/BitsPerComponent 8")
-            && !off_text.contains("/BitsPerComponent 16"),
+        off_text.contains("/BitsPerComponent 8") && !off_text.contains("/BitsPerComponent 16"),
         "\\pdfimagehicolor=0 did not strip to 8-bit components:\n{off_text}"
     );
 }

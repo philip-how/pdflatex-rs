@@ -166,8 +166,8 @@ impl ImageStore {
                 let pdf = entry.pdf.as_ref().ok_or(ImageError::Corrupt(
                     "PDF image metadata missing from format",
                 ))?;
-                let source = crate::pdf::import::SourceDocument::open(&data)
-                    .map_err(import_image_error)?;
+                let source =
+                    crate::pdf::import::SourceDocument::open(&data).map_err(import_image_error)?;
                 let (info, warnings) = source
                     .page_info(None, pdf.selected_page, pdf.page_box, major, minor)
                     .map_err(import_image_error)?;
@@ -288,13 +288,12 @@ pub fn scale_image(
     let mut warnings = Vec::new();
     // `scale_image` swaps x/y for PDF pages rotated by 90/270; raster images
     // keep their natural dimensions.
-    let (x, y) = if parsed.kind == PdfImageKind::Pdf
-        && (parsed.rotate == 90 || parsed.rotate == 270)
-    {
-        (parsed.height, parsed.width)
-    } else {
-        (parsed.width, parsed.height)
-    };
+    let (x, y) =
+        if parsed.kind == PdfImageKind::Pdf && (parsed.rotate == 90 || parsed.rotate == 270) {
+            (parsed.height, parsed.width)
+        } else {
+            (parsed.width, parsed.height)
+        };
     let mut xr = parsed.x_res;
     let mut yr = parsed.y_res;
     if xr > 65535 || yr > 65535 {
@@ -407,9 +406,7 @@ impl ImageError {
             ImageError::NotFound => "cannot find image file",
             ImageError::ReadingFailed => "reading image file failed",
             ImageError::UnknownType => "unknown type of image",
-            ImageError::UnsupportedPdf => {
-                "PDF page needs page selection metadata"
-            }
+            ImageError::UnsupportedPdf => "PDF page needs page selection metadata",
             ImageError::UnsupportedJbig2 => {
                 "JBIG2 image inclusion is not implemented in this image-only slice"
             }
@@ -1078,19 +1075,16 @@ fn sample_at(
                 return Ok(0);
             }
             let bit = x * depth as usize;
-            let byte = *row.get(bit / 8).ok_or(png_error("libpng: internal error"))?;
+            let byte = *row
+                .get(bit / 8)
+                .ok_or(png_error("libpng: internal error"))?;
             let shift = 8 - depth as usize - (bit % 8);
             Ok((byte >> shift) as u16 & ((1u16 << depth) - 1))
         }
     }
 }
 
-fn unfilter_row(
-    filter: u8,
-    row: &mut [u8],
-    prev: &[u8],
-    bpp: usize,
-) -> Result<(), ImageError> {
+fn unfilter_row(filter: u8, row: &mut [u8], prev: &[u8], bpp: usize) -> Result<(), ImageError> {
     match filter {
         0 => {}
         1 => {
@@ -1325,7 +1319,10 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         _ => 255u8,
                     };
                     if out_depth < 8 {
-                        data.resize(row_start + (info.width as usize * out_depth as usize + 7) / 8, 0);
+                        data.resize(
+                            row_start + (info.width as usize * out_depth as usize + 7) / 8,
+                            0,
+                        );
                         pack_sample(&mut data[row_start..], x as usize, out_depth, gray);
                     } else {
                         // libpng expands sub-byte gray to 8 bits with full
@@ -1337,12 +1334,7 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         } else {
                             gray
                         };
-                        write_source_sample(
-                            &mut data,
-                            gray,
-                            samples.bit_depth,
-                            out_depth,
-                        );
+                        write_source_sample(&mut data, gray, samples.bit_depth, out_depth);
                     }
                     if alpha_out {
                         smask.push(alpha);
@@ -1358,11 +1350,7 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                 2 => {
                     let (r, g, b) = (px[0], px[1], px[2]);
                     let alpha = match trns_rgb {
-                        Some((tr, tg, tb))
-                            if version_alpha && r == tr && g == tg && b == tb =>
-                        {
-                            0u8
-                        }
+                        Some((tr, tg, tb)) if version_alpha && r == tr && g == tg && b == tb => 0u8,
                         _ => 255u8,
                     };
                     write_source_sample(&mut data, r, samples.bit_depth, out_depth);
@@ -1505,7 +1493,10 @@ mod tests {
 
     #[test]
     fn truncated_and_unknown_files_are_typed_errors() {
-        assert_eq!(parse_image(b"", None).unwrap_err(), ImageError::ReadingFailed);
+        assert_eq!(
+            parse_image(b"", None).unwrap_err(),
+            ImageError::ReadingFailed
+        );
         assert_eq!(
             parse_image(b"not an image at all", None).unwrap_err(),
             ImageError::UnknownType

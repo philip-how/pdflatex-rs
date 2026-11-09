@@ -438,8 +438,7 @@ impl ObjectStore {
     pub fn reserve_form(&mut self) -> PdfObjId {
         self.xform_count += 1;
         let id = self.reserve(PdfObjectKind::Form);
-        self.slots[id.0 as usize - 1].ident =
-            Some(PdfObjIdentifier::Num(self.xform_count));
+        self.slots[id.0 as usize - 1].ident = Some(PdfObjIdentifier::Num(self.xform_count));
         id
     }
 
@@ -459,10 +458,9 @@ impl ObjectStore {
     /// entry.  The caller owns and must flush the retired definition's box
     /// list exactly once; no definition may keep pointing at it.
     pub(crate) fn reject_form(&mut self, id: PdfObjId) -> bool {
-        let Some(slot) = id
-            .0
-            .checked_sub(1)
-            .and_then(|index| self.slots.get_mut(index as usize))
+        let Some(slot) =
+            id.0.checked_sub(1)
+                .and_then(|index| self.slots.get_mut(index as usize))
         else {
             return false;
         };
@@ -478,8 +476,7 @@ impl ObjectStore {
     /// The slot and `pdf_xform_count` counter remain, but no definition/box is
     /// live, so a later reference is a typed fatal rather than a stale box.
     pub fn form_is_rejected(&self, id: PdfObjId) -> bool {
-        id.0
-            .checked_sub(1)
+        id.0.checked_sub(1)
             .and_then(|index| self.slots.get(index as usize))
             .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.rejected)
     }
@@ -526,7 +523,10 @@ impl ObjectStore {
     }
 
     pub fn set_ximage_def(&mut self, id: PdfObjId, def: XImageDef) -> bool {
-        let Some(slot) = id.0.checked_sub(1).and_then(|i| self.slots.get_mut(i as usize)) else {
+        let Some(slot) =
+            id.0.checked_sub(1)
+                .and_then(|i| self.slots.get_mut(i as usize))
+        else {
             return false;
         };
         if slot.kind != PdfObjectKind::XImage || slot.ximage.is_some() {
@@ -1160,9 +1160,7 @@ impl ObjectStore {
             out.extend_from_slice(id);
             out.extend_from_slice(b">]\n");
         }
-        out.extend_from_slice(
-            format!(" >>\nstartxref\n{}\n%%EOF\n", xref_offset).as_bytes(),
-        );
+        out.extend_from_slice(format!(" >>\nstartxref\n{}\n%%EOF\n", xref_offset).as_bytes());
         Ok(out)
     }
 }
@@ -1465,15 +1463,18 @@ mod tests {
         let def = restored.form_def(1).expect("restored form");
         assert_eq!((def.width, def.height, def.depth), (10, 20, 3));
         assert_eq!(def.box_node, crate::ids::NodeId(42));
-        assert!(def.attr.as_ref().unwrap().ptr_eq(&def.resources.as_ref().unwrap()));
+        assert!(
+            def.attr
+                .as_ref()
+                .unwrap()
+                .ptr_eq(&def.resources.as_ref().unwrap())
+        );
     }
 
     #[test]
     fn form_validation_rejects_a_missing_box_node_and_accepts_a_live_box() {
         let mut nodes = crate::nodes::NodeArena::new();
-        let box_node = nodes.alloc(crate::nodes::Node::HList(
-            crate::nodes::BoxNode::empty(0),
-        ));
+        let box_node = nodes.alloc(crate::nodes::Node::HList(crate::nodes::BoxNode::empty(0)));
         let mut store = ObjectStore::new();
         let form = store.reserve_form();
         assert!(store.set_form_def(
@@ -1488,8 +1489,8 @@ mod tests {
             }
         ));
         store.validate_form_graph(&nodes).unwrap();
-        assert!(store
-            .set_form_def(
+        assert!(
+            store.set_form_def(
                 form,
                 FormDef {
                     width: 1,
@@ -1499,7 +1500,8 @@ mod tests {
                     attr: None,
                     resources: None,
                 }
-            ) == false);
+            ) == false
+        );
 
         let invalid = ObjectStore::from_table(
             PdfObjectTable {
@@ -1738,7 +1740,10 @@ mod tests {
         assert_eq!(table.slots[0].kind, PdfObjectKind::Outline);
         let resolver = TokenResolver::new(capture.into_table());
         let restored = ObjectStore::from_table(table, &resolver).unwrap();
-        assert_eq!(restored.kind(outline.number() as i32), Some(PdfObjectKind::Outline));
+        assert_eq!(
+            restored.kind(outline.number() as i32),
+            Some(PdfObjectKind::Outline)
+        );
         assert!(restored.is_scheduled(outline));
         assert_eq!(restored.next_id(), outline.number() + 1);
     }
