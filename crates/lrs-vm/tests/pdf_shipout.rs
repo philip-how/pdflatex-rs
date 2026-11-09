@@ -341,6 +341,41 @@ fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
 }
 
 #[test]
+fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
+    let run = run_ok("s3vtop", "s3-vtop-glue");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    // cmr10 paints the ff/ffi/ffl ligature glyph codes as octal escapes;
+    // the oracle stream has `\014`, `\016` and `\017` in the line text.
+    for glyph in ["\\014", "\\016", "\\017"] {
+        assert!(
+            stream.contains(glyph),
+            "ligature glyph {glyph} missing from line text:\n{stream}"
+        );
+    }
+}
+
+#[test]
+fn custom_output_routine_ships_multiple_line_text_pages() {
+    let run = run_ok("s3output", "s3-output-pages");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_eq!(
+        run.log.matches("[SHIPPED PAGE]").count(),
+        2,
+        "custom output routine did not run once per page:\n{}",
+        run.log
+    );
+    assert!(
+        run.log
+            .contains("Output written on s3-output-pages.pdf (2 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn cumulative_glue_rounding_matches_pdftex() {
     let run = run_ok("s4b", "s4b-cumglue");
     verify_against_oracle(&run);

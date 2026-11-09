@@ -42,9 +42,19 @@ This is not M3 acceptance and does not change `PLAN.md`.
 - `tests/pdf/s3-math-pages.tex`: two pages of line-broken text with inline
   math, kerns and `fi/ffi/ffl` ligatures; page count, media, decompressed
   streams, fonts and rasters match.
+- `tests/pdf/s3-vtop-glue.tex`: a `\vbox to 150pt` with a fractional
+  `\baselineskip` (11.3pt plus 1.7pt minus 0.9pt), interline glue, a vtop,
+  raise/lower shifts, `\hfil` glue and ligature glyphs; stream and raster
+  match, including the painted `\014`/`\016`/`\017` ligature codes.
+- `tests/pdf/s3-output-pages.tex`: a custom `\output` routine ships two
+  line-broken text pages; both page streams/fonts/rasters match and the
+  routine runs exactly twice.
 - Existing S4 fixtures still gate horizontal glue setting, cumulative
   fractional-sp rounding, shifts/depth and negative tie rounding; the unit
   suite covers `zround` ties and cumulative deterministic glue.
+- Removal unit tests additionally cover a math-mode mu glue, copied leader
+  glue (copy removal leaves the original live), discretionary replacement
+  protection and exactly-once leader-subtree frees.
 
 ## Genuine pdflatex article smoke
 

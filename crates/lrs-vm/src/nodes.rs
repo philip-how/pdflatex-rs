@@ -3643,6 +3643,50 @@ mod tests {
     }
 
     #[test]
+    fn delete_last_handles_math_glue_and_copied_leader_ownership() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.mode = -MMODE;
+        vm.cur_list.mode = -MMODE;
+        let mu = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec {
+                width: 98304,
+                ..crate::eqtb::GlueSpec::default()
+            },
+            subtype: MU_GLUE,
+            leader: None,
+        });
+        vm.cur_list.head = Some(mu);
+        vm.cur_list.tail = Some(mu);
+        vm.cur_chr = 10;
+        vm.delete_last();
+        assert_eq!(vm.cur_list.tail, None);
+        assert!(!vm.nodes.is_valid(mu));
+
+        // A copied leader glue shares no storage: removing the copy must
+        // not touch the original list and each subtree is flushed once.
+        let rule = vm.nodes.alloc(Node::Rule {
+            width: 10,
+            height: 10,
+            depth: 0,
+        });
+        let original = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec::default(),
+            subtype: NORMAL,
+            leader: Some(rule),
+        });
+        let copy = vm.nodes.copy_node_list(Some(original)).unwrap();
+        vm.cur_list.head = Some(copy);
+        vm.cur_list.tail = Some(copy);
+        vm.cur_chr = 10;
+        vm.delete_last();
+        assert!(!vm.nodes.is_valid(copy));
+        assert!(vm.nodes.is_valid(original));
+        assert!(vm.nodes.is_valid(rule), "original leader was freed with copy");
+        vm.nodes.flush_node_list(Some(original));
+        assert_eq!(vm.nodes.live_count(), 0);
+    }
+
+    #[test]
     fn replacing_a_box_register_flushes_the_old_box() {
         let mut vm = Vm::new(BATCH_MODE, true);
         for _ in 0..1000 {

@@ -1,0 +1,17 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=220pt \pdfpageheight=180pt
+\pdfhorigin=10pt \pdfvorigin=12pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\shipout\vbox to 150pt{\hsize=145pt \parindent=0pt
+  \baselineskip=11.3pt plus 1.7pt minus 0.9pt \tenrm
+  \noindent The quick brown fox jumps over the lazy dog while the
+  efficient office examines fifty-five affine figures.\par
+  \vskip 3.7pt plus 1.1pt minus 0.6pt
+  \vtop{\hbox{top line with ligatures ffi ffl}\vskip 2.3pt
+        \hbox{\lower 1.7pt\hbox{lowered}}\vskip 1.1pt
+        \hbox{\raise 1.3pt\hbox{raised}}}
+  \vskip 2.8pt plus 0.7pt minus 0.4pt
+  \hbox to 140pt{left\hfil middle\hfil right}%
+}
+\end
