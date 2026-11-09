@@ -514,6 +514,47 @@ mod tests {
     }
 
     #[test]
+    fn shared_raw_token_lists_keep_one_format_entry_and_alias_after_load() {
+        // Token lists are reference-counted.  Two object slots that share one
+        // expanded list must serialize as one table entry and resolve back to
+        // a single shared `Rc`, exactly like every other token-bearing field.
+        let mut store = ObjectStore::new();
+        let shared = tokens(b"SHARED");
+        let first = store.reserve_raw();
+        assert!(store.set_raw_def(
+            first,
+            RawObjectDef {
+                stream: false,
+                attr: None,
+                file: false,
+                data: shared.clone(),
+            }
+        ));
+        let second = store.reserve_raw();
+        assert!(store.set_raw_def(
+            second,
+            RawObjectDef {
+                stream: true,
+                attr: Some(shared.clone()),
+                file: false,
+                data: shared.clone(),
+            }
+        ));
+        let mut capture = TokenCapture::new();
+        let table = store.capture_table(&mut capture);
+        let first_def = table.slots[0].raw.as_ref().unwrap();
+        let second_def = table.slots[1].raw.as_ref().unwrap();
+        assert_eq!(first_def.data, second_def.data);
+        assert_eq!(first_def.data, second_def.attr.unwrap());
+        let resolver = TokenResolver::new(capture.into_table());
+        let restored = ObjectStore::from_table(table, &resolver).unwrap();
+        let a = restored.raw_def(first.number() as i32).unwrap();
+        let b = restored.raw_def(second.number() as i32).unwrap();
+        assert!(a.data.ptr_eq(&b.data));
+        assert!(a.data.ptr_eq(b.attr.as_ref().unwrap()));
+    }
+
+    #[test]
     fn writing_an_object_frees_its_persistent_token_lists() {
         // `pdf_write_obj` calls `delete_toks` on the data and stream
         // attributes.  A dump taken afterwards must not resurrect rendered

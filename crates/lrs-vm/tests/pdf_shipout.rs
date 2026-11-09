@@ -1161,6 +1161,9 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "m37-object-compressed",
         "m37-immediate-digits",
         "m37-seven-pages",
+        "m37-byte-dicts",
+        "m37-deferred-tokens",
+        "m37-live-compress",
     ] {
         let path = pdf_dir().join("oracle").join(format!("{name}.pdf"));
         let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -1379,6 +1382,129 @@ fn raw_object_table_survives_format_dump_and_load() {
 }
 
 #[test]
+fn raw_object_tokens_survive_format_dump_and_load() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-tokens-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    fs::write(dir.join("relax blob.bin"), b"<< /Payload 3 >>\n").unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfobj{<< /Name (\\relax) >>}
+\\pdfobj stream attr {/Custom (\\relax)} {STREAMDATA}
+\\pdfobj file {\\relax blob.bin}
+\\pdfobj reserveobjnum
+\\setbox0=\\hbox{\\pdfrefobj1\\pdfrefobj2\\pdfrefobj3}
+";
+    // The direct and restored runs render the same expanded token lists with
+    // the write-time escape character.
+    let tail = "\\escapechar=-1
+\\pdfobj useobjnum4 {<< /Filled 4 >>}
+\\pdfobj{<< /Next 5 >>}
+\\immediate\\write16{NEXT=\\the\\pdflastobj}
+\\shipout\\hbox{\\box0\\pdfrefobj4\\pdfrefobj5\\vrule width1pt height1pt}
+\\end
+";
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        format!("{setup}\\immediate\\write16{{BUILD-LAST=\\the\\pdflastobj}}\\dump\n"),
+    )
+    .unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}{tail}")).unwrap();
+    fs::write(dir.join("loaded.tex"), tail).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let build_log = fs::read_to_string(dir.join("fmtbuild.log")).unwrap();
+    assert!(build_log.contains("BUILD-LAST=4"), "{build_log}");
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("engine format file");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        22,
+        "raw object token lists require schema 22"
+    );
+
+    let direct = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        direct.status.success(),
+        "direct run failed:\n{}",
+        String::from_utf8_lossy(&direct.stderr)
+    );
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "loaded-format run failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    for log in ["direct.log", "loaded.log"] {
+        let text = fs::read_to_string(dir.join(log)).unwrap();
+        assert!(text.contains("NEXT=5"), "{log}: {text}");
+        assert!(!text.lines().any(|line| line.starts_with('!')), "{log}: {text}");
+    }
+
+    let bytes = fs::read(dir.join("loaded.pdf")).expect("loaded PDF");
+    assert_eq!(object_body(&bytes, 1), b"<< /Name (relax ) >>");
+    assert_eq!(object_body(&bytes, 3), b"<< /Payload 3 >>");
+    assert_eq!(object_body(&bytes, 4), b"<< /Filled 4 >>");
+    assert_eq!(object_body(&bytes, 5), b"<< /Next 5 >>");
+    let stream = object_body(&bytes, 2);
+    assert!(
+        stream
+            .windows(b"/Custom (relax )".len())
+            .any(|window| window == b"/Custom (relax )"),
+        "persisted stream attr lost its tokens: {stream:?}"
+    );
+    assert_eq!(stream_payload(stream, 2), b"STREAMDATA");
+    // The same direct source is a pinned live pdfTeX oracle.
+    let oracle = fs::read(pdf_dir().join("oracle/m37-deferred-tokens.pdf")).expect("read oracle");
+    assert_eq!(object_body(&bytes, 1), object_body(&oracle, 1));
+    assert_eq!(object_body(&bytes, 3), object_body(&oracle, 3));
+    assert_eq!(
+        stream_payload(stream, 2),
+        stream_payload(object_body(&oracle, 2), 2)
+    );
+
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(dir.join("direct.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "loaded token lists differ from the direct run:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn non_stream_file_object_payload_is_raw_bytes_with_source_newline_rule() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-file-object-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -1442,6 +1568,56 @@ fn page_rotations(run: &FixtureRun) -> Vec<i32> {
         .filter(|value| !value.is_empty())
         .map(|value| value.parse().expect("page rotation"))
         .collect()
+}
+
+/// One conventional `N 0 obj` body, without the wrapper or trailing newline.
+/// pdfTeX writes objects in allocation order, not number order, so search for
+/// the exact header rather than assuming the file starts with object 1.
+fn object_body<'a>(pdf: &'a [u8], number: u32) -> &'a [u8] {
+    let header = format!("\n{number} 0 obj\n");
+    let start = pdf
+        .windows(header.len())
+        .position(|window| window == header.as_bytes())
+        .unwrap_or_else(|| panic!("object {number} header missing"))
+        + header.len();
+    let end = pdf[start..]
+        .windows(b"\nendobj".len())
+        .position(|window| window == b"\nendobj")
+        .unwrap_or_else(|| panic!("object {number} endobj missing"))
+        + start;
+    &pdf[start..end]
+}
+
+/// The exact `/Length` bytes of one stream body, without decompression.
+fn stream_payload<'a>(body: &'a [u8], number: u32) -> &'a [u8] {
+    let marker = b"/Length ";
+    let at = body
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .unwrap_or_else(|| panic!("object {number} has no /Length"))
+        + marker.len();
+    let digits = body[at..]
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    let length: usize = std::str::from_utf8(&body[at..at + digits])
+        .expect("decimal /Length")
+        .parse()
+        .expect("numeric /Length");
+    let start = body
+        .windows(b"stream\n".len())
+        .position(|window| window == b"stream\n")
+        .unwrap_or_else(|| panic!("object {number} has no stream"))
+        + b"stream\n".len();
+    &body[start..start + length]
+}
+
+fn inflate(payload: &[u8]) -> Vec<u8> {
+    use std::io::Read as _;
+    let mut decoder = flate2::read::ZlibDecoder::new(payload);
+    let mut out = Vec::new();
+    decoder.read_to_end(&mut out).expect("inflate stream");
+    out
 }
 
 fn page_stream(run: &FixtureRun, page: usize) -> String {
@@ -1777,6 +1953,164 @@ fn raw_page_resources_reference_a_written_extgstate_object() {
         "{text}"
     );
     assert!(text.contains("/GS1 gs"), "{text}");
+}
+
+#[test]
+fn raw_dictionaries_preserve_non_utf8_bytes_and_resource_identity() {
+    let run = run_clean("m37-byte-dicts", "m37-byte-dicts");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m37-byte-dicts.pdf")).expect("read oracle");
+    // The page dictionary, resources, root Pages attributes and raw object
+    // data must be byte-identical to pinned pdfTeX, including FF/FE bytes.
+    for number in [1, 2, 3] {
+        assert_eq!(
+            object_body(&bytes, number),
+            object_body(&oracle, number),
+            "object {number} bytes differ from pdfTeX"
+        );
+    }
+    assert_eq!(
+        object_body(&bytes, 2),
+        b"<< /Bin (\xff) >>",
+        "raw object data lost its non-UTF-8 byte"
+    );
+    let resources = object_body(&bytes, 3);
+    assert!(
+        resources
+            .windows(b"/GS\xff 1 0 R".len())
+            .any(|window| window == b"/GS\xff 1 0 R"),
+        "resource name was sanitized: {resources:?}"
+    );
+    assert!(
+        resources
+            .windows(b"/ExtGState".len())
+            .any(|window| window == b"/ExtGState"),
+        "raw resource prefix missing: {resources:?}"
+    );
+    let page = object_body(&bytes, 4);
+    // The candidate opens the page dictionary on the same line as `<<`;
+    // pdfTeX emits a following newline.  Everything after that separator,
+    // including every attribute byte, must match.
+    assert_eq!(
+        page.strip_prefix(b"<< ").unwrap_or(page),
+        object_body(&oracle, 4)
+            .strip_prefix(b"<<\n")
+            .unwrap_or(object_body(&oracle, 4)),
+        "page dictionary bytes differ from pdfTeX"
+    );
+    for expected in [
+        b"/Custom (A\xff)".as_slice(),
+        b"/CropBox [10 10 90 90]".as_slice(),
+        b"/Rotate 90".as_slice(),
+    ] {
+        assert!(
+            page.windows(expected.len()).any(|window| window == expected),
+            "page dictionary missing {expected:?}: {page:?}"
+        );
+    }
+    let pages = object_body(&bytes, 6);
+    assert!(
+        pages
+            .windows(b"/Custom (B\xfe)".len())
+            .any(|window| window == b"/Custom (B\xfe)"),
+        "root Pages attribute was sanitized"
+    );
+    assert_eq!(
+        pages.strip_prefix(b"<< ").unwrap_or(pages),
+        object_body(&oracle, 6)
+            .strip_prefix(b"<<\n")
+            .unwrap_or(object_body(&oracle, 6)),
+        "root Pages dictionary bytes differ from pdfTeX"
+    );
+    // The literal that selects the ExtGState must name the same bytes as the
+    // resource dictionary; a UTF-8 replacement makes MuPDF paint opacity 1.
+    let content = stream_payload(object_body(&bytes, 5), 5);
+    assert!(
+        content
+            .windows(b"/GS\xff gs".len())
+            .any(|window| window == b"/GS\xff gs"),
+        "literal lost its non-UTF-8 resource name: {content:?}"
+    );
+    assert!(
+        !bytes.windows(3).any(|window| window == b"\xEF\xBF\xBD"),
+        "a PDF dictionary passed through UTF-8 replacement"
+    );
+    assert_eq!(page_rotations(&run), vec![90]);
+}
+
+#[test]
+fn deferred_object_tokens_render_with_the_write_time_escapechar() {
+    let run = run_clean("m37-deferred-tokens", "m37-deferred-tokens");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m37-deferred-tokens.pdf")).expect("read oracle");
+    // Source `tokens_to_string` runs in `pdf_write_obj`, after
+    // `\escapechar=-1`; both non-stream data and stream attributes render
+    // without the backslash, but with `print_cs`'s trailing space.
+    assert_eq!(object_body(&bytes, 1), b"<< /Name (relax ) >>");
+    assert_eq!(object_body(&bytes, 1), object_body(&oracle, 1));
+    let stream = object_body(&bytes, 2);
+    assert!(
+        stream
+            .windows(b"/Custom (relax )".len())
+            .any(|window| window == b"/Custom (relax )"),
+        "stream attr rendered at definition instead of write: {stream:?}"
+    );
+    assert_eq!(
+        stream_payload(stream, 2),
+        stream_payload(object_body(&oracle, 2), 2)
+    );
+    // The file form renders its token name at the same write point and then
+    // reads the payload; `\relax blob.bin` resolves after `\escapechar=-1`.
+    assert_eq!(object_body(&bytes, 3), b"<< /Payload 3 >>");
+    assert_eq!(object_body(&bytes, 3), object_body(&oracle, 3));
+}
+
+#[test]
+fn raw_stream_compression_reads_the_live_level_at_write() {
+    let run = run_clean("m37-live-compress", "m37-live-compress");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m37-live-compress.pdf")).expect("read oracle");
+    let immediate = object_body(&bytes, 2);
+    assert!(
+        immediate
+            .windows(b"/Filter /FlateDecode".len())
+            .any(|window| window == b"/Filter /FlateDecode"),
+        "immediate stream ignored the live \\pdfcompresslevel=9: {immediate:?}"
+    );
+    assert_eq!(
+        inflate(stream_payload(immediate, 2)),
+        b"HELLO HELLO HELLO"
+    );
+    assert_eq!(
+        inflate(stream_payload(immediate, 2)),
+        inflate(stream_payload(object_body(&oracle, 2), 2))
+    );
+    // Defined while the level was 9, but written while it was 0: the source
+    // reads the live setting at `pdf_begin_stream`, so this one is plain.
+    let deferred = object_body(&bytes, 3);
+    assert!(
+        !deferred
+            .windows(b"/Filter /FlateDecode".len())
+            .any(|window| window == b"/Filter /FlateDecode"),
+        "deferred stream used definition-time compression: {deferred:?}"
+    );
+    assert_eq!(stream_payload(deferred, 3), b"DEFERRED HELLO");
+    assert_eq!(
+        stream_payload(deferred, 3),
+        stream_payload(object_body(&oracle, 3), 3)
+    );
+    // Two page references still write the object exactly once.
+    assert_eq!(
+        bytes
+            .windows(b"3 0 obj".len())
+            .filter(|window| *window == b"3 0 obj")
+            .count(),
+        1,
+        "duplicate \\pdfrefobj wrote object 3 more than once"
+    );
 }
 
 #[test]

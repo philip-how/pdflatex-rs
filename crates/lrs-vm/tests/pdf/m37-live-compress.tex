@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1
+\pdfobjcompresslevel=0
+\pdfpagewidth=100pt
+\pdfpageheight=100pt
+\pdfcompresslevel=0
+\immediate\pdfobj{<< /Init 1 >>}
+\pdfcompresslevel=9
+\immediate\pdfobj stream{HELLO HELLO HELLO}
+\pdfobj stream{DEFERRED HELLO}
+\pdfcompresslevel=0
+\shipout\hbox{\pdfrefobj2\pdfrefobj3\pdfrefobj3\vrule width20pt height20pt}
+\end
