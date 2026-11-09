@@ -79,6 +79,19 @@ open; this engine does not.  There are no errors, warnings about missing
 characters, overfull/underfull boxes or undefined control sequences in the
 article run.
 
+Reproduce the PDF comparison with:
+
+```sh
+KEEP=1 scripts/vm-latex-fmt.sh none          # copy ours/pdflatex.lfmt
+LRS_REAL_FORMAT=/path/pdflatex.lfmt \
+LRS_ARTICLE_ORACLE=/path/article.pdf \
+cargo test -p lrs-vm --test article -- --ignored --nocapture
+```
+
+The ignored `tests/article.rs` runs the same source with `-fmt`, requires a
+clean exit and a one-page summary, then applies `pdf-verify.py` and
+`pdf-fonts.py` to the pinned pdfLaTeX PDF.
+
 ## Limits / next blocker
 
 - Leaders are still constructed/persisted but painting them remains the
