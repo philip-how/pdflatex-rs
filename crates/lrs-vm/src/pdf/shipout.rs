@@ -1436,8 +1436,11 @@ impl Vm {
 
         let mut header = b"/Type /XObject\n/Subtype /Form\n".to_vec();
         if let Some(attr) = attr {
-            header.extend_from_slice(&attr);
-            header.push(b'\n');
+            // `pdf_print_toks_ln`: empty rendered tokens print nothing.
+            if !attr.is_empty() {
+                header.extend_from_slice(&attr);
+                header.push(b'\n');
+            }
         }
         header.extend_from_slice(b"/BBox [0 0 ");
         header.extend_from_slice(
@@ -1465,6 +1468,8 @@ impl Vm {
     ) -> Vec<u8> {
         let mut resources = b"<<".to_vec();
         if let Some(raw) = raw {
+            // `pdf_print_toks_ln` only prints when tokens_to_string is
+            // non-empty; a present-but-empty list emits no line at all.
             if !raw.is_empty() {
                 resources.push(b'\n');
                 resources.extend_from_slice(raw);

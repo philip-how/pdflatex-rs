@@ -4175,6 +4175,10 @@ fn form_bbox_uses_the_frozen_decimal_digit_setting() {
     assert_object_graph_matches_oracle(&run);
     let text = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
     assert!(text.contains("/BBox [0 0 10 12]"), "{text}");
+    assert!(
+        !text.contains("<<\n\n/ProcSet"),
+        "empty resources must not add a line (pdf_print_toks_ln):\n{text}"
+    );
 }
 
 #[test]
@@ -4231,12 +4235,13 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
 \\setbox0=\\hbox{\\kern 1pt\\vrule width 3pt height 4pt depth 1pt\\kern 1pt}
 \\pdfxform attr {/A 1} resources {/B 2} 0
 \\setbox1=\\hbox{\\kern 2pt\\pdfrefxform\\pdflastxform\\kern 2pt\\vrule width 2pt height 2pt}
+\\dp1=2pt
 \\pdfxform resources {/C 3} 1
 ";
     let body = "\\pdfpagewidth=200pt \\pdfpageheight=100pt
 \\pdfhorigin=10pt \\pdfvorigin=10pt
 \\shipout\\vbox{\\hbox{\\pdfrefxform 2\\kern 4pt\\pdfrefxform 1}\\hbox{\\pdfdest num 5 fit}}
-\\shipout\\vbox{\\hbox{\\pdfrefxform 2}}
+\\shipout\\vbox{\\pdfrefxform 2}
 \\end
 ";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
