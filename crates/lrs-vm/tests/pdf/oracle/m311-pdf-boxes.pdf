@@ -1,0 +1,205 @@
+%PDF-1.7
+%ÐÔÅØ
+6 0 obj
+<<
+/Length 90        
+>>
+stream
+q
+1 0 0 1 10 230 cm
+/Im1 Do
+Q
+q
+1 0 0 1 10 145 cm
+/Im2 Do
+Q
+q
+1 0 0 1 10 100 cm
+/Im3 Do
+Q
+
+endstream
+endobj
+5 0 obj
+<<
+/Type /Page
+/Contents 6 0 R
+/Resources 4 0 R
+/MediaBox [0 0 300 320]
+/Parent 7 0 R
+>>
+endobj
+1 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 1
+/BBox [0 0 100 80]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+2 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 2
+/BBox [0 10 50 80]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+3 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 3
+/BBox [0 0 70 50]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+4 0 obj
+<<
+/XObject << /Im1 1 0 R /Im2 2 0 R /Im3 3 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+13 0 obj
+<<
+/Length 88        
+>>
+stream
+q
+1 0 0 1 30 260 cm
+/Im4 Do
+Q
+q
+1 0 0 1 10 145 cm
+/Im5 Do
+Q
+q
+1 0 0 1 0 70 cm
+/Im6 Do
+Q
+
+endstream
+endobj
+12 0 obj
+<<
+/Type /Page
+/Contents 13 0 R
+/Resources 11 0 R
+/MediaBox [0 0 300 320]
+/Parent 7 0 R
+>>
+endobj
+8 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 3
+/BBox [-20 -30 50 50]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+9 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 4
+/BBox [0 0 100 80]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+10 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-boxes.pdf)
+/PTEX.PageNumber 4
+/BBox [10 10 90 70]
+/Length 29
+>>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+11 0 obj
+<<
+/XObject << /Im4 8 0 R /Im5 9 0 R /Im6 10 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+7 0 obj
+<<
+/Type /Pages
+/Count 2
+/Kids [5 0 R 12 0 R]
+>>
+endobj
+14 0 obj
+<<
+/Type /Catalog
+/Pages 7 0 R
+>>
+endobj
+15 0 obj
+<<
+/Producer (pdfTeX-1.40.29)
+/Creator (TeX)
+/CreationDate (D:20261110075920+11'00')
+/ModDate (D:20261110075920+11'00')
+/Trapped /False
+/PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
+>>
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000267 00000 n 
+0000000459 00000 n 
+0000000651 00000 n 
+0000000842 00000 n 
+0000000163 00000 n 
+0000000015 00000 n 
+0000001853 00000 n 
+0000001183 00000 n 
+0000001378 00000 n 
+0000001570 00000 n 
+0000001764 00000 n 
+0000001076 00000 n 
+0000000929 00000 n 
+0000001917 00000 n 
+0000001967 00000 n 
+trailer
+<< /Size 16
+/Root 14 0 R
+/Info 15 0 R
+/ID [<E05EC72649317166A960391CC164343E> <E05EC72649317166A960391CC164343E>] >>
+startxref
+2228
+%%EOF

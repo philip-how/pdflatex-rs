@@ -584,6 +584,7 @@ impl Vm {
             image_gamma: self.eqtb.int_par(PDF_IMAGE_GAMMA_CODE),
             hicolor: self.eqtb.int_par(PDF_IMAGE_HICOLOR_CODE) != 0,
             apply_gamma: self.eqtb.int_par(PDF_IMAGE_APPLY_GAMMA_CODE) != 0,
+            copy_fonts: self.eqtb.int_par(PDF_INCLUSION_COPY_FONT_CODE) != 0,
         };
         self.pdf_image_config = Some(config);
         config

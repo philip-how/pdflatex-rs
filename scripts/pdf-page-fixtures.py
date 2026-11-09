@@ -172,8 +172,8 @@ def build_filters() -> bytes:
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 80] >>",
         b"<< /Type /Page /Parent 2 0 R /Contents [5 0 R 6 0 R 7 0 R] >>",
         b"<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>",
-        stream(ascii_hex(hex_body)),
-        stream(run_length(rle_body)),
+        stream(ascii_hex(hex_body), b"/Filter /ASCIIHexDecode"),
+        stream(run_length(rle_body), b"/Filter /RunLengthDecode"),
         stream(ascii85(flate(chain_body)), b"/Filter [/ASCII85Decode /FlateDecode] /DecodeParms [null null]"),
         stream(ascii_hex(single_body), b"/Filter /ASCIIHexDecode"),
     ]
@@ -206,7 +206,7 @@ def build_negrot() -> bytes:
         b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 "
         b"/MediaBox [0 0 100 80] >>",
         b"<< /Type /Page /Parent 2 0 R /Rotate -90 /Contents 6 0 R >>",
-        b"<< /Type /Page /Parent 2 0 R /Rotate 450 /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /Rotate 630 /Contents 7 0 R >>",
         b"<< /Type /Page /Parent 2 0 R /Rotate 270 /Contents 8 0 R >>",
         stream(content),
         stream(content),

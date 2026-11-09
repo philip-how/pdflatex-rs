@@ -228,6 +228,46 @@ fn run_inline_env(
     }
 }
 
+/// Imported font identity and program facts, with the six-letter subset tag
+/// removed so the full-embedding allowance does not change the face identity.
+fn imported_font_summary(run: &FixtureRun) -> String {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import re, sys, fitz
+def untag(name):
+    return re.sub(r"^[A-Z]{6}\+", "", name)
+doc = fitz.open(sys.argv[1])
+for page in doc:
+    for xref, _ext, _kind, base, resource, _enc in page.get_fonts():
+        body = doc.xref_object(xref)
+        desc = re.search(r"/FontDescriptor (\d+) 0 R", body)
+        desc_body = doc.xref_object(int(desc.group(1))) if desc else ""
+        name = re.search(r"/FontName /([^\s/]+)", desc_body)
+        encoding = re.search(r"/Encoding (\d+) 0 R", body)
+        enc_body = doc.xref_object(int(encoding.group(1))) if encoding else ""
+        fontfile = re.search(r"/FontFile3? (\d+) 0 R", desc_body)
+        program = doc.xref_stream(int(fontfile.group(1))) if fontfile else b""
+        program_name = re.search(rb"/FontName /([^\s/]+)", program)
+        print(f"resource={resource} base={untag(base)}")
+        print("descriptor=" + (untag(name.group(1)) if name else ""))
+        print("encoding=" + " ".join(enc_body.split()))
+        print("program=" + (untag(program_name.group(1).decode()) if program_name else ""))
+        print(f"program_bytes={len(program)}")
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run imported font reader");
+    assert!(
+        out.status.success(),
+        "imported font read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
 fn verify_fonts(run: &FixtureRun) {
     let oracle = pdf_dir().join("oracle").join(format!("{}.pdf", run.name));
     let checker = repo_root().join("scripts/pdf-fonts.py");
@@ -5138,12 +5178,11 @@ fn pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects() {
     let run = run_clean("m311-pdf-basic", "m311-pdf-basic");
     verify_against_oracle(&run);
     assert!(
-        run.log.contains(
-            "PDF inclusion: font replacement is not implemented; copying source font program"
-        ),
-        "default pdfinclusioncopyfonts=0 must report its replacement boundary:\n{}",
+        !run.log.contains("font replacement is not implemented"),
+        "default pdfinclusioncopyfonts=0 must not fall back to a copy warning:\n{}",
         run.log
     );
+    verify_fonts(&run);
     let source = fs::read(pdf_dir().join("assets/pdf-text.pdf")).expect("pdf-text source");
     let source_text = String::from_utf8_lossy(&source);
     assert!(
@@ -5243,6 +5282,140 @@ fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
             && streams.matches("/Im3 Do").count() == 1
             && streams.matches("/Im4 Do").count() == 1,
         "page streams missing inherited/named/selected inclusions:\n{streams}"
+    );
+}
+
+#[test]
+fn pdf_contents_asciihex_runlength_and_filter_chain_match_source() {
+    let run = run_clean("m311-pdf-filters", "m311-pdf-filters");
+    verify_against_oracle(&run);
+    let forms = pdf_form_streams(&run.pdf());
+    let all = forms.join("\n");
+    for painted in [
+        "q 1 0 0 rg 10 10 40 30 re f Q",
+        "q 0 1 0 rg 55 10 30 20 re f Q",
+        "q 0 0 1 rg 55 40 30 30 re f Q",
+        "q 1 0 0 rg 10 45 30 20 re f Q",
+    ] {
+        assert!(
+            all.contains(painted),
+            "decoded Form stream missing {painted:?}:\n{all}"
+        );
+    }
+    assert!(
+        !all.contains("71203120302030207267") && !all.contains(">q"),
+        "encoded ASCIIHex bytes leaked into a Form stream:\n{all}"
+    );
+}
+
+#[test]
+fn pdf_effective_crop_trim_art_boxes_intersect_media_box() {
+    let run = run_clean("m311-pdf-boxes", "m311-pdf-boxes");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    for bbox in [
+        "/BBox [0 0 100 80]",
+        "/BBox [0 10 50 80]",
+        "/BBox [0 0 70 50]",
+        "/BBox [-20 -30 50 50]",
+        "/BBox [10 10 90 70]",
+    ] {
+        assert!(
+            text.contains(bbox),
+            "effective page box {bbox} missing:\n{text}"
+        );
+    }
+}
+
+#[test]
+fn pdf_negative_and_equivalent_rotations_emit_normalized_matrix() {
+    let run = run_clean("m311-pdf-negrot", "m311-pdf-negrot");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(
+        text.matches("/Matrix [0 1 -1 0 80 0]").count(),
+        3,
+        "negative/450/270 rotations must all use the normalized 270 matrix:\n{text}"
+    );
+}
+
+#[test]
+fn pdf_default_copyfonts_zero_replaces_embedded_type1_from_map() {
+    let run = run_clean("m311-pdf-fontlocal", "m311-pdf-fontlocal");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = imported_font_summary(&run);
+    assert!(
+        facts.contains("base=CMBX10")
+            && facts.contains("descriptor=CMBX10")
+            && facts.contains("program=CMBX10"),
+        "the local map must select the real CMBX10 face:\n{facts}"
+    );
+    assert!(
+        facts.contains(
+            "encoding=<< /Type /Encoding /Differences [ 49 /one /two /three 65 /A /B /C 120 /x /y /z ] >>"
+        ),
+        "source epdf_write_enc glyph names missing:\n{facts}"
+    );
+    assert!(
+        !facts.contains("CMR10"),
+        "replacement still contains the source CMR10 face:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_copyfonts_one_copies_embedded_type1_instead_of_replacing() {
+    let run = run_clean("m311-pdf-fontcopy", "m311-pdf-fontcopy");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = imported_font_summary(&run);
+    assert!(
+        facts.contains("base=CMR10")
+            && facts.contains("descriptor=CMR10")
+            && facts.contains("program=CMR10"),
+        "\\pdfinclusioncopyfonts=1 must copy the source face:\n{facts}"
+    );
+    assert!(
+        !facts.contains("CMBX10"),
+        "copyfonts=1 must not consult the replacement map:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_default_copyfonts_zero_replaces_embedded_type1c_from_map() {
+    let run = run_clean("m311-pdf-fontcff", "m311-pdf-fontcff");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = imported_font_summary(&run);
+    assert!(
+        facts.contains("base=CMBX10")
+            && facts.contains("descriptor=CMBX10")
+            && facts.contains("program=CMBX10"),
+        "the local map must replace Type1C with the real CMBX10 face:\n{facts}"
+    );
+    assert!(
+        facts.contains("encoding=<< /Type /Encoding /Differences [ 32 /space"),
+        "the Type1C source encoding was not extracted as glyph names:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_unmapped_type1c_is_copied_without_substitution() {
+    let run = run_clean("m311-pdf-fontcffcopy", "m311-pdf-fontcffcopy");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = imported_font_summary(&run);
+    assert!(
+        facts.contains("base=CffFixtureFace")
+            && facts.contains("descriptor=CffFixtureFace")
+            && !facts.contains("program_bytes=0"),
+        "unmapped Type1C must keep its source program:\n{facts}"
+    );
+    assert!(
+        !facts.contains("CMBX10"),
+        "an unmapped font must not be substituted:\n{facts}"
     );
 }
 

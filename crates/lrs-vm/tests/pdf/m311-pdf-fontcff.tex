@@ -1,0 +1,10 @@
+% M3.11 Type1C replacement: the source FontFile3 program supplies glyph
+% names while the local map supplies the replacement face.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource-cff.pdf}
+\message{IMAGE=\the\pdflastximage LASTOBJ=\the\pdflastobj}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end
