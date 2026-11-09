@@ -5247,6 +5247,29 @@ fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
 }
 
 #[test]
+fn pdf_page_rotations_zero_ninety_one_eighty_two_seventy_match_source() {
+    let run = run_clean("m311-pdf-rotations", "m311-pdf-rotations");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    for matrix in [
+        "/Matrix [0 -1 1 0 10 130]",
+        "/Matrix [-1 0 0 -1 140 20]",
+        "/Matrix [0 1 -1 0 30 -10]",
+    ] {
+        assert!(
+            text.contains(matrix),
+            "rotation matrix {matrix} missing:\n{text}"
+        );
+    }
+    assert_eq!(
+        text.matches("/BBox [-30 -40 170 60]").count(),
+        4,
+        "shared negative-origin MediaBox not copied for every page:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_page_inside_reusable_form_and_leaders_keeps_form_local_groups() {
     let run = run_clean("m311-pdf-in-form", "m311-pdf-in-form");
     verify_against_oracle(&run);

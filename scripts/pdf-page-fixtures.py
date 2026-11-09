@@ -73,10 +73,44 @@ def build_inherited() -> bytes:
     return bytes(out)
 
 
+def build_rotations() -> bytes:
+    content = b"q 1 0 0 1 10 20 cm 0 0 10 10 re f Q"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 "
+        b"/MediaBox [-30 -40 170 60] >>",
+    ]
+    for page, rotate in enumerate([0, 90, 180, 270], 1):
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /Contents "
+            + str(6 + page).encode()
+            + b" 0 R /Rotate "
+            + str(rotate).encode()
+            + b" >>"
+        )
+    for _ in range(4):
+        objects.append(stream(content))
+    out = bytearray(b"%PDF-1.6\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref}\n%%EOF\n"
+    ).encode()
+    return bytes(out)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "pdf-inherited.pdf").write_bytes(build_inherited())
-    print("wrote pdf-inherited.pdf")
+    (OUT / "pdf-rotations.pdf").write_bytes(build_rotations())
+    print("wrote pdf-inherited.pdf and pdf-rotations.pdf")
     print("pdf-text.pdf is generated once from pdf-text.tex with pinned pdfLaTeX")
 
 
