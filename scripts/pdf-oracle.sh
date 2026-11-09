@@ -39,6 +39,9 @@ for tex in "${files[@]}"; do
     trap 'rm -rf "$tmp"' EXIT
     cp "$PRELUDE" "$tmp/prelude.tex"
     cp "$tex" "$tmp/$base"
+    if [ -d "$PDFDIR/$name.d" ]; then
+        cp -a "$PDFDIR/$name.d/." "$tmp/"
+    fi
     (cd "$tmp" && pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1) || true
     if [ ! -s "$tmp/$name.pdf" ]; then
         echo "error: pdfTeX produced no $name.pdf" >&2

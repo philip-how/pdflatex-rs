@@ -3,20 +3,25 @@
 //! String conversions are implemented in `pdfutil`; this module registers
 //! them, the random-number and timer commands, and `\pdfprimitive`.
 
+use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::Vm;
 
 // `last_item` codes (`pdftex.web` §51).
 pub const PDFTEX_VERSION_CODE: i32 = 6;
+/// `pdf_last_obj_code` (`pdftex.web:9821`): read-only object number of the
+/// most recently created/reused raw object.
+pub const PDF_LAST_OBJ_CODE: i32 = 7;
 /// `pdf_last_x_pos_code`/`pdf_last_y_pos_code` (`pdftex.web:9826-9827`):
 /// read-only `last_item` quantities holding the source coordinates from the
 /// most recent `\pdfsavepos` whatsit reached during shipout.
 pub const PDF_LAST_X_POS_CODE: i32 = 12;
 pub const PDF_LAST_Y_POS_CODE: i32 = 13;
+/// `pdf_retval_code` (`pdftex.web:9828`): global multi-purpose return value.
+pub const PDF_RETVAL_CODE: i32 = 14;
 pub const ELAPSED_TIME_CODE: i32 = 16;
 pub const PDF_SHELL_ESCAPE_CODE: i32 = 17;
 pub const RANDOM_SEED_CODE: i32 = 18;
@@ -41,6 +46,10 @@ pub const NORMAL_DEVIATE_CODE: i32 = 30;
 
 // `extension` codes (`pdftex.web` §51).
 pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
+/// `pdf_obj_code` (`pdftex.web:33772`): `pdftex_first_extension_code + 2`.
+pub const PDF_OBJ_CODE: i32 = 9;
+/// `pdf_refobj_node` (`pdftex.web:33773`): `pdftex_first_extension_code + 3`.
+pub const PDF_REFOBJ_NODE: i32 = 10;
 /// `pdf_save_pos_node` (`pdftex.web:33786`): `pdftex_first_extension_code+16`.
 pub const PDF_SAVE_POS_NODE: i32 = 23;
 pub const RESET_TIMER_CODE: i32 = 33;
@@ -266,6 +275,122 @@ impl Vm {
         }
     }
 
+    /// `pdf_warning(t, p, true, true)` (`pdftex.web:15640`): the tagged
+    /// warning used by `\pdfobj useobjnum`.
+    fn pdf_warning_tagged(&mut self, tag: &str, message: &str) {
+        if self.interaction == crate::cmd::ERROR_STOP_MODE {
+            self.host.flush_term();
+        }
+        self.print_ln();
+        self.print_str("pdfTeX warning");
+        if !tag.is_empty() {
+            self.print_str(" (");
+            self.print_str(tag);
+            self.print_str(")");
+        }
+        self.print_str(": ");
+        self.print_str(message);
+        self.print_ln();
+        if self.history == crate::cmd::SPOTLESS {
+            self.history = crate::cmd::WARNING_ISSUED;
+        }
+    }
+
+    /// `pdf_error` (`pdftex.web:15627`) at scan time.  The in-progress PDF is
+    /// removed and no normal `No pages of output.` postlude is printed.
+    pub(crate) fn pdf_error_scan(&mut self, tag: &str, message: &str) {
+        self.normalize_selector();
+        self.print_err("pdfTeX error");
+        if !tag.is_empty() {
+            self.print_str(" (");
+            self.print_str(tag);
+            self.print_str(")");
+        }
+        self.print_str(": ");
+        self.print_str(message);
+        self.clear_help();
+        self.error();
+        self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+        self.history = crate::cmd::FATAL_ERROR_STOP;
+        self.done = true;
+        self.fatal = true;
+        self.pdf_aborted = true;
+        self.pdf_doc = None;
+    }
+
+    /// `@<Implement \\pdfobj@>` (`pdftex.web:34318`).  `reserveobjnum` and
+    /// `useobjnum` are the only keywords; `direct` is not a `\pdfobj` form in
+    /// the source.  Data and stream attributes expand at definition time.
+    pub(crate) fn do_pdfobj(&mut self) {
+        self.check_pdfoutput("\\pdfobj");
+        if self.done {
+            return;
+        }
+        if self.scan_keyword("reserveobjnum") {
+            self.scan_optional_space();
+            self.state.pdf_objects.reserve_raw();
+            return;
+        }
+        let mut target = None;
+        if self.scan_keyword("useobjnum") {
+            self.scan_int();
+            let k = self.cur_val.int();
+            if self.state.pdf_objects.raw_slot_available(k) {
+                target = Some(k);
+            } else {
+                self.pdf_warning_tagged("\\pdfobj", "invalid object number being ignored");
+                self.pdf_retval = -1;
+            }
+        }
+        let id = match target {
+            Some(k) => crate::pdf::PdfObjId(k as u32),
+            None => self.state.pdf_objects.reserve_raw(),
+        };
+        let stream = self.scan_keyword("stream");
+        let attr = if stream && self.scan_keyword("attr") {
+            let list = TokenList::new(self.scan_toks(false, true));
+            Some(self.tokens_to_string(&list))
+        } else {
+            None
+        };
+        let file = self.scan_keyword("file");
+        let list = TokenList::new(self.scan_toks(false, true));
+        let data = self.tokens_to_string(&list);
+        let def = crate::pdf::object::RawObjectDef {
+            stream,
+            attr,
+            file,
+            data,
+        };
+        if !self.state.pdf_objects.set_raw_def(id, def) {
+            // The slot was validated above; this is an internal invariant.
+            self.pdf_error_scan("ext1", "invalid object number being ignored");
+            return;
+        }
+        self.state.pdf_objects.set_last_obj(id.0 as i32);
+    }
+
+    /// `@<Implement \\pdfrefobj@>` (`pdftex.web:34394`): only a raw object in
+    /// the source's `obj_type_obj` list is referenceable; the object number is
+    /// stored in a typed whatsit and appended to the page list at shipout.
+    fn do_pdfrefobj(&mut self) {
+        self.check_pdfoutput("\\pdfrefobj");
+        if self.done {
+            return;
+        }
+        self.scan_int();
+        let id = self.cur_val.int();
+        if !self.state.pdf_objects.is_raw(id) {
+            self.pdf_error_scan("ext1", "cannot find referenced object");
+            return;
+        }
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::RefObj {
+                object: crate::pdf::PdfObjId(id as u32),
+            },
+        ));
+    }
+
     /// `@<Implement \\pdfliteral@>` (`pdftex.web:34209`).  The `shipout`
     /// keyword selects the late subtype at scan time; it is not a separate
     /// primitive.
@@ -314,9 +439,7 @@ impl Vm {
         if self.done {
             return;
         }
-        self.append_whatsit(crate::nodes::Whatsit::Pdf(
-            crate::nodes::PdfWhatsit::Save,
-        ));
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::Save));
     }
 
     fn do_pdfrestore(&mut self) {
@@ -412,6 +535,14 @@ impl Vm {
     /// code belongs to another track (write/openout/backend).
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
         match code {
+            PDF_OBJ_CODE => {
+                self.do_pdfobj();
+                true
+            }
+            PDF_REFOBJ_NODE => {
+                self.do_pdfrefobj();
+                true
+            }
             PDF_LITERAL_NODE => {
                 self.do_pdfliteral();
                 true
@@ -486,8 +617,10 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfelapsedtime", LAST_ITEM, ELAPSED_TIME_CODE);
     r.primitive("pdfshellescape", LAST_ITEM, PDF_SHELL_ESCAPE_CODE);
     r.primitive("pdfrandomseed", LAST_ITEM, RANDOM_SEED_CODE);
+    r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
     r.primitive("pdflastxpos", LAST_ITEM, PDF_LAST_X_POS_CODE);
     r.primitive("pdflastypos", LAST_ITEM, PDF_LAST_Y_POS_CODE);
+    r.primitive("pdfretval", LAST_ITEM, PDF_RETVAL_CODE);
 
     r.primitive("pdftexrevision", CONVERT, PDFTEX_REVISION_CODE);
     r.primitive("pdftexbanner", CONVERT, PDFTEX_BANNER_CODE);
@@ -505,6 +638,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfnormaldeviate", CONVERT, NORMAL_DEVIATE_CODE);
 
     r.primitive("pdfcolorstackinit", CONVERT, PDF_COLORSTACK_INIT_CODE);
+    r.primitive("pdfobj", EXTENSION, PDF_OBJ_CODE);
+    r.primitive("pdfrefobj", EXTENSION, PDF_REFOBJ_NODE);
     r.primitive("pdfliteral", EXTENSION, PDF_LITERAL_NODE);
     r.primitive("pdfcolorstack", EXTENSION, PDF_COLORSTACK_NODE);
     r.primitive("pdfsetmatrix", EXTENSION, PDF_SETMATRIX_NODE);
@@ -523,10 +658,10 @@ pub fn register(r: &mut Registry) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmd::{BATCH_MODE, CALL, EXTENSION};
+    use crate::Vm;
+    use crate::cmd::{BATCH_MODE, CALL, EXTENSION, LAST_ITEM};
     use crate::ids::TokenList;
     use crate::tounicode::GlyphUnicodeValue;
-    use crate::Vm;
 
     fn call(vm: &mut Vm, tokens: Vec<Token>) {
         vm.begin_token_list(TokenList::new(tokens), crate::INSERTED);
@@ -548,6 +683,22 @@ mod tests {
         }
         assert_eq!(PDF_SAVE_POS_NODE, 23);
         assert_eq!((PDF_LAST_X_POS_CODE, PDF_LAST_Y_POS_CODE), (12, 13));
+    }
+
+    #[test]
+    fn object_primitives_register_the_source_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        for (name, cmd, chr) in [
+            (b"pdfobj".as_slice(), EXTENSION, PDF_OBJ_CODE),
+            (b"pdfrefobj".as_slice(), EXTENSION, PDF_REFOBJ_NODE),
+            (b"pdflastobj".as_slice(), LAST_ITEM, PDF_LAST_OBJ_CODE),
+            (b"pdfretval".as_slice(), LAST_ITEM, PDF_RETVAL_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!((PDF_OBJ_CODE, PDF_REFOBJ_NODE), (9, 10));
+        assert_eq!((PDF_LAST_OBJ_CODE, PDF_RETVAL_CODE), (7, 14));
     }
 
     #[test]

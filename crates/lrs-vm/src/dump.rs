@@ -25,10 +25,12 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // replaced the placeholder `PdfWhatsit::Literal` with the source-exact late
 // flag/mode and added the serialized color-stack whatsit.  Schema 19 adds the
 // graphics-state whatsit variants, so every 0..=18 header is rejected.
-// Schema 20 adds the `\pdfsavepos` whatsit variant.  Runtime PDF objects,
-// pages, color stacks, graphics stacks, last positions and configured fixed
-// settings are not format state.
-const VERSION: u32 = 20;
+// Schema 20 adds the `\pdfsavepos` whatsit variant.  Schema 21 adds the
+// persistent typed raw-object table and `\pdfobj`/`\pdfrefobj` whatsits;
+// pdfTeX dumps `obj_tab`, `pdf_mem`, `pdf_obj_count` and `pdf_last_obj`, while
+// pages, emitted bodies, written flags, color/graphics stacks and fixed output
+// settings remain runtime state.
+const VERSION: u32 = 21;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -177,6 +179,8 @@ impl Vm {
         // format; a freshly loaded engine reports 0 until the next shipout.
         self.pdf_last_x_pos = 0;
         self.pdf_last_y_pos = 0;
+        self.pdf_retval = 0;
+        self.pdf_pending_objects.clear();
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);

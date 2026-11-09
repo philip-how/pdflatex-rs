@@ -1,0 +1,26 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\immediate\write16{INIT=\the\pdflastobj}
+\def\od{<< /Direct 1 >>}
+\pdfobj{\od}
+\def\od{<< /Changed 9 >>}
+\immediate\write16{OBJ1=\the\pdflastobj,RET=\the\pdfretval}
+\pdfobj reserveobjnum
+\immediate\write16{RES=\the\pdflastobj}
+\pdfobj useobjnum 2 {<< /Filled 2 >>}
+\immediate\write16{USE=\the\pdflastobj,RET=\the\pdfretval}
+\pdfobj useobjnum 99 {<< /Recovered 3 >>}
+\immediate\write16{BAD=\the\pdflastobj,RET=\the\pdfretval}
+\pdfobj stream attr {/Type /Demo /Subtype /Thing} {\pdfunescapehex{53545245414D0044415441}}
+\immediate\write16{STREAM=\the\pdflastobj}
+\pdfobj stream file {object-data.bin}
+\immediate\write16{FILE=\the\pdflastobj}
+\immediate\pdfobj{<< /Immediate 6 >>}
+\immediate\write16{IMM=\the\pdflastobj}
+\shipout\vbox{%
+  \pdfrefobj 1\pdfrefobj 2\pdfrefobj 3\pdfrefobj 4\pdfrefobj 5\pdfrefobj 6
+  \hrule width 5pt height 2pt
+}
+\end

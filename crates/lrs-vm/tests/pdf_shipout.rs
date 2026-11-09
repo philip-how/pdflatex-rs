@@ -59,6 +59,15 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
         dir.join(format!("{name}.tex")),
     )
     .expect("copy fixture");
+    let aux = pdf_dir().join(format!("{name}.d"));
+    if aux.is_dir() {
+        for entry in fs::read_dir(&aux).expect("fixture aux dir") {
+            let entry = entry.expect("fixture aux entry");
+            if entry.file_type().expect("aux file type").is_file() {
+                fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy fixture aux");
+            }
+        }
+    }
     let output = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
         .args([
@@ -189,18 +198,24 @@ fn changed_fixed_settings_abort_without_a_pdf() {
 }
 
 #[test]
-fn later_pages_attributes_are_an_explicit_unsupported_boundary() {
-    let run = run_inline(
-        "late-attr",
-        "\\shipout\\hbox{\\vrule width3pt height2pt}\\pdfpagesattr{/Rotate 90}\\shipout\\hbox{\\vrule width3pt height2pt}",
-        false,
-    );
+fn late_page_attributes_apply_to_later_pages_only() {
+    let run = run_clean("m37-pageattr-late", "m37-pageattr-late");
+    verify_against_oracle(&run);
+    assert_eq!(page_rotations(&run), vec![0, 90], "{}", run.log);
+}
+
+#[test]
+fn late_pagesattr_applies_to_the_document_root() {
+    let run = run_clean("m37-pagesattr-late", "m37-pagesattr-late");
+    verify_against_oracle(&run);
+    assert_eq!(page_rotations(&run), vec![90, 90], "{}", run.log);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    let pages = text.find("/Type /Pages").expect("root Pages object");
     assert!(
-        !run.success && run.log.contains("non-empty \\pdfpagesattr"),
-        "{}",
-        run.log
+        text[pages..].contains("/Rotate 90"),
+        "late \\pdfpagesattr missing from root:\n{text}"
     );
-    assert!(!run.pdf().exists());
 }
 
 #[test]
@@ -320,7 +335,8 @@ fn pdf_graphics_state_transforms_match_pinned_pdftex() {
     // Save/restore around painted text legitimately reports the cursor
     // difference, exactly as pinned pdfTeX does.
     assert!(
-        run.log.contains("Misplaced \\pdfrestore by (1820448sp, 0sp)"),
+        run.log
+            .contains("Misplaced \\pdfrestore by (1820448sp, 0sp)"),
         "missing source restore diagnostic:\n{}",
         run.log
     );
@@ -349,11 +365,16 @@ fn restore_underflow_and_misplaced_restore_warn_and_continue() {
     let run = run_ok("m35-gs-restore", "m35-transform-restore");
     verify_against_oracle(&run);
     assert!(
-        run.log
-            .contains("\\pdfrestore: missing \\pdfsave")
-            && run.log.contains("Misplaced \\pdfrestore by (131072sp, 0sp)")
-            && run.log.contains("Misplaced \\pdfrestore by (262144sp, 0sp)")
-            && run.log.contains("Misplaced \\pdfrestore by (4294836224sp, 0sp)"),
+        run.log.contains("\\pdfrestore: missing \\pdfsave")
+            && run
+                .log
+                .contains("Misplaced \\pdfrestore by (131072sp, 0sp)")
+            && run
+                .log
+                .contains("Misplaced \\pdfrestore by (262144sp, 0sp)")
+            && run
+                .log
+                .contains("Misplaced \\pdfrestore by (4294836224sp, 0sp)"),
         "missing source restore warnings:\n{}",
         run.log
     );
@@ -390,8 +411,7 @@ fn unmatched_pdfsave_aborts_after_traversal_without_output() {
     );
     assert!(!run.success, "{}", run.log);
     assert!(
-        run.log
-            .contains("1 unmatched \\pdfsave after page shipout"),
+        run.log.contains("1 unmatched \\pdfsave after page shipout"),
         "{}",
         run.log
     );
@@ -1017,8 +1037,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        20,
-        "combined format must use schema 20"
+        21,
+        "combined format must use schema 21"
     );
 
     let direct = Command::new(bin)
@@ -1100,18 +1120,16 @@ fn draft_mode_is_an_explicit_first_slice_boundary() {
 }
 
 #[test]
-fn raw_page_attributes_are_an_explicit_first_slice_boundary() {
-    let run = run_fixture("pageattr", "raw-page-attr");
+fn raw_page_attributes_media_rotation_crop_and_override_match_pdftex() {
+    let run = run_clean("m37-pageattr", "m37-pageattr");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
     assert!(
-        run.log
-            .contains("unsupported PDF configuration: non-empty \\pdfpageattr/\\pdfpageresources"),
-        "raw page attribute was silently ignored:\n{}",
-        run.log
+        text.contains("/MediaBox [0 0 200 100] /Rotate 90 /CropBox [10 20 190 80]"),
+        "raw page attributes not emitted verbatim:\n{text}"
     );
-    assert!(
-        !run.pdf().exists(),
-        "unsupported page attributes wrote a PDF"
-    );
+    assert_eq!(page_rotations(&run), vec![90]);
 }
 
 #[test]
@@ -1133,6 +1151,16 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "mag",
         "objcompress",
         "precision-zero",
+        "m37-objects",
+        "m37-unused",
+        "m37-resources",
+        "m37-pageattr",
+        "m37-pageattr-late",
+        "m37-pagesattr-late",
+        "m37-object-leaders",
+        "m37-object-compressed",
+        "m37-immediate-digits",
+        "m37-seven-pages",
     ] {
         let path = pdf_dir().join("oracle").join(format!("{name}.pdf"));
         let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -1145,7 +1173,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 20, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 21, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1186,8 +1214,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        20,
-        "combined format must use schema 20"
+        21,
+        "combined format must use schema 21"
     );
 
     let direct = Command::new(bin)
@@ -1230,6 +1258,190 @@ fn format_reload_alias_shipout_matches_direct_rules() {
         String::from_utf8_lossy(&verify.stderr)
     );
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn raw_object_table_survives_format_dump_and_load() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-objects-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0
+\\pdfobj{<< /Persist 42 >>}
+\\pdfobj reserveobjnum
+\\setbox0=\\hbox{\\pdfrefobj 1}
+";
+    let direct_tail = "\\immediate\\write16{DIRECT-LAST=\\the\\pdflastobj,RET=\\the\\pdfretval}
+\\pdfobj useobjnum 2 {<< /Reserved 2 >>}
+\\pdfobj{<< /Next 43 >>}
+\\immediate\\write16{DIRECT-NEXT=\\the\\pdflastobj}
+\\shipout\\hbox{\\box0\\pdfrefobj 2\\pdfrefobj 3\\vrule width1pt height1pt}
+\\end
+";
+    let loaded_tail = "\\immediate\\write16{LOADED-LAST=\\the\\pdflastobj,RET=\\the\\pdfretval}
+\\pdfobj useobjnum 2 {<< /Reserved 2 >>}
+\\pdfobj{<< /Next 43 >>}
+\\immediate\\write16{LOADED-NEXT=\\the\\pdflastobj}
+\\shipout\\hbox{\\box0\\pdfrefobj 2\\pdfrefobj 3\\vrule width1pt height1pt}
+\\end
+";
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        format!("{setup}\\immediate\\write16{{BUILD-LAST=\\the\\pdflastobj}}\\dump\n"),
+    )
+    .unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}{direct_tail}")).unwrap();
+    fs::write(dir.join("loaded.tex"), loaded_tail).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let build_log = fs::read_to_string(dir.join("fmtbuild.log")).unwrap();
+    assert!(build_log.contains("BUILD-LAST=2"), "{build_log}");
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("engine format file");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        21,
+        "object table requires schema 21"
+    );
+
+    let direct = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        direct.status.success(),
+        "direct run failed:\n{}",
+        String::from_utf8_lossy(&direct.stderr)
+    );
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "loaded-format run failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("LOADED-LAST=2,RET=0") && loaded_log.contains("LOADED-NEXT=3"),
+        "{loaded_log}"
+    );
+    let direct_log = fs::read_to_string(dir.join("direct.log")).unwrap();
+    assert!(
+        direct_log.contains("DIRECT-LAST=2,RET=0") && direct_log.contains("DIRECT-NEXT=3"),
+        "{direct_log}"
+    );
+    let direct_pdf = fs::read(dir.join("direct.pdf")).unwrap();
+    let loaded_pdf = fs::read(dir.join("loaded.pdf")).unwrap();
+    let direct_text = String::from_utf8_lossy(&direct_pdf);
+    let loaded_text = String::from_utf8_lossy(&loaded_pdf);
+    for body in [
+        "1 0 obj\n<< /Persist 42 >>\nendobj",
+        "2 0 obj\n<< /Reserved 2 >>\nendobj",
+        "3 0 obj\n<< /Next 43 >>\nendobj",
+    ] {
+        assert!(direct_text.contains(body), "direct PDF missing {body:?}");
+        assert!(loaded_text.contains(body), "loaded PDF missing {body:?}");
+    }
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(dir.join("direct.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "loaded object table differs from direct run:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn non_stream_file_object_payload_is_raw_bytes_with_source_newline_rule() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-file-object-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    fs::write(dir.join("blob.bin"), b"<< /X 1 >>").unwrap();
+    fs::write(
+        dir.join("case.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfobj file {blob.bin}
+\\shipout\\hbox{\\pdfrefobj 1\\vrule width1pt height1pt}
+\\end
+",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "case.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = fs::read(dir.join("case.pdf")).expect("read PDF");
+    assert!(
+        bytes
+            .windows(b"1 0 obj\n<< /X 1 >>\nendobj".len())
+            .any(|window| window == b"1 0 obj\n<< /X 1 >>\nendobj"),
+        "non-stream file payload lost its source newline rule"
+    );
+    let log = fs::read_to_string(dir.join("case.log")).unwrap();
+    assert!(log.contains("<<blob.bin>>"), "{log}");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn page_rotations(run: &FixtureRun) -> Vec<i32> {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            "import fitz,sys; print(','.join(str(p.rotation) for p in fitz.open(sys.argv[1])))",
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run PyMuPDF rotation reader");
+    assert!(
+        out.status.success(),
+        "rotation read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .split(',')
+        .filter(|value| !value.is_empty())
+        .map(|value| value.parse().expect("page rotation"))
+        .collect()
 }
 
 fn page_stream(run: &FixtureRun, page: usize) -> String {
@@ -1330,8 +1542,14 @@ fn pdfliteral_modes_match_pinned_pdftex_text_state() {
     // terminates the TJ array; page ends text without moving the origin.
     assert_eq!(stream.matches("BT\n").count(), 3, "{stream}");
     assert_eq!(stream.matches("ET\n").count(), 3, "{stream}");
-    assert!(stream.contains("1 0 0 1 17.435 72.893 cm\n0 1 0 rg\n"), "{stream}");
-    assert!(stream.contains("0 0 1 rg\n [(C)]TJ\nET\n1 0 0 rg\n"), "{stream}");
+    assert!(
+        stream.contains("1 0 0 1 17.435 72.893 cm\n0 1 0 rg\n"),
+        "{stream}"
+    );
+    assert!(
+        stream.contains("0 0 1 rg\n [(C)]TJ\nET\n1 0 0 rg\n"),
+        "{stream}"
+    );
 }
 
 #[test]
@@ -1344,7 +1562,10 @@ fn late_pdfliteral_expands_at_shipout_and_preserves_raw_bytes() {
     assert!(stream.contains("0 1 0 rg"), "{stream}");
     assert!(stream.contains("0 0 1 rg"), "{stream}");
     let raw = page_stream(&run, 1);
-    assert!(raw.contains("\u{80}\u{81}"), "raw literal bytes changed: {raw:?}");
+    assert!(
+        raw.contains("\u{80}\u{81}"),
+        "raw literal bytes changed: {raw:?}"
+    );
 }
 
 #[test]
@@ -1356,8 +1577,14 @@ fn color_stack_push_pop_current_and_cross_page_replay_match_pdftex() {
     assert!(first.starts_with("1 0 0 rg 0 G\nBT\n"), "{first}");
     assert!(second.starts_with("1 0 0 rg 0 G\nBT\n"), "{second}");
     assert_eq!(first.matches("1 0 0 rg 0 G").count(), 3, "{first}");
-    assert!(first.contains("0 1 0 rg\n [(B)]TJ\n1 0 0 rg 0 G\n [(C)]TJ"), "{first}");
-    assert!(first.contains("0 0 1 rg 0 G\n1 0 0 1"), "stack B current: {first}");
+    assert!(
+        first.contains("0 1 0 rg\n [(B)]TJ\n1 0 0 rg 0 G\n [(C)]TJ"),
+        "{first}"
+    );
+    assert!(
+        first.contains("0 0 1 rg 0 G\n1 0 0 1"),
+        "stack B current: {first}"
+    );
 }
 
 #[test]
@@ -1414,7 +1641,10 @@ fn color_stack_rgb_gray_cmyk_mix_with_glyphs_math_and_leaders() {
     // Page-start CMYK replay, independent gray push/pop, explicit default
     // reset, and a direct CMYK literal inside text before math and leaders.
     assert!(stream.starts_with("0 1 0 0 k\nBT\n"), "{stream}");
-    assert!(stream.contains("0.2 g\n [(B)]TJ\n0.5 g\n [(C)]TJ"), "{stream}");
+    assert!(
+        stream.contains("0.2 g\n [(B)]TJ\n0.5 g\n [(C)]TJ"),
+        "{stream}"
+    );
     assert!(stream.contains("0 g 0 G\n0 0 0 1 k\n/F2"), "{stream}");
     assert!(stream.contains("0 G\n1 0 0 1"), "{stream}");
     assert!(stream.contains("[]0 d"), "leaders missing: {stream}");
@@ -1446,6 +1676,292 @@ fn savepos_matches_source_shipout_positions_and_deferred_timing() {
 }
 
 #[test]
+fn object_lifecycle_queries_streams_and_file_payloads_match_pdftex() {
+    let run = run_clean("m37-objects", "m37-objects");
+    verify_against_oracle(&run);
+    for expected in [
+        "INIT=0",
+        "OBJ1=1,RET=0",
+        "RES=2",
+        "USE=2,RET=0",
+        "BAD=3,RET=-1",
+        "STREAM=4",
+        "FILE=5",
+        "IMM=6",
+        "<<object-data.bin>>",
+    ] {
+        assert!(
+            run.log.contains(expected),
+            "missing {expected:?} in object log:\n{}",
+            run.log
+        );
+    }
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("1 0 obj\n<< /Direct 1 >>\nendobj"), "{text}");
+    assert!(text.contains("2 0 obj\n<< /Filled 2 >>\nendobj"), "{text}");
+    assert!(
+        text.contains("3 0 obj\n<< /Recovered 3 >>\nendobj"),
+        "{text}"
+    );
+    assert!(
+        text.contains("4 0 obj\n<<\n/Type /Demo /Subtype /Thing\n/Length 11\n>>\nstream\nSTREAM\0DATA\nendstream"),
+        "{text}"
+    );
+    assert!(
+        text.contains("5 0 obj\n<<\n/Length 8\n>>\nstream\nBIN\0ARY\x01\nendstream"),
+        "{text}"
+    );
+    assert!(
+        text.contains("6 0 obj\n<< /Immediate 6 >>\nendobj"),
+        "{text}"
+    );
+    // Source allocation points: resources 7, Page 8, content 9, Pages 10.
+    assert!(text.contains("7 0 obj\n<<\n/ProcSet [ /PDF ]"), "{text}");
+    assert!(
+        text.contains("8 0 obj\n<< /Type /Page\n/Contents 9 0 R\n/Resources 7 0 R"),
+        "{text}"
+    );
+    assert!(text.contains("9 0 obj\n<<\n/Length 49"), "{text}");
+    assert!(text.contains("10 0 obj\n<< /Type /Pages"), "{text}");
+}
+
+#[test]
+fn seven_page_document_allocates_a_new_pages_object_at_the_source_point() {
+    let run = run_clean("m37-seven-pages", "m37-seven-pages");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains("LAST=1") && run.log.contains("AFTER=25"),
+        "object 25 must follow the page-7 Pages object:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn unused_and_unreferenced_raw_objects_become_free_entries() {
+    let run = run_clean("m37-unused", "m37-unused");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        !bytes.windows(b"1 0 obj".len()).any(|w| w == b"1 0 obj")
+            && !bytes.windows(b"2 0 obj".len()).any(|w| w == b"2 0 obj"),
+        "unreferenced raw objects were emitted as in-use objects"
+    );
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("0000000002 00000 f"), "{text}");
+    assert!(text.contains("0000000000 00000 f"), "{text}");
+    assert!(text.contains("3 0 obj\n<<\n/ProcSet [ /PDF ]"), "{text}");
+    assert!(
+        text.contains("4 0 obj\n<< /Type /Page\n/Contents 5 0 R\n/Resources 3 0 R"),
+        "{text}"
+    );
+}
+
+#[test]
+fn raw_page_resources_reference_a_written_extgstate_object() {
+    let run = run_clean("m37-resources", "m37-resources");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.contains("1 0 obj\n<< /Type /ExtGState /ca 0.5 /CA 0.5 >>"),
+        "{text}"
+    );
+    assert!(
+        text.contains("2 0 obj\n<<\n/ExtGState << /GS1 1 0 R >>\n/Font << /F1 5 0 R >>\n/ProcSet [ /PDF /Text ]"),
+        "{text}"
+    );
+    assert!(
+        text.contains("3 0 obj\n<< /Type /Page\n/Contents 4 0 R\n/Resources 2 0 R"),
+        "{text}"
+    );
+    assert!(text.contains("/GS1 gs"), "{text}");
+}
+
+#[test]
+fn raw_object_references_are_deep_copied_and_written_once_in_leaders() {
+    let run = run_clean("m37-object-leaders", "m37-object-leaders");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert_eq!(
+        bytes
+            .windows(b"1 0 obj".len())
+            .filter(|window| *window == b"1 0 obj")
+            .count(),
+        1,
+        "a copied/replicated \\pdfrefobj wrote the object more than once"
+    );
+}
+
+#[test]
+fn compressed_stream_file_payload_has_exact_length_and_bytes() {
+    let run = run_clean("m37-object-compressed", "m37-object-compressed");
+    verify_against_oracle(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import re, sys, zlib
+b = open(sys.argv[1], 'rb').read()
+m = re.search(rb'1 0 obj\n(.*?)\nendobj', b, re.S)
+assert m, 'object 1 missing'
+body = m.group(1)
+assert b'/Filter /FlateDecode' in body, body
+length = int(re.search(rb'/Length (\d+)', body).group(1))
+start = body.find(b'stream\n') + len(b'stream\n')
+payload = body[start:body.find(b'\nendstream', start)]
+assert len(payload) == length, (len(payload), length)
+assert zlib.decompress(payload) == b'BIN\x00ARY\x01'
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run compressed object parser");
+    assert!(
+        out.status.success(),
+        "compressed file payload mismatch:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn raw_page_attributes_are_frozen_unexpanded_at_assignment() {
+    let run = run_inline(
+        "m37-attr-freeze",
+        "\\def\\foo{/Rotate 90}\\pdfpageattr{\\foo /Bar 1}\\shipout\\hbox{\\vrule width3pt height2pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.contains("\\foo /Bar 1"),
+        "page attribute token list was expanded instead of frozen:\n{text}"
+    );
+}
+
+#[test]
+fn object_primitive_meanings_print_their_source_names() {
+    let run = run_inline(
+        "m37-meanings",
+        "\\immediate\\write16{MEANING=\\meaning\\pdfobj,\\meaning\\pdfrefobj,\\meaning\\pdflastobj,\\meaning\\pdfretval}\\shipout\\hbox{\\vrule width1pt height1pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"
+        ),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn immediate_reserveobjnum_is_a_fatal_source_error() {
+    let run = run_inline(
+        "m37-imm-reserve",
+        "\\immediate\\pdfobj reserveobjnum",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "pdfTeX error (ext1): `\\pdfobj reserveobjnum' cannot be used with \\immediate."
+        ),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn invalid_pdfrefobj_is_a_fatal_source_error() {
+    let run = run_inline("m37-bad-ref", "\\pdfrefobj 1", false);
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("pdfTeX error (ext1): cannot find referenced object."),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn referenced_but_unresolved_raw_object_is_fatal_not_an_empty_object() {
+    let run = run_inline(
+        "m37-unresolved",
+        "\\pdfobj reserveobjnum\\shipout\\hbox{\\pdfrefobj 1\\vrule width1pt height1pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("pdfTeX error (ext1): referenced object 1 was never defined."),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "unresolved reference wrote a PDF");
+}
+
+#[test]
+fn missing_object_file_is_fatal_for_immediate_and_deferred_objects() {
+    for (tag, body) in [
+        (
+            "m37-file-imm",
+            "\\immediate\\pdfobj file {missing-object.bin}",
+        ),
+        (
+            "m37-file-deferred",
+            "\\pdfobj file {missing-object.bin}\\shipout\\hbox{\\pdfrefobj 1\\vrule width1pt height1pt}",
+        ),
+    ] {
+        let run = run_inline(tag, body, false);
+        assert!(!run.success, "{}", run.log);
+        assert!(
+            run.log.contains("! missing-object.bin not found.")
+                && run
+                    .log
+                    .contains("pdfTeX error (ext5): cannot open file for embedding."),
+            "{}",
+            run.log
+        );
+        assert!(!run.pdf().exists(), "missing file wrote a PDF");
+    }
+}
+
+#[test]
+fn immediate_object_does_not_freeze_page_level_decimal_digits() {
+    let run = run_clean("m37-immediate-digits", "m37-immediate-digits");
+    verify_against_oracle(&run);
+    let stream = page_stream(&run, 0);
+    assert!(
+        stream.contains("10 78 cm"),
+        "first shipout must fix decimal digits after an early object:\n{stream}"
+    );
+    assert!(!stream.contains("9.963"), "{stream}");
+}
+
+#[test]
+fn immediate_object_freezes_the_source_output_version_point() {
+    let run = run_inline(
+        "m37-imm-config",
+        "\\immediate\\pdfobj{<< /Imm 1 >>}\\pdfminorversion=5\\shipout\\hbox{\\vrule width1pt height1pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("pdfTeX error (setup): PDF version cannot be changed"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
 fn backend_primitives_fail_visibly_in_dvi_mode() {
     for (tag, primitive) in [
         ("dvi-lit", "\\pdfliteral{1 0 0 rg}"),
@@ -1453,6 +1969,8 @@ fn backend_primitives_fail_visibly_in_dvi_mode() {
         ("dvi-save", "\\pdfsave"),
         ("dvi-restore", "\\pdfrestore"),
         ("dvi-matrix", "\\pdfsetmatrix{1 0 0 1}"),
+        ("dvi-obj", "\\pdfobj{<< /A 1 >>}"),
+        ("dvi-refobj", "\\pdfrefobj 1"),
     ] {
         let run = run_inline(
             tag,
@@ -1461,7 +1979,8 @@ fn backend_primitives_fail_visibly_in_dvi_mode() {
         );
         assert!(!run.success, "{}", run.log);
         assert!(
-            run.log.contains("not allowed in DVI mode (\\pdfoutput <= 0)"),
+            run.log
+                .contains("not allowed in DVI mode (\\pdfoutput <= 0)"),
             "{}",
             run.log
         );
@@ -1482,7 +2001,10 @@ fn missing_color_stack_action_reports_and_continues_without_a_node() {
         "{}",
         run.log
     );
-    assert!(run.pdf().is_file(), "recoverable action error lost the page");
+    assert!(
+        run.pdf().is_file(),
+        "recoverable action error lost the page"
+    );
 }
 
 #[test]
@@ -1517,8 +2039,16 @@ fn savepos_meaning_and_wrapped_y_match_pdftex() {
         false,
     );
     assert!(run.success, "{}", run.log);
-    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
-    assert!(run.log.contains("MEANING=\\pdfsavepos,ALIAS=\\pdfsavepos"), "{}", run.log);
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("MEANING=\\pdfsavepos,ALIAS=\\pdfsavepos"),
+        "{}",
+        run.log
+    );
     assert!(run.log.contains("SAVED-Y=-1542455296"), "{}", run.log);
     assert!(run.pdf().exists(), "{}", run.log);
 }

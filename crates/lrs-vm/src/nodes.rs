@@ -376,7 +376,9 @@ pub enum PdfWhatsit {
     },
     /// `\pdfsetmatrix` (`pdftex.web:16579`): the expanded token list is
     /// rendered and parsed as exactly four numbers at shipout.
-    SetMatrix { tokens: TokenList },
+    SetMatrix {
+        tokens: TokenList,
+    },
     /// `\pdfsave` (`pdftex.web:16583`): no data.
     Save,
     /// `\pdfrestore` (`pdftex.web:16586`): no data.
@@ -384,8 +386,19 @@ pub enum PdfWhatsit {
     /// `\pdfsavepos` (`pdftex.web:33786`): at shipout the traversal writes the
     /// current source coordinates to the runtime last-position pair.
     SavePos,
-    Destination { name: String },
-    Other { name: String, payload: String },
+    /// `\pdfrefobj` (`pdftex.web:16590`): a typed object-number reference.
+    /// At shipout the object number is appended to the page-local raw-object
+    /// list; the definition itself lives in the persistent object table.
+    RefObj {
+        object: crate::pdf::PdfObjId,
+    },
+    Destination {
+        name: String,
+    },
+    Other {
+        name: String,
+        payload: String,
+    },
 }
 
 /// `pdftex.web` §16554: modes of resetting the text matrix while writing
@@ -428,8 +441,16 @@ pub(crate) enum FormatPdfWhatsit {
     Save,
     Restore,
     SavePos,
-    Destination { name: String },
-    Other { name: String, payload: String },
+    RefObj {
+        object: crate::pdf::PdfObjId,
+    },
+    Destination {
+        name: String,
+    },
+    Other {
+        name: String,
+        payload: String,
+    },
 }
 
 impl PdfWhatsit {
@@ -455,6 +476,7 @@ impl PdfWhatsit {
             PdfWhatsit::Save => FormatPdfWhatsit::Save,
             PdfWhatsit::Restore => FormatPdfWhatsit::Restore,
             PdfWhatsit::SavePos => FormatPdfWhatsit::SavePos,
+            PdfWhatsit::RefObj { object } => FormatPdfWhatsit::RefObj { object },
             PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
             PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
         }
@@ -485,6 +507,7 @@ impl PdfWhatsit {
             FormatPdfWhatsit::Save => PdfWhatsit::Save,
             FormatPdfWhatsit::Restore => PdfWhatsit::Restore,
             FormatPdfWhatsit::SavePos => PdfWhatsit::SavePos,
+            FormatPdfWhatsit::RefObj { object } => PdfWhatsit::RefObj { object },
             FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
             FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
         })
@@ -3412,6 +3435,33 @@ impl Vm {
                 PdfWhatsit::Save => self.print_esc("pdfsave"),
                 PdfWhatsit::Restore => self.print_esc("pdfrestore"),
                 PdfWhatsit::SavePos => self.print_esc("pdfsavepos"),
+                PdfWhatsit::RefObj { object } => {
+                    self.print_esc("pdfrefobj");
+                    let def = self
+                        .state
+                        .pdf_objects
+                        .raw_def(object.number() as i32)
+                        .cloned();
+                    if let Some(def) = def {
+                        if def.stream {
+                            if let Some(attr) = &def.attr {
+                                self.print_str(" attr");
+                                self.print_char(b'{' as i32);
+                                self.print_bytes(attr);
+                                self.print_char(b'}' as i32);
+                            }
+                            self.print_str(" stream");
+                        }
+                        if def.file {
+                            self.print_str(" file");
+                        }
+                        self.print_char(b'{' as i32);
+                        self.print_bytes(&def.data);
+                        self.print_char(b'}' as i32);
+                    } else {
+                        self.print_str("{\\CLOBBERED.}");
+                    }
+                }
                 PdfWhatsit::Destination { name } => {
                     self.print_esc("pdfdest");
                     self.print_str(name);

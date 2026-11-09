@@ -4,6 +4,7 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
 use crate::nodes::{Node, Whatsit};
+use crate::pdf::ShipoutError;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm, WRITE_TEXT};
@@ -104,8 +105,36 @@ impl Vm {
     // three file extensions.
     pub fn do_immediate(&mut self) {
         self.get_x_token();
-        if self.cur_cmd == EXTENSION && self.cur_chr <= CLOSE_NODE {
-            self.do_extension(true);
+        if self.cur_cmd == EXTENSION {
+            if self.cur_chr <= CLOSE_NODE {
+                self.do_extension(true);
+            } else if self.cur_chr == crate::pdfext::PDF_OBJ_CODE {
+                // `do_immediate` (`pdftex.web:36210`): scan the object, then
+                // reject a still-reserved slot or write the new object now.
+                self.do_pdfobj();
+                if self.done {
+                    return;
+                }
+                let id = self.state.pdf_objects.last_obj();
+                if self.state.pdf_objects.raw_def(id).is_none() {
+                    self.pdf_error_scan(
+                        "ext1",
+                        "`\\pdfobj reserveobjnum' cannot be used with \\immediate",
+                    );
+                    return;
+                }
+                if let Err(e) = self.write_raw_object_immediate(id) {
+                    match &e {
+                        ShipoutError::PdfError {
+                            primitive,
+                            message,
+                        } => self.pdf_error_scan(primitive, message),
+                        _ => self.report_pdf_error(&e),
+                    }
+                }
+            } else {
+                self.back_input();
+            }
         } else {
             self.back_input();
         }
@@ -399,10 +428,7 @@ mod tests {
             p,
             Meaning::new(
                 crate::cmd::CALL,
-                Payload::Macro(TokenList::new(vec![
-                    Token::end_match(),
-                    Token::other(b'P'),
-                ])),
+                Payload::Macro(TokenList::new(vec![Token::end_match(), Token::other(b'P')])),
             ),
         );
         let q = vm.id_lookup(b"q");

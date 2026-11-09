@@ -43,11 +43,25 @@ pub enum ShipoutOutcome {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShipoutError {
     PdfOutputDisabled,
-    UnsupportedNode { node: &'static str, at: NodeId },
-    UnsupportedWhatsit { node: &'static str, at: NodeId },
-    UnsupportedSpecial { at: NodeId, bytes: Vec<u8> },
-    MissingFontFace { font: FontId, name: String },
-    DimensionOverflow { at: NodeId },
+    UnsupportedNode {
+        node: &'static str,
+        at: NodeId,
+    },
+    UnsupportedWhatsit {
+        node: &'static str,
+        at: NodeId,
+    },
+    UnsupportedSpecial {
+        at: NodeId,
+        bytes: Vec<u8>,
+    },
+    MissingFontFace {
+        font: FontId,
+        name: String,
+    },
+    DimensionOverflow {
+        at: NodeId,
+    },
     InvalidPageBox,
     UnsupportedConfig(&'static str),
     Setup(&'static str),
@@ -59,6 +73,11 @@ pub enum ShipoutError {
     },
     /// `pdfshipoutend`: unmatched `\pdfsave` at the end of a page.
     UnmatchedPdfSaves(usize),
+    /// A raw object was referenced on a page but its reserved slot was never
+    /// defined.  Source writes its freed `pdf_mem` sentinel (`\CLOBBERED.`);
+    /// this port rejects the unresolved reference instead of emitting an
+    /// in-use empty/garbage object.
+    UnresolvedRawObject(i32),
     Io(String),
 }
 
@@ -88,12 +107,14 @@ impl ShipoutError {
                 format!("unsupported PDF configuration: {what}")
             }
             ShipoutError::Setup(what) => format!("pdfTeX error (setup): {what}"),
-            ShipoutError::PdfError {
-                primitive,
-                message,
-            } => format!("pdfTeX error ({primitive}): {message}"),
+            ShipoutError::PdfError { primitive, message } => {
+                format!("pdfTeX error ({primitive}): {message}")
+            }
             ShipoutError::UnmatchedPdfSaves(n) => {
                 format!("{n} unmatched \\pdfsave after page shipout")
+            }
+            ShipoutError::UnresolvedRawObject(n) => {
+                format!("pdfTeX error (ext1): referenced object {n} was never defined")
             }
             ShipoutError::Io(e) => e.clone(),
         }
@@ -132,58 +153,76 @@ impl Vm {
         let result = self.ship_out_inner(&boxed, source);
         self.nodes.flush_node_list(boxed.take());
         if let Err(e) = result {
-            self.pdf_doc = None;
-            match &e {
-                ShipoutError::Setup(message) => {
-                    self.normalize_selector();
-                    self.print_err("pdfTeX error (setup): ");
-                    self.print_str(message);
-                    self.clear_help();
-                    self.error();
-                    self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
-                    self.history = crate::cmd::FATAL_ERROR_STOP;
-                    self.done = true;
-                    self.fatal = true;
-                }
-                ShipoutError::PdfError {
-                    primitive,
-                    message,
-                } => {
-                    // `pdf_error`/`succumb` (`pdftex.web:15627`): print the
-                    // error, add the terminating `.` through `error`, and
-                    // then the fatal no-PDF line.  The PDF file is removed.
-                    self.normalize_selector();
-                    self.print_err("pdfTeX error (");
-                    self.print_str(primitive);
-                    self.print_str("): ");
-                    self.print_str(message);
-                    self.clear_help();
-                    self.print_char(b'.' as i32);
-                    self.print_nl("");
-                    self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
-                    self.history = crate::cmd::FATAL_ERROR_STOP;
-                    self.done = true;
-                    self.fatal = true;
-                    self.pdf_aborted = true;
-                }
-                ShipoutError::UnmatchedPdfSaves(n) => {
-                    // `pdftex_fail` (`utils.c:1367`): `!pdfTeX error:
-                    // <invocation>: N unmatched \pdfsave after page shipout`.
-                    self.normalize_selector();
-                    self.print_nl("!pdfTeX error: ");
-                    self.print_str(crate::host::invocation_name());
-                    self.print_str(": ");
-                    self.print_int(i32::try_from(*n).unwrap_or(i32::MAX));
-                    self.print_str(" unmatched \\pdfsave after page shipout");
-                    self.print_nl("");
-                    self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
-                    self.history = crate::cmd::FATAL_ERROR_STOP;
-                    self.done = true;
-                    self.fatal = true;
-                    self.pdf_aborted = true;
-                }
-                _ => self.fatal_error(&format!("*** (lrs-vm: {})", e.message())),
+            self.report_pdf_error(&e);
+        }
+    }
+
+    /// Print a fatal PDF backend error exactly as `pdf_error`/`pdftex_fail`
+    /// and discard the in-progress document.  Also used by `\immediate`
+    /// object writes at scan time.
+    pub(crate) fn report_pdf_error(&mut self, e: &ShipoutError) {
+        self.pdf_doc = None;
+        self.pdf_aborted = true;
+        match e {
+            ShipoutError::Setup(message) => {
+                self.normalize_selector();
+                self.print_err("pdfTeX error (setup): ");
+                self.print_str(message);
+                self.clear_help();
+                self.error();
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
             }
+            ShipoutError::PdfError { primitive, message } => {
+                // `pdf_error`/`succumb` (`pdftex.web:15627`): print the
+                // error, add the terminating `.` through `error`, and
+                // then the fatal no-PDF line.  The PDF file is removed.
+                self.normalize_selector();
+                self.print_err("pdfTeX error (");
+                self.print_str(primitive);
+                self.print_str("): ");
+                self.print_str(message);
+                self.clear_help();
+                self.print_char(b'.' as i32);
+                self.print_nl("");
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            ShipoutError::UnresolvedRawObject(n) => {
+                self.normalize_selector();
+                self.print_err("pdfTeX error (ext1): ");
+                self.print_str(&format!("referenced object {n} was never defined"));
+                self.clear_help();
+                self.print_char(b'.' as i32);
+                self.print_nl("");
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            ShipoutError::UnmatchedPdfSaves(n) => {
+                // `pdftex_fail` (`utils.c:1367`): `!pdfTeX error:
+                // <invocation>: N unmatched \pdfsave after page shipout`.
+                self.normalize_selector();
+                self.print_nl("!pdfTeX error: ");
+                self.print_str(crate::host::invocation_name());
+                self.print_str(": ");
+                self.print_int(i32::try_from(*n).unwrap_or(i32::MAX));
+                self.print_str(" unmatched \\pdfsave after page shipout");
+                self.print_nl("");
+                self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            _ => self.fatal_error(&format!("*** (lrs-vm: {})", e.message())),
         }
     }
 
@@ -203,10 +242,10 @@ impl Vm {
         }
 
         // First PDF output: document-wide settings.  This happens before the
-        // page label and the huge-page check, as in pdf_ship_out.
-        if self.pdf_doc.is_none() {
-            self.init_pdf_document()?;
-        }
+        // page label and the huge-page check, as in pdf_ship_out.  An earlier
+        // `\immediate\pdfobj` may already have started the file/version; the
+        // page-level settings are still frozen here at the first shipout.
+        self.init_pdf_document()?;
         let p = root.root().ok_or(ShipoutError::InvalidPageBox)?;
         let box_node = match self.nodes.get(p).cloned() {
             Some(Node::HList(b)) | Some(Node::VList(b)) => b,
@@ -272,20 +311,20 @@ impl Vm {
 
         self.validate_fixed_pdf_config()?;
         self.prepare_shipout_mag();
-        if !self.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
-            return Err(ShipoutError::UnsupportedConfig("non-empty \\pdfpagesattr"));
-        }
-        if !self.eqtb.toks_par(PDF_PAGE_ATTR_LOC).is_empty()
-            || !self.eqtb.toks_par(PDF_PAGE_RESOURCES_LOC).is_empty()
-        {
-            return Err(ShipoutError::UnsupportedConfig(
-                "non-empty \\pdfpageattr/\\pdfpageresources",
-            ));
-        }
 
         let (media_width, media_height, cur_h_offset, cur_v_offset) =
             self.page_dimensions(&box_node)?;
         let config = *self.pdf_doc.as_ref().expect("initialized above").config();
+        // `<Initialize variables as pdf_ship_out begins>` reserves the
+        // resource dictionary, Page object and content stream before any
+        // traversal, so `\pdflastobj` observes the same implicit allocation
+        // points as pdfTeX.
+        let build = self
+            .pdf_doc
+            .as_mut()
+            .expect("initialized above")
+            .begin_page(&mut self.state.pdf_objects);
+        self.pdf_pending_objects.clear();
         let mut cursor = Cursor {
             h: cur_h_offset as i64,
             v: box_node.height as i64 + cur_v_offset as i64,
@@ -327,14 +366,38 @@ impl Vm {
             .end_page()
             .map_err(ShipoutError::UnmatchedPdfSaves)?;
 
+        // `<Write out pending raw objects>` runs in `<Finish shipping>`, after
+        // traversal and before the resources dictionary.  Duplicates are
+        // harmless: `is_obj_written` skips an object already emitted.
+        let pending = std::mem::take(&mut self.pdf_pending_objects);
+        self.write_pending_raw_objects(&pending)?;
+
+        // Page attributes and resources are read when the page object and
+        // resources dictionary are written, i.e. after traversal.  Deferred
+        // writes during shipout can therefore change the current page.
+        let page_attr = self.pdf_raw_page_attr();
+        let page_resources = self.pdf_raw_page_resources();
+
         // Accepted traversal: increment the physical total and commit the
         // page.  `PdfDocument`'s page vector is separate from total_pages.
         self.total_pages += 1;
+        let total_pages = self.total_pages;
         let page = self
             .pdf_doc
             .as_mut()
             .expect("initialized above")
-            .commit_page(builder.into_bytes(), media_width, media_height, &fonts_used);
+            .finish_page(
+                &mut self.state.pdf_objects,
+                build,
+                builder.into_bytes(),
+                media_width,
+                media_height,
+                &fonts_used,
+                page_attr.as_deref(),
+                page_resources.as_deref(),
+                total_pages,
+            )
+            .map_err(ShipoutError::Io)?;
         self.shipout_postlude(tracing);
         Ok(ShipoutOutcome::Shipped { page })
     }
@@ -355,10 +418,22 @@ impl Vm {
                     font,
                     name: e.0.clone(),
                 })?;
-        let doc = self.pdf_doc.as_mut().expect("initialized");
-        let canonical = doc.canonical_font(&info.name).unwrap_or(font.0);
-        let object = doc.use_font(canonical, face.clone(), info.clone());
-        doc.mark_char(canonical, code);
+        let canonical = self
+            .pdf_doc
+            .as_ref()
+            .expect("initialized")
+            .canonical_font(&info.name)
+            .unwrap_or(font.0);
+        let object = self.pdf_doc.as_mut().expect("initialized").use_font(
+            &mut self.state.pdf_objects,
+            canonical,
+            face.clone(),
+            info.clone(),
+        );
+        self.pdf_doc
+            .as_mut()
+            .expect("initialized")
+            .mark_char(canonical, code);
         Ok((canonical, info.size, object))
     }
 
@@ -370,7 +445,15 @@ impl Vm {
         self.host.flush_term();
     }
 
-    fn init_pdf_document(&mut self) -> Result<(), ShipoutError> {
+    /// `check_pdfversion`/`ensure_pdf_open`/`fix_pdfoutput`
+    /// (`pdftex.web:15463-15535`, `19050-19065`).  This is reached by the
+    /// first `\immediate\pdfobj` as well as by the first shipout: both start
+    /// the PDF file and freeze version/output/draft, but only a shipout fixes
+    /// the page-level decimal/magnification/compression settings.
+    pub(crate) fn start_pdf_output(&mut self) -> Result<(), ShipoutError> {
+        if self.pdf_doc.is_some() {
+            return self.validate_fixed_pdf_config();
+        }
         if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
             return Err(ShipoutError::PdfOutputDisabled);
         }
@@ -408,9 +491,6 @@ impl Vm {
                 "\\pdfdraftmode (draft output is later)",
             ));
         }
-        if !self.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
-            return Err(ShipoutError::UnsupportedConfig("non-empty \\pdfpagesattr"));
-        }
         let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
         if !(0..=9).contains(&compress_level) {
             return Err(ShipoutError::UnsupportedConfig(
@@ -418,7 +498,6 @@ impl Vm {
             ));
         }
         let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
-        let mag = self.prepare_shipout_mag();
         let output_name = if self.job_name.is_empty() {
             "texput.pdf".to_string()
         } else {
@@ -432,9 +511,28 @@ impl Vm {
                 compress_level,
                 major_version: major,
                 minor_version: minor,
-                mag,
+                mag: 1000,
             },
         ));
+        Ok(())
+    }
+
+    fn init_pdf_document(&mut self) -> Result<(), ShipoutError> {
+        self.start_pdf_output()?;
+        if !self
+            .pdf_doc
+            .as_ref()
+            .expect("started above")
+            .page_settings_frozen()
+        {
+            let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
+            let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+            let mag = self.prepare_shipout_mag();
+            self.pdf_doc
+                .as_mut()
+                .expect("started above")
+                .freeze_page_settings(digits, compress_level, mag);
+        }
         Ok(())
     }
 
@@ -999,6 +1097,123 @@ impl Vm {
         Ok(())
     }
 
+    /// `<Write out pending raw objects>` (`pdftex.web:19512`).  Objects are
+    /// written once even when `\pdfrefobj` appears repeatedly (including
+    /// inside leader replicas).
+    fn write_pending_raw_objects(&mut self, ids: &[i32]) -> Result<(), ShipoutError> {
+        for &id in ids {
+            self.write_raw_object(id)?;
+        }
+        Ok(())
+    }
+
+    /// `pdf_write_obj` (`pdftex.web:19451`).  The raw data/attr bytes were
+    /// frozen at `\pdfobj` scan time; a file payload is read only when the
+    /// object is actually written, as in the source.
+    fn write_raw_object(&mut self, id: i32) -> Result<(), ShipoutError> {
+        if self.state.pdf_objects.raw_is_written(id) {
+            return Ok(());
+        }
+        let Some(def) = self.state.pdf_objects.raw_def(id).cloned() else {
+            return Err(ShipoutError::UnresolvedRawObject(id));
+        };
+        let config = *self
+            .pdf_doc
+            .as_ref()
+            .ok_or(ShipoutError::PdfOutputDisabled)?
+            .config();
+        let body = if def.file {
+            let name = String::from_utf8_lossy(&def.data).into_owned();
+            let Some((path, _)) = crate::host::Host::find_file(&name, lrs_kpse::Format::Tex) else {
+                self.print_nl("! ");
+                self.print_bytes(&def.data);
+                self.print_str(" not found.");
+                return Err(ShipoutError::PdfError {
+                    primitive: "ext5",
+                    message: "cannot open file for embedding",
+                });
+            };
+            let Some(mut bytes) = crate::host::Host::read_file(&path) else {
+                self.print_nl("! ");
+                self.print_bytes(&def.data);
+                self.print_str(" not found.");
+                return Err(ShipoutError::PdfError {
+                    primitive: "ext5",
+                    message: "cannot open file for embedding",
+                });
+            };
+            // The source prints `<<name>>` to the log/terminal, not the PDF.
+            self.print_str("<<");
+            self.print_bytes(&def.data);
+            self.print_str(">>");
+            if !def.stream && !bytes.is_empty() && bytes.last() != Some(&b'\n') {
+                bytes.push(b'\n');
+            }
+            if def.stream {
+                let (payload, filter) = crate::pdf::compress_bytes(&bytes, config.compress_level);
+                Self::raw_stream_body(&def.attr, &payload, filter)
+            } else {
+                bytes
+            }
+        } else if def.stream {
+            let (payload, filter) = crate::pdf::compress_bytes(&def.data, config.compress_level);
+            Self::raw_stream_body(&def.attr, &payload, filter)
+        } else {
+            let mut data = def.data.clone();
+            data.push(b'\n');
+            data
+        };
+        if !self.state.pdf_objects.mark_raw_written(id, body) {
+            return Err(ShipoutError::UnresolvedRawObject(id));
+        }
+        Ok(())
+    }
+
+    fn raw_stream_body(attr: &Option<Vec<u8>>, payload: &[u8], filter: &str) -> Vec<u8> {
+        let mut body = b"<<\n".to_vec();
+        if let Some(attr) = attr {
+            if !attr.is_empty() {
+                body.extend_from_slice(attr);
+                body.push(b'\n');
+            }
+        }
+        body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
+        if !filter.is_empty() {
+            body.extend_from_slice(filter.as_bytes());
+            body.push(b'\n');
+        }
+        body.extend_from_slice(b">>\nstream\n");
+        body.extend_from_slice(payload);
+        body.extend_from_slice(b"\nendstream");
+        body
+    }
+
+    /// Called by `\immediate\pdfobj`: the source's `pdf_begin_obj` runs
+    /// `check_pdfversion`/`ensure_pdf_open` first, so an immediate object can
+    /// start the PDF file before the first page.
+    pub(crate) fn write_raw_object_immediate(&mut self, id: i32) -> Result<(), ShipoutError> {
+        self.start_pdf_output()?;
+        self.write_raw_object(id)
+    }
+
+    fn pdf_raw_page_attr(&mut self) -> Option<Vec<u8>> {
+        let list = self.eqtb.toks_par(PDF_PAGE_ATTR_LOC);
+        if list.is_empty() {
+            return None;
+        }
+        let bytes = self.tokens_to_string(&list);
+        if bytes.is_empty() { None } else { Some(bytes) }
+    }
+
+    fn pdf_raw_page_resources(&mut self) -> Option<Vec<u8>> {
+        let list = self.eqtb.toks_par(PDF_PAGE_RESOURCES_LOC);
+        if list.is_empty() {
+            return None;
+        }
+        let bytes = self.tokens_to_string(&list);
+        if bytes.is_empty() { None } else { Some(bytes) }
+    }
+
     fn out_whatsit(
         &mut self,
         id: NodeId,
@@ -1130,7 +1345,12 @@ impl Vm {
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 self.pdf_graphics.set_matrix(h, v, a, b, c, d);
                 content
-                    .literal(&literal, crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .literal(
+                        &literal,
+                        crate::nodes::LiteralMode::SetOrigin,
+                        cursor.h,
+                        cursor.v,
+                    )
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 Ok(())
             }
@@ -1141,7 +1361,12 @@ impl Vm {
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 self.pdf_graphics.save(h, v);
                 content
-                    .literal(b"q", crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .literal(
+                        b"q",
+                        crate::nodes::LiteralMode::SetOrigin,
+                        cursor.h,
+                        cursor.v,
+                    )
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 Ok(())
             }
@@ -1164,7 +1389,12 @@ impl Vm {
                 // The source emits `Q` even when the position stack
                 // underflowed; `checkpdfrestore` only returned early.
                 content
-                    .literal(b"Q", crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .literal(
+                        b"Q",
+                        crate::nodes::LiteralMode::SetOrigin,
+                        cursor.h,
+                        cursor.v,
+                    )
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 Ok(())
             }
@@ -1181,6 +1411,12 @@ impl Vm {
                 self.pdf_last_x_pos = h;
                 // pdfTeX stores the integer result with 32-bit wraparound.
                 self.pdf_last_y_pos = content.page_height().wrapping_sub(v);
+                Ok(())
+            }
+            PdfWhatsit::RefObj { object } => {
+                // `pdf_refobj_node` appends the object number to the
+                // page-local `pdf_obj_list`; it never moves the cursor.
+                self.pdf_pending_objects.push(object.number() as i32);
                 Ok(())
             }
             PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {
