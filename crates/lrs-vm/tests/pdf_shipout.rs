@@ -1460,3 +1460,23 @@ fn missing_color_stack_action_reports_and_continues_without_a_node() {
     );
     assert!(run.pdf().is_file(), "recoverable action error lost the page");
 }
+
+#[test]
+fn matrix_c_string_termination_and_invalid_nan_payload_match_pdftex() {
+    let run = run_clean("m35-nul", "m35-transform-nul");
+    verify_against_oracle(&run);
+    for (tag, matrix) in [
+        ("nan-punctuation", "nan(!) 0 0 1"),
+        ("nan-space", "nan(a b) 0 0 1"),
+        ("nan-last", "1 0 0 nan(!)"),
+    ] {
+        let run = run_inline(
+            tag,
+            &format!("\\shipout\\hbox{{\\pdfsetmatrix{{{matrix}}}\\vrule width1pt height1pt}}"),
+            false,
+        );
+        assert!(!run.success && !run.pdf().exists(), "{}", run.log);
+        assert!(run.log.contains("pdfsetmatrix"), "{}", run.log);
+        assert!(!run.log.contains("panicked"), "{}", run.log);
+    }
+}

@@ -111,3 +111,12 @@ Final `cargo test -p lrs-vm -p lrs-kpse` is GREEN: 212 passed, 0 failed
 - `\pdfsavepos`, images, forms, metadata and the remaining backend
   primitives remain unimplemented.  VF/TTF/PK and subsetting are unchanged
   boundaries.
+
+## Focused review corrections
+
+The completed Sol-high review found two matrix-parser edge cases. Parsing
+now stops at the first NUL, matching sscanf, while emission keeps the original
+payload. NaN payloads accept only ASCII letters, digits and underscores;
+punctuation or embedded whitespace is rejected. The live pinned
+`m35-transform-nul` oracle covers C termination, and negative integration
+cases cover malformed NaN payloads in the first and last positions.

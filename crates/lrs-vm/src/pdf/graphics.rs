@@ -153,6 +153,8 @@ impl GraphicsState {
 /// succeed and nothing but whitespace may follow.  C99 `strtod` forms are
 /// accepted: decimals, exponents, hexadecimal floats, infinity and NaN.
 pub fn parse_matrix(data: &[u8]) -> Option<(f64, f64, f64, f64)> {
+    // sscanf sees a C string; the caller still emits the original bytes.
+    let data = &data[..data.iter().position(|&byte| byte == 0).unwrap_or(data.len())];
     let mut i = 0usize;
     let mut values = [0.0f64; 4];
     for value in &mut values {
@@ -200,6 +202,12 @@ fn parse_double(data: &[u8], start: usize) -> Option<(f64, usize)> {
         let mut end = i + 3;
         if end < data.len() && data[end] == b'(' {
             if let Some(close) = data[end..].iter().position(|&b| b == b')') {
+                if !data[end + 1..end + close]
+                    .iter()
+                    .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
+                {
+                    return None;
+                }
                 end += close + 1;
             }
         }
@@ -339,6 +347,9 @@ mod tests {
             b"1,2,3,4",
             b"1.2.3.4",
             b"1 2 3 4e",
+            b"nan(!) 0 0 1",
+            b"nan(a b) 0 0 1",
+            b"1 0 0 nan(!)",
         ] {
             assert!(parse_matrix(bad).is_none(), "{bad:?} must be rejected");
         }
