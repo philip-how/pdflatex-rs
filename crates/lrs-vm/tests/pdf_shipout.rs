@@ -2420,6 +2420,23 @@ fn immediate_object_does_not_freeze_page_level_decimal_digits() {
 }
 
 #[test]
+fn early_outline_action_freezes_the_source_output_version_point() {
+    let run = run_inline(
+        "m39-outline-config",
+        "\\pdfoutline goto page 1 {/Fit} {Early}\\pdfminorversion=5\\shipout\\hbox{\\vrule width1pt height1pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("pdfTeX error (setup): PDF version cannot be changed"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
 fn immediate_object_freezes_the_source_output_version_point() {
     let run = run_inline(
         "m37-imm-config",

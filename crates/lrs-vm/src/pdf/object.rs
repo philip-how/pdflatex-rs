@@ -592,10 +592,10 @@ impl ObjectStore {
         }
         if let Some(toks) = trailer_toks {
             if !toks.is_empty() {
+                // `pdf_print_toks_ln`: one newline after the rendered bytes
+                // even if the user's bytes already end with one.
                 out.extend_from_slice(toks);
-                if !toks.ends_with(b"\n") {
-                    out.push(b'\n');
-                }
+                out.push(b'\n');
             }
         }
         if let Some(id) = trailer_id {

@@ -579,6 +579,14 @@ impl Vm {
         &mut self,
         action: &crate::pdf::link::PdfAction,
     ) -> Option<crate::pdf::PdfObjId> {
+        // `pdf_new_obj` begins with `check_pdfversion`/`ensure_pdf_open`
+        // (`pdftex.web:16906`, `:16935`): metadata objects written immediately
+        // start the PDF and freeze the major/minor version at this point,
+        // before the first shipout freezes page-level settings.
+        if let Err(error) = self.start_pdf_output() {
+            self.report_pdf_error(&error);
+            return None;
+        }
         let object = self
             .state
             .pdf_objects
