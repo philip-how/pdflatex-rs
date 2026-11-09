@@ -7,7 +7,9 @@ M3 or M1 claim.  Branch `t3/integrate-leader-glyph-pdf`, based on reviewed main
 schema 13), merging the corrected glyph candidate
 `origin/t3/pdfglyphtounicode-persistence` (`0c221c5`) and the corrected
 rules-only PDF candidate `origin/t3/rules-only-pdf-shipout` (`f08c414`).
-The combined serialized layout is **schema 17**.
+The combined serialized layout is **schema 17** (the later M3.4
+literal/color-stack slice moves the combined layout to schema **18**; see
+`M3-COLOUR.md`).
 
 ## Conflict choices (no source-side win)
 

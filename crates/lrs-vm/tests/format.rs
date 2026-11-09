@@ -290,10 +290,9 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 18 combines the leaders layout (13), the persistent
-    // `\pdfglyphtounicode` map (14) and the M3.1 rules-only PDF runtime (16).
-    // Every earlier header must be rejected rather than misread under the
-    // new field layout.
+    // Schema 18 adds the source-exact literal subtype/mode and color-stack
+    // whatsit to the combined layout (17).  Every earlier header must be
+    // rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
     for version in 0u32..=17 {
         let mut bytes = b"LRSFMT01".to_vec();

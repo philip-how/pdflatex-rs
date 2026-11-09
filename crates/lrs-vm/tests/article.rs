@@ -37,6 +37,16 @@ Hello world.\n\
 \\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\par\n\
 \\end{document}\n";
 
+const ARTICLE_COLOR: &str = "\\documentclass{article}\n\
+\\usepackage{xcolor}\n\
+\\begin{document}\n\
+Hello \\textcolor{red}{Red} and \\textcolor{blue}{Blue}.\n\
+\n\
+{\\color{green}Green text} with $x+y$ math.\n\
+\n\
+\\colorbox{yellow}{Boxed} \\fcolorbox{red}{blue}{Framed}\n\
+\\end{document}\n";
+
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -110,4 +120,11 @@ fn real_pdflatex_multipage_article_matches_gates() {
     let oracle =
         std::env::var("LRS_ARTICLE_LONG_ORACLE").expect("set LRS_ARTICLE_LONG_ORACLE");
     smoke("long", ARTICLE_LONG, 2, &oracle);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT and LRS_COLOR_ARTICLE_ORACLE"]
+fn real_pdflatex_xcolor_article_matches_gates() {
+    let oracle = std::env::var("LRS_COLOR_ARTICLE_ORACLE").expect("set LRS_COLOR_ARTICLE_ORACLE");
+    smoke("xcolor", ARTICLE_COLOR, 1, &oracle);
 }

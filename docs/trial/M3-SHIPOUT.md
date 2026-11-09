@@ -121,8 +121,10 @@ control pin the pinned pdfTeX behaviour (page count/media, normalized streams,
 ## Explicit first-slice boundaries (visible errors)
 
 - `\pdfoutput <= 0` (no DVI backend).
-- Characters/ligatures until M3.2 fonts; specials and PDF whatsits;
-  unsupported structural nodes.  Leaders are implemented per M3.3b.
+- Characters/ligatures until M3.2 fonts; unknown specials and PDF whatsits
+  other than `\pdfliteral`/`\pdfcolorstack`; unsupported structural nodes.
+  Leaders are implemented per M3.3b; literals and color stacks per
+  `M3-COLOUR.md`.
 - `\pdfdraftmode > 0`, non-empty `\pdfpageattr`/`\pdfpageresources`/
   `\pdfpagesattr`, and `\pdfcompresslevel` outside 0..9.
 - `\pdfobjcompresslevel > 0` is accepted but this slice always emits a
@@ -138,7 +140,8 @@ are locked once per document.
 
 The standalone rules-only slice had 14 live oracle fixtures (19 tests); the
 combined leaders + glyph-map + M3.2 font candidate now has 27 live fixtures
-and 43 `pdf_shipout` tests (font oracles in `M3-FONTS.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
+and 59 `pdf_shipout` tests (font oracles in `M3-FONTS.md`; literal/color-stack
+oracles in `M3-COLOUR.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
 pdfTeX 1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the
 decompressed content stream after whitespace-only normalization, and a 144 dpi
@@ -194,7 +197,15 @@ pdfTeX, same `-ini -etex` source); verify with
 
 ## Next concrete gap
 
-M3.2 Type 1 fonts are implemented on this combined candidate
+M3.4 literals and color stacks are implemented on the M3.4 candidate
+(`M3-COLOUR.md`): `\pdfliteral` with all three text/CTM modes, late
+shipout expansion, `\pdfcolorstackinit`/`\pdfcolorstack` with genuine page
+stacks and replay, and the thin-rule half-sp correction.  Schema is **18**;
+the real schema-18 pdflatex format runs `color`/`xcolor` articles with no
+stubs and matches the pinned oracle gates.  Remaining layers are resources/
+links/destinations/annotations/specials, images/forms/metadata, remaining
+pdfTeX primitives and full corpus/M3 acceptance.  M3.2 Type 1 fonts are
+implemented on this combined candidate
 (`M3-FONTS.md`): `pdftex.map`/`.enc`, PFB embedding, TFM widths,
 `/FirstChar`/`/LastChar`/`/Widths`/`/Differences`, glyph/ligature painting and
 per-font `/ToUnicode` from the approved M3.0 map.  Remaining layers: line-broken
