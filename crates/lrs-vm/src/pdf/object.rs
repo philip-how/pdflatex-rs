@@ -715,9 +715,29 @@ impl ObjectStore {
     pub(crate) fn validate_image_graph(
         &self,
         nodes: &crate::nodes::NodeArena,
-        image_count: usize,
+        images: &crate::pdf::image::ImageStore,
     ) -> Result<(), String> {
         use crate::nodes::{Node, PdfWhatsit, Whatsit};
+        if images.count() != images.len() as i32 {
+            return Err(format!(
+                "image table counter {} does not match {} entries",
+                images.count(),
+                images.len()
+            ));
+        }
+        if images.last() < 0 {
+            return Err(format!(
+                "image table has a negative last image {}",
+                images.last()
+            ));
+        }
+        if images.last() > 0 && !self.is_ximage(images.last()) {
+            return Err(format!(
+                "image table last image {} names a missing image object",
+                images.last()
+            ));
+        }
+        let image_count = images.len();
         for (index, slot) in self.slots.iter().enumerate() {
             if slot.kind != PdfObjectKind::XImage {
                 continue;
@@ -739,6 +759,19 @@ impl ObjectStore {
                     "image object {object} references missing image table entry {}",
                     def.image
                 ));
+            }
+        }
+        for entry in 0..images.len() {
+            if let Some(image) = images.get(entry) {
+                if image.group_ref > 0 {
+                    let group = image.group_ref as usize;
+                    if group > self.slots.len() {
+                        return Err(format!(
+                            "image entry {entry} references missing page group {}",
+                            image.group_ref
+                        ));
+                    }
+                }
             }
         }
         for (node_id, node) in nodes.live_nodes() {

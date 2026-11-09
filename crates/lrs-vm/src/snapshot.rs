@@ -517,7 +517,7 @@ impl FormatState {
         // Valid formats always resolve; an invalid persisted form/image graph
         // is a typed error before any reference can reach a stale slot.
         pdf_objects.validate_form_graph(&nodes)?;
-        pdf_objects.validate_image_graph(&nodes, pdf_images.len())?;
+        pdf_objects.validate_image_graph(&nodes, &pdf_images)?;
         let pdf_image_data = image_bytes
             .into_iter()
             .enumerate()
