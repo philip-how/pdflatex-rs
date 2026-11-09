@@ -24,14 +24,55 @@ pub struct MapEntry {
     pub encoding_file: Option<String>,
 }
 
+/// Source identity of a font program: the exact `<fontfile` token
+/// (`fm->ff_name`).  Pinned `mapfile.c`'s `ff_tree` and `writefont.c`'s
+/// `comp_fd_entry` compare this string, not the PostScript name or the
+/// resolved kpathsea path.  Two map aliases that spell the same file
+/// differently are distinct source programs; two map entries that repeat
+/// the same token share it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FontProgramKey {
+    pub font_file: String,
+}
+
+/// Source `fd_tree` key (`comp_fd_entry`): font file plus slant/extend.
+/// Transformed map entries are rejected before a [`MapEntry`] is built, so
+/// accepted entries always have zero slant/extend; keeping the fields in the
+/// key prevents a future accepted transformation from silently merging with
+/// an untransformed face.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FontDescriptorKey {
+    pub program: FontProgramKey,
+    pub slant: i32,
+    pub extend: i32,
+}
+
+impl MapEntry {
+    pub fn program_key(&self) -> FontProgramKey {
+        FontProgramKey {
+            font_file: self.font_file.clone(),
+        }
+    }
+
+    pub fn descriptor_key(&self) -> FontDescriptorKey {
+        FontDescriptorKey {
+            program: self.program_key(),
+            slant: 0,
+            extend: 0,
+        }
+    }
+}
+
 /// Parsed map lines, first occurrence per TFM name.
 #[derive(Clone, Debug, Default)]
 pub struct FontMap {
     entries: HashMap<String, MapEntry>,
-    /// First map entry per PostScript name, in file order, restricted to
-    /// embedded Type 1 programs.  This is the source `ps_tree` used by
-    /// `lookup_fontmap` for PDF font replacement.
-    ps_entries: HashMap<String, MapEntry>,
+    /// First map entry per source PostScript link, in file order, restricted
+    /// to embedded Type 1 programs.  This is the source `ps_tree` used by
+    /// `lookup_fontmap` for PDF font replacement.  The key includes
+    /// slant/extend exactly like `comp_fm_entry_ps`; accepted entries always
+    /// use `(ps_name, 0, 0)` because transformed entries are rejected.
+    ps_entries: HashMap<(String, i32, i32), MapEntry>,
     invalid: HashMap<String, String>,
 }
 
@@ -49,7 +90,7 @@ impl FontMap {
     /// non-Type1 formats are absent from this table, as in the source
     /// `ps_tree`.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
-        self.ps_entries.get(ps_name)
+        self.ps_entries.get(&(ps_name.to_string(), 0, 0))
     }
 }
 
@@ -69,6 +110,10 @@ impl FontError {
 pub struct FontFace {
     pub tfm_name: String,
     pub ps_name: String,
+    /// Source map program identity and descriptor identity for the runtime
+    /// `ff_tree`/`fd_tree` caches.
+    pub program_key: FontProgramKey,
+    pub descriptor_key: FontDescriptorKey,
     /// Clear + encrypted Type 1 program (PFB markers removed).
     pub program: Vec<u8>,
     pub len1: u32,
@@ -99,14 +144,18 @@ pub struct FontCache {
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
     /// subset tag.  Shared across every inclusion and page selection.
     replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
-    /// `fd_tree` sharing for replacement program/descriptor/BaseFont-name
-    /// objects across every open source PDF and native Type 1 font.
-    shared_font_objects: HashMap<String, SharedFontObjects>,
+    /// Source `ff_tree`: one program object per exact map font-file token.
+    programs: HashMap<FontProgramKey, crate::pdf::PdfObjId>,
+    /// Source `fd_tree`: descriptor/program/BaseFont-name objects keyed by
+    /// font file plus slant/extend, shared across embedded-PDF replacement
+    /// and native Type 1 fonts.  Never keyed by the PostScript name alone:
+    /// distinct files may legitimately carry the same FontName.
+    descriptors: HashMap<FontDescriptorKey, SharedFontObjects>,
 }
 
-/// Object numbers shared for one embedded Type 1 face.  `name` is present
-/// only when an embedded-PDF replacement allocated the indirect `/BaseFont`
-/// name object; the native writer writes that name directly in its font
+/// Object numbers shared for one source descriptor.  `name` is present only
+/// when an embedded-PDF replacement allocated the indirect `/BaseFont` name
+/// object; the native writer writes that name directly in its font
 /// dictionary.
 #[derive(Clone, Copy, Debug)]
 pub struct SharedFontObjects {
@@ -142,12 +191,37 @@ impl FontCache {
         Ok(face)
     }
 
-    pub fn shared_font_objects(&self, ps_name: &str) -> Option<SharedFontObjects> {
-        self.shared_font_objects.get(ps_name).copied()
+    pub fn program_object(&self, key: &FontProgramKey) -> Option<crate::pdf::PdfObjId> {
+        self.programs.get(key).copied()
     }
 
-    pub fn insert_shared_font_objects(&mut self, ps_name: String, objects: SharedFontObjects) {
-        self.shared_font_objects.entry(ps_name).or_insert(objects);
+    pub fn insert_program_object(&mut self, key: FontProgramKey, object: crate::pdf::PdfObjId) {
+        self.programs.entry(key).or_insert(object);
+    }
+
+    pub fn shared_font_objects(&self, key: &FontDescriptorKey) -> Option<SharedFontObjects> {
+        self.descriptors.get(key).copied()
+    }
+
+    pub fn insert_shared_font_objects(
+        &mut self,
+        key: FontDescriptorKey,
+        objects: SharedFontObjects,
+    ) {
+        self.descriptors.entry(key).or_insert(objects);
+    }
+
+    /// Fill the lazily allocated indirect `/BaseFont` name object of an
+    /// existing descriptor (`fd->fn_objnum`).  A native writer may have
+    /// created the descriptor first without one.
+    pub fn set_shared_font_name(
+        &mut self,
+        key: &FontDescriptorKey,
+        name: crate::pdf::PdfObjId,
+    ) {
+        if let Some(shared) = self.descriptors.get_mut(key) {
+            shared.name = Some(name);
+        }
     }
 
     /// `lookup_fontmap` for embedded-PDF Type 1 replacement: strip the
@@ -215,12 +289,19 @@ pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
         let first = line.split_whitespace().next().unwrap_or("");
         match parse_map_line(line) {
             Ok(Some(entry)) => {
-                if is_type1_program(&entry.font_file) {
-                    map.ps_entries
-                        .entry(entry.ps_name.clone())
-                        .or_insert_with(|| entry.clone());
+                // `avl_do_entry` in pinned mapfile.c returns before the
+                // ps_name link when the TFM name is already present, so a
+                // duplicate TFM line contributes no `ps_tree` entry.  This
+                // matters for replacement selection: the duplicate must not
+                // introduce an alias that the source never indexes.
+                if map.entries.contains_key(&entry.tfm_name) {
+                    continue;
                 }
-                map.entries.entry(entry.tfm_name.clone()).or_insert(entry);
+                if is_type1_program(&entry.font_file) {
+                    let key = (entry.ps_name.clone(), 0, 0);
+                    map.ps_entries.entry(key).or_insert_with(|| entry.clone());
+                }
+                map.entries.insert(entry.tfm_name.clone(), entry);
             }
             Ok(None) => {}
             Err(e) => {
@@ -405,6 +486,8 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     Ok(FontFace {
         tfm_name: entry.tfm_name.clone(),
         ps_name,
+        program_key: entry.program_key(),
+        descriptor_key: entry.descriptor_key(),
         program: parts.program,
         len1: parts.len1,
         len2: parts.len2,
@@ -1634,5 +1717,65 @@ mod tests {
         assert_eq!(encoding[1].as_deref(), Some(b"B".as_slice()));
         assert!(parse_enc_file(b"/Empty [ /A ]\n").is_ok());
         assert!(parse_enc_file(b"").is_err());
+    }
+
+    #[test]
+    fn postscript_replacement_index_keeps_the_first_source_link() {
+        // `avl_do_entry` keeps the first ps_name/slant/extend link.  The
+        // TFM alias order must not change the selected program.
+        let first = parse_font_map(
+            b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n",
+        )
+        .unwrap();
+        assert_eq!(
+            first.replacement_entry("CMR10").unwrap().font_file,
+            "cmr10.pfb"
+        );
+        let reversed = parse_font_map(
+            b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n",
+        )
+        .unwrap();
+        assert_eq!(
+            reversed.replacement_entry("CMR10").unwrap().font_file,
+            "cmbx10.pfb"
+        );
+        // A duplicate TFM line exits avl_do_entry before the ps link, so it
+        // cannot smuggle a second PostScript alias into replacement.
+        let duplicate_tfm = parse_font_map(
+            b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n",
+        )
+        .unwrap();
+        assert_eq!(
+            duplicate_tfm.replacement_entry("CMR10").unwrap().font_file,
+            "cmr10.pfb"
+        );
+        assert!(duplicate_tfm.replacement_entry("CMBX10").is_none());
+        // ps_tree only receives embedded Type1 font files.
+        let non_type1 =
+            parse_font_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n").unwrap();
+        assert_eq!(
+            non_type1.replacement_entry("CMR10").unwrap().font_file,
+            "cmr10.pfb"
+        );
+        let noembed = parse_font_map(b"a CMR10 cmr10.pfb\n").unwrap();
+        assert!(noembed.replacement_entry("CMR10").is_none());
+        assert!(noembed.error_for("a").is_some());
+    }
+
+    #[test]
+    fn descriptor_keys_follow_the_map_font_file_not_the_postscript_name() {
+        let regular = parse_map_line("cmr10 CMR10 <cmr10.pfb")
+            .unwrap()
+            .unwrap();
+        let same_file_alias = parse_map_line("other CMR10 <cmr10.pfb")
+            .unwrap()
+            .unwrap();
+        let bold_alias = parse_map_line("cmbx10 AliasLabel <boldalias.pfb")
+            .unwrap()
+            .unwrap();
+        assert_eq!(regular.descriptor_key(), same_file_alias.descriptor_key());
+        assert_ne!(regular.descriptor_key(), bold_alias.descriptor_key());
+        assert_ne!(regular.program_key(), bold_alias.program_key());
+        assert_eq!(regular.descriptor_key().program, regular.program_key());
     }
 }

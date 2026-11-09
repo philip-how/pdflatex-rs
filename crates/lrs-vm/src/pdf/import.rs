@@ -1134,26 +1134,39 @@ fn write_replacement_font(
 ) -> Result<PdfObjId, ImportError> {
     let face = info.face;
     let ps_name = face.ps_name.clone();
+    let program_key = face.program_key.clone();
+    let descriptor_key = face.descriptor_key.clone();
 
-    let shared = faces.shared_font_objects(&ps_name);
+    let shared = faces.shared_font_objects(&descriptor_key);
     let (_, name_id, descriptor_id) = if let Some(shared) = shared {
-        (
-            shared.font_file,
-            shared.name.unwrap_or_else(|| {
-                objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes())
-            }),
-            shared.descriptor,
-        )
+        // `fd->fn_objnum` is lazy: a native writer may have registered the
+        // descriptor without the indirect BaseFont name object.
+        let name_id = match shared.name {
+            Some(name_id) => name_id,
+            None => {
+                let name_id =
+                    objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
+                faces.set_shared_font_name(&descriptor_key, name_id);
+                name_id
+            }
+        };
+        (shared.font_file, name_id, shared.descriptor)
     } else {
-        let (payload, filter) = crate::pdf::compress_bytes(&face.program, compress_level);
-        let header = format!(
-            "/Length1 {}\n/Length2 {}\n/Length3 {}\n",
-            face.len1, face.len2, face.len3
-        );
-        let file_id = objects.add(
-            PdfObjectKind::Other,
-            crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
-        );
+        let file_id = if let Some(file_id) = faces.program_object(&program_key) {
+            file_id
+        } else {
+            let (payload, filter) = crate::pdf::compress_bytes(&face.program, compress_level);
+            let header = format!(
+                "/Length1 {}\n/Length2 {}\n/Length3 {}\n",
+                face.len1, face.len2, face.len3
+            );
+            let file_id = objects.add(
+                PdfObjectKind::Other,
+                crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
+            );
+            faces.insert_program_object(program_key.clone(), file_id);
+            file_id
+        };
         let name_id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
         let ascent = face.ascent.unwrap_or(face.bbox[3]);
         let cap_height = face.cap_height.unwrap_or(face.bbox[3]);
@@ -1169,7 +1182,7 @@ fn write_replacement_font(
         body.push_str(&format!("/FontFile {} 0 R\n>>", file_id.number()));
         let descriptor_id = objects.add(PdfObjectKind::Other, body.into_bytes());
         faces.insert_shared_font_objects(
-            ps_name.clone(),
+            descriptor_key.clone(),
             crate::pdf::font::SharedFontObjects {
                 font_file: file_id,
                 descriptor: descriptor_id,

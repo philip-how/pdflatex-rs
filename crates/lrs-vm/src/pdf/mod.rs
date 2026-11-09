@@ -430,6 +430,8 @@ impl PdfDocument {
                 tfm_name,
                 enc_file,
                 ps_name,
+                program_key,
+                descriptor_key,
                 bbox,
                 italic,
                 info,
@@ -446,30 +448,39 @@ impl PdfDocument {
                 tfm_name = font.face.tfm_name.clone();
                 enc_file = font.face.enc_file.clone();
                 ps_name = font.face.ps_name.clone();
+                program_key = font.face.program_key.clone();
+                descriptor_key = font.face.descriptor_key.clone();
                 bbox = font.face.bbox;
                 italic = font.face.italic_angle;
                 info = font.info.clone();
                 used = font.used.clone();
                 font_object = font.object;
             }
-            // Source `fd_tree` is global: an imported-PDF replacement
-            // descriptor/program for this PostScript face is shared with a
-            // native TFM font.  If no imported face allocated it, create and
-            // register the native descriptor here.
-            let descriptor = if let Some(shared) = font_cache.shared_font_objects(&ps_name) {
+            // Source `fd_tree` is global and keyed by the map font file plus
+            // slant/extend, not by the PostScript name: an imported-PDF
+            // replacement descriptor/program for the same source file is
+            // shared with a native TFM font, while a different file with an
+            // equal FontName keeps its own descriptor and program.
+            let descriptor = if let Some(shared) = font_cache.shared_font_objects(&descriptor_key) {
                 shared.descriptor
             } else {
-                let (payload, filter) = compress_bytes(&program, compress);
-                let fontfile = Self::add_stream_body(
-                    objects,
-                    &payload,
-                    filter,
-                    &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
-                );
+                let fontfile = if let Some(fontfile) = font_cache.program_object(&program_key) {
+                    fontfile
+                } else {
+                    let (payload, filter) = compress_bytes(&program, compress);
+                    let fontfile = Self::add_stream_body(
+                        objects,
+                        &payload,
+                        filter,
+                        &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
+                    );
+                    font_cache.insert_program_object(program_key.clone(), fontfile);
+                    fontfile
+                };
                 let descriptor =
                     Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
                 font_cache.insert_shared_font_objects(
-                    ps_name.clone(),
+                    descriptor_key.clone(),
                     font::SharedFontObjects {
                         font_file: fontfile,
                         descriptor,
