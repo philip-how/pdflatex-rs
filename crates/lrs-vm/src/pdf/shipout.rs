@@ -1179,7 +1179,8 @@ impl Vm {
                 let v = i32::try_from(cursor.v)
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 self.pdf_last_x_pos = h;
-                self.pdf_last_y_pos = content.page_height() - v;
+                // pdfTeX stores the integer result with 32-bit wraparound.
+                self.pdf_last_y_pos = content.page_height().wrapping_sub(v);
                 Ok(())
             }
             PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {

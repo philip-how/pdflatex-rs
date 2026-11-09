@@ -83,3 +83,12 @@ list position.  The first line is the immediate-construction control.
   next step after this checkpoint.
 - `docs/trial/PRIMITIVES.md` was regenerated from `--list-primitives`; all
   three primitives now show `implemented`.
+
+## Focused review corrections
+
+The completed Sol-high review found two defects: missing pdfsavepos meaning
+printing, and unchecked signed y subtraction. Meaning and aliases now print
+the primitive name. The source's 32-bit integer result uses explicit wrapping
+subtraction: the legal 42000pt saved-y repro yields -1542455296sp, matching
+pinned pdfTeX. A focused integration regression covers both cases. Genuine
+schema-20 format and zref-savepos package validation remain pending.

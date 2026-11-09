@@ -889,6 +889,7 @@ impl Vm {
                 _ if chr_code == crate::pdfext::PDF_SETMATRIX_NODE => "pdfsetmatrix",
                 _ if chr_code == crate::pdfext::PDF_SAVE_NODE => "pdfsave",
                 _ if chr_code == crate::pdfext::PDF_RESTORE_NODE => "pdfrestore",
+                _ if chr_code == crate::pdfext::PDF_SAVE_POS_NODE => "pdfsavepos",
                 _ if chr_code == crate::pdfext::PDF_GLYPH_TO_UNICODE_CODE => "pdfglyphtounicode",
                 _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
                 _ => "extension",

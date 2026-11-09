@@ -1504,3 +1504,21 @@ fn matrix_c_string_termination_and_invalid_nan_payload_match_pdftex() {
         assert!(!run.log.contains("panicked"), "{}", run.log);
     }
 }
+
+#[test]
+fn savepos_meaning_and_wrapped_y_match_pdftex() {
+    let run = run_inline(
+        "savepos-review",
+        r"\let\savedpos=\pdfsavepos
+\immediate\write16{MEANING=\meaning\pdfsavepos,ALIAS=\meaning\savedpos}
+\pdfpagewidth=200pt \pdfpageheight=16000pt
+\pdfvorigin=-16000pt \voffset=-10000pt
+\shipout\hbox{\pdfsavepos\write16{SAVED-Y=\the\pdflastypos}}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    assert!(run.log.contains("MEANING=\\pdfsavepos,ALIAS=\\pdfsavepos"), "{}", run.log);
+    assert!(run.log.contains("SAVED-Y=-1542455296"), "{}", run.log);
+    assert!(run.pdf().exists(), "{}", run.log);
+}
