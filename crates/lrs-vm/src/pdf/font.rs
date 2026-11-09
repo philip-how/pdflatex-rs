@@ -49,7 +49,7 @@ impl FontMap {
     /// non-Type1 formats are absent from this table, as in the source
     /// `ps_tree`.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
-        self.entries.values().find(|entry| entry.ps_name == ps_name)
+        self.ps_entries.get(ps_name)
     }
 }
 
