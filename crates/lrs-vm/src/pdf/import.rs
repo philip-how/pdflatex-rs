@@ -226,12 +226,14 @@ impl SourceDocument {
 
     fn inherited_box(&self, page: &Dictionary, key: &[u8]) -> Option<[f64; 4]> {
         self.inherited(page, key).and_then(|obj| {
+            let obj = self.resolve(obj)?;
             let array = obj.as_array().ok()?;
             if array.len() < 4 {
                 return None;
             }
             let mut values = [0.0; 4];
             for (slot, obj) in values.iter_mut().zip(array.iter()) {
+                let obj = self.resolve(obj)?;
                 *slot = object_number(obj)?;
             }
             Some(values)
@@ -240,11 +242,14 @@ impl SourceDocument {
 
     fn inherited_int(&self, page: &Dictionary, key: &[u8]) -> Option<i32> {
         self.inherited(page, key)
+            .and_then(|obj| self.resolve(obj))
             .and_then(|obj| object_number(obj).map(|n| n as i32))
     }
 
     fn inherited_number(&self, page: &Dictionary, key: &[u8]) -> Option<f64> {
-        self.inherited(page, key).and_then(object_number)
+        self.inherited(page, key)
+            .and_then(|obj| self.resolve(obj))
+            .and_then(object_number)
     }
 
     /// Walk the page tree for an inheritable attribute (`PageAttrs`).
@@ -667,12 +672,13 @@ pub fn page_contents(
     let resolved = source.resolve(contents).unwrap_or(contents);
     match resolved {
         Object::Stream(stream) => {
-            if stream
+            let external = stream
                 .dict
                 .get(b"F")
-                .map(|v| !matches!(v, Object::Null))
-                .unwrap_or(false)
-            {
+                .ok()
+                .and_then(|value| resolve_in(&source.doc, value))
+                .is_some_and(|value| !matches!(value, Object::Null));
+            if external {
                 return Err(ImportError::Type(
                     "PDF inclusion: Unsupported external stream".to_string(),
                 ));
