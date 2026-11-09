@@ -1,9 +1,10 @@
 \input prelude
+\def\\{unused}
 \pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
 \pdfpagewidth=200pt \pdfpageheight=100pt
 \pdfhorigin=10pt \pdfvorigin=10pt
 \shipout\hbox{\pdfdest name{\pdfescapestring{^^00}} fit
-              \pdfdest name{\pdfescapestring{^^01}} fit
+              \pdfdest name{\string\\} fit
               \pdfdest name{\pdfescapestring{(}} fit
               \pdfdest name{\pdfescapestring{)}} fit
               \pdfdest name{A} fit

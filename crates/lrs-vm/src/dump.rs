@@ -35,7 +35,10 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // destination/page/thread identifiers and `obj_aux` flags in the object
 // table.  Every 0..=22 header is rejected.  Pages, emitted bodies, written
 // flags, page-mark lists, running-link stacks, color/graphics stacks and
-// fixed output settings remain runtime state.
+// fixed output settings remain runtime state.  The live link/annotation
+// rectangle words are node memory too: pdfTeX's `store_fmt_file` does not
+// dump `mem`, so the format saves only the scan dimensions and a load starts
+// fresh node words.  That correction leaves the schema-23 layout unchanged.
 const VERSION: u32 = 23;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).

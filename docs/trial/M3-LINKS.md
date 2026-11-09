@@ -176,7 +176,7 @@ Committed pinned oracles:
 - `m38-escaped-sort` — two names whose escaped spelling (`\377`) sorts by
   decoded byte 255 after `z`.
 - `m38-escaped-sort8` — eight names spanning an empty/NUL-derived name,
-  octal control escapes, `\(`/`\)`, ASCII case and `\377`.
+  `\(`/`\)`, a decoded `\\` backslash, ASCII case and `\377`.
 - `m38-name-fanout` — 38 names, seven leaves, two internal levels and
   root `/Limits`; escaped `(` sorts before `N01` and `\377` after `N36`.
 - `m38-dest-crosspage` — scan-time duplicate detection across pages.
