@@ -95,7 +95,7 @@ Committed fixtures under `crates/lrs-vm/tests/pdf/` with pinned pdfTeX
 `cargo test -p lrs-vm --test pdf_shipout` now runs **62** tests (8 new);
 all compare actual MediaBox coordinates separately from whitespace-only
 decompressed streams and the same-renderer 144 dpi raster.  The 307 trace
-gates and existing 54 PDF fixtures are unchanged.  Negative fixtures assert
+gates and the 54 pre-existing PDF tests are unchanged.  Negative fixtures assert
 the exact diagnostics rather than being accepted through `run_clean`.
 
 ## Real package evidence (fresh schema-18 format)
