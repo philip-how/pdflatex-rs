@@ -172,9 +172,9 @@ A fresh genuine schema-23 `pdflatex.lfmt` was built exactly as fmtutil
 does with `KEEP=1 LRS_VM=$PWD/target/release/lrs-vm
 scripts/vm-latex-fmt.sh none`:
 
-- work dir `/tmp/lrs-vm-latex-fmt.fTGzsf`; `ours/pdflatex.lfmt`
+- work dir `/tmp/lrs-vm-latex-fmt.KDe9RM`; `ours/pdflatex.lfmt`
   11,319,439 bytes, header `LRSFMT01` schema 23;
-- pdfTeX 4.71 s, lrs-vm 8.52 s, both exit 0.  Normalized logs differ first
+- pdfTeX 4.71 s, lrs-vm 8.42 s, both exit 0.  Normalized logs differ first
   at line 1399 in the known dump-statistics/filename tail (ours 1439,
   oracle 1457), not in loaded content.
 
