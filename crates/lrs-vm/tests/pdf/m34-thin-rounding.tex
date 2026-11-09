@@ -1,0 +1,9 @@
+% M3.4 correction: pdfTeX's real half-sp thin-rule offsets round to 1sp.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=300pt \pdfpageheight=300pt
+\pdfhorigin=17pt \pdfvorigin=19pt
+\pdfdecimaldigits=4 \pdfcompresslevel=0
+\shipout\hbox{\vbox{\kern-1pt\vskip131062sp\hrule width4pt height1pt}}
+\pdfhorigin=1sp
+\shipout\hbox{\vrule width1pt height10pt}
+\end

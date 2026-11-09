@@ -861,6 +861,66 @@ mod tests {
     }
 
     #[test]
+    fn literal_and_colorstack_whatsits_roundtrip_with_shared_tokens() {
+        use crate::nodes::{
+            ColorStackCommand, LiteralMode, Node, PdfWhatsit, Whatsit,
+        };
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let shared = TokenList::new(vec![Token::letter(b'R'), Token::space()]);
+        let literal = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::Literal {
+                late: true,
+                mode: LiteralMode::DirectPage,
+                tokens: shared.clone(),
+            },
+        )));
+        let stack = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::ColorStack {
+                stack: 3,
+                command: ColorStackCommand::Push,
+                tokens: Some(shared.clone()),
+            },
+        )));
+        let copy = vm.nodes.copy_node_list(Some(literal)).unwrap();
+        assert_ne!(copy, literal);
+        match vm.nodes.get(copy) {
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal { late, mode, tokens }))) => {
+                assert!(*late);
+                assert_eq!(*mode, LiteralMode::DirectPage);
+                assert!(tokens.ptr_eq(&shared), "deep copy must share token refs");
+            }
+            other => panic!("wrong copied literal: {other:?}"),
+        }
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        match state.nodes.get(literal) {
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal { late, mode, tokens }))) => {
+                assert!(*late);
+                assert_eq!(*mode, LiteralMode::DirectPage);
+                assert_eq!(tokens.as_slice(), &[Token::letter(b'R'), Token::space()][..]);
+            }
+            other => panic!("literal lost in format: {other:?}"),
+        }
+        let Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::ColorStack {
+            stack: 3,
+            command: ColorStackCommand::Push,
+            tokens: Some(tokens),
+        }))) = state.nodes.get(stack)
+        else {
+            panic!("colorstack lost in format");
+        };
+        let Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal { tokens: lit, .. }))) =
+            state.nodes.get(literal)
+        else {
+            panic!("literal lost in format");
+        };
+        assert!(tokens.ptr_eq(lit), "format must preserve token sharing");
+    }
+
+    #[test]
     fn glyph_to_unicode_map_survives_a_snapshot_with_all_variants() {
         use crate::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
 

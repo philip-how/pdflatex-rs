@@ -1212,3 +1212,75 @@ fn deferred_writes_are_suppressed_inside_replicated_leaders() {
         "a replicated leader write escaped suppression"
     );
 }
+
+#[test]
+fn pdfliteral_modes_match_pinned_pdftex_text_state() {
+    let run = run_clean("m34-lit", "m34-literal");
+    verify_against_oracle(&run);
+    let stream = page_stream(&run, 0);
+    // set_origin ends text and moves the CTM; direct stays inside BT but
+    // terminates the TJ array; page ends text without moving the origin.
+    assert_eq!(stream.matches("BT\n").count(), 3, "{stream}");
+    assert_eq!(stream.matches("ET\n").count(), 3, "{stream}");
+    assert!(stream.contains("1 0 0 1 17.435 72.893 cm\n0 1 0 rg\n"), "{stream}");
+    assert!(stream.contains("0 0 1 rg\n [(C)]TJ\nET\n1 0 0 rg\n"), "{stream}");
+}
+
+#[test]
+fn late_pdfliteral_expands_at_shipout_and_preserves_raw_bytes() {
+    let run = run_clean("m34-late", "m34-literal-late");
+    verify_against_oracle(&run);
+    let stream = page_stream(&run, 0);
+    // The non-late literal froze `0 1 0 rg` at construction; the late one
+    // expanded the redefined `\x` to `0 0 1 rg` at shipout.
+    assert!(stream.contains("0 1 0 rg"), "{stream}");
+    assert!(stream.contains("0 0 1 rg"), "{stream}");
+    let raw = page_stream(&run, 1);
+    assert!(raw.contains("\u{80}\u{81}"), "raw literal bytes changed: {raw:?}");
+}
+
+#[test]
+fn color_stack_push_pop_current_and_cross_page_replay_match_pdftex() {
+    let run = run_clean("m34-col", "m34-colorstack");
+    verify_against_oracle(&run);
+    let first = page_stream(&run, 0);
+    let second = page_stream(&run, 1);
+    assert!(first.starts_with("1 0 0 rg 0 G\nBT\n"), "{first}");
+    assert!(second.starts_with("1 0 0 rg 0 G\nBT\n"), "{second}");
+    assert_eq!(first.matches("1 0 0 rg 0 G").count(), 3, "{first}");
+    assert!(first.contains("0 1 0 rg\n [(B)]TJ\n1 0 0 rg 0 G\n [(C)]TJ"), "{first}");
+    assert!(first.contains("0 0 1 rg 0 G\n1 0 0 1"), "stack B current: {first}");
+}
+
+#[test]
+fn color_stack_empty_pop_warns_and_unknown_stack_recovers_to_zero() {
+    let run = run_ok("m34-colneg", "m34-colorstack-negative");
+    assert!(
+        run.log.contains("pdfTeX warning") && run.log.contains("pop empty color page stack 0"),
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("! Unknown color stack number 5."),
+        "{}",
+        run.log
+    );
+    verify_against_oracle(&run);
+    let second = page_stream(&run, 1);
+    assert_eq!(
+        second.trim_end(),
+        "1 0 0 rg",
+        "unknown stack did not recover to 0"
+    );
+}
+
+#[test]
+fn thin_rule_half_sp_rounding_matches_pinned_pdftex() {
+    let run = run_clean("m34-thin", "m34-thin-rounding");
+    verify_against_oracle(&run);
+    let first = page_stream(&run, 0);
+    let second = page_stream(&run, 1);
+    assert!(first.contains("16.9365 278.456 cm"), "{first}");
+    assert!(!first.contains("278.4559"), "{first}");
+    assert!(second.contains("0.4981 269.9875 cm"), "{second}");
+}

@@ -1,0 +1,7 @@
+% M3.4 negative: empty page-stack pop warning, then unknown stack recovery.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=100pt \pdfpageheight=80pt
+\pdfcompresslevel=0
+\shipout\hbox{\pdfcolorstack 0 pop\relax A}
+\shipout\hbox{\pdfcolorstack 5 set{1 0 0 rg}A}
+\end

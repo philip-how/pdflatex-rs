@@ -157,6 +157,32 @@ pub struct ContentBuilder {
     delta_h: i32,
 }
 
+/// Truncate `coord - (n/2)` toward zero, where `n = dimension + 1` and the
+/// source evaluates `(dimension + 1)/2` as a real before the integer
+/// conversion (`pdftex.web:16386`).  Integer magnitudes stay exact.
+fn trunc_half_sub(coord: i64, n: i64) -> i64 {
+    debug_assert!(n > 0);
+    let k = n / 2;
+    if n % 2 == 0 {
+        coord - k
+    } else {
+        let d = coord - k;
+        if d > 0 { d - 1 } else { d }
+    }
+}
+
+/// Truncate `coord + (n/2)` toward zero (`pdftex.web:16392`).
+fn trunc_half_add(coord: i64, n: i64) -> i64 {
+    debug_assert!(n > 0);
+    let k = n / 2;
+    if n % 2 == 0 {
+        coord + k
+    } else {
+        let d = coord + k;
+        if d < 0 { d + 1 } else { d }
+    }
+}
+
 impl ContentBuilder {
     pub fn new(digits: u32, origin_v: i32) -> ContentBuilder {
         ContentBuilder {
@@ -437,18 +463,20 @@ impl ContentBuilder {
         let h = i32::try_from(h).map_err(|_| ())?;
         self.push_str("q\n");
         if h <= ONE_BP {
-            // pdfTeX's WEB expression is real division `(h + 1)/2`,
-            // converted to `scaled` with Pascal's round-to-nearest.  For a
-            // positive integer this is `(h + 2) div 2` (an even height moves
-            // the stroke one half-sp further than truncating division).
-            self.set_origin_temp(x, y - (h + 2) / 2)?;
+            // The source divides the real `(h + 1)/2` before subtracting;
+            // conversion to `scaled` truncates toward zero, so an even
+            // positive thickness moves the stroke one half-sp further than
+            // integer `(h + 1) div 2` would.  Keep the sign-exact port.
+            let y2 = trunc_half_sub(y as i64, h as i64 + 1);
+            self.set_origin_temp(x, i32::try_from(y2).map_err(|_| ())?)?;
             self.push_str("[]0 d 0 J ");
             self.print_bp(h);
             self.push_str(" w 0 0 m ");
             self.print_bp(w);
             self.push_str(" 0 l S\n");
         } else if w <= ONE_BP {
-            self.set_origin_temp(x + (w + 2) / 2, y)?;
+            let x2 = trunc_half_add(x as i64, w as i64 + 1);
+            self.set_origin_temp(i32::try_from(x2).map_err(|_| ())?, y)?;
             self.push_str("[]0 d 0 J ");
             self.print_bp(w);
             self.push_str(" w 0 0 m 0 ");
@@ -546,5 +574,20 @@ mod tests {
         b.set_rule(655_360, 1_507_328, 98_304, 65_536).unwrap();
         let text = String::from_utf8(b.into_bytes()).unwrap();
         assert!(text.contains("[]0 d 0 J 0.996 w 0 0 m 1.494 0 l S"));
+    }
+
+    #[test]
+    fn half_sp_rule_offsets_truncate_the_real_expression_toward_zero() {
+        // h = 65536: real (h+1)/2 = 32768.5.  Subtracting truncates the
+        // whole expression, not the half first.
+        assert_eq!(trunc_half_sub(1_376_246, 65_537), 1_343_477);
+        assert_eq!(trunc_half_sub(0, 3), -1, "0 - 1.5 truncates to -1");
+        assert_eq!(trunc_half_sub(-1, 3), -2, "-1 - 1.5 truncates to -2");
+        assert_eq!(trunc_half_add(1, 65_537), 32_769);
+        assert_eq!(trunc_half_add(-1, 65_537), 32_767);
+        assert_eq!(trunc_half_add(-32_769, 65_537), 0);
+        // Even n is exact in both directions.
+        assert_eq!(trunc_half_sub(10, 4), 8);
+        assert_eq!(trunc_half_add(-10, 4), -8);
     }
 }

@@ -1,0 +1,10 @@
+% M3.4: independent color stacks, push/pop/current, page replay.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=220pt \pdfpageheight=140pt
+\pdfhorigin=10pt \pdfvorigin=10pt \pdfcompresslevel=0
+\font\tenrm=cmr10
+\chardef\stackA=\pdfcolorstackinit page direct{1 0 0 rg 0 G}
+\chardef\stackB=\pdfcolorstackinit{0 0 1 rg 0 G}
+\shipout\vbox{\hbox{\tenrm A\pdfcolorstack\stackA push{0 1 0 rg}B\pdfcolorstack\stackA pop\relax C\pdfcolorstack\stackB current D\pdfcolorstack\stackA current E}}
+\shipout\vbox{\hbox{\tenrm F\pdfcolorstack\stackA current G}}
+\end

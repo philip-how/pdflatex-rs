@@ -1,0 +1,12 @@
+% M3.4: scan-time vs shipout-time expansion and raw literal bytes.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\def\x{0 1 0 rg}
+\setbox0=\hbox{\tenrm A\pdfliteral{\x}B}
+\def\x{0 0 1 rg}
+\setbox1=\hbox{\tenrm C\pdfliteral shipout{\x}D}
+\shipout\vbox{\box0\box1}
+\shipout\hbox{\tenrm E\pdfliteral{\pdfunescapehex{80 81}}F}
+\end
