@@ -41,12 +41,16 @@ pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
 pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
 /// pdftex manual §partokenname (1.40.24).  The source defines the color
-/// stack node at extension code 40; this engine already uses 40 for
-/// `\partokenname`, so the color stack takes the next free modifier.  The
+/// stack node at extension code 40, `\pdfsetmatrix` at 41, `\pdfsave` at 42
+/// and `\pdfrestore` at 43; this engine follows those source numbers and
+/// gives the non-pdfTeX e-TeX `\partokenname` the next free modifier.  The
 /// numeric extension modifier is not observable: `\pdfprimitive` and the
 /// format store the primitive's meaning, not a public number.
-pub const PDF_COLORSTACK_NODE: i32 = 41;
-pub const PART_TOKEN_NAME_CODE: i32 = 40;
+pub const PDF_COLORSTACK_NODE: i32 = 40;
+pub const PDF_SETMATRIX_NODE: i32 = 41;
+pub const PDF_SAVE_NODE: i32 = 42;
+pub const PDF_RESTORE_NODE: i32 = 43;
+pub const PART_TOKEN_NAME_CODE: i32 = 44;
 
 impl Vm {
     /// The permanent meaning of a primitive named like `cs` (`prim_lookup`).
@@ -284,6 +288,40 @@ impl Vm {
         ));
     }
 
+    /// `@<Implement \\pdfsetmatrix@>` (`pdftex.web:34288`): `scan_pdf_ext_toks`
+    /// is `scan_toks(false, true)`, so macros expand at box-construction time
+    /// and the rendered token list is parsed at shipout.
+    fn do_pdfsetmatrix(&mut self) {
+        self.check_pdfoutput("\\pdfsetmatrix");
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::SetMatrix { tokens },
+        ));
+    }
+
+    fn do_pdfsave(&mut self) {
+        self.check_pdfoutput("\\pdfsave");
+        if self.done {
+            return;
+        }
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::Save,
+        ));
+    }
+
+    fn do_pdfrestore(&mut self) {
+        self.check_pdfoutput("\\pdfrestore");
+        if self.done {
+            return;
+        }
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::Restore,
+        ));
+    }
+
     /// `@<Implement \\pdfcolorstack@>` (`pdftex.web:34226`).
     fn do_pdfcolorstack(&mut self) {
         self.check_pdfoutput("\\pdfcolorstack");
@@ -375,6 +413,18 @@ impl Vm {
                 self.do_pdfcolorstack();
                 true
             }
+            PDF_SETMATRIX_NODE => {
+                self.do_pdfsetmatrix();
+                true
+            }
+            PDF_SAVE_NODE => {
+                self.do_pdfsave();
+                true
+            }
+            PDF_RESTORE_NODE => {
+                self.do_pdfrestore();
+                true
+            }
             PDF_GLYPH_TO_UNICODE_CODE => {
                 self.do_glyph_to_unicode();
                 true
@@ -439,6 +489,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfcolorstackinit", CONVERT, PDF_COLORSTACK_INIT_CODE);
     r.primitive("pdfliteral", EXTENSION, PDF_LITERAL_NODE);
     r.primitive("pdfcolorstack", EXTENSION, PDF_COLORSTACK_NODE);
+    r.primitive("pdfsetmatrix", EXTENSION, PDF_SETMATRIX_NODE);
+    r.primitive("pdfsave", EXTENSION, PDF_SAVE_NODE);
+    r.primitive("pdfrestore", EXTENSION, PDF_RESTORE_NODE);
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);

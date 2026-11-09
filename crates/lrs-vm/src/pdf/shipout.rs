@@ -15,6 +15,7 @@ use crate::nodes::{
     Whatsit,
 };
 use crate::pdf::content::{self, ContentBuilder};
+use crate::pdf::graphics::parse_matrix;
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId};
 
 /// `\shipout` is `\leader_ship` with `a_leaders-1` (`tex.web:20827`);
@@ -50,6 +51,14 @@ pub enum ShipoutError {
     InvalidPageBox,
     UnsupportedConfig(&'static str),
     Setup(&'static str),
+    /// `pdftex.web`'s `pdf_error` (fatal, PDF removed): the `\pdfsetmatrix`
+    /// token list did not contain exactly four numbers.
+    PdfError {
+        primitive: &'static str,
+        message: &'static str,
+    },
+    /// `pdfshipoutend`: unmatched `\pdfsave` at the end of a page.
+    UnmatchedPdfSaves(usize),
     Io(String),
 }
 
@@ -79,6 +88,13 @@ impl ShipoutError {
                 format!("unsupported PDF configuration: {what}")
             }
             ShipoutError::Setup(what) => format!("pdfTeX error (setup): {what}"),
+            ShipoutError::PdfError {
+                primitive,
+                message,
+            } => format!("pdfTeX error ({primitive}): {message}"),
+            ShipoutError::UnmatchedPdfSaves(n) => {
+                format!("{n} unmatched \\pdfsave after page shipout")
+            }
             ShipoutError::Io(e) => e.clone(),
         }
     }
@@ -117,18 +133,54 @@ impl Vm {
         self.nodes.flush_node_list(boxed.take());
         if let Err(e) = result {
             self.pdf_doc = None;
-            if let ShipoutError::Setup(message) = e {
-                self.normalize_selector();
-                self.print_err("pdfTeX error (setup): ");
-                self.print_str(message);
-                self.clear_help();
-                self.error();
-                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
-                self.history = crate::cmd::FATAL_ERROR_STOP;
-                self.done = true;
-                self.fatal = true;
-            } else {
-                self.fatal_error(&format!("*** (lrs-vm: {})", e.message()));
+            match &e {
+                ShipoutError::Setup(message) => {
+                    self.normalize_selector();
+                    self.print_err("pdfTeX error (setup): ");
+                    self.print_str(message);
+                    self.clear_help();
+                    self.error();
+                    self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                    self.history = crate::cmd::FATAL_ERROR_STOP;
+                    self.done = true;
+                    self.fatal = true;
+                }
+                ShipoutError::PdfError {
+                    primitive,
+                    message,
+                } => {
+                    // `pdf_error`/`succumb` (`pdftex.web:15627`): print the
+                    // error, add the terminating `.` through `error`, and
+                    // then the fatal no-PDF line.  The PDF file is removed.
+                    self.normalize_selector();
+                    self.print_err("pdfTeX error (");
+                    self.print_str(primitive);
+                    self.print_str("): ");
+                    self.print_str(message);
+                    self.clear_help();
+                    self.print_char(b'.' as i32);
+                    self.print_nl("");
+                    self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                    self.history = crate::cmd::FATAL_ERROR_STOP;
+                    self.done = true;
+                    self.fatal = true;
+                }
+                ShipoutError::UnmatchedPdfSaves(n) => {
+                    // `pdftex_fail` (`utils.c:1367`): `!pdfTeX error:
+                    // <invocation>: N unmatched \pdfsave after page shipout`.
+                    self.normalize_selector();
+                    self.print_nl("!pdfTeX error: ");
+                    self.print_str(crate::host::invocation_name());
+                    self.print_str(": ");
+                    self.print_int(i32::try_from(*n).unwrap_or(i32::MAX));
+                    self.print_str(" unmatched \\pdfsave after page shipout");
+                    self.print_nl("");
+                    self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
+                    self.history = crate::cmd::FATAL_ERROR_STOP;
+                    self.done = true;
+                    self.fatal = true;
+                }
+                _ => self.fatal_error(&format!("*** (lrs-vm: {})", e.message())),
             }
         }
     }
@@ -243,6 +295,9 @@ impl Vm {
             builder.print_real(config.mag, 3);
             builder.push_str(" 0 0 cm\n");
         }
+        // `pdfshipoutbegin(true)` (`pdftex.web:19247`): empty position stack
+        // before the page-start color replay and traversal.
+        self.pdf_graphics.begin_page(media_height);
         // `pdf_out_colorstack_startpage` (`pdftex.web:18642`, called at
         // `:19249`): page-flagged stacks replay their current literal at the
         // start of every page, after the magnification matrix.
@@ -263,6 +318,12 @@ impl Vm {
         };
         traversal?;
         builder.end_text();
+        // `pdfshipoutend` runs after `pdf_end_text` (`pdftex.web:19272`):
+        // an unmatched `\pdfsave` is a fatal error and the page is not
+        // committed (the whole PDF is removed, as `pdftex_fail` does).
+        self.pdf_graphics
+            .end_page()
+            .map_err(ShipoutError::UnmatchedPdfSaves)?;
 
         // Accepted traversal: increment the physical total and commit the
         // page.  `PdfDocument`'s page vector is separate from total_pages.
@@ -1047,6 +1108,58 @@ impl Vm {
                         }
                     }
                 }
+                Ok(())
+            }
+            PdfWhatsit::SetMatrix { tokens } => {
+                let data = self.tokens_to_string(&tokens);
+                let Some((a, b, c, d)) = parse_matrix(&data) else {
+                    return Err(ShipoutError::PdfError {
+                        primitive: "\\pdfsetmatrix",
+                        message: "Unrecognized format.",
+                    });
+                };
+                // `pdf_out_setmatrix` (`pdftex.web:18666`): append exactly
+                // " 0 0 cm" to the rendered token list, with set_origin.
+                let mut literal = data;
+                literal.extend_from_slice(b" 0 0 cm");
+                let h = i32::try_from(cursor.h)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                let v = i32::try_from(cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                self.pdf_graphics.set_matrix(h, v, a, b, c, d);
+                content
+                    .literal(&literal, crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                Ok(())
+            }
+            PdfWhatsit::Save => {
+                let h = i32::try_from(cursor.h)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                let v = i32::try_from(cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                self.pdf_graphics.save(h, v);
+                content
+                    .literal(b"q", crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                Ok(())
+            }
+            PdfWhatsit::Restore => {
+                let h = i32::try_from(cursor.h)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                let v = i32::try_from(cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                if let Some((diff_h, diff_v)) = self.pdf_graphics.restore(h, v) {
+                    self.pdftex_warn(
+                        format!("Misplaced \\pdfrestore by ({diff_h}sp, {diff_v}sp)").as_bytes(),
+                    );
+                } else {
+                    self.pdftex_warn(b"\\pdfrestore: missing \\pdfsave");
+                }
+                // The source emits `Q` even when the position stack
+                // underflowed; `checkpdfrestore` only returned early.
+                content
+                    .literal(b"Q", crate::nodes::LiteralMode::SetOrigin, cursor.h, cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 Ok(())
             }
             PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {

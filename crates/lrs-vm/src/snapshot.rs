@@ -921,6 +921,53 @@ mod tests {
     }
 
     #[test]
+    fn graphics_state_whatsits_roundtrip_through_a_format() {
+        use crate::nodes::{Node, PdfWhatsit, Whatsit};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let shared = TokenList::new(vec![
+            Token::other(b'1'),
+            Token::space(),
+            Token::other(b'0'),
+        ]);
+        let matrix = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::SetMatrix {
+                tokens: shared.clone(),
+            },
+        )));
+        let save = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Save)));
+        let restore = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Restore)));
+        let copy = vm.nodes.copy_node_list(Some(matrix)).unwrap();
+        match vm.nodes.get(copy) {
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::SetMatrix { tokens }))) => {
+                assert!(tokens.ptr_eq(&shared), "deep copy must share token refs");
+            }
+            other => panic!("wrong copied setmatrix: {other:?}"),
+        }
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        let Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::SetMatrix { tokens }))) =
+            state.nodes.get(matrix)
+        else {
+            panic!("setmatrix lost in format");
+        };
+        assert_eq!(
+            tokens.as_slice(),
+            &[Token::other(b'1'), Token::space(), Token::other(b'0')][..]
+        );
+        assert!(matches!(
+            state.nodes.get(save),
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Save)))
+        ));
+        assert!(matches!(
+            state.nodes.get(restore),
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Restore)))
+        ));
+    }
+
+    #[test]
     fn glyph_to_unicode_map_survives_a_snapshot_with_all_variants() {
         use crate::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
 

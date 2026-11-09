@@ -8,6 +8,7 @@
 pub mod color;
 pub mod content;
 pub mod font;
+pub mod graphics;
 pub mod object;
 mod shipout;
 

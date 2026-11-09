@@ -17,16 +17,17 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 18: M3.4 literal/color-stack whatsits.  Schemas 13 added the
-// transient `BoxContext::Leader` variant and `GlueSpec.shared_zero` identity
-// marker; 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
+// Schema 19: `\pdfsave`/`\pdfrestore`/`\pdfsetmatrix` whatsits.  Schemas 13
+// added the transient `BoxContext::Leader` variant and `GlueSpec.shared_zero`
+// identity marker; 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
 // `PdfState`; 16 added the serialized `BoxContext::ShipOut` variant and the
 // M3.1 rules-only PDF shipout contract; 17 combined those layouts.  Schema 18
-// replaces the placeholder `PdfWhatsit::Literal` with the source-exact late
-// flag/mode and adds the serialized color-stack whatsit, so every 0..=17
-// header is rejected.  Runtime PDF objects, pages, color stacks and
-// configured fixed settings are not format state.
-const VERSION: u32 = 18;
+// replaced the placeholder `PdfWhatsit::Literal` with the source-exact late
+// flag/mode and added the serialized color-stack whatsit.  Schema 19 adds the
+// graphics-state whatsit variants, so every 0..=18 header is rejected.
+// Runtime PDF objects, pages, color stacks, graphics stacks and configured
+// fixed settings are not format state.
+const VERSION: u32 = 19;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -169,6 +170,7 @@ impl Vm {
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
+        self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);
@@ -351,8 +353,18 @@ mod tests {
             true,
         );
         assert_eq!(vm.pdf_color.used(), 2);
+        vm.pdf_graphics.begin_page(100);
+        vm.pdf_graphics.save(1, 2);
+        vm.pdf_graphics
+            .set_matrix(1, 2, 2.0, 0.0, 0.0, 2.0);
+        assert!(vm.pdf_graphics.matrix_used());
         vm.load_format(&path.to_string_lossy()).unwrap();
         assert!(vm.pdf_doc.is_none(), "format load must drop runtime PDF state");
+        assert!(
+            !vm.pdf_graphics.matrix_used()
+                && vm.pdf_graphics.end_page().is_ok(),
+            "graphics stacks are pdfTeX C globals and must reset on format load"
+        );
         assert_eq!(
             vm.pdf_color.used(),
             1,

@@ -1,0 +1,29 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\shipout\vbox{%
+  \hbox{Before \pdfsave\pdfsetmatrix{2 0 0 2}\tenrm Scaled\pdfrestore After}%
+  \hbox{%
+    \pdfsave\pdfsetmatrix{1 0.5 -0.5 1}\vrule width 6pt height 4pt\pdfrestore
+    \kern 2pt
+    \pdfsave\pdfsetmatrix{-1 0 0 1}\tenrm Mirror\pdfrestore
+    \kern 2pt
+    \pdfsave\pdfsetmatrix{0.75 0.25 -0.5 1.25}\tenrm Shear\pdfrestore}%
+  \vskip 10pt
+  \hbox{%
+    \pdfsave\pdfsetmatrix{0.5 0 0 0.5}\vrule width 20pt height 6pt\pdfrestore
+    \kern 4pt\tenrm Tail}%
+}
+\shipout\vbox{%
+  \hbox{PageTwo
+    \pdfsave\pdfsetmatrix{-0.5 0.25 -0.25 -0.5}\tenrm Nested
+      \pdfsave\pdfsetmatrix{1 0 0 1}\vrule width 3pt height 3pt\pdfrestore
+      Out\pdfrestore
+    End}%
+  \vskip 8pt
+  \hbox{\pdfliteral direct{0 1 0 rg}\pdfsave\pdfsetmatrix{1.25 0 0 0.75}\tenrm Green\pdfrestore\tenrm Plain}%
+}
+\end

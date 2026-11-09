@@ -296,6 +296,86 @@ fn assert_one_page_summary(run: &FixtureRun) {
 }
 
 #[test]
+fn pdf_graphics_state_transforms_match_pinned_pdftex() {
+    let run = run_clean("m35-gs", "m35-transform");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on m35-transform.pdf (2 pages,"),
+        "missing two-page summary:\n{}",
+        run.log
+    );
+    // Save/restore around painted text legitimately reports the cursor
+    // difference, exactly as pinned pdfTeX does.
+    assert!(
+        run.log.contains("Misplaced \\pdfrestore by (1820448sp, 0sp)"),
+        "missing source restore diagnostic:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn saved_state_inside_leader_replicas_matches_pdftex() {
+    let run = run_clean("m35-gs-leaders", "m35-transform-leaders");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    // 30 leader replicas each open save and rule graphics states; the two
+    // outer save/matrix scopes add the remaining four `q` lines.
+    assert_eq!(stream.matches("\nq\n").count(), 64, "{stream}");
+    assert_eq!(stream.matches("1 0 0 1 0 0 cm\nQ").count(), 30, "{stream}");
+}
+
+#[test]
+fn restore_underflow_and_misplaced_restore_warn_and_continue() {
+    let run = run_ok("m35-gs-restore", "m35-transform-restore");
+    verify_against_oracle(&run);
+    assert!(
+        run.log
+            .contains("\\pdfrestore: missing \\pdfsave")
+            && run.log.contains("Misplaced \\pdfrestore by (131072sp, 0sp)")
+            && run.log.contains("Misplaced \\pdfrestore by (262144sp, 0sp)"),
+        "missing source restore warnings:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn invalid_setmatrix_is_a_fatal_pdf_error_without_output() {
+    let run = run_inline(
+        "m35-gs-invalid",
+        "\\shipout\\hbox{\\pdfsetmatrix{1 2 3}}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("pdfTeX error (\\pdfsetmatrix): Unrecognized format."),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "fatal setmatrix wrote a PDF");
+}
+
+#[test]
+fn unmatched_pdfsave_aborts_after_traversal_without_output() {
+    let run = run_inline(
+        "m35-gs-unmatched",
+        "\\shipout\\hbox{\\pdfsave\\vrule width 3pt height 2pt}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("1 unmatched \\pdfsave after page shipout"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "unmatched save wrote a PDF");
+}
+
+#[test]
 fn s1_page_media_rules_shifts_and_depth() {
     let run = run_ok("s1", "s1-rules");
     verify_against_oracle(&run);

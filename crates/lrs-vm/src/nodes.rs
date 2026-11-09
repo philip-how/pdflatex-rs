@@ -374,6 +374,13 @@ pub enum PdfWhatsit {
         /// Set/push data; absent for pop/current (`pdftex.web` §16564).
         tokens: Option<TokenList>,
     },
+    /// `\pdfsetmatrix` (`pdftex.web:16579`): the expanded token list is
+    /// rendered and parsed as exactly four numbers at shipout.
+    SetMatrix { tokens: TokenList },
+    /// `\pdfsave` (`pdftex.web:16583`): no data.
+    Save,
+    /// `\pdfrestore` (`pdftex.web:16586`): no data.
+    Restore,
     Destination { name: String },
     Other { name: String, payload: String },
 }
@@ -412,6 +419,11 @@ pub(crate) enum FormatPdfWhatsit {
         command: ColorStackCommand,
         tokens: Option<TokenRef>,
     },
+    SetMatrix {
+        tokens: TokenRef,
+    },
+    Save,
+    Restore,
     Destination { name: String },
     Other { name: String, payload: String },
 }
@@ -433,6 +445,11 @@ impl PdfWhatsit {
                 command,
                 tokens: tokens.map(|tokens| capture.intern(&tokens)),
             },
+            PdfWhatsit::SetMatrix { tokens } => FormatPdfWhatsit::SetMatrix {
+                tokens: capture.intern(&tokens),
+            },
+            PdfWhatsit::Save => FormatPdfWhatsit::Save,
+            PdfWhatsit::Restore => FormatPdfWhatsit::Restore,
             PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
             PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
         }
@@ -457,6 +474,11 @@ impl PdfWhatsit {
                     None => None,
                 },
             },
+            FormatPdfWhatsit::SetMatrix { tokens } => PdfWhatsit::SetMatrix {
+                tokens: resolver.resolve(tokens)?,
+            },
+            FormatPdfWhatsit::Save => PdfWhatsit::Save,
+            FormatPdfWhatsit::Restore => PdfWhatsit::Restore,
             FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
             FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
         })
@@ -3377,6 +3399,12 @@ impl Vm {
                         self.print_mark_text(tokens);
                     }
                 }
+                PdfWhatsit::SetMatrix { tokens } => {
+                    self.print_esc("pdfsetmatrix");
+                    self.print_mark_text(tokens);
+                }
+                PdfWhatsit::Save => self.print_esc("pdfsave"),
+                PdfWhatsit::Restore => self.print_esc("pdfrestore"),
                 PdfWhatsit::Destination { name } => {
                     self.print_esc("pdfdest");
                     self.print_str(name);

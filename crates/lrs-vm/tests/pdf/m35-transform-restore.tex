@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\pdfcompresslevel=0
+\shipout\vbox{%
+  \hbox{\pdfrestore\kern 3pt\pdfsave\kern 2pt\pdfrestore}%
+  \hbox{\pdfsave\pdfsetmatrix{1 0 0 1}\vrule width 4pt height 4pt\pdfrestore}%
+}
+\end
