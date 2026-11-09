@@ -150,6 +150,11 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
 - `m311-pdf-reuse` — the same source page referenced repeatedly, `\copy`, a
   shared form object and a second independently copied inclusion; resource
   and font-object sharing matches the source.
+- `m311-pdf-group-alpha` — an alpha PNG and a PDF page group on the same
+  page exercise the source page-group allocation/reset order.
+- `m311-pdf-in-form` — an included page inside a reusable `\pdfxform`, painted
+  directly and through leaders; form-local resources/group state stay
+  isolated and the form paints repeatedly.
 - `m311-pdf-dump` + schema-27 process test — dump before writing, reload, and
   ship the persisted PDF image; page streams/raster and object graph equal the
   direct oracle, while `\pdflastximagepages`/colordepth start at zero like the
@@ -166,7 +171,7 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
 ## Live evidence (2026-11-09)
 
 - `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 139 library,
-  186 `pdf_shipout` gates (including the 6 new PDF-page gates + schema-27
+  188 `pdf_shipout` gates (including the 9 new PDF-page gates + schema-27
   process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
   tests; the 308 trace gates are unchanged.
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:

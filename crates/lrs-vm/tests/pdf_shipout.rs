@@ -5247,6 +5247,35 @@ fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
 }
 
 #[test]
+fn pdf_page_inside_reusable_form_and_leaders_keeps_form_local_groups() {
+    let run = run_clean("m311-pdf-in-form", "m311-pdf-in-form");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/Fm1") && text.contains("/Im1"),
+        "form-local PDF image resource missing:\n{text}"
+    );
+    let streams = page_stream(&run, 0);
+    assert!(
+        streams.matches("/Fm1 Do").count() >= 2,
+        "repeated/leader form paint missing:\n{streams}"
+    );
+}
+
+#[test]
+fn pdf_page_group_interacts_with_alpha_image_group_like_source() {
+    let run = run_clean("m311-pdf-group-alpha", "m311-pdf-group-alpha");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/S/Transparency") || text.contains("/S /Transparency"),
+        "alpha/PDF transparency groups missing:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_repeated_references_copy_objects_per_inclusion_and_preserve_geometry() {
     let run = run_clean("m311-pdf-reuse", "m311-pdf-reuse");
     verify_against_oracle(&run);

@@ -2147,8 +2147,13 @@ impl Vm {
                 format!("/PTEX{sep}PageNumber {}\n", info.page_number).as_bytes(),
             );
         }
-        let group_ref = if entry.group_ref > 0 {
+        // `write_epdf` uses the current `pdfpagegroupval` when it is
+        // nonzero, even for a later PDF whose own `group_ref` is still -1;
+        // after writing the separate group object it resets that global.
+        let separate_id = if entry.group_ref > 0 {
             Some(PdfObjId(entry.group_ref as u32))
+        } else if entry.group_ref < 0 {
+            self.pdf_page_group_val
         } else {
             None
         };
@@ -2223,7 +2228,7 @@ impl Vm {
                 body.extend_from_slice(&text);
             }
             if let Some(group_dict) = &group {
-                if let Some(group_id) = group_ref {
+                if let Some(group_id) = separate_id {
                     separate_group = Some(group_dict.clone());
                     body.extend_from_slice(
                         format!("/Group {} 0 R\n", group_id.number()).as_bytes(),
@@ -2365,7 +2370,10 @@ impl Vm {
                 b"PDF inclusion: /Metadata must be indirect object",
             );
         }
-        if let (Some(group_id), Some(group_dict)) = (group_ref, separate_group) {
+        if separate_id.is_some() {
+            self.pdf_page_group_val = None;
+        }
+        if let (Some(group_id), Some(group_dict)) = (separate_id, separate_group) {
             let group_body;
             {
                 let SourceDocument {
