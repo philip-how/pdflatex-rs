@@ -846,15 +846,47 @@ impl Vm {
         let list = self.scan_toks(false, false);
         let mut out = Vec::with_capacity(list.len());
         for t in list {
-            if let Some((cat, c)) = t.as_char() {
-                let eq = self.eqtb.code(kind, c);
-                if eq != 0 {
-                    out.push(Token::char(cat, eq as u8));
-                } else {
-                    out.push(t);
+            // §1296: `t<cs_token_flag+single_base` covers character tokens
+            // and the active-character half of the control-sequence table
+            // (active_base..single_base-1).  `match`/`end_match` tokens are
+            // above that threshold in tex.web; the typed representation
+            // keeps them apart from the low out_param encoding.
+            match t.kind() {
+                TokenKind::Char(cat, c) => {
+                    let mapped = self.eqtb.code(kind, c);
+                    out.push(if mapped != 0 {
+                        Token::char(cat, mapped as u8)
+                    } else {
+                        t
+                    });
                 }
-            } else {
-                out.push(t);
+                // tex.web's out_param token is `2^8*out_param+c`, below
+                // `cs_token_flag+single_base`; the low byte participates in
+                // the same mapping.
+                TokenKind::Param(c) => {
+                    let mapped = self.eqtb.code(kind, c);
+                    out.push(if mapped != 0 {
+                        Token::param(mapped as u8)
+                    } else {
+                        t
+                    });
+                }
+                TokenKind::Cs(id)
+                    if (id.0 as usize) >= ACTIVE_BASE && (id.0 as usize) < SINGLE_BASE =>
+                {
+                    let c = (id.0 as usize - ACTIVE_BASE) as u8;
+                    let mapped = self.eqtb.code(kind, c);
+                    out.push(if mapped != 0 {
+                        // The source preserves the top bits: the replacement
+                        // is `cs_token_flag+active_base+equiv`, i.e. the
+                        // active character with the mapped byte code, not the
+                        // one-character control-sequence slot.
+                        Token::cs(CsId((ACTIVE_BASE as i32 + mapped) as u32))
+                    } else {
+                        t
+                    });
+                }
+                _ => out.push(t),
             }
         }
         self.back_list(out);

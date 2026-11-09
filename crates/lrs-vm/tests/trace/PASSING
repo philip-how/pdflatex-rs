@@ -24,6 +24,7 @@
 02-macros-runaway
 02-macros-runaway-align
 03-expansion-case
+03-expansion-case-active
 03-expansion-csname
 03-expansion-expandafter
 03-expansion-expandafter-csname

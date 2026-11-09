@@ -1,0 +1,53 @@
+\input prelude
+\catcode`\~=13 \catcode`\A=13 \catcode`\+=13 \catcode`\^^ff=13
+\protected\def A{ACTIVE-A}
+\protected\def +{ACTIVE-PLUS}
+\protected\def ^^ff{ACTIVE-FF}
+\def~{TILDE-DEFAULT}
+\message{BASE=\meaning~,\meaning A,\meaning +,\meaning ^^ff}
+% The source shift rewrites active ~ to the active-character slot for
+% uccode(~), preserving the cs token, not the one-character control symbol.
+\uccode`\~=`\A
+\uppercase{\protected\edef~{UPPER-A}}
+\message{UPPER-ACTIVE=\meaning A}
+\message{UPPER-TILDE=\meaning~}
+\lccode`\~=`\A
+\lowercase{\protected\edef~{lower-a}}
+\message{LOWER-ACTIVE=\meaning A}
+\message{LOWER-TILDE=\meaning~}
+% A zero mapping leaves the token, and therefore the target, unchanged.
+\uccode`\~=0
+\uppercase{\protected\edef~{ZERO}}
+\message{ZERO-ACTIVE=\meaning A}
+\message{ZERO-TILDE=\meaning~}
+% The full active range maps through byte 255.
+\uccode`\~=255
+\uppercase{\protected\edef~{HIGH}}
+\message{HIGH-ACTIVE=\meaning ^^ff}
+\message{HIGH-TILDE=\meaning~}
+% Mapping to a non-letter active character uses the same active slot.
+\uccode`\~=`\+
+\uppercase{\protected\edef~{PLUS}}
+\message{PLUS-ACTIVE=\meaning +}
+\message{PLUS-TILDE=\meaning~}
+% Control words and control symbols are above single_base and never shift.
+\uccode`\f=`\F \uccode`\o=`\O
+\uppercase{\def\foo{BAR}}
+\message{WORD=\meaning\foo}
+\uccode`\-=`\+
+\uppercase{\def\-{DASH}}
+\message{SYMBOL=\meaning\-}
+% Groups save and restore the code table around a shift.
+\begingroup
+\uccode`\~=`\A
+\uppercase{\protected\edef~{GROUP}}
+\message{GROUP-ACTIVE=\meaning A}
+\endgroup
+\uccode`\~=0
+\uppercase{\protected\edef~{AFTER}}
+\message{RESTORED-ACTIVE=\meaning A}
+\message{RESTORED-TILDE=\meaning~}
+% \let aliases the source identity, so the shifted token sees the alias.
+\let A=+
+\message{ALIAS=\meaning A}
+\end
