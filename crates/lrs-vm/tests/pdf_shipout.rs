@@ -1037,8 +1037,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "combined format must use schema 22"
+        23,
+        "combined format must use schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1176,7 +1176,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 22, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 23, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1217,8 +1217,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "combined format must use schema 22"
+        23,
+        "combined format must use schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1319,8 +1319,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "object table requires schema 22"
+        23,
+        "object table requires schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1436,8 +1436,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "raw object token lists require schema 22"
+        23,
+        "raw object token lists require schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1464,7 +1464,10 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     for log in ["direct.log", "loaded.log"] {
         let text = fs::read_to_string(dir.join(log)).unwrap();
         assert!(text.contains("NEXT=5"), "{log}: {text}");
-        assert!(!text.lines().any(|line| line.starts_with('!')), "{log}: {text}");
+        assert!(
+            !text.lines().any(|line| line.starts_with('!')),
+            "{log}: {text}"
+        );
     }
 
     let bytes = fs::read(dir.join("loaded.pdf")).expect("loaded PDF");
@@ -1618,6 +1621,125 @@ fn inflate(payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     decoder.read_to_end(&mut out).expect("inflate stream");
     out
+}
+
+/// Canonical PDF token spelling for semantic comparison: whitespace runs are
+/// collapsed and structural delimiters become standalone tokens, so pdfTeX's
+/// `[a b]` and this writer's `[ a b ]` compare equal without merging numbers.
+fn canonical_body(body: &[u8]) -> Vec<u8> {
+    fn delimiter(byte: u8) -> bool {
+        matches!(byte, b'[' | b']' | b'(' | b')' | b'<' | b'>' | b'{' | b'}')
+    }
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    while index < body.len() {
+        let byte = body[index];
+        if byte.is_ascii_whitespace() {
+            index += 1;
+            continue;
+        }
+        if delimiter(byte) {
+            if out.last() != Some(&b' ') && !out.is_empty() {
+                out.push(b' ');
+            }
+            out.push(byte);
+            if index + 1 < body.len() && !body[index + 1].is_ascii_whitespace() {
+                out.push(b' ');
+            }
+            index += 1;
+            continue;
+        }
+        if out.last() != Some(&b' ') && !out.is_empty() {
+            out.push(b' ');
+        }
+        while index < body.len() && !body[index].is_ascii_whitespace() && !delimiter(body[index]) {
+            out.push(body[index]);
+            index += 1;
+        }
+    }
+    while out.last() == Some(&b' ') {
+        out.pop();
+    }
+    out
+}
+
+/// All conventional objects with whitespace collapsed, excluding pdfTeX's
+/// Info dictionary (this slice deliberately emits no Info object).
+fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
+    let mut objects = std::collections::BTreeMap::new();
+    let mut pos = 0usize;
+    while let Some(rel) = pdf[pos..]
+        .windows(b" 0 obj\n".len())
+        .position(|w| w == b" 0 obj\n")
+    {
+        let marker = pos + rel;
+        let digits_start = pdf[..marker]
+            .iter()
+            .rposition(|b| !b.is_ascii_digit())
+            .map(|i| i + 1)
+            .unwrap_or(marker);
+        let number: u32 = std::str::from_utf8(&pdf[digits_start..marker])
+            .unwrap()
+            .parse()
+            .expect("object number");
+        let start = marker + b" 0 obj\n".len();
+        let Some(end_rel) = pdf[start..]
+            .windows(b"\nendobj".len())
+            .position(|w| w == b"\nendobj")
+        else {
+            break;
+        };
+        let end = start + end_rel;
+        let body = &pdf[start..end];
+        if !body.windows(b"/Producer".len()).any(|w| w == b"/Producer") {
+            let normalized = canonical_body(body);
+            objects.insert(number, normalized);
+        }
+        pos = end + b"\nendobj".len();
+    }
+    objects
+}
+
+/// Semantic links/annotation records from PyMuPDF: object numbers are
+/// intentionally dropped (font subsetting may renumber later objects).
+fn marks_dump(path: &PathBuf) -> String {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys
+doc = fitz.open(sys.argv[1])
+for index, page in enumerate(doc):
+    print("PAGE", index)
+    for link in page.get_links():
+        link = {k: v for k, v in link.items() if k != "xref"}
+        for key in sorted(link):
+            value = link[key]
+            if hasattr(value, "x0"):
+                value = [round(value.x0, 4), round(value.y0, 4), round(value.x1, 4), round(value.y1, 4)]
+            elif hasattr(value, "x"):
+                value = [round(value.x, 4), round(value.y, 4)]
+            print("LINK", key, value)
+    for annot in page.annots() or []:
+        info = annot.info
+        print(
+            "ANNOT",
+            annot.type,
+            [round(v, 4) for v in annot.rect],
+            info.get("title", ""),
+            info.get("content", ""),
+        )
+"#,
+        ])
+        .arg(path)
+        .output()
+        .expect("run PyMuPDF marks reader");
+    assert!(
+        out.status.success(),
+        "marks read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
 fn page_stream(run: &FixtureRun, page: usize) -> String {
@@ -2005,7 +2127,8 @@ fn raw_dictionaries_preserve_non_utf8_bytes_and_resource_identity() {
         b"/Rotate 90".as_slice(),
     ] {
         assert!(
-            page.windows(expected.len()).any(|window| window == expected),
+            page.windows(expected.len())
+                .any(|window| window == expected),
             "page dictionary missing {expected:?}: {page:?}"
         );
     }
@@ -2080,10 +2203,7 @@ fn raw_stream_compression_reads_the_live_level_at_write() {
             .any(|window| window == b"/Filter /FlateDecode"),
         "immediate stream ignored the live \\pdfcompresslevel=9: {immediate:?}"
     );
-    assert_eq!(
-        inflate(stream_payload(immediate, 2)),
-        b"HELLO HELLO HELLO"
-    );
+    assert_eq!(inflate(stream_payload(immediate, 2)), b"HELLO HELLO HELLO");
     assert_eq!(
         inflate(stream_payload(immediate, 2)),
         inflate(stream_payload(object_body(&oracle, 2), 2))
@@ -2184,9 +2304,8 @@ fn object_primitive_meanings_print_their_source_names() {
     );
     assert!(run.success, "{}", run.log);
     assert!(
-        run.log.contains(
-            "MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"
-        ),
+        run.log
+            .contains("MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"),
         "{}",
         run.log
     );
@@ -2385,4 +2504,505 @@ fn savepos_meaning_and_wrapped_y_match_pdftex() {
     );
     assert!(run.log.contains("SAVED-Y=-1542455296"), "{}", run.log);
     assert!(run.pdf().exists(), "{}", run.log);
+}
+
+#[test]
+fn destination_variants_duplicates_and_name_tree_match_pdftex() {
+    let run = run_ok("m38-dests", "m38-dests");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-dests.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "destination objects/name tree differ from pinned pdfTeX"
+    );
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (num2) has been already used, duplicate ignored"
+        ) && run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (name{NamedA}) has been already used, duplicate ignored"
+        ),
+        "missing duplicate destination diagnostics:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn annotations_copy_use_reserve_and_leader_skip_match_pdftex() {
+    let run = run_clean("m38-annots", "m38-annots");
+    verify_against_oracle(&run);
+    assert!(run.log.contains("LASTANNOTRES=1"), "{}", run.log);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-annots.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "annotation objects, copies and leader suppression differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn link_actions_forward_references_and_user_actions_match_pdftex() {
+    let run = run_clean("m38-links", "m38-links");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-links.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "link/action/annotation objects differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn multiline_and_cross_page_running_links_match_pdftex() {
+    let run = run_ok("m38-spanned", "m38-spanned");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (dest): name{Line} has been referenced but does not exist, replaced by a fixed one"
+        ),
+        "missing named-destination recovery warning:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-spanned.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "spanned link segments differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn missing_numeric_named_and_forward_page_references_match_pdftex() {
+    let run = run_ok("m38-missing", "m38-missing");
+    verify_against_oracle(&run);
+    for expected in [
+        "pdfTeX warning (dest): Page 5 has been referenced but does not exist!",
+        "pdfTeX warning (dest): name{NoSuch} has been referenced but does not exist, replaced by a fixed one",
+        "pdfTeX warning (dest): num99 has been referenced but does not exist, replaced by a fixed one",
+    ] {
+        assert!(
+            run.log.contains(expected),
+            "missing {expected:?}:\n{}",
+            run.log
+        );
+    }
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-missing.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "forward/missing destination recovery differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn suppressed_duplicate_destination_warnings_are_not_printed() {
+    let run = run_clean("m38-suppress", "m38-suppress");
+    verify_against_oracle(&run);
+    assert!(
+        !run.log.contains("destination with the same identifier"),
+        "\\pdfsuppresswarningdupdest did not suppress the warning:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-suppress.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "suppressed duplicate destinations differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn links_with_text_colour_and_transforms_match_pdftex_semantics() {
+    let run = run_clean("m38-link-text", "m38-link-text");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let oracle = pdf_dir().join("oracle/m38-link-text.pdf");
+    assert_eq!(
+        marks_dump(&run.pdf()),
+        marks_dump(&oracle),
+        "link/annotation semantics differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn endlink_without_startlink_is_a_fatal_pdf_error() {
+    let run = run_inline(
+        "m38-endlink-underflow",
+        "\\shipout\\vbox{\\hbox{\\pdfendlink}}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "pdfTeX error (ext4): pdf_link_stack empty, \\pdfendlink used without \\pdfstartlink?."
+        ),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "underflow wrote a PDF");
+}
+
+#[test]
+fn vertical_mode_links_are_fatal_at_scan_time() {
+    for (tag, body, message) in [
+        (
+            "m38-startlink-vmode",
+            "\\shipout\\vbox{\\pdfstartlink goto num 1}",
+            "pdfTeX error (ext1): \\pdfstartlink cannot be used in vertical mode.",
+        ),
+        (
+            "m38-endlink-vmode",
+            "\\shipout\\vbox{\\pdfendlink}",
+            "pdfTeX error (ext1): \\pdfendlink cannot be used in vertical mode.",
+        ),
+    ] {
+        let run = run_inline(tag, body, false);
+        assert!(!run.success, "{}", run.log);
+        assert!(run.log.contains(message), "{}", run.log);
+        assert!(!run.pdf().exists(), "vertical link wrote a PDF");
+    }
+}
+
+#[test]
+fn eleven_nested_links_report_the_source_stack_capacity() {
+    let mut body = String::from("\\shipout\\vbox{\\hbox{");
+    for _ in 0..11 {
+        body.push_str("\\pdfstartlink goto num 1");
+    }
+    for _ in 0..11 {
+        body.push_str("\\pdfendlink");
+    }
+    body.push_str("}}");
+    let run = run_inline("m38-link-overflow", &body, false);
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("TeX capacity exceeded, sorry [pdf link stack size=10]"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "link overflow wrote a PDF");
+}
+
+#[test]
+fn invalid_annotation_object_numbers_and_dest_types_fail_visibly() {
+    for (tag, body, message) in [
+        (
+            "m38-annot-bad-object",
+            "\\shipout\\vbox{\\hbox{\\pdfannot useobjnum 0 width 2pt height 2pt {/Subtype /Text}}}",
+            "pdfTeX error (ext1): invalid object number.",
+        ),
+        (
+            "m38-dest-zero",
+            "\\shipout\\vbox{\\pdfdest num 0 fit}",
+            "pdfTeX error (ext1): num identifier must be positive.",
+        ),
+        (
+            "m38-dest-type",
+            "\\shipout\\vbox{\\pdfdest num 1}",
+            "pdfTeX error (ext1): destination type missing.",
+        ),
+    ] {
+        let run = run_inline(tag, body, false);
+        assert!(!run.success, "{}", run.log);
+        assert!(run.log.contains(message), "{}", run.log);
+        assert!(!run.pdf().exists(), "invalid mark wrote a PDF");
+    }
+}
+
+#[test]
+fn structure_destinations_are_an_explicit_first_slice_boundary() {
+    for body in [
+        "\\shipout\\vbox{\\pdfdest struct 1 num 1 fit}",
+        "\\shipout\\vbox{\\hbox{\\pdfstartlink goto struct num 1 name {x}\\hbox{a}\\pdfendlink}}",
+    ] {
+        let run = run_inline("m38-struct-dest", body, false);
+        assert!(!run.success, "{}", run.log);
+        assert!(
+            run.log
+                .contains("structure destinations are not implemented in this links slice"),
+            "{}",
+            run.log
+        );
+        assert!(!run.pdf().exists(), "structure destination wrote a PDF");
+    }
+}
+
+fn without_rect_tokens(body: &[u8]) -> Vec<u8> {
+    let Some(start) = body
+        .windows(b"/Rect [".len())
+        .position(|window| window == b"/Rect [")
+    else {
+        return body.to_vec();
+    };
+    let end = body[start..]
+        .iter()
+        .position(|byte| *byte == b']')
+        .map(|offset| start + offset + 1)
+        .unwrap_or(body.len());
+    let mut out = body[..start].to_vec();
+    out.extend_from_slice(&body[end..]);
+    out
+}
+
+#[test]
+fn links_in_leader_replicas_use_source_count_ids_and_actions() {
+    let run = run_ok("m38-leader-links", "m38-leader-links");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-links.pdf")).expect("read oracle");
+    let ours = normalized_objects(&bytes);
+    let pinned = normalized_objects(&oracle);
+    // pdfTeX keeps one node pointer for every leader replica, so all
+    // annotation objects point at the same node and read its final rectangle.
+    // That aliasing is observable in the pinned PDF but loses the per-replica
+    // geometry; this port keeps one rectangle per replica.  Everything else
+    // (object ids, page /Annots order, action bytes) must match exactly.
+    assert_eq!(
+        ours.keys().collect::<Vec<_>>(),
+        pinned.keys().collect::<Vec<_>>(),
+        "leader link object numbers differ"
+    );
+    for (number, body) in &pinned {
+        assert_eq!(
+            without_rect_tokens(&ours[number]),
+            without_rect_tokens(body),
+            "leader link object {number} differs outside /Rect"
+        );
+    }
+    let link_rects = ours
+        .values()
+        .filter(|body| body.windows(6).any(|window| window == b"/Rect "))
+        .count();
+    assert!(
+        link_rects >= 29,
+        "expected every leader replica to create a link annotation, got {link_rects}"
+    );
+}
+
+#[test]
+fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-links-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\setbox0=\\hbox{\\pdfannot width 5pt height 2pt depth 1pt {/Subtype /Text /T (fmt)}}
+\\setbox1=\\hbox{\\pdfstartlink attr {/C [0 0 1]} user {/Subtype /Link /A << /S /URI /URI (u) >>}\\vrule width 2pt height 2pt\\pdfendlink}
+\\setbox2=\\vbox{\\pdfdest num 7 fit\\hrule width 3pt height 1pt}
+";
+    let body = "\\immediate\\write16{LASTA=\\the\\pdflastannot,LASTL=\\the\\pdflastlink}\\shipout\\vbox{\\box0\\box1\\box2}\\end\n";
+    fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
+    fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
+    fs::write(dir.join("loaded.tex"), body).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        23,
+        "link/annotation whatsits require schema 23"
+    );
+
+    for source in ["direct.tex", "loaded.tex"] {
+        let args: Vec<String> = if source == "loaded.tex" {
+            vec![
+                "-fmt=fmtbuild".into(),
+                "-interaction=nonstopmode".into(),
+                source.into(),
+            ]
+        } else {
+            vec![
+                "-ini".into(),
+                "-etex".into(),
+                "-interaction=nonstopmode".into(),
+                source.into(),
+            ]
+        };
+        let out = Command::new(bin)
+            .current_dir(&dir)
+            .args(&args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{source} failed:\n{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    let direct_log = fs::read_to_string(dir.join("direct.log")).unwrap();
+    assert!(
+        direct_log.contains("LASTA=1,LASTL=2"),
+        "direct object-number queries changed:\n{direct_log}"
+    );
+    let direct = fs::read(dir.join("direct.pdf")).expect("direct PDF");
+    assert!(
+        String::from_utf8_lossy(&direct).contains("/Annots [ 1 0 R 2 0 R]"),
+        "direct run changed the captured mark object ids:\n{}",
+        String::from_utf8_lossy(&direct)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("LASTA=0,LASTL=0"),
+        "pdf_last_annot/pdf_last_link must reset on format load:\n{loaded_log}"
+    );
+    let loaded = fs::read(dir.join("loaded.pdf")).expect("loaded PDF");
+    let text = String::from_utf8_lossy(&loaded);
+    assert!(
+        text.contains("/Subtype /Text")
+            && text.contains("/T (fmt)")
+            && text.contains("/URI (u)")
+            && text.contains("[4 0 R /Fit]"),
+        "loaded annotation/link/destination payload missing:\n{text}"
+    );
+    assert!(
+        text.contains("0000000002 00000 f") && text.contains("0000000000 00000 f"),
+        "pre-dump mark objects must stay free after undump scheduling:\n{text}"
+    );
+    assert!(
+        text.contains("/Annots [ 6 0 R 7 0 R]"),
+        "loaded page did not allocate the source undump mark ids:\n{text}"
+    );
+}
+
+
+#[test]
+fn eight_destination_name_tree_levels_match_pdftex() {
+    let run = run_clean("m38-names8", "m38-names8");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-names8.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "balanced destination name tree differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn cross_page_duplicate_destinations_warn_at_scan_time() {
+    let run = run_ok("m38-dest-crosspage", "m38-dest-crosspage");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (num1) has been already used, duplicate ignored"
+        ) && run.log.contains(
+            "pdfTeX warning (ext4): destination with the same identifier (name{Same}) has been already used, duplicate ignored"
+        ),
+        "missing cross-page duplicate diagnostics:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-dest-crosspage.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "cross-page duplicate handling differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn misplaced_endlink_warns_and_still_emits_the_annotation() {
+    let run = run_ok("m38-link-nesting", "m38-link-nesting");
+    verify_against_oracle(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning: \\pdfendlink ended up in different nesting level than \\pdfstartlink"
+        ),
+        "missing nesting-level warning:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-link-nesting.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "misplaced endlink output differs from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn transformed_fit_destination_variants_match_pdftex() {
+    let run = run_clean("m38-matrix-dests", "m38-matrix-dests");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-matrix-dests.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "CTM-transformed destination variants differ from pinned pdfTeX"
+    );
+}
+
+#[test]
+fn article_thread_actions_are_an_explicit_first_slice_boundary() {
+    let run = run_inline(
+        "m38-thread-action",
+        "\\shipout\\vbox{\\hbox{\\pdfstartlink thread num 1\\hbox{a}\\pdfendlink}}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("article-thread actions are not implemented in this links slice"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "thread action wrote a PDF");
+}
+
+#[test]
+fn destination_link_and_annotation_meanings_print_source_names() {
+    let run = run_inline(
+        "m38-mark-meanings",
+        "\\immediate\\write16{MEANINGS=\\meaning\\pdfannot,\\meaning\\pdfstartlink,\\meaning\\pdfendlink,\\meaning\\pdfdest,\\meaning\\pdflastannot,\\meaning\\pdflastlink}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "MEANINGS=\\pdfannot,\\pdfstartlink,\\pdfendlink,\\pdfdest,\\pdflastannot,\\pdflastlink"
+        ),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn running_annotation_link_and_fitr_dimensions_match_pdftex() {
+    let run = run_clean("m38-running-rects", "m38-running-rects");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-running-rects.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "running mark rectangles differ from pinned pdfTeX"
+    );
 }

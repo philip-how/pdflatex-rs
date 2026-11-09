@@ -15,13 +15,13 @@ pub const PDFTEX_VERSION_CODE: i32 = 6;
 /// `pdf_last_obj_code` (`pdftex.web:9821`): read-only object number of the
 /// most recently created/reused raw object.
 pub const PDF_LAST_OBJ_CODE: i32 = 7;
-/// `pdf_last_x_pos_code`/`pdf_last_y_pos_code` (`pdftex.web:9826-9827`):
-/// read-only `last_item` quantities holding the source coordinates from the
-/// most recent `\pdfsavepos` whatsit reached during shipout.
+/// `pdf_last_annot_code`/`pdf_last_link_code` (`pdftex.web:9825`, `:9833`):
+/// the most recent annotation/start-link object number.
+pub const PDF_LAST_ANNOT_CODE: i32 = 11;
 pub const PDF_LAST_X_POS_CODE: i32 = 12;
 pub const PDF_LAST_Y_POS_CODE: i32 = 13;
-/// `pdf_retval_code` (`pdftex.web:9828`): global multi-purpose return value.
 pub const PDF_RETVAL_CODE: i32 = 14;
+pub const PDF_LAST_LINK_CODE: i32 = 19;
 pub const ELAPSED_TIME_CODE: i32 = 16;
 pub const PDF_SHELL_ESCAPE_CODE: i32 = 17;
 pub const RANDOM_SEED_CODE: i32 = 18;
@@ -50,6 +50,13 @@ pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
 pub const PDF_OBJ_CODE: i32 = 9;
 /// `pdf_refobj_node` (`pdftex.web:33773`): `pdftex_first_extension_code + 3`.
 pub const PDF_REFOBJ_NODE: i32 = 10;
+/// `pdf_annot_node`/`pdf_start_link_node`/`pdf_end_link_node`
+/// (`pdftex.web:33778-33780`): extension codes 15/16/17.
+pub const PDF_ANNOT_NODE: i32 = 15;
+pub const PDF_START_LINK_NODE: i32 = 16;
+pub const PDF_END_LINK_NODE: i32 = 17;
+/// `pdf_dest_node` (`pdftex.web:33782`): extension code 19.
+pub const PDF_DEST_NODE: i32 = 19;
 /// `pdf_save_pos_node` (`pdftex.web:33786`): `pdftex_first_extension_code+16`.
 pub const PDF_SAVE_POS_NODE: i32 = 23;
 pub const RESET_TIMER_CODE: i32 = 33;
@@ -393,6 +400,371 @@ impl Vm {
         ));
     }
 
+    /// `scan_alt_rule` (`pdftex.web:34591`): `width`/`height`/`depth` in any
+    /// order; absent fields are `null_flag` ("running").
+    fn scan_alt_rule(&mut self) -> (i32, i32, i32) {
+        let mut width = crate::nodes::NULL_FLAG;
+        let mut height = crate::nodes::NULL_FLAG;
+        let mut depth = crate::nodes::NULL_FLAG;
+        loop {
+            if self.scan_keyword("width") {
+                self.scan_normal_dimen();
+                width = self.cur_val.int();
+            } else if self.scan_keyword("height") {
+                self.scan_normal_dimen();
+                height = self.cur_val.int();
+            } else if self.scan_keyword("depth") {
+                self.scan_normal_dimen();
+                depth = self.cur_val.int();
+            } else {
+                break;
+            }
+        }
+        (width, height, depth)
+    }
+
+    /// `scan_action` (`pdftex.web:34774-34868`).  Structure destinations are a
+    /// visible first-slice boundary; the other source forms are parsed fully.
+    fn scan_action(&mut self) -> Option<crate::pdf::link::PdfAction> {
+        use crate::pdf::link::{PdfAction, PdfActionKind};
+        let kind: Option<bool> = if self.scan_keyword("user") {
+            let tokens = TokenList::new(self.scan_toks(false, true));
+            return Some(PdfAction {
+                file: None,
+                new_window: 0,
+                kind: PdfActionKind::User { tokens },
+            });
+        } else if self.scan_keyword("goto") {
+            None
+        } else if self.scan_keyword("thread") {
+            self.pdf_error_scan(
+                "ext1",
+                "article-thread actions are not implemented in this links slice",
+            );
+            return None;
+        } else {
+            self.pdf_error_scan("ext1", "action type missing");
+            return None;
+        };
+        let is_thread = kind.is_some();
+        let mut action = PdfAction {
+            file: None,
+            new_window: 0,
+            kind: PdfActionKind::Goto {
+                named: None,
+                num: None,
+            },
+        };
+        if self.scan_keyword("file") {
+            action.file = Some(TokenList::new(self.scan_toks(false, true)));
+        }
+        if self.scan_keyword("struct") {
+            self.pdf_error_scan(
+                "ext1",
+                "structure destinations are not implemented in this links slice",
+            );
+            return None;
+        }
+        if self.scan_keyword("page") {
+            if is_thread {
+                self.pdf_error_scan("ext1", "only GoTo action can be used with `page'");
+                return None;
+            }
+            self.scan_int();
+            let page = self.cur_val.int();
+            if page <= 0 {
+                self.pdf_error_scan("ext1", "page number must be positive");
+                return None;
+            }
+            let tokens = TokenList::new(self.scan_toks(false, true));
+            action.kind = PdfActionKind::Page { page, tokens };
+        } else if self.scan_keyword("name") {
+            let tokens = TokenList::new(self.scan_toks(false, true));
+            action.kind = if is_thread {
+                PdfActionKind::Thread {
+                    named: Some(tokens),
+                    num: None,
+                }
+            } else {
+                PdfActionKind::Goto {
+                    named: Some(tokens),
+                    num: None,
+                }
+            };
+        } else if self.scan_keyword("num") {
+            if !is_thread && action.file.is_some() {
+                self.pdf_error_scan(
+                    "ext1",
+                    "`goto' option cannot be used with both `file' and `num'",
+                );
+                return None;
+            }
+            self.scan_int();
+            let num = self.cur_val.int();
+            if num <= 0 {
+                self.pdf_error_scan("ext1", "num identifier must be positive");
+                return None;
+            }
+            action.kind = if is_thread {
+                PdfActionKind::Thread {
+                    named: None,
+                    num: Some(num),
+                }
+            } else {
+                PdfActionKind::Goto {
+                    named: None,
+                    num: Some(num),
+                }
+            };
+        } else {
+            self.pdf_error_scan("ext1", "identifier type missing");
+            return None;
+        }
+        if self.scan_keyword("newwindow") {
+            action.new_window = 1;
+            self.scan_optional_space();
+        } else if self.scan_keyword("nonewwindow") {
+            action.new_window = 2;
+            self.scan_optional_space();
+        }
+        if action.new_window > 0
+            && (matches!(action.kind, PdfActionKind::Thread { .. }) || action.file.is_none())
+        {
+            self.pdf_error_scan(
+                "ext1",
+                "`newwindow'/`nonewwindow' must be used with `goto' and `file' option",
+            );
+            return None;
+        }
+        Some(action)
+    }
+
+    /// `@<Implement \\pdfannot@>` (`pdftex.web:34903-34922`).
+    fn do_pdfannot(&mut self) {
+        use crate::nodes::{PdfWhatsit, Whatsit};
+        self.check_pdfoutput("\\pdfannot");
+        if self.done {
+            return;
+        }
+        if self.scan_keyword("reserveobjnum") {
+            let id = self
+                .state
+                .pdf_objects
+                .reserve(crate::pdf::PdfObjectKind::Other);
+            self.pdf_last_annot = id.number() as i32;
+            self.scan_optional_space();
+            return;
+        }
+        let object = if self.scan_keyword("useobjnum") {
+            self.scan_int();
+            let k = self.cur_val.int();
+            if !self.state.pdf_objects.annot_available(k) {
+                self.pdf_error_scan("ext1", "invalid object number");
+                return;
+            }
+            crate::pdf::PdfObjId(k as u32)
+        } else {
+            self.state
+                .pdf_objects
+                .reserve(crate::pdf::PdfObjectKind::Other)
+        };
+        let (width, height, depth) = self.scan_alt_rule();
+        let data = TokenList::new(self.scan_toks(false, true));
+        self.pdf_last_annot = object.number() as i32;
+        self.append_whatsit(Whatsit::Pdf(PdfWhatsit::Annot {
+            object,
+            width,
+            height,
+            depth,
+            data,
+        }));
+    }
+
+    /// `@<Implement \\pdfstartlink@>` (`pdftex.web:34924-34936`).
+    fn do_pdfstartlink(&mut self) {
+        use crate::nodes::{PdfWhatsit, Whatsit};
+        self.check_pdfoutput("\\pdfstartlink");
+        if self.done {
+            return;
+        }
+        if self.mode.abs() == crate::cmd::VMODE {
+            self.pdf_error_scan("ext1", "\\pdfstartlink cannot be used in vertical mode");
+            return;
+        }
+        let object = self
+            .state
+            .pdf_objects
+            .reserve(crate::pdf::PdfObjectKind::Other);
+        let (width, height, depth) = self.scan_alt_rule();
+        let attr = if self.scan_keyword("attr") {
+            Some(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            None
+        };
+        let Some(action) = self.scan_action() else {
+            return;
+        };
+        self.pdf_last_link = object.number() as i32;
+        self.append_whatsit(Whatsit::Pdf(PdfWhatsit::StartLink {
+            object,
+            width,
+            height,
+            depth,
+            attr,
+            action,
+        }));
+    }
+
+    /// `@<Implement \\pdfendlink@>` (`pdftex.web:34938-34945`).
+    fn do_pdfendlink(&mut self) {
+        use crate::nodes::{PdfWhatsit, Whatsit};
+        self.check_pdfoutput("\\pdfendlink");
+        if self.done {
+            return;
+        }
+        if self.mode.abs() == crate::cmd::VMODE {
+            self.pdf_error_scan("ext1", "\\pdfendlink cannot be used in vertical mode");
+            return;
+        }
+        self.append_whatsit(Whatsit::Pdf(PdfWhatsit::EndLink));
+    }
+
+    /// The identifier as `warn_dest_dup`/`print_cmd_chr` show it.
+    fn pdf_dest_identifier(&mut self, id: &crate::pdf::link::PdfDestId) -> Vec<u8> {
+        match id {
+            crate::pdf::link::PdfDestId::Num(n) => format!("num{n}").into_bytes(),
+            crate::pdf::link::PdfDestId::Name(tokens) => {
+                let mut out = b"name{".to_vec();
+                out.extend_from_slice(&self.tokens_to_string(tokens));
+                out.push(b'}');
+                out
+            }
+        }
+    }
+
+    /// `warn_dest_dup` (`pdftex.web:35036-35053`).
+    pub(crate) fn warn_dest_dup(&mut self, id: &crate::pdf::link::PdfDestId, suffix: &str) {
+        if self.eqtb.int_par(PDF_SUPPRESS_WARNING_DUP_DEST_CODE) > 0 {
+            return;
+        }
+        let ident = self.pdf_dest_identifier(id);
+        let mut message = b"destination with the same identifier (".to_vec();
+        message.extend_from_slice(&ident);
+        message.extend_from_slice(b") ");
+        message.extend_from_slice(suffix.as_bytes());
+        self.pdf_warning_web("ext4", &message, true, false);
+        self.print_ln();
+        self.show_context();
+    }
+
+    /// `@<Implement \\pdfdest@>` (`pdftex.web:35061-35135`).  No object is
+    /// allocated while scanning: `find_obj` only performs the duplicate check.
+    fn do_pdfdest(&mut self) {
+        use crate::nodes::{PdfWhatsit, Whatsit};
+        use crate::pdf::link::{PdfDestId, PdfDestType};
+        self.check_pdfoutput("\\pdfdest");
+        if self.done {
+            return;
+        }
+        if self.scan_keyword("struct") {
+            self.scan_int();
+            if self.cur_val.int() <= 0 {
+                self.pdf_error_scan("ext1", "struct identifier must be positive");
+                return;
+            }
+            self.pdf_error_scan(
+                "ext1",
+                "structure destinations are not implemented in this links slice",
+            );
+            return;
+        }
+        let id = if self.scan_keyword("num") {
+            self.scan_int();
+            let number = self.cur_val.int();
+            if number <= 0 {
+                self.pdf_error_scan("ext1", "num identifier must be positive");
+                return;
+            }
+            if number > 65_535 {
+                self.pdf_error_scan("ext1", "number too big");
+                return;
+            }
+            PdfDestId::Num(number)
+        } else if self.scan_keyword("name") {
+            PdfDestId::Name(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            self.pdf_error_scan("ext1", "identifier type missing");
+            return;
+        };
+        let (dest_type, zoom) = if self.scan_keyword("xyz") {
+            let zoom = if self.scan_keyword("zoom") {
+                self.scan_int();
+                let zoom = self.cur_val.int();
+                if zoom > 65_535 {
+                    self.pdf_error_scan("ext1", "number too big");
+                    return;
+                }
+                Some(zoom)
+            } else {
+                None
+            };
+            (PdfDestType::Xyz, zoom)
+        } else if self.scan_keyword("fitbh") {
+            (PdfDestType::FitBH, None)
+        } else if self.scan_keyword("fitbv") {
+            (PdfDestType::FitBV, None)
+        } else if self.scan_keyword("fitb") {
+            (PdfDestType::FitB, None)
+        } else if self.scan_keyword("fith") {
+            (PdfDestType::FitH, None)
+        } else if self.scan_keyword("fitv") {
+            (PdfDestType::FitV, None)
+        } else if self.scan_keyword("fitr") {
+            (PdfDestType::FitR, None)
+        } else if self.scan_keyword("fit") {
+            (PdfDestType::Fit, None)
+        } else {
+            self.pdf_error_scan("ext1", "destination type missing");
+            return;
+        };
+        self.scan_optional_space();
+        let (width, height, depth) = if dest_type == PdfDestType::FitR {
+            self.scan_alt_rule()
+        } else {
+            (
+                crate::nodes::NULL_FLAG,
+                crate::nodes::NULL_FLAG,
+                crate::nodes::NULL_FLAG,
+            )
+        };
+        // `find_obj` uses the rendered name/number; the object table keeps the
+        // rendered bytes.  A duplicate is dropped at scan time only when the
+        // earlier destination was already reached at shipout.
+        let ident = match &id {
+            PdfDestId::Num(number) => crate::pdf::object::PdfObjIdentifier::Num(*number),
+            PdfDestId::Name(tokens) => {
+                crate::pdf::object::PdfObjIdentifier::Name(self.tokens_to_string(tokens))
+            }
+        };
+        if let Some(existing) = self.state.pdf_objects.find_kind_ident(
+            crate::pdf::PdfObjectKind::Dest,
+            &ident,
+        ) {
+            if self.state.pdf_objects.is_defined(existing) {
+                self.warn_dest_dup(&id, "has been already used, duplicate ignored");
+                return;
+            }
+        }
+        self.append_whatsit(Whatsit::Pdf(PdfWhatsit::Dest {
+            id,
+            dest_type,
+            zoom,
+            width,
+            height,
+            depth,
+        }));
+    }
+
     /// `@<Implement \\pdfliteral@>` (`pdftex.web:34209`).  The `shipout`
     /// keyword selects the late subtype at scan time; it is not a separate
     /// primitive.
@@ -545,6 +917,22 @@ impl Vm {
                 self.do_pdfrefobj();
                 true
             }
+            PDF_ANNOT_NODE => {
+                self.do_pdfannot();
+                true
+            }
+            PDF_START_LINK_NODE => {
+                self.do_pdfstartlink();
+                true
+            }
+            PDF_END_LINK_NODE => {
+                self.do_pdfendlink();
+                true
+            }
+            PDF_DEST_NODE => {
+                self.do_pdfdest();
+                true
+            }
             PDF_LITERAL_NODE => {
                 self.do_pdfliteral();
                 true
@@ -620,9 +1008,11 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfshellescape", LAST_ITEM, PDF_SHELL_ESCAPE_CODE);
     r.primitive("pdfrandomseed", LAST_ITEM, RANDOM_SEED_CODE);
     r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
+    r.primitive("pdflastannot", LAST_ITEM, PDF_LAST_ANNOT_CODE);
     r.primitive("pdflastxpos", LAST_ITEM, PDF_LAST_X_POS_CODE);
     r.primitive("pdflastypos", LAST_ITEM, PDF_LAST_Y_POS_CODE);
     r.primitive("pdfretval", LAST_ITEM, PDF_RETVAL_CODE);
+    r.primitive("pdflastlink", LAST_ITEM, PDF_LAST_LINK_CODE);
 
     r.primitive("pdftexrevision", CONVERT, PDFTEX_REVISION_CODE);
     r.primitive("pdftexbanner", CONVERT, PDFTEX_BANNER_CODE);
@@ -642,6 +1032,10 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfcolorstackinit", CONVERT, PDF_COLORSTACK_INIT_CODE);
     r.primitive("pdfobj", EXTENSION, PDF_OBJ_CODE);
     r.primitive("pdfrefobj", EXTENSION, PDF_REFOBJ_NODE);
+    r.primitive("pdfannot", EXTENSION, PDF_ANNOT_NODE);
+    r.primitive("pdfstartlink", EXTENSION, PDF_START_LINK_NODE);
+    r.primitive("pdfendlink", EXTENSION, PDF_END_LINK_NODE);
+    r.primitive("pdfdest", EXTENSION, PDF_DEST_NODE);
     r.primitive("pdfliteral", EXTENSION, PDF_LITERAL_NODE);
     r.primitive("pdfcolorstack", EXTENSION, PDF_COLORSTACK_NODE);
     r.primitive("pdfsetmatrix", EXTENSION, PDF_SETMATRIX_NODE);

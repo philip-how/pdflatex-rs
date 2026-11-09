@@ -54,6 +54,10 @@ pub struct GraphicsState {
     matrix_stack: Vec<Matrix>,
     page_mode: bool,
     page_height: i32,
+    /// `last_llx`/`last_lly`/`last_urx`/`last_ury` from
+    /// `matrixtransformrect` (`utils.c:1478-1488`), used by
+    /// `matrixrecalculate` in `\pdfendlink`.
+    last_rect: Option<(i32, i32, i32, i32)>,
 }
 
 impl GraphicsState {
@@ -79,6 +83,10 @@ impl GraphicsState {
 
     pub fn matrix_used(&self) -> bool {
         !self.matrix_stack.is_empty()
+    }
+
+    pub fn page_height_value(&self) -> i32 {
+        self.page_height
     }
 
     pub fn current_matrix(&self) -> Option<&Matrix> {
@@ -144,6 +152,43 @@ impl GraphicsState {
             None => x,
         };
         self.matrix_stack.push(z);
+    }
+
+    /// `matrixtransformrect` (`utils.c:1500`).  Transforms all four corners
+    /// and returns their bounding box; stores the untransformed bounds for a
+    /// later `matrixrecalculate`.
+    pub fn transform_rect(
+        &mut self,
+        llx: i32,
+        lly: i32,
+        urx: i32,
+        ury: i32,
+    ) -> (i32, i32, i32, i32) {
+        if self.page_mode && !self.matrix_stack.is_empty() {
+            self.last_rect = Some((llx, lly, urx, ury));
+            let m = *self.matrix_stack.last().expect("checked non-empty");
+            let (x1, y1) = m.transform(llx, lly);
+            let (x2, y2) = m.transform(llx, ury);
+            let (x3, y3) = m.transform(urx, lly);
+            let (x4, y4) = m.transform(urx, ury);
+            (
+                x1.min(x2).min(x3).min(x4),
+                y1.min(y2).min(y3).min(y4),
+                x1.max(x2).max(x3).max(x4),
+                y1.max(y2).max(y3).max(y4),
+            )
+        } else {
+            (llx, lly, urx, ury)
+        }
+    }
+
+    /// `matrixrecalculate` (`utils.c:1535`): recompute the last transformed
+    /// rectangle with a new right edge.
+    pub fn recalculate_rect(&mut self, urx: i32) -> (i32, i32, i32, i32) {
+        let Some((llx, lly, _, ury)) = self.last_rect else {
+            return (0, 0, urx, 0);
+        };
+        self.transform_rect(llx, lly, urx, ury)
     }
 }
 

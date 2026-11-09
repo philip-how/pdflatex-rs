@@ -392,8 +392,35 @@ pub enum PdfWhatsit {
     RefObj {
         object: crate::pdf::PdfObjId,
     },
-    Destination {
-        name: String,
+    /// `\pdfannot` (`pdftex.web:34903-34922`): a general annotation.  The raw
+    /// expanded dictionary tokens are rendered at the page mark write point.
+    Annot {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        data: TokenList,
+    },
+    /// `\pdfstartlink` (`pdftex.web:34924-34936`).
+    StartLink {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        attr: Option<TokenList>,
+        action: crate::pdf::link::PdfAction,
+    },
+    /// `\pdfendlink` (`pdftex.web:34938-34945`).
+    EndLink,
+    /// `\pdfdest` (`pdftex.web:35061-35135`).  The destination object itself
+    /// is created at shipout by `do_dest`, not while scanning.
+    Dest {
+        id: crate::pdf::link::PdfDestId,
+        dest_type: crate::pdf::link::PdfDestType,
+        zoom: Option<i32>,
+        width: i32,
+        height: i32,
+        depth: i32,
     },
     Other {
         name: String,
@@ -444,13 +471,153 @@ pub(crate) enum FormatPdfWhatsit {
     RefObj {
         object: crate::pdf::PdfObjId,
     },
-    Destination {
-        name: String,
+    Annot {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        data: TokenRef,
+    },
+    StartLink {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        attr: Option<TokenRef>,
+        action: FormatPdfAction,
+    },
+    EndLink,
+    Dest {
+        id: FormatPdfDestId,
+        dest_type: crate::pdf::link::PdfDestType,
+        zoom: Option<i32>,
+        width: i32,
+        height: i32,
+        depth: i32,
     },
     Other {
         name: String,
         payload: String,
     },
+}
+
+/// Format representation of [`crate::pdf::link::PdfDestId`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatPdfDestId {
+    Num(i32),
+    Name(TokenRef),
+}
+
+/// Format representation of [`crate::pdf::link::PdfActionKind`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatPdfActionKind {
+    User {
+        tokens: TokenRef,
+    },
+    Goto {
+        named: Option<TokenRef>,
+        num: Option<i32>,
+    },
+    Page {
+        page: i32,
+        tokens: TokenRef,
+    },
+    Thread {
+        named: Option<TokenRef>,
+        num: Option<i32>,
+    },
+}
+
+/// Format representation of [`crate::pdf::link::PdfAction`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct FormatPdfAction {
+    pub file: Option<TokenRef>,
+    pub new_window: u8,
+    pub kind: FormatPdfActionKind,
+}
+
+impl FormatPdfDestId {
+    fn capture(id: crate::pdf::link::PdfDestId, capture: &mut TokenCapture) -> Self {
+        match id {
+            crate::pdf::link::PdfDestId::Num(n) => FormatPdfDestId::Num(n),
+            crate::pdf::link::PdfDestId::Name(tokens) => {
+                FormatPdfDestId::Name(capture.intern(&tokens))
+            }
+        }
+    }
+
+    fn restore(self, resolver: &TokenResolver) -> Result<crate::pdf::link::PdfDestId, String> {
+        Ok(match self {
+            FormatPdfDestId::Num(n) => crate::pdf::link::PdfDestId::Num(n),
+            FormatPdfDestId::Name(tokens) => {
+                crate::pdf::link::PdfDestId::Name(resolver.resolve(tokens)?)
+            }
+        })
+    }
+}
+
+impl FormatPdfAction {
+    fn capture(
+        action: &crate::pdf::link::PdfAction,
+        capture: &mut TokenCapture,
+    ) -> FormatPdfAction {
+        use crate::pdf::link::PdfActionKind;
+        FormatPdfAction {
+            file: action.file.as_ref().map(|tokens| capture.intern(tokens)),
+            new_window: action.new_window,
+            kind: match &action.kind {
+                PdfActionKind::User { tokens } => FormatPdfActionKind::User {
+                    tokens: capture.intern(tokens),
+                },
+                PdfActionKind::Goto { named, num } => FormatPdfActionKind::Goto {
+                    named: named.as_ref().map(|tokens| capture.intern(tokens)),
+                    num: *num,
+                },
+                PdfActionKind::Page { page, tokens } => FormatPdfActionKind::Page {
+                    page: *page,
+                    tokens: capture.intern(tokens),
+                },
+                PdfActionKind::Thread { named, num } => FormatPdfActionKind::Thread {
+                    named: named.as_ref().map(|tokens| capture.intern(tokens)),
+                    num: *num,
+                },
+            },
+        }
+    }
+
+    fn restore(self, resolver: &TokenResolver) -> Result<crate::pdf::link::PdfAction, String> {
+        use crate::pdf::link::PdfActionKind;
+        Ok(crate::pdf::link::PdfAction {
+            file: match self.file {
+                Some(tokens) => Some(resolver.resolve(tokens)?),
+                None => None,
+            },
+            new_window: self.new_window,
+            kind: match self.kind {
+                FormatPdfActionKind::User { tokens } => PdfActionKind::User {
+                    tokens: resolver.resolve(tokens)?,
+                },
+                FormatPdfActionKind::Goto { named, num } => PdfActionKind::Goto {
+                    named: match named {
+                        Some(tokens) => Some(resolver.resolve(tokens)?),
+                        None => None,
+                    },
+                    num,
+                },
+                FormatPdfActionKind::Page { page, tokens } => PdfActionKind::Page {
+                    page,
+                    tokens: resolver.resolve(tokens)?,
+                },
+                FormatPdfActionKind::Thread { named, num } => PdfActionKind::Thread {
+                    named: match named {
+                        Some(tokens) => Some(resolver.resolve(tokens)?),
+                        None => None,
+                    },
+                    num,
+                },
+            },
+        })
+    }
 }
 
 impl PdfWhatsit {
@@ -477,7 +644,50 @@ impl PdfWhatsit {
             PdfWhatsit::Restore => FormatPdfWhatsit::Restore,
             PdfWhatsit::SavePos => FormatPdfWhatsit::SavePos,
             PdfWhatsit::RefObj { object } => FormatPdfWhatsit::RefObj { object },
-            PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
+            PdfWhatsit::Annot {
+                object,
+                width,
+                height,
+                depth,
+                data,
+            } => FormatPdfWhatsit::Annot {
+                object,
+                width,
+                height,
+                depth,
+                data: capture.intern(&data),
+            },
+            PdfWhatsit::StartLink {
+                object,
+                width,
+                height,
+                depth,
+                attr,
+                action,
+            } => FormatPdfWhatsit::StartLink {
+                object,
+                width,
+                height,
+                depth,
+                attr: attr.as_ref().map(|tokens| capture.intern(tokens)),
+                action: FormatPdfAction::capture(&action, capture),
+            },
+            PdfWhatsit::EndLink => FormatPdfWhatsit::EndLink,
+            PdfWhatsit::Dest {
+                id,
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+            } => FormatPdfWhatsit::Dest {
+                id: FormatPdfDestId::capture(id, capture),
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+            },
             PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
         }
     }
@@ -508,7 +718,53 @@ impl PdfWhatsit {
             FormatPdfWhatsit::Restore => PdfWhatsit::Restore,
             FormatPdfWhatsit::SavePos => PdfWhatsit::SavePos,
             FormatPdfWhatsit::RefObj { object } => PdfWhatsit::RefObj { object },
-            FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
+            FormatPdfWhatsit::Annot {
+                object,
+                width,
+                height,
+                depth,
+                data,
+            } => PdfWhatsit::Annot {
+                object,
+                width,
+                height,
+                depth,
+                data: resolver.resolve(data)?,
+            },
+            FormatPdfWhatsit::StartLink {
+                object,
+                width,
+                height,
+                depth,
+                attr,
+                action,
+            } => PdfWhatsit::StartLink {
+                object,
+                width,
+                height,
+                depth,
+                attr: match attr {
+                    Some(tokens) => Some(resolver.resolve(tokens)?),
+                    None => None,
+                },
+                action: action.restore(resolver)?,
+            },
+            FormatPdfWhatsit::EndLink => PdfWhatsit::EndLink,
+            FormatPdfWhatsit::Dest {
+                id,
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+            } => PdfWhatsit::Dest {
+                id: id.restore(resolver)?,
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+            },
             FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
         })
     }
@@ -3078,11 +3334,84 @@ impl Vm {
         self.print_subsidiary_data(&n.subscr, b'_');
     }
 
-    fn print_mark_text(&mut self, tokens: &TokenList) {
+    pub(crate) fn print_mark_text(&mut self, tokens: &TokenList) {
         self.print_char(b'{' as i32);
         let list = tokens.as_slice().to_vec();
         self.show_token_list(&list, 0, None, self.max_print_line - 10);
         self.print_char(b'}' as i32);
+    }
+
+    /// `@<Display <rule spec> for whatsit node created by \pdfTeX@>`
+    /// (`pdftex.web:35541`).
+    fn print_pdf_rule_spec(&mut self, width: i32, height: i32, depth: i32) {
+        self.print_char(b'(' as i32);
+        self.print_rule_dimen(height);
+        self.print_char(b'+' as i32);
+        self.print_rule_dimen(depth);
+        self.print_char(b')' as i32);
+        self.print_char(b'x' as i32);
+        self.print_rule_dimen(width);
+    }
+
+    fn print_dest_type(&mut self, dest_type: crate::pdf::link::PdfDestType) {
+        use crate::pdf::link::PdfDestType;
+        self.print_str(match dest_type {
+            PdfDestType::Xyz => "xyz",
+            PdfDestType::Fit => "fit",
+            PdfDestType::FitH => "fith",
+            PdfDestType::FitV => "fitv",
+            PdfDestType::FitB => "fitb",
+            PdfDestType::FitBH => "fitbh",
+            PdfDestType::FitBV => "fitbv",
+            PdfDestType::FitR => "fitr",
+        });
+    }
+
+    /// `print_cmd_chr` for a start-link action (`pdftex.web:35660-35704`).
+    fn print_action(&mut self, action: &crate::pdf::link::PdfAction) {
+        use crate::pdf::link::{PdfAction, PdfActionKind};
+        let PdfAction { file, kind, .. } = action;
+        self.print_str(" action");
+        match kind {
+            PdfActionKind::User { tokens } => {
+                self.print_str(" user");
+                self.print_mark_text(tokens);
+            }
+            _ => {
+                if let Some(file) = file {
+                    self.print_str(" file");
+                    self.print_mark_text(file);
+                }
+                match kind {
+                    PdfActionKind::Goto { named, num } => match named {
+                        Some(named) => {
+                            self.print_str(" goto name");
+                            self.print_mark_text(named);
+                        }
+                        None => {
+                            self.print_str(" goto num");
+                            self.print_int(num.unwrap_or(0));
+                        }
+                    },
+                    PdfActionKind::Page { page, tokens } => {
+                        self.print_str(" page");
+                        self.print_int(*page);
+                        self.print_mark_text(tokens);
+                    }
+                    PdfActionKind::Thread { named, num } => match named {
+                        Some(named) => {
+                            self.print_str(" thread name");
+                            self.print_mark_text(named);
+                        }
+                        None => {
+                            self.print_str(" thread num");
+                            self.print_int(num.unwrap_or(0));
+                        }
+                    },
+                    PdfActionKind::User { .. } => unreachable!("handled above"),
+                }
+            }
+        }
     }
 
     fn show_glue_set(&mut self, b: &BoxNode) {
@@ -3458,9 +3787,64 @@ impl Vm {
                         self.print_str("{\\CLOBBERED.}");
                     }
                 }
-                PdfWhatsit::Destination { name } => {
+                PdfWhatsit::Annot {
+                    width,
+                    height,
+                    depth,
+                    data,
+                    ..
+                } => {
+                    self.print_esc("pdfannot");
+                    self.print_pdf_rule_spec(*width, *height, *depth);
+                    self.print_mark_text(data);
+                }
+                PdfWhatsit::StartLink {
+                    width,
+                    height,
+                    depth,
+                    attr,
+                    action,
+                    ..
+                } => {
+                    self.print_esc("pdfstartlink");
+                    self.print_pdf_rule_spec(*width, *height, *depth);
+                    if let Some(attr) = attr {
+                        self.print_str(" attr");
+                        self.print_mark_text(attr);
+                    }
+                    self.print_action(action);
+                }
+                PdfWhatsit::EndLink => self.print_esc("pdfendlink"),
+                PdfWhatsit::Dest {
+                    id,
+                    dest_type,
+                    zoom,
+                    width,
+                    height,
+                    depth,
+                } => {
                     self.print_esc("pdfdest");
-                    self.print_str(name);
+                    match id {
+                        crate::pdf::link::PdfDestId::Num(n) => {
+                            self.print_str(" num");
+                            self.print_int(*n);
+                        }
+                        crate::pdf::link::PdfDestId::Name(tokens) => {
+                            self.print_str(" name");
+                            self.print_mark_text(tokens);
+                        }
+                    }
+                    self.print_char(b' ' as i32);
+                    self.print_dest_type(*dest_type);
+                    if *dest_type == crate::pdf::link::PdfDestType::Xyz {
+                        if let Some(zoom) = zoom {
+                            self.print_str(" zoom");
+                            self.print_int(*zoom);
+                        }
+                    }
+                    if *dest_type == crate::pdf::link::PdfDestType::FitR {
+                        self.print_pdf_rule_spec(*width, *height, *depth);
+                    }
                 }
                 PdfWhatsit::Other { name, payload } => {
                     self.print_esc("pdf");

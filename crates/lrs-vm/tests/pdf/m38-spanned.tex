@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdflinkmargin=1pt
+\shipout\vbox{\hsize=100pt \parindent=0pt
+ \hbox{\pdfstartlink height 8pt depth 2pt goto name {Line}\hbox{first line text}\hfil}%
+ \vskip 3pt
+ \hbox{\hbox{second line continued}\pdfendlink\hfil}%
+ \hrule width 20pt height 1pt}
+\shipout\vbox{\hbox{\pdfstartlink height 4pt depth 1pt goto num 55\hbox{page one}\hfil}}%
+\shipout\vbox{\hbox{\pdfendlink\hbox{page two}\hfil}\pdfdest num 55 fit\hrule width 5pt height 1pt}
+\end

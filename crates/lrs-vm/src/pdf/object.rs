@@ -43,7 +43,21 @@ pub enum PdfObjectKind {
     Page,
     Pages,
     Font,
+    /// `obj_type_dest` (`pdftex.web:16525`): regular numeric/named
+    /// destination objects and action-created missing destinations.
+    Dest,
+    /// `obj_type_thread` (`pdftex.web:16531`): only action references are in
+    /// this slice; article-thread construction remains a later layer.
+    Thread,
     Other,
+}
+
+/// Persistent identifier of a destination, page or thread object
+/// (`obj_tab[k].int0`).  Names are the exact `tokens_to_string` bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfObjIdentifier {
+    Num(i32),
+    Name(Vec<u8>),
 }
 
 /// The live source definition of a raw object (`pdfmem_obj_size` fields).
@@ -80,10 +94,18 @@ pub struct FormatRawObjectDef {
 
 /// One persistent object slot.  Written status, page bodies and emitted bytes
 /// are runtime state; only the source object table survives a format dump.
+/// `ident`, `defined` and `annot` mirror `obj_info`/`obj_aux` fields pdfTeX
+/// dumps; `scheduled` corresponds to `obj_offset`, which undump resets to -1
+/// for every restored slot (`pdftex.web:33275-33280`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PdfPersistentSlot {
     pub kind: PdfObjectKind,
     pub raw: Option<FormatRawObjectDef>,
+    pub ident: Option<PdfObjIdentifier>,
+    /// A destination has been reached at shipout, or a page has begun.
+    pub defined: bool,
+    /// `obj_annot_ptr` has been set at least once.
+    pub annot: bool,
 }
 
 /// The format-persistent part of `obj_tab` (`pdftex.web:33236-33290`).
@@ -99,6 +121,12 @@ pub struct PdfObjectTable {
 struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
+    ident: Option<PdfObjIdentifier>,
+    defined: bool,
+    annot: bool,
+    /// `is_obj_scheduled` (`pdftex.web:16516`): the number has been used by a
+    /// shipout mark/copy, so another copy must allocate a fresh number.
+    scheduled: bool,
     body: Option<Vec<u8>>,
     used: bool,
 }
@@ -109,6 +137,10 @@ pub struct ObjectStore {
     slots: Vec<ObjectEntry>,
     user_count: i32,
     last_obj: i32,
+    /// `dest_names` (`pdftex.web:36310`): runtime-only; pdfTeX does not dump
+    /// this table.  Entries are appended only when a named destination object
+    /// is first created by `get_obj(..., byname)`.
+    dest_names: Vec<(Vec<u8>, PdfObjId)>,
 }
 
 impl Default for ObjectStore {
@@ -123,6 +155,7 @@ impl ObjectStore {
             slots: Vec::new(),
             user_count: 0,
             last_obj: 0,
+            dest_names: Vec::new(),
         }
     }
 
@@ -149,6 +182,12 @@ impl ObjectStore {
             slots.push(ObjectEntry {
                 kind: slot.kind,
                 raw,
+                ident: slot.ident,
+                defined: slot.defined,
+                annot: slot.annot,
+                // Undump sets `obj_offset := -1` for every restored object,
+                // so all loaded ids are already scheduled.
+                scheduled: true,
                 body: None,
                 used: false,
             });
@@ -157,6 +196,7 @@ impl ObjectStore {
             slots,
             user_count: table.user_count,
             last_obj: table.last_obj,
+            dest_names: Vec::new(),
         })
     }
 
@@ -179,6 +219,9 @@ impl ObjectStore {
                     } else {
                         None
                     },
+                    ident: slot.ident.clone(),
+                    defined: slot.defined,
+                    annot: slot.annot,
                 })
                 .collect(),
             user_count: self.user_count,
@@ -192,6 +235,10 @@ impl ObjectStore {
         self.slots.push(ObjectEntry {
             kind,
             raw: None,
+            ident: None,
+            defined: false,
+            annot: false,
+            scheduled: false,
             body: None,
             used: false,
         });
@@ -242,6 +289,133 @@ impl ObjectStore {
             return None;
         }
         self.slots.get(id as usize - 1).map(|slot| slot.kind)
+    }
+
+    /// `find_obj(t, i, byname)` over the typed identifier table.
+    pub fn find_kind_ident(
+        &self,
+        kind: PdfObjectKind,
+        ident: &PdfObjIdentifier,
+    ) -> Option<PdfObjId> {
+        self.slots
+            .iter()
+            .position(|slot| slot.kind == kind && slot.ident.as_ref() == Some(ident))
+            .map(|index| PdfObjId(index as u32 + 1))
+    }
+
+    /// `get_obj` (`pdftex.web:34739`): find or create a typed object slot.
+    fn get_or_create_kind_ident(
+        &mut self,
+        kind: PdfObjectKind,
+        ident: PdfObjIdentifier,
+    ) -> (PdfObjId, bool) {
+        if let Some(id) = self.find_kind_ident(kind, &ident) {
+            return (id, false);
+        }
+        let id = self.reserve(kind);
+        self.slots[id.0 as usize - 1].ident = Some(ident);
+        (id, true)
+    }
+
+    /// `get_obj(obj_type_page, page_number, false)`.
+    pub fn get_or_create_page(&mut self, page_number: i32) -> PdfObjId {
+        self.get_or_create_kind_ident(PdfObjectKind::Page, PdfObjIdentifier::Num(page_number))
+            .0
+    }
+
+    /// `get_obj(obj_type_dest, num, false)`.
+    pub fn get_or_create_num_dest(&mut self, number: i32) -> PdfObjId {
+        self.get_or_create_kind_ident(PdfObjectKind::Dest, PdfObjIdentifier::Num(number))
+            .0
+    }
+
+    /// `get_obj(obj_type_dest, tokens, true)`: creating a named object also
+    /// appends it to the name tree (`append_dest_name`).
+    pub fn get_or_create_named_dest(&mut self, name: Vec<u8>) -> PdfObjId {
+        let ident = PdfObjIdentifier::Name(name.clone());
+        let (id, created) = self.get_or_create_kind_ident(PdfObjectKind::Dest, ident);
+        if created {
+            self.dest_names.push((name, id));
+        }
+        id
+    }
+
+    /// `get_obj(obj_type_thread, ...)`.
+    pub fn get_or_create_thread(&mut self, named: Option<Vec<u8>>, num: Option<i32>) -> PdfObjId {
+        let ident = match named {
+            Some(name) => PdfObjIdentifier::Name(name),
+            None => PdfObjIdentifier::Num(num.unwrap_or(0)),
+        };
+        self.get_or_create_kind_ident(PdfObjectKind::Thread, ident)
+            .0
+    }
+
+    /// Runtime `dest_names` view used to build the name tree.
+    pub fn dest_names(&self) -> &[(Vec<u8>, PdfObjId)] {
+        &self.dest_names
+    }
+
+    pub fn is_defined(&self, id: PdfObjId) -> bool {
+        self.slots
+            .get(id.0 as usize - 1)
+            .is_some_and(|slot| slot.defined)
+    }
+
+    pub fn mark_defined(&mut self, id: PdfObjId) {
+        if let Some(slot) = self.slots.get_mut(id.0 as usize - 1) {
+            slot.defined = true;
+        }
+    }
+
+    /// `is_obj_scheduled`: another copy of this object number needs a fresh
+    /// object (`do_annot`/`do_link`).
+    pub fn is_scheduled(&self, id: PdfObjId) -> bool {
+        self.slots
+            .get(id.0 as usize - 1)
+            .is_some_and(|slot| slot.scheduled)
+    }
+
+    pub fn mark_scheduled(&mut self, id: PdfObjId) {
+        if let Some(slot) = self.slots.get_mut(id.0 as usize - 1) {
+            slot.scheduled = true;
+        }
+    }
+
+    /// `\pdfannot useobjnum` validity: the object exists and no earlier
+    /// annotation claimed it (`obj_annot_ptr(k) = 0`).
+    pub fn annot_available(&self, id: i32) -> bool {
+        id > 0
+            && self
+                .slots
+                .get(id as usize - 1)
+                .is_some_and(|slot| !slot.annot)
+    }
+
+    pub fn mark_annot(&mut self, id: PdfObjId) {
+        if let Some(slot) = self.slots.get_mut(id.0 as usize - 1) {
+            slot.annot = true;
+        }
+    }
+
+    /// Persistent objects of a kind in creation order (object number
+    /// ascending).  `head_tab` prepends, so source traversals that walk that
+    /// list run in reverse creation order.
+    pub fn objects_of_kind(
+        &self,
+        kind: PdfObjectKind,
+    ) -> Vec<(PdfObjId, Option<&PdfObjIdentifier>, bool)> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| slot.kind == kind)
+            .map(|(index, slot)| {
+                (
+                    PdfObjId(index as u32 + 1),
+                    slot.ident.as_ref(),
+                    slot.defined,
+                )
+            })
+            .collect()
     }
 
     pub fn is_raw(&self, id: i32) -> bool {
@@ -548,6 +722,47 @@ mod tests {
         let b = restored.raw_def(second.number() as i32).unwrap();
         assert!(a.data.ptr_eq(&b.data));
         assert!(a.data.ptr_eq(b.attr.as_ref().unwrap()));
+    }
+
+    #[test]
+    fn destination_page_and_thread_identifiers_survive_capture_and_load() {
+        let mut store = ObjectStore::new();
+        let page = store.get_or_create_page(3);
+        let named = store.get_or_create_named_dest(b"Na\xffme".to_vec());
+        let numeric = store.get_or_create_num_dest(7);
+        let thread = store.get_or_create_thread(None, Some(4));
+        store.mark_defined(named);
+        store.mark_annot(numeric);
+        assert_eq!(store.dest_names(), &[(b"Na\xffme".to_vec(), named)]);
+
+        let mut restored = roundtrip(&store);
+        assert_eq!(restored.len(), store.len());
+        assert_eq!(
+            restored.get_or_create_page(3),
+            page,
+            "page identifier must find the loaded slot"
+        );
+        assert_eq!(
+            restored.get_or_create_named_dest(b"Na\xffme".to_vec()),
+            named
+        );
+        assert_eq!(restored.get_or_create_num_dest(7), numeric);
+        assert_eq!(restored.get_or_create_thread(None, Some(4)), thread);
+        assert!(restored.is_defined(named), "obj_aux destination flag");
+        assert!(
+            restored.annot_available(numeric.number() as i32) == false,
+            "obj_annot_ptr flag must survive"
+        );
+        // `dest_names` is a C global that pdfTeX does not dump; loaded named
+        // destinations remain findable by identifier but start outside the
+        // new run's name-tree list.
+        assert!(restored.dest_names().is_empty());
+        for id in 1..=store.len() {
+            assert!(
+                restored.is_scheduled(PdfObjId(id as u32)),
+                "undump sets obj_offset = -1 for every restored slot"
+            );
+        }
     }
 
     #[test]

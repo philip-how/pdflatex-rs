@@ -1,0 +1,9 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{\hbox{\pdfstartlink height 5pt depth 2pt goto num 99\hbox{a}\pdfendlink
+  \pdfstartlink goto page 5 {/Fit}\hbox{b}\pdfendlink
+  \pdfstartlink goto name {NoSuch}\hbox{c}\pdfendlink}}
+\shipout\vbox{\hbox{\pdfdest name {Defined} fit\hbox{d}}}
+\end

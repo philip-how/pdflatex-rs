@@ -777,6 +777,12 @@ impl Vm {
             crate::pdfext::PDF_LAST_OBJ_CODE => {
                 self.cur_val = ScannedValue::Int(self.state.pdf_objects.last_obj())
             }
+            crate::pdfext::PDF_LAST_ANNOT_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_annot)
+            }
+            crate::pdfext::PDF_LAST_LINK_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_link)
+            }
             crate::pdfext::PDF_RETVAL_CODE => self.cur_val = ScannedValue::Int(self.pdf_retval),
             CURRENT_IF_LEVEL_CODE => {
                 self.cur_val = ScannedValue::Int(crate::cond::current_if_level(self))

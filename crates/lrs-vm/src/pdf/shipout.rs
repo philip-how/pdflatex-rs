@@ -9,14 +9,18 @@
 use crate::Vm;
 use crate::eqtb::GlueSpec;
 use crate::eqtb::*;
-use crate::ids::{FontId, NodeId};
+use crate::ids::{FontId, NodeId, TokenList};
 use crate::nodes::{
     A_LEADERS, BoxNode, C_LEADERS, ColorStackCommand, MAX_DIMEN, NULL_FLAG, Node, PdfWhatsit,
     Whatsit,
 };
-use crate::pdf::content::{self, ContentBuilder};
+use crate::pdf::content::{self, ContentBuilder, format_mag_bp};
 use crate::pdf::graphics::parse_matrix;
-use crate::pdf::{PdfConfig, PdfDocument, PdfObjId};
+use crate::pdf::link::{
+    LinkLevel, PageAnnot, PageDest, PageLink, PdfAction, PdfActionKind, PdfDestId, PdfDestType,
+    PdfLinkData, PdfRect,
+};
+use crate::pdf::{PdfConfig, PdfDocument, PdfObjId, PdfObjectKind};
 
 /// `\shipout` is `\leader_ship` with `a_leaders-1` (`tex.web:20827`);
 /// leaders use the adjacent codes 100..102.
@@ -78,6 +82,8 @@ pub enum ShipoutError {
     /// this port rejects the unresolved reference instead of emitting an
     /// in-use empty/garbage object.
     UnresolvedRawObject(i32),
+    /// `overflow("pdf link stack size", pdf_max_link_level)` at shipout.
+    LinkStackOverflow(usize),
     Io(String),
 }
 
@@ -116,6 +122,9 @@ impl ShipoutError {
             ShipoutError::UnresolvedRawObject(n) => {
                 format!("pdfTeX error (ext1): referenced object {n} was never defined")
             }
+            ShipoutError::LinkStackOverflow(n) => {
+                format!("TeX capacity exceeded, sorry [pdf link stack size={n}]")
+            }
             ShipoutError::Io(e) => e.clone(),
         }
     }
@@ -143,6 +152,14 @@ impl ShipoutBox {
 struct Cursor {
     h: i64,
     v: i64,
+}
+
+/// Position arguments source passes to `do_annot`/`do_link`/`do_dest`
+/// (`pdftex.web:37022-37031`, `:37108-37116`).
+#[derive(Clone, Copy)]
+struct MarkAnchor {
+    left_edge: i64,
+    y: i64,
 }
 
 impl Vm {
@@ -217,6 +234,19 @@ impl Vm {
                 self.print_str(" unmatched \\pdfsave after page shipout");
                 self.print_nl("");
                 self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            ShipoutError::LinkStackOverflow(n) => {
+                self.normalize_selector();
+                self.print_err("TeX capacity exceeded, sorry [pdf link stack size=");
+                self.print_int(i32::try_from(*n).unwrap_or(i32::MAX));
+                self.print_char(b']' as i32);
+                self.clear_help();
+                self.error();
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
                 self.history = crate::cmd::FATAL_ERROR_STOP;
                 self.done = true;
                 self.fatal = true;
@@ -319,12 +349,14 @@ impl Vm {
         // resource dictionary, Page object and content stream before any
         // traversal, so `\pdflastobj` observes the same implicit allocation
         // points as pdfTeX.
+        let page_number = self.total_pages + 1;
         let build = self
             .pdf_doc
             .as_mut()
             .expect("initialized above")
-            .begin_page(&mut self.state.pdf_objects);
+            .begin_page(&mut self.state.pdf_objects, page_number);
         self.pdf_pending_objects.clear();
+        self.pdf_marks.begin_page();
         let mut cursor = Cursor {
             h: cur_h_offset as i64,
             v: box_node.height as i64 + cur_v_offset as i64,
@@ -350,10 +382,10 @@ impl Vm {
         let mut fonts_used: Vec<(u32, PdfObjId)> = Vec::new();
         let traversal = match self.nodes.get(p) {
             Some(Node::VList(_)) => {
-                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used)
+                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used, -1)
             }
             Some(Node::HList(_)) => {
-                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used)
+                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used, -1)
             }
             _ => unreachable!("checked above"),
         };
@@ -382,6 +414,15 @@ impl Vm {
         // page.  `PdfDocument`'s page vector is separate from total_pages.
         self.total_pages += 1;
         let total_pages = self.total_pages;
+        // `<Generate parent pages object>` happens while the source writes
+        // the Page object, before pending marks.  A link action that
+        // references a forward page/destination therefore allocates after the
+        // new Pages object, exactly as pdfTeX does.
+        self.pdf_doc
+            .as_mut()
+            .expect("initialized above")
+            .ensure_pages(&mut self.state.pdf_objects, total_pages);
+        let (annots, mark_bodies) = self.finalize_page_marks(build.page, media_height)?;
         let page = self
             .pdf_doc
             .as_mut()
@@ -393,6 +434,8 @@ impl Vm {
                 media_width,
                 media_height,
                 &fonts_used,
+                &annots,
+                &mark_bodies,
                 page_attr.as_deref(),
                 page_resources.as_deref(),
                 total_pages,
@@ -620,9 +663,15 @@ impl Vm {
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
         fonts_used: &mut Vec<(u32, PdfObjId)>,
+        level: i32,
     ) -> Result<(), ShipoutError> {
         let base_line = cursor.v;
         let left_edge = cursor.h;
+        let level = level + 1;
+        // `<Create link annotations for the current hbox if needed>`
+        // (`pdftex.web:18790`): a still-open running link gets one annotation
+        // segment for every hbox at its start nesting level.
+        self.append_running_links(level, this_box, left_edge, base_line, content.page_height())?;
         let g_order = this_box.glue_order;
         let g_sign = this_box.glue_sign;
         let glue_set = this_box.glue_set;
@@ -675,7 +724,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.hlist_out(&child, content, cursor, fonts_used)?;
+                        self.hlist_out(&child, content, cursor, fonts_used, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -686,7 +735,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.vlist_out(&child, content, cursor, fonts_used)?;
+                        self.vlist_out(&child, content, cursor, fonts_used, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -725,7 +774,7 @@ impl Vm {
                     match leader {
                         Some(leader_id) => self.hlist_leader(
                             id, subtype, leader_id, rule_wd, this_box, content, cursor, base_line,
-                            left_edge, fonts_used,
+                            left_edge, fonts_used, level,
                         )?,
                         None => cursor.h += rule_wd,
                     }
@@ -742,7 +791,18 @@ impl Vm {
                     }
                     cursor.h += width as i64;
                 }
-                Node::Whatsit(w) => self.out_whatsit(id, w, content, cursor)?,
+                Node::Whatsit(w) => self.out_whatsit(
+                    id,
+                    w,
+                    content,
+                    cursor,
+                    level,
+                    this_box,
+                    MarkAnchor {
+                        left_edge,
+                        y: base_line,
+                    },
+                )?,
                 Node::Ins { .. }
                 | Node::Mark { .. }
                 | Node::Adjust(_)
@@ -771,8 +831,10 @@ impl Vm {
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
         fonts_used: &mut Vec<(u32, PdfObjId)>,
+        level: i32,
     ) -> Result<(), ShipoutError> {
         let left_edge = cursor.h;
+        let level = level + 1;
         cursor.v -= this_box.height as i64;
         let top_edge = cursor.v;
         let g_order = this_box.glue_order;
@@ -810,7 +872,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.hlist_out(&child, content, cursor, fonts_used)?;
+                        self.hlist_out(&child, content, cursor, fonts_used, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -822,7 +884,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.vlist_out(&child, content, cursor, fonts_used)?;
+                        self.vlist_out(&child, content, cursor, fonts_used, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -856,7 +918,7 @@ impl Vm {
                     match leader {
                         Some(leader_id) => self.vlist_leader(
                             id, subtype, leader_id, rule_ht, this_box, content, cursor, left_edge,
-                            top_edge, fonts_used,
+                            top_edge, fonts_used, level,
                         )?,
                         None => cursor.v += rule_ht,
                     }
@@ -870,7 +932,18 @@ impl Vm {
                         at: id,
                     });
                 }
-                Node::Whatsit(w) => self.out_whatsit(id, w, content, cursor)?,
+                Node::Whatsit(w) => self.out_whatsit(
+                    id,
+                    w,
+                    content,
+                    cursor,
+                    level,
+                    this_box,
+                    MarkAnchor {
+                        left_edge,
+                        y: top_edge + this_box.height as i64,
+                    },
+                )?,
                 Node::Ins { .. }
                 | Node::Mark { .. }
                 | Node::Adjust(_)
@@ -910,6 +983,7 @@ impl Vm {
         base_line: i64,
         left_edge: i64,
         fonts_used: &mut Vec<(u32, PdfObjId)>,
+        level: i32,
     ) -> Result<(), ShipoutError> {
         let leader = self
             .nodes
@@ -972,9 +1046,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, fonts_used)
+                            self.vlist_out(&box_node, content, cursor, fonts_used, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, fonts_used)
+                            self.hlist_out(&box_node, content, cursor, fonts_used, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -1010,6 +1084,7 @@ impl Vm {
         left_edge: i64,
         top_edge: i64,
         fonts_used: &mut Vec<(u32, PdfObjId)>,
+        level: i32,
     ) -> Result<(), ShipoutError> {
         let leader = self
             .nodes
@@ -1073,9 +1148,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, fonts_used)
+                            self.vlist_out(&box_node, content, cursor, fonts_used, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, fonts_used)
+                            self.hlist_out(&box_node, content, cursor, fonts_used, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -1229,6 +1304,9 @@ impl Vm {
         w: Whatsit,
         content: &mut ContentBuilder,
         cursor: &Cursor,
+        level: i32,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
     ) -> Result<(), ShipoutError> {
         match w {
             Whatsit::Open { .. } | Whatsit::Write { .. } | Whatsit::Close { .. } => {
@@ -1245,19 +1323,24 @@ impl Vm {
                 at: id,
                 bytes: Vec::new(),
             }),
-            Whatsit::Pdf(p) => self.out_pdf_whatsit(id, p, content, cursor),
+            Whatsit::Pdf(p) => {
+                self.out_pdf_whatsit(id, p, content, cursor, level, parent_box, anchor)
+            }
         }
     }
 
-    /// `pdf_out_literal` (`pdftex.web:18575`) and `pdf_out_colorstack`
-    /// (`:18599`).  Both run at the exact list position; literals carry the
-    /// current cursor for the `set_origin` mode.
+    /// `pdf_out_literal` (`pdftex.web:18575`), `pdf_out_colorstack`
+    /// (`:18599`), and the page-mark branches of `pdf_hlist_out`/
+    /// `pdf_vlist_out`.  Everything runs at the exact list position.
     fn out_pdf_whatsit(
         &mut self,
         id: NodeId,
         whatsit: PdfWhatsit,
         content: &mut ContentBuilder,
         cursor: &Cursor,
+        level: i32,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
     ) -> Result<(), ShipoutError> {
         match whatsit {
             PdfWhatsit::Literal { late, mode, tokens } => {
@@ -1428,15 +1511,752 @@ impl Vm {
                 self.pdf_pending_objects.push(object.number() as i32);
                 Ok(())
             }
-            PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {
-                node: "pdf destination whatsit",
-                at: id,
-            }),
+            PdfWhatsit::Annot {
+                object,
+                width,
+                height,
+                depth,
+                data,
+            } => {
+                self.do_annot(
+                    object, width, height, depth, data, cursor, parent_box, anchor,
+                )
+            }
+            PdfWhatsit::StartLink {
+                object,
+                width,
+                height,
+                depth,
+                attr,
+                action,
+            } => self.do_link(
+                object, width, height, depth, attr, action, level, cursor, parent_box, anchor,
+            ),
+            PdfWhatsit::EndLink => self.end_link(level, cursor, content.page_height()),
+            PdfWhatsit::Dest {
+                id,
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+            } => self.do_dest(
+                id,
+                dest_type,
+                zoom,
+                width,
+                height,
+                depth,
+                cursor,
+                parent_box,
+                anchor,
+                content.page_height(),
+            ),
             PdfWhatsit::Other { .. } => Err(ShipoutError::UnsupportedWhatsit {
                 node: "pdf whatsit",
                 at: id,
             }),
         }
+    }
+
+    fn mark_dimension(value: i64) -> Result<i32, ShipoutError> {
+        i32::try_from(value).map_err(|_| ShipoutError::DimensionOverflow { at: NodeId(0) })
+    }
+
+    /// `set_rect_dimens` (`pdftex.web:36434-36462`).
+    #[allow(clippy::too_many_arguments)]
+    fn set_rect_dimens(
+        &mut self,
+        parent_box: &BoxNode,
+        x: i64,
+        y: i64,
+        w: i32,
+        h: i32,
+        d: i32,
+        margin: i32,
+        cursor: &Cursor,
+        page_height: i32,
+    ) -> Result<PdfRect, ShipoutError> {
+        let running = |value: i32| value == NULL_FLAG;
+        let left = cursor.h;
+        let right = if running(w) {
+            x + parent_box.width as i64
+        } else {
+            cursor.h + w as i64
+        };
+        let top = if running(h) {
+            y - parent_box.height as i64
+        } else {
+            cursor.v - h as i64
+        };
+        let bottom = if running(d) {
+            y + parent_box.depth as i64
+        } else {
+            cursor.v + d as i64
+        };
+        let mut left = Self::mark_dimension(left)?;
+        let mut right = Self::mark_dimension(right)?;
+        let mut top = Self::mark_dimension(top)?;
+        let mut bottom = Self::mark_dimension(bottom)?;
+        if self.pdf_graphics.matrix_used() {
+            let (llx, lly, urx, ury) = self.pdf_graphics.transform_rect(
+                left,
+                page_height.wrapping_sub(bottom),
+                right,
+                page_height.wrapping_sub(top),
+            );
+            left = llx;
+            bottom = page_height.wrapping_sub(lly);
+            right = urx;
+            top = page_height.wrapping_sub(ury);
+        }
+        let margin = margin as i64;
+        Ok(PdfRect {
+            left: Self::mark_dimension(left as i64 - margin)?,
+            top: Self::mark_dimension(top as i64 - margin)?,
+            right: Self::mark_dimension(right as i64 + margin)?,
+            bottom: Self::mark_dimension(bottom as i64 + margin)?,
+        })
+    }
+
+    /// `set_rect_dimens` only for the destination types that use it.
+    #[allow(clippy::too_many_arguments)]
+    fn dest_rect(
+        &mut self,
+        dest_type: PdfDestType,
+        width: i32,
+        height: i32,
+        depth: i32,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
+        cursor: &Cursor,
+        page_height: i32,
+    ) -> Result<PdfRect, ShipoutError> {
+        let margin = self.eqtb.dimen_par(PDF_DEST_MARGIN_CODE);
+        let uses_rect = match dest_type {
+            PdfDestType::Xyz
+            | PdfDestType::FitH
+            | PdfDestType::FitV
+            | PdfDestType::FitBH
+            | PdfDestType::FitBV
+            | PdfDestType::FitR => self.pdf_graphics.matrix_used(),
+            PdfDestType::Fit | PdfDestType::FitB => false,
+        };
+        if uses_rect || dest_type == PdfDestType::FitR {
+            let (w, h, d) = if dest_type == PdfDestType::FitR {
+                (width, height, depth)
+            } else {
+                (0, 0, 0)
+            };
+            return self.set_rect_dimens(
+                parent_box, anchor.left_edge, anchor.y, w, h, d, margin, cursor, page_height,
+            );
+        }
+        let mut rect = PdfRect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        match dest_type {
+            PdfDestType::Xyz => {
+                rect.left = Self::mark_dimension(cursor.h)?;
+                rect.top = Self::mark_dimension(cursor.v)?;
+            }
+            PdfDestType::FitH | PdfDestType::FitBH => {
+                rect.top = Self::mark_dimension(cursor.v)?;
+            }
+            PdfDestType::FitV | PdfDestType::FitBV => {
+                rect.left = Self::mark_dimension(cursor.h)?;
+            }
+            PdfDestType::Fit | PdfDestType::FitB | PdfDestType::FitR => {}
+        }
+        Ok(rect)
+    }
+
+    /// `<Create link annotations for the current hbox if needed>`
+    /// (`pdftex.web:18790-18797`).
+    fn append_running_links(
+        &mut self,
+        level: i32,
+        parent_box: &BoxNode,
+        left_edge: i64,
+        base_line: i64,
+        page_height: i32,
+    ) -> Result<(), ShipoutError> {
+        let generation = self.pdf_marks.generation;
+        let margin = self.eqtb.dimen_par(PDF_LINK_MARGIN_CODE);
+        for index in 0..self.pdf_marks.link_stack.len() {
+            if self.pdf_marks.link_stack[index].nesting_level != level {
+                continue;
+            }
+            let link = self.pdf_marks.link_stack[index].link.clone();
+            let object = self
+                .state
+                .pdf_objects
+                .reserve(PdfObjectKind::Other);
+            let rect = self.set_rect_dimens(
+                parent_box,
+                left_edge,
+                base_line,
+                link.width,
+                link.height,
+                link.depth,
+                margin,
+                &Cursor { h: left_edge, v: base_line },
+                page_height,
+            )?;
+            let link_index = self.pdf_marks.links.len();
+            self.pdf_marks.links.push(PageLink {
+                object,
+                attr: link.attr.clone(),
+                action: link.action.clone(),
+                rect,
+            });
+            self.pdf_marks.link_stack[index].reference = Some((generation, link_index));
+        }
+        Ok(())
+    }
+
+    /// `do_annot` (`pdftex.web:36464-36476`).
+    #[allow(clippy::too_many_arguments)]
+    fn do_annot(
+        &mut self,
+        object: PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        data: TokenList,
+        cursor: &Cursor,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
+    ) -> Result<(), ShipoutError> {
+        if self.doing_leaders {
+            return Ok(());
+        }
+        let object = if self.state.pdf_objects.is_scheduled(object) {
+            self.state.pdf_objects.reserve(PdfObjectKind::Other)
+        } else {
+            object
+        };
+        self.state.pdf_objects.mark_scheduled(object);
+        self.state.pdf_objects.mark_annot(object);
+        let rect = self.set_rect_dimens(
+            parent_box,
+            anchor.left_edge,
+            anchor.y,
+            width,
+            height,
+            depth,
+            0,
+            cursor,
+            self.pdf_graphics_page_height(),
+        )?;
+        self.pdf_marks.annots.push(PageAnnot {
+            object,
+            data,
+            rect,
+        });
+        Ok(())
+    }
+
+    /// `do_link` (`pdftex.web:36522-36537`).
+    #[allow(clippy::too_many_arguments)]
+    fn do_link(
+        &mut self,
+        object: PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+        attr: Option<TokenList>,
+        action: PdfAction,
+        level: i32,
+        cursor: &Cursor,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
+    ) -> Result<(), ShipoutError> {
+        let object = if self.state.pdf_objects.is_scheduled(object) {
+            self.state.pdf_objects.reserve(PdfObjectKind::Other)
+        } else {
+            object
+        };
+        self.state.pdf_objects.mark_scheduled(object);
+        self.state.pdf_objects.mark_annot(object);
+        if self.pdf_marks.link_stack.len() >= 10 {
+            return Err(ShipoutError::LinkStackOverflow(10));
+        }
+        let link = PdfLinkData {
+            object,
+            width,
+            height,
+            depth,
+            attr: attr.clone(),
+            action: action.clone(),
+        };
+        let margin = self.eqtb.dimen_par(PDF_LINK_MARGIN_CODE);
+        let rect = self.set_rect_dimens(
+            parent_box,
+            anchor.left_edge,
+            anchor.y,
+            width,
+            height,
+            depth,
+            margin,
+            cursor,
+            self.pdf_graphics_page_height(),
+        )?;
+        let generation = self.pdf_marks.generation;
+        let link_index = self.pdf_marks.links.len();
+        self.pdf_marks.link_stack.push(LinkLevel {
+            nesting_level: level,
+            link,
+            reference: Some((generation, link_index)),
+        });
+        self.pdf_marks.links.push(PageLink {
+            object,
+            attr,
+            action,
+            rect,
+        });
+        Ok(())
+    }
+
+    /// `end_link` (`pdftex.web:36539-36561`).
+    fn end_link(
+        &mut self,
+        level: i32,
+        cursor: &Cursor,
+        _page_height: i32,
+    ) -> Result<(), ShipoutError> {
+        let Some(entry) = self.pdf_marks.link_stack.pop() else {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext4",
+                message: "pdf_link_stack empty, \\pdfendlink used without \\pdfstartlink?",
+            });
+        };
+        if entry.nesting_level != level {
+            self.pdf_warning_web(
+                "",
+                b"\\pdfendlink ended up in different nesting level than \\pdfstartlink",
+                true,
+                true,
+            );
+        }
+        if entry.link.width == NULL_FLAG {
+            if let Some((generation, index)) = entry.reference {
+                if generation == self.pdf_marks.generation && index < self.pdf_marks.links.len() {
+                    let margin = self.eqtb.dimen_par(PDF_LINK_MARGIN_CODE);
+                    if self.pdf_graphics.matrix_used() {
+                        let target = Self::mark_dimension(cursor.h + margin as i64)?;
+                        let (llx, lly, urx, ury) = self.pdf_graphics.recalculate_rect(target);
+                        let page_height = self.pdf_graphics_page_height();
+                        let rect = &mut self.pdf_marks.links[index].rect;
+                        rect.left = llx.wrapping_sub(margin);
+                        rect.top = page_height.wrapping_sub(ury).wrapping_sub(margin);
+                        rect.right = urx.wrapping_add(margin);
+                        rect.bottom = page_height.wrapping_sub(lly).wrapping_add(margin);
+                    } else {
+                        let right = Self::mark_dimension(cursor.h + margin as i64)?;
+                        self.pdf_marks.links[index].rect.right = right;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `do_dest` (`pdftex.web:36704-36758`).
+    #[allow(clippy::too_many_arguments)]
+    fn do_dest(
+        &mut self,
+        id: PdfDestId,
+        dest_type: PdfDestType,
+        zoom: Option<i32>,
+        width: i32,
+        height: i32,
+        depth: i32,
+        cursor: &Cursor,
+        parent_box: &BoxNode,
+        anchor: MarkAnchor,
+        page_height: i32,
+    ) -> Result<(), ShipoutError> {
+        if self.doing_leaders {
+            return Ok(());
+        }
+        let object = match &id {
+            PdfDestId::Num(number) => {
+                self.state.pdf_objects.get_or_create_num_dest(*number)
+            }
+            PdfDestId::Name(tokens) => {
+                let name = self.tokens_to_string(tokens);
+                self.state.pdf_objects.get_or_create_named_dest(name)
+            }
+        };
+        if self.state.pdf_objects.is_defined(object) {
+            self.warn_dest_dup(
+                &id,
+                "has been already used, duplicate ignored",
+            );
+            return Ok(());
+        }
+        self.state.pdf_objects.mark_defined(object);
+        let rect = self.dest_rect(
+            dest_type, width, height, depth, parent_box, anchor, cursor, page_height,
+        )?;
+        self.pdf_marks.dests.push(PageDest {
+            object,
+            dest_type,
+            zoom,
+            rect,
+        });
+        Ok(())
+    }
+
+    fn pdf_graphics_page_height(&self) -> i32 {
+        // `GraphicsState::begin_page` records the media height; content
+        // traversal uses the same value.
+        self.pdf_graphics.page_height_value()
+    }
+
+    /// `<Check for non-existing pages>` and
+    /// `<Check for non-existing destinations>` (`pdftex.web:20013-20058`).
+    /// Forward page references that never became pages warn and stay free;
+    /// unresolved destination objects are replaced by `[first-page /Fit]`,
+    /// exactly as `pdf_fix_dest`.
+    pub(crate) fn fix_missing_pdf_marks(&mut self, first_page: PdfObjId) {
+        let mut pages: Vec<(i32, PdfObjId, bool)> = self
+            .state
+            .pdf_objects
+            .objects_of_kind(PdfObjectKind::Page)
+            .into_iter()
+            .filter_map(|(id, ident, defined)| match ident {
+                Some(crate::pdf::object::PdfObjIdentifier::Num(n)) => Some((*n, id, defined)),
+                _ => None,
+            })
+            .collect();
+        // `head_tab[obj_type_page]` is sorted by descending page number.
+        pages.sort_by(|a, b| b.0.cmp(&a.0));
+        for (number, _, defined) in pages {
+            if !defined {
+                let mut message = b"Page ".to_vec();
+                message.extend_from_slice(number.to_string().as_bytes());
+                message.extend_from_slice(b" has been referenced but does not exist!");
+                self.pdf_warning_web("dest", &message, true, false);
+                self.print_ln();
+                self.print_ln();
+            }
+        }
+
+        // `head_tab[obj_type_dest]` is a prepend list: reverse creation order.
+        let mut dests: Vec<(
+            PdfObjId,
+            Option<crate::pdf::object::PdfObjIdentifier>,
+            bool,
+        )> = self
+            .state
+            .pdf_objects
+            .objects_of_kind(PdfObjectKind::Dest)
+            .into_iter()
+            .map(|(id, ident, defined)| (id, ident.cloned(), defined))
+            .collect();
+        dests.sort_by(|a, b| b.0.cmp(&a.0));
+        for (id, ident, defined) in dests {
+            if defined {
+                continue;
+            }
+            let mut message = match ident {
+                Some(crate::pdf::object::PdfObjIdentifier::Name(name)) => {
+                    let mut out = b"name{".to_vec();
+                    out.extend_from_slice(&name);
+                    out.push(b'}');
+                    out
+                }
+                Some(crate::pdf::object::PdfObjIdentifier::Num(number)) => {
+                    format!("num{number}").into_bytes()
+                }
+                None => b"num0".to_vec(),
+            };
+            message.extend_from_slice(
+                b" has been referenced but does not exist, replaced by a fixed one",
+            );
+            self.pdf_warning_web("dest", &message, true, false);
+            self.print_ln();
+            self.print_ln();
+            let body = format!("[{} 0 R /Fit]", first_page.0).into_bytes();
+            self.state.pdf_objects.put(id, body);
+            self.state.pdf_objects.mark_defined(id);
+        }
+    }
+
+    /// `<Write out pending PDF marks>` (`pdftex.web:19586-19605`): general
+    /// annotations, then link annotations, then destination objects.  This
+    /// runs after the Page/Pages allocation and before the resources
+    /// dictionary; expanded token lists are rendered here.
+    fn finalize_page_marks(
+        &mut self,
+        page: PdfObjId,
+        page_height: i32,
+    ) -> Result<(Vec<PdfObjId>, Vec<(PdfObjId, Vec<u8>)>), ShipoutError> {
+        let annots = std::mem::take(&mut self.pdf_marks.annots);
+        let links = std::mem::take(&mut self.pdf_marks.links);
+        let dests = std::mem::take(&mut self.pdf_marks.dests);
+        let mut refs = Vec::with_capacity(annots.len() + links.len());
+        let mut bodies = Vec::with_capacity(annots.len() + links.len() + dests.len());
+        let config = *self.pdf_doc.as_ref().expect("initialized").config();
+
+        for annot in annots {
+            let data = self.tokens_to_string(&annot.data);
+            let mut body = b"<<\n/Type /Annot\n".to_vec();
+            if !data.is_empty() {
+                body.extend_from_slice(&data);
+                body.push(b'\n');
+            }
+            Self::push_rect(&mut body, annot.rect, page_height, &config);
+            body.extend_from_slice(b">>");
+            bodies.push((annot.object, body));
+            refs.push(annot.object);
+        }
+
+        for link in links {
+            let mut body = b"<<\n/Type /Annot\n".to_vec();
+            let user_action = matches!(link.action.kind, PdfActionKind::User { .. });
+            if !user_action {
+                body.extend_from_slice(b"/Subtype /Link\n");
+            }
+            if let Some(attr) = &link.attr {
+                let attr = self.tokens_to_string(attr);
+                if !attr.is_empty() {
+                    body.extend_from_slice(&attr);
+                    body.push(b'\n');
+                }
+            }
+            Self::push_rect(&mut body, link.rect, page_height, &config);
+            let action = self.write_action(&link.action)?;
+            if user_action {
+                if !action.is_empty() {
+                    body.extend_from_slice(&action);
+                    if !action.ends_with(b"\n") {
+                        body.push(b'\n');
+                    }
+                }
+            } else {
+                body.extend_from_slice(b"/A ");
+                body.extend_from_slice(&action);
+                if !action.ends_with(b"\n") {
+                    body.push(b'\n');
+                }
+            }
+            body.extend_from_slice(b">>");
+            bodies.push((link.object, body));
+            refs.push(link.object);
+        }
+
+        for dest in dests {
+            let body = self.dest_object_body(&dest, page, page_height, &config);
+            bodies.push((dest.object, body));
+        }
+        Ok((refs, bodies))
+    }
+
+    fn push_mag_bp(out: &mut Vec<u8>, value: i32, config: &PdfConfig) {
+        out.extend_from_slice(
+            format_mag_bp(value, config.mag, config.decimal_digits).as_bytes(),
+        );
+    }
+
+    /// `pdf_rectangle` (`pdftex.web:16406-16414`).
+    fn push_rect(out: &mut Vec<u8>, rect: PdfRect, page_height: i32, config: &PdfConfig) {
+        out.extend_from_slice(b"/Rect [");
+        Self::push_mag_bp(out, rect.left, config);
+        out.push(b' ');
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.bottom), config);
+        out.push(b' ');
+        Self::push_mag_bp(out, rect.right, config);
+        out.push(b' ');
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.top), config);
+        out.extend_from_slice(b"]\n");
+    }
+
+    fn push_rect_spec(out: &mut Vec<u8>, rect: PdfRect, page_height: i32, config: &PdfConfig) {
+        Self::push_mag_bp(out, rect.left, config);
+        out.push(b' ');
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.bottom), config);
+        out.push(b' ');
+        Self::push_mag_bp(out, rect.right, config);
+        out.push(b' ');
+        Self::push_mag_bp(out, page_height.wrapping_sub(rect.top), config);
+    }
+
+    /// `<Write out PDF mark destinations@>` (`pdftex.web:19638-19700`).
+    fn dest_object_body(
+        &self,
+        dest: &PageDest,
+        page: PdfObjId,
+        page_height: i32,
+        config: &PdfConfig,
+    ) -> Vec<u8> {
+        let named = self
+            .state
+            .pdf_objects
+            .objects_of_kind(PdfObjectKind::Dest)
+            .into_iter()
+            .find(|(id, _, _)| *id == dest.object)
+            .and_then(|(_, ident, _)| ident)
+            .is_some_and(|ident| matches!(ident, crate::pdf::object::PdfObjIdentifier::Name(_)));
+        let mut out = if named { b"<<\n/D [".to_vec() } else { b"[".to_vec() };
+        out.extend_from_slice(format!("{} 0 R ", page.0).as_bytes());
+        match dest.dest_type {
+            PdfDestType::Xyz => {
+                out.extend_from_slice(b"/XYZ ");
+                Self::push_mag_bp(&mut out, dest.rect.left, config);
+                out.push(b' ');
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
+                out.push(b' ');
+                match dest.zoom {
+                    None => out.extend_from_slice(b"null"),
+                    Some(zoom) => {
+                        // Pascal `div`/`mod`: truncation toward zero.
+                        out.extend_from_slice(format!("{}.{}", zoom / 1000, zoom % 1000).as_bytes());
+                    }
+                }
+            }
+            PdfDestType::Fit => out.extend_from_slice(b"/Fit"),
+            PdfDestType::FitH => {
+                out.extend_from_slice(b"/FitH ");
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
+            }
+            PdfDestType::FitV => {
+                out.extend_from_slice(b"/FitV ");
+                Self::push_mag_bp(&mut out, dest.rect.left, config);
+            }
+            PdfDestType::FitB => out.extend_from_slice(b"/FitB"),
+            PdfDestType::FitBH => {
+                out.extend_from_slice(b"/FitBH ");
+                Self::push_mag_bp(&mut out, page_height.wrapping_sub(dest.rect.top), config);
+            }
+            PdfDestType::FitBV => {
+                out.extend_from_slice(b"/FitBV ");
+                Self::push_mag_bp(&mut out, dest.rect.left, config);
+            }
+            PdfDestType::FitR => {
+                out.extend_from_slice(b"/FitR ");
+                Self::push_rect_spec(&mut out, dest.rect, page_height, config);
+            }
+        }
+        if named {
+            out.extend_from_slice(b"]\n>>");
+        } else {
+            out.extend_from_slice(b"]");
+        }
+        out
+    }
+
+    /// `write_action` (`pdftex.web:36290-36431`).  Token lists are rendered
+    /// here, at the mark write point, with the live escape/printer state.
+    fn write_action(&mut self, action: &PdfAction) -> Result<Vec<u8>, ShipoutError> {
+        let mut out = Vec::new();
+        if let PdfActionKind::User { tokens } = &action.kind {
+            let data = self.tokens_to_string(tokens);
+            if !data.is_empty() {
+                out.extend_from_slice(&data);
+                out.push(b'\n');
+            }
+            return Ok(out);
+        }
+        out.extend_from_slice(b"<< ");
+        if let Some(file) = &action.file {
+            let file = self.tokens_to_string(file);
+            out.extend_from_slice(b"/F ");
+            crate::pdf::link::push_pdf_string(&mut out, &file);
+            out.push(b' ');
+            if action.new_window > 0 {
+                out.extend_from_slice(if action.new_window == 1 {
+                    b"/NewWindow true "
+                } else {
+                    b"/NewWindow false "
+                });
+            }
+        }
+        match &action.kind {
+            PdfActionKind::Page { page, tokens } => {
+                if action.file.is_none() {
+                    let object = self.state.pdf_objects.get_or_create_page(*page);
+                    out.extend_from_slice(format!("/S /GoTo /D [{} 0 R ", object.0).as_bytes());
+                } else {
+                    out.extend_from_slice(format!("/S /GoToR /D [{} ", page - 1).as_bytes());
+                }
+                let tokens = self.tokens_to_string(tokens);
+                out.extend_from_slice(&tokens);
+                out.extend_from_slice(b"]");
+            }
+            PdfActionKind::Goto { named, num } => {
+                let d = if action.file.is_none() {
+                    out.extend_from_slice(b"/S /GoTo ");
+                    match named {
+                        None => Some(
+                            self.state
+                                .pdf_objects
+                                .get_or_create_num_dest(num.unwrap_or(0)),
+                        ),
+                        Some(_) => None,
+                    }
+                } else {
+                    out.extend_from_slice(b"/S /GoToR ");
+                    None
+                };
+                if let Some(named) = named {
+                    let name = self.tokens_to_string(named);
+                    // Even a remote/named action creates the local
+                    // destination object for a local GoTo (`get_obj` is
+                    // called before the named branch).  Above, `d` is None
+                    // for named; create it now for the local case.
+                    if action.file.is_none() {
+                        self.state.pdf_objects.get_or_create_named_dest(name.clone());
+                    }
+                    out.extend_from_slice(b"/D ");
+                    crate::pdf::link::push_pdf_string(&mut out, &name);
+                } else if action.file.is_none() {
+                    out.extend_from_slice(format!("/D {} 0 R", d.expect("created").0).as_bytes());
+                } else {
+                    return Err(ShipoutError::PdfError {
+                        primitive: "ext4",
+                        message: "`goto' option cannot be used with both `file' and `num'",
+                    });
+                }
+            }
+            PdfActionKind::Thread { named, num } => {
+                let named_bytes = named
+                    .as_ref()
+                    .map(|name| self.tokens_to_string(name));
+                let d = if action.file.is_none() {
+                    out.extend_from_slice(b"/S /Thread ");
+                    Some(match &named_bytes {
+                        Some(name) => self
+                            .state
+                            .pdf_objects
+                            .get_or_create_thread(Some(name.clone()), None),
+                        None => self
+                            .state
+                            .pdf_objects
+                            .get_or_create_thread(None, *num),
+                    })
+                } else {
+                    out.extend_from_slice(b"/S /Thread ");
+                    None
+                };
+                if let Some(name) = &named_bytes {
+                    out.extend_from_slice(b"/D ");
+                    crate::pdf::link::push_pdf_string(&mut out, name);
+                } else if action.file.is_none() {
+                    out.extend_from_slice(format!("/D {} 0 R", d.expect("created").0).as_bytes());
+                } else {
+                    out.extend_from_slice(format!("/D {}", num.unwrap_or(0)).as_bytes());
+                }
+            }
+            PdfActionKind::User { .. } => unreachable!("handled above"),
+        }
+        out.extend_from_slice(b" >>\n");
+        Ok(out)
     }
 }
 

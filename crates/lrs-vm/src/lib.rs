@@ -155,7 +155,7 @@ pub struct State {
     /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
     /// and emitted bodies are runtime-only; format capture keeps the typed
     /// expanded raw-definition token lists and object-number sequence
-    /// (schema 22).
+    /// (schema 23).
     pub pdf_objects: crate::pdf::object::ObjectStore,
 
     // §301-310: input stacks.
@@ -349,6 +349,13 @@ pub struct Vm {
     /// `pos_stack`/`matrix_stack` for `\pdfsave`/`\pdfrestore`/
     /// `\pdfsetmatrix` (`utils.c:1276-1400`): runtime-only page state.
     pub(crate) pdf_graphics: crate::pdf::graphics::GraphicsState,
+    /// Page-local annotation/link/destination lists and the running-link
+    /// stack (`pdftex.web:36293-36295`, `:36498`): runtime-only.
+    pub(crate) pdf_marks: crate::pdf::link::PdfMarks,
+    /// `pdf_last_annot`/`pdf_last_link` (`pdftex.web:34911-34924`): C globals,
+    /// not format state.
+    pub(crate) pdf_last_annot: i32,
+    pub(crate) pdf_last_link: i32,
     /// `pdftex.web:36185`: true while a leader replica is being output.
     /// Deferred `\openout`/`\write`/`\closeout` are skipped in that state.
     /// Render-only and never serialized.
@@ -545,6 +552,9 @@ impl Vm {
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
+            pdf_marks: crate::pdf::link::PdfMarks::default(),
+            pdf_last_annot: 0,
+            pdf_last_link: 0,
             doing_leaders: false,
             pdf_last_x_pos: 0,
             pdf_last_y_pos: 0,
@@ -1144,6 +1154,10 @@ impl Vm {
     }
 
     fn finish_pdf_output(&mut self) -> Option<(String, usize, usize)> {
+        let first_page = self.pdf_doc.as_ref().and_then(|doc| doc.first_page());
+        if let Some(first_page) = first_page {
+            self.fix_missing_pdf_marks(first_page);
+        }
         let doc = self.pdf_doc.take()?;
         if doc.page_count() == 0 {
             // pdfTeX opened the file at the first `\pdfobj`/shipout

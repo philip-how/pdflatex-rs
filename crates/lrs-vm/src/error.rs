@@ -98,6 +98,37 @@ impl Vm {
         self.print_ln();
     }
 
+    /// `pdf_warning(t, p, prepend_nl, append_nl)` from `pdftex.web:15640`
+    /// (the web routine, not the C `pdftex_warn`): no invocation name.
+    pub(crate) fn pdf_warning_web(
+        &mut self,
+        tag: &str,
+        message: &[u8],
+        prepend_nl: bool,
+        append_nl: bool,
+    ) {
+        if self.interaction == ERROR_STOP_MODE {
+            self.host.flush_term();
+        }
+        if prepend_nl {
+            self.print_ln();
+        }
+        self.print_str("pdfTeX warning");
+        if !tag.is_empty() {
+            self.print_str(" (");
+            self.print_str(tag);
+            self.print_str(")");
+        }
+        self.print_str(": ");
+        self.print_bytes(&message[..message.len().min(1023)]);
+        if append_nl {
+            self.print_ln();
+        }
+        if self.history == SPOTLESS {
+            self.history = WARNING_ISSUED;
+        }
+    }
+
     fn give_err_help(&mut self) {
         let list = self.eqtb.toks_par(ERR_HELP_LOC);
         if !list.is_empty() {
