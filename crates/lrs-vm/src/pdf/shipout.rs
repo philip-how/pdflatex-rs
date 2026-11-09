@@ -2171,7 +2171,7 @@ impl Vm {
                     );
                 }
             }
-            let rotate = info.raw_rotate;
+            let rotate = info.rotate;
             if rotate != 0 && rotate % 90 == 0 {
                 let scale = match rotate {
                     90 => Some((
