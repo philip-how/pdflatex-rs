@@ -104,18 +104,17 @@ next.  Keep it short; replace, don't append history.
    aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
    link/active~ package proofs remain scoped evidence, not broad parity.
    Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **PDF import candidate NOT merged:** origin/t3/native-pdf-page-inclusion
-   f35383cf + narrow normalized-rotation fix (see feature HEAD).
-   Schema27/190PDFtests, reportedfullsuiteGREEN. Sol ordinary-PDF review
-   /tmp/pdf-review-focused/REVIEW.md found four valid-input incompatibilities:
-   ASCIIHex contents arrays silently copied encoded bytes on decoder error;
-   rawnegativeRotate omittedMatrix (now usesnormalizedrotation, needsregression);
-   CropBox lacked MediaBox intersection; defaultcopyfonts0 ignored realmap
-   replacement, CMR10vsCMBX10 different raster. DeepSeek must implement actual
-   filter chain decoding/effectivepageboxes and eligible imported-font map/
-   encoding/descriptor pipeline, not warning+copy fallback. Preserve ordinary
-   copied fonts when source requires, no forcedcopyfonts1 or gate weakening.
-   One batched focused re-review after corrections. Hardstop BEFORE
+3. **PDF import candidate NOT merged:** origin/t3/pdf-import-font-replacement
+   58088f5 + narrow first-entry PS-index lookup fix (see feature HEAD).
+   Schema27/199PDFtests, reportedfullsuiteGREEN. Original filter/rotation/
+   pagebox/defaultreplacement repros pass re-review; new P1s found in shared
+   font identity: unordered TFM map iteration (now uses existing ps_entries
+   first-link index) and PS-name-only descriptor/program cache over-sharing
+   distinct source-valid programs. Evidence /tmp/pdf-rereview-58088/REVIEW.md.
+   DeepSeek must repair cache keys throughout import/native-font integration
+   using source descriptor/fontfile identity, retain legitimate sharing and
+   pin duplicate-map and same-name different-program raster proofs. One
+   focused batched re-review before merge. Hardstop BEFORE
    2026-11-10T00:55:00.000Z; scheduled pause verified enabled.
 4. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
