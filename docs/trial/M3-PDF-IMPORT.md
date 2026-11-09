@@ -130,6 +130,19 @@ entry whose program file is unavailable is not a hit and the source font is
 copied. Everything else is copied verbatim; there is no substitution based
 on a TFM name, glyph stream rewrite or warning-only fallback.
 
+Replacement selection ports `mapfile.c`'s `ps_tree`, not the TFM index or a
+HashMap iteration: the first map line per `(ps_name, slant, extend)` that
+has an included Type 1 font file owns the PostScript link. A duplicate TFM
+line returns from `avl_do_entry` before the PostScript link, so it cannot
+introduce an alias; a duplicate PostScript link is ignored. `lookup_fontmap`
+then checks the actual program file. If the first link's file is missing,
+the source has no valid entry (later same-slant aliases are not in
+`ps_tree`) and the embedded font is copied; there is no fallback to a later
+available alias. Accepted entries have zero slant/extend because transformed
+map lines remain an explicit unsupported profile; those flags are still part
+of the typed identity keys so an unsupported transformation can never be
+silently treated as an untransformed face.
+
 A hit allocates a replacement font dictionary, `/Encoding` and descriptor
 using the actual map program (PFB/PFA Type 1). The dictionary keeps the
 source `/Widths`, `/ToUnicode`, `FirstChar`/`LastChar` and every other
@@ -156,13 +169,37 @@ shared exactly by the source reference identity.
 
 Replacement object identity is shared per source font reference (the `InObj`
 map), so repeated selections, pages and imports reference one font
-dictionary/encoding. Descriptor, font-file and `/BaseFont` name objects are
-cached per PostScript face in the runtime `FontCache`, analogous to the
-source global `fd_tree`: different source documents, repeated page selections
-and a native Type 1 TFM font with the same face all share one descriptor and
-program object. The cache is rebuilt after a format load and is never dumped.
-The `m311-pdf-fontnative` gate asserts the imported replacement and native
-`cmbx10` font reference the same descriptor and match the oracle raster.
+dictionary/encoding. Descriptor, font-file and `/BaseFont` name objects use
+explicit typed keys derived from the actual source map identity in the
+runtime `FontCache`, matching the source global trees:
+
+- `FontProgramKey` is the exact `<fontfile` token (`fm->ff_name`), matching
+  `ff_tree`/`comp_ff_entry`. It is not the PostScript name, a canonical path
+  or a program hash: two map aliases that spell the same file differently are
+  distinct source programs, while repeated use of the same token shares the
+  program object.
+- `FontDescriptorKey` is that program key plus slant/extend, matching
+  `fd_tree`/`comp_fd_entry`. Different files that carry the same
+  `/FontName` therefore keep separate descriptors and FontFile objects; a
+  native TFM font and an imported replacement that select the same map file
+  legitimately share one descriptor/program. The indirect `/BaseFont` name
+  object is the descriptor's lazy `fn_objnum` and is filled on first import
+  use even if a native writer created the descriptor first.
+- Native font dictionaries remain `fo_tree`-scoped by TFM name, independent
+  of descriptor/program sharing. Imported replacement dictionaries remain
+  per source font reference and keep their source `/Widths`, `/Encoding` and
+  `/ToUnicode` even when their descriptor is shared. The caches are rebuilt
+  after a format load and are never dumped; no schema/DTO layout changes.
+
+The committed gates prove the source separation and sharing: first-link
+duplicate selection and its reversed-order control, an unavailable first
+program that copies the source font, same-file imported/native descriptor
+and program sharing, distinct same-`FontName` programs in both
+native/import orders, two source documents sharing one replacement program
+while keeping their own Widths/Encoding/CMap, and two native TFM
+dictionaries sharing a descriptor/program without sharing Widths. All
+compare the pinned pdfTeX oracle at page/form stream, font identity,
+encoding/Widths/CMap and 144 dpi raster level.
 
 ## Profile boundaries (explicit)
 
@@ -263,8 +300,37 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   builds a format at fixed 0, changes to 1 before `\dump`, reloads, and
   matches this direct copy oracle.
 - `m311-pdf-fontnative` — a replaced imported CMBX10 font and a native
-  `cmbx10` TFM font in one document reference the same descriptor/program
-  object, mirroring the source `fd_tree`, with matching text/raster.
+  `cmbx10` TFM font in one document reference the same descriptor and
+  FontFile object, mirroring the source `fd_tree`/`ff_tree`, with matching
+  text/raster.
+- `m311-pdf-fontdup` — an ordinary duplicate PostScript map name
+  (`cmr10 CMR10 <cmr10.pfb`, `other CMR10 <cmbx10.pfb>`). Six process runs
+  must all select the first source program, keep stable descriptor/FontFile/
+  Widths object numbers, and match the oracle raster; the old unordered-map
+  code alternated faces.
+- `m311-pdf-fontdup2` — the same map with the two lines reversed: the first
+  source link is now CMBX10, proving selection follows file order rather than
+  a sorted or fixed preference.
+- `m311-pdf-fontmiss` — the first PostScript link's program file is missing
+  and the later same-name alias exists. Pinned `lookup_fontmap` has no valid
+  entry, so the subset-tagged source program/descriptor is copied; selecting
+  the later alias is a regression.
+- `m311-pdf-fontname` / `m311-pdf-fontnameswap` — imported CMR10 replaced by
+  `cmr10.pfb` plus native `cmbx10` mapped to `boldalias.pfb` (a real cmbx10
+  program whose clear `/FontName` is changed to `/CMR10`). The two faces keep
+  distinct descriptors and FontFile objects with the same PostScript name,
+  in both imported-then-native and native-then-imported order; actual
+  program lengths, BBoxes, source encoding/Widths and the 144 dpi raster are
+  asserted.
+- `m311-pdf-fontmulti` — two independent source documents both embedding
+  CMR10 plus a native boldalias face. Both imported fonts share the
+  cmr10.pfb descriptor/program, but keep their own source Widths, Encoding
+  and (for `pdf-text.pdf`) ToUnicode CMap; the native same-name face remains
+  separate.
+- `m311-fontfileshare` — native `cmr10` and `cmbx10` TFM names both map to
+  `cmbx10.pfb`: they keep distinct font dictionaries and Widths arrays but
+  share one descriptor and FontFile object, separating `fo_tree` dictionary
+  identity from `fd_tree`/`ff_tree` identity.
 - `m311-pdf-fontcff` / `m311-pdf-fontcffcopy` — an ordinary Type 1C source
   (raw CFF from a TeX Live OTF). The mapped case proves CFF charset/encoding
   names are extracted and the local map replaces the program with CMBX10;
