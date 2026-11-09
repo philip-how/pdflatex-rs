@@ -85,68 +85,34 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** bef08af, fast-forwarded from the combined
-   leaders/glyph-map/rules-PDF/Type1/text stack. Schema17, PASSING307,
-   51 PDF integration tests. Full VM/kpse/trace/reload suite GREEN after
-   final review fixes; live trace28 matches pinned pdfTeX. Evidence:
-   /tmp/lrs-final-review-full-tests.log and /tmp/lrs-final-review-pdf-tests.log.
-   Final Sol-high review of 4e69c7e found only removal help-line selection
-   and an undefined eject in the custom-output fixture; bef08af fixes both,
-   adds clean-error assertions to S3 fixtures and regenerates live oracles.
-   Previous font panic/size-switch/quantized-width/CMap fixes verified.
-2. **Genuine format/articles:** schema17 format builds without stubs,
-   11,318,462 bytes; 5,617 mappings (5,404 Numeric, 213 RawHex, 953 tfm keys).
-   Fresh format includes real unskip/unkern/unpenalty meanings. One- and
-   two-page articles exit cleanly and match media/streams/144dpi/font/CMap
-   gates. Sol independently verified a two-page article with four math
-   families. Retained format: /tmp/opencode/m3newfmt/pdflatex.lfmt.
-   Log banner/map-open and dump-statistics differences remain; no full M1
-   or broad document/PDF-parity claim. Full Type1 embedding, not subsetting.
-3. **M3.3b leaders merged:** reviewed f82d39b merged at allowed resume;
-   source tree equals reviewed candidate (only manager policy docs differ).
-   Schema17, 307 traces, 54 PDF tests; full suite GREEN in implementation.
-   Sol-high GO, independent source/live cross-checks across 227 pages and
-   all three fresh oracles passed. Evidence:
-   /tmp/leader-independent-review/REVIEW.md. No redundant review/test rerun.
-4. **M3.4 literal/colour merged:** source 1d358e4 includes reviewed
-   35261ac plus saved-colour C-string NUL-prefix correction. Full VM/kpse/
-   trace/reload GREEN, 63 PDF tests, 307 traces, schema18. Sol review found
-   only that saved-state issue; original set/push emission remains full.
-   New live four-page NUL oracle covers init/set/push/current/pop/page replay.
-   Evidence /tmp/m34-independent-review/REVIEW.md and
-   /tmp/lrs-m34-nul-full-tests.log. Thin-rule rounding fixed and covered.
-   Fresh genuine schema18 format retained at
-   /tmp/opencode/m34fmt-final/pdflatex.lfmt; clean two-page xcolor article
-   independently matches media/streams/raster/font/CMap, maps remain5617.
-5. **Graphics state merged:** reviewed 2c1d627 plus narrow parser fixes
-   3b19b92. Source schema19, 307 gates, 70 PDF tests; final full VM/kpse/
-   trace/reload GREEN (/tmp/lrs-m35-parser-full-tests.log). Sol review
-   verified all rendering/state/format/graphicx crosscases and found only
-   NUL termination and NaN-payload syntax. Fixed, live NUL oracle added and
-   malformed NaN cases explicitly fatal; original emission remains intact.
-   No repeated broad review. Genuine schema19 format retained at
-   /tmp/lrs-vm-latex-fmt.EH82S6/ours/pdflatex.lfmt; graphicx+xcolor articles
-   independently verified error-free with exact PDF/font gates.
-6. **Savepos candidate (not merged):** origin/t3/native-pdf-savepos
-   ecbd527, clean/pushed worktree t3-1c29952a, schema20/71 PDF tests,
-   full VM/kpse/trace/reload GREEN (/tmp/lrs-savepos-full-tests.log).
-   Real pdfsavepos and lastxpos/lastypos quantities update exact shipout
-   positions, including leaders; live three-page PDF/aux oracle matches.
-   Sol-high review completed NO-MERGE: print.rs meaning for pdfsavepos and
-   aliases incorrectly prints extension; shipout.rs unchecked y-coordinate
-   subtraction panics on legal dimensions (oracle exits cleanly). Evidence:
-   /tmp/savepos-independent-review/REVIEW.md and retained bounded repros.
-   Other scoped ownership/schema/position/leader checks passed. At allowed
-   resume both narrow fixes were committed on the feature: primitive meaning
-   dispatch and explicit wrapping subtraction, with focused regression.
-   Pending final-head checks, build genuine fresh schema20 format,
-   run real zref-savepos probe, then merge verified candidate. Existing
-   schema19 formats must remain rejected; no patched/fake meanings.
-7. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
-   primitives, font formats/transformations/map updates, microtype and
-   broader conformance. PLAN.md governs order. No PRs, no Actions; local
-   verification only. Avoid speculative parallel tracks or repeated broad
-   reviews. Manager directs, DeepSeek implements, GPT reviews batched work.
+1. **Reviewed trial source:** savepos acceptance e20269a merged, schema20,
+   PASSING307, 72 PDF tests. Engine source is byte-identical to reviewed
+   candidate + narrow fixes53b9c0a (tree f503cc19d3fbc79a475a5442f0910a416fb8169e).
+   Final full VM/kpse/reload:216passed,0failed,7ignored, evidence
+   /tmp/schema20-acceptance/full-tests-final.log. No duplicate broad review.
+   All earlier native packing/paragraph/math/alignment/pages/marks/fonts/
+   leaders/text/colour/literals/graphics-state slices reviewed and merged.
+2. **Genuine format/package evidence:** fresh schema20
+   /tmp/lrs-vm-latex-fmt.U9fB9V/ours/pdflatex.lfmt,11318934bytes;
+   5617mappings(5404Numeric,213Raw,953tfmkeys),runtimepositionreset0,0,
+   stablefonts. Both genuine format processes exit0; comparison differs
+   only21contentlines in dump tail (stats/filename/trailing space), not M1.
+   Two-pass real zref-savepos article exits0 with no errors, exact14position
+   pairs and byte-identical aux across engines, stablepass2. Two-page media/
+   streams/144dpi/fonts/CMap pass. Evidence /tmp/schema20-acceptance/.
+   Colour/xcolor/graphicx and ordinary one/two-page articles also verified
+   previously. Opt-in article gates remain environment-gated, not automatic.
+3. **Next substantive implementation:** PDF object lifecycle/refobj/lastobj
+   and raw resource/attribute integration, DeepSeek isolated feature. Real
+   allocation/reservation/deferred writes and valid references; no fake IDs,
+   silent unresolved slots or old LayoutResult path. New serialized variant
+   may take schema21; source runtime versus format semantics govern state.
+   One coherent batched Sol-high review before merge. Hard stop before
+   2026-11-10T00:55:00.000Z; scheduled pause verified enabled in this thread.
+4. Later: links/destinations/annotations, forms/images/metadata, remaining
+   pdfTeX primitives, font formats/maps/subsetting, microtype and broad
+   conformance. PLAN.md governs order. No PRs or Actions; local checks only.
+   Keep manager brief, DeepSeek implementation and batched GPT reviews.
 
 ## Known debts
 
