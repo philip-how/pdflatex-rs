@@ -1149,9 +1149,13 @@ impl Vm {
                 let v = i32::try_from(cursor.v)
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 if let Some((diff_h, diff_v)) = self.pdf_graphics.restore(h, v) {
-                    self.pdftex_warn(
-                        format!("Misplaced \\pdfrestore by ({diff_h}sp, {diff_v}sp)").as_bytes(),
-                    );
+                    // `checkpdfrestore` warns only for a nonzero difference.
+                    if diff_h != 0 || diff_v != 0 {
+                        self.pdftex_warn(
+                            format!("Misplaced \\pdfrestore by ({diff_h}sp, {diff_v}sp)")
+                                .as_bytes(),
+                        );
+                    }
                 } else {
                     self.pdftex_warn(b"\\pdfrestore: missing \\pdfsave");
                 }

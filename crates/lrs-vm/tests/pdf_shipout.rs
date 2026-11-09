@@ -320,6 +320,12 @@ fn saved_state_inside_leader_replicas_matches_pdftex() {
     let run = run_clean("m35-gs-leaders", "m35-transform-leaders");
     verify_against_oracle(&run);
     assert_one_page_summary(&run);
+    assert_eq!(
+        run.log.matches("Misplaced \\pdfrestore").count(),
+        1,
+        "only the final rule advance is misplaced:\n{}",
+        run.log
+    );
     let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
     // 30 leader replicas each open save and rule graphics states; the two
     // outer save/matrix scopes add the remaining four `q` lines.
