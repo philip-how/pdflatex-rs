@@ -171,6 +171,7 @@ impl Vm {
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
         self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
+        self.pdf_aborted = false;
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);
