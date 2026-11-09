@@ -974,7 +974,15 @@ fn cmap_ranges_use_current_unicode_and_last_byte() {
 
 #[test]
 fn ligatures_and_kerns_paint_their_own_characters() {
-    let run = run_clean("s2liga", "s2-ligature");
+    // This historical fixture deliberately contains an illegal horizontal
+    // \hrule inside an hbox.  Pinned pdfTeX reports the error, paints the
+    // ligatures/rules that are legal, and still writes the page; keep the
+    // recovered status/error explicit instead of treating it as positive.
+    let run = run_recovered(
+        "s2liga",
+        "s2-ligature",
+        "You can't use `\\hrule' here except with leaders.",
+    );
     verify_against_oracle(&run);
     verify_fonts(&run);
 }

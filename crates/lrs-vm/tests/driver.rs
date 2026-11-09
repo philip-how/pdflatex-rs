@@ -172,6 +172,46 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
         "recovered error removed the completed PDF"
     );
 
+    // Undefined control sequences are ordinary recovered errors too: the
+    // later page must still be written and the process must exit 1.
+    fs::write(
+        dir.join("undefined.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfpagewidth=100pt \\pdfpageheight=80pt
+\\shipout\\hbox{\\vrule width3pt height2pt}
+\\undefinedcontrolsequence
+\\shipout\\hbox{\\vrule width4pt height2pt}
+\\end
+",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args([
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "undefined.tex",
+        ])
+        .output()
+        .expect("run lrs-vm");
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "undefined control sequence did not fail the process:\n{log}"
+    );
+    assert!(
+        log.contains("! Undefined control sequence.")
+            && !log.contains("Emergency stop")
+            && log.contains("Output written on undefined.pdf (2 pages,"),
+        "undefined control sequence lost recovery/later page:\n{log}"
+    );
+
     // Warnings alone are still a successful run.
     fs::write(
         dir.join("warning.tex"),
