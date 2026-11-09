@@ -22,16 +22,12 @@ next.  Keep it short; replace, don't append history.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Paused at 2026-11-09T05:55:06Z:** active-task enumeration found no
-  paid DeepSeek delegates; only the independent Sol-high savepos review is
-  running. Savepos worktree t3-1c29952a is clean at ecbd527, identical to
-  origin/t3/native-pdf-savepos. No cancellation or WIP checkpoint required.
-  Engineering stays paused; no provider/free-tier bypass.
-  **Next event verified:** one-time 2026-11-09T10:00:00.000Z resume,
-  enabled and bound to this manager thread, task
+  **Resumed at 2026-11-09T10:00:11Z:** UTC allowed window verified.
+  Next ONE-TIME pause verified enabled and bound to this manager thread:
+  2026-11-10T00:55:00.000Z, task
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
-  Recheck actual UTC at resume, schedule and verify the next pause BEFORE
-  paid work (normally 2026-11-10T00:55:00.000Z; recalculate if delayed).
+  Every paid brief must include that hard stop; at pause cancel active paid
+  delegates and preserve WIP yourself, then schedule next allowed resume.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
@@ -140,9 +136,10 @@ next.  Keep it short; replace, don't append history.
    aliases incorrectly prints extension; shipout.rs unchecked y-coordinate
    subtraction panics on legal dimensions (oracle exits cleanly). Evidence:
    /tmp/savepos-independent-review/REVIEW.md and retained bounded repros.
-   Other scoped ownership/schema/position/leader checks passed. No fixes
-   during pricing pause. After allowed resume: correct these source-backed
-   findings with focused regressions, build genuine fresh schema20 format,
+   Other scoped ownership/schema/position/leader checks passed. At allowed
+   resume both narrow fixes were committed on the feature: primitive meaning
+   dispatch and explicit wrapping subtraction, with focused regression.
+   Pending final-head checks, build genuine fresh schema20 format,
    run real zref-savepos probe, then merge verified candidate. Existing
    schema19 formats must remain rejected; no patched/fake meanings.
 7. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
