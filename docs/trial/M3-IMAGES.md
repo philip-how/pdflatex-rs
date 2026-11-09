@@ -1,6 +1,6 @@
 # M3.10 native PNG/JPEG Image XObjects
 
-Status: implemented on `t3/cli-recovered-error-status` as two isolated
+Status: implemented on `t3/cli-recovered-error-status` as isolated
 commits on top of reviewed `7c1a924` (the CLI recovered-error status fix,
 then this image slice).  Serialized schema **26**.  This is the first native
 image slice: real `\pdfximage`/`\pdfrefximage` and the actual source image
@@ -127,6 +127,9 @@ PDF tests use explicit `run_recovered` assertions for intentional recoveries;
   `/XObject` list; a page that references both a form and its image keeps
   both entries.  This is proven by `m310-images-forms` (copied box,
   leaders, `\pdfsetmatrix`, color stack, two pages, nested form resources).
+  The Page `/Group` value is captured at traversal time, before form output;
+  an alpha image used only inside a form does not leak a group into the
+  enclosing page (`m310-alpha-form`).
 - Runtime file bytes are dropped after the image object is written, like
   `delete_image`; the source metadata/queries remain.  The shared
   transparent page group is a real object in the persistent object table.
@@ -235,9 +238,9 @@ pdflatex:
 KEEP=1 LRS_VM=$PWD/target/release/lrs-vm scripts/vm-latex-fmt.sh none
 ```
 
-- work dir `/tmp/lrs-vm-latex-fmt.l8WWNU`; `ours/pdflatex.lfmt`
+- work dir `/tmp/lrs-vm-latex-fmt.BO8VMM`; `ours/pdflatex.lfmt`
   11,325,003 bytes, header `LRSFMT01` schema 26;
-- pdfTeX 4.71 s, lrs-vm 8.42 s, both exit 0; normalized logs differ first
+- pdfTeX 4.72 s, lrs-vm 8.32 s, both exit 0; normalized logs differ first
   at the known dump-statistics/filename tail (1,439 vs 1,457 lines), not in
   loaded content;
 - the ignored `actual_real_format_map_and_primitives` and
