@@ -109,15 +109,21 @@ next.  Keep it short; replace, don't append history.
    Sol-high GO, independent source/live cross-checks across 227 pages and
    all three fresh oracles passed. Evidence:
    /tmp/leader-independent-review/REVIEW.md. No redundant review/test rerun.
-4. **Next implementation: M3.4 literal/colour slice**, DeepSeek on isolated
-   feature branch from current trial. Genuine pdfliteral and pdfcolorstack
-   family with source modes, runtime state/whatsits/ownership and colour
-   package oracle; no fake primitives or silent unknown special drops.
-   Include the inherited ordinary thin-rule rounding discrepancy recorded
-   in leader review (content.rs half-sp case, candidate y278.4559 vs oracle
-   278.456 at decimaldigits4). Batch with new backend work and review once.
-   Hard stop 2026-11-09T05:55:00.000Z, checkpoint every five minutes.
-5. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
+4. **M3.4 literal/colour merged:** source 1d358e4 includes reviewed
+   35261ac plus saved-colour C-string NUL-prefix correction. Full VM/kpse/
+   trace/reload GREEN, 63 PDF tests, 307 traces, schema18. Sol review found
+   only that saved-state issue; original set/push emission remains full.
+   New live four-page NUL oracle covers init/set/push/current/pop/page replay.
+   Evidence /tmp/m34-independent-review/REVIEW.md and
+   /tmp/lrs-m34-nul-full-tests.log. Thin-rule rounding fixed and covered.
+   Fresh genuine schema18 format retained at
+   /tmp/opencode/m34fmt-final/pdflatex.lfmt; clean two-page xcolor article
+   independently matches media/streams/raster/font/CMap, maps remain5617.
+5. **Next implementation:** genuine pdfsave/pdfrestore/pdfsetmatrix graphics
+   state and source coordinate/matrix semantics, with graphicx rotation/
+   scaling probes where supported. DeepSeek isolated feature, no stubs,
+   one batched GPT review. Hard stop2026-11-09T05:55:00.000Z.
+6. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
    primitives, font formats/transformations/map updates, microtype and
    broader conformance. PLAN.md governs order. No PRs, no Actions; local
    verification only. Avoid speculative parallel tracks or repeated broad
