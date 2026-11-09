@@ -1,0 +1,21 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=9
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\vrule width 3pt height 3pt}
+\immediate\pdfxform 0
+\edef\fA{\the\pdflastxform}
+\message{A=\fA}
+\pdfcompresslevel=0
+\setbox1=\hbox{\vrule width 4pt height 4pt}
+\pdfxform 1
+\edef\fB{\the\pdflastxform}
+\message{B=\fB}
+\shipout\vbox{\hbox{\pdfrefxform\fA\kern 2pt\pdfrefxform\fB}}
+\pdfcompresslevel=9
+\setbox2=\hbox{\vrule width 5pt height 5pt}
+\pdfxform 2
+\edef\fC{\the\pdflastxform}
+\message{C=\fC}
+\shipout\vbox{\hbox{\pdfrefxform\fC}}
+\end

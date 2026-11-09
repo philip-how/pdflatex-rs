@@ -4122,6 +4122,62 @@ fn immediate_form_is_written_before_the_page_and_reused() {
 }
 
 #[test]
+fn form_attributes_and_resources_render_at_the_late_write_point() {
+    // The macro expands at \pdfxform definition time, but tokens_to_string
+    // runs when the form header / resources dictionary is written, after
+    // \escapechar=-1.  This deliberately produces an invalid PDF dictionary
+    // in both engines (`relax /A 1`), so the gate compares raw object bodies
+    // and does not ask a renderer to parse it.
+    let run = run_clean("m39-forms-deferred-tokens", "m39-forms-deferred-tokens");
+    assert_object_graph_matches_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    for raw in [&b"relax /A 1\xff"[..], &b"relax /B 2\xff"[..]] {
+        assert!(
+            bytes.windows(raw.len()).any(|window| window == raw),
+            "missing raw form token bytes {raw:?}"
+        );
+    }
+    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+}
+
+#[test]
+fn form_streams_read_live_compression_at_their_own_write_point() {
+    let run = run_clean("m39-forms-compress", "m39-forms-compress");
+    verify_against_oracle(&run);
+    // Immediate form written at level 9: Flate.  Deferred form written on
+    // page 1 at live level 0: plain.  Deferred form written on page 2 after
+    // raising the level to 9: Flate, even though page content compression was
+    // frozen at level 0 by the first page.
+    let mut filters: Vec<bool> = normalized_objects(&fs::read(run.pdf()).expect("read PDF"))
+        .into_values()
+        .filter(|body| {
+            body.windows(b"/Subtype /Form".len())
+                .any(|w| w == b"/Subtype /Form")
+        })
+        .map(|body| {
+            body.windows(b"/Filter".len())
+                .any(|window| window == b"/Filter")
+        })
+        .collect();
+    filters.sort();
+    assert_eq!(filters, vec![false, true, true], "{}", run.log);
+    assert!(
+        run.log.contains("A=1") && run.log.contains("B=3") && run.log.contains("C=9"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn form_bbox_uses_the_frozen_decimal_digit_setting() {
+    let run = run_clean("m39-forms-digits", "m39-forms-digits");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let text = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(text.contains("/BBox [0 0 10 12]"), "{text}");
+}
+
+#[test]
 fn form_references_paint_once_per_leader_replica_with_one_resource() {
     let run = run_clean("m39-forms-leaders", "m39-forms-leaders");
     verify_against_oracle(&run);
@@ -4179,7 +4235,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
 ";
     let body = "\\pdfpagewidth=200pt \\pdfpageheight=100pt
 \\pdfhorigin=10pt \\pdfvorigin=10pt
-\\shipout\\vbox{\\hbox{\\pdfrefxform 2\\kern 4pt\\pdfrefxform 1}}
+\\shipout\\vbox{\\hbox{\\pdfrefxform 2\\kern 4pt\\pdfrefxform 1}\\hbox{\\pdfdest num 5 fit}}
 \\shipout\\vbox{\\hbox{\\pdfrefxform 2}}
 \\end
 ";
@@ -4333,16 +4389,28 @@ fn void_form_box_and_invalid_form_references_are_fatal_without_a_pdf() {
             "\\pdfxformname 7\\shipout\\hbox{\\vrule width3pt height2pt}",
             "pdfTeX error (ext1): cannot find referenced object.",
         ),
+        (
+            "m39-form-dvi-xform",
+            "\\pdfoutput=0\\setbox0=\\hbox{\\vrule width3pt height2pt}\\pdfxform 0",
+            "pdfTeX error (\\pdfxform): not allowed in DVI mode (\\pdfoutput <= 0).",
+        ),
+        (
+            "m39-form-dvi-ref",
+            "\\pdfoutput=0\\pdfrefxform 1",
+            "pdfTeX error (\\pdfrefxform): not allowed in DVI mode (\\pdfoutput <= 0).",
+        ),
     ] {
         let run = run_inline(tag, body, false);
         assert!(!run.success, "{tag}: {}", run.log);
         assert!(run.log.contains(message), "{tag}:\n{}", run.log);
         assert!(!run.pdf().exists(), "{tag}: fatal error wrote a PDF");
-        assert!(
-            !run.log.contains("No pages of output."),
-            "{tag}: pdf_error must skip the normal postlude:\n{}",
-            run.log
-        );
+        if !message.contains("DVI mode") {
+            assert!(
+                !run.log.contains("No pages of output."),
+                "{tag}: pdf_error must skip the normal postlude:\n{}",
+                run.log
+            );
+        }
     }
 }
 

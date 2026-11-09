@@ -1413,7 +1413,7 @@ pub fn register(r: &mut Registry) {
 mod tests {
     use super::*;
     use crate::Vm;
-    use crate::cmd::{BATCH_MODE, CALL, EXTENSION, LAST_ITEM};
+    use crate::cmd::{BATCH_MODE, CALL, CONVERT, EXTENSION, LAST_ITEM};
     use crate::ids::TokenList;
     use crate::tounicode::GlyphUnicodeValue;
 
@@ -1453,6 +1453,22 @@ mod tests {
         }
         assert_eq!((PDF_OBJ_CODE, PDF_REFOBJ_NODE), (9, 10));
         assert_eq!((PDF_LAST_OBJ_CODE, PDF_RETVAL_CODE), (7, 14));
+    }
+
+    #[test]
+    fn form_primitives_register_the_source_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for (name, cmd, chr) in [
+            (b"pdfxform".as_slice(), EXTENSION, PDF_XFORM_CODE),
+            (b"pdfrefxform".as_slice(), EXTENSION, PDF_REFXFORM_NODE),
+            (b"pdflastxform".as_slice(), LAST_ITEM, PDF_LAST_XFORM_CODE),
+            (b"pdfxformname".as_slice(), CONVERT, PDF_XFORM_NAME_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!((PDF_XFORM_CODE, PDF_REFXFORM_NODE), (11, 12));
+        assert_eq!((PDF_LAST_XFORM_CODE, PDF_XFORM_NAME_CODE), (8, 13));
     }
 
     #[test]

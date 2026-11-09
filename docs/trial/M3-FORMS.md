@@ -152,9 +152,9 @@ survives.
 
 ## Live oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **154** tests (14 new form
-gates) and the library suite **131**. The complete targeted check
-`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 131 lib + 154 PDF + 12
+`cargo test -p lrs-vm --test pdf_shipout` now runs **157** tests (17 new form
+gates) and the library suite **132**. The complete targeted check
+`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 132 lib + 157 PDF + 12
 format + 4 glyph-map + 3 driver + 2 trace-suite tests + 13 kpse, 0 failed.
 The 308 trace gates and all pre-existing PDF fixtures remain unchanged.
 
@@ -165,7 +165,8 @@ Committed pinned pdfTeX 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and
   (`/A 1`) and `resources` (`/B 2`), a nested form with `/C 3`, two pages,
   `/Fm1`/`/Fm2` dedup, shared canonical font resource and exact form streams.
 - `m39-forms-nested` — no-font object graph gate for nested forms, page and
-  form `/XObject` dictionaries, repeated references and source object numbers.
+  form `/XObject` dictionaries, repeated references, source object numbers,
+  and a page destination allocated after form resources.
 - `m39-forms-copy` — `\copy` of the source box, two independent form
   definitions, both registers void (and not double-freed), two painted refs.
 - `m39-forms-color` — independent page/form stacks, form push/set/current,
@@ -180,6 +181,12 @@ Committed pinned pdfTeX 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and
   resource entry.
 - `m39-forms-unused` — unused first form is a free xref entry; used second
   form is emitted; complete object graph equality.
+- `m39-forms-compress` — immediate/deferred form streams read the live
+  `\pdfcompresslevel` at their own write point while page content stays at
+  the first-page freeze.
+- `m39-forms-digits` — `/BBox` uses the frozen `\pdfdecimaldigits` setting.
+- `m39-forms-deferred-tokens` — attr/resources render at the late write
+  point after `\escapechar=-1`, preserving `relax` and raw `0xFF` bytes.
 - Format gates: dump/load before writing yields the exact
   `m39-forms-nested` object graph and form streams; dump/load after writing
   rewrites the same form stream without a crash or `CLOBBERED`/fatal.
