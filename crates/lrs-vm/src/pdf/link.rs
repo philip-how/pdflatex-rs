@@ -274,9 +274,8 @@ fn next_pdf_char(s: &[u8], mut j: usize) -> (u8, usize) {
 /// `str_less_str` (`pdftex.web:19854-19920`): compare the rendered escaped
 /// name bytes after applying the PDF literal-string escape rules.  The raw
 /// spelling is retained for output and identity; only the ordering view is
-/// decoded.  Equal decoded names compare as `false` in both directions, so a
-/// stable sort keeps their insertion order instead of inventing a bytewise
-/// tie-break.
+/// decoded. Equal decoded names compare as false in both directions; the
+/// source quicksort determines their permutation without a raw-byte tie-break.
 pub(crate) fn str_less_str(s1: &[u8], s2: &[u8]) -> bool {
     let mut j1 = 0usize;
     let mut j2 = 0usize;

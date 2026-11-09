@@ -83,8 +83,9 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   values; NUL is an ordinary byte, not a terminator.  The raw spelling is
   retained for output and identifier equality, so `\pdfescapestring`
   output such as `\377` sorts as byte 255, not as a backslash.
-  Equal decoded spellings compare equal and keep their `dest_names`
-  insertion order (stable sort); no raw/Unicode tie-break is invented.
+  Equal decoded spellings follow the source midpoint-pivot quicksort swaps,
+  including ties; neither stable sorting nor an arbitrary unstable sort is
+  equivalent. Raw spellings are never used as an invented tie-break.
   `/Limits` and leaf boundaries follow this decoded order across fanout.
 
 ## Links, annotations and geometry
@@ -152,13 +153,12 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   `has format version N, expected 23`.  `PdfObjectTable` gains the
   persistent identifier/`defined`/`annot` fields; the runtime
   `dest_names` list deliberately starts empty after load.
-- The live four rectangle/dimension words added by this correction are
-  runtime node memory.  pdfTeX's `store_fmt_file` does not dump `mem`, so
-  `FormatPdfWhatsit` keeps only the scan dimensions and a load starts fresh
-  node words; this does not change the serialized layout, and schema 23
-  remains compatible (a real schema-23 format still loads).  The page
-  lists, running-link stack, appended running-link nodes and node words are
-  all runtime-only and reset on load like the source C globals.
+- Source formats **do dump node memory**. The unchanged schema-23 DTO stores
+  scanned dimensions and reconstructs live words. For ordinary dumps in this
+  supported slice, shipout consumes and flushes mutated trees; shipping a copy
+  mutates only the consumed deep copy. Surviving registered boxes retain scanned
+  dimensions. This bounded compatibility argument excludes future forms and
+  arbitrary internal snapshots; the synthetic DTO test alone is not proof.
 - `\pdflastannot` and `\pdflastlink` start at zero, update on scan/reserve,
   are read-only and reset on format load.
 

@@ -36,9 +36,10 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // table.  Every 0..=22 header is rejected.  Pages, emitted bodies, written
 // flags, page-mark lists, running-link stacks, color/graphics stacks and
 // fixed output settings remain runtime state.  The live link/annotation
-// rectangle words are node memory too: pdfTeX's `store_fmt_file` does not
-// dump `mem`, so the format saves only the scan dimensions and a load starts
-// fresh node words.  That correction leaves the schema-23 layout unchanged.
+// rectangle words are omitted from this DTO, whose layout remains unchanged.
+// Source formats DO dump node memory. In the supported command set, shipped
+// mutable trees are consumed/flushed; surviving registered boxes keep scanned
+// dimensions. This argument excludes forms and arbitrary internal snapshots.
 const VERSION: u32 = 23;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).

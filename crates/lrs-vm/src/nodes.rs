@@ -657,9 +657,9 @@ impl PdfWhatsit {
                 height,
                 depth,
                 data,
-                // Node memory (`mem[p+1..p+4]`) is not dumped by pdfTeX's
-                // `store_fmt_file`; the format keeps the scan dimensions and a
-                // load starts with fresh node words.
+                // Source dumps node memory, but ordinary supported dumps cannot
+                // retain a shipped mutable tree: shipout consumes and flushes it.
+                // Surviving registered boxes still have their scanned dimensions.
                 geometry: _,
             } => FormatPdfWhatsit::Annot {
                 object,
@@ -4117,8 +4117,8 @@ mod tests {
         };
         assert_eq!(geometry.words, [10, 20, 30, 40]);
 
-        // A format stores the scan dimensions, not the live node memory;
-        // `store_fmt_file` does not dump `mem`.
+        // This DTO test establishes reconstruction, not source reachability.
+        // Ordinary dump compatibility also relies on shipout consuming its tree.
         let payload = Whatsit::Pdf(PdfWhatsit::StartLink {
             object: crate::pdf::PdfObjId(5),
             width: 1,

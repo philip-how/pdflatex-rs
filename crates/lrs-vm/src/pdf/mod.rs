@@ -579,20 +579,36 @@ impl PdfDocument {
             return None;
         }
         let mut names = dest_names.to_vec();
-        // `sort_dest_names` compares the rendered PDF string spellings after
-        // applying literal-string escapes (`str_less_str`).  Keep the raw
-        // bytes untouched for output/identity; use a stable sort so equal
-        // decoded names retain their definition order instead of acquiring a
-        // bytewise tie-break the source does not have.
-        names.sort_by(|a, b| {
-            if crate::pdf::link::str_less_str(&a.0, &b.0) {
-                std::cmp::Ordering::Less
-            } else if crate::pdf::link::str_less_str(&b.0, &a.0) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
+        // Port the midpoint-pivot partition and swaps, including decoded ties.
+        // An arbitrary stable or unstable library sort changes name references.
+        fn sort_dest_names(names: &mut [(Vec<u8>, PdfObjId)], left: isize, right: isize) {
+            let (mut i, mut j) = (left, right);
+            let pivot = names[((left + right) / 2) as usize].0.clone();
+            loop {
+                while crate::pdf::link::str_less_str(&names[i as usize].0, &pivot) {
+                    i += 1;
+                }
+                while crate::pdf::link::str_less_str(&pivot, &names[j as usize].0) {
+                    j -= 1;
+                }
+                if i <= j {
+                    names.swap(i as usize, j as usize);
+                    i += 1;
+                    j -= 1;
+                }
+                if i > j {
+                    break;
+                }
             }
-        });
+            if left < j {
+                sort_dest_names(names, left, j);
+            }
+            if i < right {
+                sort_dest_names(names, i, right);
+            }
+        }
+        let last = names.len() as isize - 1;
+        sort_dest_names(&mut names, 0, last);
 
         #[derive(Clone)]
         struct NameNode {

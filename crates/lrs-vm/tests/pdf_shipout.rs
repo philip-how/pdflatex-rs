@@ -2795,7 +2795,12 @@ fn leader_node_state_stays_shared_across_h_v_copy_transform_and_followup() {
 
 #[test]
 fn escaped_destination_names_sort_by_rendered_pdf_bytes() {
-    for name in ["m38-escaped-sort", "m38-escaped-sort8"] {
+    for name in [
+        "m38-escaped-sort",
+        "m38-escaped-sort8",
+        "m38-name-ties",
+        "m38-name-ties8",
+    ] {
         let run = run_clean(name, name);
         verify_against_oracle(&run);
         let bytes = fs::read(run.pdf()).expect("read PDF");
