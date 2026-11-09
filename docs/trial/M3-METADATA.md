@@ -1,12 +1,15 @@
 # M3.9 document info, catalog, names and outlines
 
-Status: implemented on this isolated feature branch from reviewed
-`origin/tex-engine-trial` `aefcab1` (schema 23, 307 trace gates, 118 PDF
-tests), with schema **24** for the new `PdfObjectKind::Outline` slot.  This
-slice adds genuine `\pdfinfo`, `\pdfcatalog` (including `openaction`),
-`\pdfnames`, `\pdftrailer`, `\pdftrailerid` and `\pdfoutline`, the default
-Info dictionary, source dates and trailer `/ID`.  It is not a form/image/
-thread/object-stream/font-subsetting/metadata-XMP claim.
+Status: implemented on the isolated `t3/epoch-core-case-fix` feature branch
+from reviewed `origin/tex-engine-trial` `aefcab1` (schema 23, 307 trace
+gates, 118 PDF tests), with schema **24** for the new
+`PdfObjectKind::Outline` slot.  This slice adds genuine `\pdfinfo`,
+`\pdfcatalog` (including `openaction`), `\pdfnames`, `\pdftrailer`,
+`\pdftrailerid` and `\pdfoutline`, the default Info dictionary, source
+dates and trailer `/ID`.  The reviewed
+`origin/t3/pdf-catalog-info-outline` `dec6091` outline-parent capture is
+merged.  It is not a form/image/thread/object-stream/font-subsetting/
+metadata-XMP claim.
 
 Source references are to the authoritative `.spec/pdftex.web` SHA256
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
@@ -67,6 +70,30 @@ semantics come from `init_start_time`/`makepdftime`; no writer path calls
 with a pinned oracle under `SOURCE_DATE_EPOCH=0`, not a weakened
 normalizer.
 
+`SOURCE_DATE_EPOCH` is a C string parsed by the source contract, not
+`trim().parse()`: `strtoull(value, &endptr, 10)`, then
+`*endptr != '\0' || errno != 0` (`texmfmp.c:2448-2462`).  A present empty
+value is zero; an absent value is the wall clock.  Leading C whitespace
+and one `+`/`-` sign are accepted; trailing bytes, whitespace-only or
+sign-only values, no conversion, and unsigned overflow
+(`18446744073709551616`, `ERANGE`) are fatals.  The unsigned result is
+assigned to `time_t`; on the pinned 64-bit target that conversion wraps,
+so `-1` and `18446744073709551615` both mean one second before 1970.
+There is no trim/parse fallback and an invalid value is never replaced by
+the wall clock.
+
+The fatal is reported before the banner, log and PDF: exit status 1 and
+the exact stderr bytes `pdftex: fatal: invalid epoch-seconds-timezone
+value for environment variable $SOURCE_DATE_EPOCH: <value>.`, with the
+original environment bytes preserved up to the C NUL view.  `Host::new`
+and `Vm::new` return `Result<_, host::StartupError>`; the CLI writes the
+diagnostic and exits, while reusable library code neither panics nor calls
+`process::exit`.  `FORCE_SOURCE_DATE=1` uses the source epoch broken down
+with `gmtime` for `\year`/`\month`/`\day`/`\time`; `0` or absent keeps the
+local startup clock for those primitives.  `\pdfcreationdate` and the
+default `/ID` use a present `SOURCE_DATE_EPOCH` (UTC) even when
+`FORCE_SOURCE_DATE` is not `1`.
+
 ## Object allocation and finalization
 
 The finalization order matches source: fonts, pages tree, outlines, name
@@ -94,7 +121,9 @@ object kind, so headers `0..=23` are rejected with
 `has format version N, expected 24`; the DTOs stay exhaustive over the
 object kinds.  The start-time global is reinitialized from the current
 `Host` after load, so dates/IDs use this run's environment rather than the
-format build's clock.
+format build's clock.  A committed format test builds with epoch 0, loads
+with epoch 86400, and checks `\pdfcreationdate`, the Info dates and the
+default `/ID` hash; it fails if the dump-time epoch survives.
 
 ## Oracles and tests
 
@@ -117,17 +146,23 @@ runner):
 - `m39-outlines` — nested/open/closed counts, local numeric/named/page
   and URI actions, attr, non-ASCII/NUL/escaped/hex/empty titles, forward
   destination objects, exact object graph and PyMuPDF hierarchy.
+- `m39-outlines-nested` — the reviewed 1,2,3,2,1 topology: closing the
+  Grandchild list returns to Child, ChildSibling stays under Parent and
+  the final pop reaches RootSibling; complete `/Parent`/`/Prev`/`/Next`/
+  `/Last`/`/Count` object map plus PyMuPDF levels.
 - `m39-trailer` — raw duplicate trailer keys, non-UTF-8 bytes, explicit
   deterministic `/ID`; an inline gate covers empty `\pdftrailerid` and
   omitted `/ID`.
 - `m39-meta-text` — real `cmr10` text/ligature plus Info/catalog/outline;
   the content stream, 144 dpi raster and font/CMap gates are unchanged.
 
-`cargo test -p lrs-vm --test pdf_shipout` runs 135 PDF gate tests (the
-earlier 118 plus this slice); the library suite runs 123, and all 307 trace
-gates/reload remain green.  Every marker still checks page count, all
-MediaBoxes, normalized streams independent of the raster, and the same
-144 dpi raster; `scripts/pdf-fonts.py` gates font identity/encoding/
+`cargo test -p lrs-vm --test pdf_shipout` runs 139 PDF gate tests (the
+earlier 118 plus this slice and the new epoch/outline regressions); the
+library suite runs 124, and all 308 trace gates/reload remain green.  The
+epoch gates are process-scoped (child `Command` environments), so they do
+not mutate the test process's global environment.  Every marker still
+checks page count, all MediaBoxes, normalized streams independent of the
+raster, and the same 144 dpi raster; `scripts/pdf-fonts.py` gates font identity/encoding/
 widths/ToUnicode.  Outline/catalog/name objects are compared as complete
 object maps, not by title text alone.  Negative gates pin duplicate
 openaction, invalid outline actions and the existing unsupported
@@ -135,39 +170,39 @@ boundaries.
 
 ## Real pdflatex evidence and limits
 
-A fresh schema-24 format was built with
+A fresh schema-24 format was built after the case fix with
 `KEEP=1 LRS_VM=target/release/lrs-vm scripts/vm-latex-fmt.sh none`
-(work dir recorded in the handoff).  Both engines exited 0; the known
-dump-statistics tail remains the first normalized difference.
+(11,324,417 bytes, work dir `/tmp/lrs-vm-latex-fmt.b86A4X`).  Both engines
+exited 0; the known dump-statistics tail remains the first normalized
+difference.  Loading it reproduces the pinned 5,617-entry glyph map
+(5,404 numeric, 213 raw, 953 TFM keys), and both engines' `\show~` agree
+byte for byte on the loaded format:
+`\protected macro:->\ifincsname \expandafter ~\else \expandafter \nobreakspace \fi`.
 
-A two-pass hyperref article (sections, subsections, table of contents,
-bookmarks, local cross-references, URI link, nested outlines) runs with
+The previously reported active-CS case-shift blocker is fixed in the core
+algorithm, not by a package/format patch.  `shift_case` now ports
+`tex.web` §1296 over all tokens below `cs_token_flag+single_base`:
+character tokens keep their command and change the byte; the low byte of
+`out_param` participates; active-character CS tokens
+(`active_base..single_base-1`) are replaced by the active slot
+`cs_token_flag+active_base+equiv`, preserving that identity rather than
+the one-character control-symbol slot.  `match`/`end_match` are above
+that threshold in `tex.web`, and names at/above `single_base` and
+control words/control symbols are untouched.  The new gated trace
+`03-expansion-case-active` covers t/u codes, zero and 255, non-letter
+targets, groups, `\let` aliases, protected definitions and control
+word/symbol identity.  The reviewed minimal repro now prints source's
+`TILDE=undefined` and `ACTIVEA=\protected macro:->NEW`.
+
+A two-pass hyperref article using the **actual** active `~` in section
+titles, section references and body (`Section~\ref`, `page~\pageref`, a
+nonbreaking~space), plus `xcolor`, `graphicx` (`\scalebox`/`\rotatebox`),
+table of contents, URI links and nested bookmarks, runs unmodified with
 pinned pdfLaTeX and this format: both passes exit 0 with no `!` errors,
 pass-2 `.aux` is byte-identical, pages/media/streams/144 dpi raster and
 font gates match, and link rectangles, annotations, named destinations and
-outline hierarchy/actions match semantically.
-
-The broader hyperref path still has one **core** blocker outside this
-metadata slice: the format's active `~` definition is
-`\protected macro:->\UTFviii@invalid@err ~` instead of source
-`\ifincsname\expandafter\string~\else\expandafter\nobreakspace\fi`.
-`utf8.def` remaps active-character definitions through
-`\uccode`+`\uppercase`; this engine's `shift_case` does not remap active
-character CS-token aliases.  A minimal oracle diff is:
-
-```tex
-\catcode`\{=1 \catcode`\}=2 \catcode126=13 \catcode65=13
-\def\tmp{\protected\edef~{NEW}}
-\uccode126=65
-\uppercase\expandafter{\tmp}
-\message{\meaning~}   % pdfTeX: undefined; this engine: NEW
-\message{\meaning A}  % pdfTeX: NEW;      this engine: undefined
-```
-
-This is not papered over: no `~` alias, package patch, or fallback was
-added.  The metadata hyperref proof above therefore uses ordinary spaces
-in prose; all hyperref-generated bookmarks/links still exercise this
-slice.
+outline hierarchy/actions/destinations match semantically.  No `~` alias,
+input stub or package patch is present.
 
 Explicit later boundaries: XMP/`\pdfinfo` extension dicts beyond the raw
 source bytes, general `\special`, forms/images/threads/structure
