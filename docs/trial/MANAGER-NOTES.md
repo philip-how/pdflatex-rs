@@ -22,13 +22,16 @@ next.  Keep it short; replace, don't append history.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Resumed at 2026-11-09T04:00:09Z:** allowed UTC window verified.
-  Next event verified enabled and bound to this manager thread:
-  2026-11-09T05:55:00.000Z pause, task
+  **Paused at 2026-11-09T05:55:06Z:** active-task enumeration found no
+  paid DeepSeek delegates; only the independent Sol-high savepos review is
+  running. Savepos worktree t3-1c29952a is clean at ecbd527, identical to
+  origin/t3/native-pdf-savepos. No cancellation or WIP checkpoint required.
+  Engineering stays paused; no provider/free-tier bypass.
+  **Next event verified:** one-time 2026-11-09T10:00:00.000Z resume,
+  enabled and bound to this manager thread, task
   `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
-  Every paid launch must hard-stop before that timestamp. Pause must cancel
-  active paid tasks, preserve WIP without paid checkpoint runs and schedule
-  the next allowed resume (normally 2026-11-09T10:00:00.000Z).
+  Recheck actual UTC at resume, schedule and verify the next pause BEFORE
+  paid work (normally 2026-11-10T00:55:00.000Z; recalculate if delayed).
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
@@ -128,11 +131,16 @@ next.  Keep it short; replace, don't append history.
    No repeated broad review. Genuine schema19 format retained at
    /tmp/lrs-vm-latex-fmt.EH82S6/ours/pdflatex.lfmt; graphicx+xcolor articles
    independently verified error-free with exact PDF/font gates.
-6. **Next implementation: save-position primitives**, genuine pdfsavepos,
-   pdflastxpos/pdflastypos shipout-time semantics and package/aux probes.
-   DeepSeek isolated feature; checkpoint before05:55UTC even if unfinished.
-   Next fresh serialized variant may take schema20. No links/forms/image
-   scope creep; later object/reference and annotation work follows.
+6. **Savepos candidate (not merged):** origin/t3/native-pdf-savepos
+   ecbd527, clean/pushed worktree t3-1c29952a, schema20/71 PDF tests,
+   full VM/kpse/trace/reload GREEN (/tmp/lrs-savepos-full-tests.log).
+   Real pdfsavepos and lastxpos/lastypos quantities update exact shipout
+   positions, including leaders; live three-page PDF/aux oracle matches.
+   Sol-high review task suffix3945ef7b-8455-4518-981e-6d824a846f5b running;
+   use delivered result, do not poll or duplicate. After allowed resume:
+   handle verified review findings, build genuine fresh schema20 format,
+   run real zref-savepos probe, then merge verified candidate. Existing
+   schema19 formats must remain rejected; no patched/fake meanings.
 7. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
    primitives, font formats/transformations/map updates, microtype and
    broader conformance. PLAN.md governs order. No PRs, no Actions; local
