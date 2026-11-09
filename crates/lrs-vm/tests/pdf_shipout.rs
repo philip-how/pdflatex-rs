@@ -2993,3 +2993,16 @@ fn destination_link_and_annotation_meanings_print_source_names() {
         run.log
     );
 }
+
+#[test]
+fn running_annotation_link_and_fitr_dimensions_match_pdftex() {
+    let run = run_clean("m38-running-rects", "m38-running-rects");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-running-rects.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "running mark rectangles differ from pinned pdfTeX"
+    );
+}

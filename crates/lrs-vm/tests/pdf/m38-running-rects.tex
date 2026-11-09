@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdflinkmargin=1pt
+\pdfdestmargin=2pt
+\shipout\vbox{%
+ \hbox to 50pt{\pdfannot {/Subtype /Text /T (running)}\hfil}\vskip 2pt
+ \hbox{\pdfstartlink goto num 1\hbox{x}\pdfendlink}\vskip 2pt
+ \pdfdest num 1 fitr
+ \hrule width 4pt height 1pt
+}
+\end
