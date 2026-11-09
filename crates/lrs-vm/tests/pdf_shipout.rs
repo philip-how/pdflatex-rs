@@ -1174,8 +1174,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        26,
-        "combined format must use schema 26"
+        27,
+        "combined format must use schema 27"
     );
 
     let direct = Command::new(bin)
@@ -1313,7 +1313,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 26, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 27, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1354,8 +1354,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        26,
-        "combined format must use schema 26"
+        27,
+        "combined format must use schema 27"
     );
 
     let direct = Command::new(bin)
@@ -1456,8 +1456,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        26,
-        "object table requires schema 26"
+        27,
+        "object table requires schema 27"
     );
 
     let direct = Command::new(bin)
@@ -1573,8 +1573,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        26,
-        "raw object token lists require schema 26"
+        27,
+        "raw object token lists require schema 27"
     );
 
     let direct = Command::new(bin)
@@ -3082,8 +3082,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        26,
-        "link/annotation whatsits require schema 26"
+        27,
+        "link/annotation whatsits require schema 27"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -4647,7 +4647,7 @@ fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -4720,7 +4720,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -5128,6 +5128,142 @@ fn image_query_primitives_report_source_values() {
 }
 
 #[test]
+fn pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects() {
+    let run = run_clean("m311-pdf-basic", "m311-pdf-basic");
+    verify_against_oracle(&run);
+    let source = fs::read(pdf_dir().join("assets/pdf-text.pdf")).expect("pdf-text source");
+    let source_text = String::from_utf8_lossy(&source);
+    assert!(
+        source_text.contains("/Type /ObjStm") && source_text.contains("/Type /XRef"),
+        "fixture must exercise compressed input xref/object streams"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(
+        text.matches("/Subtype /Form").count(),
+        2,
+        "each selected source page must be a real Form XObject:\n{text}"
+    );
+    assert!(
+        text.contains("/PTEX.FileName (./pdf-text.pdf)")
+            && text.contains("/PTEX.PageNumber 1")
+            && text.contains("/PTEX.PageNumber 2"),
+        "source PTEX metadata missing:\n{text}"
+    );
+    assert!(
+        text.contains("/BBox [0 0 200 100]"),
+        "source MediaBox geometry missing:\n{text}"
+    );
+    let streams = [0, 1].map(|page| page_stream(&run, page)).join("\n");
+    assert!(
+        streams.matches("/Im1 Do").count() == 1 && streams.matches("/Im2 Do").count() == 1,
+        "page content did not paint both inclusions:\n{streams}"
+    );
+    // Copied font programs and CMaps, not new native TFM metrics.
+    assert!(
+        text.contains("/FontFile") && text.contains("/ToUnicode"),
+        "embedded font program/CMap were not copied:\n{text}"
+    );
+}
+
+#[test]
+fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
+    let run = run_clean("m311-pdf-inherited", "m311-pdf-inherited");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    for bbox in [
+        "/BBox [-20 -30 180 70]",
+        "/BBox [-10 -20 170 60]",
+        "/BBox [0 0 120 80]",
+    ] {
+        assert!(text.contains(bbox), "missing inherited box {bbox}:\n{text}");
+    }
+    for matrix in ["/Matrix [0 -1 1 0 10 150]", "/Matrix [0 1 -1 0 50 -10]"] {
+        assert!(
+            text.contains(matrix),
+            "rotation matrix {matrix} missing:\n{text}"
+        );
+    }
+    assert!(
+        text.contains("/ExtGState") && text.contains("/Group"),
+        "transparency resources/group were not copied:\n{text}"
+    );
+    let streams = [0, 1].map(|page| page_stream(&run, page)).join("\n");
+    assert!(
+        streams.matches("/Im1 Do").count() == 1
+            && streams.matches("/Im2 Do").count() == 1
+            && streams.matches("/Im3 Do").count() == 1
+            && streams.matches("/Im4 Do").count() == 1,
+        "page streams missing inherited/named/selected inclusions:\n{streams}"
+    );
+}
+
+#[test]
+fn pdf_repeated_references_copy_objects_per_inclusion_and_preserve_geometry() {
+    let run = run_clean("m311-pdf-reuse", "m311-pdf-reuse");
+    verify_against_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(
+        text.matches("/Subtype /Form").count(),
+        3,
+        "source page + inherited page + nested form must be real Form XObjects:\n{text}"
+    );
+    let streams = [0, 1].map(|page| page_stream(&run, page)).join("\n");
+    assert!(
+        streams.matches("/Im1 Do").count() >= 3,
+        "copied/repeated image references did not paint:\n{streams}"
+    );
+    assert!(
+        text.contains("/BBox [-20 -30 180 70]"),
+        "source page box was not preserved under explicit width:\n{text}"
+    );
+}
+
+#[test]
+fn pdf_page_queries_and_bbox_report_source_values() {
+    let run = run_inline(
+        "pdf-query",
+        "\\pdfminorversion=7\
+         \\pdfximage page 2 mediabox {pdf-inherited.pdf}\
+         \\message{A=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}\
+         \\message{B1=\\pdfximagebbox\\pdflastximage1 B2=\\pdfximagebbox\\pdflastximage2 \
+                   B3=\\pdfximagebbox\\pdflastximage3 B4=\\pdfximagebbox\\pdflastximage4}\
+         \\setbox0=\\hbox{\\pdfrefximage\\pdflastximage}\
+         \\message{SIZE=\\the\\wd0 x\\the\\ht0 +\\the\\dp0}\
+         \\pdfximage named {Second} mediabox {pdf-named.pdf}\
+         \\message{NAMED=\\the\\pdflastximage P=\\the\\pdflastximagepages}",
+        false,
+    );
+    assert!(
+        run.success && !run.log.lines().any(|line| line.starts_with('!')),
+        "PDF page queries failed:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("A=1P=2D=0"),
+        "PDF page/counter/color-depth queries differ:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("B1=-20.075ptB2=-30.1125ptB3=180.675ptB4=70.2625pt"),
+        "PDF page-box origins/extents differ:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("SIZE=100.375ptx200.75pt+0.0pt"),
+        "rotated PDF natural dimensions differ:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("NAMED=2P=2"),
+        "named destination selection differs:\n{}",
+        run.log
+    );
+}
+
+#[test]
 fn image_forms_leaders_and_multipage_keep_resource_isolation() {
     let run = run_clean("m310-images-forms", "m310-images-forms");
     verify_against_oracle(&run);
@@ -5209,7 +5345,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
@@ -5423,9 +5559,29 @@ fn image_failures_are_typed_and_leave_no_pdf() {
             "cannot use progressive DCT with PDF-1.2",
         ),
         (
-            "img-pdf",
-            "\\pdfximage{page.pdf}",
-            "PDF page import is not implemented",
+            "img-pdf-missing",
+            "\\pdfximage{missing-page.pdf}",
+            "cannot find image file missing-page.pdf",
+        ),
+        (
+            "img-pdf-page",
+            "\\pdfximage page 9 {pdf-text.pdf}",
+            "PDF inclusion: required page does not exist <2>",
+        ),
+        (
+            "img-pdf-named",
+            "\\pdfximage named {Missing} {pdf-named.pdf}",
+            "PDF inclusion: invalid destination <Missing>",
+        ),
+        (
+            "img-pdf-encrypted",
+            "\\pdfximage{pdf-encrypted.pdf}",
+            "xpdf: reading PDF image failed",
+        ),
+        (
+            "img-pdf-corrupt",
+            "\\pdfximage{pdf-corrupt.pdf}",
+            "xpdf: reading PDF image failed",
         ),
         (
             "img-jbig2",

@@ -165,6 +165,13 @@ pub struct State {
     /// load, as `undumpimagemeta` does).  Dropped after the image object is
     /// written and always cleared on load/reload.
     pub(crate) pdf_image_data: std::collections::HashMap<usize, Vec<u8>>,
+    /// Runtime `PdfDocument*` cache for included PDFs, keyed by the exact
+    /// source filename bytes.  It owns the opened `lopdf` document and the
+    /// source-object -> destination-object identity map shared by every
+    /// inclusion of the same file (`InObj`).  Never serialized; load starts
+    /// empty and reopens the file on first use.
+    pub(crate) pdf_imports:
+        std::collections::HashMap<Vec<u8>, crate::pdf::import::SourceDocument>,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -389,6 +396,9 @@ pub struct Vm {
     /// `scan_image`, not dumped by pdfTeX, so they start at zero after load.
     pub(crate) pdf_last_ximage_pages: i32,
     pub(crate) pdf_last_ximage_colordepth: i32,
+    /// Source `warn_pdfpagebox` (`pdftex.web:34462`): runtime-only one-shot
+    /// warning flag for the obsolete page-box primitives.
+    pub(crate) pdf_warn_pagebox: bool,
     /// Shared transparent page-group object allocated by `read_png_info`
     /// (`transparent_page_group`), its pre-write state, and the current page
     /// `/Group` value (`pdf_page_group_val`, reset per shipout).
@@ -437,6 +447,7 @@ impl State {
             pdf_objects: crate::pdf::object::ObjectStore::new(),
             pdf_images: crate::pdf::image::ImageStore::new(),
             pdf_image_data: std::collections::HashMap::new(),
+            pdf_imports: std::collections::HashMap::new(),
             nest: Vec::new(),
             cur_list: crate::nodes::SemanticNest::new(),
             box_specs: Vec::new(),
@@ -605,6 +616,7 @@ impl Vm {
             pdf_pending_objects: Vec::new(),
             pdf_last_ximage_pages: 0,
             pdf_last_ximage_colordepth: 0,
+            pdf_warn_pagebox: true,
             pdf_transparent_page_group: None,
             pdf_transparent_page_group_written: false,
             pdf_page_group_val: None,

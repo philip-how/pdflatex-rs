@@ -1,0 +1,9 @@
+% M3.11 native PDF-page inclusion: two pages of a pdflatex-generated PDF
+% (xref/object streams, embedded Type1 fonts/CMaps) selected independently.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{\hbox{\pdfximage page 1 {pdf-text.pdf}\pdfrefximage\pdflastximage}}
+\shipout\vbox{\hbox{\pdfximage page 2 {pdf-text.pdf}\pdfrefximage\pdflastximage}}
+\end

@@ -56,8 +56,8 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // `obj_type_ximage` slots with scanned dimensions/expanded attr tokens, and
 // `\pdfrefximage` whatsits.  Runtime file handles/decoded pixels are never
 // serialized; load reopens each image file as `undumpimagemeta` does.  Every
-// 0..=25 header is rejected.
-const VERSION: u32 = 26;
+// 0..=26 header is rejected.
+const VERSION: u32 = 27;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

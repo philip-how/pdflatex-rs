@@ -8,6 +8,7 @@ pub mod content;
 pub mod font;
 pub mod graphics;
 pub mod image;
+pub mod import;
 pub mod link;
 pub mod meta;
 pub mod object;

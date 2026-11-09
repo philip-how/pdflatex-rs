@@ -53,10 +53,10 @@ pub const IMAGE_COLOR_B: u8 = 1;
 pub const IMAGE_COLOR_C: u8 = 2;
 pub const IMAGE_COLOR_I: u8 = 4;
 
-/// Source `IMAGE_TYPE_PNG`/`IMAGE_TYPE_JPG`.  Unsupported source kinds are
-/// not representable in a persisted table; they fail at scan time.
+/// Source `IMAGE_TYPE_PDF`/`IMAGE_TYPE_PNG`/`IMAGE_TYPE_JPG`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PdfImageKind {
+    Pdf,
     Png,
     Jpeg,
 }
@@ -64,10 +64,25 @@ pub enum PdfImageKind {
 impl PdfImageKind {
     pub fn source_code(self) -> i32 {
         match self {
+            PdfImageKind::Pdf => 1,
             PdfImageKind::Png => 2,
             PdfImageKind::Jpeg => 3,
         }
     }
+
+    pub fn is_pdf(self) -> bool {
+        self == PdfImageKind::Pdf
+    }
+}
+
+/// Source `pdf_image_struct` fields that `dumpimagemeta` persists for a PDF
+/// page: page box selector and resolved page number.  Rotation is not dumped
+/// by pinned pdfTeX; this port persists it as bounded typed recovery so a
+/// reloaded page is placed identically (see `M3-PDF-IMPORT.md`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PdfImageMeta {
+    pub page_box: i32,
+    pub selected_page: i32,
 }
 
 /// The source `image_entry` fields pdfTeX actually dumps
@@ -86,6 +101,14 @@ pub struct ImageEntry {
     pub pages: i32,
     pub colorspace_ref: i32,
     pub group_ref: i32,
+    /// Source `img_rotate`; `0` for PNG/JPEG.
+    pub rotate: i32,
+    /// Source `pdf_ptr(img)->orig_x`/`orig_y` in sp (`0` for rasters).
+    pub orig_x: i32,
+    pub orig_y: i32,
+    /// PDF page-selection metadata (`dumpimagemeta`'s `page_box` and
+    /// `selected_page`); `None` for PNG/JPEG.
+    pub pdf: Option<PdfImageMeta>,
 }
 
 /// Persistent image table (`dumpimagemeta`/`undumpimagemeta`) plus the two
@@ -118,15 +141,57 @@ impl ImageStore {
         }
     }
 
-    pub fn from_table(table: ImageTable) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
+    /// `undumpimagemeta` reopens every image and re-reads the metadata.  PDF
+    /// pages are re-selected by their dumped page number and page-box code;
+    /// the current major/minor/error-level parameters are the live eqtb
+    /// values, exactly as the source passes them to `undumpimagemeta`.
+    pub fn from_table(
+        table: ImageTable,
+        major: i32,
+        minor: i32,
+        errorlevel: i32,
+    ) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
         let mut bytes = Vec::with_capacity(table.entries.len());
         let mut entries = Vec::with_capacity(table.entries.len());
         for mut entry in table.entries {
             let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
                 .ok_or(ImageError::NotFound)?;
             let data = crate::host::Host::read_file(&file.0).ok_or(ImageError::NotFound)?;
-            let parsed = parse_image(&data, Some(entry.kind))?;
-            apply_metadata(&mut entry, &parsed);
+            if entry.kind == PdfImageKind::Pdf {
+                let pdf = entry.pdf.as_ref().ok_or(ImageError::Corrupt(
+                    "PDF image metadata missing from format",
+                ))?;
+                let source = crate::pdf::import::SourceDocument::open(&data)
+                    .map_err(import_image_error)?;
+                let (info, warnings) = source
+                    .page_info(None, pdf.selected_page, pdf.page_box, major, minor)
+                    .map_err(import_image_error)?;
+                if let Some(warning) = warnings.into_iter().next() {
+                    if errorlevel > 0 {
+                        return Err(import_image_error(warning));
+                    }
+                    if errorlevel == 0 {
+                        // The source warns at undump; format load has no
+                        // TeX scanner here, so the reopened page keeps the
+                        // same dimensions and the warning remains a runtime
+                        // document concern.  A typed load error is reserved
+                        // for errorlevel > 0, as in read_pdf_info.
+                    }
+                }
+                entry.width = info.width;
+                entry.height = info.height;
+                entry.pages = info.pages;
+                entry.orig_x = info.orig_x;
+                entry.orig_y = info.orig_y;
+                entry.rotate = info.rotate;
+                entry.x_res = 0;
+                entry.y_res = 0;
+                entry.color = 0;
+                entry.group_ref = if info.has_group { -1 } else { 0 };
+            } else {
+                let parsed = parse_image(&data, Some(entry.kind))?;
+                apply_metadata(&mut entry, &parsed);
+            }
             entries.push(entry);
             bytes.push(data);
         }
@@ -213,8 +278,15 @@ pub fn scale_image(
     default_res: i32,
 ) -> Result<((i32, i32, i32), Vec<ImageScaleWarning>), ImageError> {
     let mut warnings = Vec::new();
-    let x = parsed.width;
-    let y = parsed.height;
+    // `scale_image` swaps x/y for PDF pages rotated by 90/270; raster images
+    // keep their natural dimensions.
+    let (x, y) = if parsed.kind == PdfImageKind::Pdf
+        && (parsed.rotate == 90 || parsed.rotate == 270)
+    {
+        (parsed.height, parsed.width)
+    } else {
+        (parsed.width, parsed.height)
+    };
     let mut xr = parsed.x_res;
     let mut yr = parsed.y_res;
     if xr > 65535 || yr > 65535 {
@@ -233,7 +305,11 @@ pub fn scale_image(
     let running = |v: i32| v == crate::nodes::NULL_FLAG;
     let mut w = 0i32;
     let mut h = 0i32;
-    if running(width) && running(height) {
+    if parsed.kind == PdfImageKind::Pdf {
+        // PDF pages carry their natural size in sp; no pixel resolution.
+        w = x;
+        h = y;
+    } else if running(width) && running(height) {
         let mut xr = xr;
         let mut yr = yr;
         let default_res = default_res.clamp(0, 65535);
@@ -285,6 +361,15 @@ pub struct ParsedImage {
     pub y_res: i32,
     pub color: u8,
     pub pages: i32,
+    /// Selected PDF page rotation (`0` for PNG/JPEG).
+    pub rotate: i32,
+    /// PDF page `orig_x`/`orig_y` in sp (`0` for PNG/JPEG).
+    pub orig_x: i32,
+    pub orig_y: i32,
+    /// Selected PDF page has `/Group` (false for PNG/JPEG).
+    pub has_page_group: bool,
+    /// PDF page-box selector and selected page (for persistence).
+    pub pdf: Option<PdfImageMeta>,
     /// PNG bit depth / JPEG bits per component (`imagecolordepth`).
     pub colordepth: i32,
     /// Explicit alpha channel (`png_get_color_type` 4/6); tRNS alone does not
@@ -304,6 +389,8 @@ pub enum ImageError {
     UnsupportedJbig2,
     Corrupt(&'static str),
     Unsupported(&'static str),
+    /// A typed `read_pdf_info`/`write_epdf` error with source bytes.
+    Import(Vec<u8>),
 }
 
 impl ImageError {
@@ -320,8 +407,20 @@ impl ImageError {
             }
             ImageError::Corrupt(what) => what,
             ImageError::Unsupported(what) => what,
+            ImageError::Import(_) => "PDF inclusion failed",
         }
     }
+
+    pub fn message_bytes(&self) -> Vec<u8> {
+        match self {
+            ImageError::Import(bytes) => bytes.clone(),
+            other => other.message().as_bytes().to_vec(),
+        }
+    }
+}
+
+fn import_image_error(error: crate::pdf::import::ImportError) -> ImageError {
+    ImageError::Import(error.message())
 }
 
 fn apply_metadata(entry: &mut ImageEntry, parsed: &ParsedImage) {
@@ -381,6 +480,7 @@ fn parse_image_inner(
     match kind {
         PdfImageKind::Png => parse_png(data),
         PdfImageKind::Jpeg => parse_jpeg(data),
+        PdfImageKind::Pdf => Err(ImageError::UnsupportedPdf),
     }
 }
 
@@ -523,6 +623,11 @@ fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
                     y_res,
                     color,
                     pages: 1,
+                    rotate: 0,
+                    orig_x: 0,
+                    orig_y: 0,
+                    has_page_group: false,
+                    pdf: None,
                     colordepth: bits as i32,
                     has_alpha_channel: false,
                     png: None,
@@ -829,6 +934,11 @@ fn parse_png(data: &[u8]) -> Result<ParsedImage, ImageError> {
         y_res,
         color,
         pages: 1,
+        rotate: 0,
+        orig_x: 0,
+        orig_y: 0,
+        has_page_group: false,
+        pdf: None,
         colordepth: info.bit_depth as i32,
         has_alpha_channel: has_alpha,
         png: Some(info.clone()),
@@ -1363,6 +1473,11 @@ mod tests {
             y_res: 0,
             color: IMAGE_COLOR_B,
             pages: 1,
+            rotate: 0,
+            orig_x: 0,
+            orig_y: 0,
+            has_page_group: false,
+            pdf: None,
             colordepth: 8,
             has_alpha_channel: false,
             png: None,

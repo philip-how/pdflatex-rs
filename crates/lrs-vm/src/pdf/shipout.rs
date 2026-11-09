@@ -1742,29 +1742,67 @@ impl Vm {
         content.end_text();
         content.push_str("q\n");
         resources.add_image(object);
-        if entry.group_ref > 0 && self.pdf_page_group_val.is_none() {
+        let is_pdf = entry.kind == crate::pdf::image::PdfImageKind::Pdf;
+        if is_pdf && entry.group_ref != 0 && self.pdf_page_group_val.is_none() {
+            if entry.group_ref < 0 {
+                let group = self
+                    .state
+                    .pdf_objects
+                    .reserve(crate::pdf::PdfObjectKind::Other);
+                if let Some(entry) = self.state.pdf_images.get_mut(def.image) {
+                    entry.group_ref = group.number() as i32;
+                }
+                self.pdf_page_group_val = Some(group);
+            } else {
+                self.pdf_page_group_val = Some(PdfObjId(entry.group_ref as u32));
+            }
+        } else if !is_pdf && entry.group_ref > 0 && self.pdf_page_group_val.is_none() {
             self.pdf_page_group_val = Some(PdfObjId(entry.group_ref as u32));
         }
         let (origin_h, origin_v) = content.origin();
-        let x = i32::try_from(cursor.h - origin_h as i64)
+        let mut x = i32::try_from(cursor.h - origin_h as i64)
             .map_err(|_| ShipoutError::DimensionOverflow { at })?;
-        let y = i32::try_from(origin_v as i64 - cursor.v)
+        let mut y = i32::try_from(origin_v as i64 - cursor.v)
             .map_err(|_| ShipoutError::DimensionOverflow { at })?;
-        let width = crate::arith::ext_xn_over_d(
-            def.width,
-            1_000_000,
-            content::ONE_HUNDRED_BP,
-        );
-        let height = crate::arith::ext_xn_over_d(
-            def.height
-                .checked_add(def.depth)
-                .ok_or(ShipoutError::DimensionOverflow { at })?,
-            1_000_000,
-            content::ONE_HUNDRED_BP,
-        );
-        content.print_real(width, 4);
+        let total_height = def
+            .height
+            .checked_add(def.depth)
+            .ok_or(ShipoutError::DimensionOverflow { at })?;
+        let (width, height, precision) = if is_pdf {
+            // `out_image`: 90/270 use the swapped natural dimensions in the
+            // denominators; PDF placement uses six decimal digits.
+            let (img_w, img_h) = if entry.rotate == 90 || entry.rotate == 270 {
+                (entry.height, entry.width)
+            } else {
+                (entry.width, entry.height)
+            };
+            if img_w <= 0 || img_h <= 0 {
+                return Err(ShipoutError::PdfError {
+                    primitive: "ext1",
+                    message: "invalid image dimensions",
+                });
+            }
+            x = x
+                .checked_sub(crate::arith::ext_xn_over_d(def.width, entry.orig_x, img_w))
+                .ok_or(ShipoutError::DimensionOverflow { at })?;
+            y = y
+                .checked_sub(crate::arith::ext_xn_over_d(total_height, entry.orig_y, img_h))
+                .ok_or(ShipoutError::DimensionOverflow { at })?;
+            (
+                crate::arith::ext_xn_over_d(def.width, 1_000_000, img_w),
+                crate::arith::ext_xn_over_d(total_height, 1_000_000, img_h),
+                6,
+            )
+        } else {
+            (
+                crate::arith::ext_xn_over_d(def.width, 1_000_000, content::ONE_HUNDRED_BP),
+                crate::arith::ext_xn_over_d(total_height, 1_000_000, content::ONE_HUNDRED_BP),
+                4,
+            )
+        };
+        content.print_real(width, precision);
         content.push_str(" 0 0 ");
-        content.print_real(height, 4);
+        content.print_real(height, precision);
         content.push_str(" ");
         content.print_bp(x);
         content.push_str(" ");
@@ -1807,6 +1845,9 @@ impl Vm {
                 primitive: "ext1",
                 message: "cannot find referenced object",
             })?;
+        if entry.kind == crate::pdf::image::PdfImageKind::Pdf {
+            return self.write_pdf_page_object(id, &def, &entry);
+        }
         let bytes = if let Some(bytes) = self.state.pdf_image_data.remove(&def.image) {
             bytes
         } else {
@@ -1844,6 +1885,7 @@ impl Vm {
                 self.jpeg_body(&parsed, &entry, attr.as_deref(), &bytes)?,
                 false,
             ),
+            crate::pdf::image::PdfImageKind::Pdf => unreachable!("handled above"),
             crate::pdf::image::PdfImageKind::Png => {
                 let png = parsed
                     .png
@@ -2008,6 +2050,339 @@ impl Vm {
             }
         }
         self.print_str(">");
+        Ok(())
+    }
+
+    /// `write_epdf` (`pdftoepdf.cc:854-1103`): emit the selected source page
+    /// as a real Form XObject, copy every reachable resource/stream/object,
+    /// then run the source `writeRefs` pass.  Object identity is shared only
+    /// within this inclusion, matching `epdf_delete`'s `free_in_obj_list`
+    /// between inclusions.
+    fn write_pdf_page_object(
+        &mut self,
+        id: PdfObjId,
+        def: &crate::pdf::object::XImageDef,
+        entry: &crate::pdf::image::ImageEntry,
+    ) -> Result<(), ShipoutError> {
+        use crate::pdf::import::{self, PageContents, SourceDocument};
+        let pdf = entry.pdf.as_ref().ok_or(ShipoutError::PdfError {
+            primitive: "ext1",
+            message: "PDF image metadata missing",
+        })?;
+        let mut source = if let Some(source) = self.state.pdf_imports.remove(&entry.name) {
+            source
+        } else {
+            let bytes = self
+                .state
+                .pdf_image_data
+                .get(&def.image)
+                .cloned()
+                .ok_or(ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "cannot find image file",
+                })?;
+            SourceDocument::open(&bytes).map_err(|_error| ShipoutError::PdfError {
+                primitive: "image",
+                message: "xpdf: reading PDF image failed",
+            })?
+        };
+        let config = self
+            .pdf_image_config
+            .unwrap_or_else(|| self.freeze_image_config());
+        let (info, _) = source
+            .page_info(None, pdf.selected_page, pdf.page_box, config.major, config.minor)
+            .map_err(|error| ShipoutError::PdfError {
+                primitive: "image",
+                message: Box::leak(
+                    String::from_utf8_lossy(&error.message())
+                        .into_owned()
+                        .into_boxed_str(),
+                ),
+            })?;
+        let page_id = *source
+            .doc
+            .get_pages()
+            .get(&(pdf.selected_page as u32))
+            .ok_or(ShipoutError::PdfError {
+                primitive: "image",
+                message: "PDF inclusion: required page does not exist",
+            })?;
+        let resources = import::page_resources(&source, page_id).cloned();
+        let contents = import::page_contents(&source, page_id).map_err(|_error| {
+            ShipoutError::PdfError {
+                primitive: "image",
+                message: "PDF inclusion: invalid content stream",
+            }
+        })?;
+        let group = import::page_group(&source, page_id).cloned();
+        let page_keys = [
+            b"LastModified".as_slice(),
+            b"Metadata",
+            b"PieceInfo",
+            b"SeparationInfo",
+        ];
+        let mut copied_page_keys = Vec::new();
+        let mut metadata_invalid = false;
+        for key in page_keys {
+            if let Some(value) = import::page_key_object(&source, page_id, key) {
+                if !matches!(value, lopdf::Object::Null) {
+                    copied_page_keys.push((key.to_vec(), value.clone()));
+                    if key == b"Metadata" && !matches!(value, lopdf::Object::Reference(_)) {
+                        metadata_invalid = true;
+                    }
+                }
+            }
+        }
+        let info_ref = source
+            .doc
+            .trailer
+            .get(b"Info")
+            .ok()
+            .and_then(|obj| obj.as_reference().ok());
+        let suppress = self.eqtb.int_par(PDF_SUPPRESS_PTEX_INFO_CODE);
+        let sep = if self.eqtb.int_par(PDF_PTEX_USE_UNDERSCORE_CODE) > 0
+            || config.major >= 2
+        {
+            "_"
+        } else {
+            "."
+        };
+        let mut extra_objects: Vec<(PdfObjId, Vec<u8>)> = Vec::new();
+        let mut warnings: Vec<Vec<u8>> = Vec::new();
+        let mut body = b"<<\n/Type /XObject\n/Subtype /Form\n/FormType 1\n".to_vec();
+        if suppress & 2 == 0 {
+            body.extend_from_slice(format!("/PTEX{sep}FileName (").as_bytes());
+            body.extend_from_slice(&import::pdf_string(&entry.name));
+            body.extend_from_slice(b")\n");
+        }
+        if suppress & 4 == 0 {
+            body.extend_from_slice(format!("/PTEX{sep}PageNumber {}\n", info.page_number).as_bytes());
+        }
+        let group_ref = if entry.group_ref > 0 {
+            Some(PdfObjId(entry.group_ref as u32))
+        } else {
+            None
+        };
+        let mut separate_group = None;
+        {
+            let SourceDocument { doc, map, queue, .. } = &mut source;
+            if suppress & 8 == 0 {
+                if let Some(info_ref) = info_ref {
+                    let info_id = import::copy_reference(&mut self.state.pdf_objects, map, queue, info_ref);
+                    body.extend_from_slice(
+                        format!("/PTEX{sep}InfoDict {} 0 R\n", info_id.number()).as_bytes(),
+                    );
+                }
+            }
+            let rotate = info.rotate;
+            if rotate != 0 && rotate % 90 == 0 {
+                let scale = match rotate {
+                    90 => Some((0.0, -1.0, 1.0, 0.0, info.bbox[0] - info.bbox[1], info.bbox[1] + info.bbox[2])),
+                    180 => Some((-1.0, 0.0, 0.0, -1.0, info.bbox[0] + info.bbox[2], info.bbox[1] + info.bbox[3])),
+                    270 => Some((0.0, 1.0, -1.0, 0.0, info.bbox[0] + info.bbox[3], info.bbox[1] - info.bbox[0])),
+                    _ => None,
+                };
+                if let Some((a, b, c, d, e, f)) = scale {
+                    self.print_str(", page is rotated ");
+                    self.print_int(rotate);
+                    self.print_str(" degrees");
+                    let text = import::strip_zeros(format!(
+                        "/Matrix [{a:.8} {b:.8} {c:.8} {d:.8} {e:.8} {f:.8}]\n"
+                    ));
+                    body.extend_from_slice(text.as_bytes());
+                }
+            }
+            let bbox = import::strip_zeros(format!(
+                "/BBox [{:.8} {:.8} {:.8} {:.8}]\n",
+                info.bbox[0], info.bbox[1], info.bbox[2], info.bbox[3]
+            ));
+            body.extend_from_slice(bbox.as_bytes());
+            for (key, value) in &copied_page_keys {
+                body.push(b'\n');
+                body.push(b'/');
+                body.extend_from_slice(key);
+                body.push(b' ');
+                let text = import::copy_object(doc, &mut self.state.pdf_objects, map, queue, value)
+                    .map_err(|_error| ShipoutError::PdfError {
+                        primitive: "image",
+                        message: "PDF inclusion: cannot copy page dictionary",
+                    })?;
+                body.extend_from_slice(&text);
+            }
+            if let Some(group_dict) = &group {
+                if let Some(group_id) = group_ref {
+                    separate_group = Some(group_dict.clone());
+                    body.extend_from_slice(
+                        format!("/Group {} 0 R\n", group_id.number()).as_bytes(),
+                    );
+                } else if entry.group_ref != 0 {
+                    if self.eqtb.int_par(PDF_SUPPRESS_WARNING_PAGE_GROUP_CODE) == 0 {
+                        self.pdftex_warn(
+                            b"PDF inclusion: multiple pdfs with page group included in a single page",
+                        );
+                    }
+                    body.extend_from_slice(b"/Group ");
+                    let text = import::copy_direct_dictionary(
+                        doc,
+                        &mut self.state.pdf_objects,
+                        map,
+                        queue,
+                        group_dict,
+                    )
+                    .map_err(|_| ShipoutError::PdfError {
+                        primitive: "image",
+                        message: "PDF inclusion: /Group dict missing",
+                    })?;
+                    body.extend_from_slice(&text);
+                    body.push(b'\n');
+                }
+            }
+            if let Some(resources) = &resources {
+                let text = import::write_page_resources(
+                    doc,
+                    &mut self.state.pdf_objects,
+                    map,
+                    queue,
+                    resources,
+                    &mut warnings,
+                )
+                .map_err(|error| ShipoutError::PdfError {
+                    primitive: "image",
+                    message: Box::leak(
+                        String::from_utf8_lossy(&error.message())
+                            .into_owned()
+                            .into_boxed_str(),
+                    ),
+                })?;
+                body.extend_from_slice(&text);
+            } else {
+                warnings.push(
+                    b"PDF inclusion: /Resources missing. 'This practice is not recommended' (PDF Ref)"
+                        .to_vec(),
+                );
+            }
+            let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+            match contents {
+                PageContents::Single(stream) => {
+                    let length = stream
+                        .dict
+                        .get(b"Length")
+                        .ok()
+                        .cloned()
+                        .unwrap_or(lopdf::Object::Integer(stream.content.len() as i64));
+                    body.extend_from_slice(b"/Length ");
+                    let text = import::copy_object(
+                        doc,
+                        &mut self.state.pdf_objects,
+                        map,
+                        queue,
+                        &length,
+                    )
+                    .map_err(|_| ShipoutError::PdfError {
+                        primitive: "image",
+                        message: "PDF inclusion: invalid stream length",
+                    })?;
+                    body.extend_from_slice(&text);
+                    body.push(b'\n');
+                    if let Ok(filter) = stream.dict.get(b"Filter") {
+                        if !matches!(filter, lopdf::Object::Null) {
+                            body.extend_from_slice(b"/Filter ");
+                            let text = import::copy_object(
+                                doc,
+                                &mut self.state.pdf_objects,
+                                map,
+                                queue,
+                                filter,
+                            )
+                            .map_err(|_| ShipoutError::PdfError {
+                                primitive: "image",
+                                message: "PDF inclusion: invalid stream filter",
+                            })?;
+                            body.extend_from_slice(&text);
+                            body.push(b'\n');
+                            if let Ok(params) = stream.dict.get(b"DecodeParms") {
+                                if !matches!(params, lopdf::Object::Null) {
+                                    body.extend_from_slice(b"/DecodeParms ");
+                                    let text = import::copy_object(
+                                        doc,
+                                        &mut self.state.pdf_objects,
+                                        map,
+                                        queue,
+                                        params,
+                                    )
+                                    .map_err(|_| ShipoutError::PdfError {
+                                        primitive: "image",
+                                        message: "PDF inclusion: invalid decode parameters",
+                                    })?;
+                                    body.extend_from_slice(&text);
+                                    body.push(b'\n');
+                                }
+                            }
+                        }
+                    }
+                    body.extend_from_slice(b">>\nstream\n");
+                    body.extend_from_slice(&stream.content);
+                    body.extend_from_slice(b"\nendstream");
+                }
+                PageContents::Decoded(payload) => {
+                    let (payload, filter) =
+                        crate::pdf::compress_bytes(&payload, compress_level);
+                    body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
+                    if !filter.is_empty() {
+                        body.extend_from_slice(filter.as_bytes());
+                        body.push(b'\n');
+                    }
+                    body.extend_from_slice(b">>\nstream\n");
+                    body.extend_from_slice(&payload);
+                    body.extend_from_slice(b"\nendstream");
+                }
+            }
+        }
+        self.state.pdf_objects.put(id, body);
+        for warning in warnings {
+            self.pdftex_warn(&warning);
+        }
+        if metadata_invalid {
+            self.pdftex_warn(b"PDF inclusion: /Metadata must be indirect object");
+        }
+        if let (Some(group_id), Some(group_dict)) = (group_ref, separate_group) {
+            let group_body;
+            {
+                let SourceDocument { doc, map, queue, .. } = &mut source;
+                group_body = import::copy_direct_dictionary(
+                    doc,
+                    &mut self.state.pdf_objects,
+                    map,
+                    queue,
+                    &group_dict,
+                )
+                .map_err(|_| ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "PDF inclusion: /Group dict missing",
+                })?;
+            }
+            self.state.pdf_objects.put(group_id, group_body);
+        }
+        import::write_references(&mut source, &mut self.state.pdf_objects).map_err(|error| {
+            ShipoutError::PdfError {
+                primitive: "image",
+                message: Box::leak(
+                    String::from_utf8_lossy(&error.message())
+                        .into_owned()
+                        .into_boxed_str(),
+                ),
+            }
+        })?;
+        // `epdf_delete` frees the per-inclusion `InObj` list; keep the parsed
+        // document cached for a later inclusion, but reallocate destination
+        // objects next time like the source does.
+        source.map.clear();
+        source.queue.clear();
+        source.written.clear();
+        self.state.pdf_imports.insert(entry.name.clone(), source);
+        for (object, body) in extra_objects.drain(..) {
+            self.state.pdf_objects.put(object, body);
+        }
         Ok(())
     }
 
