@@ -4240,6 +4240,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
 ";
     let body = "\\pdfpagewidth=200pt \\pdfpageheight=100pt
 \\pdfhorigin=10pt \\pdfvorigin=10pt
+\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname\\pdflastxform}
 \\shipout\\vbox{\\hbox{\\pdfrefxform 2\\kern 4pt\\pdfrefxform 1}\\hbox{\\pdfdest num 5 fit}}
 \\shipout\\vbox{\\pdfrefxform 2}
 \\end
@@ -4276,6 +4277,10 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     assert!(
         loaded_log.contains("Output written on loaded.pdf (2 pages,"),
         "{loaded_log}"
+    );
+    assert!(
+        loaded_log.contains("LAST=2NAME=2"),
+        "form numbering and pdf_last_xform must survive the dump:\n{loaded_log}"
     );
     let oracle = fs::read(pdf_dir().join("oracle/m39-forms-nested.pdf")).unwrap();
     let ours = fs::read(dir.join("loaded.pdf")).unwrap();
