@@ -1,16 +1,17 @@
 //! Diagnostic real-pdflatex article smoke.
 //!
-//! This test needs a genuine format built by this engine and a pinned
-//! pdfLaTeX article PDF made from the same source.  It is ignored in normal
+//! These tests need a genuine format built by this engine and pinned
+//! pdfLaTeX PDFs made from the same sources.  They are ignored in normal
 //! runs; invoke explicitly:
 //!
 //! ```text
 //! LRS_REAL_FORMAT=/path/pdflatex.lfmt \
 //! LRS_ARTICLE_ORACLE=/path/article-oracle.pdf \
+//! LRS_ARTICLE_LONG_ORACLE=/path/article-long-oracle.pdf \
 //! cargo test -p lrs-vm --test article -- --ignored --nocapture
 //! ```
 //!
-//! The test never runs pdfTeX.  `scripts/pdf-verify.py` checks page count,
+//! The tests never run pdfTeX.  `scripts/pdf-verify.py` checks page count,
 //! MediaBox independently of CropBox, the decompressed streams and the
 //! 144 dpi raster; `scripts/pdf-fonts.py` checks font identity, Widths,
 //! Differences and ToUnicode.
@@ -24,6 +25,16 @@ const ARTICLE: &str = "\\documentclass{article}\n\
 Hello world.\n\
 \n\
 The quick brown fox jumps over the lazy dog. A short paragraph with $x+y$ and ligatures.\n\
+\\end{document}\n";
+
+const ARTICLE_LONG: &str = "\\documentclass{article}\n\
+\\begin{document}\n\
+Hello world.\n\
+\n\
+\\def\\p{The quick brown fox jumps over the lazy dog while the efficient office examines fifty-five affine ligatures. }\n\
+\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\par\n\
+\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\par\n\
+\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\p\\par\n\
 \\end{document}\n";
 
 fn repo_root() -> PathBuf {
@@ -48,16 +59,12 @@ fn run_checker(script: &str, ours: &Path, oracle: &Path) {
     );
 }
 
-#[test]
-#[ignore = "requires LRS_REAL_FORMAT and LRS_ARTICLE_ORACLE"]
-fn real_pdflatex_article_matches_gates() {
+fn smoke(tag: &str, source: &str, pages: usize, oracle: &str) {
     let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
-    let oracle =
-        std::env::var("LRS_ARTICLE_ORACLE").expect("set LRS_ARTICLE_ORACLE to a pdflatex PDF");
-    let dir = std::env::temp_dir().join(format!("lrs-article-smoke-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lrs-article-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("article.tex"), ARTICLE).unwrap();
+    fs::write(dir.join("article.tex"), source).unwrap();
 
     let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
@@ -78,13 +85,29 @@ fn real_pdflatex_article_matches_gates() {
         !log.lines().any(|line| line.starts_with("! ")),
         "article log has errors:\n{log}"
     );
+    let expected = if pages == 1 { "1 page," } else { "2 pages," };
     assert!(
-        log.contains("Output written on article.pdf (1 page,"),
-        "article did not produce one page:\n{log}"
+        log.contains(&format!("Output written on article.pdf ({expected}")),
+        "article did not produce {pages} page(s):\n{log}"
     );
     let pdf = dir.join("article.pdf");
     assert!(pdf.is_file(), "article wrote no PDF");
-    run_checker("pdf-verify.py", &pdf, Path::new(&oracle));
-    run_checker("pdf-fonts.py", &pdf, Path::new(&oracle));
+    run_checker("pdf-verify.py", &pdf, Path::new(oracle));
+    run_checker("pdf-fonts.py", &pdf, Path::new(oracle));
     let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT and LRS_ARTICLE_ORACLE"]
+fn real_pdflatex_article_matches_gates() {
+    let oracle = std::env::var("LRS_ARTICLE_ORACLE").expect("set LRS_ARTICLE_ORACLE");
+    smoke("short", ARTICLE, 1, &oracle);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT and LRS_ARTICLE_LONG_ORACLE"]
+fn real_pdflatex_multipage_article_matches_gates() {
+    let oracle =
+        std::env::var("LRS_ARTICLE_LONG_ORACLE").expect("set LRS_ARTICLE_LONG_ORACLE");
+    smoke("long", ARTICLE_LONG, 2, &oracle);
 }

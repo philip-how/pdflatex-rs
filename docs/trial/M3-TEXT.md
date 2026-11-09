@@ -86,12 +86,18 @@ Reproduce the PDF comparison with:
 KEEP=1 scripts/vm-latex-fmt.sh none          # copy ours/pdflatex.lfmt
 LRS_REAL_FORMAT=/path/pdflatex.lfmt \
 LRS_ARTICLE_ORACLE=/path/article.pdf \
+LRS_ARTICLE_LONG_ORACLE=/path/article-long.pdf \
 cargo test -p lrs-vm --test article -- --ignored --nocapture
 ```
 
-The ignored `tests/article.rs` runs the same source with `-fmt`, requires a
-clean exit and a one-page summary, then applies `pdf-verify.py` and
+The ignored `tests/article.rs` runs each source with `-fmt`, requires a
+clean exit and the expected page summary, then applies `pdf-verify.py` and
 `pdf-fonts.py` to the pinned pdfLaTeX PDF.
+
+A longer real-article check (three multi-line paragraphs, natural page
+breaking) also exits 0 and produces **2 pages**; both the PDF gate (media,
+decompressed streams, 144 dpi rasters) and the font/CMap gate match the
+pinned pdfLaTeX output on both pages.
 
 ## Limits / next blocker
 

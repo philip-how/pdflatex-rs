@@ -3681,7 +3681,10 @@ mod tests {
         vm.delete_last();
         assert!(!vm.nodes.is_valid(copy));
         assert!(vm.nodes.is_valid(original));
-        assert!(vm.nodes.is_valid(rule), "original leader was freed with copy");
+        assert!(
+            vm.nodes.is_valid(rule),
+            "original leader was freed with copy"
+        );
         vm.nodes.flush_node_list(Some(original));
         assert_eq!(vm.nodes.live_count(), 0);
     }
