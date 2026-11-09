@@ -780,6 +780,15 @@ impl Vm {
             crate::pdfext::PDF_LAST_XFORM_CODE => {
                 self.cur_val = ScannedValue::Int(self.state.pdf_objects.last_xform())
             }
+            crate::pdfext::PDF_LAST_XIMAGE_CODE => {
+                self.cur_val = ScannedValue::Int(self.state.pdf_images.last())
+            }
+            crate::pdfext::PDF_LAST_XIMAGE_PAGES_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_ximage_pages)
+            }
+            crate::pdfext::PDF_LAST_XIMAGE_COLORDEPTH_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_ximage_colordepth)
+            }
             crate::pdfext::PDF_LAST_ANNOT_CODE => {
                 self.cur_val = ScannedValue::Int(self.pdf_last_annot)
             }

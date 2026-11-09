@@ -85,6 +85,21 @@ pub fn badness(t: i32, s: i32) -> i32 {
 
 /// `xn_over_d` (§455): `x*n/d` simulated in 1.5 precision.  `n <= 2^16`,
 /// `d > 0` (`d <= 2^16`); the remainder is returned alongside the quotient.
+/// pdfTeX `ext_xn_over_d(x, n, d)`: the same `x*n/d` scaling as
+/// `round_xn_over_d`, but evaluated in a wider intermediate so image
+/// resolutions and `one_hundred_bp` conversions cannot overflow.
+pub fn ext_xn_over_d(x: i32, n: i32, d: i32) -> i32 {
+    let num = (x as i128) * (n as i128);
+    let den = d as i128;
+    debug_assert!(den != 0);
+    let mut q = num / den;
+    let r = num % den;
+    if 2 * r.abs() >= den.abs() {
+        q += if (num < 0) ^ (den < 0) { -1 } else { 1 };
+    }
+    q as i32
+}
+
 pub fn xn_over_d(x: i32, n: i32, d: i32, arith_error: &mut bool) -> (i32, i32) {
     debug_assert!(n >= 0 && d > 0);
     let positive = x >= 0;

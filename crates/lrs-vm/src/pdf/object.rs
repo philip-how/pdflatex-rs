@@ -54,6 +54,10 @@ pub enum PdfObjectKind {
     Outline,
     /// `obj_type_xform` (`pdftex.web:16528`): reusable Form XObjects.
     Form,
+    /// `obj_type_ximage` (`pdftex.web:16529`): native PNG/JPEG Image
+    /// XObjects.  The object owns the source image-table index and scanned
+    /// width/height/depth plus optional expanded `attr` tokens.
+    XImage,
 }
 
 /// Persistent identifier of a destination, page or thread object
@@ -127,6 +131,31 @@ pub struct FormatFormDef {
     pub resources: Option<TokenRef>,
 }
 
+/// Live `obj_type_ximage` fields (`pdftex.web:16622-16627`): the image-table
+/// index plus `obj_ximage_width/height/depth` and the expanded attr tokens.
+/// The actual file metadata lives in `pdf::image::ImageStore`, matching the
+/// source split between `obj_tab`/`pdf_mem` and `image_array`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct XImageDef {
+    pub image: usize,
+    pub width: i32,
+    pub height: i32,
+    pub depth: i32,
+    pub attr: Option<TokenList>,
+}
+
+/// Persisted view of [`XImageDef`].  `pdf_mem` stores the data pointer and
+/// the three dimension words; `attr` is an expanded token list, never
+/// rendered bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormatXImageDef {
+    pub image: u32,
+    pub width: i32,
+    pub height: i32,
+    pub depth: i32,
+    pub attr: Option<TokenRef>,
+}
+
 /// One persistent object slot.  Written status, page bodies and emitted bytes
 /// are runtime state; only the source object table survives a format dump.
 /// `ident`, `defined` and `annot` mirror `obj_info`/`obj_aux` fields pdfTeX
@@ -138,6 +167,8 @@ pub struct PdfPersistentSlot {
     pub raw: Option<FormatRawObjectDef>,
     /// `obj_xform_*` fields for `obj_type_xform`.
     pub form: Option<FormatFormDef>,
+    /// `obj_ximage_*` fields for `obj_type_ximage`.
+    pub ximage: Option<FormatXImageDef>,
     pub ident: Option<PdfObjIdentifier>,
     /// A destination has been reached at shipout, or a page has begun.
     pub defined: bool,
@@ -163,6 +194,7 @@ struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
     form: Option<FormDef>,
+    ximage: Option<XImageDef>,
     /// Source `pdf_ship_out` flushes a huge form's `obj_xform_box` after the
     /// recoverable rejection.  The object slot/counter survive, but the
     /// definition cannot: retaining it would point at freed node memory (or a
@@ -243,10 +275,21 @@ impl ObjectStore {
                 }),
                 None => None,
             };
+            let ximage = match slot.ximage {
+                Some(def) => Some(XImageDef {
+                    image: def.image as usize,
+                    width: def.width,
+                    height: def.height,
+                    depth: def.depth,
+                    attr: def.attr.map(|id| resolver.resolve(id)).transpose()?,
+                }),
+                None => None,
+            };
             slots.push(ObjectEntry {
                 kind: slot.kind,
                 raw,
                 form,
+                ximage,
                 rejected,
                 ident: slot.ident,
                 defined: slot.defined,
@@ -299,6 +342,17 @@ impl ObjectStore {
                     } else {
                         None
                     },
+                    ximage: if slot.kind == PdfObjectKind::XImage {
+                        slot.ximage.as_ref().map(|def| FormatXImageDef {
+                            image: def.image as u32,
+                            width: def.width,
+                            height: def.height,
+                            depth: def.depth,
+                            attr: def.attr.as_ref().map(|list| capture.intern(list)),
+                        })
+                    } else {
+                        None
+                    },
                     ident: slot.ident.clone(),
                     defined: slot.defined,
                     annot: slot.annot,
@@ -318,6 +372,7 @@ impl ObjectStore {
             kind,
             raw: None,
             form: None,
+            ximage: None,
             rejected: false,
             ident: None,
             defined: false,
@@ -460,6 +515,61 @@ impl ObjectStore {
         }
     }
 
+    /// `incr(pdf_ximage_count); pdf_create_obj(obj_type_ximage,
+    /// pdf_ximage_count)` (`pdftex.web:34624-34625`).  The object exists
+    /// before the file is read; `pdf_last_ximage` is set only after a
+    /// successful read/scale.
+    pub fn reserve_ximage(&mut self, info: i32) -> PdfObjId {
+        let id = self.reserve(PdfObjectKind::XImage);
+        self.slots[id.0 as usize - 1].ident = Some(PdfObjIdentifier::Num(info));
+        id
+    }
+
+    pub fn set_ximage_def(&mut self, id: PdfObjId, def: XImageDef) -> bool {
+        let Some(slot) = id.0.checked_sub(1).and_then(|i| self.slots.get_mut(i as usize)) else {
+            return false;
+        };
+        if slot.kind != PdfObjectKind::XImage || slot.ximage.is_some() {
+            return false;
+        }
+        slot.ximage = Some(def);
+        true
+    }
+
+    pub fn ximage_def(&self, id: i32) -> Option<&XImageDef> {
+        if id <= 0 {
+            return None;
+        }
+        self.slots
+            .get(id as usize - 1)
+            .filter(|slot| slot.kind == PdfObjectKind::XImage)
+            .and_then(|slot| slot.ximage.as_ref())
+    }
+
+    pub fn is_ximage(&self, id: i32) -> bool {
+        self.ximage_def(id).is_some()
+    }
+
+    /// `obj_info` of an `obj_type_ximage`: `pdf_ximage_count`, used in
+    /// `/Im<number>` resource names.
+    pub fn ximage_info(&self, id: PdfObjId) -> Option<i32> {
+        let slot = self.slots.get(id.0.checked_sub(1)? as usize)?;
+        if slot.kind != PdfObjectKind::XImage {
+            return None;
+        }
+        match slot.ident.as_ref()? {
+            PdfObjIdentifier::Num(number) => Some(*number),
+            PdfObjIdentifier::Name(_) => None,
+        }
+    }
+
+    /// `is_obj_written` for an Image XObject.  Runtime-only, like forms.
+    pub fn ximage_is_written(&self, id: PdfObjId) -> bool {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .is_some_and(|slot| slot.kind == PdfObjectKind::XImage && slot.used)
+    }
+
     /// `is_obj_written` for a Form XObject.  pdfTeX resets the written flag on
     /// undump, so this is deliberately runtime-only.
     pub fn form_is_written(&self, id: PdfObjId) -> bool {
@@ -593,6 +703,63 @@ impl ObjectStore {
                         stack.push((target, 0));
                     }
                     _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Typed validation of the persisted image-object graph.  `undumpimagemeta`
+    /// restores the image table before `obj_tab`; a missing image/index or a
+    /// stale `\pdfrefximage` is never allowed to reach shipout.
+    pub(crate) fn validate_image_graph(
+        &self,
+        nodes: &crate::nodes::NodeArena,
+        image_count: usize,
+    ) -> Result<(), String> {
+        use crate::nodes::{Node, PdfWhatsit, Whatsit};
+        for (index, slot) in self.slots.iter().enumerate() {
+            if slot.kind != PdfObjectKind::XImage {
+                continue;
+            }
+            let object = index + 1;
+            match slot.ident.as_ref() {
+                Some(PdfObjIdentifier::Num(number)) if *number > 0 => {}
+                _ => {
+                    return Err(format!(
+                        "image object {object} has a missing or invalid counter"
+                    ));
+                }
+            }
+            let Some(def) = slot.ximage.as_ref() else {
+                return Err(format!("image object {object} has no image definition"));
+            };
+            if def.image >= image_count {
+                return Err(format!(
+                    "image object {object} references missing image table entry {}",
+                    def.image
+                ));
+            }
+        }
+        for (node_id, node) in nodes.live_nodes() {
+            if let Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage { object, .. })) = node {
+                let Some(index) = object.0.checked_sub(1).map(|index| index as usize) else {
+                    return Err(format!(
+                        "image reference at node {} names the null object",
+                        node_id.0
+                    ));
+                };
+                let Some(slot) = self.slots.get(index) else {
+                    return Err(format!(
+                        "image reference at node {} names missing object {}",
+                        node_id.0, object.0
+                    ));
+                };
+                if slot.kind != PdfObjectKind::XImage || slot.ximage.is_none() {
+                    return Err(format!(
+                        "image reference at node {} names object {} without an image definition",
+                        node_id.0, object.0
+                    ));
                 }
             }
         }
@@ -1314,6 +1481,7 @@ mod tests {
                         attr: None,
                         resources: None,
                     }),
+                    ximage: None,
                     ident: Some(PdfObjIdentifier::Num(1)),
                     defined: false,
                     annot: false,

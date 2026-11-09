@@ -6,6 +6,34 @@ use crate::ids::*;
 use crate::token::*;
 use crate::{LOG_ONLY, NEW_STRING, NO_PRINT, PSEUDO, TERM_AND_LOG, TERM_ONLY, Vm};
 
+/// §103: `print_scaled` into bytes, without a unit suffix.  Used by
+/// `\pdfximagebbox`, whose result is a `convert` string rather than terminal
+/// output.
+pub fn format_scaled(mut s: i32) -> Vec<u8> {
+    let mut out = Vec::new();
+    if s < 0 {
+        out.push(b'-');
+        s = -s;
+    }
+    out.extend_from_slice((s / 65536).to_string().as_bytes());
+    out.push(b'.');
+    let mut s = 10 * (s % 65536) + 5;
+    let mut delta = 10i64;
+    loop {
+        if delta > 65536 {
+            // §103: @'100000-50000 = 32768-50000 (decimal 50000).
+            s += 32768 - 50000;
+        }
+        out.push(b'0' + (s / 65536) as u8);
+        s = 10 * (s % 65536);
+        delta *= 10;
+        if (s as i64) <= delta {
+            break;
+        }
+    }
+    out
+}
+
 impl Vm {
     // §59: print_ln.
     pub fn print_ln(&mut self) {
@@ -297,26 +325,9 @@ impl Vm {
 
     // §103: print_scaled.
     pub fn print_scaled(&mut self, s: i32) {
-        let mut s = s;
-        if s < 0 {
-            self.print_char(b'-' as i32);
-            s = -s;
-        }
-        self.print_int(s / 65536);
-        self.print_char(b'.' as i32);
-        let mut s = 10 * (s % 65536) + 5;
-        let mut delta = 10i64;
-        loop {
-            if delta > 65536 {
-                // §103: @'100000-50000 = 32768-50000 (decimal 50000).
-                s += 32768 - 50000;
-            }
-            self.print_char(b'0' as i32 + s / 65536);
-            s = 10 * (s % 65536);
-            delta *= 10;
-            if (s as i64) <= delta {
-                break;
-            }
+        let bytes = format_scaled(s);
+        for b in bytes {
+            self.print_char(b as i32);
         }
     }
 
@@ -946,6 +957,10 @@ impl Vm {
                 crate::scan::MU_EXPR_CODE => "muexpr",
                 crate::pdfext::PDFTEX_VERSION_CODE => "pdftexversion",
                 crate::pdfext::PDF_LAST_OBJ_CODE => "pdflastobj",
+                crate::pdfext::PDF_LAST_XFORM_CODE => "pdflastxform",
+                crate::pdfext::PDF_LAST_XIMAGE_CODE => "pdflastximage",
+                crate::pdfext::PDF_LAST_XIMAGE_PAGES_CODE => "pdflastximagepages",
+                crate::pdfext::PDF_LAST_XIMAGE_COLORDEPTH_CODE => "pdflastximagecolordepth",
                 crate::pdfext::PDF_LAST_ANNOT_CODE => "pdflastannot",
                 crate::pdfext::PDF_RETVAL_CODE => "pdfretval",
                 crate::pdfext::PDF_LAST_X_POS_CODE => "pdflastxpos",

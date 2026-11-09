@@ -401,6 +401,15 @@ pub enum PdfWhatsit {
         height: i32,
         depth: i32,
     },
+    /// `\pdfrefximage` (`pdftex.web:16622-16627`, `:34701-34709`): a native
+    /// Image XObject reference.  Like forms, the source stores the object
+    /// number plus the scanned PDF width/height/depth words in the whatsit.
+    RefXimage {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+    },
     /// `\pdfannot` (`pdftex.web:34903-34922`): a general annotation.  The raw
     /// expanded dictionary tokens are rendered at the page mark write point.
     Annot {
@@ -488,6 +497,12 @@ pub(crate) enum FormatPdfWhatsit {
         object: crate::pdf::PdfObjId,
     },
     RefXform {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+    },
+    RefXimage {
         object: crate::pdf::PdfObjId,
         width: i32,
         height: i32,
@@ -677,6 +692,17 @@ impl PdfWhatsit {
                 height,
                 depth,
             },
+            PdfWhatsit::RefXimage {
+                object,
+                width,
+                height,
+                depth,
+            } => FormatPdfWhatsit::RefXimage {
+                object,
+                width,
+                height,
+                depth,
+            },
             PdfWhatsit::Annot {
                 object,
                 width,
@@ -762,6 +788,17 @@ impl PdfWhatsit {
                 height,
                 depth,
             } => PdfWhatsit::RefXform {
+                object,
+                width,
+                height,
+                depth,
+            },
+            FormatPdfWhatsit::RefXimage {
+                object,
+                width,
+                height,
+                depth,
+            } => PdfWhatsit::RefXimage {
                 object,
                 width,
                 height,
@@ -2479,6 +2516,11 @@ impl Vm {
                     height,
                     depth,
                     ..
+                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                    width,
+                    height,
+                    depth,
+                    ..
                 }))) => {
                     // source words 1..3 (`mem[p+1..p+3]`) are the box
                     // dimensions TeX's hpack sees for a pdfrefxform whatsit.
@@ -2644,6 +2686,11 @@ impl Vm {
                     d = 0;
                 }
                 Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                    width,
+                    height,
+                    depth,
+                    ..
+                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
@@ -3864,6 +3911,28 @@ impl Vm {
                         .map(|def| (def.width, def.height, def.depth))
                         .unwrap_or((*width, *height, *depth));
                     self.print_esc("pdfrefxform");
+                    self.print_str("(");
+                    self.print_scaled(h);
+                    self.print_char(b'+' as i32);
+                    self.print_scaled(d);
+                    self.print_str(")x");
+                    self.print_scaled(w);
+                }
+                PdfWhatsit::RefXimage {
+                    object,
+                    width,
+                    height,
+                    depth,
+                } => {
+                    // `print_cmd_chr` for `pdf_refximage_node`
+                    // (`pdftex.web:35649-35656`).
+                    let (w, h, d) = self
+                        .state
+                        .pdf_objects
+                        .ximage_def(object.number() as i32)
+                        .map(|def| (def.width, def.height, def.depth))
+                        .unwrap_or((*width, *height, *depth));
+                    self.print_esc("pdfrefximage");
                     self.print_str("(");
                     self.print_scaled(h);
                     self.print_char(b'+' as i32);

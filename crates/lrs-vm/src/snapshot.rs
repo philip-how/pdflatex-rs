@@ -106,6 +106,9 @@ pub(crate) struct FormatState {
     /// (`pdftex.web:33236-33290`).  Only the typed raw-object table and its
     /// number sequence persist; emitted bodies and written flags do not.
     pub pdf_objects: crate::pdf::object::PdfObjectTable,
+    /// `dumpimagemeta`/`undumpimagemeta`: the source image table metadata and
+    /// counters.  File bytes are reopened at load and never pixels/dumped.
+    pub pdf_images: crate::pdf::image::ImageTable,
     pub input_stack: Vec<FormatInputState>,
     pub buffer: Vec<u8>,
     pub first: usize,
@@ -232,6 +235,8 @@ impl FormatState {
             is_in_csname,
             pdf,
             pdf_objects,
+            pdf_images,
+            pdf_image_data: _,
             input_stack,
             buffer,
             first,
@@ -339,6 +344,7 @@ impl FormatState {
         // No `Rc` address or rendered byte string crosses the format
         // boundary.
         let pdf_objects = pdf_objects.capture_table(&mut capture);
+        let pdf_images = pdf_images.capture_table();
         let eqtb = eqtb.capture_format(&mut capture);
         let nodes = nodes.capture_format(&mut capture);
         let param_stack = param_stack
@@ -391,6 +397,7 @@ impl FormatState {
             is_in_csname,
             pdf,
             pdf_objects,
+            pdf_images,
             input_stack,
             buffer,
             first,
@@ -502,10 +509,20 @@ impl FormatState {
             self.pdf_objects,
             &resolver,
         )?;
+        // Source `undumpimagemeta` reopens every image file after restoring
+        // its dumped metadata; missing/replaced files are typed load errors.
+        let (pdf_images, image_bytes) = crate::pdf::image::ImageStore::from_table(self.pdf_images)
+            .map_err(|e| e.message().to_string())?;
         // Source `obj_xform_box`/`pdf_mem` point into dumped TeX node memory.
-        // Valid formats always resolve; an invalid persisted form graph is a
-        // typed error before any `\pdfrefxform` can reach a stale slot.
+        // Valid formats always resolve; an invalid persisted form/image graph
+        // is a typed error before any reference can reach a stale slot.
         pdf_objects.validate_form_graph(&nodes)?;
+        pdf_objects.validate_image_graph(&nodes, pdf_images.len())?;
+        let pdf_image_data = image_bytes
+            .into_iter()
+            .enumerate()
+            .map(|(index, bytes)| (index, bytes))
+            .collect();
         let param_stack = self
             .param_stack
             .into_iter()
@@ -567,6 +584,8 @@ impl FormatState {
             is_in_csname: self.is_in_csname,
             pdf: self.pdf,
             pdf_objects,
+            pdf_images,
+            pdf_image_data,
             input_stack,
             buffer: self.buffer,
             first: self.first,

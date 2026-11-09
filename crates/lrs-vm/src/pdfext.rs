@@ -17,6 +17,12 @@ pub const PDFTEX_VERSION_CODE: i32 = 6;
 pub const PDF_LAST_OBJ_CODE: i32 = 7;
 /// `pdf_last_xform_code` (`pdftex.web:9822`): read-only `pdf_last_xform`.
 pub const PDF_LAST_XFORM_CODE: i32 = 8;
+/// `pdf_last_ximage_code` (`pdftex.web:9823`): read-only `pdf_last_ximage`.
+pub const PDF_LAST_XIMAGE_CODE: i32 = 9;
+/// `pdf_last_ximage_pages_code` (`pdftex.web:9824`).
+pub const PDF_LAST_XIMAGE_PAGES_CODE: i32 = 10;
+/// `pdf_last_ximage_colordepth_code` (`pdftex.web:9829`).
+pub const PDF_LAST_XIMAGE_COLORDEPTH_CODE: i32 = 15;
 /// `pdf_last_annot_code`/`pdf_last_link_code` (`pdftex.web:9825`, `:9833`):
 /// the most recent annotation/start-link object number.
 pub const PDF_LAST_ANNOT_CODE: i32 = 11;
@@ -40,6 +46,8 @@ pub const PDF_STRCMP_CODE: i32 = 18;
 pub const PDF_COLORSTACK_INIT_CODE: i32 = 19;
 pub const PDF_ESCAPE_HEX_CODE: i32 = 20;
 pub const PDF_UNESCAPE_HEX_CODE: i32 = 21;
+/// `pdf_ximage_bbox_code` (`pdftex.web:10838`): convert code 25.
+pub const PDF_XIMAGE_BBOX_CODE: i32 = 32;
 pub const PDF_CREATION_DATE_CODE: i32 = 22;
 pub const PDF_FILE_MOD_DATE_CODE: i32 = 23;
 pub const PDF_FILE_SIZE_CODE: i32 = 24;
@@ -58,6 +66,10 @@ pub const PDF_REFOBJ_NODE: i32 = 10;
 /// extension codes 11/12.
 pub const PDF_XFORM_CODE: i32 = 11;
 pub const PDF_REFXFORM_NODE: i32 = 12;
+/// `pdf_ximage_code`/`pdf_refximage_node` (`pdftex.web:33776-33777`):
+/// extension codes 13/14.
+pub const PDF_XIMAGE_CODE: i32 = 13;
+pub const PDF_REFXIMAGE_NODE: i32 = 14;
 /// `pdf_annot_node`/`pdf_start_link_node`/`pdf_end_link_node`
 /// (`pdftex.web:33778-33780`): extension codes 15/16/17.
 pub const PDF_ANNOT_NODE: i32 = 15;
@@ -230,6 +242,27 @@ impl Vm {
                 };
                 self.cur_val = crate::scan::ScannedValue::Int(v);
                 v.to_string().into_bytes()
+            }
+            PDF_XIMAGE_BBOX_CODE => {
+                // `pdf_ximage_bbox_code` (`pdftex.web:11332-11339`,
+                // `:11416-11424`): scan the object and the 1..4 parameter.
+                self.scan_int();
+                let id = self.cur_val.int();
+                if !self.state.pdf_objects.is_ximage(id) {
+                    self.pdf_error_scan("ext1", "cannot find referenced object");
+                    return Vec::new();
+                }
+                self.scan_int();
+                let param = self.cur_val.int();
+                if !(1..=4).contains(&param) {
+                    self.pdf_error_scan("pdfximagebbox", "invalid parameter");
+                    return Vec::new();
+                }
+                // PNG/JPEG are never PDF images, so all four values are zero
+                // in the pinned source.
+                let mut bytes = crate::print::format_scaled(0);
+                bytes.extend_from_slice(b"pt");
+                bytes
             }
             PDF_CREATION_DATE_CODE => pdfutil::creation_date(&self.pdf, &self.host).into_bytes(),
             PDF_FILE_MOD_DATE_CODE => {
@@ -517,6 +550,212 @@ impl Vm {
             return;
         }
         self.state.pdf_objects.set_last_xform(object);
+    }
+
+    /// `check_pdfversion`'s image knobs (`pdftex.web:15463-15488`): the first
+    /// PDF object or image freezes major/minor and the four `fixed_*image*`
+    /// globals.  A later image uses the frozen values.
+    fn check_pdfversion_image(&mut self) {
+        if self.pdf_image_config.is_none() {
+            self.freeze_image_config();
+        }
+    }
+
+    pub(crate) fn freeze_image_config(&mut self) -> crate::pdf::image::ImageConfig {
+        let config = crate::pdf::image::ImageConfig {
+            major: self.eqtb.int_par(PDF_MAJOR_VERSION_CODE),
+            minor: self.eqtb.int_par(PDF_MINOR_VERSION_CODE),
+            gamma: self.eqtb.int_par(PDF_GAMMA_CODE),
+            image_gamma: self.eqtb.int_par(PDF_IMAGE_GAMMA_CODE),
+            hicolor: self.eqtb.int_par(PDF_IMAGE_HICOLOR_CODE) != 0,
+            apply_gamma: self.eqtb.int_par(PDF_IMAGE_APPLY_GAMMA_CODE) != 0,
+        };
+        self.pdf_image_config = Some(config);
+        config
+    }
+
+    /// Source C `pdftex_fail` formatting at scan time: no `pdfTeX error
+    /// (tag)` wrapper, the invocation name is part of the message, and the
+    /// process stops without the normal TeX postlude.
+    fn pdftex_fail_scan(&mut self, message: &[u8]) {
+        self.normalize_selector();
+        self.print_nl("");
+        self.print_str("!pdfTeX error: ");
+        self.print_str(crate::host::invocation_name());
+        self.print_str(": ");
+        self.print_bytes(&message[..message.len().min(1023)]);
+        self.print_ln();
+        self.print_str(" ==> Fatal error occurred, no output PDF file produced!");
+        self.print_ln();
+        self.history = crate::cmd::FATAL_ERROR_STOP;
+        self.done = true;
+        self.fatal = true;
+        self.pdf_aborted = true;
+        self.pdf_doc = None;
+    }
+
+    fn image_failed(&mut self, name: &[u8], error: crate::pdf::image::ImageError) {
+        let mut message = error.message().as_bytes().to_vec();
+        if matches!(error, crate::pdf::image::ImageError::NotFound) {
+            message.push(b' ');
+            message.extend_from_slice(name);
+        }
+        self.pdftex_fail_scan(&message);
+    }
+
+    fn ensure_transparent_page_group(&mut self) -> crate::pdf::PdfObjId {
+        if let Some(group) = self.pdf_transparent_page_group {
+            return group;
+        }
+        let group = self
+            .state
+            .pdf_objects
+            .reserve(crate::pdf::PdfObjectKind::Other);
+        self.pdf_transparent_page_group = Some(group);
+        group
+    }
+
+    /// `@<Implement \\pdfximage@>` (`pdftex.web:34693-34699`) and
+    /// `scan_image` (`:34617-34691`).  `attr`, `named`, `page`, `colorspace`
+    /// and pagebox keywords are parsed in source order; PDF page import and
+    /// JBIG2 fail visibly instead of falling back to an external renderer.
+    pub(crate) fn do_pdfximage(&mut self) {
+        self.check_pdfoutput("\\pdfximage");
+        if self.done {
+            return;
+        }
+        self.check_pdfversion_image();
+        let (width, height, depth) = self.scan_alt_rule();
+        let attr = if self.scan_keyword("attr") {
+            Some(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            None
+        };
+        if self.scan_keyword("named") {
+            // PDF named-page selector; consumed exactly even though PDF page
+            // import is a visible later boundary.
+            let _ = self.scan_toks(false, true);
+        } else if self.scan_keyword("page") {
+            self.scan_int();
+        }
+        let colorspace = if self.scan_keyword("colorspace") {
+            self.scan_int();
+            self.cur_val.int()
+        } else {
+            0
+        };
+        // mediabox/cropbox/bleedbox/trimbox/artbox are meaningless for
+        // raster files but are part of the source grammar and must scan.
+        let _ = self.scan_keyword("mediabox")
+            || self.scan_keyword("cropbox")
+            || self.scan_keyword("bleedbox")
+            || self.scan_keyword("trimbox")
+            || self.scan_keyword("artbox");
+        let name_tokens = TokenList::new(self.scan_toks(false, true));
+        let name = self.tokens_to_string(&name_tokens);
+        let config = self
+            .pdf_image_config
+            .expect("frozen by check_pdfversion_image");
+        let Some((path, _display)) =
+            crate::host::Host::find_file_bytes(&name, lrs_kpse::Format::Tex)
+        else {
+            self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
+            return;
+        };
+        let Some(bytes) = crate::host::Host::read_file(&path) else {
+            self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
+            return;
+        };
+        let info = self.state.pdf_images.count() + 1;
+        let object = self.state.pdf_objects.reserve_ximage(info);
+        let parsed = match crate::pdf::image::parse_image(&bytes, None) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                self.image_failed(&name, error);
+                return;
+            }
+        };
+        // `read_png_info` allocates the shared transparent page-group object
+        // for an explicit alpha channel (PDF >= 1.4).
+        let default_res = self.eqtb.int_par(PDF_IMAGE_RESOLUTION_CODE);
+        let ((width, height, depth), warnings) =
+            match crate::pdf::image::scale_image(width, height, depth, &parsed, default_res) {
+                Ok(scaled) => scaled,
+                Err(error) => {
+                    self.image_failed(&name, error);
+                    return;
+                }
+            };
+        for warning in warnings {
+            let message = match warning {
+                crate::pdf::image::ImageScaleWarning::TooLargeResolution => {
+                    b"too large image resolution ignored".as_slice()
+                }
+                crate::pdf::image::ImageScaleWarning::TooSmallResolution => {
+                    b"too small image resolution ignored".as_slice()
+                }
+            };
+            self.pdf_warning_web("ext1", message, true, true);
+        }
+        let needs_group = parsed.kind == crate::pdf::image::PdfImageKind::Png
+            && parsed.has_alpha_channel
+            && (config.major > 1 || config.minor >= 4);
+        let group_ref = if needs_group {
+            self.ensure_transparent_page_group().number() as i32
+        } else {
+            0
+        };
+        let entry = crate::pdf::image::ImageEntry {
+            name,
+            kind: parsed.kind,
+            color: parsed.color,
+            width: parsed.width,
+            height: parsed.height,
+            x_res: parsed.x_res,
+            y_res: parsed.y_res,
+            pages: parsed.pages,
+            colorspace_ref: colorspace,
+            group_ref,
+        };
+        let index = self.state.pdf_images.push(entry);
+        let def = crate::pdf::object::XImageDef {
+            image: index,
+            width,
+            height,
+            depth,
+            attr,
+        };
+        if !self.state.pdf_objects.set_ximage_def(object, def) {
+            self.pdf_error_scan("ext1", "invalid object number being ignored");
+            return;
+        }
+        self.state.pdf_images.set_last(object.number() as i32);
+        self.pdf_last_ximage_pages = parsed.pages;
+        self.pdf_last_ximage_colordepth = parsed.colordepth;
+        self.pdf_image_data.insert(index, bytes);
+    }
+
+    /// `@<Implement \\pdfrefximage@>` (`pdftex.web:34701-34709`).
+    fn do_pdfrefximage(&mut self) {
+        self.check_pdfoutput("\\pdfrefximage");
+        if self.done {
+            return;
+        }
+        self.scan_int();
+        let id = self.cur_val.int();
+        let def = self.state.pdf_objects.ximage_def(id).cloned();
+        let Some(def) = def else {
+            self.pdf_error_scan("ext1", "cannot find referenced object");
+            return;
+        };
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::RefXimage {
+                object: crate::pdf::PdfObjId(id as u32),
+                width: def.width,
+                height: def.height,
+                depth: def.depth,
+            },
+        ));
     }
 
     /// `@<Implement \\pdfrefxform@>` (`pdftex.web:34441-34451`).
@@ -1246,6 +1485,14 @@ impl Vm {
                 self.do_pdfrefxform();
                 true
             }
+            PDF_XIMAGE_CODE => {
+                self.do_pdfximage();
+                true
+            }
+            PDF_REFXIMAGE_NODE => {
+                self.do_pdfrefximage();
+                true
+            }
             PDF_ANNOT_NODE => {
                 self.do_pdfannot();
                 true
@@ -1362,6 +1609,18 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfrandomseed", LAST_ITEM, RANDOM_SEED_CODE);
     r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
     r.primitive("pdflastxform", LAST_ITEM, PDF_LAST_XFORM_CODE);
+    r.primitive("pdflastximage", LAST_ITEM, PDF_LAST_XIMAGE_CODE);
+    r.primitive(
+        "pdflastximagepages",
+        LAST_ITEM,
+        PDF_LAST_XIMAGE_PAGES_CODE,
+    );
+    r.primitive(
+        "pdflastximagecolordepth",
+        LAST_ITEM,
+        PDF_LAST_XIMAGE_COLORDEPTH_CODE,
+    );
+    r.primitive("pdfximagebbox", CONVERT, PDF_XIMAGE_BBOX_CODE);
     r.primitive("pdflastannot", LAST_ITEM, PDF_LAST_ANNOT_CODE);
     r.primitive("pdflastxpos", LAST_ITEM, PDF_LAST_X_POS_CODE);
     r.primitive("pdflastypos", LAST_ITEM, PDF_LAST_Y_POS_CODE);
@@ -1389,6 +1648,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfrefobj", EXTENSION, PDF_REFOBJ_NODE);
     r.primitive("pdfxform", EXTENSION, PDF_XFORM_CODE);
     r.primitive("pdfrefxform", EXTENSION, PDF_REFXFORM_NODE);
+    r.primitive("pdfximage", EXTENSION, PDF_XIMAGE_CODE);
+    r.primitive("pdfrefximage", EXTENSION, PDF_REFXIMAGE_NODE);
     r.primitive("pdfannot", EXTENSION, PDF_ANNOT_NODE);
     r.primitive("pdfstartlink", EXTENSION, PDF_START_LINK_NODE);
     r.primitive("pdfendlink", EXTENSION, PDF_END_LINK_NODE);

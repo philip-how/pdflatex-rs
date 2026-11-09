@@ -51,8 +51,13 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // memory is dumped, so a form-held box survives dump/load before writing;
 // the port also keeps the source's already-written form box as bounded typed
 // recovery (pinned pdfTeX dumps a freed pointer and segfaults after reload,
-// proven in docs/trial/M3-FORMS.md).  Every 0..=24 header is rejected.
-const VERSION: u32 = 25;
+// proven in docs/trial/M3-FORMS.md).  Schema 26 adds native PNG/JPEG Image
+// XObjects: the persistent source image table (`dumpimagemeta`), the
+// `obj_type_ximage` slots with scanned dimensions/expanded attr tokens, and
+// `\pdfrefximage` whatsits.  Runtime file handles/decoded pixels are never
+// serialized; load reopens each image file as `undumpimagemeta` does.  Every
+// 0..=25 header is rejected.
+const VERSION: u32 = 26;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -213,6 +218,12 @@ impl Vm {
         self.pdf_last_y_pos = 0;
         self.pdf_retval = 0;
         self.pdf_pending_objects.clear();
+        self.pdf_last_ximage_pages = 0;
+        self.pdf_last_ximage_colordepth = 0;
+        self.pdf_transparent_page_group = None;
+        self.pdf_transparent_page_group_written = false;
+        self.pdf_page_group_val = None;
+        self.pdf_image_config = None;
         self.pdf_form_active.clear();
         self.pdf_shipping_page = false;
         self.pdf_cur_page_height = 0;

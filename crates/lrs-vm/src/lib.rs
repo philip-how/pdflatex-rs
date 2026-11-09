@@ -157,6 +157,14 @@ pub struct State {
     /// expanded raw-definition token lists and object-number sequence
     /// (schema 25).
     pub pdf_objects: crate::pdf::object::ObjectStore,
+    /// pdfTeX's persistent `image_array` (`dumpimagemeta`): source filename,
+    /// detected type and the dumped metadata/counters.  Runtime file bytes
+    /// live in `pdf_image_data`, never in this table.
+    pub pdf_images: crate::pdf::image::ImageStore,
+    /// Runtime PNG/JPEG bytes opened by `\pdfximage` (or reopened by format
+    /// load, as `undumpimagemeta` does).  Dropped after the image object is
+    /// written and always cleared on load/reload.
+    pub(crate) pdf_image_data: std::collections::HashMap<usize, Vec<u8>>,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -377,6 +385,19 @@ pub struct Vm {
     /// (`pdf_obj_list`).  Page-local runtime state; duplicates are allowed
     /// because pdfTeX's writer skips objects already written.
     pub(crate) pdf_pending_objects: Vec<i32>,
+    /// `pdf_last_ximage_pages`/`pdf_last_ximage_colordepth`: C globals set by
+    /// `scan_image`, not dumped by pdfTeX, so they start at zero after load.
+    pub(crate) pdf_last_ximage_pages: i32,
+    pub(crate) pdf_last_ximage_colordepth: i32,
+    /// Shared transparent page-group object allocated by `read_png_info`
+    /// (`transparent_page_group`), its pre-write state, and the current page
+    /// `/Group` value (`pdf_page_group_val`, reset per shipout).
+    pub(crate) pdf_transparent_page_group: Option<crate::pdf::PdfObjId>,
+    pub(crate) pdf_transparent_page_group_written: bool,
+    pub(crate) pdf_page_group_val: Option<crate::pdf::PdfObjId>,
+    /// `fixed_pdf_major_version`/`fixed_pdf_minor_version` and the four
+    /// `fixed_*image*` globals frozen by `check_pdfversion`.
+    pub(crate) pdf_image_config: Option<crate::pdf::image::ImageConfig>,
     /// Active recursive Form XObject writes; a source-invalid internal cycle
     /// becomes a typed fatal error instead of unbounded Rust recursion.
     pub(crate) pdf_form_active: Vec<crate::pdf::PdfObjId>,
@@ -414,6 +435,8 @@ impl State {
             eqtb: Eqtb::new(),
             nodes: crate::nodes::NodeArena::new(),
             pdf_objects: crate::pdf::object::ObjectStore::new(),
+            pdf_images: crate::pdf::image::ImageStore::new(),
+            pdf_image_data: std::collections::HashMap::new(),
             nest: Vec::new(),
             cur_list: crate::nodes::SemanticNest::new(),
             box_specs: Vec::new(),
@@ -580,6 +603,12 @@ impl Vm {
             pdf_last_y_pos: 0,
             pdf_retval: 0,
             pdf_pending_objects: Vec::new(),
+            pdf_last_ximage_pages: 0,
+            pdf_last_ximage_colordepth: 0,
+            pdf_transparent_page_group: None,
+            pdf_transparent_page_group_written: false,
+            pdf_page_group_val: None,
+            pdf_image_config: None,
             pdf_form_active: Vec::new(),
             pdf_shipping_page: false,
             pdf_cur_page_height: 0,

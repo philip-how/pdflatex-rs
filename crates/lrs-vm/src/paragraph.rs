@@ -1785,6 +1785,9 @@ impl<'a> LineBreaker<'a> {
             Some(Node::Kern { width, .. }) => *width,
             Some(Node::Whatsit(crate::nodes::Whatsit::Pdf(
                 crate::nodes::PdfWhatsit::RefXform { width, .. },
+            )))
+            | Some(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                crate::nodes::PdfWhatsit::RefXimage { width, .. },
             ))) => *width,
             _ => 0,
         }

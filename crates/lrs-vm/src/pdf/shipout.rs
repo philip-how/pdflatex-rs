@@ -185,6 +185,7 @@ struct MarkAnchor {
 struct PdfResources {
     fonts: Vec<(u32, PdfObjId)>,
     xforms: Vec<PdfObjId>,
+    images: Vec<PdfObjId>,
 }
 
 impl PdfResources {
@@ -197,6 +198,12 @@ impl PdfResources {
     fn add_xform(&mut self, object: PdfObjId) {
         if !self.xforms.contains(&object) {
             self.xforms.push(object);
+        }
+    }
+
+    fn add_image(&mut self, object: PdfObjId) {
+        if !self.images.contains(&object) {
+            self.images.push(object);
         }
     }
 }
@@ -380,6 +387,9 @@ impl Vm {
             .expect("initialized above")
             .begin_page(&mut self.state.pdf_objects, page_number);
         self.pdf_pending_objects.clear();
+        // `<Initialize variables as pdf_ship_out begins>` resets
+        // `pdf_page_group_val` per page/form.
+        self.pdf_page_group_val = None;
         self.pdf_shipping_page = true;
         // Page-local XObject list doubles as `<Write out pending forms>`
         // input, exactly like `pdf_xform_list`.
@@ -453,9 +463,12 @@ impl Vm {
             .as_mut()
             .expect("initialized above")
             .ensure_pages(&mut self.state.pdf_objects, total_pages);
-        // `<Write out resource lists>`: pending forms are emitted after the
-        // Page/Pages allocation and before page marks/resources.  Recursive
-        // form output allocates its own resource/content objects here.
+        // `<Write out resource lists>` (`pdftex.web:19214-19222`): pending
+        // images are emitted before pending forms, and both before marks and
+        // the resources dictionary.  Recursive form output has its own local
+        // lists.
+        let pending_images = resources.images.clone();
+        self.write_pending_images(&pending_images)?;
         let pending_forms = resources.xforms.clone();
         self.write_pending_forms(&pending_forms)?;
         let (annots, mark_bodies) = self.finalize_page_marks(build.page, media_height)?;
@@ -469,6 +482,18 @@ impl Vm {
                     .map(|info| (info, *id))
             })
             .collect();
+        let image_refs: Vec<(i32, PdfObjId)> = resources
+            .images
+            .iter()
+            .filter_map(|id| {
+                self.state
+                    .pdf_objects
+                    .ximage_info(*id)
+                    .map(|info| (info, *id))
+            })
+            .collect();
+        let image_procset = self.image_procset(&resources.images);
+        let page_group = self.pdf_page_group_val;
         let page = self
             .pdf_doc
             .as_mut()
@@ -481,11 +506,14 @@ impl Vm {
                 media_height,
                 &resources.fonts,
                 &xform_refs,
+                &image_refs,
+                image_procset,
                 &annots,
                 &mark_bodies,
                 page_attr.as_deref(),
                 page_resources.as_deref(),
                 total_pages,
+                page_group,
             )
             .map_err(ShipoutError::Io)?;
         self.shipout_postlude(tracing);
@@ -576,7 +604,10 @@ impl Vm {
         if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
             return Err(ShipoutError::PdfOutputDisabled);
         }
-        let mut major = self.eqtb.int_par(PDF_MAJOR_VERSION_CODE);
+        let image_config = self
+            .pdf_image_config
+            .unwrap_or_else(|| self.freeze_image_config());
+        let mut major = image_config.major;
         if major < 1 {
             self.print_err("pdfTeX error (invalid pdfmajorversion)");
             self.print_ln();
@@ -588,7 +619,7 @@ impl Vm {
             self.assign_int_par(PDF_MAJOR_VERSION_CODE, 1, true);
             major = 1;
         }
-        let mut minor = self.eqtb.int_par(PDF_MINOR_VERSION_CODE);
+        let mut minor = image_config.minor;
         if !(0..=9).contains(&minor) {
             self.print_err("pdfTeX error (invalid pdfminorversion)");
             self.print_ln();
@@ -879,6 +910,20 @@ impl Vm {
                     cursor.h += width as i64;
                     cursor.v = base_line;
                 }
+                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                    object,
+                    width,
+                    height: _,
+                    depth,
+                })) => {
+                    // `<Output a Image node in a hlist>` (`pdftex.web:37137`):
+                    // `cur_v := base_line + pdf_depth`, paint, advance width.
+                    let save_v = cursor.v;
+                    cursor.v = base_line + depth as i64;
+                    self.out_image(id, object, content, cursor, resources)?;
+                    cursor.h += width as i64;
+                    cursor.v = save_v;
+                }
                 Node::Whatsit(w) => self.out_whatsit(
                     id,
                     w,
@@ -1034,6 +1079,21 @@ impl Vm {
                     cursor.h = left_edge;
                     self.out_form(id, object, content, cursor, resources)?;
                     cursor.v = save_v + depth as i64;
+                    cursor.h = left_edge;
+                }
+                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                    object,
+                    width: _,
+                    height,
+                    depth,
+                })) => {
+                    // `<Output a Image node in a vlist>` (`pdftex.web:37076`):
+                    // advance by height+depth, paint from the new baseline.
+                    cursor.v += height as i64 + depth as i64;
+                    let save_v = cursor.v;
+                    cursor.h = left_edge;
+                    self.out_image(id, object, content, cursor, resources)?;
+                    cursor.v = save_v;
                     cursor.h = left_edge;
                 }
                 Node::Whatsit(w) => self.out_whatsit(
@@ -1416,6 +1476,10 @@ impl Vm {
         let saved_pending = std::mem::replace(&mut self.pdf_pending_objects, Vec::new());
         let outcome: Result<(Vec<u8>, PdfResources), ShipoutError> = (|| {
             self.pdf_shipping_page = false;
+            // `<Initialize variables as pdf_ship_out begins>` resets the
+            // page group for forms too; a form's own dictionary does not carry
+            // /Group but the PNG write path still uses the runtime value.
+            self.pdf_page_group_val = None;
             self.pdf_graphics.begin_form(form_height);
             self.pdf_color.begin_shipout(false);
             let mut builder = ContentBuilder::new_with_text_page_height(
@@ -1461,8 +1525,11 @@ impl Vm {
         self.pdf_pending_objects = saved_pending;
         let (content, resources) = outcome?;
 
-        // `<Write out pending forms>`: recursively emit nested forms before
-        // the parent's resources dictionary is rendered.
+        // `<Write out pending images>` then `<Write out pending forms>`, as in
+        // `<Write out resource lists>`; the parent resources dictionary is
+        // rendered afterwards.
+        let pending_images = resources.images.clone();
+        self.write_pending_images(&pending_images)?;
         let nested = resources.xforms.clone();
         self.write_pending_forms(&nested)?;
 
@@ -1479,10 +1546,23 @@ impl Vm {
                     .map(|info| (info, *object))
             })
             .collect();
+        let image_refs: Vec<(i32, PdfObjId)> = resources
+            .images
+            .iter()
+            .filter_map(|object| {
+                self.state
+                    .pdf_objects
+                    .ximage_info(*object)
+                    .map(|info| (info, *object))
+            })
+            .collect();
+        let image_procset = self.image_procset(&resources.images);
         let resources_body = Self::resource_dict_body(
             raw_resources.as_deref(),
             &resources.fonts,
             &nested_refs,
+            &image_refs,
+            image_procset,
         );
         self.state.pdf_objects.put(resources_object, resources_body);
 
@@ -1517,6 +1597,8 @@ impl Vm {
         raw: Option<&[u8]>,
         fonts: &[(u32, PdfObjId)],
         xforms: &[(i32, PdfObjId)],
+        images: &[(i32, PdfObjId)],
+        image_procset: u8,
     ) -> Vec<u8> {
         let mut resources = b"<<".to_vec();
         if let Some(raw) = raw {
@@ -1536,11 +1618,16 @@ impl Vm {
             }
             resources.extend_from_slice(b" >>");
         }
-        if !xforms.is_empty() {
+        if !xforms.is_empty() || !images.is_empty() {
             resources.extend_from_slice(b"\n/XObject <<");
             for (info, object) in xforms {
                 resources.extend_from_slice(
                     format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
+                );
+            }
+            for (info, object) in images {
+                resources.extend_from_slice(
+                    format!(" /Im{info} {} 0 R", object.0).as_bytes(),
                 );
             }
             resources.extend_from_slice(b" >>");
@@ -1548,6 +1635,15 @@ impl Vm {
         resources.extend_from_slice(b"\n/ProcSet [ /PDF");
         if !fonts.is_empty() {
             resources.extend_from_slice(b" /Text");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_B != 0 {
+            resources.extend_from_slice(b" /ImageB");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_C != 0 {
+            resources.extend_from_slice(b" /ImageC");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_I != 0 {
+            resources.extend_from_slice(b" /ImageI");
         }
         resources.extend_from_slice(b" ]\n>>");
         resources
@@ -1599,6 +1695,389 @@ impl Vm {
         content.push_str(&info.to_string());
         content.push_str(" Do\nQ\n");
         Ok(())
+    }
+
+    /// `out_image` (`pdftex.web:36776-36839`): end text, register the image
+    /// resource, paint one `q`/`cm`/`Do`/`Q` block, and record the page group
+    /// for the Page dictionary.
+    fn out_image(
+        &mut self,
+        at: NodeId,
+        object: PdfObjId,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+        resources: &mut PdfResources,
+    ) -> Result<(), ShipoutError> {
+        let info = self
+            .state
+            .pdf_objects
+            .ximage_info(object)
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        let def = self
+            .state
+            .pdf_objects
+            .ximage_def(object.0 as i32)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        let entry = self
+            .state
+            .pdf_images
+            .get(def.image)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        content.end_text();
+        content.push_str("q\n");
+        resources.add_image(object);
+        if entry.group_ref > 0 && self.pdf_page_group_val.is_none() {
+            self.pdf_page_group_val = Some(PdfObjId(entry.group_ref as u32));
+        }
+        let (origin_h, origin_v) = content.origin();
+        let x = i32::try_from(cursor.h - origin_h as i64)
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        let y = i32::try_from(origin_v as i64 - cursor.v)
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        let width = crate::arith::ext_xn_over_d(
+            def.width,
+            1_000_000,
+            content::ONE_HUNDRED_BP,
+        );
+        let height = crate::arith::ext_xn_over_d(
+            def.height
+                .checked_add(def.depth)
+                .ok_or(ShipoutError::DimensionOverflow { at })?,
+            1_000_000,
+            content::ONE_HUNDRED_BP,
+        );
+        content.print_real(width, 4);
+        content.push_str(" 0 0 ");
+        content.print_real(height, 4);
+        content.push_str(" ");
+        content.print_bp(x);
+        content.push_str(" ");
+        content.print_bp(y);
+        content.push_str(" cm\n/Im");
+        content.push_str(&info.to_string());
+        content.push_str(" Do\nQ\n");
+        Ok(())
+    }
+
+    /// `<Write out pending images>` (`pdftex.web:19574-19582`).  The source
+    /// writes each page/form-local image object once, then closes the runtime
+    /// image handle (`delete_image`).
+    fn write_pending_images(&mut self, ids: &[PdfObjId]) -> Result<(), ShipoutError> {
+        for &id in ids {
+            self.write_image_object(id)?;
+        }
+        Ok(())
+    }
+
+    fn write_image_object(&mut self, id: PdfObjId) -> Result<(), ShipoutError> {
+        if self.state.pdf_objects.ximage_is_written(id) {
+            return Ok(());
+        }
+        let def = self
+            .state
+            .pdf_objects
+            .ximage_def(id.0 as i32)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        let entry = self
+            .state
+            .pdf_images
+            .get(def.image)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        let bytes = if let Some(bytes) = self.state.pdf_image_data.remove(&def.image) {
+            bytes
+        } else {
+            let file =
+                crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex).ok_or(
+                    ShipoutError::PdfError {
+                        primitive: "image",
+                        message: "cannot find image file",
+                    },
+                )?;
+            crate::host::Host::read_file(&file.0).ok_or(ShipoutError::PdfError {
+                primitive: "image",
+                message: "cannot find image file",
+            })?
+        };
+        let parsed = crate::pdf::image::parse_image(&bytes, Some(entry.kind)).map_err(|error| {
+            ShipoutError::PdfError {
+                primitive: "image",
+                message: error.message(),
+            }
+        })?;
+        let config = self
+            .pdf_image_config
+            .unwrap_or_else(|| self.freeze_image_config());
+        let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        let attr = def
+            .attr
+            .as_ref()
+            .map(|tokens| self.tokens_to_string(tokens));
+        self.print_str(" <");
+        self.print_bytes(&entry.name);
+        let mut extra_objects: Vec<(PdfObjId, Vec<u8>)> = Vec::new();
+        let (body, needs_group) = match parsed.kind {
+            crate::pdf::image::PdfImageKind::Jpeg => (
+                self.jpeg_body(&parsed, &entry, attr.as_deref(), &bytes)?,
+                false,
+            ),
+            crate::pdf::image::PdfImageKind::Png => {
+                let png = parsed
+                    .png
+                    .as_ref()
+                    .expect("PNG parser always returns PngInfo");
+                let options = crate::pdf::image::PngOptions {
+                    major: config.major,
+                    minor: config.minor,
+                    hicolor: config.hicolor,
+                    apply_gamma: config.apply_gamma,
+                };
+                let (body, needs_group) = if crate::pdf::image::png_copy_allowed(png, &options) {
+                    let copy = crate::pdf::image::png_copy(png);
+                    let mut header = Self::image_header(&entry, attr.as_deref())?;
+                    header.extend_from_slice(
+                        format!(
+                            "/DecodeParms<</Colors {}/Columns {}/BitsPerComponent {}/Predictor 10>>\n",
+                            copy.colors, copy.columns, copy.bits_per_component
+                        )
+                        .as_bytes(),
+                    );
+                    let body = crate::pdf::stream_body_with_header(
+                        &copy.idat,
+                        "/Filter/FlateDecode",
+                        &header,
+                    );
+                    (body, false)
+                } else {
+                    let output = crate::pdf::image::png_output(png, &options).map_err(|error| {
+                        ShipoutError::PdfError {
+                            primitive: "image",
+                            message: error.message(),
+                        }
+                    })?;
+                    let mut header = Self::image_header(&entry, attr.as_deref())?;
+                    header.extend_from_slice(
+                        format!(
+                            "/Width {}\n/Height {}\n/BitsPerComponent {}\n",
+                            output.width, output.height, output.bits_per_component
+                        )
+                        .as_bytes(),
+                    );
+                    match &output.colorspace {
+                        crate::pdf::image::PngColorSpace::Gray => {
+                            if entry.colorspace_ref != 0 {
+                                header.extend_from_slice(
+                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                        .as_bytes(),
+                                );
+                            } else {
+                                header.extend_from_slice(b"/ColorSpace /DeviceGray\n");
+                            }
+                        }
+                        crate::pdf::image::PngColorSpace::Rgb => {
+                            if entry.colorspace_ref != 0 {
+                                header.extend_from_slice(
+                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                        .as_bytes(),
+                                );
+                            } else {
+                                header.extend_from_slice(b"/ColorSpace /DeviceRGB\n");
+                            }
+                        }
+                        crate::pdf::image::PngColorSpace::Indexed { hival, palette } => {
+                            // Palette object is allocated even when an
+                            // explicit colorspace ref makes it unreferenced,
+                            // exactly as write_png_palette does.
+                            let palette_object = self
+                                .state
+                                .pdf_objects
+                                .reserve(PdfObjectKind::Other);
+                            if entry.colorspace_ref != 0 {
+                                header.extend_from_slice(
+                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                        .as_bytes(),
+                                );
+                            } else {
+                                header.extend_from_slice(
+                                    format!(
+                                        "/ColorSpace [/Indexed /DeviceRGB {} {} 0 R]\n",
+                                        hival, palette_object.0
+                                    )
+                                    .as_bytes(),
+                                );
+                            }
+                            let (payload, filter) =
+                                crate::pdf::compress_bytes(palette, compress_level);
+                            let palette_body =
+                                crate::pdf::stream_body_with_header(&payload, filter, b"");
+                            extra_objects.push((palette_object, palette_body));
+                        }
+                    }
+                    if let Some(smask) = output.smask {
+                        let smask_object =
+                            self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                        header.extend_from_slice(
+                            format!("/SMask {} 0 R\n", smask_object.0).as_bytes(),
+                        );
+                        let mut smask_header = b"/Type /XObject\n/Subtype /Image\n".to_vec();
+                        smask_header.extend_from_slice(
+                            format!(
+                                "/Width {}\n/Height {}\n/BitsPerComponent 8\n/ColorSpace /DeviceGray\n",
+                                output.width, output.height
+                            )
+                            .as_bytes(),
+                        );
+                        let (payload, filter) =
+                            crate::pdf::compress_bytes(&smask, compress_level);
+                        let smask_body = crate::pdf::stream_body_with_header(
+                            &payload,
+                            filter,
+                            &smask_header,
+                        );
+                        extra_objects.push((smask_object, smask_body));
+                    }
+                    let (payload, filter) =
+                        crate::pdf::compress_bytes(&output.data, compress_level);
+                    let body =
+                        crate::pdf::stream_body_with_header(&payload, filter, &header);
+                    (body, output.needs_group)
+                };
+                (body, needs_group)
+            }
+        };
+        self.state.pdf_objects.put(id, body);
+        for (object, body) in extra_objects {
+            self.state.pdf_objects.put(object, body);
+        }
+        if needs_group && entry.group_ref > 0 {
+            if let Some(group) = self.pdf_transparent_page_group {
+                if !self.pdf_transparent_page_group_written {
+                    self.pdf_transparent_page_group_written = true;
+                    let mut body = Vec::new();
+                    if compress_level == 0 {
+                        body.extend_from_slice(b"%PTEX Group needed for transparent pngs\n");
+                    }
+                    body.extend_from_slice(
+                        b"<</Type/Group /S/Transparency /CS/DeviceRGB /I true>>",
+                    );
+                    self.state.pdf_objects.put(group, body);
+                }
+            }
+        }
+        self.print_str(">");
+        Ok(())
+    }
+
+    fn image_procset(&self, images: &[PdfObjId]) -> u8 {
+        let mut flags = 0u8;
+        for id in images {
+            if let Some(def) = self.state.pdf_objects.ximage_def(id.0 as i32) {
+                if let Some(entry) = self.state.pdf_images.get(def.image) {
+                    flags |= entry.color;
+                }
+            }
+        }
+        flags
+    }
+
+    fn image_header(
+        entry: &crate::pdf::image::ImageEntry,
+        attr: Option<&[u8]>,
+    ) -> Result<Vec<u8>, ShipoutError> {
+        let mut header = b"/Type /XObject\n/Subtype /Image\n".to_vec();
+        if let Some(attr) = attr {
+            if !attr.is_empty() {
+                // `pdf_write_image`: attr is rendered at the source write
+                // point, before write_image's /Type line.
+                let mut with_attr = Vec::new();
+                with_attr.extend_from_slice(attr);
+                with_attr.push(b'\n');
+                with_attr.extend_from_slice(&header);
+                header = with_attr;
+            }
+        }
+        if entry.width <= 0 || entry.height <= 0 {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "invalid image dimensions",
+            });
+        }
+        Ok(header)
+    }
+
+    fn jpeg_body(
+        &mut self,
+        parsed: &crate::pdf::image::ParsedImage,
+        entry: &crate::pdf::image::ImageEntry,
+        attr: Option<&[u8]>,
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, ShipoutError> {
+        let jpeg = parsed.jpeg.as_ref().ok_or(ShipoutError::PdfError {
+            primitive: "image",
+            message: "reading JPEG image failed",
+        })?;
+        let mut body = b"<<\n".to_vec();
+        if let Some(attr) = attr {
+            if !attr.is_empty() {
+                body.extend_from_slice(attr);
+                body.push(b'\n');
+            }
+        }
+        body.extend_from_slice(b"/Type /XObject\n/Subtype /Image\n");
+        body.extend_from_slice(
+            format!(
+                "/Width {}\n/Height {}\n/BitsPerComponent {}\n/Length {}\n",
+                jpeg.width, jpeg.height, jpeg.bits_per_component, jpeg.length
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(b"/ColorSpace ");
+        if entry.colorspace_ref != 0 {
+            body.extend_from_slice(format!("{} 0 R\n", entry.colorspace_ref).as_bytes());
+        } else {
+            match jpeg.color_space {
+                1 => body.extend_from_slice(b"/DeviceGray\n"),
+                3 => body.extend_from_slice(b"/DeviceRGB\n"),
+                4 => body.extend_from_slice(b"/DeviceCMYK\n/Decode [1 0 1 0 1 0 1 0]\n"),
+                other => {
+                    return Err(ShipoutError::PdfError {
+                        primitive: "image",
+                        message: match other {
+                            0 => "Unsupported color space 0",
+                            _ => "Unsupported color space",
+                        },
+                    });
+                }
+            }
+        }
+        body.extend_from_slice(b"/Filter /DCTDecode\n>>\nstream\n");
+        if bytes.len() < jpeg.length {
+            return Err(ShipoutError::PdfError {
+                primitive: "image",
+                message: "reading JPEG image failed (premature file end)",
+            });
+        }
+        body.extend_from_slice(&bytes[..jpeg.length]);
+        body.extend_from_slice(b"\nendstream");
+        Ok(body)
     }
 
     /// `<Write out pending raw objects>` (`pdftex.web:19512`).  Objects are
@@ -1963,6 +2442,16 @@ impl Vm {
                 // Handled in the hlist/vlist output branches so the correct
                 // axis advance is applied.  Keep an exhaustive defensive arm.
                 self.out_form(id, object, content, cursor, resources)
+            }
+            PdfWhatsit::RefXimage {
+                object,
+                width: _,
+                height: _,
+                depth: _,
+            } => {
+                // Handled in the hlist/vlist branches for source axis
+                // advance; keep the exhaustive defensive path.
+                self.out_image(id, object, content, cursor, resources)
             }
             PdfWhatsit::Annot { data, .. } => {
                 // The live geometry/object words are read from the node in

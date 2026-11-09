@@ -1,0 +1,1307 @@
+//! Native PNG/JPEG image XObjects (`\pdfximage`/`\pdfrefximage`).
+//!
+//! Source behaviour is pinned `pdftex.web` 1.40.29 (`readimage`,
+//! `scan_image`, `scale_image`, `out_image`, `pdf_write_image`) plus the
+//! actual C `writeimg.c`/`writepng.c`/`writejpg.c`/`image.h` from the same
+//! release.  This module owns the persistent source image table and the
+//! byte-level PNG/JPEG readers.  Emitted streams/dictionaries are runtime
+//! only and live with the rest of the PDF writer.
+//!
+//! PDF page import and JBIG2 are deliberately visible boundaries: their
+//! headers/extensions are recognised exactly as the source detects them, then
+//! the scan fails instead of substituting an external renderer or a fake
+//! image.
+
+use serde::{Deserialize, Serialize};
+
+/// `check_pdfversion`'s image-related `fixed_*` globals.  The first PDF
+/// object or `\pdfximage` freezes them; later assignments do not affect an
+/// already-read image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageConfig {
+    pub major: i32,
+    pub minor: i32,
+    pub gamma: i32,
+    pub image_gamma: i32,
+    pub hicolor: bool,
+    pub apply_gamma: bool,
+}
+
+/// Source `IMAGE_COLOR_*` ProcSet flags (`image.h`).
+pub const IMAGE_COLOR_B: u8 = 1;
+pub const IMAGE_COLOR_C: u8 = 2;
+pub const IMAGE_COLOR_I: u8 = 4;
+
+/// Source `IMAGE_TYPE_PNG`/`IMAGE_TYPE_JPG`.  Unsupported source kinds are
+/// not representable in a persisted table; they fail at scan time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfImageKind {
+    Png,
+    Jpeg,
+}
+
+impl PdfImageKind {
+    pub fn source_code(self) -> i32 {
+        match self {
+            PdfImageKind::Png => 2,
+            PdfImageKind::Jpeg => 3,
+        }
+    }
+}
+
+/// The source `image_entry` fields pdfTeX actually dumps
+/// (`writeimg.c:dumpimagemeta`).  Runtime file handles, libpng structures,
+/// decoded pixels and the JPEG file stream are deliberately absent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageEntry {
+    /// Exact bytes handed to kpathsea/`fopen`; never a lossy UTF-8 string.
+    pub name: Vec<u8>,
+    pub kind: PdfImageKind,
+    pub color: u8,
+    pub width: i32,
+    pub height: i32,
+    pub x_res: i32,
+    pub y_res: i32,
+    pub pages: i32,
+    pub colorspace_ref: i32,
+    pub group_ref: i32,
+}
+
+/// Persistent image table (`dumpimagemeta`/`undumpimagemeta`) plus the two
+/// source counters dumped next to `obj_tab` (`pdftex.web:33248-33254`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageTable {
+    pub entries: Vec<ImageEntry>,
+    /// `pdf_ximage_count`.
+    pub count: i32,
+    /// `pdf_last_ximage` (a PDF object number).
+    pub last: i32,
+}
+
+/// Live source image table.  Load re-opens every file, matching
+/// `undumpimagemeta`, and refreshes the source metadata before use.
+pub struct ImageStore {
+    table: ImageTable,
+}
+
+impl Default for ImageStore {
+    fn default() -> Self {
+        ImageStore::new()
+    }
+}
+
+impl ImageStore {
+    pub fn new() -> ImageStore {
+        ImageStore {
+            table: ImageTable::default(),
+        }
+    }
+
+    pub fn from_table(table: ImageTable) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
+        let mut bytes = Vec::with_capacity(table.entries.len());
+        let mut entries = Vec::with_capacity(table.entries.len());
+        for mut entry in table.entries {
+            let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
+                .ok_or(ImageError::NotFound)?;
+            let data = crate::host::Host::read_file(&file.0).ok_or(ImageError::NotFound)?;
+            let parsed = parse_image(&data, Some(entry.kind))?;
+            apply_metadata(&mut entry, &parsed);
+            entries.push(entry);
+            bytes.push(data);
+        }
+        Ok((
+            ImageStore {
+                table: ImageTable {
+                    entries,
+                    count: table.count,
+                    last: table.last,
+                },
+            },
+            bytes,
+        ))
+    }
+
+    pub fn capture_table(&self) -> ImageTable {
+        self.table.clone()
+    }
+
+    pub fn count(&self) -> i32 {
+        self.table.count
+    }
+
+    pub fn last(&self) -> i32 {
+        self.table.last
+    }
+
+    pub fn set_last(&mut self, object: i32) {
+        self.table.last = object;
+    }
+
+    /// `incr(pdf_ximage_count)`: the source increments before reading and
+    /// appends the entry at the same point; a failed read is fatal, so the
+    /// count may only be advanced together with a real entry in this port.
+    pub fn push(&mut self, entry: ImageEntry) -> usize {
+        self.table.count += 1;
+        self.table.entries.push(entry);
+        self.table.entries.len() - 1
+    }
+
+    pub fn get(&self, index: usize) -> Option<&ImageEntry> {
+        self.table.entries.get(index)
+    }
+
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut ImageEntry> {
+        self.table.entries.get_mut(index)
+    }
+
+    pub fn len(&self) -> usize {
+        self.table.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.table.entries.is_empty()
+    }
+}
+
+/// `scale_image` warnings (`pdf_warning("ext1", ...)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageScaleWarning {
+    TooLargeResolution,
+    TooSmallResolution,
+}
+
+/// `scale_image(n)` (`pdftex.web:34470-34572`) for raster images.  Inputs are
+/// the scanned `<rule spec>` words with `NULL_FLAG` meaning "running"; the
+/// result is the source `obj_ximage_width/height/depth` triple.
+pub fn scale_image(
+    width: i32,
+    height: i32,
+    depth: i32,
+    parsed: &ParsedImage,
+    default_res: i32,
+) -> Result<((i32, i32, i32), Vec<ImageScaleWarning>), ImageError> {
+    let mut warnings = Vec::new();
+    let x = parsed.width;
+    let y = parsed.height;
+    let mut xr = parsed.x_res;
+    let mut yr = parsed.y_res;
+    if xr > 65535 || yr > 65535 {
+        xr = 0;
+        yr = 0;
+        warnings.push(ImageScaleWarning::TooLargeResolution);
+    }
+    if x <= 0 || y <= 0 || xr < 0 || yr < 0 {
+        return Err(ImageError::Corrupt("invalid image dimensions"));
+    }
+    if (xr != 0 || yr != 0) && (x / 226 >= xr || y / 226 >= yr) {
+        xr = 0;
+        yr = 0;
+        warnings.push(ImageScaleWarning::TooSmallResolution);
+    }
+    let running = |v: i32| v == crate::nodes::NULL_FLAG;
+    let mut w = 0i32;
+    let mut h = 0i32;
+    if running(width) && running(height) {
+        let mut xr = xr;
+        let mut yr = yr;
+        let default_res = default_res.clamp(0, 65535);
+        if default_res > 0 && (xr == 0 || yr == 0) {
+            xr = default_res;
+            yr = default_res;
+        }
+        if xr > 0 && yr > 0 {
+            w = crate::arith::ext_xn_over_d(473_628_672, x, 100 * xr);
+            h = crate::arith::ext_xn_over_d(473_628_672, y, 100 * yr);
+        } else {
+            w = crate::arith::ext_xn_over_d(473_628_672, x, 7200);
+            h = crate::arith::ext_xn_over_d(473_628_672, y, 7200);
+        }
+    }
+    let (mut ow, mut oh, mut od) = (width, height, depth);
+    if running(width) && running(height) && running(depth) {
+        ow = w;
+        oh = h;
+        od = 0;
+    } else if running(width) {
+        if running(height) {
+            ow = crate::arith::ext_xn_over_d(h, x, y);
+            oh = h - od;
+        } else if running(depth) {
+            ow = crate::arith::ext_xn_over_d(oh, x, y);
+            od = 0;
+        } else {
+            ow = crate::arith::ext_xn_over_d(oh + od, x, y);
+        }
+    } else if running(height) && running(depth) {
+        oh = crate::arith::ext_xn_over_d(ow, y, x);
+        od = 0;
+    } else if running(height) {
+        oh = crate::arith::ext_xn_over_d(ow, y, x) - od;
+    } else if running(depth) {
+        od = 0;
+    }
+    Ok(((ow, oh, od), warnings))
+}
+
+/// Outcome of reading a native image file.
+#[derive(Clone, Debug)]
+pub struct ParsedImage {
+    pub kind: PdfImageKind,
+    pub width: i32,
+    pub height: i32,
+    pub x_res: i32,
+    pub y_res: i32,
+    pub color: u8,
+    pub pages: i32,
+    /// PNG bit depth / JPEG bits per component (`imagecolordepth`).
+    pub colordepth: i32,
+    /// Explicit alpha channel (`png_get_color_type` 4/6); tRNS alone does not
+    /// allocate the transparent page group in `read_png_info`.
+    pub has_alpha_channel: bool,
+    pub png: Option<PngInfo>,
+    pub jpeg: Option<JpegInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImageError {
+    NotFound,
+    ReadingFailed,
+    UnknownType,
+    /// Source-recognised but intentionally not implemented in this slice.
+    UnsupportedPdf,
+    UnsupportedJbig2,
+    Corrupt(&'static str),
+    Unsupported(&'static str),
+}
+
+impl ImageError {
+    pub fn message(&self) -> &'static str {
+        match self {
+            ImageError::NotFound => "cannot find image file",
+            ImageError::ReadingFailed => "reading image file failed",
+            ImageError::UnknownType => "unknown type of image",
+            ImageError::UnsupportedPdf => {
+                "PDF page import is not implemented in this image-only slice"
+            }
+            ImageError::UnsupportedJbig2 => {
+                "JBIG2 image inclusion is not implemented in this image-only slice"
+            }
+            ImageError::Corrupt(what) => what,
+            ImageError::Unsupported(what) => what,
+        }
+    }
+}
+
+fn apply_metadata(entry: &mut ImageEntry, parsed: &ParsedImage) {
+    entry.width = parsed.width;
+    entry.height = parsed.height;
+    entry.x_res = parsed.x_res;
+    entry.y_res = parsed.y_res;
+    entry.color = parsed.color;
+    entry.pages = parsed.pages;
+}
+
+/// Source `checktypebyheader`/`checktypebyextension` + `readimage`.
+/// The expected kind is used by format load; a mismatching replacement file
+/// is a typed failure rather than a silent reinterpretation.
+pub fn parse_image(data: &[u8], expected: Option<PdfImageKind>) -> Result<ParsedImage, ImageError> {
+    if data.len() < 8 {
+        return Err(ImageError::ReadingFailed);
+    }
+    let mut kind = None;
+    if data.starts_with(b"\xFF\xD8") {
+        kind = Some(PdfImageKind::Jpeg);
+    } else if data.starts_with(b"\x89PNG\r\n\x1A\n") {
+        kind = Some(PdfImageKind::Png);
+    } else if data.starts_with(b"\x97\x4A\x42\x32\x0D\x0A\x1A\x0A") {
+        return Err(ImageError::UnsupportedJbig2);
+    } else if data.starts_with(b"%PDF-1.") {
+        return Err(ImageError::UnsupportedPdf);
+    }
+    let kind = kind.ok_or(ImageError::UnknownType)?;
+    if let Some(expected) = expected {
+        if expected != kind {
+            return Err(ImageError::Corrupt("image type changed in the image file"));
+        }
+    }
+    match kind {
+        PdfImageKind::Png => parse_png(data),
+        PdfImageKind::Jpeg => parse_jpeg(data),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// JPEG (`writejpg.c`)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JpegInfo {
+    pub width: u16,
+    pub height: u16,
+    pub bits_per_component: u8,
+    /// 1 gray, 3 RGB/YCbCr, 4 CMYK.
+    pub color_space: u8,
+    pub length: usize,
+}
+
+fn be16(data: &[u8], pos: usize) -> Option<u16> {
+    Some(u16::from_be_bytes([*data.get(pos)?, *data.get(pos + 1)?]))
+}
+
+fn be32(data: &[u8], pos: usize) -> Option<u32> {
+    Some(u32::from_be_bytes([
+        *data.get(pos)?,
+        *data.get(pos + 1)?,
+        *data.get(pos + 2)?,
+        *data.get(pos + 3)?,
+    ]))
+}
+
+fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
+    if data.len() < 2 || data[0] != 0xFF || data[1] != 0xD8 {
+        return Err(ImageError::Corrupt(
+            "reading JPEG image failed (no JPEG header found)",
+        ));
+    }
+    let mut x_res = 0;
+    let mut y_res = 0;
+    let mut pos = 2usize;
+    let marker = be16(data, pos).ok_or(ImageError::ReadingFailed)?;
+    pos += 2;
+    if marker == 0xFFE0 {
+        // JFIF.  The length and identifier are read exactly like read_jpg_info.
+        let _length = be16(data, pos).ok_or(ImageError::ReadingFailed)?;
+        pos += 2;
+        let id = data.get(pos..pos + 5).ok_or(ImageError::ReadingFailed)?;
+        if id == b"JFIF\0" {
+            pos += 5;
+            pos += 2; // version
+            let units = *data.get(pos).ok_or(ImageError::ReadingFailed)?;
+            pos += 1;
+            let x = be16(data, pos).ok_or(ImageError::ReadingFailed)? as i32;
+            pos += 2;
+            let y = be16(data, pos).ok_or(ImageError::ReadingFailed)? as i32;
+            match units {
+                1 => {
+                    x_res = x;
+                    y_res = y;
+                }
+                2 => {
+                    x_res = (x * 254) / 100;
+                    y_res = (y * 254) / 100;
+                }
+                _ => {
+                    x_res = 0;
+                    y_res = 0;
+                }
+            }
+            if x_res == 0 && y_res != 0 {
+                x_res = y_res;
+            }
+            if y_res == 0 && x_res != 0 {
+                y_res = x_res;
+            }
+        }
+    } else if marker == 0xFFE1 {
+        // Exif APP1.  read_APP1_Exif parses only the resolution tags.
+        let length = be16(data, pos).ok_or(ImageError::ReadingFailed)? as usize;
+        pos += 2;
+        if length > 5 {
+            let sig = data.get(pos..pos + 5).ok_or(ImageError::ReadingFailed)?;
+            if sig == b"Exif\0" {
+                // read_APP1_Exif initialises 72x72 and only changes the
+                // resolution when the corresponding rational tag is present;
+                // it returns (xres*res_unit, yres*res_unit) as ints.
+                let (x, y) = exif_resolution_ints(&data[pos + 5..], length - 5);
+                x_res = x;
+                y_res = y;
+            }
+        }
+    }
+
+    // Scan markers for the first supported SOF.  This mirrors read_jpg_info's
+    // loop and its source diagnostics.
+    let mut scan = 0usize;
+    loop {
+        if scan + 1 >= data.len() {
+            return Err(ImageError::Corrupt(
+                "reading JPEG image failed (premature file end)",
+            ));
+        }
+        if data[scan] != 0xFF {
+            return Err(ImageError::Corrupt(
+                "reading JPEG image failed (no marker found)",
+            ));
+        }
+        let code = data[scan + 1];
+        scan += 2;
+        match code {
+            0xC5 | 0xC6 | 0xC7 | 0xC9 | 0xCA | 0xCB | 0xCD | 0xCE | 0xCF => {
+                return Err(ImageError::Unsupported("unsupported type of compression"));
+            }
+            0xC2 => {
+                // Progressive DCT is allowed above PDF 1.2; the PDF version is
+                // checked at write time because readimage has it as an
+                // argument.  Store the marker type in the parse result via a
+                // later field would duplicate state; the scan remains legal.
+            }
+            0xC0 | 0xC1 | 0xC2 | 0xC3 => {
+                let length = be16(data, scan).ok_or(ImageError::ReadingFailed)? as usize;
+                if length < 2 {
+                    return Err(ImageError::Corrupt("reading JPEG image failed"));
+                }
+                let body = scan + 2;
+                let bits = *data.get(body).ok_or(ImageError::ReadingFailed)?;
+                let height = be16(data, body + 1).ok_or(ImageError::ReadingFailed)?;
+                let width = be16(data, body + 3).ok_or(ImageError::ReadingFailed)?;
+                let components = *data.get(body + 5).ok_or(ImageError::ReadingFailed)?;
+                let color = match components {
+                    1 => IMAGE_COLOR_B,
+                    3 | 4 => IMAGE_COLOR_C,
+                    other => {
+                        return Err(ImageError::Unsupported(match other {
+                            0 => "Unsupported color space 0",
+                            2 => "Unsupported color space 2",
+                            _ => "Unsupported color space",
+                        }));
+                    }
+                };
+                return Ok(ParsedImage {
+                    kind: PdfImageKind::Jpeg,
+                    width: width as i32,
+                    height: height as i32,
+                    x_res,
+                    y_res,
+                    color,
+                    pages: 1,
+                    colordepth: bits as i32,
+                    has_alpha_channel: false,
+                    png: None,
+                    jpeg: Some(JpegInfo {
+                        width,
+                        height,
+                        bits_per_component: bits,
+                        color_space: components,
+                        length: data.len(),
+                    }),
+                });
+            }
+            0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => {}
+            _ => {
+                let length = be16(data, scan).ok_or(ImageError::ReadingFailed)? as usize;
+                if length < 2 || scan + length > data.len() {
+                    return Err(ImageError::Corrupt(
+                        "reading JPEG image failed (premature file end)",
+                    ));
+                }
+                scan += length;
+            }
+        }
+    }
+}
+
+/// C `read_APP1_Exif` returns integer resolutions after applying the unit.
+/// The source parser initialises x/y to 72 and unit to 1 and only overwrites
+/// a value when its rational tag is seen.
+fn exif_resolution_ints(data: &[u8], length: usize) -> (i32, i32) {
+    let mut xres = 72.0f64;
+    let mut yres = 72.0f64;
+    let mut res_unit = 1.0f64;
+    let end = length.min(data.len());
+    let mut p = 0usize;
+    while p < end && data[p] == 0 {
+        p += 1;
+    }
+    if p + 8 > end {
+        return (0, 0);
+    }
+    let big = match (data[p], data[p + 1]) {
+        (b'M', b'M') => true,
+        (b'I', b'I') => false,
+        _ => return (0, 0),
+    };
+    let tiff = p;
+    let read = |p: &mut usize, n: usize, big: bool| -> Option<u32> {
+        if *p + n > end {
+            return None;
+        }
+        let bytes = &data[*p..*p + n];
+        *p += n;
+        let mut v: u32 = 0;
+        if big {
+            for &b in bytes {
+                v = (v << 8) | b as u32;
+            }
+        } else {
+            for &b in bytes.iter().rev() {
+                v = (v << 8) | b as u32;
+            }
+        }
+        Some(v)
+    };
+    let Some(magic) = read(&mut p, 2, big) else {
+        return (0, 0);
+    };
+    if magic != 42 {
+        return (0, 0);
+    }
+    let Some(offset) = read(&mut p, 4, big) else {
+        return (0, 0);
+    };
+    p = tiff + offset as usize;
+    let Some(fields) = read(&mut p, 2, big) else {
+        return (0, 0);
+    };
+    for _ in 0..fields {
+        if p + 12 > end {
+            break;
+        }
+        let tag = read(&mut p, 2, big).unwrap_or(0);
+        let kind = read(&mut p, 2, big).unwrap_or(0);
+        let _count = read(&mut p, 4, big).unwrap_or(0);
+        let mut value = 0u32;
+        let mut num = 0u32;
+        let mut den = 0u32;
+        match kind {
+            1 | 7 => {
+                value = read(&mut p, 1, big).unwrap_or(0);
+                p += 3;
+            }
+            3 => {
+                value = read(&mut p, 2, big).unwrap_or(0);
+                p += 2;
+            }
+            4 | 9 => value = read(&mut p, 4, big).unwrap_or(0),
+            5 | 10 => {
+                let off = read(&mut p, 4, big).unwrap_or(0) as usize;
+                let mut rp = tiff + off;
+                num = read(&mut rp, 4, big).unwrap_or(0);
+                den = read(&mut rp, 4, big).unwrap_or(0);
+            }
+            _ => p += 4,
+        }
+        match tag {
+            282 => {
+                if den != 0 {
+                    xres = num as f64 / den as f64;
+                }
+            }
+            283 => {
+                if den != 0 {
+                    yres = num as f64 / den as f64;
+                }
+            }
+            296 => match value {
+                2 => res_unit = 1.0,
+                3 => res_unit = 2.54,
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    ((xres * res_unit) as i32, (yres * res_unit) as i32)
+}
+
+// ---------------------------------------------------------------------------
+// PNG (`writepng.c`)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PngInfo {
+    pub width: u32,
+    pub height: u32,
+    pub bit_depth: u8,
+    pub color_type: u8,
+    pub interlace: u8,
+    pub palette: Vec<[u8; 3]>,
+    pub trns: Option<Vec<u8>>,
+    pub idat: Vec<u8>,
+    pub has_gama: bool,
+    pub gamma_fixed: u32,
+    /// cHRM/iCCP/sBIT/sRGB/bKGD/hIST/sPLT presence (copy blockers).
+    pub forbidden_chunks: bool,
+    pub has_phys: bool,
+    pub phys_unit: u8,
+    pub x_pixels_per_meter: u32,
+    pub y_pixels_per_meter: u32,
+}
+
+fn png_error(what: &'static str) -> ImageError {
+    ImageError::Corrupt(what)
+}
+
+fn parse_png(data: &[u8]) -> Result<ParsedImage, ImageError> {
+    if !data.starts_with(b"\x89PNG\r\n\x1A\n") {
+        return Err(png_error("libpng: internal error"));
+    }
+    let mut info = PngInfo {
+        width: 0,
+        height: 0,
+        bit_depth: 0,
+        color_type: 0,
+        interlace: 0,
+        palette: Vec::new(),
+        trns: None,
+        idat: Vec::new(),
+        has_gama: false,
+        gamma_fixed: 0,
+        forbidden_chunks: false,
+        has_phys: false,
+        phys_unit: 0,
+        x_pixels_per_meter: 0,
+        y_pixels_per_meter: 0,
+    };
+    let mut pos = 8usize;
+    let mut seen_ihdr = false;
+    let mut idat_state = 0u8; // 0 before, 1 inside contiguous IDAT, 2 after
+    while pos + 8 <= data.len() {
+        let len = be32(data, pos).ok_or(png_error("libpng: internal error"))? as usize;
+        let kind = &data[pos + 4..pos + 8];
+        pos += 8;
+        if pos + len + 4 > data.len() {
+            return Err(png_error("libpng: internal error"));
+        }
+        let body = &data[pos..pos + len];
+        match kind {
+            b"IHDR" => {
+                if seen_ihdr || len != 13 {
+                    return Err(png_error("libpng: internal error"));
+                }
+                seen_ihdr = true;
+                info.width = be32(body, 0).ok_or(png_error("libpng: internal error"))?;
+                info.height = be32(body, 4).ok_or(png_error("libpng: internal error"))?;
+                info.bit_depth = body[8];
+                info.color_type = body[9];
+                if body[10] != 0 || body[11] != 0 {
+                    return Err(png_error("libpng: internal error"));
+                }
+                info.interlace = body[12];
+                if info.interlace > 1 {
+                    return Err(png_error("libpng: internal error"));
+                }
+            }
+            b"PLTE" => {
+                if len % 3 != 0 {
+                    return Err(png_error("libpng: internal error"));
+                }
+                info.palette = body.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+            }
+            b"tRNS" => info.trns = Some(body.to_vec()),
+            b"pHYs" => {
+                if len >= 9 {
+                    info.has_phys = true;
+                    info.x_pixels_per_meter =
+                        be32(body, 0).ok_or(png_error("libpng: internal error"))?;
+                    info.y_pixels_per_meter =
+                        be32(body, 4).ok_or(png_error("libpng: internal error"))?;
+                    info.phys_unit = body[8];
+                }
+            }
+            b"gAMA" => {
+                if len >= 4 {
+                    info.has_gama = true;
+                    info.gamma_fixed = be32(body, 0).ok_or(png_error("libpng: internal error"))?;
+                }
+            }
+            b"IDAT" => {
+                if idat_state == 2 {
+                    return Err(png_error("writepng: IDAT chunk sequence broken"));
+                }
+                idat_state = 1;
+                info.idat.extend_from_slice(body);
+            }
+            b"cHRM" | b"iCCP" | b"sBIT" | b"sRGB" | b"bKGD" | b"hIST" | b"sPLT" => {
+                info.forbidden_chunks = true;
+            }
+            b"IEND" => break,
+            _ => {}
+        }
+        pos += len + 4;
+    }
+    if !seen_ihdr || info.width == 0 || info.height == 0 || info.idat.is_empty() {
+        return Err(png_error("libpng: internal error"));
+    }
+    let (channels, has_alpha) = match info.color_type {
+        0 => (1, false),
+        2 => (3, false),
+        3 => (1, false),
+        4 => (2, true),
+        6 => (4, true),
+        _ => return Err(png_error("libpng: internal error")),
+    };
+    let valid_depth = match info.color_type {
+        0 => matches!(info.bit_depth, 1 | 2 | 4 | 8 | 16),
+        3 => matches!(info.bit_depth, 1 | 2 | 4 | 8),
+        2 | 4 | 6 => matches!(info.bit_depth, 8 | 16),
+        _ => false,
+    };
+    if !valid_depth {
+        return Err(png_error("libpng: internal error"));
+    }
+    if info.color_type == 3 && info.palette.is_empty() {
+        return Err(png_error("libpng: internal error"));
+    }
+    let color = match info.color_type {
+        3 => IMAGE_COLOR_C | IMAGE_COLOR_I,
+        0 | 4 => IMAGE_COLOR_B,
+        2 | 6 => IMAGE_COLOR_C,
+        _ => unreachable!(),
+    };
+    let _ = channels;
+    // libpng's `png_get_x_pixels_per_meter` only reports values when the
+    // pHYs unit is metres; unit 0 (unknown) yields zero.
+    let x_res = if info.has_phys && info.phys_unit == 1 {
+        png_resolution(info.x_pixels_per_meter)
+    } else {
+        0
+    };
+    let y_res = if info.has_phys && info.phys_unit == 1 {
+        png_resolution(info.y_pixels_per_meter)
+    } else {
+        0
+    };
+    Ok(ParsedImage {
+        kind: PdfImageKind::Png,
+        width: info.width as i32,
+        height: info.height as i32,
+        x_res,
+        y_res,
+        color,
+        pages: 1,
+        colordepth: info.bit_depth as i32,
+        has_alpha_channel: has_alpha,
+        png: Some(info.clone()),
+        jpeg: None,
+    })
+}
+
+/// `round(0.0254 * pixels_per_meter)` (read_png_info).
+fn png_resolution(ppm: u32) -> i32 {
+    ((ppm as u64 * 254 + 5000) / 10000) as i32
+}
+
+/// Fully decoded PNG samples.  Palette pixels carry their index; all other
+/// types carry interleaved channel samples at the source bit depth.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PngSamples {
+    pub width: u32,
+    pub height: u32,
+    pub bit_depth: u8,
+    pub color_type: u8,
+    pub channels: usize,
+    pub samples: Vec<u16>,
+}
+
+impl PngSamples {
+    pub fn pixel(&self, x: u32, y: u32) -> &[u16] {
+        let index = ((y as usize) * self.width as usize + x as usize) * self.channels;
+        &self.samples[index..index + self.channels]
+    }
+}
+
+const ADAM7: [(usize, usize, usize, usize); 7] = [
+    (0, 0, 8, 8),
+    (4, 0, 8, 8),
+    (0, 4, 4, 8),
+    (2, 0, 4, 4),
+    (0, 2, 2, 4),
+    (1, 0, 2, 2),
+    (0, 1, 1, 2),
+];
+
+pub fn decode_png(info: &PngInfo) -> Result<PngSamples, ImageError> {
+    let mut zlib = flate2::read::ZlibDecoder::new(info.idat.as_slice());
+    let mut raw = Vec::new();
+    use std::io::Read;
+    zlib.read_to_end(&mut raw)
+        .map_err(|_| png_error("libpng: internal error"))?;
+    let channels = match info.color_type {
+        0 | 3 => 1,
+        2 => 3,
+        4 => 2,
+        6 => 4,
+        _ => return Err(png_error("libpng: internal error")),
+    };
+    let mut samples = vec![0u16; info.width as usize * info.height as usize * channels];
+    let passes: &[(usize, usize, usize, usize)] = if info.interlace == 0 {
+        &[(0, 0, 1, 1)]
+    } else {
+        &ADAM7
+    };
+    let mut pos = 0usize;
+    for &(x0, y0, dx, dy) in passes {
+        let pass_w = if info.width as usize > x0 {
+            (info.width as usize - x0 + dx - 1) / dx
+        } else {
+            0
+        };
+        let pass_h = if info.height as usize > y0 {
+            (info.height as usize - y0 + dy - 1) / dy
+        } else {
+            0
+        };
+        if pass_w == 0 || pass_h == 0 {
+            continue;
+        }
+        let bits_per_pixel = channels * info.bit_depth as usize;
+        let row_bytes = (pass_w * bits_per_pixel + 7) / 8;
+        let bpp = ((bits_per_pixel + 7) / 8).max(1);
+        let mut prev = vec![0u8; row_bytes];
+        for py in 0..pass_h {
+            let filter = *raw.get(pos).ok_or(png_error("libpng: internal error"))?;
+            pos += 1;
+            let mut row = raw
+                .get(pos..pos + row_bytes)
+                .ok_or(png_error("libpng: internal error"))?
+                .to_vec();
+            pos += row_bytes;
+            unfilter_row(filter, &mut row, &prev, bpp)?;
+            for px in 0..pass_w {
+                let x = x0 + px * dx;
+                let y = y0 + py * dy;
+                let dst = (y * info.width as usize + x) * channels;
+                for c in 0..channels {
+                    samples[dst + c] = sample_at(&row, px, c, channels, info.bit_depth)?;
+                }
+            }
+            prev = row;
+        }
+    }
+    Ok(PngSamples {
+        width: info.width,
+        height: info.height,
+        bit_depth: info.bit_depth,
+        color_type: info.color_type,
+        channels,
+        samples,
+    })
+}
+
+fn sample_at(
+    row: &[u8],
+    x: usize,
+    channel: usize,
+    channels: usize,
+    bit_depth: u8,
+) -> Result<u16, ImageError> {
+    match bit_depth {
+        16 => {
+            let i = (x * channels + channel) * 2;
+            let hi = *row.get(i).ok_or(png_error("libpng: internal error"))?;
+            let lo = *row.get(i + 1).ok_or(png_error("libpng: internal error"))?;
+            Ok(u16::from_be_bytes([hi, lo]))
+        }
+        8 => Ok(*row
+            .get(x * channels + channel)
+            .ok_or(png_error("libpng: internal error"))? as u16),
+        depth => {
+            if channel != 0 {
+                return Ok(0);
+            }
+            let bit = x * depth as usize;
+            let byte = *row.get(bit / 8).ok_or(png_error("libpng: internal error"))?;
+            let shift = 8 - depth as usize - (bit % 8);
+            Ok((byte >> shift) as u16 & ((1u16 << depth) - 1))
+        }
+    }
+}
+
+fn unfilter_row(
+    filter: u8,
+    row: &mut [u8],
+    prev: &[u8],
+    bpp: usize,
+) -> Result<(), ImageError> {
+    match filter {
+        0 => {}
+        1 => {
+            for i in bpp..row.len() {
+                row[i] = row[i].wrapping_add(row[i - bpp]);
+            }
+        }
+        2 => {
+            for i in 0..row.len() {
+                row[i] = row[i].wrapping_add(prev[i]);
+            }
+        }
+        3 => {
+            for i in 0..row.len() {
+                let left = if i >= bpp { row[i - bpp] as u16 } else { 0 };
+                let up = prev[i] as u16;
+                row[i] = row[i].wrapping_add(((left + up) / 2) as u8);
+            }
+        }
+        4 => {
+            for i in 0..row.len() {
+                let left = if i >= bpp { row[i - bpp] } else { 0 };
+                let up = prev[i];
+                let up_left = if i >= bpp { prev[i - bpp] } else { 0 };
+                row[i] = row[i].wrapping_add(paeth(left, up, up_left));
+            }
+        }
+        _ => return Err(png_error("libpng: internal error")),
+    }
+    Ok(())
+}
+
+fn paeth(a: u8, b: u8, c: u8) -> u8 {
+    let p = a as i32 + b as i32 - c as i32;
+    let pa = (p - a as i32).abs();
+    let pb = (p - b as i32).abs();
+    let pc = (p - c as i32).abs();
+    if pa <= pb && pa <= pc {
+        a
+    } else if pb <= pc {
+        b
+    } else {
+        c
+    }
+}
+
+pub struct PngOptions {
+    pub major: i32,
+    pub minor: i32,
+    pub hicolor: bool,
+    pub apply_gamma: bool,
+}
+
+/// Whether `copy_png` can preserve the IDAT stream verbatim.
+pub fn png_copy_allowed(info: &PngInfo, options: &PngOptions) -> bool {
+    if options.apply_gamma || info.trns.is_some() {
+        return false;
+    }
+    if !(options.major > 1 || options.minor > 1) {
+        return false;
+    }
+    if info.interlace != 0 {
+        return false;
+    }
+    if info.color_type != 0 && info.color_type != 2 {
+        return false;
+    }
+    if info.bit_depth == 16 && !options.hicolor {
+        return false;
+    }
+    if info.has_gama && info.gamma_fixed != 100_000 {
+        return false;
+    }
+    if info.forbidden_chunks {
+        return false;
+    }
+    true
+}
+
+pub struct PngCopy {
+    pub idat: Vec<u8>,
+    pub columns: u32,
+    pub colors: u8,
+    pub bits_per_component: u8,
+}
+
+pub fn png_copy(info: &PngInfo) -> PngCopy {
+    PngCopy {
+        idat: info.idat.clone(),
+        columns: info.width,
+        colors: if info.color_type == 2 { 3 } else { 1 },
+        bits_per_component: info.bit_depth,
+    }
+}
+
+pub struct PngOutput {
+    pub width: u32,
+    pub height: u32,
+    pub bits_per_component: u8,
+    pub colorspace: PngColorSpace,
+    pub data: Vec<u8>,
+    pub smask: Option<Vec<u8>>,
+    /// Source `last_png_needs_page_group`: an alpha/SMask write path.
+    pub needs_group: bool,
+}
+
+pub enum PngColorSpace {
+    Gray,
+    Rgb,
+    Indexed { hival: u16, palette: Vec<u8> },
+}
+
+/// Re-encode decoded samples exactly as `write_png`'s non-copy paths do:
+/// raw unfiltered rows, split alpha into a separate 8-bit SMask.
+pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, ImageError> {
+    if options.apply_gamma {
+        return Err(ImageError::Unsupported(
+            "\\pdfimageapplygamma PNG gamma application is not implemented in this image-only slice",
+        ));
+    }
+    let samples = decode_png(info)?;
+    let version_alpha = options.major > 1 || options.minor >= 4;
+    let trns = info.trns.as_deref();
+    let source_has_alpha = matches!(info.color_type, 4 | 6);
+    let mut effective_alpha = source_has_alpha;
+    if version_alpha == false {
+        effective_alpha = false;
+    }
+    let add_trns_alpha = trns.is_some() && version_alpha;
+
+    let mut out_depth = samples.bit_depth;
+    if out_depth == 16 && !options.hicolor {
+        out_depth = 8;
+    }
+
+    // Palette without transparency keeps packed indices and its own palette.
+    if info.color_type == 3 && trns.is_none() {
+        let mut data = Vec::with_capacity((info.width as usize * info.height as usize + 7) / 8);
+        for y in 0..info.height {
+            let mut row = vec![0u8; (info.width as usize * info.bit_depth as usize + 7) / 8];
+            for x in 0..info.width {
+                let index = samples.pixel(x, y)[0] as u8;
+                pack_sample(&mut row, x as usize, info.bit_depth, index as u16);
+            }
+            data.extend_from_slice(&row);
+        }
+        let mut palette = Vec::with_capacity(info.palette.len() * 3);
+        for entry in &info.palette {
+            palette.extend_from_slice(entry);
+        }
+        return Ok(PngOutput {
+            width: info.width,
+            height: info.height,
+            bits_per_component: info.bit_depth,
+            colorspace: PngColorSpace::Indexed {
+                hival: (info.palette.len() - 1) as u16,
+                palette,
+            },
+            data,
+            smask: None,
+            needs_group: false,
+        });
+    }
+
+    // Palette + tRNS becomes RGBA at 8 bits per component.
+    if info.color_type == 3 && trns.is_some() {
+        let alphas = trns.unwrap_or_default();
+        let mut data = Vec::with_capacity(info.width as usize * info.height as usize * 3);
+        let mut smask = Vec::with_capacity(info.width as usize * info.height as usize);
+        for y in 0..info.height {
+            for x in 0..info.width {
+                let index = samples.pixel(x, y)[0] as usize;
+                let rgb = info.palette.get(index).copied().unwrap_or([0, 0, 0]);
+                data.extend_from_slice(&rgb);
+                smask.push(alphas.get(index).copied().unwrap_or(255));
+            }
+        }
+        return Ok(PngOutput {
+            width: info.width,
+            height: info.height,
+            bits_per_component: 8,
+            colorspace: PngColorSpace::Rgb,
+            data,
+            smask: Some(smask),
+            needs_group: true,
+        });
+    }
+
+    let has_color = matches!(info.color_type, 2 | 6);
+    let mut data = Vec::new();
+    let mut smask = Vec::new();
+    let alpha_out = effective_alpha || add_trns_alpha;
+    let trns_gray = if info.color_type == 0 {
+        trns.and_then(|t| {
+            if t.len() >= 2 {
+                Some(u16::from_be_bytes([t[0], t[1]]))
+            } else {
+                None
+            }
+        })
+    } else {
+        None
+    };
+    let trns_rgb = if info.color_type == 2 {
+        trns.and_then(|t| {
+            if t.len() >= 6 {
+                Some((
+                    u16::from_be_bytes([t[0], t[1]]),
+                    u16::from_be_bytes([t[2], t[3]]),
+                    u16::from_be_bytes([t[4], t[5]]),
+                ))
+            } else {
+                None
+            }
+        })
+    } else {
+        None
+    };
+    // libpng expands sub-byte gray+tRNS to 8-bit before adding alpha.
+    if info.color_type == 0 && add_trns_alpha && out_depth < 8 {
+        out_depth = 8;
+    }
+    for y in 0..info.height {
+        let row_start = data.len();
+        for x in 0..info.width {
+            let px = samples.pixel(x, y);
+            match info.color_type {
+                0 => {
+                    let gray = px[0];
+                    let alpha = match trns_gray {
+                        Some(t) if version_alpha && gray == t => 0u8,
+                        _ => 255u8,
+                    };
+                    if out_depth < 8 {
+                        data.resize(row_start + (info.width as usize * out_depth as usize + 7) / 8, 0);
+                        pack_sample(&mut data[row_start..], x as usize, out_depth, gray);
+                    } else {
+                        write_sample(&mut data, gray, out_depth);
+                    }
+                    if alpha_out {
+                        smask.push(alpha);
+                    }
+                }
+                4 => {
+                    let gray = px[0];
+                    write_sample(&mut data, gray, out_depth);
+                    if alpha_out {
+                        smask.push(alpha_byte(px[1], samples.bit_depth));
+                    }
+                }
+                2 => {
+                    let (r, g, b) = (px[0], px[1], px[2]);
+                    let alpha = match trns_rgb {
+                        Some((tr, tg, tb))
+                            if version_alpha && r == tr && g == tg && b == tb =>
+                        {
+                            0u8
+                        }
+                        _ => 255u8,
+                    };
+                    write_sample(&mut data, r, out_depth);
+                    write_sample(&mut data, g, out_depth);
+                    write_sample(&mut data, b, out_depth);
+                    if alpha_out {
+                        smask.push(alpha);
+                    }
+                }
+                6 => {
+                    write_sample(&mut data, px[0], out_depth);
+                    write_sample(&mut data, px[1], out_depth);
+                    write_sample(&mut data, px[2], out_depth);
+                    if alpha_out {
+                        smask.push(alpha_byte(px[3], samples.bit_depth));
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+    Ok(PngOutput {
+        width: info.width,
+        height: info.height,
+        bits_per_component: out_depth,
+        colorspace: if has_color {
+            PngColorSpace::Rgb
+        } else {
+            PngColorSpace::Gray
+        },
+        data,
+        smask: if alpha_out { Some(smask) } else { None },
+        needs_group: alpha_out,
+    })
+}
+
+fn alpha_byte(value: u16, source_depth: u8) -> u8 {
+    if source_depth == 16 {
+        (value >> 8) as u8
+    } else {
+        value as u8
+    }
+}
+
+fn write_sample(out: &mut Vec<u8>, sample: u16, depth: u8) {
+    match depth {
+        16 => out.extend_from_slice(&sample.to_be_bytes()),
+        8 => out.push(sample as u8),
+        d => {
+            // Handled by callers that need packed rows; this append form is
+            // only used for colour channels at 8/16 bits.
+            out.push(sample as u8 & ((1 << d) - 1));
+        }
+    }
+}
+
+fn pack_sample(row: &mut [u8], x: usize, depth: u8, value: u16) {
+    match depth {
+        8 => row[x] = value as u8,
+        16 => {
+            row[x * 2] = (value >> 8) as u8;
+            row[x * 2 + 1] = value as u8;
+        }
+        d => {
+            let bit = x * d as usize;
+            let shift = 8 - d as usize - (bit % 8);
+            let mask = ((1u16 << d) - 1) as u8;
+            row[bit / 8] &= !(mask << shift);
+            row[bit / 8] |= ((value as u8) & mask) << shift;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolution_rounding_matches_png_pixels_per_meter_conversion() {
+        assert_eq!(png_resolution(2835), 72);
+        assert_eq!(png_resolution(0), 0);
+        assert_eq!(png_resolution(10_000), 254);
+    }
+
+    #[test]
+    fn jpeg_supports_gray_rgb_and_cmyk_component_counts() {
+        fn tiny(components: u8) -> Vec<u8> {
+            let mut v = vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08];
+            v.extend_from_slice(&[0x00, 0x02, 0x00, 0x03, components]);
+            v.extend_from_slice(&[1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]);
+            v.extend_from_slice(&[0xFF, 0xD9]);
+            v
+        }
+        assert_eq!(parse_jpeg(&tiny(1)).unwrap().color, IMAGE_COLOR_B);
+        assert_eq!(parse_jpeg(&tiny(3)).unwrap().color, IMAGE_COLOR_C);
+        assert!(parse_jpeg(&tiny(4)).unwrap().jpeg.unwrap().color_space == 4);
+        assert!(parse_jpeg(&tiny(2)).is_err());
+    }
+
+    #[test]
+    fn default_72dpi_scaling_is_72bp_per_inch() {
+        let parsed = ParsedImage {
+            kind: PdfImageKind::Png,
+            width: 400,
+            height: 300,
+            x_res: 0,
+            y_res: 0,
+            color: IMAGE_COLOR_B,
+            pages: 1,
+            colordepth: 8,
+            has_alpha_channel: false,
+            png: None,
+            jpeg: None,
+        };
+        let ((w, h, d), warnings) = scale_image(
+            crate::nodes::NULL_FLAG,
+            crate::nodes::NULL_FLAG,
+            crate::nodes::NULL_FLAG,
+            &parsed,
+            72,
+        )
+        .unwrap();
+        assert!(warnings.is_empty());
+        assert_eq!((w, h, d), (26_312_704, 19_734_528, 0));
+    }
+
+    #[test]
+    fn truncated_and_unknown_files_are_typed_errors() {
+        assert_eq!(parse_image(b"", None).unwrap_err(), ImageError::ReadingFailed);
+        assert_eq!(
+            parse_image(b"not an image at all", None).unwrap_err(),
+            ImageError::UnknownType
+        );
+    }
+}

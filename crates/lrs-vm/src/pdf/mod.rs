@@ -7,6 +7,7 @@ pub mod color;
 pub mod content;
 pub mod font;
 pub mod graphics;
+pub mod image;
 pub mod link;
 pub mod meta;
 pub mod object;
@@ -17,6 +18,7 @@ use std::io::Write;
 use std::rc::Rc;
 
 use crate::fonts::FontInfo;
+pub use image::{ImageStore, PdfImageKind};
 pub use object::{ObjectStore, PdfObjId, PdfObjectKind, PdfRef, RawObjectDef};
 pub use shipout::{RejectReason, SHIP_OUT_CODE, ShipoutError, ShipoutOutcome, ShipoutSource};
 
@@ -287,11 +289,14 @@ impl PdfDocument {
         media_height: i32,
         fonts: &[(u32, PdfObjId)],
         xforms: &[(i32, PdfObjId)],
+        images: &[(i32, PdfObjId)],
+        image_procset: u8,
         annots: &[PdfObjId],
         mark_bodies: &[(PdfObjId, Vec<u8>)],
         page_attr: Option<&[u8]>,
         page_resources: Option<&[u8]>,
         total_pages: i32,
+        page_group: Option<PdfObjId>,
     ) -> Result<PdfObjId, String> {
         let (payload, filter) = compress_bytes(&content, self.config.compress_level);
         objects.put(build.stream, stream_body(&payload, filter, ""));
@@ -331,6 +336,10 @@ impl PdfDocument {
             }
         }
         body.extend_from_slice(format!("/Parent {} 0 R\n", parent.0).as_bytes());
+        if let Some(group) = page_group {
+            // `<Write out page object>` (`pdftex.web:19407`): after Parent.
+            body.extend_from_slice(format!("/Group {} 0 R\n", group.0).as_bytes());
+        }
         if !annots.is_empty() {
             // `<Generate array of annotations or beads in page>`
             // (`pdftex.web:19423`): general annotations first, then links.
@@ -370,7 +379,7 @@ impl PdfDocument {
             }
             resources.extend_from_slice(b" >>");
         }
-        if !xforms.is_empty() {
+        if !xforms.is_empty() || !images.is_empty() {
             resources.extend_from_slice(b"\n/XObject <<");
             for (info, object) in xforms {
                 // `<Generate XObject resources>` (`pdftex.web:19345`):
@@ -379,11 +388,25 @@ impl PdfDocument {
                     format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
                 );
             }
+            for (info, object) in images {
+                resources.extend_from_slice(
+                    format!(" /Im{info} {} 0 R", object.0).as_bytes(),
+                );
+            }
             resources.extend_from_slice(b" >>");
         }
         resources.extend_from_slice(b"\n/ProcSet [ /PDF");
         if !fonts.is_empty() {
             resources.extend_from_slice(b" /Text");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_B != 0 {
+            resources.extend_from_slice(b" /ImageB");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_C != 0 {
+            resources.extend_from_slice(b" /ImageC");
+        }
+        if image_procset & crate::pdf::image::IMAGE_COLOR_I != 0 {
+            resources.extend_from_slice(b" /ImageI");
         }
         resources.extend_from_slice(b" ]\n>>");
         objects.put(build.resources, resources);
@@ -969,10 +992,13 @@ mod tests {
             &[],
             &[],
             &[],
+            0,
+            &[],
             &[],
             None,
             None,
             1,
+            None,
         )
         .unwrap();
         assert!(objects.len() >= 4);
@@ -1005,10 +1031,13 @@ mod tests {
             &[],
             &[],
             &[],
+            0,
+            &[],
             &[],
             None,
             None,
             1,
+            None,
         )
         .unwrap();
         assert_eq!(doc.pages_objects, vec![PdfObjId(5)]);
@@ -1035,10 +1064,13 @@ mod tests {
                 &[],
                 &[],
                 &[],
+                0,
+                &[],
                 &[],
                 None,
                 None,
                 total_pages,
+                None,
             )
             .unwrap();
         }
@@ -1061,10 +1093,13 @@ mod tests {
             &[],
             &[],
             &[],
+            0,
+            &[],
             &[],
             None,
             None,
             1,
+            None,
         )
         .unwrap();
         let stream = objects
