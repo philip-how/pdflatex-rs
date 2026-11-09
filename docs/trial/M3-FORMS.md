@@ -100,7 +100,11 @@ page/form keeps the containing output alive.
 
 The form object/counter/`pdf_last_xform` slot survives exactly as source
 state, so `\pdfxformname` and later allocation numbers are unchanged; the
-unwritten object stays a free conventional xref entry. The owned
+unwritten object stays a free conventional xref entry. The rejected form
+itself allocates no resources object/stream. If an enclosing page already
+collected the reference during traversal, its source `/Fm` resource entry and
+`Do` remain (the deferred oracle matches this), but they point at the same free
+form object the source would leave behind. The owned
 `obj_xform_box` is consumed and `flush_node_list` runs exactly once, and the
 typed `FormDef` is retired (`ObjectStore::reject_form`) so no stale definition
 can point at freed/reused arena memory. A later `\pdfrefxform` to that slot is
