@@ -302,17 +302,13 @@ impl ObjectStore {
         }
         slot.body = Some(body);
         slot.used = true;
-        // `pdf_write_obj` frees `obj_obj_data` (and the stream attributes)
-        // with `delete_toks` after rendering.  A later format dump therefore
-        // stores a null token list for an already-written object; undump
-        // resets the written flag, but the rendered bytes themselves are
-        // deliberately not persistent state.
-        if let Some(def) = slot.raw.as_mut() {
-            def.data = TokenList::default();
-            if def.stream {
-                def.attr = None;
-            }
-        }
+        // The rendered body is runtime-only; the expanded definition stays
+        // in the persistent table.  pdfTeX's `delete_toks` frees the token
+        // list after rendering, after which a later reference in a reloaded
+        // format reads freed memory (a source crash/`\CLOBBERED.` edge).
+        // Keeping the real tokens is the bounded recovery: it never persists
+        // rendered bytes, and a dump/load cannot invent a body the source
+        // definition did not contain.
         true
     }
 
@@ -555,10 +551,11 @@ mod tests {
     }
 
     #[test]
-    fn writing_an_object_frees_its_persistent_token_lists() {
-        // `pdf_write_obj` calls `delete_toks` on the data and stream
-        // attributes.  A dump taken afterwards must not resurrect rendered
-        // bytes that the source no longer stores.
+    fn written_objects_keep_expanded_tokens_for_a_later_dump() {
+        // Only the rendered body is runtime state.  A dump still stores the
+        // real expanded definition, never the rendered bytes; source
+        // `delete_toks` would leave a freed/NULL list here, which the port
+        // deliberately keeps as its bounded recovery.
         let mut store = ObjectStore::new();
         let defined = store.add_raw(RawObjectDef {
             stream: true,
@@ -571,14 +568,22 @@ mod tests {
         let table = store.capture_table(&mut capture);
         let resolver = TokenResolver::new(capture.into_table());
         let saved = table.slots[0].raw.as_ref().unwrap();
-        assert!(resolver.resolve(saved.data).unwrap().as_slice().is_empty());
-        assert!(saved.attr.is_none());
+        assert_eq!(
+            resolver.resolve(saved.data).unwrap().as_slice(),
+            tokens(b"DATA").as_slice()
+        );
+        assert_eq!(
+            resolver.resolve(saved.attr.unwrap()).unwrap().as_slice(),
+            tokens(b"/A 1").as_slice()
+        );
         let restored = roundtrip(&store);
-        assert!(restored
-            .raw_def(defined.number() as i32)
-            .unwrap()
-            .data
-            .as_slice()
-            .is_empty());
+        assert_eq!(
+            restored
+                .raw_def(defined.number() as i32)
+                .unwrap()
+                .data
+                .as_slice(),
+            tokens(b"DATA").as_slice()
+        );
     }
 }

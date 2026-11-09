@@ -47,9 +47,11 @@ The schema-22 correction fixes three independent-review blockers from
   definition.  The port reproduces that order and prints the raw name bytes
   in diagnostics.
 - After rendering, the source `delete_toks` frees `obj_obj_data` and the
-  stream attribute list.  The port clears those persistent token lists on a
-  successful write; a format dumped afterwards therefore stores the same
-  null/empty definitions as pdfTeX, not rendered bytes.
+  stream attribute list; a later reference in a reloaded format then reads
+  freed memory (the source can print `\CLOBBERED.` or crash).  The port keeps
+  the real expanded tokens as its bounded recovery.  Rendered bodies remain
+  runtime-only, so a dump never stores emitted bytes; it can only re-render
+  the definition that was actually scanned.
 - `\pdfrefobj <int>` validates the raw object list (`pdf_check_obj`); a
   missing raw object is the fatal `pdfTeX error (ext1): cannot find
   referenced object`.  It stores only the typed number in the whatsit.
@@ -229,7 +231,10 @@ still matches the pinned two-pass zref PDF/aux and font/CMap gates
   system objects; this typed port restricts user definitions to reserved raw
   slots.
 - A referenced but unresolved reserved object is a visible fatal error
-  instead of the source's freed-memory `\CLOBBERED.` sentinel.
+  instead of the source's freed-memory `\CLOBBERED.` sentinel.  Likewise, an
+  object written before a format dump keeps its real expanded definition in
+  this port; the source has freed the token list and a later reference is
+  undefined (`\CLOBBERED.`/crash, confirmed with pinned pdfTeX).
 - Info dictionary/`/ID`, links/destinations/annotations, images, forms,
   metadata/outlines, general `\special`, runtime map additions, DVI output
   and font subsetting remain later layers.
