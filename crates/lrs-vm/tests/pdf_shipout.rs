@@ -3940,3 +3940,32 @@ fn invalid_outline_action_reports_the_source_error_without_a_pdf() {
     );
     assert!(!run.pdf().exists(), "error wrote a PDF");
 }
+
+#[test]
+fn force_source_date_warnings_match_initex_date_initialization() {
+    let warning = "warning: invalid value (expected 0 or 1) for environment variable $FORCE_SOURCE_DATE:";
+    for (tag, force, warnings) in [
+        ("force-empty", "", 0),
+        ("force-zero", "0", 0),
+        ("force-one", "1", 0),
+        ("force-two", "2", 2),
+        ("force-invalid", "invalid", 2),
+    ] {
+        let run = run_inline_env(
+            tag,
+            r"\shipout\hbox{\vrule width1pt height1pt}",
+            false,
+            &[
+                ("SOURCE_DATE_EPOCH", "86400".to_string()),
+                ("FORCE_SOURCE_DATE", force.to_string()),
+                ("TZ", "UTC+05".to_string()),
+            ],
+        );
+        assert!(run.success && run.pdf().exists(), "{}", run.log);
+        assert_eq!(run.log.matches(warning).count(), warnings, "{}", run.log);
+        assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+        if warnings != 0 {
+            assert!(run.log.contains(&format!("{warning} {force}.\n")), "{}", run.log);
+        }
+    }
+}

@@ -211,3 +211,12 @@ destinations, object streams (`\pdfobjcompresslevel` still conventional
 xref), VF/TTF/PK, font subsetting and runtime font-map additions.  Info/
 catalog/name/trailer dictionaries are raw source bytes; this port does not
 validate or repair the user's PDF syntax, matching pdfTeX.
+
+### Invalid FORCE_SOURCE_DATE warning
+
+Absent, empty, 0 and 1 do not warn. Other nonempty byte values emit the
+source warning at interpreter date initialization, preserving successful
+status and error history. INITEX has two initialization sites; normal format
+runs have one. Scratch hosts and generic date/file queries do not warn.
+Process regression cases cover the exact warning text/count and clean PDF
+output. The source/candidate normal-format warning was independently checked.

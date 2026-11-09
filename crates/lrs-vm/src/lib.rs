@@ -1017,6 +1017,11 @@ impl Vm {
     // ---------------------------------------------------------------
 
     pub fn run(&mut self, file_arg: &str) {
+        // INITEX fixes the date after primitive initialization as well as
+        // after selecting the format/input (pdftex.web:33401,33602).
+        if self.ini {
+            Host::warn_force_source_date();
+        }
         // §1308/pdfTeX `open_fmt_file`: `&name file` selects a format on the
         // first line of input.
         let mut file_name = file_arg.to_string();
@@ -1032,6 +1037,7 @@ impl Vm {
             }
             file_name = rest.trim_start().to_string();
         }
+        Host::warn_force_source_date();
         self.print_startup();
         // §1308: the command-line file name is the first line of input.
         let bytes = file_name.as_bytes().to_vec();

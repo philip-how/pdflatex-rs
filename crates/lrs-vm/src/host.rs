@@ -210,6 +210,22 @@ impl Host {
         matches!(std::env::var("FORCE_SOURCE_DATE").ok().as_deref(), Some("1"))
     }
 
+    /// The warning belongs to each interpreter date-initialization site,
+    /// not boolean queries or scratch hosts used to rebuild format handlers.
+    pub(crate) fn warn_force_source_date() {
+        let Some(value) = std::env::var_os("FORCE_SOURCE_DATE") else {
+            return;
+        };
+        let bytes = c_string_bytes(value.as_bytes());
+        if bytes.is_empty() || bytes == b"0" || bytes == b"1" {
+            return;
+        }
+        let mut warning = b"warning: invalid value (expected 0 or 1) for environment variable $FORCE_SOURCE_DATE: ".to_vec();
+        warning.extend_from_slice(bytes);
+        warning.extend_from_slice(b".\n");
+        let _ = std::io::stderr().write_all(&warning);
+    }
+
     /// `stat` for the file utilities: size and modification time in seconds.
     /// `None` when the file cannot be read; a missing mtime is `None`.
     pub fn file_metadata(path: &Path) -> Option<(u64, Option<i64>)> {
