@@ -313,6 +313,26 @@ fn parse_charset(data: &[u8], offset: usize, glyph_count: usize) -> Option<Vec<u
         }
         return Some(sids);
     }
+    if offset == 1 {
+        for (gid, sid) in sids
+            .iter_mut()
+            .enumerate()
+            .take(super::source_encoding::FOFITYPE1CEXPERTCHARSET.len())
+        {
+            *sid = super::source_encoding::FOFITYPE1CEXPERTCHARSET[gid] as usize;
+        }
+        return Some(sids);
+    }
+    if offset == 2 {
+        for (gid, sid) in sids
+            .iter_mut()
+            .enumerate()
+            .take(super::source_encoding::FOFITYPE1CEXPERTSUBSETCHARSET.len())
+        {
+            *sid = super::source_encoding::FOFITYPE1CEXPERTSUBSETCHARSET[gid] as usize;
+        }
+        return Some(sids);
+    }
     if glyph_count <= 1 {
         return Some(sids);
     }
