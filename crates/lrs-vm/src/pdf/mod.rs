@@ -13,6 +13,8 @@ pub mod link;
 pub mod meta;
 pub mod object;
 mod shipout;
+mod source_encoding;
+pub mod sourcefont;
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;

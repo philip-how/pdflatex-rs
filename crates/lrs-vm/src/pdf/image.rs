@@ -46,6 +46,10 @@ pub struct ImageConfig {
     pub image_gamma: i32,
     pub hicolor: bool,
     pub apply_gamma: bool,
+    /// `fixed_inclusion_copy_font` frozen by `check_pdfversion`
+    /// (`pdftex.web:15491`): 0 enables embedded-font replacement, 1 copies
+    /// the source program.  Later parameter changes are ignored, as source.
+    pub copy_fonts: bool,
 }
 
 /// Source `IMAGE_COLOR_*` ProcSet flags (`image.h`).

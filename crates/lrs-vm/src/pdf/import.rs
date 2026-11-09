@@ -109,6 +109,12 @@ pub struct SourceDocument {
     /// Destination objects allocated but not yet written.
     pub queue: Vec<(PdfObjId, ObjectId)>,
     pub written: HashSet<PdfObjId>,
+    /// `fd_tree` sharing for replacement descriptors/programs/BaseFont names,
+    /// keyed by the map PostScript name.  Runtime-only, like the source AVL
+    /// trees.
+    pub replacement_descriptors: HashMap<String, PdfObjId>,
+    pub replacement_font_files: HashMap<String, PdfObjId>,
+    pub replacement_font_names: HashMap<String, PdfObjId>,
 }
 
 impl SourceDocument {
@@ -125,6 +131,9 @@ impl SourceDocument {
             map: HashMap::new(),
             queue: Vec::new(),
             written: HashSet::new(),
+            replacement_descriptors: HashMap::new(),
+            replacement_font_files: HashMap::new(),
+            replacement_font_names: HashMap::new(),
         })
     }
 
@@ -420,7 +429,7 @@ impl SourceDocument {
     /// absent filter means the bytes are already content; a present but
     /// undecodable filter is an error, never permission to copy encoded
     /// bytes into an unfiltered Form stream.
-    fn decode_stream(&self, stream: &Stream) -> Result<Vec<u8>, ImportError> {
+    pub(crate) fn decode_stream(&self, stream: &Stream) -> Result<Vec<u8>, ImportError> {
         let Some(filter) = stream.dict.get(b"Filter").ok() else {
             return Ok(stream.content.clone());
         };
@@ -1029,40 +1038,266 @@ fn source_type_name(obj: &Object) -> &'static str {
     }
 }
 
-/// `copyFontResources` followed by `copyOtherResources` (`pdftoepdf.cc`).
-/// Copied font programs are the source program bytes; the map-driven
-/// replacement path is documented as a profile boundary.
-pub fn write_page_resources(
-    doc: &Document,
+struct ReplacementInfo {
+    face: std::rc::Rc<crate::pdf::font::FontFace>,
+    encoding: crate::pdf::sourcefont::SourceEncoding,
+    source_stem_v: i32,
+    font_dict: Dictionary,
+}
+
+/// `copyFont` eligibility (`pdftoepdf.cc:439-489`): default
+/// `fixedinclusioncopyfont=0`, an indirect Type1 dictionary whose descriptor
+/// has a Type1 (`FontFile`) or Type1C (`FontFile3 /Subtype /Type1C`) program,
+/// and a `lookup_fontmap(BaseFont)` hit whose program file exists.
+fn replacement_info(
+    source: &SourceDocument,
+    font_id: ObjectId,
+    faces: &mut crate::pdf::font::FontCache,
+) -> Result<Option<ReplacementInfo>, ImportError> {
+    let font_dict = match source.doc.get_object(font_id) {
+        Ok(Object::Dictionary(dict)) => dict,
+        _ => return Ok(None),
+    };
+    let subtype = font_dict
+        .get(b"Subtype")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .and_then(|value| value.as_name().ok());
+    if subtype != Some(b"Type1".as_slice()) {
+        return Ok(None);
+    }
+    let Some(base_font) = font_dict
+        .get(b"BaseFont")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .and_then(|value| value.as_name().ok())
+    else {
+        return Ok(None);
+    };
+    let Some(descriptor_ref) = font_dict.get(b"FontDescriptor").ok().and_then(|value| {
+        if let Object::Reference(id) = value {
+            Some(*id)
+        } else {
+            None
+        }
+    }) else {
+        return Ok(None);
+    };
+    let descriptor = match source.doc.get_object(descriptor_ref) {
+        Ok(Object::Dictionary(dict)) => dict,
+        _ => return Ok(None),
+    };
+    let has_font_file = descriptor
+        .get(b"FontFile")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .is_some_and(|value| matches!(value, Object::Stream(_)));
+    let has_type1c = descriptor
+        .get(b"FontFile3")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .and_then(|value| value.as_stream().ok())
+        .is_some_and(|stream| {
+            stream
+                .dict
+                .get(b"Subtype")
+                .ok()
+                .and_then(|value| resolve_in(&source.doc, value))
+                .and_then(|value| value.as_name().ok())
+                == Some(b"Type1C".as_slice())
+        });
+    if !has_font_file && !has_type1c {
+        return Ok(None);
+    }
+    let base_font = String::from_utf8_lossy(base_font).into_owned();
+    let Some(face) = faces
+        .replacement_face(&base_font)
+        .map_err(|error| ImportError::Type(error.0))?
+    else {
+        return Ok(None);
+    };
+    let source_stem_v = descriptor
+        .get(b"StemV")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .and_then(object_number)
+        .unwrap_or(0.0)
+        .round() as i32;
+    let encoding = crate::pdf::sourcefont::source_font_encoding(source, font_dict, descriptor);
+    Ok(Some(ReplacementInfo {
+        face,
+        encoding,
+        source_stem_v,
+        font_dict: font_dict.clone(),
+    }))
+}
+
+fn write_replacement_font(
+    source: &mut SourceDocument,
     objects: &mut ObjectStore,
-    map: &mut HashMap<ObjectId, PdfObjId>,
-    queue: &mut Vec<(PdfObjId, ObjectId)>,
+    font_id: ObjectId,
+    info: ReplacementInfo,
+    compress_level: i32,
+) -> Result<PdfObjId, ImportError> {
+    let face = info.face;
+    let ps_name = face.ps_name.clone();
+
+    let file_id = if let Some(id) = source.replacement_font_files.get(&ps_name) {
+        *id
+    } else {
+        let (payload, filter) = crate::pdf::compress_bytes(&face.program, compress_level);
+        let header = format!(
+            "/Length1 {}\n/Length2 {}\n/Length3 {}\n",
+            face.len1, face.len2, face.len3
+        );
+        let id = objects.add(
+            PdfObjectKind::Other,
+            crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
+        );
+        source
+            .replacement_font_files
+            .insert(ps_name.clone(), id);
+        id
+    };
+    let name_id = if let Some(id) = source.replacement_font_names.get(&ps_name) {
+        *id
+    } else {
+        let id = objects.add(
+            PdfObjectKind::Other,
+            format!("/{ps_name}").into_bytes(),
+        );
+        source.replacement_font_names.insert(ps_name.clone(), id);
+        id
+    };
+    let descriptor_id = if let Some(id) = source.replacement_descriptors.get(&ps_name) {
+        *id
+    } else {
+        let ascent = face.ascent.unwrap_or(face.bbox[3]);
+        let cap_height = face.cap_height.unwrap_or(face.bbox[3]);
+        let descent = face.descent.unwrap_or(face.bbox[1]);
+        let stem_v = face.stem_v.unwrap_or(info.source_stem_v);
+        let mut body = format!(
+            "<<\n/Type /FontDescriptor\n/FontName /{ps_name}\n/Flags 4\n/FontBBox [{} {} {} {}]\n/Ascent {ascent}\n/CapHeight {cap_height}\n/Descent {descent}\n/ItalicAngle {}\n/StemV {stem_v}\n",
+            face.bbox[0], face.bbox[1], face.bbox[2], face.bbox[3], face.italic_angle
+        );
+        if let Some(x_height) = face.x_height {
+            body.push_str(&format!("/XHeight {x_height}\n"));
+        }
+        body.push_str(&format!("/FontFile {} 0 R\n>>", file_id.number()));
+        let id = objects.add(PdfObjectKind::Other, body.into_bytes());
+        source.replacement_descriptors.insert(ps_name.clone(), id);
+        id
+    };
+
+    let encoding_id = objects.add(
+        PdfObjectKind::Other,
+        crate::pdf::sourcefont::encoding_differences(&info.encoding),
+    );
+
+    let mut body = b"<<\n".to_vec();
+    for (key, value) in info.font_dict.iter() {
+        if key.starts_with(b"FontDescriptor")
+            || key.starts_with(b"BaseFont")
+            || key.starts_with(b"Encoding")
+        {
+            continue;
+        }
+        copy_name(key, &mut body);
+        body.push(b' ');
+        let text = copy_object(
+            &source.doc,
+            objects,
+            &mut source.map,
+            &mut source.queue,
+            value,
+        )?;
+        body.extend_from_slice(&text);
+        body.push(b'\n');
+    }
+    body.extend_from_slice(
+        format!(
+            "/FontDescriptor {} 0 R\n/BaseFont {} 0 R\n/Encoding {} 0 R\n>>",
+            descriptor_id.number(),
+            name_id.number(),
+            encoding_id.number()
+        )
+        .as_bytes(),
+    );
+    let id = objects.reserve(PdfObjectKind::Other);
+    source.map.insert(font_id, id);
+    objects.put(id, body);
+    Ok(id)
+}
+
+/// `copyFontResources` followed by `copyOtherResources` (`pdftoepdf.cc`).
+/// With `copy_fonts` false, eligible embedded Type1/Type1C fonts are
+/// replaced through `pdftex.map`; every other font is copied verbatim.
+pub fn write_page_resources(
+    source: &mut SourceDocument,
+    objects: &mut ObjectStore,
     resources: &Dictionary,
+    faces: &mut crate::pdf::font::FontCache,
+    copy_fonts: bool,
+    compress_level: i32,
     warnings: &mut Vec<Vec<u8>>,
 ) -> Result<Vec<u8>, ImportError> {
     let mut out = b"/Resources <<\n".to_vec();
     for (key, value) in resources.iter() {
         if key == b"Font" {
-            let resolved = resolve_in(doc, value).unwrap_or(value);
-            let dict = resolved.as_dict().map_err(|_| {
-                ImportError::Type(
-                    "PDF inclusion: invalid font resources dict type <non-dict>".to_string(),
-                )
-            })?;
+            let resolved = resolve_in(&source.doc, value).unwrap_or(value);
+            let dict = resolved
+                .as_dict()
+                .map_err(|_| {
+                    ImportError::Type(
+                        "PDF inclusion: invalid font resources dict type <non-dict>".to_string(),
+                    )
+                })?
+                .clone();
             out.extend_from_slice(b"/Font << ");
             for (name, font) in dict.iter() {
                 match font {
-                    Object::Reference(_) => {
+                    Object::Reference(font_id) => {
                         copy_name(name, &mut out);
                         out.push(b' ');
-                        let text = copy_object(doc, objects, map, queue, font)?;
-                        out.extend_from_slice(&text);
-                        out.push(b' ');
+                        let id = if let Some(id) = source.map.get(font_id) {
+                            *id
+                        } else {
+                            let replacement = if copy_fonts {
+                                None
+                            } else {
+                                replacement_info(source, *font_id, faces)?
+                            };
+                            match replacement {
+                                Some(info) => write_replacement_font(
+                                    source,
+                                    objects,
+                                    *font_id,
+                                    info,
+                                    compress_level,
+                                )?,
+                                None => {
+                                    let id = copy_reference(
+                                        objects,
+                                        &mut source.map,
+                                        &mut source.queue,
+                                        *font_id,
+                                    );
+                                    id
+                                }
+                            }
+                        };
+                        out.extend_from_slice(format!("{} 0 R ", id.number()).as_bytes());
                     }
                     Object::Dictionary(_) => {
                         copy_name(name, &mut out);
                         out.push(b' ');
-                        let text = copy_object(doc, objects, map, queue, font)?;
+                        let text = copy_object(
+                            &source.doc,
+                            objects,
+                            &mut source.map,
+                            &mut source.queue,
+                            font,
+                        )?;
                         out.extend_from_slice(&text);
                         out.push(b' ');
                     }
@@ -1076,7 +1311,7 @@ pub fn write_page_resources(
             }
             out.extend_from_slice(b">>\n");
         } else if key == b"ProcSet" {
-            let resolved = resolve_in(doc, value).unwrap_or(value);
+            let resolved = resolve_in(&source.doc, value).unwrap_or(value);
             let array = resolved.as_array().map_err(|_| {
                 ImportError::Type(
                     "PDF inclusion: invalid ProcSet array type <non-array>".to_string(),
@@ -1094,7 +1329,7 @@ pub fn write_page_resources(
             }
             out.extend_from_slice(b"]\n");
         } else {
-            let resolved = resolve_in(doc, value).unwrap_or(value);
+            let resolved = resolve_in(&source.doc, value).unwrap_or(value);
             if key == b"Subtype" && !matches!(resolved, Object::Name(_)) {
                 warnings.push(
                     format!(
@@ -1119,7 +1354,7 @@ pub fn write_page_resources(
             }
             copy_name(key, &mut out);
             out.push(b' ');
-            let text = copy_object(doc, objects, map, queue, resolved)?;
+            let text = copy_object(&source.doc, objects, &mut source.map, &mut source.queue, resolved)?;
             out.extend_from_slice(&text);
             out.push(b'\n');
         }

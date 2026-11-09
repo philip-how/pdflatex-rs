@@ -2153,13 +2153,10 @@ impl Vm {
         };
         let mut separate_group = None;
         {
-            let SourceDocument {
-                doc, map, queue, ..
-            } = &mut source;
             if suppress & 8 == 0 {
                 if let Some(info_ref) = info_ref {
                     let info_id =
-                        import::copy_reference(&mut self.state.pdf_objects, map, queue, info_ref);
+                        import::copy_reference(&mut self.state.pdf_objects, &mut source.map, &mut source.queue, info_ref);
                     body.extend_from_slice(
                         format!("/PTEX{sep}InfoDict {} 0 R\n", info_id.number()).as_bytes(),
                     );
@@ -2214,7 +2211,7 @@ impl Vm {
                 body.push(b'/');
                 body.extend_from_slice(key);
                 body.push(b' ');
-                let text = import::copy_object(doc, &mut self.state.pdf_objects, map, queue, value)
+                let text = import::copy_object(&source.doc, &mut self.state.pdf_objects, &mut source.map, &mut source.queue, value)
                     .map_err(|_error| ShipoutError::PdfError {
                         primitive: "image",
                         message: "PDF inclusion: cannot copy page dictionary",
@@ -2236,10 +2233,10 @@ impl Vm {
                     }
                     body.extend_from_slice(b"/Group ");
                     let text = import::copy_direct_dictionary(
-                        doc,
+                        &source.doc,
                         &mut self.state.pdf_objects,
-                        map,
-                        queue,
+                        &mut source.map,
+                        &mut source.queue,
                         group_dict,
                     )
                     .map_err(|_| ShipoutError::PdfError {
@@ -2251,12 +2248,14 @@ impl Vm {
                 }
             }
             if let Some(resources) = &resources {
+                let page_compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
                 let text = import::write_page_resources(
-                    doc,
+                    &mut source,
                     &mut self.state.pdf_objects,
-                    map,
-                    queue,
                     resources,
+                    &mut self.pdf_font_cache,
+                    config.copy_fonts,
+                    page_compress_level,
                     &mut warnings,
                 )
                 .map_err(|error| ShipoutError::PdfError {
@@ -2283,10 +2282,10 @@ impl Vm {
                         .ok()
                         .cloned()
                         .unwrap_or(lopdf::Object::Integer(stream.content.len() as i64));
-                    let length = import::resolve_in(doc, &length).cloned().unwrap_or(length);
+                    let length = import::resolve_in(&source.doc, &length).cloned().unwrap_or(length);
                     body.extend_from_slice(b"/Length ");
                     let text =
-                        import::copy_object(doc, &mut self.state.pdf_objects, map, queue, &length)
+                        import::copy_object(&source.doc, &mut self.state.pdf_objects, &mut source.map, &mut source.queue, &length)
                             .map_err(|_| ShipoutError::PdfError {
                                 primitive: "image",
                                 message: "PDF inclusion: invalid stream length",
@@ -2295,15 +2294,15 @@ impl Vm {
                     body.push(b'\n');
                     if let Ok(filter) = stream.dict.get(b"Filter") {
                         if !matches!(filter, lopdf::Object::Null) {
-                            let filter = import::resolve_in(doc, filter)
+                            let filter = import::resolve_in(&source.doc, filter)
                                 .cloned()
                                 .unwrap_or_else(|| filter.clone());
                             body.extend_from_slice(b"/Filter ");
                             let text = import::copy_object(
-                                doc,
+                                &source.doc,
                                 &mut self.state.pdf_objects,
-                                map,
-                                queue,
+                                &mut source.map,
+                                &mut source.queue,
                                 &filter,
                             )
                             .map_err(|_| ShipoutError::PdfError {
@@ -2314,15 +2313,15 @@ impl Vm {
                             body.push(b'\n');
                             if let Ok(params) = stream.dict.get(b"DecodeParms") {
                                 if !matches!(params, lopdf::Object::Null) {
-                                    let params = import::resolve_in(doc, params)
+                                    let params = import::resolve_in(&source.doc, params)
                                         .cloned()
                                         .unwrap_or_else(|| params.clone());
                                     body.extend_from_slice(b"/DecodeParms ");
                                     let text = import::copy_object(
-                                        doc,
+                                        &source.doc,
                                         &mut self.state.pdf_objects,
-                                        map,
-                                        queue,
+                                        &mut source.map,
+                                        &mut source.queue,
                                         &params,
                                     )
                                     .map_err(|_| {
@@ -2370,14 +2369,11 @@ impl Vm {
         if let (Some(group_id), Some(group_dict)) = (separate_id, separate_group) {
             let group_body;
             {
-                let SourceDocument {
-                    doc, map, queue, ..
-                } = &mut source;
                 group_body = import::copy_direct_dictionary(
-                    doc,
+                    &source.doc,
                     &mut self.state.pdf_objects,
-                    map,
-                    queue,
+                    &mut source.map,
+                    &mut source.queue,
                     &group_dict,
                 )
                 .map_err(|_| ShipoutError::PdfError {

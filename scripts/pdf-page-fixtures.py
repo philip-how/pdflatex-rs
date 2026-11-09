@@ -106,11 +106,123 @@ def build_rotations() -> bytes:
     return bytes(out)
 
 
+def ascii_hex(data: bytes) -> bytes:
+    return data.hex().encode() + b">"
+
+
+def ascii85(data: bytes) -> bytes:
+    out = bytearray()
+    for start in range(0, len(data), 4):
+        chunk = data[start:start + 4]
+        count = len(chunk)
+        chunk = chunk + b"\0" * (4 - count)
+        value = int.from_bytes(chunk, "big")
+        if value == 0 and count == 4:
+            out += b"z"
+            continue
+        digits = []
+        for _ in range(5):
+            digits.append(value % 85)
+            value //= 85
+        digits.reverse()
+        for digit in digits[:count + 1]:
+            out.append(digit + 33)
+    return bytes(out) + b"~>"
+
+
+def run_length(data: bytes) -> bytes:
+    out = bytearray()
+    for start in range(0, len(data), 128):
+        chunk = data[start:start + 128]
+        out.append(len(chunk) - 1)
+        out += chunk
+    out.append(0x80)
+    return bytes(out)
+
+
+def flate(data: bytes) -> bytes:
+    import zlib
+    return zlib.compress(data)
+
+
+def build_objects(objects: list[bytes], version: bytes = b"1.6") -> bytes:
+    out = bytearray(b"%PDF-" + version + b"\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref}\n%%EOF\n"
+    ).encode()
+    return bytes(out)
+
+
+def build_filters() -> bytes:
+    hex_body = b"q 1 0 0 rg 10 10 40 30 re f Q"
+    rle_body = b"q 0 1 0 rg 55 10 30 20 re f Q"
+    chain_body = b"q 0 0 1 rg 55 40 30 30 re f Q"
+    single_body = b"q 1 0 0 rg 10 45 30 20 re f Q"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 80] >>",
+        b"<< /Type /Page /Parent 2 0 R /Contents [5 0 R 6 0 R 7 0 R] >>",
+        b"<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>",
+        stream(ascii_hex(hex_body)),
+        stream(run_length(rle_body)),
+        stream(ascii85(flate(chain_body)), b"/Filter [/ASCII85Decode /FlateDecode] /DecodeParms [null null]"),
+        stream(ascii_hex(single_body), b"/Filter /ASCIIHexDecode"),
+    ]
+    return build_objects(objects)
+
+
+def build_boxes() -> bytes:
+    content = b"q 1 0 0 rg 10 10 40 30 re f Q"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] "
+        b"/CropBox [-10 -10 120 90] /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] "
+        b"/CropBox [-10 10 50 90] /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [-20 -30 180 70] "
+        b"/CropBox [10 10 60 40] /TrimBox [0 0 70 50] "
+        b"/ArtBox [-100 -100 50 50] /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] "
+        b"/TrimBox [10 10 90 70] /Contents 7 0 R >>",
+        stream(content),
+    ]
+    return build_objects(objects)
+
+
+def build_negrot() -> bytes:
+    content = b"q 1 0 0 rg 10 10 40 30 re f Q"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 "
+        b"/MediaBox [0 0 100 80] >>",
+        b"<< /Type /Page /Parent 2 0 R /Rotate -90 /Contents 6 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /Rotate 450 /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /Rotate 270 /Contents 8 0 R >>",
+        stream(content),
+        stream(content),
+        stream(content),
+    ]
+    return build_objects(objects)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "pdf-inherited.pdf").write_bytes(build_inherited())
     (OUT / "pdf-rotations.pdf").write_bytes(build_rotations())
-    print("wrote pdf-inherited.pdf and pdf-rotations.pdf")
+    (OUT / "pdf-filters.pdf").write_bytes(build_filters())
+    (OUT / "pdf-boxes.pdf").write_bytes(build_boxes())
+    (OUT / "pdf-negrot.pdf").write_bytes(build_negrot())
+    print("wrote pdf-inherited.pdf, pdf-rotations.pdf, pdf-filters.pdf, pdf-boxes.pdf, pdf-negrot.pdf")
     print("pdf-text.pdf is generated once from pdf-text.tex with pinned pdfLaTeX")
 
 
