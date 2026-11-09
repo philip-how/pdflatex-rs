@@ -365,11 +365,11 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 25 adds persistent Form XObject definitions/whatsits.  Every
-    // earlier header must be rejected rather than misread under the new field
-    // layout (schema 24 added the outline object kind).
+    // Schema 26 adds the persistent image table and XImage/RefXimage
+    // objects.  Every earlier header must be rejected rather than misread
+    // under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=24 {
+    for version in 0u32..=25 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
