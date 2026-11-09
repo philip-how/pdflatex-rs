@@ -230,9 +230,9 @@ pdflatex:
 KEEP=1 LRS_VM=$PWD/target/release/lrs-vm scripts/vm-latex-fmt.sh none
 ```
 
-- work dir `/tmp/lrs-vm-latex-fmt.44ye9o`; `ours/pdflatex.lfmt`
+- work dir `/tmp/lrs-vm-latex-fmt.l8WWNU`; `ours/pdflatex.lfmt`
   11,325,003 bytes, header `LRSFMT01` schema 26;
-- pdfTeX 4.71 s, lrs-vm 9.02 s, both exit 0; normalized logs differ first
+- pdfTeX 4.71 s, lrs-vm 8.42 s, both exit 0; normalized logs differ first
   at the known dump-statistics/filename tail (1,439 vs 1,457 lines), not in
   loaded content;
 - the ignored `actual_real_format_map_and_primitives` and
