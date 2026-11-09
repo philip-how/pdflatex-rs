@@ -89,7 +89,8 @@ Committed fixtures under `crates/lrs-vm/tests/pdf/` with pinned pdfTeX
 - `m34-colorstack-negative` — empty-pop warning and unknown-stack recovery,
   exact page media/stream/raster.
 - `m34-thin-rounding` — horizontal even-height and vertical thin-rule
-  half-sp boundary at four decimal digits.
+  half-sp boundaries at four decimal digits, including negative rule
+  coordinates (truncation toward zero).
 
 `cargo test -p lrs-vm --test pdf_shipout` now runs **62** tests (8 new);
 all compare actual MediaBox coordinates separately from whitespace-only

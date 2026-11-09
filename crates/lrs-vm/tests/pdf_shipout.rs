@@ -1283,6 +1283,12 @@ fn thin_rule_half_sp_rounding_matches_pinned_pdftex() {
     assert!(first.contains("16.9365 278.456 cm"), "{first}");
     assert!(!first.contains("278.4559"), "{first}");
     assert!(second.contains("0.4981 269.9875 cm"), "{second}");
+    // Negative rule coordinates truncate the same real half-sp expression
+    // toward zero, not toward minus infinity.
+    let third = page_stream(&run, 2);
+    let fourth = page_stream(&run, 3);
+    assert!(third.contains("0 339.2279 cm"), "{third}");
+    assert!(fourth.contains("-19.4271 269.9875 cm"), "{fourth}");
 }
 
 #[test]
