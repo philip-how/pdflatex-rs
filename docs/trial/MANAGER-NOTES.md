@@ -1,4 +1,4 @@
-# Manager notes (handoff, 2026-11-08)
+# Manager notes (handoff, 2026-11-09)
 
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
@@ -72,49 +72,35 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed main:** leaders merge456a24f with Sol-high identity fixes
-   151c530; PASSING302, format13. Full VM/kpse/trace/reload green, merged
-   source equals tested candidate. Negation/expression new_spec nowclear
-   canonicalzero, alignmentnullification uses canonicalzero. All earlier
-   packing/paragraph/math/alignment/text/page slices reviewed and merged.
-2. **M1 genuine format breakthrough is candidate-only:** glyph-map candidate
-   cfac2c4 + diagnosticfix0c221c5 on origin/t3/pdfglyphtounicode-persistence,
-   worktree t3-ebf968d3. SolHIGH parser/storage/realpersistence review complete;
-   warninghistory/prefix/truncation + print_cs0 fixes nowverified. Full checks
-   GREEN, PASSING294 (290+4), schema14. Unstubbedrealformat bothenginesexit0,
-   lfmt11317622bytes; comparisonexit1 on dumpstatistics tail, nofullM1acceptance.
-   Manager independently loaded actualfile:5617unique(5404numeric,213raw),
-   953tfmkeys,0undefined. Debugload376.935ms; earlierrelease/reviewloadtimes
-   separate measurements, no comparativebenchmark claim. Never stubglyphinput.
-3. **Rules-only PDF candidate:** 087823d + SolHIGH reviewfixf08c414 on
-   origin/t3/rules-only-pdf-shipout, worktree t3-434ab916, schema16. Full checks
-   GREEN,290traces+24PDFtests. Manager14freshlivePDFs match media/streams/raster;
-   new15thoracle coverslate magrecovery. Fivefixes: frozenconfig fatalguards,
-   laterpagesattr unsupported, prepare_mag restoration, IO fatalexit, actual
-   MediaBox coordinates independent of CropBox. Shared VMdefault/explicit
-   shipout consumesonce; fonts/leaderreplication stillunsupported. NoPDFparity.
-4. **Active integration:** DeepSeek task
-   `node:delegated-task:command%3Amcp%3A2a893cca-eeb5-450d-ae49-9d3f73834a16%3Adelegate-task%3A03ec044d-d00f-4d56-977a-ffe3e8bab469`
-   merges mainleaders13 + correctedglyphmap14 + correctedPDF16 on isolated
-   featurebranch; freshcombinedformat17, exhaustiveDTO and
-   commandseam LEADER_SHIP99shipout vs100..102leaders. Allparentoracles preserved,
-   actualrealformat/reload andfreshPDFcrosschecks. Get SolHIGH focusedcombined
-   review beforemainmerge/fanout. NarrowM3.1design now approved andmerged in
-   M3-PDF-DESIGN.md, after finalhugecheckordering/defaultBox255 corrections.
-   Pricing pause scheduledtask75b3 verified enabled next2026-11-09T00:55Z;
-   integrationagent told self-stop+checkpoint beforedeadline evenifmanager
-   quotablocked. CurrentSol review launches succeeded, noquotameter claimed.
-   Nextimplementationafterreviewedintegration is M3.2 Type1 glyph/fonts/
-   ToUnicode, then linebrokentext andlaterleadersrendering. No oldDocument
-   route/calibration; runtimePDFobjects/caches outsideformatstate.
-5. Keep implementation parallelism tied to independent useful work (normally
-   two writers, at most two/three building agents). TRIP/e-TRIP harness remains
-   deferred until missing output machinery makes it useful; no harness task
-   was launched just to fill a slot. Judge complete-pass, not pass rate.
-6. Residual work includes leaders rendering, pdfTeX font expansion/protrusion,
-   remaining recovery/paragraph-token contexts, real LaTeX float integration,
-   full PDF primitives/resources and broad conformance. PLAN.md governs order;
-   don't call first slices complete subsystem or document parity.
+1. **Reviewed trial source:** bef08af, fast-forwarded from the combined
+   leaders/glyph-map/rules-PDF/Type1/text stack. Schema17, PASSING307,
+   51 PDF integration tests. Full VM/kpse/trace/reload suite GREEN after
+   final review fixes; live trace28 matches pinned pdfTeX. Evidence:
+   /tmp/lrs-final-review-full-tests.log and /tmp/lrs-final-review-pdf-tests.log.
+   Final Sol-high review of 4e69c7e found only removal help-line selection
+   and an undefined eject in the custom-output fixture; bef08af fixes both,
+   adds clean-error assertions to S3 fixtures and regenerates live oracles.
+   Previous font panic/size-switch/quantized-width/CMap fixes verified.
+2. **Genuine format/articles:** schema17 format builds without stubs,
+   11,318,462 bytes; 5,617 mappings (5,404 Numeric, 213 RawHex, 953 tfm keys).
+   Fresh format includes real unskip/unkern/unpenalty meanings. One- and
+   two-page articles exit cleanly and match media/streams/144dpi/font/CMap
+   gates. Sol independently verified a two-page article with four math
+   families. Retained format: /tmp/opencode/m3newfmt/pdflatex.lfmt.
+   Log banner/map-open and dump-statistics differences remain; no full M1
+   or broad document/PDF-parity claim. Full Type1 embedding, not subsetting.
+3. **Next substantive implementation: M3.3b leader painting.** DeepSeek only;
+   port source h/v leader placement, rounding/slop, axis-specific rules,
+   shifts and suppression of replicated deferred file operations. Batch
+   meaningful oracle coverage and one Sol-high review before merge. Keep
+   fonts/text/resource behavior intact. Deadline checkpoint before
+   2026-11-09 00:55 UTC; scheduled pricing guard remains in force. No paid
+   DeepSeek during weekday 01–04 or 06–10 UTC, no provider bypass.
+4. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
+   primitives, font formats/transformations/map updates, microtype and
+   broader conformance. PLAN.md governs order. No PRs, no Actions; local
+   verification only. Avoid speculative parallel tracks or repeated broad
+   reviews. Manager directs, DeepSeek implements, GPT reviews batched work.
 
 ## Known debts
 
