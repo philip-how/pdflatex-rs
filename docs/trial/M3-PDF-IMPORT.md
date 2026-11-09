@@ -152,6 +152,8 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   and font-object sharing matches the source.
 - `m311-pdf-group-alpha` — an alpha PNG and a PDF page group on the same
   page exercise the source page-group allocation/reset order.
+- `m311-pdf-res` — source-exact natural size and explicit width/height/depth
+  combinations for rotated and unrotated PDF pages.
 - `m311-pdf-rotations` — a shared negative-origin MediaBox with source
   rotations 0/90/180/270, exact matrices and four page forms.
 - `m311-pdf-in-form` — an included page inside a reusable `\pdfxform`, painted
@@ -173,7 +175,7 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
 ## Live evidence (2026-11-09)
 
 - `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 139 library,
-  189 `pdf_shipout` gates (including the 10 new PDF-page gates + schema-27
+  190 `pdf_shipout` gates (including the 11 new PDF-page gates + schema-27
   process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
   tests; the 308 trace gates are unchanged.
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:

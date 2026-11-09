@@ -5247,6 +5247,24 @@ fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
 }
 
 #[test]
+fn pdf_page_explicit_width_height_depth_overrides_match_source() {
+    let run = run_clean("m311-pdf-res", "m311-pdf-res");
+    verify_against_oracle(&run);
+    for expected in [
+        "SIZE=30.11249ptx60.22498pt+0.0pt",
+        "SIZE=50.18747ptx20.075pt+5.01874pt",
+        "SIZE=30.11249ptx13.04875pt+2.00749pt",
+        "SIZE=24.09ptx12.045pt+3.01125pt",
+    ] {
+        assert!(
+            run.log.contains(expected),
+            "missing PDF size {expected}:\n{}",
+            run.log
+        );
+    }
+}
+
+#[test]
 fn pdf_page_rotations_zero_ninety_one_eighty_two_seventy_match_source() {
     let run = run_clean("m311-pdf-rotations", "m311-pdf-rotations");
     verify_against_oracle(&run);
