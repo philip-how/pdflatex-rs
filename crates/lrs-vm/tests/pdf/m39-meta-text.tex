@@ -1,0 +1,9 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\font\tenrm=cmr10
+\pdfinfo{/Title (Text metadata)}
+\pdfcatalog{/PageMode /UseOutlines}
+\pdfoutline goto name{text} count 0 {Text page}
+\shipout\vbox{\pdfdest name{text} fit\hbox{\tenrm Hello f\/i}}
+\end

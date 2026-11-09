@@ -50,6 +50,8 @@ pub enum PdfObjectKind {
     /// this slice; article-thread construction remains a later layer.
     Thread,
     Other,
+    /// `obj_type_outline` (`pdftex.web:16523`): outline entry dictionaries.
+    Outline,
 }
 
 /// Persistent identifier of a destination, page or thread object
@@ -512,7 +514,17 @@ impl ObjectStore {
     /// Serialize the header, every in-use object, the conventional `xref`
     /// table and the trailer.  Allocated-but-unwritten slots become free
     /// entries (pdfTeX's `is_obj_written` test).  `catalog` must be filled.
-    pub fn finish(&self, catalog: PdfObjId, major: i32, minor: i32) -> Result<Vec<u8>, String> {
+    /// `info`, custom trailer token bytes and the final `/ID` bytes follow
+    /// `<Output the trailer>` (`pdftex.web:20475-20496`).
+    pub fn finish(
+        &self,
+        catalog: PdfObjId,
+        info: Option<PdfObjId>,
+        trailer_toks: Option<&[u8]>,
+        trailer_id: Option<&[u8]>,
+        major: i32,
+        minor: i32,
+    ) -> Result<Vec<u8>, String> {
         for (index, slot) in self.slots.iter().enumerate() {
             if slot.used && slot.body.is_none() {
                 return Err(format!(
@@ -571,14 +583,30 @@ impl ObjectStore {
                 out.extend_from_slice(format!("{:010} 00000 f \n", free_next[number]).as_bytes());
             }
         }
+        out.extend_from_slice(b"trailer\n<< /Size ");
+        out.extend_from_slice((self.slots.len() + 1).to_string().as_bytes());
+        out.push(b'\n');
+        out.extend_from_slice(format!("/Root {} 0 R\n", catalog.0).as_bytes());
+        if let Some(info) = info {
+            out.extend_from_slice(format!("/Info {} 0 R\n", info.0).as_bytes());
+        }
+        if let Some(toks) = trailer_toks {
+            if !toks.is_empty() {
+                // `pdf_print_toks_ln`: one newline after the rendered bytes
+                // even if the user's bytes already end with one.
+                out.extend_from_slice(toks);
+                out.push(b'\n');
+            }
+        }
+        if let Some(id) = trailer_id {
+            out.extend_from_slice(b"/ID [<");
+            out.extend_from_slice(id);
+            out.extend_from_slice(b"> <");
+            out.extend_from_slice(id);
+            out.extend_from_slice(b">]\n");
+        }
         out.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {} /Root {} 0 R >>\nstartxref\n{}\n%%EOF\n",
-                self.slots.len() + 1,
-                catalog.0,
-                xref_offset
-            )
-            .as_bytes(),
+            format!(" >>\nstartxref\n{}\n%%EOF\n", xref_offset).as_bytes(),
         );
         Ok(out)
     }
@@ -615,7 +643,7 @@ mod tests {
         let reserved = store.reserve_raw();
         let raw = store.add_raw(def(b"<< /A 1 >>"));
         let catalog = store.add(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec());
-        let bytes = store.finish(catalog, 1, 4).unwrap();
+        let bytes = store.finish(catalog, None, None, None, 1, 4).unwrap();
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains(&format!("{:010} 00000 f", 0)), "{text}");
         assert_eq!(reserved.number(), 1);
@@ -629,7 +657,7 @@ mod tests {
         let mut store = ObjectStore::new();
         let first = store.add(PdfObjectKind::Other, b"<< /A 1 >>".to_vec());
         let catalog = store.add(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec());
-        let bytes = store.finish(catalog, 1, 4).unwrap();
+        let bytes = store.finish(catalog, None, None, None, 1, 4).unwrap();
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.starts_with("%PDF-1.4\n"));
         let first_offset = bytes
@@ -763,6 +791,24 @@ mod tests {
                 "undump sets obj_offset = -1 for every restored slot"
             );
         }
+    }
+
+    #[test]
+    fn outline_object_kind_survives_the_format_slot_table() {
+        // `\pdfoutline` creates obj_type_outline slots immediately; the kind
+        // is part of the dumped obj_tab even though the outline linked list
+        // itself is a runtime C global.
+        let mut store = ObjectStore::new();
+        let outline = store.reserve(PdfObjectKind::Outline);
+        store.put(outline, b"<< /Title 2 0 R >>".to_vec());
+        let mut capture = TokenCapture::new();
+        let table = store.capture_table(&mut capture);
+        assert_eq!(table.slots[0].kind, PdfObjectKind::Outline);
+        let resolver = TokenResolver::new(capture.into_table());
+        let restored = ObjectStore::from_table(table, &resolver).unwrap();
+        assert_eq!(restored.kind(outline.number() as i32), Some(PdfObjectKind::Outline));
+        assert!(restored.is_scheduled(outline));
+        assert_eq!(restored.next_id(), outline.number() + 1);
     }
 
     #[test]

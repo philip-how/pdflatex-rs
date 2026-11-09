@@ -42,7 +42,15 @@ for tex in "${files[@]}"; do
     if [ -d "$PDFDIR/$name.d" ]; then
         cp -a "$PDFDIR/$name.d/." "$tmp/"
     fi
-    (cd "$tmp" && pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1) || true
+    env_args=()
+    if [ -f "$PDFDIR/$name.env" ]; then
+        while IFS='=' read -r key value; do
+            [ -n "$key" ] || continue
+            case "$key" in \#*) continue ;; esac
+            env_args+=("$key=$value")
+        done <"$PDFDIR/$name.env"
+    fi
+    (cd "$tmp" && env "${env_args[@]}" pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1) || true
     if [ ! -s "$tmp/$name.pdf" ]; then
         echo "error: pdfTeX produced no $name.pdf" >&2
         tail -40 "$tmp/$name.log" >&2 || true

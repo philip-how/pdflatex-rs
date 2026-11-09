@@ -267,6 +267,7 @@ package path is not silently accepted.
 - Annotations have no generated appearance streams, border/colour defaults
   or optional-content handling; only the source raw dictionary data is
   emitted.
-- Forms/XObjects, images, metadata/outlines/page labels/catalog tokens,
-  general specials, object streams, runtime map additions, `\pdfrunninglink
-  off/on` and the remaining backend primitives are later layers.
+- Forms/XObjects, images, general specials, object streams, runtime map
+  additions, `\pdfrunninglink off/on` and the remaining backend primitives
+  are later layers.  Metadata/catalog/outlines are implemented separately in
+  `M3-METADATA.md` (schema 24).

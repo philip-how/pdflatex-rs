@@ -155,7 +155,7 @@ pub struct State {
     /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
     /// and emitted bodies are runtime-only; format capture keeps the typed
     /// expanded raw-definition token lists and object-number sequence
-    /// (schema 23).
+    /// (schema 24).
     pub pdf_objects: crate::pdf::object::ObjectStore,
 
     // §301-310: input stacks.
@@ -352,6 +352,11 @@ pub struct Vm {
     /// Page-local annotation/link/destination lists and the running-link
     /// stack (`pdftex.web:36293-36295`, `:36498`): runtime-only.
     pub(crate) pdf_marks: crate::pdf::link::PdfMarks,
+    /// `pdf_info_toks`/`pdf_catalog_toks`/`pdf_names_toks`/trailer globals and
+    /// the outline list (`pdftex.web:36301-36315`).  pdfTeX dumps `obj_tab`
+    /// and `pdf_mem` but not these pointers/lists; a loaded format starts a
+    /// fresh document, so this is runtime-only.
+    pub(crate) pdf_meta: crate::pdf::meta::PdfMetadata,
     /// `pdf_last_annot`/`pdf_last_link` (`pdftex.web:34911-34924`): C globals,
     /// not format state.
     pub(crate) pdf_last_annot: i32,
@@ -553,6 +558,7 @@ impl Vm {
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
             pdf_marks: crate::pdf::link::PdfMarks::default(),
+            pdf_meta: crate::pdf::meta::PdfMetadata::default(),
             pdf_last_annot: 0,
             pdf_last_link: 0,
             doing_leaders: false,
@@ -1153,6 +1159,63 @@ impl Vm {
         self.file_offset = 0;
     }
 
+    /// Render the runtime metadata globals at the source finalization points.
+    /// `tokens_to_string` uses the live `\escapechar`/printer settings, and
+    /// every value remains raw bytes end to end.
+    fn render_pdf_metadata(
+        &mut self,
+        output_name: &str,
+        creation_date: &str,
+    ) -> crate::pdf::meta::PdfMetaRender {
+        let mut meta = std::mem::take(&mut self.pdf_meta);
+
+        let omit_info = self.eqtb.int_par(PDF_OMIT_INFO_DICT_CODE) != 0;
+        let info_custom = meta.info_toks.take().map(|tokens| self.tokens_to_string(&tokens));
+        let catalog_toks = meta.catalog_toks.take().map(|tokens| self.tokens_to_string(&tokens));
+        let names_toks = meta.names_toks.take().map(|tokens| self.tokens_to_string(&tokens));
+        let trailer_toks = meta.trailer_toks.take().map(|tokens| self.tokens_to_string(&tokens));
+        let outline = meta.prepare_outline(|tokens| self.tokens_to_string(tokens));
+
+        // `print_ID_alt` hashes the rendered token string and omits `/ID`
+        // entirely for the empty string (`utils.c:printIDalt`).  `printID`
+        // hashes the start-time string and the PDF output file name.
+        let trailer_id = match meta.trailer_id_toks.take() {
+            Some(tokens) => {
+                let rendered = self.tokens_to_string(&tokens);
+                let c_len = rendered
+                    .iter()
+                    .position(|&byte| byte == 0)
+                    .unwrap_or(rendered.len());
+                if c_len == 0 {
+                    None
+                } else {
+                    Some(crate::pdfutil::md5_hex(&rendered[..c_len]))
+                }
+            }
+            None => {
+                let mut seed = creation_date.as_bytes().to_vec();
+                seed.extend_from_slice(output_name.as_bytes());
+                Some(crate::pdfutil::md5_hex(&seed))
+            }
+        };
+
+        crate::pdf::meta::PdfMetaRender {
+            info_custom,
+            omit_info,
+            omit_date: self.eqtb.int_par(PDF_INFO_OMIT_DATE_CODE) != 0,
+            suppress_ptex: self.eqtb.int_par(PDF_SUPPRESS_PTEX_INFO_CODE),
+            ptex_underscore: self.eqtb.int_par(PDF_PTEX_USE_UNDERSCORE_CODE) > 0
+                || self.eqtb.int_par(PDF_MAJOR_VERSION_CODE) >= 2,
+            creation_date: creation_date.to_string(),
+            catalog_toks,
+            names_toks,
+            openaction: meta.catalog_openaction,
+            outline,
+            trailer_toks,
+            trailer_id,
+        }
+    }
+
     fn finish_pdf_output(&mut self) -> Option<(String, usize, usize)> {
         let first_page = self.pdf_doc.as_ref().and_then(|doc| doc.first_page());
         if let Some(first_page) = first_page {
@@ -1166,6 +1229,8 @@ impl Vm {
             let _ = std::fs::write(doc.output_name(), b"");
             return None;
         }
+        let creation_date = crate::pdfutil::creation_date(&self.pdf, &self.host);
+        let metadata = self.render_pdf_metadata(doc.output_name(), &creation_date);
         let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
         let map = self.pdf.glyph_to_unicode.clone();
         let mut emit_cmaps = gentounicode && !map.is_empty();
@@ -1190,6 +1255,7 @@ impl Vm {
             emit_cmaps,
             &map,
             pages_attr.as_deref(),
+            metadata,
         ) {
             Ok(summary) => Some(summary),
             Err(e) => {
