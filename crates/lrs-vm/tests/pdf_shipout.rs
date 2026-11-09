@@ -3292,6 +3292,52 @@ fn default_info_producer_creator_dates_and_ptex_match_pdftex() {
 }
 
 #[test]
+fn explicit_info_dates_and_trapped_suppress_defaults_without_cleanup() {
+    let run = run_inline(
+        "m39-info-explicit",
+        "\\pdfpagewidth=100pt\\pdfpageheight=100pt\\pdfinfo{/CreationDate (D:20000101000000Z) /ModDate (D:20000102030405Z) /Trapped /True}%\n\\shipout\\hbox{\\vrule width10pt height10pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    let info = rendered_info(&run);
+    assert!(
+        info.windows(b"/CreationDate (D:20000101000000Z)".len())
+            .any(|w| w == b"/CreationDate (D:20000101000000Z)"),
+        "{:?}",
+        String::from_utf8_lossy(&info)
+    );
+    assert!(
+        info.windows(b"/ModDate (D:20000102030405Z)".len())
+            .any(|w| w == b"/ModDate (D:20000102030405Z)"),
+        "{:?}",
+        String::from_utf8_lossy(&info)
+    );
+    assert!(
+        info.windows(b"/Trapped /True".len())
+            .any(|w| w == b"/Trapped /True")
+    );
+    assert_eq!(
+        info.windows(b"/CreationDate".len())
+            .filter(|w| *w == b"/CreationDate")
+            .count(),
+        1,
+        "default CreationDate was appended after the user key"
+    );
+    assert_eq!(
+        info.windows(b"/ModDate".len())
+            .filter(|w| *w == b"/ModDate")
+            .count(),
+        1
+    );
+    assert_eq!(
+        info.windows(b"/Trapped".len())
+            .filter(|w| *w == b"/Trapped")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn info_omitdate_and_ptex_suppression_match_pdftex() {
     let run = run_clean("m39-info-omit", "m39-info-omit");
     verify_against_oracle(&run);
