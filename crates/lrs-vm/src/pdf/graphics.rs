@@ -196,7 +196,14 @@ fn parse_double(data: &[u8], start: usize) -> Option<(f64, usize)> {
         return Some((sign * f64::INFINITY, i + 3));
     }
     if lower.starts_with(b"nan") {
-        return Some((sign * f64::NAN, i + 3));
+        // C99/glibc also accepts `nan(n-char-sequence)`.
+        let mut end = i + 3;
+        if end < data.len() && data[end] == b'(' {
+            if let Some(close) = data[end..].iter().position(|&b| b == b')') {
+                end += close + 1;
+            }
+        }
+        return Some((sign * f64::NAN, end));
     }
     if lower.starts_with(b"0x") {
         return parse_hex(data, start);
@@ -321,6 +328,8 @@ mod tests {
         let (a, _, _, _) = parse_matrix(b"inf 1 1 1").unwrap();
         assert_eq!(a, f64::INFINITY);
         let (a, _, _, _) = parse_matrix(b"nan 1 1 1").unwrap();
+        assert!(a.is_nan());
+        let (a, _, _, _) = parse_matrix(b"-NaN(payload) 1 1 1").unwrap();
         assert!(a.is_nan());
         for bad in [
             &b""[..],

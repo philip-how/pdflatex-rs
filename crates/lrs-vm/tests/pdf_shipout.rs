@@ -352,7 +352,8 @@ fn restore_underflow_and_misplaced_restore_warn_and_continue() {
         run.log
             .contains("\\pdfrestore: missing \\pdfsave")
             && run.log.contains("Misplaced \\pdfrestore by (131072sp, 0sp)")
-            && run.log.contains("Misplaced \\pdfrestore by (262144sp, 0sp)"),
+            && run.log.contains("Misplaced \\pdfrestore by (262144sp, 0sp)")
+            && run.log.contains("Misplaced \\pdfrestore by (4294836224sp, 0sp)"),
         "missing source restore warnings:\n{}",
         run.log
     );
