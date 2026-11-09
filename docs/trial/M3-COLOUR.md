@@ -91,7 +91,7 @@ Committed fixtures under `crates/lrs-vm/tests/pdf/` with pinned pdfTeX
 - `m34-thin-rounding` — horizontal even-height and vertical thin-rule
   half-sp boundary at four decimal digits.
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **61** tests (7 new);
+`cargo test -p lrs-vm --test pdf_shipout` now runs **62** tests (8 new);
 all compare actual MediaBox coordinates separately from whitespace-only
 decompressed streams and the same-renderer 144 dpi raster.  The 307 trace
 gates and existing 54 PDF fixtures are unchanged.  Negative fixtures assert

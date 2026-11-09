@@ -1321,3 +1321,19 @@ fn backend_primitives_fail_visibly_in_dvi_mode() {
         assert!(!run.pdf().exists(), "DVI-rejected primitive wrote a PDF");
     }
 }
+
+#[test]
+fn missing_color_stack_action_reports_and_continues_without_a_node() {
+    let run = run_inline(
+        "col-action",
+        "\\pdfcolorstack 0 \\relax\\shipout\\hbox{\\vrule width3pt height2pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains("! Color stack action is missing."),
+        "{}",
+        run.log
+    );
+    assert!(run.pdf().is_file(), "recoverable action error lost the page");
+}
