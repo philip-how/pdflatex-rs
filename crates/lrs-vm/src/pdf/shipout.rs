@@ -17,8 +17,8 @@ use crate::nodes::{
 use crate::pdf::content::{self, ContentBuilder, format_mag_bp};
 use crate::pdf::graphics::parse_matrix;
 use crate::pdf::link::{
-    LinkLevel, PageAnnot, PageDest, PageLink, PdfAction, PdfActionKind, PdfDestId, PdfDestType,
-    PdfLinkData, PdfRect,
+    LinkLevel, MarkNodeRef, PageAnnot, PageDest, PageLink, PdfAction, PdfActionKind, PdfDestId,
+    PdfDestType, PdfLinkData, PdfMarkGeometry, PdfRect,
 };
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId, PdfObjectKind};
 
@@ -1511,27 +1511,15 @@ impl Vm {
                 self.pdf_pending_objects.push(object.number() as i32);
                 Ok(())
             }
-            PdfWhatsit::Annot {
-                object,
-                width,
-                height,
-                depth,
-                data,
-            } => {
-                self.do_annot(
-                    object, width, height, depth, data, cursor, parent_box, anchor,
-                )
+            PdfWhatsit::Annot { data, .. } => {
+                // The live geometry/object words are read from the node in
+                // the arena, not from this temporary clone: leader replicas
+                // revisit the same source node.
+                self.do_annot(id, data, cursor, parent_box, anchor)
             }
-            PdfWhatsit::StartLink {
-                object,
-                width,
-                height,
-                depth,
-                attr,
-                action,
-            } => self.do_link(
-                object, width, height, depth, attr, action, level, cursor, parent_box, anchor,
-            ),
+            PdfWhatsit::StartLink { attr, action, .. } => {
+                self.do_link(id, attr, action, level, cursor, parent_box, anchor)
+            }
             PdfWhatsit::EndLink => self.end_link(level, cursor, content.page_height()),
             PdfWhatsit::Dest {
                 id,
@@ -1674,6 +1662,104 @@ impl Vm {
         Ok(rect)
     }
 
+    /// Read the live four words and object number of a source link/annotation
+    /// whatsit node.  pdfTeX keeps both in `mem[p+1..p+4]`/`mem[p+6]`.
+    fn mark_node_fields(
+        &self,
+        id: NodeId,
+    ) -> Result<(PdfObjId, PdfMarkGeometry), ShipoutError> {
+        match self.nodes.get(id) {
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink {
+                object,
+                geometry,
+                ..
+            })))
+            | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Annot {
+                object,
+                geometry,
+                ..
+            }))) => Ok((*object, *geometry)),
+            _ => Err(ShipoutError::UnsupportedWhatsit {
+                node: "link/annotation marker",
+                at: id,
+            }),
+        }
+    }
+
+    /// Replace the live words/object number of a source marker node.
+    fn set_mark_node_fields(
+        &mut self,
+        id: NodeId,
+        object: PdfObjId,
+        geometry: PdfMarkGeometry,
+    ) -> Result<(), ShipoutError> {
+        match self.nodes.get_mut(id) {
+            Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink {
+                object: node_object,
+                geometry: node_geometry,
+                ..
+            })))
+            | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Annot {
+                object: node_object,
+                geometry: node_geometry,
+                ..
+            }))) => {
+                *node_object = object;
+                *node_geometry = geometry;
+            }
+            _ => {
+                return Err(ShipoutError::UnsupportedWhatsit {
+                    node: "link/annotation marker",
+                    at: id,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Write-time read of the rectangle fields (`obj_annot_ptr(i)` in
+    /// `<Write out PDF annotations>`/`<Write out PDF link annotations>`).
+    fn mark_geometry(&self, node: MarkNodeRef) -> Result<PdfMarkGeometry, ShipoutError> {
+        match node {
+            MarkNodeRef::Whatsit(id) => Ok(self.mark_node_fields(id)?.1),
+            MarkNodeRef::Appended(index) => self
+                .pdf_marks
+                .appended
+                .get(index)
+                .copied()
+                .ok_or(ShipoutError::UnsupportedWhatsit {
+                    node: "appended running link node",
+                    at: NodeId(0),
+                }),
+        }
+    }
+
+    /// `end_link` writes `pdf_right`, or all four rectangle words after a
+    /// matrix recalculation, on the last running-link node.
+    fn set_mark_geometry(&mut self, node: MarkNodeRef, geometry: PdfMarkGeometry) {
+        match node {
+            MarkNodeRef::Whatsit(id) => {
+                if let Ok((object, _)) = self.mark_node_fields(id) {
+                    let _ = self.set_mark_node_fields(id, object, geometry);
+                }
+            }
+            MarkNodeRef::Appended(index) => {
+                if let Some(slot) = self.pdf_marks.appended.get_mut(index) {
+                    *slot = geometry;
+                }
+            }
+        }
+    }
+
+    fn set_mark_right(&mut self, node: MarkNodeRef, right: i32) {
+        let mut geometry = match self.mark_geometry(node) {
+            Ok(geometry) => geometry,
+            Err(_) => return,
+        };
+        geometry.words[2] = right;
+        self.set_mark_geometry(node, geometry);
+    }
+
     /// `<Create link annotations for the current hbox if needed>`
     /// (`pdftex.web:18790-18797`).
     fn append_running_links(
@@ -1690,30 +1776,34 @@ impl Vm {
             if self.pdf_marks.link_stack[index].nesting_level != level {
                 continue;
             }
-            let link = self.pdf_marks.link_stack[index].link.clone();
-            let object = self
-                .state
-                .pdf_objects
-                .reserve(PdfObjectKind::Other);
+            // `append_link`: copy the source push-time node, run
+            // `set_rect_dimens` on that copy, then create a new object.
+            let snapshot = self.pdf_marks.link_stack[index].snapshot;
             let rect = self.set_rect_dimens(
                 parent_box,
                 left_edge,
                 base_line,
-                link.width,
-                link.height,
-                link.depth,
+                snapshot.words[0],
+                snapshot.words[1],
+                snapshot.words[2],
                 margin,
                 &Cursor { h: left_edge, v: base_line },
                 page_height,
             )?;
-            let link_index = self.pdf_marks.links.len();
+            let appended = self.pdf_marks.appended.len();
+            let geometry = PdfMarkGeometry::from_rect(rect);
+            self.pdf_marks.appended.push(geometry);
+            let object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+            let link = self.pdf_marks.link_stack[index].link.clone();
             self.pdf_marks.links.push(PageLink {
                 object,
                 attr: link.attr.clone(),
                 action: link.action.clone(),
-                rect,
+                node: MarkNodeRef::Appended(appended),
             });
-            self.pdf_marks.link_stack[index].reference = Some((generation, link_index));
+            let stack = &mut self.pdf_marks.link_stack[index];
+            stack.reference = Some(MarkNodeRef::Appended(appended));
+            stack.reference_page = generation;
         }
         Ok(())
     }
@@ -1722,10 +1812,7 @@ impl Vm {
     #[allow(clippy::too_many_arguments)]
     fn do_annot(
         &mut self,
-        object: PdfObjId,
-        width: i32,
-        height: i32,
-        depth: i32,
+        id: NodeId,
         data: TokenList,
         cursor: &Cursor,
         parent_box: &BoxNode,
@@ -1734,6 +1821,7 @@ impl Vm {
         if self.doing_leaders {
             return Ok(());
         }
+        let (object, geometry) = self.mark_node_fields(id)?;
         let object = if self.state.pdf_objects.is_scheduled(object) {
             self.state.pdf_objects.reserve(PdfObjectKind::Other)
         } else {
@@ -1745,17 +1833,18 @@ impl Vm {
             parent_box,
             anchor.left_edge,
             anchor.y,
-            width,
-            height,
-            depth,
+            geometry.words[0],
+            geometry.words[1],
+            geometry.words[2],
             0,
             cursor,
             self.pdf_graphics_page_height(),
         )?;
+        self.set_mark_node_fields(id, object, PdfMarkGeometry::from_rect(rect))?;
         self.pdf_marks.annots.push(PageAnnot {
             object,
             data,
-            rect,
+            node: MarkNodeRef::Whatsit(id),
         });
         Ok(())
     }
@@ -1764,10 +1853,7 @@ impl Vm {
     #[allow(clippy::too_many_arguments)]
     fn do_link(
         &mut self,
-        object: PdfObjId,
-        width: i32,
-        height: i32,
-        depth: i32,
+        id: NodeId,
         attr: Option<TokenList>,
         action: PdfAction,
         level: i32,
@@ -1775,21 +1861,24 @@ impl Vm {
         parent_box: &BoxNode,
         anchor: MarkAnchor,
     ) -> Result<(), ShipoutError> {
-        let object = if self.state.pdf_objects.is_scheduled(object) {
-            self.state.pdf_objects.reserve(PdfObjectKind::Other)
-        } else {
-            object
-        };
-        self.state.pdf_objects.mark_scheduled(object);
-        self.state.pdf_objects.mark_annot(object);
+        let (mut object, geometry) = self.mark_node_fields(id)?;
+        if self.state.pdf_objects.is_scheduled(object) {
+            object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+        }
         if self.pdf_marks.link_stack.len() >= 10 {
             return Err(ShipoutError::LinkStackOverflow(10));
         }
+        self.state.pdf_objects.mark_scheduled(object);
+        self.state.pdf_objects.mark_annot(object);
+        // `push_link_level` copies the node *before* `set_rect_dimens`
+        // mutates it, so a later leader replica snapshots the previous
+        // rectangle as its dimensions.
+        let snapshot = geometry;
         let link = PdfLinkData {
             object,
-            width,
-            height,
-            depth,
+            width: snapshot.words[0],
+            height: snapshot.words[1],
+            depth: snapshot.words[2],
             attr: attr.clone(),
             action: action.clone(),
         };
@@ -1798,25 +1887,27 @@ impl Vm {
             parent_box,
             anchor.left_edge,
             anchor.y,
-            width,
-            height,
-            depth,
+            snapshot.words[0],
+            snapshot.words[1],
+            snapshot.words[2],
             margin,
             cursor,
             self.pdf_graphics_page_height(),
         )?;
+        self.set_mark_node_fields(id, object, PdfMarkGeometry::from_rect(rect))?;
         let generation = self.pdf_marks.generation;
-        let link_index = self.pdf_marks.links.len();
         self.pdf_marks.link_stack.push(LinkLevel {
             nesting_level: level,
             link,
-            reference: Some((generation, link_index)),
+            snapshot,
+            reference: Some(MarkNodeRef::Whatsit(id)),
+            reference_page: generation,
         });
         self.pdf_marks.links.push(PageLink {
             object,
             attr,
             action,
-            rect,
+            node: MarkNodeRef::Whatsit(id),
         });
         Ok(())
     }
@@ -1842,23 +1933,27 @@ impl Vm {
                 true,
             );
         }
-        if entry.link.width == NULL_FLAG {
-            if let Some((generation, index)) = entry.reference {
-                if generation == self.pdf_marks.generation && index < self.pdf_marks.links.len() {
-                    let margin = self.eqtb.dimen_par(PDF_LINK_MARGIN_CODE);
-                    if self.pdf_graphics.matrix_used() {
-                        let target = Self::mark_dimension(cursor.h + margin as i64)?;
-                        let (llx, lly, urx, ury) = self.pdf_graphics.recalculate_rect(target);
-                        let page_height = self.pdf_graphics_page_height();
-                        let rect = &mut self.pdf_marks.links[index].rect;
-                        rect.left = llx.wrapping_sub(margin);
-                        rect.top = page_height.wrapping_sub(ury).wrapping_sub(margin);
-                        rect.right = urx.wrapping_add(margin);
-                        rect.bottom = page_height.wrapping_sub(lly).wrapping_add(margin);
-                    } else {
-                        let right = Self::mark_dimension(cursor.h + margin as i64)?;
-                        self.pdf_marks.links[index].rect.right = right;
-                    }
+        // The running test is on the push-time copy (`link_node`), not on
+        // the live node that `set_rect_dimens` already rewrote.
+        if entry.snapshot.is_running() && entry.reference_page == self.pdf_marks.generation {
+            if let Some(node) = entry.reference {
+                let margin = self.eqtb.dimen_par(PDF_LINK_MARGIN_CODE);
+                if self.pdf_graphics.matrix_used() {
+                    let target = Self::mark_dimension(cursor.h + margin as i64)?;
+                    let (llx, lly, urx, ury) = self.pdf_graphics.recalculate_rect(target);
+                    let page_height = self.pdf_graphics_page_height();
+                    let geometry = PdfMarkGeometry {
+                        words: [
+                            llx.wrapping_sub(margin),
+                            page_height.wrapping_sub(ury).wrapping_sub(margin),
+                            urx.wrapping_add(margin),
+                            page_height.wrapping_sub(lly).wrapping_add(margin),
+                        ],
+                    };
+                    self.set_mark_geometry(node, geometry);
+                } else {
+                    let right = Self::mark_dimension(cursor.h + margin as i64)?;
+                    self.set_mark_right(node, right);
                 }
             }
         }
@@ -2006,18 +2101,23 @@ impl Vm {
 
         for annot in annots {
             let data = self.tokens_to_string(&annot.data);
+            let rect = self.mark_geometry(annot.node)?.rect();
             let mut body = b"<<\n/Type /Annot\n".to_vec();
             if !data.is_empty() {
                 body.extend_from_slice(&data);
                 body.push(b'\n');
             }
-            Self::push_rect(&mut body, annot.rect, page_height, &config);
+            Self::push_rect(&mut body, rect, page_height, &config);
             body.extend_from_slice(b">>");
             bodies.push((annot.object, body));
             refs.push(annot.object);
         }
 
         for link in links {
+            // `<Write out PDF link annotations>` reads the live node through
+            // `obj_annot_ptr` here, i.e. after all leader replicas have
+            // mutated it.
+            let rect = self.mark_geometry(link.node)?.rect();
             let mut body = b"<<\n/Type /Annot\n".to_vec();
             let user_action = matches!(link.action.kind, PdfActionKind::User { .. });
             if !user_action {
@@ -2030,7 +2130,7 @@ impl Vm {
                     body.push(b'\n');
                 }
             }
-            Self::push_rect(&mut body, link.rect, page_height, &config);
+            Self::push_rect(&mut body, rect, page_height, &config);
             let action = self.write_action(&link.action)?;
             if user_action {
                 if !action.is_empty() {

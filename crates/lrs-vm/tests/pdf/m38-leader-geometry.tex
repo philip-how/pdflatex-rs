@@ -1,0 +1,8 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\hbox to 4pt{\leaders\hbox{%
+  \pdfstartlink width 1pt height 2pt depth 0pt goto num 1
+  \kern2pt\pdfendlink}\hfil}
+\shipout\hbox{\pdfdest num 1 fit}\end

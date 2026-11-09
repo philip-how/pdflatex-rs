@@ -2734,48 +2734,21 @@ fn structure_destinations_are_an_explicit_first_slice_boundary() {
     }
 }
 
-fn without_rect_tokens(body: &[u8]) -> Vec<u8> {
-    let Some(start) = body
-        .windows(b"/Rect [".len())
-        .position(|window| window == b"/Rect [")
-    else {
-        return body.to_vec();
-    };
-    let end = body[start..]
-        .iter()
-        .position(|byte| *byte == b']')
-        .map(|offset| start + offset + 1)
-        .unwrap_or(body.len());
-    let mut out = body[..start].to_vec();
-    out.extend_from_slice(&body[end..]);
-    out
-}
-
 #[test]
-fn links_in_leader_replicas_use_source_count_ids_and_actions() {
+fn links_in_leader_replicas_share_the_source_node_rectangle() {
     let run = run_ok("m38-leader-links", "m38-leader-links");
     verify_against_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
     let oracle = fs::read(pdf_dir().join("oracle/m38-leader-links.pdf")).expect("read oracle");
     let ours = normalized_objects(&bytes);
     let pinned = normalized_objects(&oracle);
-    // pdfTeX keeps one node pointer for every leader replica, so all
-    // annotation objects point at the same node and read its final rectangle.
-    // That aliasing is observable in the pinned PDF but loses the per-replica
-    // geometry; this port keeps one rectangle per replica.  Everything else
-    // (object ids, page /Annots order, action bytes) must match exactly.
+    // pdfTeX keeps one node pointer for every leader replica, so every
+    // annotation object reads that node's final rectangle at write time.
+    // The full object maps, /Rect included, must match exactly.
     assert_eq!(
-        ours.keys().collect::<Vec<_>>(),
-        pinned.keys().collect::<Vec<_>>(),
-        "leader link object numbers differ"
+        ours, pinned,
+        "leader link objects and shared /Rect values differ from pinned pdfTeX"
     );
-    for (number, body) in &pinned {
-        assert_eq!(
-            without_rect_tokens(&ours[number]),
-            without_rect_tokens(body),
-            "leader link object {number} differs outside /Rect"
-        );
-    }
     let link_rects = ours
         .values()
         .filter(|body| body.windows(6).any(|window| window == b"/Rect "))
@@ -2783,6 +2756,75 @@ fn links_in_leader_replicas_use_source_count_ids_and_actions() {
     assert!(
         link_rects >= 29,
         "expected every leader replica to create a link annotation, got {link_rects}"
+    );
+}
+
+#[test]
+fn two_leader_replicas_resolve_the_source_shared_rectangle() {
+    let run = run_clean("m38-leader-geometry", "m38-leader-geometry");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-geometry.pdf"))
+        .expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "two-replica leader geometry differs from pinned pdfTeX"
+    );
+    let text = String::from_utf8_lossy(&bytes);
+    assert_eq!(
+        text.matches("/Rect [11.955 78.705 21.918 97.634]").count(),
+        2,
+        "both leader replica objects must read the final shared node rectangle:\n{text}"
+    );
+}
+
+#[test]
+fn leader_node_state_stays_shared_across_h_v_copy_transform_and_followup() {
+    let run = run_clean("m38-leader-shared", "m38-leader-shared");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-shared.pdf"))
+        .expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "multi-replica h/v, copied, transformed and trailing leader links differ"
+    );
+}
+
+#[test]
+fn escaped_destination_names_sort_by_rendered_pdf_bytes() {
+    for name in ["m38-escaped-sort", "m38-escaped-sort8"] {
+        let run = run_clean(name, name);
+        verify_against_oracle(&run);
+        let bytes = fs::read(run.pdf()).expect("read PDF");
+        let oracle = fs::read(pdf_dir().join(format!("oracle/{name}.pdf")))
+            .expect("read oracle");
+        assert_eq!(
+            normalized_objects(&bytes),
+            normalized_objects(&oracle),
+            "{name}: escaped destination ordering or /Limits differ from pinned pdfTeX"
+        );
+    }
+    let two = run_clean("m38-escaped-sort-order", "m38-escaped-sort");
+    let text = String::from_utf8_lossy(&fs::read(two.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        text.contains("(z) 5 0 R (\\377) 4 0 R"),
+        "escaped name must sort by its decoded byte, not its raw spelling:\n{text}"
+    );
+}
+
+#[test]
+fn destination_name_tree_order_and_limits_stay_source_correct_past_fanout() {
+    let run = run_clean("m38-name-fanout", "m38-name-fanout");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-name-fanout.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "name tree leaves, internal /Kids, ordering and /Limits differ past fanout"
     );
 }
 

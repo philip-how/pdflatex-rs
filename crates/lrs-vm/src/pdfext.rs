@@ -577,6 +577,7 @@ impl Vm {
             height,
             depth,
             data,
+            geometry: crate::pdf::link::PdfMarkGeometry::dimensions(width, height, depth),
         }));
     }
 
@@ -612,6 +613,7 @@ impl Vm {
             depth,
             attr,
             action,
+            geometry: crate::pdf::link::PdfMarkGeometry::dimensions(width, height, depth),
         }));
     }
 

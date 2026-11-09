@@ -400,6 +400,10 @@ pub enum PdfWhatsit {
         height: i32,
         depth: i32,
         data: TokenList,
+        /// Live source `mem[p+1..p+4]` words.  Node memory is not part of a
+        /// format dump, so this starts from the scan dimensions and is only
+        /// mutated by `do_annot` during shipout.
+        geometry: crate::pdf::link::PdfMarkGeometry,
     },
     /// `\pdfstartlink` (`pdftex.web:34924-34936`).
     StartLink {
@@ -409,6 +413,9 @@ pub enum PdfWhatsit {
         depth: i32,
         attr: Option<TokenList>,
         action: crate::pdf::link::PdfAction,
+        /// Live source `mem[p+1..p+4]` words, mutated by `do_link` and read
+        /// again by leader replicas and page mark writes.
+        geometry: crate::pdf::link::PdfMarkGeometry,
     },
     /// `\pdfendlink` (`pdftex.web:34938-34945`).
     EndLink,
@@ -650,6 +657,10 @@ impl PdfWhatsit {
                 height,
                 depth,
                 data,
+                // Node memory (`mem[p+1..p+4]`) is not dumped by pdfTeX's
+                // `store_fmt_file`; the format keeps the scan dimensions and a
+                // load starts with fresh node words.
+                geometry: _,
             } => FormatPdfWhatsit::Annot {
                 object,
                 width,
@@ -664,6 +675,7 @@ impl PdfWhatsit {
                 depth,
                 attr,
                 action,
+                geometry: _,
             } => FormatPdfWhatsit::StartLink {
                 object,
                 width,
@@ -730,6 +742,7 @@ impl PdfWhatsit {
                 height,
                 depth,
                 data: resolver.resolve(data)?,
+                geometry: crate::pdf::link::PdfMarkGeometry::dimensions(width, height, depth),
             },
             FormatPdfWhatsit::StartLink {
                 object,
@@ -748,6 +761,7 @@ impl PdfWhatsit {
                     None => None,
                 },
                 action: action.restore(resolver)?,
+                geometry: crate::pdf::link::PdfMarkGeometry::dimensions(width, height, depth),
             },
             FormatPdfWhatsit::EndLink => PdfWhatsit::EndLink,
             FormatPdfWhatsit::Dest {
@@ -4049,6 +4063,95 @@ mod tests {
             0,
             "leader copy/flush leaked the leader node or its box"
         );
+    }
+
+    #[test]
+    fn link_node_geometry_copies_independently_and_formats_reset_live_words() {
+        use crate::pdf::link::{PdfAction, PdfActionKind, PdfMarkGeometry, PdfRect};
+
+        let action = PdfAction {
+            file: None,
+            new_window: 0,
+            kind: PdfActionKind::Goto {
+                named: None,
+                num: Some(1),
+            },
+        };
+        let start = Whatsit::Pdf(PdfWhatsit::StartLink {
+            object: crate::pdf::PdfObjId(5),
+            width: 1,
+            height: 2,
+            depth: 3,
+            attr: None,
+            action: action.clone(),
+            geometry: PdfMarkGeometry::dimensions(1, 2, 3),
+        });
+        let mut vm = Vm::new(BATCH_MODE, true);
+        let id = vm.nodes.alloc(Node::Whatsit(start.clone()));
+        let copy = vm.nodes.copy_node_list(Some(id)).unwrap();
+        let mut words = [10, 20, 30, 40];
+        if let Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink { geometry, .. }))) =
+            vm.nodes.get_mut(id)
+        {
+            geometry.words = words;
+        }
+        // The copy holds the words as they were at copy time, exactly like
+        // `copy_node_list` copying `mem[p+1..p+4]`.
+        let Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink { geometry, .. })) =
+            vm.nodes.get(copy).unwrap()
+        else {
+            panic!("copy lost the start-link whatsit");
+        };
+        assert_eq!(geometry.words, [1, 2, 3, 0]);
+        // Mutating one node must not alias the other.
+        words[2] = 99;
+        if let Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink { geometry, .. }))) =
+            vm.nodes.get_mut(copy)
+        {
+            geometry.words = words;
+        }
+        let Node::Whatsit(Whatsit::Pdf(PdfWhatsit::StartLink { geometry, .. })) =
+            vm.nodes.get(id).unwrap()
+        else {
+            panic!("original lost the start-link whatsit");
+        };
+        assert_eq!(geometry.words, [10, 20, 30, 40]);
+
+        // A format stores the scan dimensions, not the live node memory;
+        // `store_fmt_file` does not dump `mem`.
+        let payload = Whatsit::Pdf(PdfWhatsit::StartLink {
+            object: crate::pdf::PdfObjId(5),
+            width: 1,
+            height: 2,
+            depth: 3,
+            attr: None,
+            action: action.clone(),
+            geometry: PdfMarkGeometry::from_rect(PdfRect {
+                left: 10,
+                top: 20,
+                right: 30,
+                bottom: 40,
+            }),
+        });
+        let mut capture = crate::ids::TokenCapture::new();
+        let captured = payload.capture_format(&mut capture);
+        let resolver = crate::ids::TokenResolver::new(capture.into_table());
+        let restored = Whatsit::restore_format(captured, &resolver).unwrap();
+        let Whatsit::Pdf(PdfWhatsit::StartLink {
+            object,
+            geometry,
+            action: restored_action,
+            ..
+        }) = restored
+        else {
+            panic!("format lost the start-link whatsit");
+        };
+        assert_eq!(object, crate::pdf::PdfObjId(5));
+        assert_eq!(geometry, PdfMarkGeometry::dimensions(1, 2, 3));
+        assert_eq!(restored_action, action);
+        vm.nodes.flush_node_list(Some(id));
+        vm.nodes.flush_node_list(Some(copy));
+        assert_eq!(vm.nodes.live_count(), 0, "link geometry copy leaked nodes");
     }
 
     #[test]

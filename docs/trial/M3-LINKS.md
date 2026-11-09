@@ -67,11 +67,22 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   that object free.  The next `\shipout` reuses the pre-created slot.
 - Named destinations are collected in the runtime `dest_names` list when
   `get_obj(..., byname)` first creates the object.  The list is not dumped
-  by pdfTeX.  Document finalization sorts exact name bytes and emits
-  six-name leaves, six-child internal levels, `/Limits`, the `/Dests`
-  dictionary and catalog `/Names` (`:20213-20303`, `:20308-20317`).  A
-  single leaf is the root, matching the source; named objects emitted after
-  shipout use `/D [...]`, numeric destinations are array objects.
+  by pdfTeX.  Document finalization sorts the rendered spellings with
+  `str_less_str` (`:19854-19920`) and emits six-name leaves, six-child
+  internal levels, `/Limits`, the `/Dests` dictionary and catalog `/Names`
+  (`:20213-20303`, `:20308-20317`).  A single leaf is the root, matching
+  the source; named objects emitted after shipout use `/D [...]`, numeric
+  destinations are array objects.
+- `str_less_str` decodes PDF literal-string escapes before comparing
+  bytes: up to three octal digits (the third only while the first two are
+  below 32), `\b`, `\f`, `\n`, `\r`, `\t`, and any other escaped character
+  as itself, including `\\`, `\(` and `\)`.  Bytes are unsigned 8-bit
+  values; NUL is an ordinary byte, not a terminator.  The raw spelling is
+  retained for output and identifier equality, so `\pdfescapestring`
+  output such as `\377` sorts as byte 255, not as a backslash.
+  Equal decoded spellings compare equal and keep their `dest_names`
+  insertion order (stable sort); no raw/Unicode tie-break is invented.
+  `/Limits` and leaf boundaries follow this decoded order across fanout.
 
 ## Links, annotations and geometry
 
@@ -94,17 +105,35 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   uses `matrixrecalculate(cur_h + margin)` for running-width links exactly
   as `:36550-36557`.  The reviewed `GraphicsState` matrix stack supplies the
   CTM; no transform is ignored or applied twice.
+- The whatsit words are source `mem[p+1..p+4]`: words 1..3 are
+  width/height/depth before the first `set_rect_dimens`, and all four are
+  the rectangle afterwards (`:16540-16552`).  `do_link` snapshots the node
+  in `push_link_level`, then `set_rect_dimens` rewrites the original node
+  words, records that same node in `obj_annot_ptr` and appends the object
+  to the page list (`:36522-36537`).  A later visit of the physical node
+  (leader replica) reads the previous rectangle as its dimensions and
+  rewrites it again.  Page mark writing reads the final shared node
+  (`:19605-19623`), so every replica's dictionary carries the same final
+  `/Rect`.
+- The port stores those four words as runtime `PdfMarkGeometry` on the
+  whatsit node and page/annotation entries carry the node identity, not an
+  independent rectangle snapshot.  This is ordinary node-field mutation,
+  not a leader special case: `\copy` clones the current words, direct
+  shipping mutates the original, and nested leaders recurse normally.
 - A running link gets one annotation segment at every hbox entry at its
-  start nesting level (`:18790-18797`), and `\pdfendlink` updates the last
-  segment's right edge.  The link stack is **not** reset at page boundaries,
-  so running links span lines and pages.  `\pdfendlink` underflow is the
-  source fatal `pdf_link_stack empty, \pdfendlink used without
-  \pdfstartlink?`; a nesting-level mismatch warns; eleven nested links hit
-  the source capacity (`pdf link stack size=10`).
+  start nesting level (`:18790-18797`).  `append_link` copies the
+  push-time `link_node`, runs `set_rect_dimens` on that standalone copy and
+  records a new object; `\pdfendlink` updates only the last segment's right
+  edge.  The link stack is **not** reset at page boundaries, so running
+  links span lines and pages.  `\pdfendlink` underflow is the source fatal
+  `pdf_link_stack empty, \pdfendlink used without \pdfstartlink?`; a
+  nesting-level mismatch warns; eleven nested links hit the source
+  capacity (`pdf link stack size=10`).
 - Object scheduling follows `obj_offset`: the first use keeps the scanned
-  object number, later copies allocate fresh ones (`do_annot`/`do_link`,
-  `set_obj_scheduled`).  Leader replicas therefore create one link object
-  per replica.
+  object number, later visits allocate fresh ones (`do_annot`/`do_link`,
+  `set_obj_scheduled`) and store the new number back in the node.
+  Leader replicas therefore create one link object per replica while all
+  those objects resolve the same final node rectangle.
 
 ## Object table, format and lifetime
 
@@ -120,21 +149,36 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   `has format version N, expected 23`.  `PdfObjectTable` gains the
   persistent identifier/`defined`/`annot` fields; the runtime
   `dest_names` list deliberately starts empty after load.
+- The live four rectangle/dimension words added by this correction are
+  runtime node memory.  pdfTeX's `store_fmt_file` does not dump `mem`, so
+  `FormatPdfWhatsit` keeps only the scan dimensions and a load starts fresh
+  node words; this does not change the serialized layout, and schema 23
+  remains compatible (a real schema-23 format still loads).  The page
+  lists, running-link stack, appended running-link nodes and node words are
+  all runtime-only and reset on load like the source C globals.
 - `\pdflastannot` and `\pdflastlink` start at zero, update on scan/reserve,
   are read-only and reset on format load.
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` runs **114** tests (21 new) and
-the library suite **117**.  The 307 trace gates and all earlier PDF
-fixtures/normalizers are unchanged; nothing is normalized away beyond
-existing whitespace/token-spacing handling.  Committed pinned oracles:
+`cargo test -p lrs-vm --test pdf_shipout` runs **118** tests (25 new) and
+the library suite runs **119** (including the new `str_less_str` comparator
+and link-node geometry format/copy tests).  The 307 trace
+gates and all earlier PDF fixtures/normalizers are unchanged; nothing is
+normalized away beyond existing whitespace/token-spacing handling.
+Committed pinned oracles:
 
 - `m38-dests` — all destination variants, zoom/FitR dimensions, duplicate
   numeric/named destinations, a raw `^^ff` name, missing named destination,
   sorted name tree and two-page object allocation.
 - `m38-names8` — balanced two-leaf name tree and `/Limits`/`/Dests`/
   catalog `/Names`.
+- `m38-escaped-sort` — two names whose escaped spelling (`\377`) sorts by
+  decoded byte 255 after `z`.
+- `m38-escaped-sort8` — eight names spanning an empty/NUL-derived name,
+  octal control escapes, `\(`/`\)`, ASCII case and `\377`.
+- `m38-name-fanout` — 38 names, seven leaves, two internal levels and
+  root `/Limits`; escaped `(` sorts before `N01` and `\377` after `N36`.
 - `m38-dest-crosspage` — scan-time duplicate detection across pages.
 - `m38-links` — forward and backward local num/name GoTo, raw URI user
   action with attrs, remote file/page `/NewWindow`, remote named
@@ -147,8 +191,14 @@ existing whitespace/token-spacing handling.  Committed pinned oracles:
 - `m38-annots` — reserve/use object numbers, raw binary text/name bytes,
   copies scheduling new objects, annotation leader suppression, page 2.
 - `m38-link-nesting` — wrong nesting-level warning and emitted annotation.
-- `m38-leader-links` — one link object per leader replica with exact ids,
-  page `/Annots` order and action bytes; see the explicit rectangle gap.
+- `m38-leader-links` — 30 leader replicas with one link object per replica,
+  exact ids, page `/Annots` order, action bytes and the final shared
+  `/Rect`; no rectangle is excluded.
+- `m38-leader-geometry` — the minimal two-replica/two-page leader repro;
+  both objects carry the final shared `[11.955 78.705 21.918 97.634]`.
+- `m38-leader-shared` — multi-replica horizontal and vertical leaders, a
+  running link inside leaders, copied/boxed links, a transformed link under
+  `\pdfsave`/`\pdfsetmatrix`, and a normal link after the leaders.
 - `m38-running-rects` — running annotation width/height/depth, a running
   link rectangle, and a running FitR destination with margins.
 - `m38-matrix-dests` — all destination fit variants under the reviewed
@@ -210,12 +260,6 @@ package path is not silently accepted.
 - `thread` actions, `\pdfthread`, `\pdfstartthread`, `\pdfendthread`,
   bead construction and the `/Threads` catalog are a visible first-slice
   fatal boundary.
-- Link/annotation rectangles inside leader replicas: pdfTeX stores all
-  replica annotations' pointer at one shared whatsit node, so every
-  emitted `/Rect` reads that node's final (and in the pinned binary
-  apparently stale) rectangle.  This port keeps per-replica geometry and
-  the committed `m38-leader-links` gate asserts exact ids, `/Annots` order
-  and action bytes while explicitly excluding `/Rect` from that comparison.
 - Annotations have no generated appearance streams, border/colour defaults
   or optional-content handling; only the source raw dictionary data is
   emitted.

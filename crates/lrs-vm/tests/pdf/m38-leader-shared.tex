@@ -1,0 +1,23 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=240pt \pdfpageheight=160pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdflinkmargin=1pt
+\setbox0=\hbox{\pdfstartlink width 2pt height 3pt depth 0pt goto num 1\kern2pt\pdfendlink}
+\shipout\vbox{%
+  \hbox to 30pt{\leaders\hbox{\pdfstartlink width 1pt height 2pt depth 0pt goto num 1\kern2pt\pdfendlink}\hfil}%
+  \vskip 2pt
+  \hbox to 30pt{\leaders\hbox{\pdfstartlink height 4pt depth 1pt goto num 2\kern2pt\pdfendlink}\hfil}%
+  \vskip 2pt
+  \vbox to 14pt{\leaders\vbox{\hbox{\pdfstartlink width 3pt height 1pt depth 1pt goto num 2\kern2pt\pdfendlink}}\vfil}%
+  \vskip 2pt
+  \hbox{\copy0\hbox to 10pt{\hfil}\box0}%
+  \vskip 2pt
+  \hbox{\pdfsave\pdfsetmatrix{1.5 0 0 2}\pdfstartlink width 2pt height 2pt depth 0pt goto num 1\kern2pt\pdfendlink\pdfrestore}%
+  \vskip 2pt
+  \hbox{\pdfstartlink width 4pt height 1pt depth 0pt goto num 1\kern2pt\pdfendlink}%
+  \pdfdest num 1 fit
+  \pdfdest num 2 fit
+  \hrule width 2pt height 1pt
+}
+\end

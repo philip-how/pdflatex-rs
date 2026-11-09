@@ -579,7 +579,20 @@ impl PdfDocument {
             return None;
         }
         let mut names = dest_names.to_vec();
-        names.sort_by(|a, b| a.0.cmp(&b.0));
+        // `sort_dest_names` compares the rendered PDF string spellings after
+        // applying literal-string escapes (`str_less_str`).  Keep the raw
+        // bytes untouched for output/identity; use a stable sort so equal
+        // decoded names retain their definition order instead of acquiring a
+        // bytewise tie-break the source does not have.
+        names.sort_by(|a, b| {
+            if crate::pdf::link::str_less_str(&a.0, &b.0) {
+                std::cmp::Ordering::Less
+            } else if crate::pdf::link::str_less_str(&b.0, &a.0) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
 
         #[derive(Clone)]
         struct NameNode {
