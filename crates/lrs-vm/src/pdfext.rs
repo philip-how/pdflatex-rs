@@ -258,9 +258,23 @@ impl Vm {
                     self.pdf_error_scan("pdfximagebbox", "invalid parameter");
                     return Vec::new();
                 }
-                // PNG/JPEG are never PDF images, so all four values are zero
-                // in the pinned source.
-                let mut bytes = crate::print::format_scaled(0);
+                // `is_pdf_image` prints the selected page-box origin and
+                // extent in sp; rasters print `0.0pt` for all four.
+                let mut value = 0;
+                if let Some(def) = self.state.pdf_objects.ximage_def(id) {
+                    if let Some(entry) = self.state.pdf_images.get(def.image) {
+                        if entry.kind == crate::pdf::image::PdfImageKind::Pdf {
+                            value = match param {
+                                1 => entry.orig_x,
+                                2 => entry.orig_y,
+                                3 => entry.orig_x.saturating_add(entry.width),
+                                4 => entry.orig_y.saturating_add(entry.height),
+                                _ => 0,
+                            };
+                        }
+                    }
+                }
+                let mut bytes = crate::print::format_scaled(value);
                 bytes.extend_from_slice(b"pt");
                 bytes
             }
@@ -525,8 +539,9 @@ impl Vm {
             return;
         };
         let Some((width, height, depth)) = (match self.nodes.get(box_node) {
-            Some(crate::nodes::Node::HList(b))
-            | Some(crate::nodes::Node::VList(b)) => Some((b.width, b.height, b.depth)),
+            Some(crate::nodes::Node::HList(b)) | Some(crate::nodes::Node::VList(b)) => {
+                Some((b.width, b.height, b.depth))
+            }
             _ => None,
         }) else {
             // Box registers cannot hold a non-box through the public TeX
@@ -595,7 +610,7 @@ impl Vm {
     }
 
     fn image_failed(&mut self, name: &[u8], error: crate::pdf::image::ImageError) {
-        let mut message = error.message().as_bytes().to_vec();
+        let mut message = error.message_bytes();
         if matches!(error, crate::pdf::image::ImageError::NotFound) {
             message.push(b' ');
             message.extend_from_slice(name);
@@ -615,10 +630,27 @@ impl Vm {
         group
     }
 
+    /// `scan_pdf_box_spec` (`pdftex.web:34576-34590`).
+    fn scan_pdf_box_spec(&mut self) -> i32 {
+        if self.scan_keyword("mediabox") {
+            crate::pdf::import::BOX_SPEC_MEDIA
+        } else if self.scan_keyword("cropbox") {
+            crate::pdf::import::BOX_SPEC_CROP
+        } else if self.scan_keyword("bleedbox") {
+            crate::pdf::import::BOX_SPEC_BLEED
+        } else if self.scan_keyword("trimbox") {
+            crate::pdf::import::BOX_SPEC_TRIM
+        } else if self.scan_keyword("artbox") {
+            crate::pdf::import::BOX_SPEC_ART
+        } else {
+            0
+        }
+    }
+
     /// `@<Implement \\pdfximage@>` (`pdftex.web:34693-34699`) and
     /// `scan_image` (`:34617-34691`).  `attr`, `named`, `page`, `colorspace`
-    /// and pagebox keywords are parsed in source order; PDF page import and
-    /// JBIG2 fail visibly instead of falling back to an external renderer.
+    /// and pagebox keywords are parsed in source order; PDF pages are a real
+    /// Form XObject (see `pdf/import.rs`), not an external renderer.
     pub(crate) fn do_pdfximage(&mut self) {
         self.check_pdfoutput("\\pdfximage");
         if self.done {
@@ -631,12 +663,14 @@ impl Vm {
         } else {
             None
         };
+        let mut named = None;
+        let mut page = 1;
         if self.scan_keyword("named") {
-            // PDF named-page selector; consumed exactly even though PDF page
-            // import is a visible later boundary.
-            let _ = self.scan_toks(false, true);
+            let list = TokenList::new(self.scan_toks(false, true));
+            named = Some(self.tokens_to_string(&list));
         } else if self.scan_keyword("page") {
             self.scan_int();
+            page = self.cur_val.int();
         }
         let colorspace = if self.scan_keyword("colorspace") {
             self.scan_int();
@@ -644,13 +678,51 @@ impl Vm {
         } else {
             0
         };
-        // mediabox/cropbox/bleedbox/trimbox/artbox are meaningless for
-        // raster files but are part of the source grammar and must scan.
-        let _ = self.scan_keyword("mediabox")
-            || self.scan_keyword("cropbox")
-            || self.scan_keyword("bleedbox")
-            || self.scan_keyword("trimbox")
-            || self.scan_keyword("artbox");
+        let mut pagebox = self.scan_pdf_box_spec();
+        if pagebox == 0 {
+            pagebox = self.eqtb.int_par(PDF_PAGEBOX_CODE);
+        }
+        if self.eqtb.int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE) != 0 {
+            self.pdf_warning_web(
+                "PDF inclusion",
+                b"Primitive \\pdfoptionalwaysusepdfpagebox is obsolete; use \\pdfpagebox instead.",
+                true,
+                true,
+            );
+            let value = self.eqtb.int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE);
+            self.eqtb.set_int_par(PDF_FORCE_PAGEBOX_CODE, value);
+            self.eqtb
+                .set_int_par(PDF_OPTION_ALWAYS_USE_PDFPAGEBOX_CODE, 0);
+            self.pdf_warn_pagebox = false;
+        }
+        if self.eqtb.int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE) != 0 {
+            self.pdf_warning_web(
+                "PDF inclusion",
+                b"Primitive \\pdfoptionpdfinclusionerrorlevel is obsolete; use \\pdfinclusionerrorlevel instead.",
+                true,
+                true,
+            );
+            let value = self.eqtb.int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE);
+            self.eqtb.set_int_par(PDF_INCLUSION_ERRORLEVEL_CODE, value);
+            self.eqtb
+                .set_int_par(PDF_OPTION_PDF_INCLUSION_ERRORLEVEL_CODE, 0);
+        }
+        let force = self.eqtb.int_par(PDF_FORCE_PAGEBOX_CODE);
+        if force > 0 {
+            if self.pdf_warn_pagebox {
+                self.pdf_warning_web(
+                    "PDF inclusion",
+                    b"Primitive \\pdfforcepagebox is obsolete; use \\pdfpagebox instead.",
+                    true,
+                    true,
+                );
+                self.pdf_warn_pagebox = false;
+            }
+            pagebox = force;
+        }
+        if pagebox == 0 {
+            pagebox = crate::pdf::import::BOX_SPEC_CROP;
+        }
         let name_tokens = TokenList::new(self.scan_toks(false, true));
         let name = self.tokens_to_string(&name_tokens);
         let config = self
@@ -671,33 +743,146 @@ impl Vm {
         };
         let info = self.state.pdf_images.count() + 1;
         let object = self.state.pdf_objects.reserve_ximage(info);
-        // `checktypebyextension` fallback after the header check.
-        let lower: Vec<u8> = name
-            .iter()
-            .map(|b| b.to_ascii_lowercase())
-            .collect();
-        let extension_kind = if lower.ends_with(b".png") {
-            Some(crate::pdf::image::PdfImageKind::Png)
-        } else if lower.ends_with(b".jpg") || lower.ends_with(b".jpeg") {
-            Some(crate::pdf::image::PdfImageKind::Jpeg)
-        } else {
-            None
-        };
+        // `checktypebyheader` runs before `checktypebyextension`; only a
+        // header that matched nothing falls back to the suffix.
+        let lower: Vec<u8> = name.iter().map(|b| b.to_ascii_lowercase()).collect();
+        let header_pdf = bytes.starts_with(b"%PDF-1.");
+        let header_jbig2 = bytes.starts_with(b"\x97\x4A\x42\x32\x0D\x0A\x1A\x0A");
+        let extension_pdf = lower.ends_with(b".pdf");
+        let is_pdf = header_pdf
+            || (!header_jbig2
+                && !bytes.starts_with(b"\x89PNG\r\n\x1A\n")
+                && !bytes.starts_with(b"\xFF\xD8")
+                && extension_pdf);
+        if is_pdf {
+            // `find_add_document` reuses the open document (and its copied
+            // object identity map) when the same file is included again.
+            let opened = if self.state.pdf_imports.contains_key(&name) {
+                None
+            } else {
+                match crate::pdf::import::SourceDocument::open(&bytes) {
+                    Ok(source) => Some(source),
+                    Err(error) => {
+                        self.image_failed(
+                            &name,
+                            crate::pdf::image::ImageError::Import(error.message()),
+                        );
+                        return;
+                    }
+                }
+            };
+            let errorlevel = self.eqtb.int_par(PDF_INCLUSION_ERRORLEVEL_CODE);
+            let (page_info, warnings) = {
+                let source = opened
+                    .as_ref()
+                    .unwrap_or_else(|| self.state.pdf_imports.get(&name).expect("cached PDF"));
+                match source.page_info(named.as_deref(), page, pagebox, config.major, config.minor)
+                {
+                    Ok(value) => value,
+                    Err(error) => {
+                        self.image_failed(
+                            &name,
+                            crate::pdf::image::ImageError::Import(error.message()),
+                        );
+                        return;
+                    }
+                }
+            };
+            for warning in warnings {
+                if errorlevel < 0 {
+                    continue;
+                }
+                if errorlevel > 0 {
+                    self.image_failed(
+                        &name,
+                        crate::pdf::image::ImageError::Import(warning.message()),
+                    );
+                    return;
+                }
+                self.pdftex_warn_file(&name, &warning.message());
+            }
+            let parsed = crate::pdf::image::ParsedImage {
+                kind: crate::pdf::image::PdfImageKind::Pdf,
+                width: page_info.width,
+                height: page_info.height,
+                x_res: 0,
+                y_res: 0,
+                color: 0,
+                pages: page_info.pages,
+                rotate: page_info.rotate,
+                orig_x: page_info.orig_x,
+                orig_y: page_info.orig_y,
+                has_page_group: page_info.has_group,
+                pdf: Some(crate::pdf::image::PdfImageMeta {
+                    page_box: pagebox,
+                    selected_page: page_info.page_number,
+                }),
+                colordepth: 0,
+                has_alpha_channel: false,
+                png: None,
+                jpeg: None,
+            };
+            let default_res = self.eqtb.int_par(PDF_IMAGE_RESOLUTION_CODE);
+            let ((width, height, depth), _) =
+                match crate::pdf::image::scale_image(width, height, depth, &parsed, default_res) {
+                    Ok(scaled) => scaled,
+                    Err(error) => {
+                        self.image_failed(&name, error);
+                        return;
+                    }
+                };
+            let group_ref = if page_info.has_group { -1 } else { 0 };
+            let entry = crate::pdf::image::ImageEntry {
+                name: name.clone(),
+                kind: parsed.kind,
+                color: parsed.color,
+                width: parsed.width,
+                height: parsed.height,
+                x_res: parsed.x_res,
+                y_res: parsed.y_res,
+                pages: parsed.pages,
+                colorspace_ref: colorspace,
+                group_ref,
+                rotate: parsed.rotate,
+                orig_x: parsed.orig_x,
+                orig_y: parsed.orig_y,
+                pdf: parsed.pdf.clone(),
+            };
+            let index = self.state.pdf_images.push(entry);
+            let def = crate::pdf::object::XImageDef {
+                image: index,
+                width,
+                height,
+                depth,
+                attr,
+            };
+            if !self.state.pdf_objects.set_ximage_def(object, def) {
+                self.pdf_error_scan("ext1", "invalid object number being ignored");
+                return;
+            }
+            self.state.pdf_images.set_last(object.number() as i32);
+            self.pdf_last_ximage_pages = parsed.pages;
+            self.pdf_last_ximage_colordepth = 0;
+            self.pdf_image_data.insert(index, bytes);
+            if let Some(source) = opened {
+                self.state.pdf_imports.insert(name, source);
+            }
+            return;
+        }
+        let extension_kind =
+            if header_jbig2 || lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") {
+                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedJbig2);
+                return;
+            } else if lower.ends_with(b".png") {
+                Some(crate::pdf::image::PdfImageKind::Png)
+            } else if lower.ends_with(b".jpg") || lower.ends_with(b".jpeg") {
+                Some(crate::pdf::image::PdfImageKind::Jpeg)
+            } else {
+                None
+            };
         // `read_jpg_info` rejects progressive DCT at PDF <= 1.2.
         let parsed = match crate::pdf::image::parse_initial_image(&bytes, extension_kind) {
             Ok(parsed) => parsed,
-            Err(crate::pdf::image::ImageError::UnknownType)
-                if lower.ends_with(b".pdf") =>
-            {
-                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedPdf);
-                return;
-            }
-            Err(crate::pdf::image::ImageError::UnknownType)
-                if lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") =>
-            {
-                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedJbig2);
-                return;
-            }
             Err(error) => {
                 self.image_failed(&name, error);
                 return;
@@ -755,6 +940,10 @@ impl Vm {
             pages: parsed.pages,
             colorspace_ref: colorspace,
             group_ref,
+            rotate: parsed.rotate,
+            orig_x: parsed.orig_x,
+            orig_y: parsed.orig_y,
+            pdf: parsed.pdf.clone(),
         };
         let index = self.state.pdf_images.push(entry);
         let def = crate::pdf::object::XImageDef {
@@ -1345,10 +1534,11 @@ impl Vm {
                 crate::pdf::object::PdfObjIdentifier::Name(self.tokens_to_string(tokens))
             }
         };
-        if let Some(existing) = self.state.pdf_objects.find_kind_ident(
-            crate::pdf::PdfObjectKind::Dest,
-            &ident,
-        ) {
+        if let Some(existing) = self
+            .state
+            .pdf_objects
+            .find_kind_ident(crate::pdf::PdfObjectKind::Dest, &ident)
+        {
             if self.state.pdf_objects.is_defined(existing) {
                 self.warn_dest_dup(&id, "has been already used, duplicate ignored");
                 return;
@@ -1649,11 +1839,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
     r.primitive("pdflastxform", LAST_ITEM, PDF_LAST_XFORM_CODE);
     r.primitive("pdflastximage", LAST_ITEM, PDF_LAST_XIMAGE_CODE);
-    r.primitive(
-        "pdflastximagepages",
-        LAST_ITEM,
-        PDF_LAST_XIMAGE_PAGES_CODE,
-    );
+    r.primitive("pdflastximagepages", LAST_ITEM, PDF_LAST_XIMAGE_PAGES_CODE);
     r.primitive(
         "pdflastximagecolordepth",
         LAST_ITEM,

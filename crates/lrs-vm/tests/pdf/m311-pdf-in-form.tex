@@ -1,0 +1,14 @@
+% M3.11 included PDF page inside a reusable Form XObject, painted twice with
+% leaders: form-local resources and page-group state stay isolated.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfximage page 1 mediabox {pdf-inherited.pdf}
+\setbox0=\hbox{\pdfrefximage\pdflastximage}
+\pdfxform resources{/Marker 1}0
+\shipout\vbox{%
+  \hbox{\pdfrefxform\pdflastxform}%
+  \vskip 5bp
+  \hbox to 120bp{\leaders\hbox{\pdfrefxform\pdflastxform}\hfil}}%
+\end

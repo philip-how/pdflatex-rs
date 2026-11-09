@@ -20,4 +20,5 @@ bincode = "1"
 lrs-kpse = { path = "../lrs-kpse" }
 libc = "0.2"
 flate2 = { workspace = true }
+lopdf.workspace = true
 serde = { version = "1.0.229", features = ["derive", "rc"] }
