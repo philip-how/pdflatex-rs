@@ -30,10 +30,13 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 22 replaces the rendered raw-object byte strings with expanded
 // token-list references: pdfTeX dumps `obj_tab`/`pdf_mem` token lists and
 // renders them only in `pdf_write_obj`, so a schema-21 format cannot be
-// migrated faithfully.  Every 0..=21 header is rejected.  Pages, emitted
-// bodies, written flags, color/graphics stacks and fixed output settings
-// remain runtime state.
-const VERSION: u32 = 22;
+// migrated faithfully.  Schema 23 adds typed destination/annotation/link
+// whatsits with expanded token lists and action records, plus persistent
+// destination/page/thread identifiers and `obj_aux` flags in the object
+// table.  Every 0..=22 header is rejected.  Pages, emitted bodies, written
+// flags, page-mark lists, running-link stacks, color/graphics stacks and
+// fixed output settings remain runtime state.
+const VERSION: u32 = 23;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -177,6 +180,9 @@ impl Vm {
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
         self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
+        self.pdf_marks = crate::pdf::link::PdfMarks::default();
+        self.pdf_last_annot = 0;
+        self.pdf_last_link = 0;
         self.pdf_aborted = false;
         // `pdf_last_x_pos`/`pdf_last_y_pos` are C globals, not dumped in a
         // format; a freshly loaded engine reports 0 until the next shipout.

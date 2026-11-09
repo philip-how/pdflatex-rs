@@ -1,12 +1,13 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 22); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 23); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
 pub mod content;
 pub mod font;
 pub mod graphics;
+pub mod link;
 pub mod object;
 mod shipout;
 
@@ -105,6 +106,7 @@ pub struct PdfDocument {
     pages: Vec<CommittedPage>,
     pages_objects: Vec<PdfObjId>,
     current_pages: Option<PdfObjId>,
+    pages_created_for: Option<i32>,
     fonts: Vec<PdfFont>,
     font_index: HashMap<u32, usize>,
 }
@@ -118,6 +120,7 @@ impl PdfDocument {
             pages: Vec::new(),
             pages_objects: Vec::new(),
             current_pages: None,
+            pages_created_for: None,
             fonts: Vec::new(),
             font_index: HashMap::new(),
         }
@@ -154,16 +157,37 @@ impl PdfDocument {
     }
 
     /// Reserve the three object numbers allocated before traversal.  Source
-    /// order is resources placeholder, Page object, content stream.
-    pub(crate) fn begin_page(&mut self, objects: &mut ObjectStore) -> PageBuild {
+    /// order is resources placeholder, Page object, content stream; a Page
+    /// object may already exist because an earlier `goto page` referenced it
+    /// forward (`get_obj(obj_type_page, total_pages+1, false)`).
+    pub(crate) fn begin_page(&mut self, objects: &mut ObjectStore, page_number: i32) -> PageBuild {
         let resources = objects.reserve(PdfObjectKind::Other);
-        let page = objects.reserve(PdfObjectKind::Page);
+        let page = objects.get_or_create_page(page_number);
+        objects.mark_defined(page);
         let stream = objects.reserve(PdfObjectKind::Other);
         PageBuild {
             resources,
             page,
             stream,
         }
+    }
+
+    /// `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
+    /// object is created for page 1 and whenever `total_pages mod 6 = 1`.
+    /// This runs while the source writes the Page object, before pending
+    /// marks, so link actions that allocate forward page/destination objects
+    /// see the same object-number sequence.
+    pub(crate) fn ensure_pages(&mut self, objects: &mut ObjectStore, total_pages: i32) {
+        if self.current_pages.is_none() || (total_pages % 6 == 1 && self.pages_created_for != Some(total_pages)) {
+            let pages = objects.reserve(PdfObjectKind::Pages);
+            self.pages_objects.push(pages);
+            self.current_pages = Some(pages);
+            self.pages_created_for = Some(total_pages);
+        }
+    }
+
+    pub(crate) fn first_page(&self) -> Option<PdfObjId> {
+        self.pages.first().map(|page| page.object)
     }
 
     /// Register a font resource under its canonical VM font number.  The
@@ -223,6 +247,7 @@ impl PdfDocument {
         media_width: i32,
         media_height: i32,
         fonts: &[(u32, PdfObjId)],
+        annots: &[PdfObjId],
         page_attr: Option<&[u8]>,
         page_resources: Option<&[u8]>,
         total_pages: i32,
@@ -258,12 +283,10 @@ impl PdfDocument {
         objects.put(build.resources, resources);
 
         // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
-        // object is created when `total_pages mod 6 = 1`.
-        if self.current_pages.is_none() || total_pages % 6 == 1 {
-            let pages = objects.reserve(PdfObjectKind::Pages);
-            self.pages_objects.push(pages);
-            self.current_pages = Some(pages);
-        }
+        // object is created when `total_pages mod 6 = 1`.  `ensure_pages` is
+        // normally called before pending marks; this fallback keeps direct
+        // document use consistent.
+        self.ensure_pages(objects, total_pages);
         let parent = self.current_pages.expect("created above");
 
         let mut body = format!(
@@ -293,7 +316,18 @@ impl PdfDocument {
                 body.push(b'\n');
             }
         }
-        body.extend_from_slice(format!("/Parent {} 0 R\n>>", parent.0).as_bytes());
+        body.extend_from_slice(format!("/Parent {} 0 R\n", parent.0).as_bytes());
+        if !annots.is_empty() {
+            // `<Generate array of annotations or beads in page>`
+            // (`pdftex.web:19423`): general annotations first, then links.
+            body.extend_from_slice(b"/Annots [ ");
+            for annot in annots {
+                body.extend_from_slice(format!("{} 0 R ", annot.0).as_bytes());
+            }
+            body.truncate(body.len() - 1);
+            body.extend_from_slice(b"]\n");
+        }
+        body.extend_from_slice(b">>");
         objects.put(build.page, body);
         self.pages.push(CommittedPage {
             object: build.page,
@@ -504,10 +538,17 @@ impl PdfDocument {
     ) -> Result<(String, usize, usize), String> {
         self.write_font_objects(objects, gentounicode, map);
         let root = self.build_pages_tree(objects, pages_attr)?;
-        let catalog = objects.add(
-            PdfObjectKind::Other,
-            format!("<< /Type /Catalog\n/Pages {} 0 R >>", root.0).into_bytes(),
-        );
+        let dest_names: Vec<(Vec<u8>, PdfObjId)> = objects.dest_names().to_vec();
+        let names_tree = Self::build_name_tree(objects, &dest_names);
+        let catalog_body = if let Some(names) = names_tree {
+            format!(
+                "<< /Type /Catalog\n/Pages {} 0 R\n/Names {} 0 R >>",
+                root.0, names.0
+            )
+        } else {
+            format!("<< /Type /Catalog\n/Pages {} 0 R >>", root.0)
+        };
+        let catalog = objects.add(PdfObjectKind::Other, catalog_body.into_bytes());
         let bytes = objects.finish(
             catalog,
             self.config.major_version,
@@ -518,6 +559,77 @@ impl PdfDocument {
         std::fs::write(&self.output_name, &bytes)
             .map_err(|e| format!("cannot write {}: {e}", self.output_name))?;
         Ok((self.output_name, pages, length))
+    }
+
+    /// `<Output name tree>` (`pdftex.web:20213-20303`): sorted leaves hold up
+    /// to six names; internal levels group up to six children.  A single leaf
+    /// is the root (the source allocates no extra parent in that case).
+    fn build_name_tree(
+        objects: &mut ObjectStore,
+        dest_names: &[(Vec<u8>, PdfObjId)],
+    ) -> Option<PdfObjId> {
+        if dest_names.is_empty() {
+            return None;
+        }
+        let mut names = dest_names.to_vec();
+        names.sort_by(|a, b| a.0.cmp(&b.0));
+
+        #[derive(Clone)]
+        struct NameNode {
+            id: PdfObjId,
+            first: Vec<u8>,
+            last: Vec<u8>,
+        }
+
+        let mut level = Vec::new();
+        for chunk in names.chunks(6) {
+            let id = objects.reserve(PdfObjectKind::Other);
+            let mut body = b"<<\n/Names [".to_vec();
+            for (name, object) in chunk {
+                body.push(b' ');
+                crate::pdf::link::push_pdf_string(&mut body, name);
+                body.extend_from_slice(format!(" {} 0 R", object.0).as_bytes());
+            }
+            body.extend_from_slice(b" ]\n/Limits [");
+            crate::pdf::link::push_pdf_string(&mut body, &chunk[0].0);
+            body.push(b' ');
+            crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].0);
+            body.extend_from_slice(b" ]\n>>");
+            objects.put(id, body);
+            level.push(NameNode {
+                id,
+                first: chunk[0].0.clone(),
+                last: chunk[chunk.len() - 1].0.clone(),
+            });
+        }
+        while level.len() > 1 {
+            let mut next = Vec::new();
+            for chunk in level.chunks(6) {
+                let id = objects.reserve(PdfObjectKind::Other);
+                let mut body = b"<<\n/Kids [".to_vec();
+                for node in chunk {
+                    body.extend_from_slice(format!(" {} 0 R", node.id.0).as_bytes());
+                }
+                body.extend_from_slice(b" ]\n/Limits [");
+                crate::pdf::link::push_pdf_string(&mut body, &chunk[0].first);
+                body.push(b' ');
+                crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].last);
+                body.extend_from_slice(b" ]\n>>");
+                objects.put(id, body);
+                next.push(NameNode {
+                    id,
+                    first: chunk[0].first.clone(),
+                    last: chunk[chunk.len() - 1].last.clone(),
+                });
+            }
+            level = next;
+        }
+        let root = level.pop().expect("non-empty");
+        let dict = objects.add(
+            PdfObjectKind::Other,
+            format!("<<\n/Dests {} 0 R\n>>", root.id.0).into_bytes(),
+        );
+        Some(dict)
     }
 
     fn build_pages_tree(
@@ -656,13 +768,14 @@ mod tests {
     fn pages_commit_and_serialize_without_unfilled_slots() {
         let mut objects = ObjectStore::new();
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
-        let build = doc.begin_page(&mut objects);
+        let build = doc.begin_page(&mut objects, 1);
         doc.finish_page(
             &mut objects,
             build,
             b"q Q\n".to_vec(),
             1_966_080,
             983_040,
+            &[],
             &[],
             None,
             None,
@@ -686,7 +799,7 @@ mod tests {
         });
         assert_eq!(raw.number(), 1);
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
-        let build = doc.begin_page(&mut objects);
+        let build = doc.begin_page(&mut objects, 1);
         assert_eq!(build.resources.number(), 2);
         assert_eq!(build.page.number(), 3);
         assert_eq!(build.stream.number(), 4);
@@ -696,6 +809,7 @@ mod tests {
             b"q Q\n".to_vec(),
             1,
             1,
+            &[],
             &[],
             None,
             None,
@@ -716,13 +830,14 @@ mod tests {
         // Pages 2..=6 reuse the first Pages object; page 7 allocates a new
         // one, matching `<Generate parent pages object>`.
         for total_pages in 2..=7 {
-            let build = doc.begin_page(&mut objects);
+            let build = doc.begin_page(&mut objects, total_pages);
             doc.finish_page(
                 &mut objects,
                 build,
                 b"q Q\n".to_vec(),
                 1,
                 1,
+                &[],
                 &[],
                 None,
                 None,
@@ -739,13 +854,14 @@ mod tests {
     fn compression_zero_is_uncompressed_stream() {
         let mut objects = ObjectStore::new();
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
-        let build = doc.begin_page(&mut objects);
+        let build = doc.begin_page(&mut objects, 1);
         doc.finish_page(
             &mut objects,
             build,
             b"q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q\n".to_vec(),
             0,
             0,
+            &[],
             &[],
             None,
             None,

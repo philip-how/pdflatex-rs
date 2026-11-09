@@ -1037,8 +1037,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "combined format must use schema 22"
+        23,
+        "combined format must use schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1176,7 +1176,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 22, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 23, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1217,8 +1217,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "combined format must use schema 22"
+        23,
+        "combined format must use schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1319,8 +1319,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "object table requires schema 22"
+        23,
+        "object table requires schema 23"
     );
 
     let direct = Command::new(bin)
@@ -1436,8 +1436,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        22,
-        "raw object token lists require schema 22"
+        23,
+        "raw object token lists require schema 23"
     );
 
     let direct = Command::new(bin)
