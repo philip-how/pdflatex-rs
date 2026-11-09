@@ -179,8 +179,8 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
   tests; the 308 trace gates are unchanged.
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:
-  `/tmp/lrs-vm-latex-fmt.nnyvOR/ours/pdflatex.lfmt`, 11,325,003 bytes,
-  header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.72 s, lrs-vm 8.62 s, both
+  `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt`, 11,325,003 bytes,
+  header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.71 s, lrs-vm 8.32 s, both
   exit 0. It loads the 5,617-entry glyph map and resets runtime object/image
   tables (`actual_real_format_map_and_primitives` and
   `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` pass).
