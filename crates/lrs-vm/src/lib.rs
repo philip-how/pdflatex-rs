@@ -348,6 +348,11 @@ pub struct Vm {
     /// Deferred `\openout`/`\write`/`\closeout` are skipped in that state.
     /// Render-only and never serialized.
     pub(crate) doing_leaders: bool,
+    /// C globals `pdf_last_x_pos`/`pdf_last_y_pos` (`pdftex.web:35184`):
+    /// source coordinates of the last `\pdfsavepos` reached at shipout.
+    /// Runtime-only, not format state; both start at zero.
+    pub(crate) pdf_last_x_pos: i32,
+    pub(crate) pdf_last_y_pos: i32,
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
@@ -528,6 +533,8 @@ impl Vm {
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
             doing_leaders: false,
+            pdf_last_x_pos: 0,
+            pdf_last_y_pos: 0,
             pdf_aborted: false,
         };
         if let Some(n) = vm.host.max_print_line {

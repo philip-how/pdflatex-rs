@@ -12,6 +12,11 @@ use crate::Vm;
 
 // `last_item` codes (`pdftex.web` §51).
 pub const PDFTEX_VERSION_CODE: i32 = 6;
+/// `pdf_last_x_pos_code`/`pdf_last_y_pos_code` (`pdftex.web:9826-9827`):
+/// read-only `last_item` quantities holding the source coordinates from the
+/// most recent `\pdfsavepos` whatsit reached during shipout.
+pub const PDF_LAST_X_POS_CODE: i32 = 12;
+pub const PDF_LAST_Y_POS_CODE: i32 = 13;
 pub const ELAPSED_TIME_CODE: i32 = 16;
 pub const PDF_SHELL_ESCAPE_CODE: i32 = 17;
 pub const RANDOM_SEED_CODE: i32 = 18;
@@ -36,6 +41,8 @@ pub const NORMAL_DEVIATE_CODE: i32 = 30;
 
 // `extension` codes (`pdftex.web` §51).
 pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
+/// `pdf_save_pos_node` (`pdftex.web:33786`): `pdftex_first_extension_code+16`.
+pub const PDF_SAVE_POS_NODE: i32 = 23;
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
@@ -425,6 +432,15 @@ impl Vm {
                 self.do_pdfrestore();
                 true
             }
+            PDF_SAVE_POS_NODE => {
+                // `@<Implement \pdfsavepos@>` (`pdftex.web:35229`) only
+                // appends the whatsit; it has no `check_pdfoutput`, because
+                // DVI mode records a shifted position at shipout instead.
+                self.append_whatsit(crate::nodes::Whatsit::Pdf(
+                    crate::nodes::PdfWhatsit::SavePos,
+                ));
+                true
+            }
             PDF_GLYPH_TO_UNICODE_CODE => {
                 self.do_glyph_to_unicode();
                 true
@@ -470,6 +486,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfelapsedtime", LAST_ITEM, ELAPSED_TIME_CODE);
     r.primitive("pdfshellescape", LAST_ITEM, PDF_SHELL_ESCAPE_CODE);
     r.primitive("pdfrandomseed", LAST_ITEM, RANDOM_SEED_CODE);
+    r.primitive("pdflastxpos", LAST_ITEM, PDF_LAST_X_POS_CODE);
+    r.primitive("pdflastypos", LAST_ITEM, PDF_LAST_Y_POS_CODE);
 
     r.primitive("pdftexrevision", CONVERT, PDFTEX_REVISION_CODE);
     r.primitive("pdftexbanner", CONVERT, PDFTEX_BANNER_CODE);
@@ -492,6 +510,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfsetmatrix", EXTENSION, PDF_SETMATRIX_NODE);
     r.primitive("pdfsave", EXTENSION, PDF_SAVE_NODE);
     r.primitive("pdfrestore", EXTENSION, PDF_RESTORE_NODE);
+    r.primitive("pdfsavepos", EXTENSION, PDF_SAVE_POS_NODE);
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);
@@ -514,6 +533,21 @@ mod tests {
         vm.cur_cmd = EXTENSION;
         vm.cur_chr = PDF_GLYPH_TO_UNICODE_CODE;
         assert!(vm.do_pdf_extension(PDF_GLYPH_TO_UNICODE_CODE));
+    }
+
+    #[test]
+    fn savepos_primitives_register_the_source_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        for (name, cmd, chr) in [
+            (b"pdfsavepos".as_slice(), EXTENSION, PDF_SAVE_POS_NODE),
+            (b"pdflastxpos".as_slice(), LAST_ITEM, PDF_LAST_X_POS_CODE),
+            (b"pdflastypos".as_slice(), LAST_ITEM, PDF_LAST_Y_POS_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!(PDF_SAVE_POS_NODE, 23);
+        assert_eq!((PDF_LAST_X_POS_CODE, PDF_LAST_Y_POS_CODE), (12, 13));
     }
 
     #[test]

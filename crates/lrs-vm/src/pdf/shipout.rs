@@ -1168,6 +1168,21 @@ impl Vm {
                     .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                 Ok(())
             }
+            PdfWhatsit::SavePos => {
+                // `@<Save current position to |pdf_last_x_pos|,
+                // |pdf_last_y_pos|@>` (`pdftex.web:37061`), used from both
+                // hlist and vlist traversal and also inside leader replicas.
+                // `cur_h` is already relative to the page's lower-left
+                // origin; vertical is measured down from `cur_page_height`.
+                let h = i32::try_from(cursor.h)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                let v = i32::try_from(cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                self.pdf_last_x_pos = h;
+                // pdfTeX stores the integer result with 32-bit wraparound.
+                self.pdf_last_y_pos = content.page_height().wrapping_sub(v);
+                Ok(())
+            }
             PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {
                 node: "pdf destination whatsit",
                 at: id,
