@@ -1,0 +1,8 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfobj{<< /Leader 1 >>}
+\setbox0=\hbox{\pdfrefobj 1\vrule width 2pt height 2pt}
+\shipout\hbox{\copy0\box0\leaders\hbox{\pdfrefobj 1\vrule width 2pt height 2pt}\hskip 20pt}
+\end

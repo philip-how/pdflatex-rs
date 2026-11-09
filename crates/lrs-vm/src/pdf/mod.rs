@@ -1,9 +1,7 @@
-//! Runtime PDF state for `lrs-vm`: objects, pages and configured output.
-//!
-//! Nothing in this module is serialized into a format file.  The persistent
-//! format keeps eqtb parameters and font records; `PdfDocument`, parsed
-//! resources and emitted object bytes are runtime state rebuilt after load
-//! (design §4.2).  M3.1 emits rules only; text needs the M3.2 font layer.
+//! Runtime PDF state for `lrs-vm`: pages, font resources and configured
+//! output.  Object numbers and raw `\pdfobj` definitions live in the
+//! serialized `State.pdf_objects` table (schema 21); committed page bodies,
+//! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
 pub mod content;
@@ -17,23 +15,41 @@ use std::io::Write;
 use std::rc::Rc;
 
 use crate::fonts::FontInfo;
-pub use object::{ObjectStore, PdfObjId, PdfRef};
+pub use object::{ObjectStore, PdfObjId, PdfObjectKind, PdfRef, RawObjectDef};
 pub use shipout::{RejectReason, SHIP_OUT_CODE, ShipoutError, ShipoutOutcome, ShipoutSource};
 
-use content::{divide_scaled, format_mag_bp, min_bp_val, ONE_HUNDRED_BP};
+use content::{ONE_HUNDRED_BP, divide_scaled, format_mag_bp, min_bp_val};
 use font::FontFace;
 
-fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str) {
+pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str) {
     if level > 0 {
         let level = level.clamp(1, 9) as u32;
         let mut encoder =
             flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level));
         encoder.write_all(data).expect("write to memory");
         let compressed = encoder.finish().expect("finish memory compression");
-        (compressed, " /Filter /FlateDecode")
+        (compressed, "/Filter /FlateDecode")
     } else {
         (data.to_vec(), "")
     }
+}
+
+fn stream_body(payload: &[u8], filter: &str, extra: &str) -> Vec<u8> {
+    let mut body = format!("<<\n/Length {}\n", payload.len()).into_bytes();
+    if !filter.is_empty() {
+        body.extend_from_slice(filter.as_bytes());
+        body.push(b'\n');
+    }
+    if !extra.is_empty() {
+        body.extend_from_slice(extra.as_bytes());
+        if !extra.ends_with('\n') {
+            body.push(b'\n');
+        }
+    }
+    body.extend_from_slice(b">>\nstream\n");
+    body.extend_from_slice(payload);
+    body.extend_from_slice(b"\nendstream");
+    body
 }
 
 /// Document-wide settings frozen at the first PDF output.  A later change to
@@ -55,10 +71,20 @@ impl PdfConfig {
     }
 }
 
-/// One committed page.  Media dimensions are stored already formatted:
-/// page objects are emitted only after the whole page traversal succeeds.
+/// One committed page.  The parent is the source-created Pages object
+/// (`pdftex.web:19408-19422`).
 struct CommittedPage {
     object: PdfObjId,
+    parent: PdfObjId,
+}
+
+/// The object numbers reserved at the start of one accepted page
+/// (`<Initialize variables as pdf_ship_out begins>`): resources, Page, then
+/// the content stream.
+pub(crate) struct PageBuild {
+    pub resources: PdfObjId,
+    pub page: PdfObjId,
+    pub stream: PdfObjId,
 }
 
 /// Runtime font resource (`/F<canonical>`), shared by all VM fonts with the
@@ -75,9 +101,10 @@ pub(crate) struct PdfFont {
 pub struct PdfDocument {
     output_name: String,
     config: PdfConfig,
-    objects: ObjectStore,
-    pages_object: Option<PdfObjId>,
+    page_settings_frozen: bool,
     pages: Vec<CommittedPage>,
+    pages_objects: Vec<PdfObjId>,
+    current_pages: Option<PdfObjId>,
     fonts: Vec<PdfFont>,
     font_index: HashMap<u32, usize>,
 }
@@ -87,9 +114,10 @@ impl PdfDocument {
         PdfDocument {
             output_name,
             config,
-            objects: ObjectStore::new(),
-            pages_object: None,
+            page_settings_frozen: false,
             pages: Vec::new(),
+            pages_objects: Vec::new(),
+            current_pages: None,
             fonts: Vec::new(),
             font_index: HashMap::new(),
         }
@@ -111,13 +139,46 @@ impl PdfDocument {
         !self.fonts.is_empty()
     }
 
+    pub fn page_settings_frozen(&self) -> bool {
+        self.page_settings_frozen
+    }
+
+    /// First shipout fixes the page-level settings (`pdftex.web:19823-19836`).
+    /// An earlier `\immediate\pdfobj` starts the PDF file/version but does not
+    /// freeze these.
+    pub fn freeze_page_settings(&mut self, decimal_digits: u32, compress_level: i32, mag: i32) {
+        self.config.decimal_digits = decimal_digits;
+        self.config.compress_level = compress_level;
+        self.config.mag = mag;
+        self.page_settings_frozen = true;
+    }
+
+    /// Reserve the three object numbers allocated before traversal.  Source
+    /// order is resources placeholder, Page object, content stream.
+    pub(crate) fn begin_page(&mut self, objects: &mut ObjectStore) -> PageBuild {
+        let resources = objects.reserve(PdfObjectKind::Other);
+        let page = objects.reserve(PdfObjectKind::Page);
+        let stream = objects.reserve(PdfObjectKind::Other);
+        PageBuild {
+            resources,
+            page,
+            stream,
+        }
+    }
+
     /// Register a font resource under its canonical VM font number.  The
     /// caller has already decided sharing by map identity + TFM name.
-    pub fn use_font(&mut self, canonical: u32, face: Rc<FontFace>, info: FontInfo) -> PdfObjId {
+    pub fn use_font(
+        &mut self,
+        objects: &mut ObjectStore,
+        canonical: u32,
+        face: Rc<FontFace>,
+        info: FontInfo,
+    ) -> PdfObjId {
         if let Some(&index) = self.font_index.get(&canonical) {
             return self.fonts[index].object;
         }
-        let object = self.objects.reserve();
+        let object = objects.reserve(PdfObjectKind::Font);
         self.font_index.insert(canonical, self.fonts.len());
         self.fonts.push(PdfFont {
             canonical,
@@ -149,23 +210,33 @@ impl PdfDocument {
     }
 
     /// Commit one accepted page.  `content` is the raw (uncompressed) page
-    /// stream and `fonts` names the font resources it paints.
-    pub fn commit_page(
+    /// stream and `fonts` names the font resources it paints.  `page_attr`
+    /// and `page_resources` are the rendered `\pdfpageattr`/`\pdfpageresources`
+    /// token lists read at page finalization, exactly when the source reads
+    /// them.  `total_pages` is the already-incremented physical page count.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn finish_page(
         &mut self,
+        objects: &mut ObjectStore,
+        build: PageBuild,
         content: Vec<u8>,
         media_width: i32,
         media_height: i32,
         fonts: &[(u32, PdfObjId)],
-    ) -> PdfObjId {
-        let pages = *self
-            .pages_object
-            .get_or_insert_with(|| self.objects.reserve());
-        let stream = self.add_stream(&content);
-        let mut resources = String::from("<< /ProcSet [ /PDF");
-        if !fonts.is_empty() {
-            resources.push_str(" /Text");
+        page_attr: Option<&[u8]>,
+        page_resources: Option<&[u8]>,
+        total_pages: i32,
+    ) -> Result<PdfObjId, String> {
+        let (payload, filter) = compress_bytes(&content, self.config.compress_level);
+        objects.put(build.stream, stream_body(&payload, filter, ""));
+
+        let mut resources = String::from("<<");
+        if let Some(raw) = page_resources {
+            if !raw.is_empty() {
+                resources.push('\n');
+                resources.push_str(&String::from_utf8_lossy(raw));
+            }
         }
-        resources.push_str(" ]");
         if !fonts.is_empty() {
             resources.push_str("\n/Font <<");
             for (resource, object) in fonts {
@@ -173,51 +244,58 @@ impl PdfDocument {
             }
             resources.push_str(" >>");
         }
-        resources.push_str(" >>");
-        let resources = self.objects.add(resources.into_bytes());
-        let page = self.objects.add(
-            format!(
-                "<< /Type /Page\n/Parent {} 0 R\n/MediaBox [0 0 {} {}]\n/Contents {} 0 R\n/Resources {} 0 R\n>>",
-                pages.0,
-                format_mag_bp(media_width, self.config.mag, self.config.decimal_digits),
-                format_mag_bp(media_height, self.config.mag, self.config.decimal_digits),
-                stream.0,
-                resources.0
-            )
-            .into_bytes(),
-        );
-        self.pages.push(CommittedPage { object: page });
-        page
-    }
+        resources.push_str("\n/ProcSet [ /PDF");
+        if !fonts.is_empty() {
+            resources.push_str(" /Text");
+        }
+        resources.push_str(" ]\n>>");
+        objects.put(build.resources, resources.into_bytes());
 
-    fn add_stream(&mut self, content: &[u8]) -> PdfObjId {
-        let (payload, filter) = if self.config.compress_level > 0 {
-            let level = self.config.compress_level.clamp(1, 9) as u32;
-            let mut encoder =
-                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level));
-            encoder.write_all(content).expect("write to memory");
-            let compressed = encoder.finish().expect("finish memory compression");
-            (compressed, " /Filter /FlateDecode")
-        } else {
-            (content.to_vec(), "")
-        };
-        self.add_stream_body(&payload, filter, "")
-    }
+        // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
+        // object is created when `total_pages mod 6 = 1`.
+        if self.current_pages.is_none() || total_pages % 6 == 1 {
+            let pages = objects.reserve(PdfObjectKind::Pages);
+            self.pages_objects.push(pages);
+            self.current_pages = Some(pages);
+        }
+        let parent = self.current_pages.expect("created above");
 
-    fn add_stream_body(&mut self, payload: &[u8], filter: &str, extra: &str) -> PdfObjId {
         let mut body = format!(
-            "<< /Length {}{}{} >>\nstream\n",
-            payload.len(),
-            filter,
-            extra
-        )
-        .into_bytes();
-        body.extend_from_slice(payload);
-        body.extend_from_slice(b"\nendstream");
-        self.objects.add(body)
+            "<< /Type /Page\n/Contents {} 0 R\n/Resources {} 0 R\n",
+            build.stream.0, build.resources.0
+        );
+        let has_media = page_attr.is_some_and(|attr| {
+            attr.windows(b"/MediaBox".len())
+                .any(|window| window == b"/MediaBox")
+        });
+        if !has_media {
+            body.push_str(&format!(
+                "/MediaBox [0 0 {} {}]\n",
+                format_mag_bp(media_width, self.config.mag, self.config.decimal_digits),
+                format_mag_bp(media_height, self.config.mag, self.config.decimal_digits)
+            ));
+        }
+        if let Some(attr) = page_attr {
+            if !attr.is_empty() {
+                body.push_str(&String::from_utf8_lossy(attr));
+                body.push('\n');
+            }
+        }
+        body.push_str(&format!("/Parent {} 0 R\n>>", parent.0));
+        objects.put(build.page, body.into_bytes());
+        self.pages.push(CommittedPage {
+            object: build.page,
+            parent,
+        });
+        Ok(build.page)
     }
 
-    fn write_font_objects(&mut self, gentounicode: bool, map: &crate::tounicode::GlyphToUnicode) {
+    fn write_font_objects(
+        &mut self,
+        objects: &mut ObjectStore,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+    ) {
         let compress = self.config.compress_level;
         for index in 0..self.fonts.len() {
             let (
@@ -252,23 +330,26 @@ impl PdfDocument {
                 font_object = font.object;
             }
             let (payload, filter) = compress_bytes(&program, compress);
-            let fontfile = self.add_stream_body(
+            let fontfile = Self::add_stream_body(
+                objects,
                 &payload,
                 filter,
                 &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
             );
-            let descriptor = self.write_descriptor(&ps_name, bbox, italic, &info, fontfile);
+            let descriptor =
+                Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
             let (first, last) = font::char_range(info.bc, info.ec, &used);
-            let widths = self.write_widths(&info, first, last);
+            let widths = Self::write_widths(objects, &info, first, last);
             let encoding = if enc_file.is_some() {
-                Some(self.write_encoding(&face_encoding, &used))
+                Some(Self::write_encoding(objects, &face_encoding, &used))
             } else {
                 None
             };
             let tounicode = if gentounicode && !map.is_empty() {
                 let cmap =
                     font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
-                Some(self.add_stream(cmap.as_bytes()))
+                let (payload, filter) = compress_bytes(cmap.as_bytes(), compress);
+                Some(Self::add_stream_body(objects, &payload, filter, ""))
             } else {
                 None
             };
@@ -283,12 +364,21 @@ impl PdfDocument {
                 dict.push_str(&format!("\n/ToUnicode {} 0 R", tounicode.0));
             }
             dict.push_str(" >>");
-            self.objects.put(font_object, dict.into_bytes());
+            objects.put(font_object, dict.into_bytes());
         }
     }
 
+    fn add_stream_body(
+        objects: &mut ObjectStore,
+        payload: &[u8],
+        filter: &str,
+        extra: &str,
+    ) -> PdfObjId {
+        objects.add(PdfObjectKind::Other, stream_body(payload, filter, extra))
+    }
+
     fn write_descriptor(
-        &mut self,
+        objects: &mut ObjectStore,
         ps_name: &str,
         bbox: [i32; 4],
         italic: i32,
@@ -333,10 +423,10 @@ impl PdfDocument {
         if !body.ends_with(">>") {
             body.push_str(">>");
         }
-        self.objects.add(body.into_bytes())
+        objects.add(PdfObjectKind::Other, body.into_bytes())
     }
 
-    fn write_widths(&mut self, info: &FontInfo, first: u8, last: u8) -> PdfObjId {
+    fn write_widths(objects: &mut ObjectStore, info: &FontInfo, first: u8, last: u8) -> PdfObjId {
         // pdf_use_font sets pdf_font_size[f] to the scaled_out value of
         // divide_scaled(font_size[f], one_hundred_bp, 6); writefont.c's
         // create_charwidth_array divides by that quantized size, not the raw
@@ -356,11 +446,11 @@ impl PdfDocument {
             }
         }
         out.push(']');
-        self.objects.add(out.into_bytes())
+        objects.add(PdfObjectKind::Other, out.into_bytes())
     }
 
     fn write_encoding(
-        &mut self,
+        objects: &mut ObjectStore,
         encoding: &[Option<Vec<u8>>; 256],
         used: &BTreeSet<u8>,
     ) -> PdfObjId {
@@ -384,37 +474,27 @@ impl PdfDocument {
             previous = code as i32;
         }
         out.push_str(" ] >>");
-        self.objects.add(out.into_bytes())
+        objects.add(PdfObjectKind::Other, out.into_bytes())
     }
 
     /// Fill the page tree and catalog, serialize the objects and write the
     /// file.  The caller prints the final summary from the returned length.
+    /// `pages_attr` is read at this document-finalization point, so a late
+    /// `\pdfpagesattr` applies to the root Pages object as in pdfTeX.
     pub fn finish(
         mut self,
+        objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
+        pages_attr: Option<&[u8]>,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(gentounicode, map);
-        let pages_object = self
-            .pages_object
-            .ok_or_else(|| "no pages in PDF page tree".to_string())?;
-        let mut kids = String::new();
-        for page in &self.pages {
-            kids.push_str(&format!("{} 0 R ", page.object.0));
-        }
-        self.objects.put(
-            pages_object,
-            format!(
-                "<< /Type /Pages\n/Kids [{}]\n/Count {} >>",
-                kids.trim_end(),
-                self.pages.len()
-            )
-            .into_bytes(),
+        self.write_font_objects(objects, gentounicode, map);
+        let root = self.build_pages_tree(objects, pages_attr)?;
+        let catalog = objects.add(
+            PdfObjectKind::Other,
+            format!("<< /Type /Catalog\n/Pages {} 0 R >>", root.0).into_bytes(),
         );
-        let catalog = self
-            .objects
-            .add(format!("<< /Type /Catalog\n/Pages {} 0 R >>", pages_object.0).into_bytes());
-        let bytes = self.objects.finish(
+        let bytes = objects.finish(
             catalog,
             self.config.major_version,
             self.config.minor_version,
@@ -425,12 +505,119 @@ impl PdfDocument {
             .map_err(|e| format!("cannot write {}: {e}", self.output_name))?;
         Ok((self.output_name, pages, length))
     }
-}
 
-impl PdfDocument {
-    #[cfg(test)]
-    pub fn objects_len(&self) -> usize {
-        self.objects.len()
+    fn build_pages_tree(
+        &self,
+        objects: &mut ObjectStore,
+        pages_attr: Option<&[u8]>,
+    ) -> Result<PdfObjId, String> {
+        #[derive(Clone)]
+        enum Tree {
+            Leaf {
+                id: PdfObjId,
+                pages: Vec<PdfObjId>,
+                count: usize,
+            },
+            Branch {
+                id: PdfObjId,
+                children: Vec<Tree>,
+                count: usize,
+            },
+        }
+        impl Tree {
+            fn id(&self) -> PdfObjId {
+                match self {
+                    Tree::Leaf { id, .. } | Tree::Branch { id, .. } => *id,
+                }
+            }
+            fn count(&self) -> usize {
+                match self {
+                    Tree::Leaf { count, .. } | Tree::Branch { count, .. } => *count,
+                }
+            }
+        }
+
+        let mut level = Vec::new();
+        for pages_object in &self.pages_objects {
+            let pages: Vec<_> = self
+                .pages
+                .iter()
+                .filter(|page| page.parent == *pages_object)
+                .map(|page| page.object)
+                .collect();
+            if !pages.is_empty() {
+                level.push(Tree::Leaf {
+                    id: *pages_object,
+                    count: pages.len(),
+                    pages,
+                });
+            }
+        }
+        if level.is_empty() {
+            return Err("no pages in PDF page tree".to_string());
+        }
+        while level.len() > 1 {
+            let mut next = Vec::new();
+            for chunk in level.chunks(6) {
+                let id = objects.reserve(PdfObjectKind::Pages);
+                let count = chunk.iter().map(Tree::count).sum();
+                next.push(Tree::Branch {
+                    id,
+                    children: chunk.to_vec(),
+                    count,
+                });
+            }
+            level = next;
+        }
+        let root = level.pop().expect("checked non-empty");
+
+        fn fill(
+            tree: &Tree,
+            parent: Option<PdfObjId>,
+            objects: &mut ObjectStore,
+            pages_attr: Option<&[u8]>,
+            is_root: bool,
+        ) -> Result<(), String> {
+            let (id, count, kids) = match tree {
+                Tree::Leaf { id, pages, count } => (*id, *count, pages.clone()),
+                Tree::Branch {
+                    id,
+                    children,
+                    count,
+                } => {
+                    for child in children {
+                        fill(child, Some(*id), objects, pages_attr, false)?;
+                    }
+                    (*id, *count, children.iter().map(Tree::id).collect())
+                }
+            };
+            let mut body = format!("<< /Type /Pages\n/Count {count}\n/Kids [");
+            for (index, kid) in kids.iter().enumerate() {
+                if index > 0 {
+                    body.push(' ');
+                }
+                body.push_str(&format!("{} 0 R", kid.0));
+            }
+            body.push_str("]\n");
+            if let Some(parent) = parent {
+                body.push_str(&format!("/Parent {} 0 R\n", parent.0));
+            }
+            if is_root {
+                if let Some(attr) = pages_attr {
+                    if !attr.is_empty() {
+                        body.push_str(&String::from_utf8_lossy(attr));
+                        body.push('\n');
+                    }
+                }
+            }
+            body.push_str(">>");
+            objects.put(id, body.into_bytes());
+            Ok(())
+        }
+
+        let root_id = root.id();
+        fill(&root, None, objects, pages_attr, true)?;
+        Ok(root_id)
     }
 }
 
@@ -451,26 +638,103 @@ mod tests {
 
     #[test]
     fn pages_commit_and_serialize_without_unfilled_slots() {
+        let mut objects = ObjectStore::new();
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
-        doc.commit_page(b"q Q\n".to_vec(), 1_966_080, 983_040, &[]);
-        let object_count = doc.objects_len();
-        assert!(object_count >= 4);
+        let build = doc.begin_page(&mut objects);
+        doc.finish_page(
+            &mut objects,
+            build,
+            b"q Q\n".to_vec(),
+            1_966_080,
+            983_040,
+            &[],
+            None,
+            None,
+            1,
+        )
+        .unwrap();
+        assert!(objects.len() >= 4);
         assert_eq!(doc.page_count(), 1);
     }
 
     #[test]
-    fn compression_zero_is_uncompressed_stream() {
+    fn source_allocation_points_and_six_page_tree_nodes() {
+        let mut objects = ObjectStore::new();
+        let raw = objects.add_raw(RawObjectDef {
+            stream: false,
+            attr: None,
+            file: false,
+            data: b"<< /Raw 1 >>".to_vec(),
+        });
+        assert_eq!(raw.number(), 1);
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
-        doc.commit_page(
+        let build = doc.begin_page(&mut objects);
+        assert_eq!(build.resources.number(), 2);
+        assert_eq!(build.page.number(), 3);
+        assert_eq!(build.stream.number(), 4);
+        doc.finish_page(
+            &mut objects,
+            build,
+            b"q Q\n".to_vec(),
+            1,
+            1,
+            &[],
+            None,
+            None,
+            1,
+        )
+        .unwrap();
+        assert_eq!(doc.pages_objects, vec![PdfObjId(5)]);
+        let next = objects.add_raw(RawObjectDef {
+            stream: false,
+            attr: None,
+            file: false,
+            data: b"<< /Next 2 >>".to_vec(),
+        });
+        assert_eq!(next.number(), 6);
+
+        // Pages 2..=6 reuse the first Pages object; page 7 allocates a new
+        // one, matching `<Generate parent pages object>`.
+        for total_pages in 2..=7 {
+            let build = doc.begin_page(&mut objects);
+            doc.finish_page(
+                &mut objects,
+                build,
+                b"q Q\n".to_vec(),
+                1,
+                1,
+                &[],
+                None,
+                None,
+                total_pages,
+            )
+            .unwrap();
+        }
+        assert_eq!(doc.pages_objects.len(), 2);
+        assert_eq!(doc.pages_objects[0].number(), 5);
+        assert_eq!(doc.pages_objects[1].number(), 25);
+    }
+
+    #[test]
+    fn compression_zero_is_uncompressed_stream() {
+        let mut objects = ObjectStore::new();
+        let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
+        let build = doc.begin_page(&mut objects);
+        doc.finish_page(
+            &mut objects,
+            build,
             b"q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q\n".to_vec(),
             0,
             0,
             &[],
-        );
-        let stream = doc
-            .objects
+            None,
+            None,
+            1,
+        )
+        .unwrap();
+        let stream = objects
             .bodies()
-            .find(|b| b.starts_with(b"<< /Length"))
+            .find(|b| b.starts_with(b"<<\n/Length"))
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .unwrap();
         assert!(!stream.contains("/FlateDecode"));

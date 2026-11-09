@@ -1,13 +1,17 @@
 //! Conventional PDF objects, cross-reference table and trailer (§9).
 //!
-//! The store is deliberately small and typed: slot indices are PDF object
-//! numbers (`1..`), never TeX nodes or font numbers.  A reserved slot starts
-//! unfilled; `finish` refuses to emit a file while a reserved slot is still
-//! unfilled.  This is the design's "never emit unfilled reserved slots as
-//! in-use empty objects" rule.
+//! The store is typed: slot indices are PDF object numbers (`1..`), never TeX
+//! nodes or font numbers.  Raw `\pdfobj` objects keep their source data in a
+//! persistent table (pdfTeX dumps `obj_tab`/`pdf_mem` in a format), while page,
+//! font and other runtime objects are rebuilt by the backend.  An allocated but
+//! unwritten slot becomes a conventional free xref entry, exactly as
+//! `pdftex.web`'s `<Output the obj_tab>` does; it is never emitted as an
+//! in-use empty object.
+
+use serde::{Deserialize, Serialize};
 
 /// A PDF object number.  `0` is the null object and is never stored.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PdfObjId(pub u32);
 
 impl PdfObjId {
@@ -17,7 +21,7 @@ impl PdfObjId {
 }
 
 /// An indirect reference (`<number> 0 R`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PdfRef(pub PdfObjId);
 
 impl std::fmt::Display for PdfRef {
@@ -26,37 +30,145 @@ impl std::fmt::Display for PdfRef {
     }
 }
 
+/// The source `obj_type_*` class of an object.  Only raw objects are
+/// addressable by `\pdfobj`/`\pdfrefobj`; the other kinds exist so allocation
+/// points and the persistent object-number sequence match `pdftex.web`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfObjectKind {
+    Raw,
+    Page,
+    Pages,
+    Font,
+    Other,
+}
+
+/// The source definition of a raw object (`pdfmem_obj_size` fields).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RawObjectDef {
+    /// `obj_obj_is_stream`.
+    pub stream: bool,
+    /// `obj_obj_stream_attr`, rendered at definition time.  `Some(empty)` and
+    /// `None` are distinct: the source keeps a non-null empty token list.
+    pub attr: Option<Vec<u8>>,
+    /// `obj_obj_is_file`.
+    pub file: bool,
+    /// `obj_obj_data`, rendered/expanded at definition time.
+    pub data: Vec<u8>,
+}
+
+/// One persistent object slot.  Written status, page bodies and emitted bytes
+/// are runtime state; only the source object table survives a format dump.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PdfPersistentSlot {
+    pub kind: PdfObjectKind,
+    pub raw: Option<RawObjectDef>,
+}
+
+/// The format-persistent part of `obj_tab` (`pdftex.web:33236-33290`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PdfObjectTable {
+    pub slots: Vec<PdfPersistentSlot>,
+    /// `pdf_obj_count`.
+    pub user_count: i32,
+    /// `pdf_last_obj`.
+    pub last_obj: i32,
+}
+
+struct ObjectEntry {
+    kind: PdfObjectKind,
+    raw: Option<RawObjectDef>,
+    body: Option<Vec<u8>>,
+    used: bool,
+}
+
 /// A document-owned object table.  Bodies are conventional object payloads;
 /// the `N 0 obj` wrapper and final `endobj` are added by `finish`.
 pub struct ObjectStore {
-    slots: Vec<Option<Vec<u8>>>,
+    slots: Vec<ObjectEntry>,
+    user_count: i32,
+    last_obj: i32,
+}
+
+impl Default for ObjectStore {
+    fn default() -> Self {
+        ObjectStore::new()
+    }
 }
 
 impl ObjectStore {
     pub fn new() -> ObjectStore {
-        ObjectStore { slots: Vec::new() }
+        ObjectStore {
+            slots: Vec::new(),
+            user_count: 0,
+            last_obj: 0,
+        }
     }
 
-    /// Reserve an object number and leave its body unfilled.
-    pub fn reserve(&mut self) -> PdfObjId {
-        self.slots.push(None);
+    /// Rebuild runtime state from a format table.  pdfTeX undumps the object
+    /// numbers/data but resets `obj_offset` to "not written"; emitted bodies
+    /// and written flags are therefore deliberately dropped here.
+    pub fn from_table(table: PdfObjectTable) -> ObjectStore {
+        ObjectStore {
+            slots: table
+                .slots
+                .into_iter()
+                .map(|slot| ObjectEntry {
+                    kind: slot.kind,
+                    raw: slot.raw,
+                    body: None,
+                    used: false,
+                })
+                .collect(),
+            user_count: table.user_count,
+            last_obj: table.last_obj,
+        }
+    }
+
+    /// Capture the format-persistent view.  Raw definitions survive; runtime
+    /// bodies, page/font data and written status do not.
+    pub fn capture_table(&self) -> PdfObjectTable {
+        PdfObjectTable {
+            slots: self
+                .slots
+                .iter()
+                .map(|slot| PdfPersistentSlot {
+                    kind: slot.kind,
+                    raw: if slot.kind == PdfObjectKind::Raw {
+                        slot.raw.clone()
+                    } else {
+                        None
+                    },
+                })
+                .collect(),
+            user_count: self.user_count,
+            last_obj: self.last_obj,
+        }
+    }
+
+    /// Reserve an object number of a runtime kind (page, content stream,
+    /// resource dictionary, font, ...).
+    pub fn reserve(&mut self, kind: PdfObjectKind) -> PdfObjId {
+        self.slots.push(ObjectEntry {
+            kind,
+            raw: None,
+            body: None,
+            used: false,
+        });
         PdfObjId(self.slots.len() as u32)
     }
 
-    /// Fill a previously reserved slot.
-    pub fn put(&mut self, id: PdfObjId, body: Vec<u8>) {
-        let index = id.0 as usize;
-        assert!(
-            index > 0 && index <= self.slots.len(),
-            "invalid PDF object id"
-        );
-        self.slots[index - 1] = Some(body);
+    /// `\pdfobj reserveobjnum`: reserve a raw object number and count it.
+    pub fn reserve_raw(&mut self) -> PdfObjId {
+        let id = self.reserve(PdfObjectKind::Raw);
+        self.user_count += 1;
+        self.last_obj = id.0 as i32;
+        id
     }
 
-    /// Allocate and fill one object.
-    pub fn add(&mut self, body: Vec<u8>) -> PdfObjId {
-        let id = self.reserve();
-        self.put(id, body);
+    /// Allocate and define a new raw object (`\pdfobj` without useobjnum).
+    pub fn add_raw(&mut self, def: RawObjectDef) -> PdfObjId {
+        let id = self.reserve_raw();
+        self.set_raw_def(id, def);
         id
     }
 
@@ -68,42 +180,174 @@ impl ObjectStore {
         self.slots.is_empty()
     }
 
-    #[cfg(test)]
-    pub fn bodies(&self) -> impl Iterator<Item = &Vec<u8>> {
-        self.slots.iter().flatten()
+    pub fn next_id(&self) -> u32 {
+        self.slots.len() as u32 + 1
     }
 
-    /// Serialize the header, every filled object, the conventional `xref`
-    /// table and the trailer.  `catalog` must be a filled object.
-    pub fn finish(self, catalog: PdfObjId, major: i32, minor: i32) -> Result<Vec<u8>, String> {
+    pub fn user_count(&self) -> i32 {
+        self.user_count
+    }
+
+    pub fn last_obj(&self) -> i32 {
+        self.last_obj
+    }
+
+    pub fn set_last_obj(&mut self, id: i32) {
+        self.last_obj = id;
+    }
+
+    pub fn kind(&self, id: i32) -> Option<PdfObjectKind> {
+        if id <= 0 {
+            return None;
+        }
+        self.slots.get(id as usize - 1).map(|slot| slot.kind)
+    }
+
+    pub fn is_raw(&self, id: i32) -> bool {
+        self.kind(id) == Some(PdfObjectKind::Raw)
+    }
+
+    /// `useobjnum` validity: the slot must be a reserved raw object whose
+    /// `obj_data_ptr` is still zero.  The source's raw-object path is the
+    /// documented contract; non-raw slots are not user object numbers.
+    pub fn raw_slot_available(&self, id: i32) -> bool {
+        if id <= 0 {
+            return false;
+        }
+        self.slots
+            .get(id as usize - 1)
+            .is_some_and(|slot| slot.kind == PdfObjectKind::Raw && slot.raw.is_none())
+    }
+
+    pub fn set_raw_def(&mut self, id: PdfObjId, def: RawObjectDef) -> bool {
+        let Some(slot) = self.slots.get_mut(id.0 as usize - 1) else {
+            return false;
+        };
+        if slot.kind != PdfObjectKind::Raw || slot.raw.is_some() {
+            return false;
+        }
+        slot.raw = Some(def);
+        true
+    }
+
+    pub fn raw_def(&self, id: i32) -> Option<&RawObjectDef> {
+        if id <= 0 {
+            return None;
+        }
+        self.slots
+            .get(id as usize - 1)
+            .filter(|slot| slot.kind == PdfObjectKind::Raw)
+            .and_then(|slot| slot.raw.as_ref())
+    }
+
+    pub fn raw_is_written(&self, id: i32) -> bool {
+        if id <= 0 {
+            return false;
+        }
+        self.slots
+            .get(id as usize - 1)
+            .is_some_and(|slot| slot.kind == PdfObjectKind::Raw && slot.used)
+    }
+
+    pub fn mark_raw_written(&mut self, id: i32, body: Vec<u8>) -> bool {
+        if id <= 0 {
+            return false;
+        }
+        let Some(slot) = self.slots.get_mut(id as usize - 1) else {
+            return false;
+        };
+        if slot.kind != PdfObjectKind::Raw || slot.used {
+            return false;
+        }
+        slot.body = Some(body);
+        slot.used = true;
+        true
+    }
+
+    /// Fill a runtime object.  This is the only path that marks a non-raw
+    /// object in-use; a referenced raw object must use `mark_raw_written`.
+    pub fn put(&mut self, id: PdfObjId, body: Vec<u8>) {
+        let index = id.0 as usize;
+        assert!(
+            index > 0 && index <= self.slots.len(),
+            "invalid PDF object id"
+        );
+        self.slots[index - 1].body = Some(body);
+        self.slots[index - 1].used = true;
+    }
+
+    pub fn add(&mut self, kind: PdfObjectKind, body: Vec<u8>) -> PdfObjId {
+        let id = self.reserve(kind);
+        self.put(id, body);
+        id
+    }
+
+    #[cfg(test)]
+    pub fn bodies(&self) -> impl Iterator<Item = &Vec<u8>> {
+        self.slots.iter().filter_map(|slot| slot.body.as_ref())
+    }
+
+    /// Serialize the header, every in-use object, the conventional `xref`
+    /// table and the trailer.  Allocated-but-unwritten slots become free
+    /// entries (pdfTeX's `is_obj_written` test).  `catalog` must be filled.
+    pub fn finish(&self, catalog: PdfObjId, major: i32, minor: i32) -> Result<Vec<u8>, String> {
         for (index, slot) in self.slots.iter().enumerate() {
-            if slot.is_none() {
+            if slot.used && slot.body.is_none() {
                 return Err(format!(
-                    "reserved PDF object {} was never filled",
+                    "PDF object {} was marked used but never filled",
                     index + 1
                 ));
             }
         }
-        let mut out =
-            Vec::with_capacity(256 + self.slots.iter().flatten().map(Vec::len).sum::<usize>());
+        let mut out = Vec::with_capacity(
+            256 + self
+                .slots
+                .iter()
+                .filter_map(|s| s.body.as_ref())
+                .map(Vec::len)
+                .sum::<usize>(),
+        );
         out.extend_from_slice(format!("%PDF-{major}.{minor}\n").as_bytes());
         // Binary marker, as pdfTeX writes; not semantically meaningful.
         out.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
 
         let mut offsets = vec![0usize; self.slots.len() + 1];
-        for (index, body) in self.slots.iter().enumerate() {
+        for (index, slot) in self.slots.iter().enumerate() {
+            if !slot.used {
+                continue;
+            }
             let number = index + 1;
             offsets[number] = out.len();
             out.extend_from_slice(format!("{number} 0 obj\n").as_bytes());
-            out.extend_from_slice(body.as_ref().expect("checked above"));
-            out.extend_from_slice(b"\nendobj\n");
+            let body = slot.body.as_ref().expect("checked above");
+            out.extend_from_slice(body);
+            if !body.is_empty() && !body.ends_with(b"\n") {
+                out.push(b'\n');
+            }
+            out.extend_from_slice(b"endobj\n");
         }
+
+        // Conventional free list: object 0 links to the first free object;
+        // each free object links to the next.
+        let mut free_next = vec![0usize; self.slots.len() + 1];
+        let mut first_free = 0usize;
+        for number in (1..=self.slots.len()).rev() {
+            if offsets[number] == 0 {
+                free_next[number] = first_free;
+                first_free = number;
+            }
+        }
+        free_next[0] = first_free;
 
         let xref_offset = out.len();
         out.extend_from_slice(format!("xref\n0 {}\n", self.slots.len() + 1).as_bytes());
-        out.extend_from_slice(b"0000000000 65535 f \n");
-        for entry in offsets.iter().skip(1) {
-            out.extend_from_slice(format!("{entry:010} 00000 n \n").as_bytes());
+        out.extend_from_slice(format!("{:010} 65535 f \n", free_next[0]).as_bytes());
+        for number in 1..=self.slots.len() {
+            if offsets[number] != 0 {
+                out.extend_from_slice(format!("{:010} 00000 n \n", offsets[number]).as_bytes());
+            } else {
+                out.extend_from_slice(format!("{:010} 00000 f \n", free_next[number]).as_bytes());
+            }
         }
         out.extend_from_slice(
             format!(
@@ -122,20 +366,35 @@ impl ObjectStore {
 mod tests {
     use super::*;
 
-    #[test]
-    fn unfilled_slots_are_rejected() {
-        let mut store = ObjectStore::new();
-        let reserved = store.reserve();
-        let catalog = store.add(b"<< /Type /Catalog >>".to_vec());
-        let error = store.finish(catalog, 1, 4).unwrap_err();
-        assert!(error.contains(&format!("object {}", reserved.number())));
+    fn def(data: &[u8]) -> RawObjectDef {
+        RawObjectDef {
+            stream: false,
+            attr: None,
+            file: false,
+            data: data.to_vec(),
+        }
     }
 
     #[test]
-    fn conventional_xref_points_at_each_object() {
+    fn unfilled_slots_become_free_entries() {
         let mut store = ObjectStore::new();
-        let first = store.add(b"<< /A 1 >>".to_vec());
-        let catalog = store.add(b"<< /Type /Catalog >>".to_vec());
+        let reserved = store.reserve_raw();
+        let raw = store.add_raw(def(b"<< /A 1 >>"));
+        let catalog = store.add(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec());
+        let bytes = store.finish(catalog, 1, 4).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains(&format!("{:010} 00000 f", 0)), "{text}");
+        assert_eq!(reserved.number(), 1);
+        assert_eq!(raw.number(), 2);
+        // Only the catalog is in-use; both raw objects were never referenced.
+        assert_eq!(text.matches(" 00000 n ").count(), 1, "{text}");
+    }
+
+    #[test]
+    fn conventional_xref_points_at_each_in_use_object() {
+        let mut store = ObjectStore::new();
+        let first = store.add(PdfObjectKind::Other, b"<< /A 1 >>".to_vec());
+        let catalog = store.add(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec());
         let bytes = store.finish(catalog, 1, 4).unwrap();
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.starts_with("%PDF-1.4\n"));
@@ -146,5 +405,30 @@ mod tests {
         assert!(text.contains(&format!("{first_offset:010} 00000 n")));
         assert!(text.contains(&format!("/Root {} 0 R", catalog.number())));
         assert_eq!(first.number(), 1);
+    }
+
+    #[test]
+    fn persistent_table_round_trips_raw_defs_and_numbering() {
+        let mut store = ObjectStore::new();
+        let reserved = store.reserve_raw();
+        let defined = store.add_raw(RawObjectDef {
+            stream: true,
+            attr: Some(b"/Type /Demo".to_vec()),
+            file: false,
+            data: b"DATA".to_vec(),
+        });
+        store.mark_raw_written(defined.number() as i32, b"body".to_vec());
+        let table = store.capture_table();
+        assert_eq!(table.slots.len(), 2);
+        assert_eq!(table.last_obj, defined.number() as i32);
+        assert!(table.slots[0].raw.is_none());
+        assert_eq!(table.slots[1].raw.as_ref().unwrap().data, b"DATA");
+        let restored = ObjectStore::from_table(table);
+        assert_eq!(restored.len(), 2);
+        assert_eq!(restored.last_obj(), defined.number() as i32);
+        assert!(!restored.raw_is_written(defined.number() as i32));
+        assert!(restored.raw_def(defined.number() as i32).is_some());
+        assert_eq!(restored.next_id(), 3);
+        assert_eq!(reserved.number(), 1);
     }
 }

@@ -1,0 +1,12 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\font\tenrm=cmr10
+\pdfobj{<< /Type /ExtGState /ca 0.5 /CA 0.5 >>}
+\pdfpageresources{/ExtGState << /GS1 1 0 R >>}
+\shipout\vbox{%
+  \pdfrefobj 1
+  \hbox{\tenrm A\pdfliteral{/GS1 gs}\vrule width 20pt height 5pt}%
+}
+\end

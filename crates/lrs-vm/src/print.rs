@@ -933,6 +933,8 @@ impl Vm {
                 crate::scan::GLUE_EXPR_CODE => "glueexpr",
                 crate::scan::MU_EXPR_CODE => "muexpr",
                 crate::pdfext::PDFTEX_VERSION_CODE => "pdftexversion",
+                crate::pdfext::PDF_LAST_OBJ_CODE => "pdflastobj",
+                crate::pdfext::PDF_RETVAL_CODE => "pdfretval",
                 crate::pdfext::PDF_LAST_X_POS_CODE => "pdflastxpos",
                 crate::pdfext::PDF_LAST_Y_POS_CODE => "pdflastypos",
                 crate::pdfext::ELAPSED_TIME_CODE => "pdfelapsedtime",

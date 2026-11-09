@@ -152,6 +152,10 @@ pub struct State {
     pub is_in_csname: bool,
     /// pdfTeX random-number and timer state.
     pub pdf: crate::pdfstate::PdfState,
+    /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
+    /// and emitted bodies are runtime-only; format capture keeps the typed
+    /// raw definitions and object-number sequence (schema 21).
+    pub pdf_objects: crate::pdf::object::ObjectStore,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -353,6 +357,13 @@ pub struct Vm {
     /// Runtime-only, not format state; both start at zero.
     pub(crate) pdf_last_x_pos: i32,
     pub(crate) pdf_last_y_pos: i32,
+    /// `pdf_retval` (`pdftex.web:9828`): global multi-purpose return value.
+    /// Runtime-only, starts at zero and is reset by format load.
+    pub(crate) pdf_retval: i32,
+    /// Raw objects referenced by the page currently being traversed
+    /// (`pdf_obj_list`).  Page-local runtime state; duplicates are allowed
+    /// because pdfTeX's writer skips objects already written.
+    pub(crate) pdf_pending_objects: Vec<i32>,
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
@@ -378,6 +389,7 @@ impl State {
         State {
             eqtb: Eqtb::new(),
             nodes: crate::nodes::NodeArena::new(),
+            pdf_objects: crate::pdf::object::ObjectStore::new(),
             nest: Vec::new(),
             cur_list: crate::nodes::SemanticNest::new(),
             box_specs: Vec::new(),
@@ -535,6 +547,8 @@ impl Vm {
             doing_leaders: false,
             pdf_last_x_pos: 0,
             pdf_last_y_pos: 0,
+            pdf_retval: 0,
+            pdf_pending_objects: Vec::new(),
             pdf_aborted: false,
         };
         if let Some(n) = vm.host.max_print_line {
@@ -1131,6 +1145,10 @@ impl Vm {
     fn finish_pdf_output(&mut self) -> Option<(String, usize, usize)> {
         let doc = self.pdf_doc.take()?;
         if doc.page_count() == 0 {
+            // pdfTeX opened the file at the first `\pdfobj`/shipout
+            // initialization; with no accepted pages it remains empty and
+            // `No pages of output.` is printed.
+            let _ = std::fs::write(doc.output_name(), b"");
             return None;
         }
         let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
@@ -1143,7 +1161,21 @@ impl Vm {
             self.pdftex_warn(b"no GlyphToUnicode entry has been inserted yet!");
             emit_cmaps = false;
         }
-        match doc.finish(emit_cmaps, &map) {
+        let pages_attr = {
+            let list = self.eqtb.toks_par(PDF_PAGES_ATTR_LOC);
+            if list.is_empty() {
+                None
+            } else {
+                let bytes = self.tokens_to_string(&list);
+                if bytes.is_empty() { None } else { Some(bytes) }
+            }
+        };
+        match doc.finish(
+            &mut self.state.pdf_objects,
+            emit_cmaps,
+            &map,
+            pages_attr.as_deref(),
+        ) {
             Ok(summary) => Some(summary),
             Err(e) => {
                 self.print_nl("");

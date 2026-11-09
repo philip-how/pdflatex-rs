@@ -93,8 +93,8 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(&bytes[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        20,
-        "combined persistent map must use format schema 20"
+        21,
+        "combined persistent map must use format schema 21"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true);
@@ -159,4 +159,37 @@ fn reloaded_format_can_define_and_replace_entries() {
     );
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-21 pdflatex.lfmt"]
+fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
+    let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let mut vm = Vm::new(BATCH_MODE, true);
+    vm.load_format(&path).expect("load real pdflatex format");
+    assert_eq!(
+        vm.pdf.glyph_to_unicode.len(),
+        5617,
+        "real format glyph map changed"
+    );
+    let mut numeric = 0;
+    let mut raw_hex = 0;
+    let mut undefined = 0;
+    let mut qualified = 0;
+    for (name, value) in vm.pdf.glyph_to_unicode.entries() {
+        match value {
+            GlyphUnicodeValue::Numeric(_) => numeric += 1,
+            GlyphUnicodeValue::RawHex(_) => raw_hex += 1,
+            GlyphUnicodeValue::Undefined => undefined += 1,
+        }
+        if name.starts_with(b"tfm:") {
+            qualified += 1;
+        }
+    }
+    assert_eq!((numeric, raw_hex, undefined), (5404, 213, 0));
+    assert_eq!(qualified, 953);
+    // The real format contains no user PDF objects; runtime counters and
+    // emitted state start fresh, while the persistent table itself is intact.
+    assert!(vm.state.pdf_objects.is_empty());
+    assert_eq!(vm.state.pdf_objects.last_obj(), 0);
 }

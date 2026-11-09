@@ -102,6 +102,10 @@ pub(crate) struct FormatState {
     pub shown_mode: i32,
     pub is_in_csname: bool,
     pub pdf: crate::pdfstate::PdfState,
+    /// pdfTeX dumps `obj_tab`, `pdf_mem`, `pdf_obj_count` and `pdf_last_obj`
+    /// (`pdftex.web:33236-33290`).  Only the typed raw-object table and its
+    /// number sequence persist; emitted bodies and written flags do not.
+    pub pdf_objects: crate::pdf::object::PdfObjectTable,
     pub input_stack: Vec<FormatInputState>,
     pub buffer: Vec<u8>,
     pub first: usize,
@@ -227,6 +231,7 @@ impl FormatState {
             shown_mode,
             is_in_csname,
             pdf,
+            pdf_objects,
             input_stack,
             buffer,
             first,
@@ -380,6 +385,7 @@ impl FormatState {
             shown_mode,
             is_in_csname,
             pdf,
+            pdf_objects: pdf_objects.capture_table(),
             input_stack,
             buffer,
             first,
@@ -547,6 +553,7 @@ impl FormatState {
             shown_mode: self.shown_mode,
             is_in_csname: self.is_in_csname,
             pdf: self.pdf,
+            pdf_objects: crate::pdf::object::ObjectStore::from_table(self.pdf_objects),
             input_stack,
             buffer: self.buffer,
             first: self.first,

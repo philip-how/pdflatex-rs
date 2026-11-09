@@ -774,6 +774,10 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(line);
             }
             BADNESS_CODE => self.cur_val = ScannedValue::Int(self.last_badness),
+            crate::pdfext::PDF_LAST_OBJ_CODE => {
+                self.cur_val = ScannedValue::Int(self.state.pdf_objects.last_obj())
+            }
+            crate::pdfext::PDF_RETVAL_CODE => self.cur_val = ScannedValue::Int(self.pdf_retval),
             CURRENT_IF_LEVEL_CODE => {
                 self.cur_val = ScannedValue::Int(crate::cond::current_if_level(self))
             }
