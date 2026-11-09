@@ -130,10 +130,44 @@ def ascii85(data: bytes) -> bytes:
     return bytes(out) + b"~>"
 
 
+def ascii_hex_odd_whitespace(data: bytes) -> bytes:
+    # The final byte is a space (0x20), so dropping the low nibble exercises
+    # the source odd-nibble padding; line breaks/spaces exercise whitespace.
+    encoded = ascii_hex(data)
+    assert encoded.endswith(b"20>")
+    encoded = encoded[:-2] + b">"
+    return b"\n".join(encoded[i:i + 9] for i in range(0, len(encoded), 9))
+
+
 def run_length(data: bytes) -> bytes:
     out = bytearray()
-    for start in range(0, len(data), 128):
-        chunk = data[start:start + 128]
+    index = 0
+    while index < len(data):
+        repeat = 1
+        while (
+            index + repeat < len(data)
+            and data[index + repeat] == data[index]
+            and repeat < 128
+        ):
+            repeat += 1
+        if repeat >= 3:
+            out.append(0x101 - repeat)
+            out.append(data[index])
+            index += repeat
+            continue
+        start = index
+        while index < len(data):
+            repeat = 1
+            while (
+                index + repeat < len(data)
+                and data[index + repeat] == data[index]
+                and repeat < 128
+            ):
+                repeat += 1
+            if repeat >= 3 or index - start == 128:
+                break
+            index += 1
+        chunk = data[start:index]
         out.append(len(chunk) - 1)
         out += chunk
     out.append(0x80)
@@ -163,8 +197,8 @@ def build_objects(objects: list[bytes], version: bytes = b"1.6") -> bytes:
 
 
 def build_filters() -> bytes:
-    hex_body = b"q 1 0 0 rg 10 10 40 30 re f Q"
-    rle_body = b"q 0 1 0 rg 55 10 30 20 re f Q"
+    hex_body = b"q 1 0 0 rg 10 10 40 30 re f Q "
+    rle_body = b"q 0 1 0 rg 55 10 30 20 re f Q" + b" " * 20
     chain_body = b"q 0 0 1 rg 55 40 30 30 re f Q"
     single_body = b"q 1 0 0 rg 10 45 30 20 re f Q"
     objects = [
@@ -172,7 +206,7 @@ def build_filters() -> bytes:
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 80] >>",
         b"<< /Type /Page /Parent 2 0 R /Contents [5 0 R 6 0 R 7 0 R] >>",
         b"<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>",
-        stream(ascii_hex(hex_body), b"/Filter /ASCIIHexDecode"),
+        stream(ascii_hex_odd_whitespace(hex_body), b"/Filter /ASCIIHexDecode"),
         stream(run_length(rle_body), b"/Filter /RunLengthDecode"),
         stream(ascii85(flate(chain_body)), b"/Filter [/ASCII85Decode /FlateDecode] /DecodeParms [null null]"),
         stream(ascii_hex(single_body), b"/Filter /ASCIIHexDecode"),

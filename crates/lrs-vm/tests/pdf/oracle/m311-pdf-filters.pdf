@@ -33,11 +33,11 @@ endobj
 /PTEX.FileName (./pdf-filters.pdf)
 /PTEX.PageNumber 1
 /BBox [0 0 100 80]
-/Length 89        
+/Length 110       
 >>
 stream
-q 1 0 0 rg 10 10 40 30 re f Q
-q 0 1 0 rg 55 10 30 20 re f Q
+q 1 0 0 rg 10 10 40 30 re f Q 
+q 0 1 0 rg 55 10 30 20 re f Q                    
 q 0 0 1 rg 55 40 30 30 re f Q
 endstream
 endobj
@@ -79,8 +79,8 @@ endobj
 <<
 /Producer (pdfTeX-1.40.29)
 /Creator (TeX)
-/CreationDate (D:20261110080033+11'00')
-/ModDate (D:20261110080033+11'00')
+/CreationDate (D:20261110081445+11'00')
+/ModDate (D:20261110081445+11'00')
 /Trapped /False
 /PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
 >>
@@ -89,18 +89,18 @@ xref
 0 9
 0000000000 65535 f 
 0000000236 00000 n 
-0000000498 00000 n 
-0000000746 00000 n 
+0000000519 00000 n 
+0000000767 00000 n 
 0000000132 00000 n 
 0000000015 00000 n 
-0000000822 00000 n 
-0000000879 00000 n 
-0000000928 00000 n 
+0000000843 00000 n 
+0000000900 00000 n 
+0000000949 00000 n 
 trailer
 << /Size 9
 /Root 7 0 R
 /Info 8 0 R
-/ID [<0660E56261D84DFD8F2283A805983BDD> <0660E56261D84DFD8F2283A805983BDD>] >>
+/ID [<DCD24E87C0D37BA9E946A83113FB5E00> <DCD24E87C0D37BA9E946A83113FB5E00>] >>
 startxref
-1188
+1209
 %%EOF
