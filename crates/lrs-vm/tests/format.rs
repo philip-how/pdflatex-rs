@@ -88,7 +88,7 @@ fn reload_restores_state_and_prints_preloaded_banner() {
     build_small_format(&dir);
     fs::write(
         dir.join("use.tex"),
-        "\\message{\\hello}\\showthe\\count5\\message{\\fontname\\f}\\end\n",
+        "\\message{\\hello}\\message{COUNT=\\the\\count5}\\message{\\fontname\\f}\\end\n",
     )
     .expect("use source");
     let out = run(
@@ -108,7 +108,7 @@ fn reload_restores_state_and_prints_preloaded_banner() {
         "banner lacks the preloaded format: {first:?}"
     );
     assert!(log.contains("Hello"));
-    assert!(log.contains("> 42."));
+    assert!(log.contains("COUNT=42"), "restored count differs:\n{log}");
     assert!(log.contains("cmr10"));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -299,7 +299,11 @@ fn patterns_are_rejected_outside_initex() {
             "use.tex",
         ],
     );
-    assert!(out.status.success());
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "recovered \\patterns error must exit 1"
+    );
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(
         log.contains("! Patterns can be loaded only by INITEX."),
@@ -325,7 +329,11 @@ fn dump_finalizes_the_hyphenation_trie() {
             "use.tex",
         ],
     );
-    assert!(out.status.success());
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "recovered late-\\patterns error must exit 1"
+    );
     let log = fs::read_to_string(dir.join("use.log")).expect("use log");
     assert!(
         log.contains("! Too late for \\patterns."),
