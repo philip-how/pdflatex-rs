@@ -3,17 +3,24 @@
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
-## User pause pending — overrides the work queue
+## USER-PAUSED — wait for explicit go-ahead
 
-User requested a couple-day pause after the CURRENT DeepSeek font-identity
-worker finishes because Codex weekly usage is nearly exhausted. Let that
-worker finish/checkpoint only. On completion record its exact result and
-preserved ref, disable the remaining pricing task, and STOP. Do not launch
-GPT review, re-review, another implementation task or automatic resumption.
-Wait for the user's explicit go-ahead; do not schedule a two-day restart.
-Current task suffix: d3f6585d-1526-4e3e-a5f7-2b4d38e18d4a (OpenCode Go).
-Pricing hard stop still applies before 2026-11-10T00:55:00.000Z if it remains
-active. Scheduled task75b3d8e5 is now STOP-ONLY and must not chain a resume.
+The current DeepSeek worker completed and pushed its checkpoint. Work is now
+paused at the user's request for a couple days due Codex weekly usage.
+No reviews, merges, implementation tasks or automatic restarts are authorized
+until the user resumes. Scheduled pricing task75b3d8e5-e3ff-45ee-bf56-ee5278c612be
+is DISABLED; on explicit resume recheck UTC and restore the next pricing pause
+before launching paid DeepSeek.
+
+Preserved UNMERGED feature: origin/t3/fix-font-cache-identity,
+8628d0cca262b01ea8a60dbbe220e54f2658a038. Source-keyed font program/descriptor
+identity and PS first-link selection corrected; implementation reports full
+suite GREEN (203 PDF tests, 308 trace gates). Evidence:
+/tmp/opencode/fix-fontcache-final-head-tests.log and
+/tmp/opencode/fix-fontcache-evidence/. No independent re-review performed.
+After explicit resume, inspect handoff/evidence and request ONE focused
+Sol-high correctness re-review before considering any merge. The queue below
+is historical context, not permission to restart during the pause.
 
 ## Operating lessons
 
