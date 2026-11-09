@@ -119,11 +119,21 @@ next.  Keep it short; replace, don't append history.
    Fresh genuine schema18 format retained at
    /tmp/opencode/m34fmt-final/pdflatex.lfmt; clean two-page xcolor article
    independently matches media/streams/raster/font/CMap, maps remain5617.
-5. **Next implementation:** genuine pdfsave/pdfrestore/pdfsetmatrix graphics
-   state and source coordinate/matrix semantics, with graphicx rotation/
-   scaling probes where supported. DeepSeek isolated feature, no stubs,
-   one batched GPT review. Hard stop2026-11-09T05:55:00.000Z.
-6. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
+5. **Graphics state merged:** reviewed 2c1d627 plus narrow parser fixes
+   3b19b92. Source schema19, 307 gates, 70 PDF tests; final full VM/kpse/
+   trace/reload GREEN (/tmp/lrs-m35-parser-full-tests.log). Sol review
+   verified all rendering/state/format/graphicx crosscases and found only
+   NUL termination and NaN-payload syntax. Fixed, live NUL oracle added and
+   malformed NaN cases explicitly fatal; original emission remains intact.
+   No repeated broad review. Genuine schema19 format retained at
+   /tmp/lrs-vm-latex-fmt.EH82S6/ours/pdflatex.lfmt; graphicx+xcolor articles
+   independently verified error-free with exact PDF/font gates.
+6. **Next implementation: save-position primitives**, genuine pdfsavepos,
+   pdflastxpos/pdflastypos shipout-time semantics and package/aux probes.
+   DeepSeek isolated feature; checkpoint before05:55UTC even if unfinished.
+   Next fresh serialized variant may take schema20. No links/forms/image
+   scope creep; later object/reference and annotation work follows.
+7. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
    primitives, font formats/transformations/map updates, microtype and
    broader conformance. PLAN.md governs order. No PRs, no Actions; local
    verification only. Avoid speculative parallel tracks or repeated broad
