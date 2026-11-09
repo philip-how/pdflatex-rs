@@ -1972,8 +1972,8 @@ fn raw_dictionaries_preserve_non_utf8_bytes_and_resource_identity() {
     }
     assert_eq!(
         object_body(&bytes, 2),
-        b"<< /Bin (\xff) >>",
-        "raw object data lost its non-UTF-8 byte"
+        b"<< /Bin (\xff\x00END) >>",
+        "raw object data lost its non-UTF-8/NUL bytes"
     );
     let resources = object_body(&bytes, 3);
     assert!(

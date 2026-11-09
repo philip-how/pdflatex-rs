@@ -179,9 +179,9 @@ suite and **307** trace gates are unchanged.  Committed pinned pdfTeX
 - `m37-immediate-digits`, `m37-seven-pages` — source config/allocation
   points, including the seventh-page Pages allocation.
 - `m37-byte-dicts` — non-UTF-8 ExtGState resource name plus literal,
-  `^^ff` page attribute, `^^fe` root attribute, binary object data,
-  CropBox/Rotate/MediaBox Page bytes and 144 dpi raster; object 1/2/3 bytes
-  and Page/Pages bodies match the pinned oracle.
+  `^^ff` page attribute, `^^fe` root attribute, object data with FF and NUL
+  bytes, CropBox/Rotate/MediaBox Page bytes and 144 dpi raster; object 1/2/3
+  bytes and Page/Pages bodies match the pinned oracle.
 - `m37-deferred-tokens` — non-stream data, stream attr and `file` name all
   render after `\escapechar=-1` at write; objects are byte-identical to
   pdfTeX (`(relax )`, `(relax )`, file payload).
