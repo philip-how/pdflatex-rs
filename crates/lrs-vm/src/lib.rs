@@ -1340,6 +1340,7 @@ impl Vm {
             &map,
             pages_attr.as_deref(),
             metadata,
+            &mut self.pdf_font_cache,
         ) {
             Ok(summary) => Some(summary),
             Err(e) => {

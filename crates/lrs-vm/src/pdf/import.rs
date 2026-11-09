@@ -109,12 +109,6 @@ pub struct SourceDocument {
     /// Destination objects allocated but not yet written.
     pub queue: Vec<(PdfObjId, ObjectId)>,
     pub written: HashSet<PdfObjId>,
-    /// `fd_tree` sharing for replacement descriptors/programs/BaseFont names,
-    /// keyed by the map PostScript name.  Runtime-only, like the source AVL
-    /// trees.
-    pub replacement_descriptors: HashMap<String, PdfObjId>,
-    pub replacement_font_files: HashMap<String, PdfObjId>,
-    pub replacement_font_names: HashMap<String, PdfObjId>,
 }
 
 impl SourceDocument {
@@ -131,9 +125,6 @@ impl SourceDocument {
             map: HashMap::new(),
             queue: Vec::new(),
             written: HashSet::new(),
-            replacement_descriptors: HashMap::new(),
-            replacement_font_files: HashMap::new(),
-            replacement_font_names: HashMap::new(),
         })
     }
 
@@ -1041,6 +1032,7 @@ struct ReplacementInfo {
     face: std::rc::Rc<crate::pdf::font::FontFace>,
     encoding: crate::pdf::sourcefont::SourceEncoding,
     source_stem_v: i32,
+    descriptor_ref: ObjectId,
     font_dict: Dictionary,
 }
 
@@ -1127,6 +1119,7 @@ fn replacement_info(
         face,
         encoding,
         source_stem_v,
+        descriptor_ref,
         font_dict: font_dict.clone(),
     }))
 }
@@ -1137,35 +1130,31 @@ fn write_replacement_font(
     font_id: ObjectId,
     info: ReplacementInfo,
     compress_level: i32,
+    faces: &mut crate::pdf::font::FontCache,
 ) -> Result<PdfObjId, ImportError> {
     let face = info.face;
     let ps_name = face.ps_name.clone();
 
-    let file_id = if let Some(id) = source.replacement_font_files.get(&ps_name) {
-        *id
+    let shared = faces.shared_font_objects(&ps_name);
+    let (_, name_id, descriptor_id) = if let Some(shared) = shared {
+        (
+            shared.font_file,
+            shared.name.unwrap_or_else(|| {
+                objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes())
+            }),
+            shared.descriptor,
+        )
     } else {
         let (payload, filter) = crate::pdf::compress_bytes(&face.program, compress_level);
         let header = format!(
             "/Length1 {}\n/Length2 {}\n/Length3 {}\n",
             face.len1, face.len2, face.len3
         );
-        let id = objects.add(
+        let file_id = objects.add(
             PdfObjectKind::Other,
             crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
         );
-        source.replacement_font_files.insert(ps_name.clone(), id);
-        id
-    };
-    let name_id = if let Some(id) = source.replacement_font_names.get(&ps_name) {
-        *id
-    } else {
-        let id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
-        source.replacement_font_names.insert(ps_name.clone(), id);
-        id
-    };
-    let descriptor_id = if let Some(id) = source.replacement_descriptors.get(&ps_name) {
-        *id
-    } else {
+        let name_id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
         let ascent = face.ascent.unwrap_or(face.bbox[3]);
         let cap_height = face.cap_height.unwrap_or(face.bbox[3]);
         let descent = face.descent.unwrap_or(face.bbox[1]);
@@ -1178,10 +1167,24 @@ fn write_replacement_font(
             body.push_str(&format!("/XHeight {x_height}\n"));
         }
         body.push_str(&format!("/FontFile {} 0 R\n>>", file_id.number()));
-        let id = objects.add(PdfObjectKind::Other, body.into_bytes());
-        source.replacement_descriptors.insert(ps_name.clone(), id);
-        id
+        let descriptor_id = objects.add(PdfObjectKind::Other, body.into_bytes());
+        faces.insert_shared_font_objects(
+            ps_name.clone(),
+            crate::pdf::font::SharedFontObjects {
+                font_file: file_id,
+                descriptor: descriptor_id,
+                name: Some(name_id),
+            },
+        );
+        (file_id, name_id, descriptor_id)
     };
+    // `addFontDesc`: references to the source descriptor resolve to this
+    // replacement descriptor instead of copying the original.  An earlier
+    // generic copy wins, as in the source InObj list.
+    source
+        .map
+        .entry(info.descriptor_ref)
+        .or_insert(descriptor_id);
 
     let encoding_id = objects.add(
         PdfObjectKind::Other,
@@ -1268,6 +1271,7 @@ pub fn write_page_resources(
                                     *font_id,
                                     info,
                                     compress_level,
+                                    faces,
                                 )?,
                                 None => {
                                     let id = copy_reference(

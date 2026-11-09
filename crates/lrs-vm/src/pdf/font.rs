@@ -95,6 +95,20 @@ pub struct FontCache {
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
     /// subset tag.  Shared across every inclusion and page selection.
     replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
+    /// `fd_tree` sharing for replacement program/descriptor/BaseFont-name
+    /// objects across every open source PDF and native Type 1 font.
+    shared_font_objects: HashMap<String, SharedFontObjects>,
+}
+
+/// Object numbers shared for one embedded Type 1 face.  `name` is present
+/// only when an embedded-PDF replacement allocated the indirect `/BaseFont`
+/// name object; the native writer writes that name directly in its font
+/// dictionary.
+#[derive(Clone, Copy, Debug)]
+pub struct SharedFontObjects {
+    pub font_file: crate::pdf::PdfObjId,
+    pub descriptor: crate::pdf::PdfObjId,
+    pub name: Option<crate::pdf::PdfObjId>,
 }
 
 impl FontCache {
@@ -122,6 +136,14 @@ impl FontCache {
         let face = Rc::new(face);
         self.faces.insert(id, face.clone());
         Ok(face)
+    }
+
+    pub fn shared_font_objects(&self, ps_name: &str) -> Option<SharedFontObjects> {
+        self.shared_font_objects.get(ps_name).copied()
+    }
+
+    pub fn insert_shared_font_objects(&mut self, ps_name: String, objects: SharedFontObjects) {
+        self.shared_font_objects.entry(ps_name).or_insert(objects);
     }
 
     /// `lookup_fontmap` for embedded-PDF Type 1 replacement: strip the

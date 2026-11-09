@@ -157,9 +157,12 @@ shared exactly by the source reference identity.
 Replacement object identity is shared per source font reference (the `InObj`
 map), so repeated selections, pages and imports reference one font
 dictionary/encoding. Descriptor, font-file and `/BaseFont` name objects are
-cached per PostScript face in the `SourceDocument` runtime, analogous to the
-source `fd_tree`. The cache lives only while the document is open; it is not
-dumped, and the native TFM font writer keeps its own descriptor objects.
+cached per PostScript face in the runtime `FontCache`, analogous to the
+source global `fd_tree`: different source documents, repeated page selections
+and a native Type 1 TFM font with the same face all share one descriptor and
+program object. The cache is rebuilt after a format load and is never dumped.
+The `m311-pdf-fontnative` gate asserts the imported replacement and native
+`cmbx10` font reference the same descriptor and match the oracle raster.
 
 ## Profile boundaries (explicit)
 
@@ -258,6 +261,9 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   substitution appears. `pdf_font_replacement_policy_is_rechecked_after_schema27_load`
   builds a format at fixed 0, changes to 1 before `\dump`, reloads, and
   matches this direct copy oracle.
+- `m311-pdf-fontnative` — a replaced imported CMBX10 font and a native
+  `cmbx10` TFM font in one document reference the same descriptor/program
+  object, mirroring the source `fd_tree`, with matching text/raster.
 - `m311-pdf-fontcff` / `m311-pdf-fontcffcopy` — an ordinary Type 1C source
   (raw CFF from a TeX Live OTF). The mapped case proves CFF charset/encoding
   names are extracted and the local map replaces the program with CMBX10;
@@ -275,12 +281,15 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   CFF test documents; `pdf-encrypted.pdf`/`pdf-corrupt.pdf` are inert negative
   assets. No fixture script runs in production or tests.
 
-## Live evidence (2026-11-09)
+## Live evidence (2026-11-10)
 
 - `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 139 library,
-  190 `pdf_shipout` gates (including the 11 new PDF-page gates + schema-27
-  process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
-  tests; the 308 trace gates are unchanged.
+  199 `pdf_shipout` gates (the reviewed page-inclusion suite plus the filter,
+  effective-box, negative-rotation, Type1/Type1C replacement, copyfonts,
+  native-sharing and dump/load gates), 13 format, 4 glyph-map, 2 trace-suite
+  tests, 12 kpse library tests and 1 kpse oracle test; the 308 trace gates are
+  unchanged. Log: `/tmp/opencode/final-full-tests.log` (rerun at final HEAD;
+  the focused PDF suite is `/tmp/opencode/pdf-shipout-final.log`).
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:
   `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt`, 11,325,003 bytes,
   header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.71 s, lrs-vm 8.32 s, both

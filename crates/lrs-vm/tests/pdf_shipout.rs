@@ -5365,6 +5365,38 @@ fn pdf_default_copyfonts_zero_replaces_embedded_type1_from_map() {
 }
 
 #[test]
+fn pdf_replacement_shares_descriptor_with_native_type1_font() {
+    let run = run_clean("m311-pdf-fontnative", "m311-pdf-fontnative");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import re, sys, fitz
+doc = fitz.open(sys.argv[1])
+descriptors = set()
+for page in doc:
+    for xref, _ext, _kind, _base, _res, _enc in page.get_fonts():
+        match = re.search(r"/FontDescriptor (\d+) 0 R", doc.xref_object(xref))
+        assert match, "font has no indirect descriptor"
+        descriptors.add(int(match.group(1)))
+assert len(descriptors) == 1, sorted(descriptors)
+print(next(iter(descriptors)))
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run descriptor identity reader");
+    assert!(
+        out.status.success(),
+        "imported/native CMBX10 descriptors are not shared:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn pdf_copyfonts_one_copies_embedded_type1_instead_of_replacing() {
     let run = run_clean("m311-pdf-fontcopy", "m311-pdf-fontcopy");
     verify_against_oracle(&run);

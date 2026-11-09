@@ -417,6 +417,7 @@ impl PdfDocument {
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
+        font_cache: &mut font::FontCache,
     ) {
         let compress = self.config.compress_level;
         for index in 0..self.fonts.len() {
@@ -451,15 +452,32 @@ impl PdfDocument {
                 used = font.used.clone();
                 font_object = font.object;
             }
-            let (payload, filter) = compress_bytes(&program, compress);
-            let fontfile = Self::add_stream_body(
-                objects,
-                &payload,
-                filter,
-                &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
-            );
-            let descriptor =
-                Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
+            // Source `fd_tree` is global: an imported-PDF replacement
+            // descriptor/program for this PostScript face is shared with a
+            // native TFM font.  If no imported face allocated it, create and
+            // register the native descriptor here.
+            let descriptor = if let Some(shared) = font_cache.shared_font_objects(&ps_name) {
+                shared.descriptor
+            } else {
+                let (payload, filter) = compress_bytes(&program, compress);
+                let fontfile = Self::add_stream_body(
+                    objects,
+                    &payload,
+                    filter,
+                    &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
+                );
+                let descriptor =
+                    Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
+                font_cache.insert_shared_font_objects(
+                    ps_name.clone(),
+                    font::SharedFontObjects {
+                        font_file: fontfile,
+                        descriptor,
+                        name: None,
+                    },
+                );
+                descriptor
+            };
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = Self::write_widths(objects, &info, first, last);
             let encoding = if enc_file.is_some() {
@@ -613,8 +631,9 @@ impl PdfDocument {
         map: &crate::tounicode::GlyphToUnicode,
         pages_attr: Option<&[u8]>,
         metadata: crate::pdf::meta::PdfMetaRender,
+        font_cache: &mut font::FontCache,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(objects, gentounicode, map);
+        self.write_font_objects(objects, gentounicode, map, font_cache);
         let root = self.build_pages_tree(objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline
