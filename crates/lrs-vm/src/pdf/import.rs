@@ -172,13 +172,37 @@ impl SourceDocument {
             .doc
             .get_dictionary(page_id)
             .map_err(|_| ImportError::ReadingFailed)?;
-        let media = self
+        // Poppler `PageAttrs`: MediaBox and CropBox are inherited page-tree
+        // attributes; an invalid local box is ignored and the parent value
+        // remains in effect.  The default MediaBox is US Letter.
+        let mut media = self
             .inherited_box(dict, b"MediaBox")
-            .ok_or_else(|| ImportError::Type("PDF inclusion: invalid page box".to_string()))?;
-        let crop = self.inherited_box(dict, b"CropBox").unwrap_or(media);
-        let bleed = self.inherited_box(dict, b"BleedBox").unwrap_or(crop);
-        let trim = self.inherited_box(dict, b"TrimBox").unwrap_or(crop);
-        let art = self.inherited_box(dict, b"ArtBox").unwrap_or(crop);
+            .unwrap_or([0.0, 0.0, 612.0, 792.0]);
+        let mut crop = self.inherited_box(dict, b"CropBox").unwrap_or(media);
+        // `PageAttrs` clamps the page's CropBox extents to MediaBox before
+        // clipping all selected boxes.  The dimension check is the source
+        // `isPage` branch (only a /Type /Page node).
+        if is_page_dict(dict) {
+            if crop[2] - crop[0] > media[2] - media[0] {
+                crop[0] = media[0];
+                crop[2] = media[2];
+            }
+            if crop[3] - crop[1] > media[3] - media[1] {
+                crop[1] = media[1];
+                crop[3] = media[3];
+            }
+        }
+        // Bleed/Trim/Art are not inherited attributes in Poppler: each starts
+        // from the effective CropBox, then a valid local box replaces it.
+        let bleed = self.local_box(dict, b"BleedBox").unwrap_or(crop);
+        let trim = self.local_box(dict, b"TrimBox").unwrap_or(crop);
+        let art = self.local_box(dict, b"ArtBox").unwrap_or(crop);
+        // `PageAttrs::clipBoxes()` clamps every effective box to MediaBox.
+        media = clip_box(media, media);
+        crop = clip_box(crop, media);
+        let bleed = clip_box(bleed, media);
+        let trim = clip_box(trim, media);
+        let art = clip_box(art, media);
         let bbox = match pagebox_spec {
             BOX_SPEC_MEDIA => media,
             BOX_SPEC_CROP => crop,
@@ -224,26 +248,67 @@ impl SourceDocument {
         ))
     }
 
+    /// Inherited box with Poppler `readBox` validation.  A malformed local
+    /// box does not mask a valid ancestor value, and all-zero boxes are
+    /// invalid.  Coordinates are normalized to increasing order.
     fn inherited_box(&self, page: &Dictionary, key: &[u8]) -> Option<[f64; 4]> {
-        self.inherited(page, key).and_then(|obj| {
+        let mut dict = page;
+        for _ in 0..64 {
+            if let Ok(obj) = dict.get(key) {
+                if let Some(bbox) = self.read_box(obj) {
+                    return Some(bbox);
+                }
+            }
+            let parent = dict.get(b"Parent").ok()?.as_reference().ok()?;
+            dict = self.doc.get_dictionary(parent).ok()?;
+        }
+        None
+    }
+
+    /// Non-inherited page box (`BleedBox`/`TrimBox`/`ArtBox`).
+    fn local_box(&self, page: &Dictionary, key: &[u8]) -> Option<[f64; 4]> {
+        page.get(key).ok().and_then(|obj| self.read_box(obj))
+    }
+
+    fn read_box(&self, obj: &Object) -> Option<[f64; 4]> {
+        let obj = self.resolve(obj)?;
+        let array = obj.as_array().ok()?;
+        if array.len() != 4 {
+            return None;
+        }
+        let mut values = [0.0; 4];
+        for (slot, obj) in values.iter_mut().zip(array.iter()) {
             let obj = self.resolve(obj)?;
-            let array = obj.as_array().ok()?;
-            if array.len() < 4 {
-                return None;
-            }
-            let mut values = [0.0; 4];
-            for (slot, obj) in values.iter_mut().zip(array.iter()) {
-                let obj = self.resolve(obj)?;
-                *slot = object_number(obj)?;
-            }
-            Some(values)
-        })
+            *slot = object_number(obj)?;
+        }
+        // Poppler rejects an all-zero box, then normalizes descending values.
+        if values == [0.0, 0.0, 0.0, 0.0] {
+            return None;
+        }
+        if values[0] > values[2] {
+            values.swap(0, 2);
+        }
+        if values[1] > values[3] {
+            values.swap(1, 3);
+        }
+        Some(values)
     }
 
     fn inherited_int(&self, page: &Dictionary, key: &[u8]) -> Option<i32> {
-        self.inherited(page, key)
-            .and_then(|obj| self.resolve(obj))
-            .and_then(|obj| object_number(obj).map(|n| n as i32))
+        let mut dict = page;
+        for _ in 0..64 {
+            if let Ok(obj) = dict.get(key) {
+                if let Some(value) = self.resolve(obj).and_then(|obj| match obj {
+                    Object::Integer(value) => Some(*value as i32),
+                    _ => None,
+                }) {
+                    return Some(value);
+                }
+            }
+            let parent = dict.get(b"Parent").ok()?.as_reference().ok()?;
+            dict = self.doc.get_dictionary(parent).ok()?;
+        }
+        None
     }
 
     fn inherited_number(&self, page: &Dictionary, key: &[u8]) -> Option<f64> {
@@ -349,6 +414,56 @@ impl SourceDocument {
         Err(ImportError::DestinationNotPage(name.to_vec()))
     }
 
+    /// Decode one Contents stream through its full `/Filter` chain.  This
+    /// extends lopdf's Flate/LZW/ASCII85 coverage with ASCIIHexDecode and
+    /// RunLengthDecode and honours a per-filter `/DecodeParms` array.  An
+    /// absent filter means the bytes are already content; a present but
+    /// undecodable filter is an error, never permission to copy encoded
+    /// bytes into an unfiltered Form stream.
+    fn decode_stream(&self, stream: &Stream) -> Result<Vec<u8>, ImportError> {
+        let Some(filter) = stream.dict.get(b"Filter").ok() else {
+            return Ok(stream.content.clone());
+        };
+        let filter = self.resolve(filter).unwrap_or(filter);
+        if matches!(filter, Object::Null) {
+            return Ok(stream.content.clone());
+        }
+        let names: Vec<Vec<u8>> = match filter {
+            Object::Name(name) => vec![name.clone()],
+            Object::Array(items) => {
+                let mut names = Vec::with_capacity(items.len());
+                for item in items {
+                    let item = self.resolve(item).unwrap_or(item);
+                    let name = item.as_name().map_err(|_| {
+                        ImportError::Type(
+                            "PDF inclusion: invalid content stream filter".to_string(),
+                        )
+                    })?;
+                    names.push(name.to_vec());
+                }
+                names
+            }
+            _ => {
+                return Err(ImportError::Type(
+                    "PDF inclusion: invalid content stream filter".to_string(),
+                ));
+            }
+        };
+        let params = stream
+            .dict
+            .get(b"DecodeParms")
+            .ok()
+            .map(|value| self.resolve(value).unwrap_or(value));
+        let mut input = stream.content.as_slice();
+        let mut output = Vec::new();
+        for (index, name) in names.iter().enumerate() {
+            let filter_params = decode_params(params, index, names.len(), self);
+            output = decode_filter(name, filter_params, input)?;
+            input = &output;
+        }
+        Ok(output)
+    }
+
     pub fn resolve<'a>(&'a self, obj: &'a Object) -> Option<&'a Object> {
         let mut obj = obj;
         for _ in 0..64 {
@@ -359,6 +474,37 @@ impl SourceDocument {
         }
         None
     }
+}
+
+fn is_page_dict(dict: &Dictionary) -> bool {
+    matches!(dict.get(b"Type"), Ok(Object::Name(name)) if name == b"Page")
+}
+
+/// Poppler `PDFRectangle::clipTo`: clamp each coordinate to the enclosing
+/// rectangle independently.  A crossing box can therefore collapse/descend;
+/// the caller's later normalization matches `read_pdf_info`.
+fn clip_box(mut bbox: [f64; 4], outer: [f64; 4]) -> [f64; 4] {
+    if bbox[0] < outer[0] {
+        bbox[0] = outer[0];
+    } else if bbox[0] > outer[2] {
+        bbox[0] = outer[2];
+    }
+    if bbox[2] < outer[0] {
+        bbox[2] = outer[0];
+    } else if bbox[2] > outer[2] {
+        bbox[2] = outer[2];
+    }
+    if bbox[1] < outer[1] {
+        bbox[1] = outer[1];
+    } else if bbox[1] > outer[3] {
+        bbox[1] = outer[3];
+    }
+    if bbox[3] < outer[1] {
+        bbox[3] = outer[1];
+    } else if bbox[3] > outer[3] {
+        bbox[3] = outer[3];
+    }
+    bbox
 }
 
 fn object_number(obj: &Object) -> Option<f64> {
@@ -692,9 +838,7 @@ pub fn page_contents(
                 let stream = item.as_stream().map_err(|_| {
                     ImportError::Type("PDF inclusion: invalid content stream type".to_string())
                 })?;
-                let decoded = stream
-                    .decompressed_content()
-                    .unwrap_or_else(|_| stream.content.clone());
+                let decoded = source.decode_stream(stream)?;
                 out.extend_from_slice(&decoded);
                 if index + 1 < array.len() {
                     out.push(b'\n');
@@ -705,6 +849,129 @@ pub fn page_contents(
         // The contents are optional; the source includes an empty stream.
         _ => Ok(PageContents::Decoded(Vec::new())),
     }
+}
+
+fn decode_params<'a>(
+    params: Option<&'a Object>,
+    index: usize,
+    count: usize,
+    source: &'a SourceDocument,
+) -> Option<&'a Dictionary> {
+    let params = params?;
+    match params {
+        Object::Array(items) if count > 1 => {
+            let item = items.get(index)?;
+            source.resolve(item)?.as_dict().ok()
+        }
+        Object::Array(items) => {
+            let item = items.first()?;
+            source.resolve(item)?.as_dict().ok()
+        }
+        Object::Dictionary(dict) => Some(dict),
+        _ => None,
+    }
+}
+
+/// One lossless content-stream filter.  Flate/LZW/ASCII85 keep the reviewed
+/// lopdf decoder; ASCIIHex and RunLength implement the pinned xpdf stream
+/// semantics (whitespace, optional `>` terminator, odd-nibble padding and the
+/// 0x80 RunLength EOD).
+fn decode_filter(
+    name: &[u8],
+    params: Option<&Dictionary>,
+    input: &[u8],
+) -> Result<Vec<u8>, ImportError> {
+    let mut temp = Stream::new(Dictionary::new(), input.to_vec());
+    match name {
+        b"ASCIIHexDecode" | b"AHx" => decode_ascii_hex(input),
+        b"RunLengthDecode" | b"RL" => Ok(decode_run_length(input)),
+        b"FlateDecode" | b"Fl" | b"LZWDecode" | b"LZW" | b"ASCII85Decode" | b"A85" => {
+            let filter_name = match name {
+                b"Fl" => b"FlateDecode".as_slice(),
+                b"LZW" => b"LZWDecode".as_slice(),
+                b"A85" => b"ASCII85Decode".as_slice(),
+                other => other,
+            };
+            temp.dict
+                .set("Filter", Object::Name(filter_name.to_vec()));
+            if let Some(params) = params {
+                temp.dict
+                    .set("DecodeParms", Object::Dictionary(params.clone()));
+            }
+            temp.decompressed_content().map_err(|_| {
+                ImportError::Type(format!(
+                    "PDF inclusion: cannot decode content stream filter <{}>",
+                    String::from_utf8_lossy(name)
+                ))
+            })
+        }
+        other => Err(ImportError::Type(format!(
+            "PDF inclusion: unsupported content stream filter <{}>",
+            String::from_utf8_lossy(other)
+        ))),
+    }
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        _ => None,
+    }
+}
+
+fn decode_ascii_hex(input: &[u8]) -> Result<Vec<u8>, ImportError> {
+    let mut out = Vec::with_capacity(input.len() / 2);
+    let mut high: Option<u8> = None;
+    for &byte in input {
+        if byte.is_ascii_whitespace() {
+            continue;
+        }
+        if byte == b'>' {
+            break;
+        }
+        let value = hex_value(byte).ok_or_else(|| {
+            ImportError::Type(format!(
+                "PDF inclusion: invalid ASCIIHex content stream byte <{byte:02x}>"
+            ))
+        })?;
+        match high.take() {
+            Some(high) => out.push((high << 4) | value),
+            None => high = Some(value),
+        }
+    }
+    if let Some(high) = high {
+        // The PDF spec pads a final odd nibble with zero.
+        out.push(high << 4);
+    }
+    Ok(out)
+}
+
+fn decode_run_length(input: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    while index < input.len() {
+        let length = input[index];
+        index += 1;
+        if length == 0x80 {
+            break;
+        }
+        if length < 0x80 {
+            let count = length as usize + 1;
+            let end = (index + count).min(input.len());
+            out.extend_from_slice(&input[index..end]);
+            index = end;
+        } else {
+            let count = 0x101 - length as usize;
+            let Some(&byte) = input.get(index) else {
+                break;
+            };
+            index += 1;
+            out.extend(std::iter::repeat_n(byte, count));
+        }
+    }
+    out
 }
 
 pub fn page_dictionary<'a>(

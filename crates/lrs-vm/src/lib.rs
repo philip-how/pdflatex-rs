@@ -398,9 +398,6 @@ pub struct Vm {
     /// Source `warn_pdfpagebox` (`pdftex.web:34462`): runtime-only one-shot
     /// warning flag for the obsolete page-box primitives.
     pub(crate) pdf_warn_pagebox: bool,
-    /// One-shot runtime report of the documented PDF font-replacement
-    /// boundary (`\pdfinclusioncopyfonts=0`).
-    pub(crate) pdf_copyfonts_warned: bool,
     /// Shared transparent page-group object allocated by `read_png_info`
     /// (`transparent_page_group`), its pre-write state, and the current page
     /// `/Group` value (`pdf_page_group_val`, reset per shipout).
@@ -619,7 +616,6 @@ impl Vm {
             pdf_last_ximage_pages: 0,
             pdf_last_ximage_colordepth: 0,
             pdf_warn_pagebox: true,
-            pdf_copyfonts_warned: false,
             pdf_transparent_page_group: None,
             pdf_transparent_page_group_written: false,
             pdf_page_group_val: None,

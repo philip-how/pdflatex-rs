@@ -2073,9 +2073,13 @@ impl Vm {
             })?;
         let resources = import::page_resources(&source, page_id).cloned();
         let contents =
-            import::page_contents(&source, page_id).map_err(|_error| ShipoutError::PdfError {
+            import::page_contents(&source, page_id).map_err(|error| ShipoutError::PdfError {
                 primitive: "image",
-                message: "PDF inclusion: invalid content stream",
+                message: Box::leak(
+                    String::from_utf8_lossy(&error.message())
+                        .into_owned()
+                        .into_boxed_str(),
+                ),
             })?;
         let group = import::page_group(&source, page_id).cloned();
         if entry.group_ref != 0 && group.is_none() {
@@ -2115,16 +2119,6 @@ impl Vm {
             "."
         };
         let mut warnings: Vec<Vec<u8>> = Vec::new();
-        if !self.pdf_copyfonts_warned
-            && self.eqtb.int_par(PDF_INCLUSION_COPY_FONT_CODE) == 0
-            && resources.as_ref().is_some_and(|dict| dict.get(b"Font").is_ok())
-        {
-            self.pdf_copyfonts_warned = true;
-            warnings.push(
-                b"PDF inclusion: font replacement is not implemented; copying source font program"
-                    .to_vec(),
-            );
-        }
         // `pdf_write_image` renders the expanded `attr` tokens at the source
         // write point, before `write_image` starts with `/Type`.  graphicx
         // uses this for `/Group<</S/Transparency/K false/I false>>`.
