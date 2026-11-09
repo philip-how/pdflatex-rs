@@ -85,13 +85,17 @@ KEEP=1 scripts/vm-latex-fmt.sh none
 The retained work directory is `/tmp/lrs-vm-latex-fmt.U9fB9V`; the real
 format is `/tmp/lrs-vm-latex-fmt.U9fB9V/ours/pdflatex.lfmt`, 11,318,934
 bytes with header `LRSFMT01` and schema 20.  Both engine processes exited
-0 (pinned pdfTeX 4.72 s, lrs-vm 8.22 s) and both actually dumped and
-reloaded their formats.  The driver still exits 1 because the diagnostic
-comparison first differs at normalized line 1399 on dump statistics:
-lrs-vm prints font lines such as `\font\nullfont=nullfont` where pdfTeX
-prints `31005 strings of total length 794083`.  That is the already-known
-header/dump-statistics boundary; the normalizer was not weakened and the
-comparison is not a pass claim.
+0 and wrote their formats (pinned pdfTeX 4.72 s, lrs-vm 8.22 s); the
+lrs-vm format is then reloaded by the gates below, and pinned pdfLaTeX
+reloads its own format for the zref oracle.  The driver still exits 1 because the diagnostic
+comparison differs only in the dump block: the format filename
+(`pdflatex.fmt` vs `pdflatex.lfmt`) and pdfTeX's dump-statistics lines
+(`31005 strings of total length 794083`, memory/trie/PDF statistics) which
+lrs-vm does not print.  The complete normalized diff is 24 changed lines,
+all at the end of the dump (`/tmp/schema20-acceptance/fmt-norm.diff`); there
+is no earlier difference.  That is the already-known header/dump-statistics
+boundary; the normalizer was not weakened and the comparison is not a pass
+claim.
 
 Loading the retained format with the diagnostic
 `actual_real_format_map_and_primitives` gate reports 5,617 unique glyph
