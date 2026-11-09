@@ -132,6 +132,23 @@ impl Vm {
                         _ => self.report_pdf_error(&e),
                     }
                 }
+            } else if self.cur_chr == crate::pdfext::PDF_XFORM_CODE {
+                // `do_immediate` (`pdftex.web:36222`): scan the form, then
+                // `pdf_cur_form := pdf_last_xform; pdf_ship_out(box, false)`.
+                self.do_pdfxform();
+                if self.done {
+                    return;
+                }
+                let id = self.state.pdf_objects.last_xform();
+                if let Err(e) = self.write_form_object_immediate(id) {
+                    match &e {
+                        ShipoutError::PdfError {
+                            primitive,
+                            message,
+                        } => self.pdf_error_scan(primitive, message),
+                        _ => self.report_pdf_error(&e),
+                    }
+                }
             } else {
                 self.back_input();
             }

@@ -1,0 +1,18 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\countdef\csA=8 \csA=\pdfcolorstackinit direct {1 0 0 rg}
+\countdef\csB=9 \csB=\pdfcolorstackinit page {0 0 1 rg}
+\setbox0=\hbox{\pdfcolorstack\csA push {0 0 1 rg}\pdfcolorstack\csB set {0 1 0 rg}\vrule width 3pt height 3pt}
+\pdfxform 0
+\message{A=\the\pdflastxform}
+\setbox1=\hbox{\pdfcolorstack\csA current\pdfcolorstack\csB current\vrule width 3pt height 3pt}
+\pdfxform 1
+\message{B=\the\pdflastxform}
+\shipout\vbox{%
+  \hbox{X\pdfrefxform 1 Y\pdfrefxform 2 Z}%
+  \hbox{W\pdfcolorstack\csA push {0 1 0 rg}V\pdfcolorstack\csA pop U}%
+}
+\shipout\vbox{\hbox{T\pdfrefxform 2 S\pdfcolorstack\csA current R\pdfcolorstack\csB current Q}}
+\end

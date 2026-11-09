@@ -71,6 +71,24 @@ impl GraphicsState {
     }
 
     pub fn end_page(&mut self) -> Result<(), usize> {
+        self.end_shipout()
+    }
+
+    /// `pdfshipoutbegin(false)` (`utils.c:1357`): the position stack starts
+    /// empty and form-mode matrix bookkeeping is disabled.  Form content may
+    /// still emit `q`/`cm`/`Q` bytes; only the annotation-coordinate matrix
+    /// stack is page-only.
+    pub fn begin_form(&mut self, form_height: i32) {
+        self.pos_stack.clear();
+        self.page_mode = false;
+        self.page_height = form_height;
+    }
+
+    pub fn end_form(&mut self) -> Result<(), usize> {
+        self.end_shipout()
+    }
+
+    fn end_shipout(&mut self) -> Result<(), usize> {
         // `pdfshipoutend` does not reset `page_mode`; only the next
         // `pdfshipoutbegin` does.  No whatsit executes between page
         // traversals, so this is bookkeeping fidelity.
@@ -427,6 +445,22 @@ mod tests {
         assert_eq!(state.restore(13, 20), None, "underflow has no entry");
         state.save(0, 0);
         assert_eq!(state.end_page(), Err(1), "unmatched save is reported");
+    }
+
+    #[test]
+    fn form_mode_ignores_matrix_bookkeeping_but_still_tracks_save_positions() {
+        let mut state = GraphicsState::default();
+        state.begin_form(500);
+        // utils.c:pdfsetmatrix returns success without pushing in form mode.
+        state.set_matrix(10, 20, 2.0, 0.0, 0.0, 2.0);
+        assert!(!state.matrix_used());
+        assert!(!state.page_mode);
+        state.save(10, 20);
+        assert_eq!(state.restore(14, 20), Some((4, 0)));
+        state.save(1, 2);
+        assert_eq!(state.end_form(), Err(1), "one unmatched form save remains");
+        state.begin_form(500);
+        assert!(state.end_form().is_ok(), "empty position stack is accepted");
     }
 
     #[test]

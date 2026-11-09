@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\kern 1pt\vrule width 3pt height 4pt depth 1pt\kern 1pt}
+\pdfxform attr {/A 1} resources {/B 2} 0
+\message{A=\the\pdflastxform}
+\setbox1=\hbox{\kern 2pt\pdfrefxform\pdflastxform\kern 2pt\vrule width 2pt height 2pt}
+\pdfxform resources {/C 3} 1
+\message{B=\the\pdflastxform}
+\shipout\vbox{\hbox{\pdfrefxform 2\kern 4pt\pdfrefxform 1}}
+\shipout\vbox{\hbox{\pdfrefxform 2}}
+\end

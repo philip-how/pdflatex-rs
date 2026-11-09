@@ -1783,6 +1783,9 @@ impl<'a> LineBreaker<'a> {
             Some(Node::HList(b)) | Some(Node::VList(b)) => b.width,
             Some(Node::Rule { width, .. }) => *width,
             Some(Node::Kern { width, .. }) => *width,
+            Some(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                crate::nodes::PdfWhatsit::RefXform { width, .. },
+            ))) => *width,
             _ => 0,
         }
     }

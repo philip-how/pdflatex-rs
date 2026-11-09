@@ -15,6 +15,8 @@ pub const PDFTEX_VERSION_CODE: i32 = 6;
 /// `pdf_last_obj_code` (`pdftex.web:9821`): read-only object number of the
 /// most recently created/reused raw object.
 pub const PDF_LAST_OBJ_CODE: i32 = 7;
+/// `pdf_last_xform_code` (`pdftex.web:9822`): read-only `pdf_last_xform`.
+pub const PDF_LAST_XFORM_CODE: i32 = 8;
 /// `pdf_last_annot_code`/`pdf_last_link_code` (`pdftex.web:9825`, `:9833`):
 /// the most recent annotation/start-link object number.
 pub const PDF_LAST_ANNOT_CODE: i32 = 11;
@@ -29,6 +31,8 @@ pub const RANDOM_SEED_CODE: i32 = 18;
 // `convert` codes (`pdftex.web` §50).
 pub const PDFTEX_REVISION_CODE: i32 = 7;
 pub const PDFTEX_BANNER_CODE: i32 = 8;
+/// `pdf_xform_name_code` (`pdftex.web:10819`): `pdftex_first_expand_code + 6`.
+pub const PDF_XFORM_NAME_CODE: i32 = 13;
 pub const PDF_ESCAPE_STRING_CODE: i32 = 14;
 pub const PDF_ESCAPE_NAME_CODE: i32 = 15;
 pub const PDF_STRCMP_CODE: i32 = 18;
@@ -50,6 +54,10 @@ pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
 pub const PDF_OBJ_CODE: i32 = 9;
 /// `pdf_refobj_node` (`pdftex.web:33773`): `pdftex_first_extension_code + 3`.
 pub const PDF_REFOBJ_NODE: i32 = 10;
+/// `pdf_xform_code`/`pdf_refxform_node` (`pdftex.web:33774-33775`):
+/// extension codes 11/12.
+pub const PDF_XFORM_CODE: i32 = 11;
+pub const PDF_REFXFORM_NODE: i32 = 12;
 /// `pdf_annot_node`/`pdf_start_link_node`/`pdf_end_link_node`
 /// (`pdftex.web:33778-33780`): extension codes 15/16/17.
 pub const PDF_ANNOT_NODE: i32 = 15;
@@ -141,6 +149,24 @@ impl Vm {
         match c {
             PDFTEX_REVISION_CODE => pdfutil::PDFTEX_REVISION.as_bytes().to_vec(),
             PDFTEX_BANNER_CODE => pdfutil::PDFTEX_BANNER.as_bytes().to_vec(),
+            PDF_XFORM_NAME_CODE => {
+                // `pdf_xform_name_code` (`pdftex.web:11032`):
+                // scan_int; pdf_check_obj(obj_type_xform, cur_val), then the
+                // result is print_int(obj_info(cur_val)) = pdf_xform_count.
+                self.scan_int();
+                let id = self.cur_val.int();
+                if !self.state.pdf_objects.is_form(id) {
+                    self.pdf_error_scan("ext1", "cannot find referenced object");
+                    return Vec::new();
+                }
+                let number = self
+                    .state
+                    .pdf_objects
+                    .form_info(crate::pdf::PdfObjId(id as u32))
+                    .unwrap_or(0);
+                self.cur_val = crate::scan::ScannedValue::Int(number);
+                number.to_string().into_bytes()
+            }
             PDF_ESCAPE_STRING_CODE => {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
@@ -427,6 +453,91 @@ impl Vm {
         self.append_whatsit(crate::nodes::Whatsit::Pdf(
             crate::nodes::PdfWhatsit::RefObj {
                 object: crate::pdf::PdfObjId(id as u32),
+            },
+        ));
+    }
+
+    /// `@<Implement \\pdfxform@>` (`pdftex.web:34410-34439`).
+    ///
+    /// The form object number is allocated before `attr`/`resources`/the box
+    /// register are scanned, exactly like `incr(pdf_xform_count);
+    /// pdf_create_obj(...)`.  `fetch_box(p)` is followed by
+    /// `change_box(null)`: the box register becomes void and the object table
+    /// owns the box node from then on.
+    pub(crate) fn do_pdfxform(&mut self) {
+        self.check_pdfoutput("\\pdfxform");
+        if self.done {
+            return;
+        }
+        let object = self.state.pdf_objects.reserve_form();
+        let attr = if self.scan_keyword("attr") {
+            Some(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            None
+        };
+        let resources = if self.scan_keyword("resources") {
+            Some(TokenList::new(self.scan_toks(false, true)))
+        } else {
+            None
+        };
+        self.scan_register_num();
+        let register = self.cur_val.int() as u16;
+        let Some(box_node) = self.eqtb.box_regs.get(register) else {
+            self.pdf_error_scan("ext1", "\\pdfxform cannot be used with a void box");
+            return;
+        };
+        let Some((width, height, depth)) = (match self.nodes.get(box_node) {
+            Some(crate::nodes::Node::HList(b))
+            | Some(crate::nodes::Node::VList(b)) => Some((b.width, b.height, b.depth)),
+            _ => None,
+        }) else {
+            // Box registers cannot hold a non-box through the public TeX
+            // language; this is typed handling for a corrupted state.
+            self.pdf_error_scan("ext1", "\\pdfxform cannot be used with a void box");
+            return;
+        };
+        // `change_box(null)`: the register becomes void at the same level and
+        // the node is not flushed; it now belongs to the form definition.
+        self.eqtb.void_box_reg(register);
+        let def = crate::pdf::object::FormDef {
+            width,
+            height,
+            depth,
+            box_node,
+            attr,
+            resources,
+        };
+        if !self.state.pdf_objects.set_form_def(object, def) {
+            self.pdf_error_scan("ext1", "invalid object number being ignored");
+            return;
+        }
+        self.state.pdf_objects.set_last_xform(object);
+    }
+
+    /// `@<Implement \\pdfrefxform@>` (`pdftex.web:34441-34451`).
+    fn do_pdfrefxform(&mut self) {
+        self.check_pdfoutput("\\pdfrefxform");
+        if self.done {
+            return;
+        }
+        self.scan_int();
+        let id = self.cur_val.int();
+        if !self.state.pdf_objects.is_form(id) {
+            self.pdf_error_scan("ext1", "cannot find referenced object");
+            return;
+        }
+        let def = self
+            .state
+            .pdf_objects
+            .form_def(id)
+            .expect("checked above")
+            .clone();
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::RefXform {
+                object: crate::pdf::PdfObjId(id as u32),
+                width: def.width,
+                height: def.height,
+                depth: def.depth,
             },
         ));
     }
@@ -1122,6 +1233,14 @@ impl Vm {
                 self.do_pdfrefobj();
                 true
             }
+            PDF_XFORM_CODE => {
+                self.do_pdfxform();
+                true
+            }
+            PDF_REFXFORM_NODE => {
+                self.do_pdfrefxform();
+                true
+            }
             PDF_ANNOT_NODE => {
                 self.do_pdfannot();
                 true
@@ -1237,6 +1356,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfshellescape", LAST_ITEM, PDF_SHELL_ESCAPE_CODE);
     r.primitive("pdfrandomseed", LAST_ITEM, RANDOM_SEED_CODE);
     r.primitive("pdflastobj", LAST_ITEM, PDF_LAST_OBJ_CODE);
+    r.primitive("pdflastxform", LAST_ITEM, PDF_LAST_XFORM_CODE);
     r.primitive("pdflastannot", LAST_ITEM, PDF_LAST_ANNOT_CODE);
     r.primitive("pdflastxpos", LAST_ITEM, PDF_LAST_X_POS_CODE);
     r.primitive("pdflastypos", LAST_ITEM, PDF_LAST_Y_POS_CODE);
@@ -1245,6 +1365,7 @@ pub fn register(r: &mut Registry) {
 
     r.primitive("pdftexrevision", CONVERT, PDFTEX_REVISION_CODE);
     r.primitive("pdftexbanner", CONVERT, PDFTEX_BANNER_CODE);
+    r.primitive("pdfxformname", CONVERT, PDF_XFORM_NAME_CODE);
     r.primitive("pdfescapestring", CONVERT, PDF_ESCAPE_STRING_CODE);
     r.primitive("pdfescapename", CONVERT, PDF_ESCAPE_NAME_CODE);
     r.primitive("pdfstrcmp", CONVERT, PDF_STRCMP_CODE);
@@ -1261,6 +1382,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfcolorstackinit", CONVERT, PDF_COLORSTACK_INIT_CODE);
     r.primitive("pdfobj", EXTENSION, PDF_OBJ_CODE);
     r.primitive("pdfrefobj", EXTENSION, PDF_REFOBJ_NODE);
+    r.primitive("pdfxform", EXTENSION, PDF_XFORM_CODE);
+    r.primitive("pdfrefxform", EXTENSION, PDF_REFXFORM_NODE);
     r.primitive("pdfannot", EXTENSION, PDF_ANNOT_NODE);
     r.primitive("pdfstartlink", EXTENSION, PDF_START_LINK_NODE);
     r.primitive("pdfendlink", EXTENSION, PDF_END_LINK_NODE);

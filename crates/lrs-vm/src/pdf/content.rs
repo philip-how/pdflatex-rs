@@ -137,7 +137,15 @@ pub struct ContentBuilder {
     out: Vec<u8>,
     origin_h: i32,
     origin_v: i32,
+    /// The source `pdf_xform_height + pdf_xform_depth` (forms) or
+    /// `cur_page_height` (pages), used by `\pdfsavepos` and by form
+    /// placement.
     page_height: i32,
+    /// The runtime C global `cur_page_height` read by `pdf_begin_text`
+    /// (`pdftex.web:16208`).  For a form this is the enclosing page height,
+    /// not the form's own BBox height; when an immediate form is written
+    /// before any page it is still zero.
+    text_page_height: i32,
     digits: u32,
     min_bp: i32,
     doing_text: bool,
@@ -189,12 +197,30 @@ impl ContentBuilder {
         self.page_height
     }
 
+    /// The live `pdf_origin_h`/`pdf_origin_v` CTM origin.  `pdf_x`/`pdf_y`
+    /// and `out_form` measure their printed coordinates against this pair.
+    pub(crate) fn origin(&self) -> (i32, i32) {
+        (self.origin_h, self.origin_v)
+    }
+
     pub fn new(digits: u32, origin_v: i32) -> ContentBuilder {
+        ContentBuilder::new_with_text_page_height(digits, origin_v, origin_v)
+    }
+
+    /// Page traversal supplies the frozen media height.  Form traversal has
+    /// a form-local origin/`page_height` but text origin uses the live
+    /// enclosing `cur_page_height` exactly as the source does.
+    pub(crate) fn new_with_text_page_height(
+        digits: u32,
+        origin_v: i32,
+        text_page_height: i32,
+    ) -> ContentBuilder {
         ContentBuilder {
             out: Vec::new(),
             origin_h: 0,
             origin_v,
             page_height: origin_v,
+            text_page_height,
             digits,
             min_bp: min_bp_val(digits),
             doing_text: false,
@@ -238,9 +264,10 @@ impl ContentBuilder {
     /// calls `pdf_set_origin(0, cur_page_height)` first, so a literal that
     /// moved the origin emits the compensating `cm` before `BT`.
     fn begin_text(&mut self) {
-        let page_height = self.page_height;
-        // The page origin is always within the i32 sp range.
-        let _ = self.set_origin(0, page_height as i64);
+        let text_page_height = self.text_page_height;
+        // `pdf_begin_text`: pdf_set_origin(0, cur_page_height).  In a form
+        // this uses the enclosing page's height, not the form BBox.
+        let _ = self.set_origin(0, text_page_height as i64);
         self.push_str("BT\n");
         self.doing_text = true;
         self.font = None;

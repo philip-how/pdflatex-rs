@@ -392,6 +392,15 @@ pub enum PdfWhatsit {
     RefObj {
         object: crate::pdf::PdfObjId,
     },
+    /// `\pdfrefxform` (`pdftex.web:16603-16607`, `:34441-34451`): a Form
+    /// XObject reference.  The source stores the object number plus the
+    /// object's width/height/depth words in the whatsit at scan time.
+    RefXform {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
+    },
     /// `\pdfannot` (`pdftex.web:34903-34922`): a general annotation.  The raw
     /// expanded dictionary tokens are rendered at the page mark write point.
     Annot {
@@ -477,6 +486,12 @@ pub(crate) enum FormatPdfWhatsit {
     SavePos,
     RefObj {
         object: crate::pdf::PdfObjId,
+    },
+    RefXform {
+        object: crate::pdf::PdfObjId,
+        width: i32,
+        height: i32,
+        depth: i32,
     },
     Annot {
         object: crate::pdf::PdfObjId,
@@ -651,6 +666,17 @@ impl PdfWhatsit {
             PdfWhatsit::Restore => FormatPdfWhatsit::Restore,
             PdfWhatsit::SavePos => FormatPdfWhatsit::SavePos,
             PdfWhatsit::RefObj { object } => FormatPdfWhatsit::RefObj { object },
+            PdfWhatsit::RefXform {
+                object,
+                width,
+                height,
+                depth,
+            } => FormatPdfWhatsit::RefXform {
+                object,
+                width,
+                height,
+                depth,
+            },
             PdfWhatsit::Annot {
                 object,
                 width,
@@ -730,6 +756,17 @@ impl PdfWhatsit {
             FormatPdfWhatsit::Restore => PdfWhatsit::Restore,
             FormatPdfWhatsit::SavePos => PdfWhatsit::SavePos,
             FormatPdfWhatsit::RefObj { object } => PdfWhatsit::RefObj { object },
+            FormatPdfWhatsit::RefXform {
+                object,
+                width,
+                height,
+                depth,
+            } => PdfWhatsit::RefXform {
+                object,
+                width,
+                height,
+                depth,
+            },
             FormatPdfWhatsit::Annot {
                 object,
                 width,
@@ -2425,6 +2462,18 @@ impl Vm {
                 }
                 Some(Node::Kern { width, .. }) => x += width,
                 Some(Node::Math { width, .. }) => x += width,
+                Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                    width,
+                    height,
+                    depth,
+                    ..
+                }))) => {
+                    // source words 1..3 (`mem[p+1..p+3]`) are the box
+                    // dimensions TeX's hpack sees for a pdfrefxform whatsit.
+                    x += width;
+                    h = h.max(height);
+                    d = d.max(depth);
+                }
                 Some(Node::Ligature {
                     font, character, ..
                 }) => {
@@ -2581,6 +2630,16 @@ impl Vm {
                 Some(Node::Kern { width, .. }) => {
                     x += d + *width;
                     d = 0;
+                }
+                Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                    width,
+                    height,
+                    depth,
+                    ..
+                }))) => {
+                    x += d + *height;
+                    d = *depth;
+                    w = w.max(*width);
                 }
                 _ => {}
             }
@@ -3778,6 +3837,28 @@ impl Vm {
                 PdfWhatsit::Save => self.print_esc("pdfsave"),
                 PdfWhatsit::Restore => self.print_esc("pdfrestore"),
                 PdfWhatsit::SavePos => self.print_esc("pdfsavepos"),
+                PdfWhatsit::RefXform {
+                    object,
+                    width,
+                    height,
+                    depth,
+                } => {
+                    // `print_cmd_chr` for `pdf_refxform_node`
+                    // (`pdftex.web:35637`): object dimensions.
+                    let (w, h, d) = self
+                        .state
+                        .pdf_objects
+                        .form_def(object.number() as i32)
+                        .map(|def| (def.width, def.height, def.depth))
+                        .unwrap_or((*width, *height, *depth));
+                    self.print_esc("pdfrefxform");
+                    self.print_str("(");
+                    self.print_scaled(h);
+                    self.print_char(b'+' as i32);
+                    self.print_scaled(d);
+                    self.print_str(")x");
+                    self.print_scaled(w);
+                }
                 PdfWhatsit::RefObj { object } => {
                     self.print_esc("pdfrefobj");
                     let def = self
@@ -4372,6 +4453,40 @@ mod tests {
             0,
             "restoring a box register leaked its old value"
         );
+    }
+
+    #[test]
+    fn form_whatsit_dimensions_participate_in_hpack_and_vpack() {
+        // pdftex.web stores pdfrefxform's width/height/depth in mem[p+1..p+3],
+        // which are exactly the words TeX box packing reads.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let node = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::RefXform {
+                object: crate::pdf::PdfObjId(1),
+                width: 100,
+                height: 200,
+                depth: 30,
+            },
+        )));
+        let hbox = vm.hpack(Some(node), 0, PackMode::Additional);
+        let Node::HList(h) = vm.nodes.get(hbox).unwrap() else {
+            panic!("hbox");
+        };
+        assert_eq!((h.width, h.height, h.depth), (100, 200, 30));
+
+        let vnode = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::RefXform {
+                object: crate::pdf::PdfObjId(1),
+                width: 100,
+                height: 200,
+                depth: 30,
+            },
+        )));
+        let vbox = vm.vpack(Some(vnode), 0, PackMode::Additional, MAX_DIMEN);
+        let Node::VList(v) = vm.nodes.get(vbox).unwrap() else {
+            panic!("vbox");
+        };
+        assert_eq!((v.width, v.height, v.depth), (100, 200, 30));
     }
 
     #[test]

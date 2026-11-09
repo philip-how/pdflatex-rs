@@ -1,0 +1,11 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\vrule width 2pt height 2pt}
+\pdfxform 0
+\message{UNUSED=\the\pdflastxform}
+\setbox1=\hbox{\vrule width 4pt height 4pt}
+\pdfxform 1
+\shipout\vbox{\hbox{\pdfrefxform 2}}
+\end

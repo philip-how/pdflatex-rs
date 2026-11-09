@@ -498,6 +498,13 @@ impl FormatState {
         let resolver = TokenResolver::new(self.token_lists);
         let eqtb = crate::eqtb::Eqtb::restore_format(self.eqtb, &resolver)?;
         let nodes = crate::nodes::NodeArena::restore_format(self.nodes, &resolver)?;
+        let pdf_objects = crate::pdf::object::ObjectStore::from_table(
+            self.pdf_objects,
+            &resolver,
+        )?;
+        // Source `obj_xform_box`/`pdf_mem` point into dumped TeX node memory.
+        // Valid formats always resolve; an invalid DTO is a typed error.
+        pdf_objects.validate_form_boxes(&nodes)?;
         let param_stack = self
             .param_stack
             .into_iter()
@@ -558,10 +565,7 @@ impl FormatState {
             shown_mode: self.shown_mode,
             is_in_csname: self.is_in_csname,
             pdf: self.pdf,
-            pdf_objects: crate::pdf::object::ObjectStore::from_table(
-                self.pdf_objects,
-                &resolver,
-            )?,
+            pdf_objects,
             input_stack,
             buffer: self.buffer,
             first: self.first,

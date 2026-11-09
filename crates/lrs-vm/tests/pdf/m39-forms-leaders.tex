@@ -1,0 +1,12 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\vrule width 2pt height 3pt depth 1pt}
+\pdfxform 0
+\shipout\vbox{%
+  \hbox to 80pt{\leaders\hbox{\pdfrefxform 1}\hfil}%
+  \hbox to 80pt{\cleaders\hbox{\pdfrefxform 1}\hfil}%
+  \hbox to 80pt{\xleaders\hbox{\pdfrefxform 1}\hfil}%
+}
+\end

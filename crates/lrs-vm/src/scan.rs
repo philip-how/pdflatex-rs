@@ -777,6 +777,9 @@ impl Vm {
             crate::pdfext::PDF_LAST_OBJ_CODE => {
                 self.cur_val = ScannedValue::Int(self.state.pdf_objects.last_obj())
             }
+            crate::pdfext::PDF_LAST_XFORM_CODE => {
+                self.cur_val = ScannedValue::Int(self.state.pdf_objects.last_xform())
+            }
             crate::pdfext::PDF_LAST_ANNOT_CODE => {
                 self.cur_val = ScannedValue::Int(self.pdf_last_annot)
             }

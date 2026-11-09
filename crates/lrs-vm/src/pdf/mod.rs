@@ -1,6 +1,6 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 24); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 25); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
@@ -34,6 +34,26 @@ pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str)
     } else {
         (data.to_vec(), "")
     }
+}
+
+/// Form XObject streams write their dictionary fields (`/Type`, `/Subtype`,
+/// `/BBox`, ...) before `pdf_begin_stream`'s `/Length`/`/Filter`.
+pub(crate) fn stream_body_with_header(
+    payload: &[u8],
+    filter: &str,
+    header: &[u8],
+) -> Vec<u8> {
+    let mut body = b"<<\n".to_vec();
+    body.extend_from_slice(header);
+    body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
+    if !filter.is_empty() {
+        body.extend_from_slice(filter.as_bytes());
+        body.push(b'\n');
+    }
+    body.extend_from_slice(b">>\nstream\n");
+    body.extend_from_slice(payload);
+    body.extend_from_slice(b"\nendstream");
+    body
 }
 
 fn stream_body(payload: &[u8], filter: &str, extra: &str) -> Vec<u8> {
@@ -103,6 +123,9 @@ pub(crate) struct PdfFont {
 pub struct PdfDocument {
     output_name: String,
     config: PdfConfig,
+    /// `fixed_decimal_digits` is frozen at the first PDF output, which may be
+    /// an immediate form or object as well as a page.
+    digits_frozen: bool,
     page_settings_frozen: bool,
     pages: Vec<CommittedPage>,
     pages_objects: Vec<PdfObjId>,
@@ -117,6 +140,7 @@ impl PdfDocument {
         PdfDocument {
             output_name,
             config,
+            digits_frozen: false,
             page_settings_frozen: false,
             pages: Vec::new(),
             pages_objects: Vec::new(),
@@ -147,11 +171,25 @@ impl PdfDocument {
         self.page_settings_frozen
     }
 
-    /// First shipout fixes the page-level settings (`pdftex.web:19823-19836`).
-    /// An earlier `\immediate\pdfobj` starts the PDF file/version but does not
-    /// freeze these.
+    /// `<Initialize variables for PDF output>` fixes
+    /// `fixed_decimal_digits` at the first output object, which may be an
+    /// immediate form as well as a page (`pdftex.web:19823-19836`).
+    pub fn freeze_output_digits(&mut self, decimal_digits: u32) {
+        if !self.digits_frozen {
+            self.config.decimal_digits = decimal_digits;
+            self.digits_frozen = true;
+        }
+    }
+
+    pub fn digits_frozen(&self) -> bool {
+        self.digits_frozen
+    }
+
+    /// First page shipout fixes the page-level compression/magnification
+    /// settings.  An earlier `\immediate\pdfobj` or `\immediate\pdfxform`
+    /// starts the PDF file and freezes digits but not these page settings.
     pub fn freeze_page_settings(&mut self, decimal_digits: u32, compress_level: i32, mag: i32) {
-        self.config.decimal_digits = decimal_digits;
+        self.freeze_output_digits(decimal_digits);
         self.config.compress_level = compress_level;
         self.config.mag = mag;
         self.page_settings_frozen = true;
@@ -248,6 +286,7 @@ impl PdfDocument {
         media_width: i32,
         media_height: i32,
         fonts: &[(u32, PdfObjId)],
+        xforms: &[(i32, PdfObjId)],
         annots: &[PdfObjId],
         mark_bodies: &[(PdfObjId, Vec<u8>)],
         page_attr: Option<&[u8]>,
@@ -327,6 +366,17 @@ impl PdfDocument {
             for (resource, object) in fonts {
                 resources.extend_from_slice(
                     format!(" /F{resource} {} 0 R", object.0).as_bytes(),
+                );
+            }
+            resources.extend_from_slice(b" >>");
+        }
+        if !xforms.is_empty() {
+            resources.extend_from_slice(b"\n/XObject <<");
+            for (info, object) in xforms {
+                // `<Generate XObject resources>` (`pdftex.web:19345`):
+                // `/Fm<obj_info> <object> 0 R`.
+                resources.extend_from_slice(
+                    format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
                 );
             }
             resources.extend_from_slice(b" >>");
@@ -919,6 +969,7 @@ mod tests {
             &[],
             &[],
             &[],
+            &[],
             None,
             None,
             1,
@@ -954,6 +1005,7 @@ mod tests {
             &[],
             &[],
             &[],
+            &[],
             None,
             None,
             1,
@@ -983,6 +1035,7 @@ mod tests {
                 &[],
                 &[],
                 &[],
+                &[],
                 None,
                 None,
                 total_pages,
@@ -1005,6 +1058,7 @@ mod tests {
             b"q 1 0 0 1 9.963 76.712 cm 0 0 29.888 2.989 re f Q\n".to_vec(),
             0,
             0,
+            &[],
             &[],
             &[],
             &[],

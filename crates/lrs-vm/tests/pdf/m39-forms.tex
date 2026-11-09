@@ -1,0 +1,18 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\font\tenrm=cmr10
+\setbox0=\hbox{\kern 2pt\tenrm A\kern 1pt\vrule width 4pt height 6pt depth 2pt\kern 1pt}
+\pdfxform attr {/A 1} resources {/B 2} 0
+\message{FORM=\the\pdflastxform NAME=\pdfxformname\pdflastxform}
+\setbox1=\hbox{\kern 3pt\pdfrefxform\pdflastxform\kern 2pt}
+\pdfxform resources {/C 3} 1
+\message{NESTED=\the\pdflastxform NAME=\pdfxformname\pdflastxform}
+\shipout\vbox{%
+  \hbox{\tenrm X\pdfrefxform 1 Y\pdfrefxform 1 Z}%
+  \hbox{\pdfrefxform 2}%
+  \hbox{\pdfrefxform\pdflastxform}%
+}
+\shipout\vbox{\hbox{\tenrm P\pdfrefxform 2 Q}}
+\end

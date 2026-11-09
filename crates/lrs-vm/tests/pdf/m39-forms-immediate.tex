@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\vrule width 2pt height 3pt\kern 1pt\vrule width 5pt height 5pt}
+\immediate\pdfxform attr {/I 1} 0
+\message{AFTERIMM=\the\pdflastxform NAME=\pdfxformname\pdflastxform}
+\shipout\vbox{\hbox{\pdfrefxform\pdflastxform}}
+\shipout\vbox{\hbox{\pdfrefxform\pdflastxform}}
+\end
