@@ -731,7 +731,7 @@ impl Vm {
                 action: action_object,
                 title: title_object,
                 count,
-                parent: None,
+                parent: self.pdf_meta.parent_outline,
                 prev: None,
                 next: None,
                 first: None,
