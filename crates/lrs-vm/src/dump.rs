@@ -25,12 +25,15 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // replaced the placeholder `PdfWhatsit::Literal` with the source-exact late
 // flag/mode and added the serialized color-stack whatsit.  Schema 19 adds the
 // graphics-state whatsit variants, so every 0..=18 header is rejected.
-// Schema 20 adds the `\pdfsavepos` whatsit variant.  Schema 21 adds the
-// persistent typed raw-object table and `\pdfobj`/`\pdfrefobj` whatsits;
-// pdfTeX dumps `obj_tab`, `pdf_mem`, `pdf_obj_count` and `pdf_last_obj`, while
-// pages, emitted bodies, written flags, color/graphics stacks and fixed output
-// settings remain runtime state.
-const VERSION: u32 = 21;
+// Schema 20 adds the `\pdfsavepos` whatsit variant.  Schema 21 added the
+// persistent typed raw-object table and `\pdfobj`/`\pdfrefobj` whatsits.
+// Schema 22 replaces the rendered raw-object byte strings with expanded
+// token-list references: pdfTeX dumps `obj_tab`/`pdf_mem` token lists and
+// renders them only in `pdf_write_obj`, so a schema-21 format cannot be
+// migrated faithfully.  Every 0..=21 header is rejected.  Pages, emitted
+// bodies, written flags, color/graphics stacks and fixed output settings
+// remain runtime state.
+const VERSION: u32 = 22;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

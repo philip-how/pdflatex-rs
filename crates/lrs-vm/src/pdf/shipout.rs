@@ -1107,9 +1107,11 @@ impl Vm {
         Ok(())
     }
 
-    /// `pdf_write_obj` (`pdftex.web:19451`).  The raw data/attr bytes were
-    /// frozen at `\pdfobj` scan time; a file payload is read only when the
-    /// object is actually written, as in the source.
+    /// `pdf_write_obj` (`pdftex.web:19451`).  Token rendering happens here,
+    /// at the source write point; a file payload is read here too.  The
+    /// source's `pdf_begin_stream` (`:15574`) reads the live
+    /// `\pdfcompresslevel` for every raw stream, so page-level freezing must
+    /// not leak into this primitive.
     fn write_raw_object(&mut self, id: i32) -> Result<(), ShipoutError> {
         if self.state.pdf_objects.raw_is_written(id) {
             return Ok(());
@@ -1117,16 +1119,23 @@ impl Vm {
         let Some(def) = self.state.pdf_objects.raw_def(id).cloned() else {
             return Err(ShipoutError::UnresolvedRawObject(id));
         };
-        let config = *self
-            .pdf_doc
-            .as_ref()
-            .ok_or(ShipoutError::PdfOutputDisabled)?
-            .config();
+        let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        // `s := tokens_to_string(obj_obj_data(n)); delete_toks(...)`
+        // (`pdftex.web:19451-19456`).  Rendering happens now, with the live
+        // `\escapechar` and printer state; the definition kept tokens.
+        let data = self.tokens_to_string(&def.data);
+        let attr = if def.stream {
+            def.attr
+                .as_ref()
+                .map(|tokens| self.tokens_to_string(tokens))
+        } else {
+            None
+        };
         let body = if def.file {
-            let name = String::from_utf8_lossy(&def.data).into_owned();
-            let Some((path, _)) = crate::host::Host::find_file(&name, lrs_kpse::Format::Tex) else {
+            let Some((path, _)) = crate::host::Host::find_file_bytes(&data, lrs_kpse::Format::Tex)
+            else {
                 self.print_nl("! ");
-                self.print_bytes(&def.data);
+                self.print_bytes(&data);
                 self.print_str(" not found.");
                 return Err(ShipoutError::PdfError {
                     primitive: "ext5",
@@ -1135,7 +1144,7 @@ impl Vm {
             };
             let Some(mut bytes) = crate::host::Host::read_file(&path) else {
                 self.print_nl("! ");
-                self.print_bytes(&def.data);
+                self.print_bytes(&data);
                 self.print_str(" not found.");
                 return Err(ShipoutError::PdfError {
                     primitive: "ext5",
@@ -1144,22 +1153,22 @@ impl Vm {
             };
             // The source prints `<<name>>` to the log/terminal, not the PDF.
             self.print_str("<<");
-            self.print_bytes(&def.data);
+            self.print_bytes(&data);
             self.print_str(">>");
             if !def.stream && !bytes.is_empty() && bytes.last() != Some(&b'\n') {
                 bytes.push(b'\n');
             }
             if def.stream {
-                let (payload, filter) = crate::pdf::compress_bytes(&bytes, config.compress_level);
-                Self::raw_stream_body(&def.attr, &payload, filter)
+                let (payload, filter) = crate::pdf::compress_bytes(&bytes, compress_level);
+                Self::raw_stream_body(attr.as_deref(), &payload, filter)
             } else {
                 bytes
             }
         } else if def.stream {
-            let (payload, filter) = crate::pdf::compress_bytes(&def.data, config.compress_level);
-            Self::raw_stream_body(&def.attr, &payload, filter)
+            let (payload, filter) = crate::pdf::compress_bytes(&data, compress_level);
+            Self::raw_stream_body(attr.as_deref(), &payload, filter)
         } else {
-            let mut data = def.data.clone();
+            let mut data = data;
             data.push(b'\n');
             data
         };
@@ -1169,7 +1178,7 @@ impl Vm {
         Ok(())
     }
 
-    fn raw_stream_body(attr: &Option<Vec<u8>>, payload: &[u8], filter: &str) -> Vec<u8> {
+    fn raw_stream_body(attr: Option<&[u8]>, payload: &[u8], filter: &str) -> Vec<u8> {
         let mut body = b"<<\n".to_vec();
         if let Some(attr) = attr {
             if !attr.is_empty() {

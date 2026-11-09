@@ -1,14 +1,18 @@
 //! Conventional PDF objects, cross-reference table and trailer (§9).
 //!
 //! The store is typed: slot indices are PDF object numbers (`1..`), never TeX
-//! nodes or font numbers.  Raw `\pdfobj` objects keep their source data in a
-//! persistent table (pdfTeX dumps `obj_tab`/`pdf_mem` in a format), while page,
-//! font and other runtime objects are rebuilt by the backend.  An allocated but
-//! unwritten slot becomes a conventional free xref entry, exactly as
-//! `pdftex.web`'s `<Output the obj_tab>` does; it is never emitted as an
-//! in-use empty object.
+//! nodes or font numbers.  Raw `\pdfobj` objects keep their source token lists
+//! in a persistent table (pdfTeX dumps `obj_tab`/`pdf_mem` in a format), while
+//! page, font and other runtime objects are rebuilt by the backend.  Tokens
+//! are expanded at definition time but only rendered to bytes at the source
+//! write point, using the live `\escapechar` and printer settings.  An
+//! allocated but unwritten slot becomes a conventional free xref entry,
+//! exactly as `pdftex.web`'s `<Output the obj_tab>` does; it is never emitted
+//! as an in-use empty object.
 
 use serde::{Deserialize, Serialize};
+
+use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver};
 
 /// A PDF object number.  `0` is the null object and is never stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -42,18 +46,36 @@ pub enum PdfObjectKind {
     Other,
 }
 
-/// The source definition of a raw object (`pdfmem_obj_size` fields).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The live source definition of a raw object (`pdfmem_obj_size` fields).
+///
+/// `attr` and `data` are the expanded token lists captured by
+/// `scan_pdf_ext_toks` (`pdftex.web:34347-34360`).  They are deliberately not
+/// byte strings: `pdf_write_obj` (`:19451`) calls `tokens_to_string` when the
+/// object is written, so `\escapechar` and other printer settings at that
+/// moment determine the bytes.  `Some(TokenList::default())` and `None` are
+/// distinct, matching the source's non-null empty list versus `null`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawObjectDef {
     /// `obj_obj_is_stream`.
     pub stream: bool,
-    /// `obj_obj_stream_attr`, rendered at definition time.  `Some(empty)` and
-    /// `None` are distinct: the source keeps a non-null empty token list.
-    pub attr: Option<Vec<u8>>,
+    /// `obj_obj_stream_attr`, expanded at definition time.
+    pub attr: Option<TokenList>,
     /// `obj_obj_is_file`.
     pub file: bool,
-    /// `obj_obj_data`, rendered/expanded at definition time.
-    pub data: Vec<u8>,
+    /// `obj_obj_data`, expanded at definition time.
+    pub data: TokenList,
+}
+
+/// Format representation of a raw object definition.  The persisted values
+/// are token-list ids, never rendered bytes: capture keeps the expanded token
+/// sequence and every control-sequence identity, and load restores it before
+/// any write occurs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormatRawObjectDef {
+    pub stream: bool,
+    pub attr: Option<TokenRef>,
+    pub file: bool,
+    pub data: TokenRef,
 }
 
 /// One persistent object slot.  Written status, page bodies and emitted bytes
@@ -61,7 +83,7 @@ pub struct RawObjectDef {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PdfPersistentSlot {
     pub kind: PdfObjectKind,
-    pub raw: Option<RawObjectDef>,
+    pub raw: Option<FormatRawObjectDef>,
 }
 
 /// The format-persistent part of `obj_tab` (`pdftex.web:33236-33290`).
@@ -106,27 +128,41 @@ impl ObjectStore {
 
     /// Rebuild runtime state from a format table.  pdfTeX undumps the object
     /// numbers/data but resets `obj_offset` to "not written"; emitted bodies
-    /// and written flags are therefore deliberately dropped here.
-    pub fn from_table(table: PdfObjectTable) -> ObjectStore {
-        ObjectStore {
-            slots: table
-                .slots
-                .into_iter()
-                .map(|slot| ObjectEntry {
-                    kind: slot.kind,
-                    raw: slot.raw,
-                    body: None,
-                    used: false,
-                })
-                .collect(),
+    /// and written flags are therefore deliberately dropped here.  Raw
+    /// token lists are resolved through the format's owned token table, so
+    /// sharing and control-sequence identities are preserved.
+    pub(crate) fn from_table(
+        table: PdfObjectTable,
+        resolver: &TokenResolver,
+    ) -> Result<ObjectStore, String> {
+        let mut slots = Vec::with_capacity(table.slots.len());
+        for slot in table.slots {
+            let raw = match slot.raw {
+                Some(def) => Some(RawObjectDef {
+                    stream: def.stream,
+                    attr: def.attr.map(|id| resolver.resolve(id)).transpose()?,
+                    file: def.file,
+                    data: resolver.resolve(def.data)?,
+                }),
+                None => None,
+            };
+            slots.push(ObjectEntry {
+                kind: slot.kind,
+                raw,
+                body: None,
+                used: false,
+            });
+        }
+        Ok(ObjectStore {
+            slots,
             user_count: table.user_count,
             last_obj: table.last_obj,
-        }
+        })
     }
 
-    /// Capture the format-persistent view.  Raw definitions survive; runtime
-    /// bodies, page/font data and written status do not.
-    pub fn capture_table(&self) -> PdfObjectTable {
+    /// Capture the format-persistent view.  Raw definitions survive as token
+    /// references; runtime bodies, page/font data and written status do not.
+    pub(crate) fn capture_table(&self, capture: &mut TokenCapture) -> PdfObjectTable {
         PdfObjectTable {
             slots: self
                 .slots
@@ -134,7 +170,12 @@ impl ObjectStore {
                 .map(|slot| PdfPersistentSlot {
                     kind: slot.kind,
                     raw: if slot.kind == PdfObjectKind::Raw {
-                        slot.raw.clone()
+                        slot.raw.as_ref().map(|def| FormatRawObjectDef {
+                            stream: def.stream,
+                            attr: def.attr.as_ref().map(|list| capture.intern(list)),
+                            file: def.file,
+                            data: capture.intern(&def.data),
+                        })
                     } else {
                         None
                     },
@@ -261,6 +302,17 @@ impl ObjectStore {
         }
         slot.body = Some(body);
         slot.used = true;
+        // `pdf_write_obj` frees `obj_obj_data` (and the stream attributes)
+        // with `delete_toks` after rendering.  A later format dump therefore
+        // stores a null token list for an already-written object; undump
+        // resets the written flag, but the rendered bytes themselves are
+        // deliberately not persistent state.
+        if let Some(def) = slot.raw.as_mut() {
+            def.data = TokenList::default();
+            if def.stream {
+                def.attr = None;
+            }
+        }
         true
     }
 
@@ -365,14 +417,26 @@ impl ObjectStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::token::Token;
+
+    fn tokens(bytes: &[u8]) -> TokenList {
+        TokenList::new(bytes.iter().copied().map(Token::other).collect())
+    }
 
     fn def(data: &[u8]) -> RawObjectDef {
         RawObjectDef {
             stream: false,
             attr: None,
             file: false,
-            data: data.to_vec(),
+            data: tokens(data),
         }
+    }
+
+    fn roundtrip(store: &ObjectStore) -> ObjectStore {
+        let mut capture = TokenCapture::new();
+        let table = store.capture_table(&mut capture);
+        let resolver = TokenResolver::new(capture.into_table());
+        ObjectStore::from_table(table, &resolver).expect("resolve object table")
     }
 
     #[test]
@@ -408,27 +472,72 @@ mod tests {
     }
 
     #[test]
-    fn persistent_table_round_trips_raw_defs_and_numbering() {
+    fn persistent_table_round_trips_expanded_tokens_and_numbering() {
         let mut store = ObjectStore::new();
         let reserved = store.reserve_raw();
         let defined = store.add_raw(RawObjectDef {
             stream: true,
-            attr: Some(b"/Type /Demo".to_vec()),
+            attr: Some(tokens(b"/Type /Demo")),
             file: false,
-            data: b"DATA".to_vec(),
+            data: tokens(b"DATA"),
         });
-        store.mark_raw_written(defined.number() as i32, b"body".to_vec());
-        let table = store.capture_table();
-        assert_eq!(table.slots.len(), 2);
-        assert_eq!(table.last_obj, defined.number() as i32);
-        assert!(table.slots[0].raw.is_none());
-        assert_eq!(table.slots[1].raw.as_ref().unwrap().data, b"DATA");
-        let restored = ObjectStore::from_table(table);
+        {
+            let mut capture = TokenCapture::new();
+            let table = store.capture_table(&mut capture);
+            assert_eq!(table.slots.len(), 2);
+            assert_eq!(table.last_obj, defined.number() as i32);
+            assert!(table.slots[0].raw.is_none());
+            let resolver = TokenResolver::new(capture.into_table());
+            let saved = table.slots[1].raw.as_ref().unwrap();
+            assert_eq!(
+                resolver.resolve(saved.data).unwrap().as_slice(),
+                tokens(b"DATA").as_slice()
+            );
+            assert_eq!(
+                resolver.resolve(saved.attr.unwrap()).unwrap().as_slice(),
+                tokens(b"/Type /Demo").as_slice()
+            );
+        }
+        let restored = roundtrip(&store);
         assert_eq!(restored.len(), 2);
         assert_eq!(restored.last_obj(), defined.number() as i32);
         assert!(!restored.raw_is_written(defined.number() as i32));
         assert!(restored.raw_def(defined.number() as i32).is_some());
         assert_eq!(restored.next_id(), 3);
         assert_eq!(reserved.number(), 1);
+        let def = restored.raw_def(defined.number() as i32).unwrap();
+        assert_eq!(def.data.as_slice(), tokens(b"DATA").as_slice());
+        assert_eq!(
+            def.attr.as_ref().unwrap().as_slice(),
+            tokens(b"/Type /Demo").as_slice()
+        );
+    }
+
+    #[test]
+    fn writing_an_object_frees_its_persistent_token_lists() {
+        // `pdf_write_obj` calls `delete_toks` on the data and stream
+        // attributes.  A dump taken afterwards must not resurrect rendered
+        // bytes that the source no longer stores.
+        let mut store = ObjectStore::new();
+        let defined = store.add_raw(RawObjectDef {
+            stream: true,
+            attr: Some(tokens(b"/A 1")),
+            file: false,
+            data: tokens(b"DATA"),
+        });
+        assert!(store.mark_raw_written(defined.number() as i32, b"body".to_vec()));
+        let mut capture = TokenCapture::new();
+        let table = store.capture_table(&mut capture);
+        let resolver = TokenResolver::new(capture.into_table());
+        let saved = table.slots[0].raw.as_ref().unwrap();
+        assert!(resolver.resolve(saved.data).unwrap().as_slice().is_empty());
+        assert!(saved.attr.is_none());
+        let restored = roundtrip(&store);
+        assert!(restored
+            .raw_def(defined.number() as i32)
+            .unwrap()
+            .data
+            .as_slice()
+            .is_empty());
     }
 }

@@ -1,6 +1,6 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 21); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 22); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
@@ -230,26 +230,32 @@ impl PdfDocument {
         let (payload, filter) = compress_bytes(&content, self.config.compress_level);
         objects.put(build.stream, stream_body(&payload, filter, ""));
 
-        let mut resources = String::from("<<");
+        // `pdf_print_toks_ln` (`pdftex.web:18729-18745`) splices the raw
+        // resource token bytes into the dictionary.  PDF dictionaries are
+        // byte sequences: never decode through UTF-8, which would corrupt
+        // `^^ff`-style names and NUL/whitespace bytes the source prints.
+        let mut resources = b"<<".to_vec();
         if let Some(raw) = page_resources {
             if !raw.is_empty() {
-                resources.push('\n');
-                resources.push_str(&String::from_utf8_lossy(raw));
+                resources.push(b'\n');
+                resources.extend_from_slice(raw);
             }
         }
         if !fonts.is_empty() {
-            resources.push_str("\n/Font <<");
+            resources.extend_from_slice(b"\n/Font <<");
             for (resource, object) in fonts {
-                resources.push_str(&format!(" /F{resource} {} 0 R", object.0));
+                resources.extend_from_slice(
+                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
+                );
             }
-            resources.push_str(" >>");
+            resources.extend_from_slice(b" >>");
         }
-        resources.push_str("\n/ProcSet [ /PDF");
+        resources.extend_from_slice(b"\n/ProcSet [ /PDF");
         if !fonts.is_empty() {
-            resources.push_str(" /Text");
+            resources.extend_from_slice(b" /Text");
         }
-        resources.push_str(" ]\n>>");
-        objects.put(build.resources, resources.into_bytes());
+        resources.extend_from_slice(b" ]\n>>");
+        objects.put(build.resources, resources);
 
         // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
         // object is created when `total_pages mod 6 = 1`.
@@ -263,26 +269,32 @@ impl PdfDocument {
         let mut body = format!(
             "<< /Type /Page\n/Contents {} 0 R\n/Resources {} 0 R\n",
             build.stream.0, build.resources.0
-        );
+        )
+        .into_bytes();
         let has_media = page_attr.is_some_and(|attr| {
             attr.windows(b"/MediaBox".len())
                 .any(|window| window == b"/MediaBox")
         });
         if !has_media {
-            body.push_str(&format!(
-                "/MediaBox [0 0 {} {}]\n",
-                format_mag_bp(media_width, self.config.mag, self.config.decimal_digits),
-                format_mag_bp(media_height, self.config.mag, self.config.decimal_digits)
-            ));
+            body.extend_from_slice(
+                format!(
+                    "/MediaBox [0 0 {} {}]\n",
+                    format_mag_bp(media_width, self.config.mag, self.config.decimal_digits),
+                    format_mag_bp(media_height, self.config.mag, self.config.decimal_digits)
+                )
+                .as_bytes(),
+            );
         }
         if let Some(attr) = page_attr {
             if !attr.is_empty() {
-                body.push_str(&String::from_utf8_lossy(attr));
-                body.push('\n');
+                // `pdf_print_toks_ln(pdf_page_attr)` (`pdftex.web:19405`)
+                // appends the printed token bytes verbatim.
+                body.extend_from_slice(attr);
+                body.push(b'\n');
             }
         }
-        body.push_str(&format!("/Parent {} 0 R\n>>", parent.0));
-        objects.put(build.page, body.into_bytes());
+        body.extend_from_slice(format!("/Parent {} 0 R\n>>", parent.0).as_bytes());
+        objects.put(build.page, body);
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
@@ -454,7 +466,9 @@ impl PdfDocument {
         encoding: &[Option<Vec<u8>>; 256],
         used: &BTreeSet<u8>,
     ) -> PdfObjId {
-        let mut out = String::from("<< /Type /Encoding\n/Differences [");
+        // Glyph names come from `.enc` files as raw bytes.  Append them
+        // unchanged instead of decoding through UTF-8.
+        let mut out = b"<< /Type /Encoding\n/Differences [".to_vec();
         let mut previous = -2i32;
         for code in used {
             let code = *code as usize;
@@ -462,19 +476,19 @@ impl PdfDocument {
                 continue;
             };
             if code as i32 == previous + 1 {
-                out.push('/');
-                out.push_str(&String::from_utf8_lossy(name));
+                out.push(b'/');
+                out.extend_from_slice(name);
             } else if previous == -2 {
-                out.push_str(&format!("{code}/"));
-                out.push_str(&String::from_utf8_lossy(name));
+                out.extend_from_slice(format!("{code}/").as_bytes());
+                out.extend_from_slice(name);
             } else {
-                out.push_str(&format!(" {code}/"));
-                out.push_str(&String::from_utf8_lossy(name));
+                out.extend_from_slice(format!(" {code}/").as_bytes());
+                out.extend_from_slice(name);
             }
             previous = code as i32;
         }
-        out.push_str(" ] >>");
-        objects.add(PdfObjectKind::Other, out.into_bytes())
+        out.extend_from_slice(b" ] >>");
+        objects.add(PdfObjectKind::Other, out)
     }
 
     /// Fill the page tree and catalog, serialize the objects and write the
@@ -591,27 +605,29 @@ impl PdfDocument {
                     (*id, *count, children.iter().map(Tree::id).collect())
                 }
             };
-            let mut body = format!("<< /Type /Pages\n/Count {count}\n/Kids [");
+            let mut body = format!("<< /Type /Pages\n/Count {count}\n/Kids [").into_bytes();
             for (index, kid) in kids.iter().enumerate() {
                 if index > 0 {
-                    body.push(' ');
+                    body.push(b' ');
                 }
-                body.push_str(&format!("{} 0 R", kid.0));
+                body.extend_from_slice(format!("{} 0 R", kid.0).as_bytes());
             }
-            body.push_str("]\n");
+            body.extend_from_slice(b"]\n");
             if let Some(parent) = parent {
-                body.push_str(&format!("/Parent {} 0 R\n", parent.0));
+                body.extend_from_slice(format!("/Parent {} 0 R\n", parent.0).as_bytes());
             }
             if is_root {
                 if let Some(attr) = pages_attr {
                     if !attr.is_empty() {
-                        body.push_str(&String::from_utf8_lossy(attr));
-                        body.push('\n');
+                        // `pdf_print_toks_ln(pdf_pages_attr)`
+                        // (`pdftex.web:20199`): raw token bytes, unchanged.
+                        body.extend_from_slice(attr);
+                        body.push(b'\n');
                     }
                 }
             }
-            body.push_str(">>");
-            objects.put(id, body.into_bytes());
+            body.extend_from_slice(b">>");
+            objects.put(id, body);
             Ok(())
         }
 
@@ -664,7 +680,9 @@ mod tests {
             stream: false,
             attr: None,
             file: false,
-            data: b"<< /Raw 1 >>".to_vec(),
+            data: crate::ids::TokenList::new(
+                b"<< /Raw 1 >>".iter().copied().map(crate::token::Token::other).collect(),
+            ),
         });
         assert_eq!(raw.number(), 1);
         let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
@@ -689,7 +707,9 @@ mod tests {
             stream: false,
             attr: None,
             file: false,
-            data: b"<< /Next 2 >>".to_vec(),
+            data: crate::ids::TokenList::new(
+                b"<< /Next 2 >>".iter().copied().map(crate::token::Token::other).collect(),
+            ),
         });
         assert_eq!(next.number(), 6);
 

@@ -347,15 +347,17 @@ impl Vm {
             None => self.state.pdf_objects.reserve_raw(),
         };
         let stream = self.scan_keyword("stream");
+        // `scan_pdf_ext_toks` expands macros here (`pdftex.web:34347-34360`)
+        // but the source keeps `def_ref`; it does not call `tokens_to_string`
+        // until `pdf_write_obj` (`:19451`).  Preserve the expanded tokens and
+        // their control-sequence identities for the write point.
         let attr = if stream && self.scan_keyword("attr") {
-            let list = TokenList::new(self.scan_toks(false, true));
-            Some(self.tokens_to_string(&list))
+            Some(TokenList::new(self.scan_toks(false, true)))
         } else {
             None
         };
         let file = self.scan_keyword("file");
-        let list = TokenList::new(self.scan_toks(false, true));
-        let data = self.tokens_to_string(&list);
+        let data = TokenList::new(self.scan_toks(false, true));
         let def = crate::pdf::object::RawObjectDef {
             stream,
             attr,

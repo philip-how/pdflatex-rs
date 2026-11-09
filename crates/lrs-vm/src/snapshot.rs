@@ -334,6 +334,11 @@ impl FormatState {
         } = state;
 
         let mut capture = TokenCapture::new();
+        // Raw object definitions are expanded token lists, so capture them
+        // into the same ownership table as every other token-bearing field.
+        // No `Rc` address or rendered byte string crosses the format
+        // boundary.
+        let pdf_objects = pdf_objects.capture_table(&mut capture);
         let eqtb = eqtb.capture_format(&mut capture);
         let nodes = nodes.capture_format(&mut capture);
         let param_stack = param_stack
@@ -385,7 +390,7 @@ impl FormatState {
             shown_mode,
             is_in_csname,
             pdf,
-            pdf_objects: pdf_objects.capture_table(),
+            pdf_objects,
             input_stack,
             buffer,
             first,
@@ -553,7 +558,10 @@ impl FormatState {
             shown_mode: self.shown_mode,
             is_in_csname: self.is_in_csname,
             pdf: self.pdf,
-            pdf_objects: crate::pdf::object::ObjectStore::from_table(self.pdf_objects),
+            pdf_objects: crate::pdf::object::ObjectStore::from_table(
+                self.pdf_objects,
+                &resolver,
+            )?,
             input_stack,
             buffer: self.buffer,
             first: self.first,

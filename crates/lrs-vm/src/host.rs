@@ -277,6 +277,32 @@ impl Host {
         Some((found, display))
     }
 
+    /// Byte-name lookup for `\pdfobj file`: the source renders a TeX token
+    /// list into a string and passes those exact bytes to the file system.
+    /// `\escapechar` and non-UTF-8 filename bytes must not be decoded through
+    /// UTF-8 before the lookup.
+    pub fn find_file_bytes(name: &[u8], format: lrs_kpse::Format) -> Option<(PathBuf, String)> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let p = Path::new(std::ffi::OsStr::from_bytes(name));
+            if readable_input(p) {
+                let display = local_display(&p.to_string_lossy());
+                return Some((p.to_path_buf(), display));
+            }
+            let found = kpse()?.find(name, format)?;
+            if !readable_input(&found) {
+                return None;
+            }
+            let display = local_display(&found.to_string_lossy());
+            Some((found, display))
+        }
+        #[cfg(not(unix))]
+        {
+            Self::find_file(&String::from_utf8_lossy(name), format)
+        }
+    }
+
     /// `-translate-file`: resolve and read a `.tcx` (`readtcxfile`,
     /// `texmfmp.c`).  The file name is printed in the log before the first
     /// input line.  Without one, only `xprn`'s web2c defaults apply.

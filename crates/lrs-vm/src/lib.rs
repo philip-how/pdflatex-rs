@@ -154,7 +154,8 @@ pub struct State {
     pub pdf: crate::pdfstate::PdfState,
     /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
     /// and emitted bodies are runtime-only; format capture keeps the typed
-    /// raw definitions and object-number sequence (schema 21).
+    /// expanded raw-definition token lists and object-number sequence
+    /// (schema 22).
     pub pdf_objects: crate::pdf::object::ObjectStore,
 
     // §301-310: input stacks.

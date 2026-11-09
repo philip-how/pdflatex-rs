@@ -3446,18 +3446,14 @@ impl Vm {
                         if def.stream {
                             if let Some(attr) = &def.attr {
                                 self.print_str(" attr");
-                                self.print_char(b'{' as i32);
-                                self.print_bytes(attr);
-                                self.print_char(b'}' as i32);
+                                self.print_mark_text(attr);
                             }
                             self.print_str(" stream");
                         }
                         if def.file {
                             self.print_str(" file");
                         }
-                        self.print_char(b'{' as i32);
-                        self.print_bytes(&def.data);
-                        self.print_char(b'}' as i32);
+                        self.print_mark_text(&def.data);
                     } else {
                         self.print_str("{\\CLOBBERED.}");
                     }
