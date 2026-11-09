@@ -1,0 +1,18 @@
+% M3.11 inherited page tree: MediaBox/CropBox/Resources/Rotate are on the
+% Pages node, the page has a negative-origin box, a nested Form XObject and a
+% transparency Group/ExtGState.  Page 2 overrides Rotate and UserUnit.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{%
+  \hbox{\pdfximage page 1 mediabox {pdf-inherited.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 10bp
+  \hbox{\pdfximage page 1 cropbox {pdf-inherited.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 10bp
+  \hbox{\pdfximage page 2 mediabox {pdf-inherited.pdf}\pdfrefximage\pdflastximage}}
+\shipout\vbox{%
+  \hbox{\pdfximage named {Second} mediabox {pdf-named.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 10bp
+  \hbox{\pdfximage width 30bp page 1 mediabox {pdf-inherited.pdf}\pdfrefximage\pdflastximage}}
+\end

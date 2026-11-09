@@ -9,9 +9,9 @@
 use std::fs;
 use std::path::PathBuf;
 
+use lrs_vm::Vm;
 use lrs_vm::cmd::BATCH_MODE;
 use lrs_vm::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
-use lrs_vm::Vm;
 
 fn temp_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -42,22 +42,42 @@ fn warning_terminal_history_invocation_and_truncation_match_pdftex() {
     fs::copy(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/trace/prelude.tex"),
         dir.join("prelude.tex"),
-    ).unwrap();
-    fs::write(dir.join("warn.tex"), "\\input prelude\n\\pdfglyphtounicode{A}{Z}\\end\n").unwrap();
+    )
+    .unwrap();
+    fs::write(
+        dir.join("warn.tex"),
+        "\\input prelude\n\\pdfglyphtounicode{A}{Z}\\end\n",
+    )
+    .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
-        .args(["-ini", "-etex", "-interaction=nonstopmode", "-progname=latex", "warn.tex"])
-        .output().unwrap();
+        .args([
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "-progname=latex",
+            "warn.tex",
+        ])
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let terminal = String::from_utf8_lossy(&out.stdout);
     assert!(terminal.contains("pdfTeX warning: pdftex:"), "{terminal}");
     assert!(!terminal.contains("see the transcript file"), "{terminal}");
     assert!(!terminal.contains("pdfTeX warning: latex:"), "{terminal}");
-    fs::write(dir.join("long.tex"), format!("\\input prelude\n\\pdfglyphtounicode{{A}}{{{}}}\\end\n", "Z".repeat(1100))).unwrap();
+    fs::write(
+        dir.join("long.tex"),
+        format!(
+            "\\input prelude\n\\pdfglyphtounicode{{A}}{{{}}}\\end\n",
+            "Z".repeat(1100)
+        ),
+    )
+    .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
         .args(["-ini", "-etex", "-interaction=nonstopmode", "long.tex"])
-        .output().unwrap();
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let log = fs::read(dir.join("long.log")).unwrap();
     assert_eq!(log.iter().filter(|&&b| b == b'Z').count(), 982);
@@ -93,8 +113,8 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(&bytes[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        26,
-        "combined persistent map must use format schema 26"
+        27,
+        "combined persistent map must use format schema 27"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");
@@ -148,11 +168,13 @@ fn reloaded_format_can_define_and_replace_entries() {
         Some(&GlyphUnicodeValue::Numeric(0x42))
     );
     // Out-of-range still replaces with Undefined after a reload.
-    assert!(loaded
-        .pdf
-        .glyph_to_unicode
-        .define(b"A", b"110000")
-        .is_some());
+    assert!(
+        loaded
+            .pdf
+            .glyph_to_unicode
+            .define(b"A", b"110000")
+            .is_some()
+    );
     assert_eq!(
         loaded.pdf.glyph_to_unicode.get(b"A"),
         Some(&GlyphUnicodeValue::Undefined)
@@ -162,7 +184,7 @@ fn reloaded_format_can_define_and_replace_entries() {
 }
 
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-26 pdflatex.lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-27 pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");

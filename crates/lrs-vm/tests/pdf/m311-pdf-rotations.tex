@@ -1,0 +1,14 @@
+% M3.11 all four source page rotations with a shared negative-origin MediaBox.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{%
+  \hbox{\pdfximage page 1 {pdf-rotations.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 4bp
+  \hbox{\pdfximage page 2 {pdf-rotations.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 4bp
+  \hbox{\pdfximage page 3 {pdf-rotations.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 4bp
+  \hbox{\pdfximage page 4 {pdf-rotations.pdf}\pdfrefximage\pdflastximage}}
+\end

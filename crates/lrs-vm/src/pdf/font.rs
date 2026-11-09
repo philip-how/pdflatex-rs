@@ -28,6 +28,10 @@ pub struct MapEntry {
 #[derive(Clone, Debug, Default)]
 pub struct FontMap {
     entries: HashMap<String, MapEntry>,
+    /// First map entry per PostScript name, in file order, restricted to
+    /// embedded Type 1 programs.  This is the source `ps_tree` used by
+    /// `lookup_fontmap` for PDF font replacement.
+    ps_entries: HashMap<String, MapEntry>,
     invalid: HashMap<String, String>,
 }
 
@@ -38,6 +42,14 @@ impl FontMap {
 
     pub fn error_for(&self, tfm: &str) -> Option<&str> {
         self.invalid.get(tfm).map(String::as_str)
+    }
+
+    /// `lookup_fontmap(ps_name)` selects a Type 1 map entry by PostScript
+    /// name, independent of the TFM key.  Map lines with transformations or
+    /// non-Type1 formats are absent from this table, as in the source
+    /// `ps_tree`.
+    pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
+        self.ps_entries.get(ps_name)
     }
 }
 
@@ -68,6 +80,15 @@ pub struct FontFace {
     pub enc_file: Option<String>,
     pub bbox: [i32; 4],
     pub italic_angle: i32,
+    /// Type 1 descriptor keys read like `writefont.c`'s `t1_scan_keys`.
+    /// `None` means the key is absent and `fix_fontmetrics` supplies the
+    /// source FontBBox fallback.
+    pub ascent: Option<i32>,
+    pub cap_height: Option<i32>,
+    pub descent: Option<i32>,
+    /// `/StdVW` from the encrypted Private dictionary, if present.
+    pub stem_v: Option<i32>,
+    pub x_height: Option<i32>,
 }
 
 /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
@@ -75,6 +96,23 @@ pub struct FontFace {
 pub struct FontCache {
     map: Option<FontMap>,
     faces: HashMap<FontId, Rc<FontFace>>,
+    /// Embedded-PDF replacement faces keyed by source BaseFont without a
+    /// subset tag.  Shared across every inclusion and page selection.
+    replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
+    /// `fd_tree` sharing for replacement program/descriptor/BaseFont-name
+    /// objects across every open source PDF and native Type 1 font.
+    shared_font_objects: HashMap<String, SharedFontObjects>,
+}
+
+/// Object numbers shared for one embedded Type 1 face.  `name` is present
+/// only when an embedded-PDF replacement allocated the indirect `/BaseFont`
+/// name object; the native writer writes that name directly in its font
+/// dictionary.
+#[derive(Clone, Copy, Debug)]
+pub struct SharedFontObjects {
+    pub font_file: crate::pdf::PdfObjId,
+    pub descriptor: crate::pdf::PdfObjId,
+    pub name: Option<crate::pdf::PdfObjId>,
 }
 
 impl FontCache {
@@ -103,6 +141,52 @@ impl FontCache {
         self.faces.insert(id, face.clone());
         Ok(face)
     }
+
+    pub fn shared_font_objects(&self, ps_name: &str) -> Option<SharedFontObjects> {
+        self.shared_font_objects.get(ps_name).copied()
+    }
+
+    pub fn insert_shared_font_objects(&mut self, ps_name: String, objects: SharedFontObjects) {
+        self.shared_font_objects.entry(ps_name).or_insert(objects);
+    }
+
+    /// `lookup_fontmap` for embedded-PDF Type 1 replacement: strip the
+    /// optional six-uppercase-letter subset tag, then select a map entry by
+    /// its PostScript name.  A map entry whose program file is unavailable
+    /// is not eligible and the source font is copied instead.
+    pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Rc<FontFace>>, FontError> {
+        let name = strip_subset_tag(base_font);
+        if let Some(cached) = self.replacement_faces.get(name) {
+            return Ok(cached.clone());
+        }
+        if self.map.is_none() {
+            self.map = Some(load_default_map()?);
+        }
+        let entry = self
+            .map
+            .as_ref()
+            .and_then(|map| map.replacement_entry(name));
+        let face = match entry {
+            Some(entry) if Host::find_file(&entry.font_file, lrs_kpse::Format::Type1).is_some() => {
+                Some(Rc::new(load_face(entry)?))
+            }
+            _ => None,
+        };
+        self.replacement_faces
+            .insert(name.to_string(), face.clone());
+        Ok(face)
+    }
+}
+
+/// Source `lookup_fontmap` skips an `ABCDEF+` subset tag before matching.
+pub fn strip_subset_tag(name: &str) -> &str {
+    if name.len() > 7 {
+        let bytes = name.as_bytes();
+        if bytes[..6].iter().all(|b| b.is_ascii_uppercase()) && bytes[6] == b'+' {
+            return &name[7..];
+        }
+    }
+    name
 }
 
 fn display_name(info: &crate::fonts::FontInfo) -> String {
@@ -131,6 +215,11 @@ pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
         let first = line.split_whitespace().next().unwrap_or("");
         match parse_map_line(line) {
             Ok(Some(entry)) => {
+                if is_type1_program(&entry.font_file) {
+                    map.ps_entries
+                        .entry(entry.ps_name.clone())
+                        .or_insert_with(|| entry.clone());
+                }
                 map.entries.entry(entry.tfm_name.clone()).or_insert(entry);
             }
             Ok(None) => {}
@@ -140,6 +229,11 @@ pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
         }
     }
     Ok(map)
+}
+
+fn is_type1_program(file: &str) -> bool {
+    let ext = file.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    ext == "pfb" || ext == "pfa"
 }
 
 /// One map line: `tfm psname [options] <enc? <fontfile`.
@@ -290,6 +384,14 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     }
     let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name.clone());
     let (bbox, italic_angle) = parse_descriptor_keys(clear);
+    let private = if parts.len2 > 0 {
+        type1_decrypt_private(
+            &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
+        )
+    } else {
+        Vec::new()
+    };
+    let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
     let encoding = if let Some(enc) = &entry.encoding_file {
         let Some((enc_path, _)) = Host::find_file(enc, lrs_kpse::Format::Enc) else {
             return Err(FontError::new(format!("encoding file not found: {enc}")));
@@ -311,6 +413,11 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
         enc_file: entry.encoding_file.clone(),
         bbox,
         italic_angle,
+        ascent,
+        cap_height,
+        descent,
+        stem_v: stroke_width,
+        x_height,
     })
 }
 
@@ -430,6 +537,74 @@ fn parse_descriptor_keys(clear: &[u8]) -> ([i32; 4], i32) {
         }
     }
     (bbox, italic)
+}
+
+fn parse_metric_int(line: &[u8], key: &[u8]) -> Option<i32> {
+    let rest = trim(line).strip_prefix(key)?;
+    numbers(rest).first().map(|value| value.round() as i32)
+}
+
+/// `t1_scan_keys`: descriptor keys can occur in the clear header or in the
+/// decrypted Private dictionary.  `StdVW` is the source of the replacement
+/// descriptor's `/StemV` for fonts such as CMBX10.
+fn parse_metric_keys(
+    clear: &[u8],
+    private: &[u8],
+) -> (
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+    Option<i32>,
+) {
+    let mut ascent = None;
+    let mut cap_height = None;
+    let mut descent = None;
+    let mut stem_v = None;
+    let mut x_height = None;
+    for line in clear_lines(clear).chain(private.split(|&b| b == b'\n' || b == b'\r')) {
+        ascent = ascent.or_else(|| parse_metric_int(line, b"/Ascent"));
+        cap_height = cap_height.or_else(|| parse_metric_int(line, b"/CapHeight"));
+        descent = descent.or_else(|| parse_metric_int(line, b"/Descent"));
+        stem_v = stem_v.or_else(|| parse_metric_int(line, b"/StdVW"));
+        x_height = x_height.or_else(|| parse_metric_int(line, b"/XHeight"));
+    }
+    (ascent, cap_height, descent, stem_v, x_height)
+}
+
+/// Type 1 `eexec` decryption with the fixed seed; the first four bytes are
+/// random padding.  Used only to read Private-dictionary descriptor keys.
+fn type1_decrypt_private(encrypted: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(encrypted.len());
+    let mut state: u16 = 55_665;
+    for &cipher in encrypted {
+        let plain = (cipher as u16 ^ (state >> 8)) as u8;
+        out.push(plain);
+        state = (cipher as u16)
+            .wrapping_add(state)
+            .wrapping_mul(52_845)
+            .wrapping_add(22_719);
+    }
+    if out.len() > 4 {
+        out.drain(..4);
+    }
+    out
+}
+
+/// Built-in Type 1 encoding from a PFB/PFA program, for embedded-PDF font
+/// replacement (`Gfx8BitFont`'s `FoFiType1::getEncoding`).
+pub fn builtin_type1_encoding(program: &[u8]) -> Option<[Option<Vec<u8>>; 256]> {
+    let clear = if program.first() == Some(&0x80) {
+        match PfbParts::parse(program) {
+            Ok(parts) => parts.program[..parts.len1 as usize].to_vec(),
+            Err(_) => return None,
+        }
+    } else {
+        // PFA: the cleartext ends at `currentfile eexec`.
+        let end = find_bytes(program, b"currentfile eexec").unwrap_or(program.len());
+        program[..end].to_vec()
+    };
+    parse_builtin_encoding(&clear).ok()
 }
 
 fn numbers(bytes: &[u8]) -> Vec<f64> {
@@ -1387,7 +1562,10 @@ mod tests {
             encoding[code as usize] = Some(name.to_vec());
         }
         let cmap = write_tounicode(&encoding, "cmr10", None, &map);
-        assert!(cmap.contains("1 beginbfrange\n<41> <42> <00FD>\nendbfrange"), "{cmap}");
+        assert!(
+            cmap.contains("1 beginbfrange\n<41> <42> <00FD>\nendbfrange"),
+            "{cmap}"
+        );
         assert!(
             cmap.contains("2 beginbfchar\n<43> <00FF>\n<44> <0100>\nendbfchar"),
             "{cmap}"

@@ -4,8 +4,8 @@ use crate::cmd::*;
 use crate::eqtb::*;
 use crate::token::*;
 use crate::{
-    InputName, InputState, LexState, Vm, ABSORBING, ALIGNING, BATCH_MODE, DEFINING,
-    ERROR_STOP_MODE, MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY,
+    ABSORBING, ALIGNING, BATCH_MODE, DEFINING, ERROR_STOP_MODE, InputName, InputState, LexState,
+    MATCHING, PSEUDO, SCROLL_MODE, TERM_AND_LOG, TERM_ONLY, Vm,
 };
 
 impl Vm {
@@ -92,6 +92,24 @@ impl Vm {
         self.print_str("pdfTeX warning: ");
         self.print_str(crate::host::invocation_name());
         self.print_str(": ");
+        for &b in message.iter().take(1023) {
+            self.print_char(b as i32);
+        }
+        self.print_ln();
+    }
+
+    /// `pdftex_warn` with `cur_file_name` active (`utils.c:258-273`), used by
+    /// PDF inclusion metadata warnings.
+    pub fn pdftex_warn_file(&mut self, file: &[u8], message: &[u8]) {
+        self.print_ln();
+        self.print_ln();
+        self.print_str("pdfTeX warning: ");
+        self.print_str(crate::host::invocation_name());
+        self.print_str(" (file ");
+        for &b in file {
+            self.print_char(b as i32);
+        }
+        self.print_str("): ");
         for &b in message.iter().take(1023) {
             self.print_char(b as i32);
         }

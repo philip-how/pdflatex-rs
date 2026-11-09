@@ -14,7 +14,7 @@ use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
 use crate::snapshot::FormatState;
-use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
+use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 19: `\pdfsave`/`\pdfrestore`/`\pdfsetmatrix` whatsits.  Schemas 13
@@ -55,9 +55,13 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // XObjects: the persistent source image table (`dumpimagemeta`), the
 // `obj_type_ximage` slots with scanned dimensions/expanded attr tokens, and
 // `\pdfrefximage` whatsits.  Runtime file handles/decoded pixels are never
-// serialized; load reopens each image file as `undumpimagemeta` does.  Every
-// 0..=25 header is rejected.
-const VERSION: u32 = 26;
+// serialized; load reopens each image file as `undumpimagemeta` does.
+// Schema 27 adds PDF-page image metadata (`page_box`/`selected_page`), page
+// rotation and page-box origin/extent fields to the persistent image table;
+// the opened PDF document, its source-object map and copied output objects
+// stay runtime-only and are rebuilt from the file.  Every 0..=26 header is
+// rejected.
+const VERSION: u32 = 27;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -193,6 +197,9 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
+        for (file, warning) in self.state.pdf_images.take_load_warnings() {
+            self.pdftex_warn_file(&file, &warning);
+        }
         // Runtime PDF objects, committed pages and emitted bytes are not
         // format state (design §4.2).  A format load starts a fresh document
         // and a zero physical page counter, while the persistent glyph table
@@ -373,19 +380,14 @@ mod tests {
     #[test]
     fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
         let mut source = Vm::new(BATCH_MODE, false).expect("test startup environment");
-        source
-            .pdf
-            .glyph_to_unicode
-            .define(b"tfm:cmr10/A", b"0041");
+        source.pdf.glyph_to_unicode.define(b"tfm:cmr10/A", b"0041");
         source
             .eqtb
             .assign_glue_reg(3, crate::eqtb::GlueSpec::shared_zero(), true, false);
         source.total_pages = 7;
         let bytes = bincode::serialize(&FormatState::capture(source.state)).unwrap();
-        let path = std::env::temp_dir().join(format!(
-            "lrs-vm-runtime-reset-{}.lfmt",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("lrs-vm-runtime-reset-{}.lfmt", std::process::id()));
         let mut data = MAGIC.to_vec();
         data.extend_from_slice(&VERSION.to_le_bytes());
         data.extend_from_slice(&bytes);
@@ -411,8 +413,7 @@ mod tests {
         assert_eq!(vm.pdf_color.used(), 2);
         vm.pdf_graphics.begin_page(100);
         vm.pdf_graphics.save(1, 2);
-        vm.pdf_graphics
-            .set_matrix(1, 2, 2.0, 0.0, 0.0, 2.0);
+        vm.pdf_graphics.set_matrix(1, 2, 2.0, 0.0, 0.0, 2.0);
         assert!(vm.pdf_graphics.matrix_used());
         vm.pdf_meta.info_toks = Some(TokenList::new(vec![crate::token::Token::letter(b'A')]));
         vm.pdf_meta.catalog_openaction = Some(crate::pdf::PdfObjId(9));
@@ -432,10 +433,12 @@ mod tests {
             },
         );
         vm.load_format(&path.to_string_lossy()).unwrap();
-        assert!(vm.pdf_doc.is_none(), "format load must drop runtime PDF state");
         assert!(
-            !vm.pdf_graphics.matrix_used()
-                && vm.pdf_graphics.end_page().is_ok(),
+            vm.pdf_doc.is_none(),
+            "format load must drop runtime PDF state"
+        );
+        assert!(
+            !vm.pdf_graphics.matrix_used() && vm.pdf_graphics.end_page().is_ok(),
             "graphics stacks are pdfTeX C globals and must reset on format load"
         );
         assert_eq!(

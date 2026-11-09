@@ -1,0 +1,144 @@
+%PDF-1.7
+%ÐÔÅØ
+7 0 obj
+<<
+/Length 147       
+>>
+stream
+q
+0.3 0 0 0.3 19 142 cm
+/Im1 Do
+Q
+q
+0.25 0 0 0.25 17.5 115 cm
+/Im2 Do
+Q
+q
+0.15 0 0 0.15 14.5 96 cm
+/Im3 Do
+Q
+q
+0.24 0 0 0.075 17.2 78 cm
+/Im4 Do
+Q
+
+endstream
+endobj
+6 0 obj
+<<
+/Type /Page
+/Contents 7 0 R
+/Resources 5 0 R
+/MediaBox [0 0 300 200]
+/Parent 8 0 R
+>>
+endobj
+1 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-rotations.pdf)
+/PTEX.PageNumber 2
+/Matrix [0 -1 1 0 10 130]
+/BBox [-30 -40 170 60]
+/Length 35
+>>
+stream
+q 1 0 0 1 10 20 cm 0 0 10 10 re f Q
+endstream
+endobj
+2 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-rotations.pdf)
+/PTEX.PageNumber 3
+/Matrix [-1 0 0 -1 140 20]
+/BBox [-30 -40 170 60]
+/Length 35
+>>
+stream
+q 1 0 0 1 10 20 cm 0 0 10 10 re f Q
+endstream
+endobj
+3 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-rotations.pdf)
+/PTEX.PageNumber 1
+/BBox [-30 -40 170 60]
+/Length 35
+>>
+stream
+q 1 0 0 1 10 20 cm 0 0 10 10 re f Q
+endstream
+endobj
+4 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/FormType 1
+/PTEX.FileName (./pdf-rotations.pdf)
+/PTEX.PageNumber 4
+/Matrix [0 1 -1 0 30 -10]
+/BBox [-30 -40 170 60]
+/Length 35
+>>
+stream
+q 1 0 0 1 10 20 cm 0 0 10 10 re f Q
+endstream
+endobj
+5 0 obj
+<<
+/XObject << /Im1 1 0 R /Im2 2 0 R /Im3 3 0 R /Im4 4 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+8 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [6 0 R]
+>>
+endobj
+9 0 obj
+<<
+/Type /Catalog
+/Pages 8 0 R
+>>
+endobj
+10 0 obj
+<<
+/Producer (pdfTeX-1.40.29)
+/Creator (TeX)
+/CreationDate (D:20261110072543+11'00')
+/ModDate (D:20261110072543+11'00')
+/Trapped /False
+/PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
+>>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000324 00000 n 
+0000000556 00000 n 
+0000000789 00000 n 
+0000000995 00000 n 
+0000001227 00000 n 
+0000000220 00000 n 
+0000000015 00000 n 
+0000001325 00000 n 
+0000001382 00000 n 
+0000001431 00000 n 
+trailer
+<< /Size 11
+/Root 9 0 R
+/Info 10 0 R
+/ID [<AF7EB5C94BD779E027951903C10DE5B1> <AF7EB5C94BD779E027951903C10DE5B1>] >>
+startxref
+1692
+%%EOF
