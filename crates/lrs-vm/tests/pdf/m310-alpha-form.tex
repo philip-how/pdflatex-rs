@@ -1,0 +1,12 @@
+% M3.10 transparent PNG inside a form must not leak its page group into the
+% enclosing page; a direct alpha reference still sets the page /Group.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=100pt \pdfpageheight=80pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 8pt height 8pt {rgba8.png}
+\setbox0=\hbox{\pdfrefximage1}
+\pdfxform0\edef\fm{\the\pdflastxform}
+\shipout\vbox{\hbox{\pdfrefxform\fm}}
+\shipout\vbox{\hbox{\pdfrefximage1\hskip2pt\pdfrefxform\fm}}
+\end

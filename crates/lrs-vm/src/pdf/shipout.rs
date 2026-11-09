@@ -463,6 +463,12 @@ impl Vm {
             .as_mut()
             .expect("initialized above")
             .ensure_pages(&mut self.state.pdf_objects, total_pages);
+        // The Page dictionary reads `pdf_page_group_val` while it is written,
+        // before `<Write out resource lists>` in the source.  Our page/finish
+        // order is deferred, so capture the traversal-time value before form
+        // output (which resets the global for its own local stream).
+        let page_group = self.pdf_page_group_val;
+
         // `<Write out resource lists>` (`pdftex.web:19214-19222`): pending
         // images are emitted before pending forms, and both before marks and
         // the resources dictionary.  Recursive form output has its own local
@@ -493,7 +499,6 @@ impl Vm {
             })
             .collect();
         let image_procset = self.image_procset(&resources.images);
-        let page_group = self.pdf_page_group_val;
         let page = self
             .pdf_doc
             .as_mut()

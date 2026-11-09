@@ -5539,3 +5539,32 @@ fn png_grayscale_and_rgb_trns_match_source_smask_paths() {
         "tRNS colour spaces differ:\n{text}"
     );
 }
+
+#[test]
+fn transparent_form_image_does_not_leak_the_enclosing_page_group() {
+    let run = run_clean("m310-alpha-form", "m310-alpha-form");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys
+doc = fitz.open(sys.argv[1])
+print(" ".join("1" if "/Group" in doc.xref_object(page.xref) else "0" for page in doc))
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("read page groups");
+    assert!(
+        out.status.success(),
+        "page group read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "0 1",
+        "form-only alpha page must have no /Group; direct alpha page must"
+    );
+}
