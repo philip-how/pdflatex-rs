@@ -204,7 +204,7 @@ validation; no schema-26 rebuild was needed because no DTO layout changed.
 
 `cargo test -p lrs-vm --test pdf_shipout` now runs **164** tests (24 form
 gates) and the library suite **135**. The complete targeted check
-`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 135 lib + 164 PDF + 14
+`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 135 lib + 164 PDF + 13
 format + 4 glyph-map + 3 driver + 2 trace-suite tests + 13 kpse, 0 failed.
 The 308 trace gates and all pre-existing PDF fixtures remain unchanged. The
 added gates cover the shared huge-form predicate and all four axes at
