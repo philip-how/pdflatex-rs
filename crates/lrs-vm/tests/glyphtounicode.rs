@@ -94,7 +94,7 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
         19,
-        "combined persistent map must use format schema 19"
+        "combined persistent map must use format schema 20"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true);

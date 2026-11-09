@@ -1017,8 +1017,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        19,
-        "combined format must use schema 19"
+        20,
+        "combined format must use schema 20"
     );
 
     let direct = Command::new(bin)
@@ -1145,7 +1145,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 19, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 20, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1186,8 +1186,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        19,
-        "combined format must use schema 19"
+        20,
+        "combined format must use schema 20"
     );
 
     let direct = Command::new(bin)
@@ -1419,6 +1419,30 @@ fn color_stack_rgb_gray_cmyk_mix_with_glyphs_math_and_leaders() {
     assert!(stream.contains("0 G\n1 0 0 1"), "{stream}");
     assert!(stream.contains("[]0 d"), "leaders missing: {stream}");
     assert!(stream.matches("TJ").count() >= 3, "{stream}");
+}
+
+#[test]
+fn savepos_matches_source_shipout_positions_and_deferred_timing() {
+    let run = run_clean("m36-savepos", "m36-savepos");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    // Byte-for-byte oracle aux from pinned pdfTeX 1.40.29: the immediate
+    // query before any shipout is (0,0), deferred writes after a savepos
+    // see the just-recorded values (including negative x, a matrix that must
+    // not perturb positions, and leader replicas), and later pages replace
+    // the pair.
+    let aux = fs::read_to_string(run.path("m36-savepos.aux")).expect("savepos aux");
+    assert_eq!(
+        aux,
+        "initial:0,0\n\
+         first:655360,6105772\n\
+         second:983040,5450412\n\
+         matrix:655360,4795052\n\
+         third:655360,6105772\n\
+         negative:327680,5450412\n\
+         leaders:3276800,6553600\n\
+         after:3276800,6553600\n"
+    );
 }
 
 #[test]

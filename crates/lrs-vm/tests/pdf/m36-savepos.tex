@@ -1,0 +1,26 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=20pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\immediate\openout0=\jobname.aux
+\immediate\write0{initial:\the\pdflastxpos,\the\pdflastypos}
+\shipout\vbox{%
+  \hbox{AB\pdfsavepos\write0{first:\the\pdflastxpos,\the\pdflastypos}\tenrm CD}%
+  \vskip 10pt
+  \hbox{\kern5pt \pdfsavepos\write0{second:\the\pdflastxpos,\the\pdflastypos}}%
+  \vskip 10pt
+  \hbox{\pdfsave\pdfsetmatrix{2 0 0 2}\pdfsavepos\write0{matrix:\the\pdflastxpos,\the\pdflastypos}\pdfrestore}%
+}
+\shipout\vbox{%
+  \hbox{PageTwo\pdfsavepos\write0{third:\the\pdflastxpos,\the\pdflastypos}\tenrm E}%
+  \vskip 10pt
+  \hbox{\kern-5pt \pdfsavepos\write0{negative:\the\pdflastxpos,\the\pdflastypos}}%
+}
+\shipout\vbox{%
+  \hbox{\kern7pt \leaders\hbox{\pdfsavepos\kern4pt}\hskip 40pt\hbox{X}\write0{leaders:\the\pdflastxpos,\the\pdflastypos}}%
+}
+\immediate\write0{after:\the\pdflastxpos,\the\pdflastypos}
+\immediate\closeout0
+\end

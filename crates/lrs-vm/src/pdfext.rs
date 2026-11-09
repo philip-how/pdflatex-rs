@@ -536,6 +536,21 @@ mod tests {
     }
 
     #[test]
+    fn savepos_primitives_register_the_source_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        for (name, cmd, chr) in [
+            (b"pdfsavepos".as_slice(), EXTENSION, PDF_SAVE_POS_NODE),
+            (b"pdflastxpos".as_slice(), LAST_ITEM, PDF_LAST_X_POS_CODE),
+            (b"pdflastypos".as_slice(), LAST_ITEM, PDF_LAST_Y_POS_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!(PDF_SAVE_POS_NODE, 23);
+        assert_eq!((PDF_LAST_X_POS_CODE, PDF_LAST_Y_POS_CODE), (12, 13));
+    }
+
+    #[test]
     fn primitive_registers_with_the_pdftex_extension_code() {
         let mut vm = Vm::new(BATCH_MODE, true);
         let cs = vm.eqtb.id_lookup(b"pdfglyphtounicode");
