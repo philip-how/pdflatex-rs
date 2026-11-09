@@ -2808,11 +2808,23 @@ fn escaped_destination_names_sort_by_rendered_pdf_bytes() {
         );
     }
     let two = run_clean("m38-escaped-sort-order", "m38-escaped-sort");
-    let text = String::from_utf8_lossy(&fs::read(two.pdf()).expect("read PDF")).into_owned();
+    let raw = fs::read(two.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&raw).into_owned();
     assert!(
         text.contains("(z) 5 0 R (\\377) 4 0 R"),
         "escaped name must sort by its decoded byte, not its raw spelling:\n{text}"
     );
+    // The stored PDF string spelling is never rewritten by the comparator.
+    let eight = run_clean("m38-escaped-sort8-raw", "m38-escaped-sort8");
+    let raw = fs::read(eight.pdf()).expect("read PDF");
+    for literal in [b"(\\377)".as_slice(), b"(\\()", b"(\\\\)"] {
+        assert!(
+            raw.windows(literal.len()).any(|window| window == literal),
+            "missing exact raw PDF spelling {:?}:\n{}",
+            String::from_utf8_lossy(literal),
+            String::from_utf8_lossy(&raw)
+        );
+    }
 }
 
 #[test]
@@ -2825,6 +2837,19 @@ fn destination_name_tree_order_and_limits_stay_source_correct_past_fanout() {
         normalized_objects(&bytes),
         normalized_objects(&oracle),
         "name tree leaves, internal /Kids, ordering and /Limits differ past fanout"
+    );
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.contains("/Names [ (\\() 4 0 R (N01) 5 0 R"),
+        "escaped `(` must be the first leaf entry past fanout:\n{text}"
+    );
+    assert!(
+        text.contains("(N36) 40 0 R (\\377) 41 0 R"),
+        "escaped `\\377` must be the last leaf entry past fanout:\n{text}"
+    );
+    assert!(
+        text.contains("/Limits [(\\() (\\377) ]"),
+        "root /Limits must use decoded first/last names:\n{text}"
     );
 }
 

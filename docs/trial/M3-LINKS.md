@@ -1,7 +1,10 @@
 # M3.8 native PDF destinations, links and annotations
 
 Status: implemented on `t3/pdf-dest-links-annotations` from reviewed
-`origin/tex-engine-trial` `ee07121`.  Serialized schema **23**.  This slice
+`origin/tex-engine-trial` `ee07121`, then corrected on
+`t3/link-geometry-name-tree-correction` after the M3.8 focused review.
+Serialized schema **23** (unchanged; the correction adds runtime node words
+only).  This slice
 adds genuine `\pdfdest`, `\pdfannot`, `\pdfstartlink`, `\pdfendlink`,
 `\pdflastannot` and `\pdflastlink`, page `/Annots`, destination objects,
 sorted destination name trees and catalog `/Names`, with source action
@@ -197,8 +200,9 @@ Committed pinned oracles:
 - `m38-leader-geometry` — the minimal two-replica/two-page leader repro;
   both objects carry the final shared `[11.955 78.705 21.918 97.634]`.
 - `m38-leader-shared` — multi-replica horizontal and vertical leaders, a
-  running link inside leaders, copied/boxed links, a transformed link under
-  `\pdfsave`/`\pdfsetmatrix`, and a normal link after the leaders.
+  running link inside leaders, copied/boxed links, a transformed link and
+  transformed leader replicas under `\pdfsave`/`\pdfsetmatrix`, and a
+  normal link after the leaders.
 - `m38-running-rects` — running annotation width/height/depth, a running
   link rectangle, and a running FitR destination with margins.
 - `m38-matrix-dests` — all destination fit variants under the reviewed
