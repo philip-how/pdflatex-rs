@@ -115,11 +115,19 @@ next.  Keep it short; replace, don't append history.
    trees and unchanged surviving boxes, excludes future forms/internal
    arbitrary snapshots. Fresh format23 retained at
    /tmp/lrs-vm-latex-fmt.GIoAGx/ours/pdflatex.lfmt,5617glyphmap.
-4. **Next implementation:** genuine pdfcatalog/pdfinfo/outline metadata
-   layer, with defaults/trailer ID/date and shared actions/object allocation
-   source-backed where needed. DeepSeek isolated feature; real hyperref
-   article probe without stubs, report exact next blocker. Schema24 available
-   for new serialized semantics. Hardstop2026-11-10T00:55:00.000Z verified.
+4. **Metadata candidate NOT merged:** origin/t3/pdf-catalog-info-outline
+   9c8cc00 + narrow outline parent capture dec6091. Schema24/135PDFtests,
+   full suite reported GREEN. Sol review /tmp/review-m39/REVIEW.md found
+   nested child-list return loses parent (one-line fix committed, pending
+   regression) and permissive SOURCE_DATE_EPOCH parsing now corrupts new
+   Info/ID behavior: empty must be0, invalid/overflow fatal, not wall-clock.
+   DeepSeek must implement source strtoull/presence/structured startup-error
+   semantics and correct active-CS case shifting, the independently found
+   core blocker (/tmp/opencode/m39-tilde2/uc.tex). Preserve metadata token/
+   object lifetime and source defaults; add real nested outline regression.
+   Fresh genuine format and hyperref article must test actual NBSP/active~
+   without alias/input patches. One batched focused GPT review after this
+   core/startup correction. Hardstop2026-11-10T00:55:00.000Z verified.
 5. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
    object streams, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
