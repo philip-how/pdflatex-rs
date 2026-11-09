@@ -22,15 +22,13 @@ next.  Keep it short; replace, don't append history.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Paused at 2026-11-09T00:55:06Z:** enumeration found no active paid
-  DeepSeek delegates (leader implementation already completed). Leader
-  worktree t3-0b60ab9f is clean at f82d39b, identical to its pushed feature
-  ref. No cancellation or unverified WIP commit needed. Existing independent
-  Sol-high leader review continues; it is not a substitute implementation.
-  **Next event verified:** 2026-11-09T04:00:00.000Z resume in this thread;
-  enabled task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
-  Resume must recheck UTC and schedule 2026-11-09T05:55:00.000Z pause before
-  any paid launch (recalculate if delayed).
+  **Resumed at 2026-11-09T04:00:09Z:** allowed UTC window verified.
+  Next event verified enabled and bound to this manager thread:
+  2026-11-09T05:55:00.000Z pause, task
+  `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
+  Every paid launch must hard-stop before that timestamp. Pause must cancel
+  active paid tasks, preserve WIP without paid checkpoint runs and schedule
+  the next allowed resume (normally 2026-11-09T10:00:00.000Z).
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
@@ -105,26 +103,21 @@ next.  Keep it short; replace, don't append history.
    families. Retained format: /tmp/opencode/m3newfmt/pdflatex.lfmt.
    Log banner/map-open and dump-statistics differences remain; no full M1
    or broad document/PDF-parity claim. Full Type1 embedding, not subsetting.
-3. **M3.3b leader painting checkpoint:** origin/t3/native-pdf-leader-rendering
-   f82d39b, worktree t3-0b60ab9f, clean and pushed; full suite GREEN,
-   54 PDF tests, 307 traces, schema17. Sol-high focused review completed GO:
-   no verified in-scope blockers; four targeted tests and independent live
-   cross-checks across 227 pages passed, including boundary arithmetic,
-   direct shifts, nested text/fonts, I/O and format loading. All three new
-   oracles matched fresh generation. Evidence:
-   /tmp/leader-independent-review/REVIEW.md. Unchanged ordinary thin-rule
-   rounding discrepancy is documented outside this delta; track later.
-   No main merge yet: merge reviewed f82d39b at allowed resume, preserving
-   current pricing-policy docs; do not repeat broad review or full checks
-   without new changes. Implementation remains paused until allowed resume.
-   DeepSeek only;
-   port source h/v leader placement, rounding/slop, axis-specific rules,
-   shifts and suppression of replicated deferred file operations. Batch
-   meaningful oracle coverage and one Sol-high review before merge. Keep
-   fonts/text/resource behavior intact. Deadline checkpoint before
-   2026-11-09 00:55 UTC; scheduled pricing guard remains in force. No paid
-   DeepSeek during weekday 01–04 or 06–10 UTC, no provider bypass.
-4. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
+3. **M3.3b leaders merged:** reviewed f82d39b merged at allowed resume;
+   source tree equals reviewed candidate (only manager policy docs differ).
+   Schema17, 307 traces, 54 PDF tests; full suite GREEN in implementation.
+   Sol-high GO, independent source/live cross-checks across 227 pages and
+   all three fresh oracles passed. Evidence:
+   /tmp/leader-independent-review/REVIEW.md. No redundant review/test rerun.
+4. **Next implementation: M3.4 literal/colour slice**, DeepSeek on isolated
+   feature branch from current trial. Genuine pdfliteral and pdfcolorstack
+   family with source modes, runtime state/whatsits/ownership and colour
+   package oracle; no fake primitives or silent unknown special drops.
+   Include the inherited ordinary thin-rule rounding discrepancy recorded
+   in leader review (content.rs half-sp case, candidate y278.4559 vs oracle
+   278.456 at decimaldigits4). Batch with new backend work and review once.
+   Hard stop 2026-11-09T05:55:00.000Z, checkpoint every five minutes.
+5. Later: resources/links/colour, images/forms/metadata, remaining pdfTeX
    primitives, font formats/transformations/map updates, microtype and
    broader conformance. PLAN.md governs order. No PRs, no Actions; local
    verification only. Avoid speculative parallel tracks or repeated broad
