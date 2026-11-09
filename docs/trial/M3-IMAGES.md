@@ -192,7 +192,7 @@ library suite is **139** and the complete targeted check
   additionally asserts the actual decoded RGB/interlaced/palette/SMask
   pixel bytes (not just a raster comparison).
 - `m310-res` — exact `\showbox` sizes for default 72dpi, pHYs 72dpi,
-  anisotropic 72x144dpi, JPEG natural/JFIF-144dpi, explicit width,
+  anisotropic 72x144dpi, JPEG natural/JFIF-144dpi/Exif-96dpi, explicit width,
   height+depth, width+depth and all three; `\pdfimageresolution`; an
   expanded `attr` (`/Interpolate true`).
 - `m310-hicolor`/`m310-hicolor-off` — PDF 1.5 16-bit PNG keeps

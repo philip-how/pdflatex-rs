@@ -451,7 +451,7 @@ fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
                 // read_APP1_Exif initialises 72x72 and only changes the
                 // resolution when the corresponding rational tag is present;
                 // it returns (xres*res_unit, yres*res_unit) as ints.
-                let (x, y) = exif_resolution_ints(&data[pos + 5..], length - 5);
+                let (x, y) = exif_resolution_ints(&data[pos + 5..], length - 7);
                 x_res = x;
                 y_res = y;
             }
@@ -555,6 +555,8 @@ fn exif_resolution_ints(data: &[u8], length: usize) -> (i32, i32) {
         _ => return (0, 0),
     };
     let tiff = p;
+    // `II`/`MM` byte-order mark, then the TIFF magic.
+    p += 2;
     let read = |p: &mut usize, n: usize, big: bool| -> Option<u32> {
         if *p + n > end {
             return None;

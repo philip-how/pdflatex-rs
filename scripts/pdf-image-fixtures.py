@@ -266,6 +266,21 @@ def main():
     jpeg("res144.jpg", "RGB", (8, 8), dpi=(144, 144))
     jpeg("progressive.jpg", "RGB", (8, 8), progressive=True)
 
+    # Exif APP1 (first marker) with 96x96 dpi resolution tags, wrapped around
+    # the mechanically generated grey JPEG.  Built as little-endian TIFF.
+    base = bytearray((OUT / "gray.jpg").read_bytes())
+    tiff = bytearray(b"II\x2a\x00\x08\x00\x00\x00")
+    tiff += struct.pack("<H", 3)
+    tiff += struct.pack("<HHII", 0x011A, 5, 1, 50)
+    tiff += struct.pack("<HHII", 0x011B, 5, 1, 58)
+    tiff += struct.pack("<HHII", 0x0128, 3, 1, 2)
+    tiff += struct.pack("<I", 0)
+    tiff += struct.pack("<II", 96, 1)
+    tiff += struct.pack("<II", 96, 1)
+    payload = b"Exif\x00\x00" + bytes(tiff)
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    (OUT / "exif96.jpg").write_bytes(bytes(base[:2]) + app1 + bytes(base[2:]))
+
     # Negative fixtures: an unsupported PDF header, an unsupported JBIG2
     # magic, a sub-header PNG and a truncated JPEG.
     (OUT / "page.pdf").write_bytes(b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n")
