@@ -52,6 +52,8 @@ pub enum PdfObjectKind {
     Other,
     /// `obj_type_outline` (`pdftex.web:16523`): outline entry dictionaries.
     Outline,
+    /// `obj_type_xform` (`pdftex.web:16528`): reusable Form XObjects.
+    Form,
 }
 
 /// Persistent identifier of a destination, page or thread object
@@ -94,6 +96,37 @@ pub struct FormatRawObjectDef {
     pub data: TokenRef,
 }
 
+/// The live source `pdfmem_xform_size` fields for `obj_type_xform`
+/// (`pdftex.web:16603-16616`).
+///
+/// `box` is the source's `obj_xform_box` pointer.  It is owned by the object
+/// table: `\pdfxform` performs `fetch_box(p); ... change_box(null)`, so the
+/// box register becomes void and must not flush this node a second time.
+/// `attr`/`resources` are the expanded token lists captured by
+/// `scan_pdf_ext_toks`; they are rendered only at the source write point.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FormDef {
+    pub width: i32,
+    pub height: i32,
+    pub depth: i32,
+    pub box_node: crate::ids::NodeId,
+    pub attr: Option<TokenList>,
+    pub resources: Option<TokenList>,
+}
+
+/// Persisted view of [`FormDef`].  pdfTeX dumps `pdf_mem` (including
+/// `obj_xform_box`) and TeX node memory, so the box id and the expanded
+/// token-list identities survive a format.  Rendered bytes never do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormatFormDef {
+    pub width: i32,
+    pub height: i32,
+    pub depth: i32,
+    pub box_node: crate::ids::NodeId,
+    pub attr: Option<TokenRef>,
+    pub resources: Option<TokenRef>,
+}
+
 /// One persistent object slot.  Written status, page bodies and emitted bytes
 /// are runtime state; only the source object table survives a format dump.
 /// `ident`, `defined` and `annot` mirror `obj_info`/`obj_aux` fields pdfTeX
@@ -103,6 +136,8 @@ pub struct FormatRawObjectDef {
 pub struct PdfPersistentSlot {
     pub kind: PdfObjectKind,
     pub raw: Option<FormatRawObjectDef>,
+    /// `obj_xform_*` fields for `obj_type_xform`.
+    pub form: Option<FormatFormDef>,
     pub ident: Option<PdfObjIdentifier>,
     /// A destination has been reached at shipout, or a page has begun.
     pub defined: bool,
@@ -110,7 +145,7 @@ pub struct PdfPersistentSlot {
     pub annot: bool,
 }
 
-/// The format-persistent part of `obj_tab` (`pdftex.web:33236-33290`).
+/// The format-persistent part of `obj_tab`/`pdf_mem` (`pdftex.web:33236-33290`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PdfObjectTable {
     pub slots: Vec<PdfPersistentSlot>,
@@ -118,11 +153,16 @@ pub struct PdfObjectTable {
     pub user_count: i32,
     /// `pdf_last_obj`.
     pub last_obj: i32,
+    /// `pdf_xform_count`.
+    pub xform_count: i32,
+    /// `pdf_last_xform`.
+    pub last_xform: i32,
 }
 
 struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
+    form: Option<FormDef>,
     ident: Option<PdfObjIdentifier>,
     defined: bool,
     annot: bool,
@@ -139,6 +179,8 @@ pub struct ObjectStore {
     slots: Vec<ObjectEntry>,
     user_count: i32,
     last_obj: i32,
+    xform_count: i32,
+    last_xform: i32,
     /// `dest_names` (`pdftex.web:36310`): runtime-only; pdfTeX does not dump
     /// this table.  Entries are appended only when a named destination object
     /// is first created by `get_obj(..., byname)`.
@@ -157,6 +199,8 @@ impl ObjectStore {
             slots: Vec::new(),
             user_count: 0,
             last_obj: 0,
+            xform_count: 0,
+            last_xform: 0,
             dest_names: Vec::new(),
         }
     }
@@ -181,9 +225,21 @@ impl ObjectStore {
                 }),
                 None => None,
             };
+            let form = match slot.form {
+                Some(def) => Some(FormDef {
+                    width: def.width,
+                    height: def.height,
+                    depth: def.depth,
+                    box_node: def.box_node,
+                    attr: def.attr.map(|id| resolver.resolve(id)).transpose()?,
+                    resources: def.resources.map(|id| resolver.resolve(id)).transpose()?,
+                }),
+                None => None,
+            };
             slots.push(ObjectEntry {
                 kind: slot.kind,
                 raw,
+                form,
                 ident: slot.ident,
                 defined: slot.defined,
                 annot: slot.annot,
@@ -198,6 +254,8 @@ impl ObjectStore {
             slots,
             user_count: table.user_count,
             last_obj: table.last_obj,
+            xform_count: table.xform_count,
+            last_xform: table.last_xform,
             dest_names: Vec::new(),
         })
     }
@@ -221,6 +279,18 @@ impl ObjectStore {
                     } else {
                         None
                     },
+                    form: if slot.kind == PdfObjectKind::Form {
+                        slot.form.as_ref().map(|def| FormatFormDef {
+                            width: def.width,
+                            height: def.height,
+                            depth: def.depth,
+                            box_node: def.box_node,
+                            attr: def.attr.as_ref().map(|list| capture.intern(list)),
+                            resources: def.resources.as_ref().map(|list| capture.intern(list)),
+                        })
+                    } else {
+                        None
+                    },
                     ident: slot.ident.clone(),
                     defined: slot.defined,
                     annot: slot.annot,
@@ -228,6 +298,8 @@ impl ObjectStore {
                 .collect(),
             user_count: self.user_count,
             last_obj: self.last_obj,
+            xform_count: self.xform_count,
+            last_xform: self.last_xform,
         }
     }
 
@@ -237,6 +309,7 @@ impl ObjectStore {
         self.slots.push(ObjectEntry {
             kind,
             raw: None,
+            form: None,
             ident: None,
             defined: false,
             annot: false,
@@ -284,6 +357,103 @@ impl ObjectStore {
 
     pub fn set_last_obj(&mut self, id: i32) {
         self.last_obj = id;
+    }
+
+    pub fn xform_count(&self) -> i32 {
+        self.xform_count
+    }
+
+    pub fn last_xform(&self) -> i32 {
+        self.last_xform
+    }
+
+    /// `incr(pdf_xform_count); pdf_create_obj(obj_type_xform,
+    /// pdf_xform_count)` (`pdftex.web:34413-34414`).  The object exists before
+    /// `attr`/`resources`/the register are scanned; `pdf_last_xform` is set
+    /// only after the box is fetched.
+    pub fn reserve_form(&mut self) -> PdfObjId {
+        self.xform_count += 1;
+        let id = self.reserve(PdfObjectKind::Form);
+        self.slots[id.0 as usize - 1].ident =
+            Some(PdfObjIdentifier::Num(self.xform_count));
+        id
+    }
+
+    pub fn set_form_def(&mut self, id: PdfObjId, def: FormDef) -> bool {
+        let Some(slot) = self.slots.get_mut(id.0 as usize - 1) else {
+            return false;
+        };
+        if slot.kind != PdfObjectKind::Form || slot.form.is_some() {
+            return false;
+        }
+        slot.form = Some(def);
+        true
+    }
+
+    pub fn set_last_xform(&mut self, id: PdfObjId) {
+        self.last_xform = id.0 as i32;
+    }
+
+    pub fn is_form(&self, id: i32) -> bool {
+        self.kind(id) == Some(PdfObjectKind::Form) && self.form_def(id).is_some()
+    }
+
+    pub fn form_def(&self, id: i32) -> Option<&FormDef> {
+        if id <= 0 {
+            return None;
+        }
+        self.slots
+            .get(id as usize - 1)
+            .filter(|slot| slot.kind == PdfObjectKind::Form)
+            .and_then(|slot| slot.form.as_ref())
+    }
+
+    /// `obj_info` of an `obj_type_xform`: the `pdf_xform_count` value used
+    /// in `/Fm<number>` resource names and by `\pdfxformname`.
+    pub fn form_info(&self, id: PdfObjId) -> Option<i32> {
+        let slot = self.slots.get(id.0.checked_sub(1)? as usize)?;
+        if slot.kind != PdfObjectKind::Form {
+            return None;
+        }
+        match slot.ident.as_ref()? {
+            PdfObjIdentifier::Num(number) => Some(*number),
+            PdfObjIdentifier::Name(_) => None,
+        }
+    }
+
+    /// `is_obj_written` for a Form XObject.  pdfTeX resets the written flag on
+    /// undump, so this is deliberately runtime-only.
+    pub fn form_is_written(&self, id: PdfObjId) -> bool {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.used)
+    }
+
+    /// Typed recovery for a corrupted/invalid format: every persisted form
+    /// must name an existing box node.  Valid formats never fail this check.
+    pub(crate) fn validate_form_boxes(
+        &self,
+        nodes: &crate::nodes::NodeArena,
+    ) -> Result<(), String> {
+        for (index, slot) in self.slots.iter().enumerate() {
+            if slot.kind != PdfObjectKind::Form {
+                continue;
+            }
+            let Some(def) = slot.form.as_ref() else {
+                return Err(format!("form object {} has no definition", index + 1));
+            };
+            match nodes.get(def.box_node) {
+                Some(crate::nodes::Node::HList(_)) | Some(crate::nodes::Node::VList(_)) => {}
+                _ => {
+                    return Err(format!(
+                        "form object {} references missing box node {}",
+                        index + 1,
+                        def.box_node.0
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn kind(&self, id: i32) -> Option<PdfObjectKind> {
@@ -791,6 +961,110 @@ mod tests {
                 "undump sets obj_offset = -1 for every restored slot"
             );
         }
+    }
+
+    #[test]
+    fn form_table_roundtrips_dimensions_box_and_token_aliases() {
+        // pdfTeX dumps pdf_mem's obj_xform_* words (including the box pointer)
+        // and the expanded attribute/resource token lists.  Sharing must
+        // survive as one token-table entry and restore as one Rc.
+        let mut store = ObjectStore::new();
+        let shared = tokens(b"/Shared 1");
+        let form = store.reserve_form();
+        assert_eq!(form.number(), 1);
+        assert_eq!(store.xform_count(), 1);
+        assert!(store.set_form_def(
+            form,
+            FormDef {
+                width: 10,
+                height: 20,
+                depth: 3,
+                box_node: crate::ids::NodeId(42),
+                attr: Some(shared.clone()),
+                resources: Some(shared.clone()),
+            }
+        ));
+        store.set_last_xform(form);
+        assert_eq!(store.form_info(form), Some(1));
+        assert!(store.is_form(1));
+
+        let mut capture = TokenCapture::new();
+        let table = store.capture_table(&mut capture);
+        assert_eq!(table.xform_count, 1);
+        assert_eq!(table.last_xform, 1);
+        let saved = table.slots[0].form.as_ref().expect("form DTO");
+        assert_eq!(saved.width, 10);
+        assert_eq!(saved.box_node, crate::ids::NodeId(42));
+        assert_eq!(saved.attr, saved.resources);
+        let resolver = TokenResolver::new(capture.into_table());
+        let restored = ObjectStore::from_table(table, &resolver).unwrap();
+        assert_eq!(restored.xform_count(), 1);
+        assert_eq!(restored.last_xform(), 1);
+        let def = restored.form_def(1).expect("restored form");
+        assert_eq!((def.width, def.height, def.depth), (10, 20, 3));
+        assert_eq!(def.box_node, crate::ids::NodeId(42));
+        assert!(def.attr.as_ref().unwrap().ptr_eq(&def.resources.as_ref().unwrap()));
+    }
+
+    #[test]
+    fn form_validation_rejects_a_missing_box_node_and_accepts_a_live_box() {
+        let mut nodes = crate::nodes::NodeArena::new();
+        let box_node = nodes.alloc(crate::nodes::Node::HList(
+            crate::nodes::BoxNode::empty(0),
+        ));
+        let mut store = ObjectStore::new();
+        let form = store.reserve_form();
+        assert!(store.set_form_def(
+            form,
+            FormDef {
+                width: 1,
+                height: 2,
+                depth: 3,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        store.validate_form_boxes(&nodes).unwrap();
+        assert!(store
+            .set_form_def(
+                form,
+                FormDef {
+                    width: 1,
+                    height: 2,
+                    depth: 3,
+                    box_node,
+                    attr: None,
+                    resources: None,
+                }
+            ) == false);
+
+        let invalid = ObjectStore::from_table(
+            PdfObjectTable {
+                slots: vec![PdfPersistentSlot {
+                    kind: PdfObjectKind::Form,
+                    raw: None,
+                    form: Some(FormatFormDef {
+                        width: 1,
+                        height: 2,
+                        depth: 3,
+                        box_node: crate::ids::NodeId(999),
+                        attr: None,
+                        resources: None,
+                    }),
+                    ident: Some(PdfObjIdentifier::Num(1)),
+                    defined: false,
+                    annot: false,
+                }],
+                user_count: 0,
+                last_obj: 0,
+                xform_count: 1,
+                last_xform: 1,
+            },
+            &TokenResolver::new(TokenCapture::new().into_table()),
+        )
+        .unwrap();
+        assert!(invalid.validate_form_boxes(&nodes).is_err());
     }
 
     #[test]

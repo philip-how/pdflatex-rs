@@ -155,7 +155,7 @@ pub struct State {
     /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
     /// and emitted bodies are runtime-only; format capture keeps the typed
     /// expanded raw-definition token lists and object-number sequence
-    /// (schema 24).
+    /// (schema 25).
     pub pdf_objects: crate::pdf::object::ObjectStore,
 
     // §301-310: input stacks.
@@ -377,6 +377,17 @@ pub struct Vm {
     /// (`pdf_obj_list`).  Page-local runtime state; duplicates are allowed
     /// because pdfTeX's writer skips objects already written.
     pub(crate) pdf_pending_objects: Vec<i32>,
+    /// Active recursive Form XObject writes; a source-invalid internal cycle
+    /// becomes a typed fatal error instead of unbounded Rust recursion.
+    pub(crate) pdf_form_active: Vec<crate::pdf::PdfObjId>,
+    /// `pdftex.web:19190`'s `is_shipping_page`: true during page traversal,
+    /// false while writing Form XObjects.  pdfTeX does not restore it after a
+    /// form returns; the next `pdf_ship_out` sets it again.
+    pub(crate) pdf_shipping_page: bool,
+    /// C global `cur_page_height`: read by `pdf_begin_text`.  Form output
+    /// uses the enclosing page's height (or zero for an immediate form
+    /// before any page), not the form BBox height.
+    pub(crate) pdf_cur_page_height: i32,
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
@@ -569,6 +580,9 @@ impl Vm {
             pdf_last_y_pos: 0,
             pdf_retval: 0,
             pdf_pending_objects: Vec::new(),
+            pdf_form_active: Vec::new(),
+            pdf_shipping_page: false,
+            pdf_cur_page_height: 0,
             pdf_aborted: false,
         };
         if let Some(n) = vm.host.max_print_line {

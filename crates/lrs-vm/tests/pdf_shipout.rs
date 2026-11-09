@@ -324,6 +324,51 @@ fn verify_against_oracle(run: &FixtureRun) {
     );
 }
 
+/// Every conventional object except Info, whitespace-normalized.  Used by
+/// form fixtures without fonts, where object numbers and dictionary bytes are
+/// deterministic across both engines.
+fn assert_object_graph_matches_oracle(run: &FixtureRun) {
+    let oracle = pdf_dir().join("oracle").join(format!("{}.pdf", run.name));
+    let ours = fs::read(run.pdf()).expect("read our PDF");
+    let oracle = fs::read(oracle).expect("read oracle PDF");
+    assert_eq!(
+        normalized_objects(&ours),
+        normalized_objects(&oracle),
+        "object graph differs for {}",
+        run.name
+    );
+}
+
+fn pdf_form_streams(path: &PathBuf) -> Vec<String> {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys
+doc = fitz.open(sys.argv[1])
+streams = []
+for xref in range(1, doc.xref_length()):
+    obj = doc.xref_object(xref)
+    if "/Subtype /Form" in obj:
+        streams.append(doc.xref_stream(xref).decode("latin1"))
+for stream in sorted(streams):
+    print(repr(stream))
+"#,
+        ])
+        .arg(path)
+        .output()
+        .expect("run PyMuPDF form stream reader");
+    assert!(
+        out.status.success(),
+        "form stream read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
 fn assert_one_page_summary(run: &FixtureRun) {
     assert!(
         run.log
@@ -1060,8 +1105,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        24,
-        "combined format must use schema 24"
+        25,
+        "combined format must use schema 25"
     );
 
     let direct = Command::new(bin)
@@ -1199,7 +1244,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 24, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 25, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1240,8 +1285,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        24,
-        "combined format must use schema 24"
+        25,
+        "combined format must use schema 25"
     );
 
     let direct = Command::new(bin)
@@ -1342,8 +1387,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        24,
-        "object table requires schema 24"
+        25,
+        "object table requires schema 25"
     );
 
     let direct = Command::new(bin)
@@ -1459,8 +1504,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        24,
-        "raw object token lists require schema 24"
+        25,
+        "raw object token lists require schema 25"
     );
 
     let direct = Command::new(bin)
@@ -2938,8 +2983,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        24,
-        "link/annotation whatsits require schema 24"
+        25,
+        "link/annotation whatsits require schema 25"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -3968,4 +4013,478 @@ fn force_source_date_warnings_match_initex_date_initialization() {
             assert!(run.log.contains(&format!("{warning} {force}.\n")), "{}", run.log);
         }
     }
+}
+
+#[test]
+fn form_xobjects_reuse_nested_forms_and_deduplicate_resources() {
+    let run = run_clean("m39-forms-nested", "m39-forms-nested");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("A=1") && run.log.contains("B=2"),
+        "{}",
+        run.log
+    );
+    let page1 = page_stream(&run, 0);
+    assert_eq!(page1.matches("/Fm1 Do").count(), 1, "{page1}");
+    assert_eq!(page1.matches("/Fm2 Do").count(), 1, "{page1}");
+    let page2 = page_stream(&run, 1);
+    assert_eq!(page2.matches("/Fm2 Do").count(), 1, "{page2}");
+}
+
+#[test]
+fn form_attributes_resources_and_font_resource_identity_match_pdftex() {
+    let run = run_clean("m39-forms", "m39-forms");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log.contains("FORM=1NAME=1") && run.log.contains("NESTED=2NAME=2"),
+        "{}",
+        run.log
+    );
+    let oracle = fs::read(pdf_dir().join("oracle/m39-forms.pdf")).expect("oracle PDF");
+    let ours = fs::read(run.pdf()).expect("our PDF");
+    let form_bodies = |pdf: &[u8]| {
+        let mut bodies: Vec<_> = normalized_objects(pdf)
+            .into_values()
+            .filter(|body| {
+                body.windows(b"/Subtype /Form".len())
+                    .any(|w| w == b"/Subtype /Form")
+            })
+            .collect();
+        bodies.sort();
+        bodies
+    };
+    assert_eq!(form_bodies(&ours), form_bodies(&oracle));
+    let text = String::from_utf8_lossy(&ours);
+    assert!(text.contains("/A 1") && text.contains("/B 2") && text.contains("/C 3"));
+}
+
+#[test]
+fn copied_form_boxes_are_taken_exactly_once_and_registers_become_void() {
+    let run = run_clean("m39-forms-copy", "m39-forms-copy");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("A=1") && run.log.contains("B=2"),
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("REG0=VOIDREG1=VOID"),
+        "\\pdfxform must void each box register without flushing the copy:\n{}",
+        run.log
+    );
+    let page = page_stream(&run, 0);
+    assert_eq!(page.matches("/Fm1 Do").count(), 1, "{page}");
+    assert_eq!(page.matches("/Fm2 Do").count(), 1, "{page}");
+}
+
+#[test]
+fn form_colour_stacks_are_independent_from_page_state_and_persist() {
+    let run = run_clean("m39-forms-color", "m39-forms-color");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let page1 = page_stream(&run, 0);
+    let page2 = page_stream(&run, 1);
+    assert!(page2.contains("0 0 1 rg"), "page-start replay: {page2}");
+    assert!(page1.contains("0 1 0 rg"), "{page1}");
+    assert!(page2.contains("0 0 1 rg"), "{page2}");
+}
+
+#[test]
+fn form_graphics_state_save_matrix_savepos_and_unmatched_diagnostics() {
+    let run = run_clean("m39-forms-graphics", "m39-forms-graphics");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("AFTERX=327680,65536"),
+        "form savepos must use pdf_xform_height + depth:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn immediate_form_is_written_before_the_page_and_reused() {
+    let run = run_clean("m39-forms-immediate", "m39-forms-immediate");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("AFTERIMM=1NAME=1"),
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("Output written on m39-forms-immediate.pdf (2 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn form_attributes_and_resources_render_at_the_late_write_point() {
+    // The macro expands at \pdfxform definition time, but tokens_to_string
+    // runs when the form header / resources dictionary is written, after
+    // \escapechar=-1.  This deliberately produces an invalid PDF dictionary
+    // in both engines (`relax /A 1`), so the gate compares raw object bodies
+    // and does not ask a renderer to parse it.
+    let run = run_clean("m39-forms-deferred-tokens", "m39-forms-deferred-tokens");
+    assert_object_graph_matches_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    for raw in [&b"relax /A 1\xff"[..], &b"relax /B 2\xff"[..]] {
+        assert!(
+            bytes.windows(raw.len()).any(|window| window == raw),
+            "missing raw form token bytes {raw:?}"
+        );
+    }
+    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+}
+
+#[test]
+fn form_streams_read_live_compression_at_their_own_write_point() {
+    let run = run_clean("m39-forms-compress", "m39-forms-compress");
+    verify_against_oracle(&run);
+    // Immediate form written at level 9: Flate.  Deferred form written on
+    // page 1 at live level 0: plain.  Deferred form written on page 2 after
+    // raising the level to 9: Flate, even though page content compression was
+    // frozen at level 0 by the first page.
+    let mut filters: Vec<bool> = normalized_objects(&fs::read(run.pdf()).expect("read PDF"))
+        .into_values()
+        .filter(|body| {
+            body.windows(b"/Subtype /Form".len())
+                .any(|w| w == b"/Subtype /Form")
+        })
+        .map(|body| {
+            body.windows(b"/Filter".len())
+                .any(|window| window == b"/Filter")
+        })
+        .collect();
+    filters.sort();
+    assert_eq!(filters, vec![false, true, true], "{}", run.log);
+    assert!(
+        run.log.contains("A=1") && run.log.contains("B=3") && run.log.contains("C=9"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn form_bbox_uses_the_frozen_decimal_digit_setting() {
+    let run = run_clean("m39-forms-digits", "m39-forms-digits");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let text = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(text.contains("/BBox [0 0 10 12]"), "{text}");
+    assert!(
+        !text.contains("<<\n\n/ProcSet"),
+        "empty resources must not add a line (pdf_print_toks_ln):\n{text}"
+    );
+}
+
+#[test]
+fn form_references_paint_once_per_leader_replica_with_one_resource() {
+    let run = run_clean("m39-forms-leaders", "m39-forms-leaders");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let page = page_stream(&run, 0);
+    assert_eq!(
+        page.matches("/Fm1 Do").count(),
+        120,
+        "three 80pt rows with a 2pt form must paint 120 replicas:\n{page}"
+    );
+    let resources = normalized_objects(&fs::read(run.pdf()).expect("read PDF"))
+        .into_values()
+        .find(|body| {
+            body.windows(b"/XObject".len()).any(|w| w == b"/XObject")
+                && body.windows(b"/Fm1".len()).any(|w| w == b"/Fm1")
+        })
+        .expect("page /XObject resources");
+    assert_eq!(
+        resources
+            .windows(b"/Fm1".len())
+            .filter(|w| *w == b"/Fm1")
+            .count(),
+        1,
+        "one form resource entry despite 120 copies"
+    );
+}
+
+#[test]
+fn unused_form_objects_become_free_xref_entries_without_placeholder_bodies() {
+    let run = run_clean("m39-forms-unused", "m39-forms-unused");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(!text.contains("1 0 obj"), "unused form was emitted:\n{text}");
+    assert!(text.contains("2 0 obj"), "used form was not emitted:\n{text}");
+}
+
+#[test]
+fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-forms-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\setbox0=\\hbox{\\kern 1pt\\vrule width 3pt height 4pt depth 1pt\\kern 1pt}
+\\pdfxform attr {/A 1} resources {/B 2} 0
+\\setbox1=\\hbox{\\kern 2pt\\pdfrefxform\\pdflastxform\\kern 2pt\\vrule width 2pt height 2pt}
+\\dp1=2pt
+\\pdfxform resources {/C 3} 1
+";
+    let body = "\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname\\pdflastxform}
+\\shipout\\vbox{\\hbox{\\pdfrefxform 2\\kern 4pt\\pdfrefxform 1}\\hbox{\\pdfdest num 5 fit}}
+\\shipout\\vbox{\\pdfrefxform 2}
+\\end
+";
+    fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
+    fs::write(dir.join("loaded.tex"), body).unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "form format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 25);
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "loaded form format failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("Output written on loaded.pdf (2 pages,"),
+        "{loaded_log}"
+    );
+    assert!(
+        loaded_log.contains("LAST=2NAME=2"),
+        "form numbering and pdf_last_xform must survive the dump:\n{loaded_log}"
+    );
+    let oracle = fs::read(pdf_dir().join("oracle/m39-forms-nested.pdf")).unwrap();
+    let ours = fs::read(dir.join("loaded.pdf")).unwrap();
+    assert_eq!(
+        normalized_objects(&ours),
+        normalized_objects(&oracle),
+        "loaded nested form graph differs"
+    );
+    assert_eq!(
+        pdf_form_streams(&dir.join("loaded.pdf")),
+        pdf_form_streams(&pdf_dir().join("oracle/m39-forms-nested.pdf"))
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn form_box_is_retained_for_dump_after_writing_without_a_source_style_crash() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-forms-after-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    let setup = "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\setbox0=\\hbox{\\kern 2pt\\vrule width 4pt height 5pt depth 1pt\\kern 2pt}
+\\pdfxform attr {/A 1} resources {/B 2} 0
+\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}
+";
+    fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
+    fs::write(
+        dir.join("direct.tex"),
+        format!("{setup}\\end\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\pdfpagewidth=200pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\shipout\\vbox{\\hbox{\\pdfrefxform 1}}
+\\end
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    for (tag, args) in [
+        ("build", vec!["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"]),
+        ("direct", vec!["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"]),
+        ("loaded", vec!["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"]),
+    ] {
+        let out = Command::new(bin)
+            .current_dir(&dir)
+            .args(&args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{tag} failed:\n{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("Output written on loaded.pdf (1 page,"),
+        "{loaded_log}"
+    );
+    assert!(
+        !loaded_log.contains("Fatal error") && !loaded_log.contains("CLOBBERED"),
+        "{loaded_log}"
+    );
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(dir.join("direct.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "loaded/direct page gates differ:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    assert_eq!(
+        pdf_form_streams(&dir.join("loaded.pdf")),
+        pdf_form_streams(&dir.join("direct.pdf")),
+        "retained form box must rewrite the same stream after load"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn void_form_box_and_invalid_form_references_are_fatal_without_a_pdf() {
+    for (tag, body, message) in [
+        (
+            "m39-form-void",
+            "\\pdfxform 0\\shipout\\hbox{\\vrule width3pt height2pt}",
+            "pdfTeX error (ext1): \\pdfxform cannot be used with a void box.",
+        ),
+        (
+            "m39-form-invalid-ref",
+            "\\pdfrefxform 1\\shipout\\hbox{\\vrule width3pt height2pt}",
+            "pdfTeX error (ext1): cannot find referenced object.",
+        ),
+        (
+            "m39-form-wrong-type",
+            "\\pdfobj reserveobjnum\\pdfrefxform 1\\shipout\\hbox{\\vrule width3pt height2pt}",
+            "pdfTeX error (ext1): cannot find referenced object.",
+        ),
+        (
+            "m39-form-bad-name",
+            "\\pdfxformname 7\\shipout\\hbox{\\vrule width3pt height2pt}",
+            "pdfTeX error (ext1): cannot find referenced object.",
+        ),
+        (
+            "m39-form-dvi-xform",
+            "\\pdfoutput=0\\setbox0=\\hbox{\\vrule width3pt height2pt}\\pdfxform 0",
+            "pdfTeX error (\\pdfxform): not allowed in DVI mode (\\pdfoutput <= 0).",
+        ),
+        (
+            "m39-form-dvi-ref",
+            "\\pdfoutput=0\\pdfrefxform 1",
+            "pdfTeX error (\\pdfrefxform): not allowed in DVI mode (\\pdfoutput <= 0).",
+        ),
+    ] {
+        let run = run_inline(tag, body, false);
+        assert!(!run.success, "{tag}: {}", run.log);
+        assert!(run.log.contains(message), "{tag}:\n{}", run.log);
+        assert!(!run.pdf().exists(), "{tag}: fatal error wrote a PDF");
+        if !message.contains("DVI mode") {
+            assert!(
+                !run.log.contains("No pages of output."),
+                "{tag}: pdf_error must skip the normal postlude:\n{}",
+                run.log
+            );
+        }
+    }
+}
+
+#[test]
+fn form_mark_objects_are_fatal_inside_an_xform() {
+    for (tag, definition, message) in [
+        (
+            "m39-form-annot",
+            "\\setbox0=\\hbox{\\pdfannot width 3pt height 3pt depth 1pt {/Subtype /Text}\\vrule width3pt height3pt}\\pdfxform 0\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}",
+            "pdfTeX error (ext4): annotations cannot be inside an XForm.",
+        ),
+        (
+            "m39-form-link",
+            "\\setbox0=\\hbox{\\pdfstartlink goto num 5 \\vrule width3pt height3pt\\pdfendlink}\\pdfxform 0\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}",
+            "pdfTeX error (ext4): link annotations cannot be inside an XForm.",
+        ),
+        (
+            "m39-form-dest",
+            "\\setbox0=\\hbox{\\pdfdest num 5 fit\\vrule width3pt height3pt}\\pdfxform 0\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}",
+            "pdfTeX error (ext4): destinations cannot be inside an XForm.",
+        ),
+    ] {
+        let run = run_inline(tag, definition, false);
+        assert!(!run.success, "{tag}: {}", run.log);
+        assert!(run.log.contains(message), "{tag}:\n{}", run.log);
+        assert!(!run.pdf().exists(), "{tag}: fatal error wrote a PDF");
+    }
+}
+
+#[test]
+fn malformed_setmatrix_inside_a_form_is_emitted_without_error() {
+    let run = run_inline(
+        "m39-form-bad-matrix",
+        "\\setbox0=\\hbox{\\pdfsetmatrix{1 2 3}\\vrule width3pt height3pt}\\pdfxform 0\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    assert!(run.pdf().exists(), "{}", run.log);
+    let streams = pdf_form_streams(&run.pdf());
+    assert!(
+        streams.iter().any(|stream| stream.contains("1 2 3 0 0 cm")),
+        "{streams:?}"
+    );
+    assert!(!run.log.contains("Unrecognized format"), "{}", run.log);
+}
+
+#[test]
+fn unmatched_pdfsave_inside_a_form_is_a_fatal_form_shipout_error() {
+    let run = run_inline(
+        "m39-form-unmatched",
+        "\\setbox0=\\hbox{\\pdfsave\\vrule width3pt height3pt}\\pdfxform 0\\shipout\\vbox{\\hbox{\\pdfrefxform\\pdflastxform}}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("1 unmatched \\pdfsave after form shipout"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "unmatched form save wrote a PDF");
+    assert!(
+        !run.log.contains("No pages of output."),
+        "pdftex_fail must skip the normal postlude:\n{}",
+        run.log
+    );
 }

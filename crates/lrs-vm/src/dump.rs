@@ -44,8 +44,15 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // header is rejected.  Source formats DO dump node memory. In the supported
 // command set, shipped mutable trees are consumed/flushed; surviving
 // registered boxes keep scanned dimensions. This argument excludes forms and
-// arbitrary internal snapshots.
-const VERSION: u32 = 24;
+// arbitrary internal snapshots.  Schema 25 adds genuine reusable Form
+// XObjects: persistent `obj_type_xform` slots with dimensions, the owned
+// `obj_xform_box` node id, expanded attribute/resource token lists,
+// `pdf_xform_count`/`pdf_last_xform`, and `\pdfrefxform` whatsits.  Node
+// memory is dumped, so a form-held box survives dump/load before writing;
+// the port also keeps the source's already-written form box as bounded typed
+// recovery (pinned pdfTeX dumps a freed pointer and segfaults after reload,
+// proven in docs/trial/M3-FORMS.md).  Every 0..=24 header is rejected.
+const VERSION: u32 = 25;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -206,6 +213,9 @@ impl Vm {
         self.pdf_last_y_pos = 0;
         self.pdf_retval = 0;
         self.pdf_pending_objects.clear();
+        self.pdf_form_active.clear();
+        self.pdf_shipping_page = false;
+        self.pdf_cur_page_height = 0;
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;

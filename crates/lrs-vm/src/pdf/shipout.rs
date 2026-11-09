@@ -75,8 +75,11 @@ pub enum ShipoutError {
         primitive: &'static str,
         message: &'static str,
     },
-    /// `pdfshipoutend`: unmatched `\pdfsave` at the end of a page.
-    UnmatchedPdfSaves(usize),
+    /// `pdfshipoutend`: unmatched `\pdfsave` at the end of a page or form.
+    UnmatchedPdfSaves {
+        count: usize,
+        form: bool,
+    },
     /// A raw object was referenced on a page but its reserved slot was never
     /// defined.  Source writes its freed `pdf_mem` sentinel (`\CLOBBERED.`);
     /// this port rejects the unresolved reference instead of emitting an
@@ -116,8 +119,11 @@ impl ShipoutError {
             ShipoutError::PdfError { primitive, message } => {
                 format!("pdfTeX error ({primitive}): {message}")
             }
-            ShipoutError::UnmatchedPdfSaves(n) => {
-                format!("{n} unmatched \\pdfsave after page shipout")
+            ShipoutError::UnmatchedPdfSaves { count, form } => {
+                format!(
+                    "{count} unmatched \\pdfsave after {} shipout",
+                    if *form { "form" } else { "page" }
+                )
             }
             ShipoutError::UnresolvedRawObject(n) => {
                 format!("pdfTeX error (ext1): referenced object {n} was never defined")
@@ -160,6 +166,29 @@ struct Cursor {
 struct MarkAnchor {
     left_edge: i64,
     y: i64,
+}
+
+/// Page/form-local resource lists (`pdf_font_list`/`pdf_xform_list`).
+/// Fonts are shared globally by canonical number; XObjects are recorded once
+/// per object number in first-reference order.
+#[derive(Default)]
+struct PdfResources {
+    fonts: Vec<(u32, PdfObjId)>,
+    xforms: Vec<PdfObjId>,
+}
+
+impl PdfResources {
+    fn add_font(&mut self, resource: u32, object: PdfObjId) {
+        if !self.fonts.iter().any(|(r, _)| *r == resource) {
+            self.fonts.push((resource, object));
+        }
+    }
+
+    fn add_xform(&mut self, object: PdfObjId) {
+        if !self.xforms.contains(&object) {
+            self.xforms.push(object);
+        }
+    }
 }
 
 impl Vm {
@@ -223,15 +252,16 @@ impl Vm {
                 self.fatal = true;
                 self.pdf_aborted = true;
             }
-            ShipoutError::UnmatchedPdfSaves(n) => {
+            ShipoutError::UnmatchedPdfSaves { count, form } => {
                 // `pdftex_fail` (`utils.c:1367`): `!pdfTeX error:
-                // <invocation>: N unmatched \pdfsave after page shipout`.
+                // <invocation>: N unmatched \pdfsave after page/form shipout`.
                 self.normalize_selector();
                 self.print_nl("!pdfTeX error: ");
                 self.print_str(crate::host::invocation_name());
                 self.print_str(": ");
-                self.print_int(i32::try_from(*n).unwrap_or(i32::MAX));
-                self.print_str(" unmatched \\pdfsave after page shipout");
+                self.print_int(i32::try_from(*count).unwrap_or(i32::MAX));
+                self.print_str(" unmatched \\pdfsave after ");
+                self.print_str(if *form { "form shipout" } else { "page shipout" });
                 self.print_nl("");
                 self.print_nl(" ==> Fatal error occurred, no output PDF file produced!");
                 self.history = crate::cmd::FATAL_ERROR_STOP;
@@ -356,6 +386,10 @@ impl Vm {
             .expect("initialized above")
             .begin_page(&mut self.state.pdf_objects, page_number);
         self.pdf_pending_objects.clear();
+        self.pdf_shipping_page = true;
+        // Page-local XObject list doubles as `<Write out pending forms>`
+        // input, exactly like `pdf_xform_list`.
+        self.pdf_cur_page_height = media_height;
         self.pdf_marks.begin_page();
         let mut cursor = Cursor {
             h: cur_h_offset as i64,
@@ -371,6 +405,9 @@ impl Vm {
         // `pdfshipoutbegin(true)` (`pdftex.web:19247`): empty position stack
         // before the page-start color replay and traversal.
         self.pdf_graphics.begin_page(media_height);
+        // `pdfshipoutbegin(true)` sets `page_mode` before the page-start
+        // color replay.
+        self.pdf_color.begin_shipout(true);
         // `pdf_out_colorstack_startpage` (`pdftex.web:18642`, called at
         // `:19249`): page-flagged stacks replay their current literal at the
         // start of every page, after the magnification matrix.
@@ -379,13 +416,13 @@ impl Vm {
                 .literal(&literal.data, literal.mode, cursor.h, cursor.v)
                 .map_err(|_| ShipoutError::DimensionOverflow { at: p })?;
         }
-        let mut fonts_used: Vec<(u32, PdfObjId)> = Vec::new();
+        let mut resources = PdfResources::default();
         let traversal = match self.nodes.get(p) {
             Some(Node::VList(_)) => {
-                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used, -1)
+                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut resources, -1)
             }
             Some(Node::HList(_)) => {
-                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut fonts_used, -1)
+                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut resources, -1)
             }
             _ => unreachable!("checked above"),
         };
@@ -396,7 +433,7 @@ impl Vm {
         // committed (the whole PDF is removed, as `pdftex_fail` does).
         self.pdf_graphics
             .end_page()
-            .map_err(ShipoutError::UnmatchedPdfSaves)?;
+            .map_err(|count| ShipoutError::UnmatchedPdfSaves { count, form: false })?;
 
         // `<Write out pending raw objects>` runs in `<Finish shipping>`, after
         // traversal and before the resources dictionary.  Duplicates are
@@ -422,7 +459,22 @@ impl Vm {
             .as_mut()
             .expect("initialized above")
             .ensure_pages(&mut self.state.pdf_objects, total_pages);
+        // `<Write out resource lists>`: pending forms are emitted after the
+        // Page/Pages allocation and before page marks/resources.  Recursive
+        // form output allocates its own resource/content objects here.
+        let pending_forms = resources.xforms.clone();
+        self.write_pending_forms(&pending_forms)?;
         let (annots, mark_bodies) = self.finalize_page_marks(build.page, media_height)?;
+        let xform_refs: Vec<(i32, PdfObjId)> = resources
+            .xforms
+            .iter()
+            .filter_map(|id| {
+                self.state
+                    .pdf_objects
+                    .form_info(*id)
+                    .map(|info| (info, *id))
+            })
+            .collect();
         let page = self
             .pdf_doc
             .as_mut()
@@ -433,7 +485,8 @@ impl Vm {
                 builder.into_bytes(),
                 media_width,
                 media_height,
-                &fonts_used,
+                &resources.fonts,
+                &xform_refs,
                 &annots,
                 &mark_bodies,
                 page_attr.as_deref(),
@@ -562,13 +615,17 @@ impl Vm {
 
     fn init_pdf_document(&mut self) -> Result<(), ShipoutError> {
         self.start_pdf_output()?;
+        let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
+        self.pdf_doc
+            .as_mut()
+            .expect("started above")
+            .freeze_output_digits(digits);
         if !self
             .pdf_doc
             .as_ref()
             .expect("started above")
             .page_settings_frozen()
         {
-            let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
             let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
             let mag = self.prepare_shipout_mag();
             self.pdf_doc
@@ -662,7 +719,7 @@ impl Vm {
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
-        fonts_used: &mut Vec<(u32, PdfObjId)>,
+        resources: &mut PdfResources,
         level: i32,
     ) -> Result<(), ShipoutError> {
         let base_line = cursor.v;
@@ -690,9 +747,7 @@ impl Vm {
             match node {
                 Node::Char { font, character } => {
                     let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
-                    if !fonts_used.iter().any(|(r, _)| *r == resource) {
-                        fonts_used.push((resource, object));
-                    }
+                    resources.add_font(resource, object);
                     content
                         .begin_string(cursor.h, cursor.v, resource, size_sp)
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
@@ -707,9 +762,7 @@ impl Vm {
                     // Paint the ligature's own character; `list` is only the
                     // diagnostic component text and is never traversed.
                     let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
-                    if !fonts_used.iter().any(|(r, _)| *r == resource) {
-                        fonts_used.push((resource, object));
-                    }
+                    resources.add_font(resource, object);
                     content
                         .begin_string(cursor.h, cursor.v, resource, size_sp)
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
@@ -724,7 +777,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.hlist_out(&child, content, cursor, fonts_used, level)?;
+                        self.hlist_out(&child, content, cursor, resources, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -735,7 +788,7 @@ impl Vm {
                     } else {
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.vlist_out(&child, content, cursor, fonts_used, level)?;
+                        self.vlist_out(&child, content, cursor, resources, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -774,7 +827,7 @@ impl Vm {
                     match leader {
                         Some(leader_id) => self.hlist_leader(
                             id, subtype, leader_id, rule_wd, this_box, content, cursor, base_line,
-                            left_edge, fonts_used, level,
+                            left_edge, resources, level,
                         )?,
                         None => cursor.h += rule_wd,
                     }
@@ -791,11 +844,24 @@ impl Vm {
                     }
                     cursor.h += width as i64;
                 }
+                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                    object,
+                    width,
+                    height: _,
+                    depth: _,
+                })) => {
+                    // `<Output a Form node in a hlist>` (`pdftex.web:37151`):
+                    // paint at the baseline, then advance by the node's width.
+                    self.out_form(id, object, content, cursor, resources)?;
+                    cursor.h += width as i64;
+                    cursor.v = base_line;
+                }
                 Node::Whatsit(w) => self.out_whatsit(
                     id,
                     w,
                     content,
                     cursor,
+                    resources,
                     level,
                     this_box,
                     MarkAnchor {
@@ -830,7 +896,7 @@ impl Vm {
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
-        fonts_used: &mut Vec<(u32, PdfObjId)>,
+        resources: &mut PdfResources,
         level: i32,
     ) -> Result<(), ShipoutError> {
         let left_edge = cursor.h;
@@ -872,7 +938,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.hlist_out(&child, content, cursor, fonts_used, level)?;
+                        self.hlist_out(&child, content, cursor, resources, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -884,7 +950,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.vlist_out(&child, content, cursor, fonts_used, level)?;
+                        self.vlist_out(&child, content, cursor, resources, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -918,7 +984,7 @@ impl Vm {
                     match leader {
                         Some(leader_id) => self.vlist_leader(
                             id, subtype, leader_id, rule_ht, this_box, content, cursor, left_edge,
-                            top_edge, fonts_used, level,
+                            top_edge, resources, level,
                         )?,
                         None => cursor.v += rule_ht,
                     }
@@ -932,11 +998,27 @@ impl Vm {
                         at: id,
                     });
                 }
+                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                    object,
+                    width: _,
+                    height,
+                    depth,
+                })) => {
+                    // `<Output a Form node in a vlist>` (`pdftex.web:37049`):
+                    // advance by the node height, paint, then leave depth.
+                    cursor.v += height as i64;
+                    let save_v = cursor.v;
+                    cursor.h = left_edge;
+                    self.out_form(id, object, content, cursor, resources)?;
+                    cursor.v = save_v + depth as i64;
+                    cursor.h = left_edge;
+                }
                 Node::Whatsit(w) => self.out_whatsit(
                     id,
                     w,
                     content,
                     cursor,
+                    resources,
                     level,
                     this_box,
                     MarkAnchor {
@@ -982,7 +1064,7 @@ impl Vm {
         cursor: &mut Cursor,
         base_line: i64,
         left_edge: i64,
-        fonts_used: &mut Vec<(u32, PdfObjId)>,
+        resources: &mut PdfResources,
         level: i32,
     ) -> Result<(), ShipoutError> {
         let leader = self
@@ -1046,9 +1128,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, fonts_used, level)
+                            self.vlist_out(&box_node, content, cursor, resources, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, fonts_used, level)
+                            self.hlist_out(&box_node, content, cursor, resources, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -1083,7 +1165,7 @@ impl Vm {
         cursor: &mut Cursor,
         left_edge: i64,
         top_edge: i64,
-        fonts_used: &mut Vec<(u32, PdfObjId)>,
+        resources: &mut PdfResources,
         level: i32,
     ) -> Result<(), ShipoutError> {
         let leader = self
@@ -1148,9 +1230,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, fonts_used, level)
+                            self.vlist_out(&box_node, content, cursor, resources, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, fonts_used, level)
+                            self.hlist_out(&box_node, content, cursor, resources, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -1169,6 +1251,301 @@ impl Vm {
                 });
             }
         }
+        Ok(())
+    }
+
+    /// `\immediate\pdfxform ...` (`pdftex.web:36222-36226`): start the PDF
+    /// output if necessary, then run the form shipout immediately.  Form
+    /// output does not increment `total_pages` and prints no page label.
+    pub(crate) fn write_form_object_immediate(
+        &mut self,
+        id: i32,
+    ) -> Result<(), ShipoutError> {
+        self.start_pdf_output()?;
+        let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
+        if !self
+            .pdf_doc
+            .as_ref()
+            .expect("started above")
+            .digits_frozen()
+        {
+            self.pdf_doc
+                .as_mut()
+                .expect("started above")
+                .freeze_output_digits(digits);
+            self.prepare_shipout_mag();
+        }
+        self.write_form_object(PdfObjId(id as u32))
+    }
+
+    /// `<Write out pending forms>` (`pdftex.web:19524-19548`).  Form objects
+    /// are written at most once per run; a repeated reference only appends
+    /// the number to the resource list.
+    fn write_pending_forms(&mut self, ids: &[PdfObjId]) -> Result<(), ShipoutError> {
+        for id in ids {
+            self.write_form_object(*id)?;
+        }
+        Ok(())
+    }
+
+    /// Output one Form XObject.  The source recurses through nested forms and
+    /// has no explicit depth guard; legal input is a DAG because
+    /// `\pdfrefxform` can only reference an already-defined form.  An active
+    /// set turns a corrupted/cyclic internal graph into a typed fatal PDF
+    /// error instead of unbounded recursion.
+    fn write_form_object(&mut self, id: PdfObjId) -> Result<(), ShipoutError> {
+        if self.state.pdf_objects.form_is_written(id) {
+            return Ok(());
+        }
+        if self.pdf_form_active.contains(&id) {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "form XObject cycle detected",
+            });
+        }
+        let def = self
+            .state
+            .pdf_objects
+            .form_def(id.0 as i32)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        self.pdf_form_active.push(id);
+        let result = self.write_form_contents(id, &def);
+        self.pdf_form_active.pop();
+        result
+    }
+
+    fn write_form_contents(
+        &mut self,
+        id: PdfObjId,
+        def: &crate::pdf::object::FormDef,
+    ) -> Result<(), ShipoutError> {
+        let (root, is_vlist) = match self.nodes.get(def.box_node).cloned() {
+            Some(Node::VList(box_node)) => (box_node, true),
+            Some(Node::HList(box_node)) => (box_node, false),
+            _ => {
+                return Err(ShipoutError::PdfError {
+                    primitive: "ext1",
+                    message: "cannot find referenced object",
+                });
+            }
+        };
+        let tracing = self.eqtb.int_par(TRACING_OUTPUT_CODE);
+        if tracing > 0 {
+            self.print_nl("");
+            self.print_ln();
+            self.print_str("Completed box being shipped out");
+            self.begin_diagnostic();
+            self.show_box(def.box_node);
+            self.end_diagnostic(true);
+        }
+
+        // Source order: `pdf_last_resources := pdf_new_objnum` first, then
+        // the form dictionary/stream and traversal.
+        let resources_object = self
+            .state
+            .pdf_objects
+            .reserve(PdfObjectKind::Other);
+        let config = *self.pdf_doc.as_ref().expect("started").config();
+        let digits = config.decimal_digits;
+        let attr = def
+            .attr
+            .as_ref()
+            .map(|tokens| self.tokens_to_string(tokens));
+        // `pdf_begin_stream` reads the live compression level before
+        // traversal; a later change does not retrofit this form stream.
+        let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        let form_height = def.height as i64 + def.depth as i64;
+        let form_height = i32::try_from(form_height)
+            .map_err(|_| ShipoutError::DimensionOverflow { at: def.box_node })?;
+        let saved_pending = std::mem::replace(&mut self.pdf_pending_objects, Vec::new());
+        let outcome: Result<(Vec<u8>, PdfResources), ShipoutError> = (|| {
+            self.pdf_shipping_page = false;
+            self.pdf_graphics.begin_form(form_height);
+            self.pdf_color.begin_shipout(false);
+            let mut builder = ContentBuilder::new_with_text_page_height(
+                digits,
+                form_height,
+                self.pdf_cur_page_height,
+            );
+            let mut cursor = Cursor {
+                h: 0,
+                v: def.height as i64,
+            };
+            let mut resources = PdfResources::default();
+            if is_vlist {
+                self.vlist_out(
+                    &root,
+                    &mut builder,
+                    &mut cursor,
+                    &mut resources,
+                    -1,
+                )?;
+            } else {
+                self.hlist_out(
+                    &root,
+                    &mut builder,
+                    &mut cursor,
+                    &mut resources,
+                    -1,
+                )?;
+            }
+            builder.end_text();
+            self.pdf_graphics
+                .end_form()
+                .map_err(|count| ShipoutError::UnmatchedPdfSaves {
+                    count,
+                    form: true,
+                })?;
+            let local_pending = std::mem::take(&mut self.pdf_pending_objects);
+            self.write_pending_raw_objects(&local_pending)?;
+            Ok((builder.into_bytes(), resources))
+        })();
+        let leftover_pending = std::mem::take(&mut self.pdf_pending_objects);
+        let _ = leftover_pending;
+        self.pdf_pending_objects = saved_pending;
+        let (content, resources) = outcome?;
+
+        // `<Write out pending forms>`: recursively emit nested forms before
+        // the parent's resources dictionary is rendered.
+        let nested = resources.xforms.clone();
+        self.write_pending_forms(&nested)?;
+
+        let raw_resources = def
+            .resources
+            .as_ref()
+            .map(|tokens| self.tokens_to_string(tokens));
+        let nested_refs: Vec<(i32, PdfObjId)> = nested
+            .iter()
+            .filter_map(|object| {
+                self.state
+                    .pdf_objects
+                    .form_info(*object)
+                    .map(|info| (info, *object))
+            })
+            .collect();
+        let resources_body = Self::resource_dict_body(
+            raw_resources.as_deref(),
+            &resources.fonts,
+            &nested_refs,
+        );
+        self.state.pdf_objects.put(resources_object, resources_body);
+
+        let mut header = b"/Type /XObject\n/Subtype /Form\n".to_vec();
+        if let Some(attr) = attr {
+            // `pdf_print_toks_ln`: empty rendered tokens print nothing.
+            if !attr.is_empty() {
+                header.extend_from_slice(&attr);
+                header.push(b'\n');
+            }
+        }
+        header.extend_from_slice(b"/BBox [0 0 ");
+        header.extend_from_slice(
+            content::format_bp(def.width, digits).as_bytes(),
+        );
+        header.push(b' ');
+        header.extend_from_slice(
+            content::format_bp(form_height, digits).as_bytes(),
+        );
+        header.extend_from_slice(b"]\n/FormType 1\n/Matrix [1 0 0 1 0 0]\n");
+        header.extend_from_slice(
+            format!("/Resources {} 0 R\n", resources_object.0).as_bytes(),
+        );
+        let (payload, filter) = crate::pdf::compress_bytes(&content, compress_level);
+        let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
+        self.state.pdf_objects.put(id, body);
+        self.dead_cycles = 0;
+        Ok(())
+    }
+
+    fn resource_dict_body(
+        raw: Option<&[u8]>,
+        fonts: &[(u32, PdfObjId)],
+        xforms: &[(i32, PdfObjId)],
+    ) -> Vec<u8> {
+        let mut resources = b"<<".to_vec();
+        if let Some(raw) = raw {
+            // `pdf_print_toks_ln` only prints when tokens_to_string is
+            // non-empty; a present-but-empty list emits no line at all.
+            if !raw.is_empty() {
+                resources.push(b'\n');
+                resources.extend_from_slice(raw);
+            }
+        }
+        if !fonts.is_empty() {
+            resources.extend_from_slice(b"\n/Font <<");
+            for (resource, object) in fonts {
+                resources.extend_from_slice(
+                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
+                );
+            }
+            resources.extend_from_slice(b" >>");
+        }
+        if !xforms.is_empty() {
+            resources.extend_from_slice(b"\n/XObject <<");
+            for (info, object) in xforms {
+                resources.extend_from_slice(
+                    format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
+                );
+            }
+            resources.extend_from_slice(b" >>");
+        }
+        resources.extend_from_slice(b"\n/ProcSet [ /PDF");
+        if !fonts.is_empty() {
+            resources.extend_from_slice(b" /Text");
+        }
+        resources.extend_from_slice(b" ]\n>>");
+        resources
+    }
+
+    /// `out_form` (`pdftex.web:36761-36775`): end text, emit one `q`/`cm`/`Do`
+    /// pair, and record the XObject in the current resource list.  Coordinates
+    /// are `pdf_x`/`pdf_y` relative to the live CTM origin, and the object's
+    /// own depth is added to the downward cursor before conversion.
+    #[allow(clippy::too_many_arguments)]
+    fn out_form(
+        &mut self,
+        at: NodeId,
+        object: PdfObjId,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+        resources: &mut PdfResources,
+    ) -> Result<(), ShipoutError> {
+        let info = self
+            .state
+            .pdf_objects
+            .form_info(object)
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        let def = self
+            .state
+            .pdf_objects
+            .form_def(object.0 as i32)
+            .cloned()
+            .ok_or(ShipoutError::PdfError {
+                primitive: "ext1",
+                message: "cannot find referenced object",
+            })?;
+        content.end_text();
+        content.push_str("q\n");
+        resources.add_xform(object);
+        let (origin_h, origin_v) = content.origin();
+        let x = i32::try_from(cursor.h - origin_h as i64)
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        let y = i32::try_from(origin_v as i64 - (cursor.v + def.depth as i64))
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        content.push_str("1 0 0 1 ");
+        content.print_bp(x);
+        content.push_str(" ");
+        content.print_bp(y);
+        content.push_str(" cm\n/Fm");
+        content.push_str(&info.to_string());
+        content.push_str(" Do\nQ\n");
         Ok(())
     }
 
@@ -1304,6 +1681,7 @@ impl Vm {
         w: Whatsit,
         content: &mut ContentBuilder,
         cursor: &Cursor,
+        resources: &mut PdfResources,
         level: i32,
         parent_box: &BoxNode,
         anchor: MarkAnchor,
@@ -1323,9 +1701,16 @@ impl Vm {
                 at: id,
                 bytes: Vec::new(),
             }),
-            Whatsit::Pdf(p) => {
-                self.out_pdf_whatsit(id, p, content, cursor, level, parent_box, anchor)
-            }
+            Whatsit::Pdf(p) => self.out_pdf_whatsit(
+                id,
+                p,
+                content,
+                cursor,
+                resources,
+                level,
+                parent_box,
+                anchor,
+            ),
         }
     }
 
@@ -1338,6 +1723,7 @@ impl Vm {
         whatsit: PdfWhatsit,
         content: &mut ContentBuilder,
         cursor: &Cursor,
+        resources: &mut PdfResources,
         level: i32,
         parent_box: &BoxNode,
         anchor: MarkAnchor,
@@ -1421,21 +1807,26 @@ impl Vm {
             }
             PdfWhatsit::SetMatrix { tokens } => {
                 let data = self.tokens_to_string(&tokens);
-                let Some((a, b, c, d)) = parse_matrix(&data) else {
-                    return Err(ShipoutError::PdfError {
-                        primitive: "\\pdfsetmatrix",
-                        message: "Unrecognized format.",
-                    });
-                };
+                let mut literal = data;
+                // `pdfsetmatrix` (`utils.c:1406`): form mode returns success
+                // without parsing, so a malformed matrix inside an XForm is
+                // emitted literally and is not a pdfTeX error.
+                if self.pdf_shipping_page {
+                    let Some((a, b, c, d)) = parse_matrix(&literal) else {
+                        return Err(ShipoutError::PdfError {
+                            primitive: "\\pdfsetmatrix",
+                            message: "Unrecognized format.",
+                        });
+                    };
+                    let h = i32::try_from(cursor.h)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                    let v = i32::try_from(cursor.v)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                    self.pdf_graphics.set_matrix(h, v, a, b, c, d);
+                }
                 // `pdf_out_setmatrix` (`pdftex.web:18666`): append exactly
                 // " 0 0 cm" to the rendered token list, with set_origin.
-                let mut literal = data;
                 literal.extend_from_slice(b" 0 0 cm");
-                let h = i32::try_from(cursor.h)
-                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
-                let v = i32::try_from(cursor.v)
-                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
-                self.pdf_graphics.set_matrix(h, v, a, b, c, d);
                 content
                     .literal(
                         &literal,
@@ -1510,6 +1901,16 @@ impl Vm {
                 // page-local `pdf_obj_list`; it never moves the cursor.
                 self.pdf_pending_objects.push(object.number() as i32);
                 Ok(())
+            }
+            PdfWhatsit::RefXform {
+                object,
+                width: _,
+                height: _,
+                depth: _,
+            } => {
+                // Handled in the hlist/vlist output branches so the correct
+                // axis advance is applied.  Keep an exhaustive defensive arm.
+                self.out_form(id, object, content, cursor, resources)
             }
             PdfWhatsit::Annot { data, .. } => {
                 // The live geometry/object words are read from the node in
@@ -1818,6 +2219,12 @@ impl Vm {
         parent_box: &BoxNode,
         anchor: MarkAnchor,
     ) -> Result<(), ShipoutError> {
+        if !self.pdf_shipping_page {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext4",
+                message: "annotations cannot be inside an XForm",
+            });
+        }
         if self.doing_leaders {
             return Ok(());
         }
@@ -1861,6 +2268,12 @@ impl Vm {
         parent_box: &BoxNode,
         anchor: MarkAnchor,
     ) -> Result<(), ShipoutError> {
+        if !self.pdf_shipping_page {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext4",
+                message: "link annotations cannot be inside an XForm",
+            });
+        }
         let (mut object, geometry) = self.mark_node_fields(id)?;
         if self.state.pdf_objects.is_scheduled(object) {
             object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
@@ -1975,6 +2388,12 @@ impl Vm {
         anchor: MarkAnchor,
         page_height: i32,
     ) -> Result<(), ShipoutError> {
+        if !self.pdf_shipping_page {
+            return Err(ShipoutError::PdfError {
+                primitive: "ext4",
+                message: "destinations cannot be inside an XForm",
+            });
+        }
         if self.doing_leaders {
             return Ok(());
         }
@@ -2449,5 +2868,53 @@ mod tests {
         assert_eq!(content::zround(-0.5), -1);
         assert_eq!(content::zround(-1.5), -2);
         assert_eq!(content::zround(-2.5), -3);
+    }
+
+    #[test]
+    fn a_corrupt_self_referencing_form_is_a_typed_error_not_unbounded_recursion() {
+        // Legal TeX cannot create this: \pdfrefxform only accepts an already
+        // defined form.  A corrupted internal/format graph must still not
+        // recurse forever; the source has no guard and would overflow.
+        let mut vm = crate::Vm::new(crate::cmd::BATCH_MODE, true).unwrap();
+        vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+        vm.start_pdf_output().expect("start PDF output");
+        let form = vm.state.pdf_objects.reserve_form();
+        let reference = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+            PdfWhatsit::RefXform {
+                object: form,
+                width: 10,
+                height: 10,
+                depth: 0,
+            },
+        )));
+        let mut body = BoxNode::empty(0);
+        body.width = 10;
+        body.height = 10;
+        body.depth = 0;
+        body.list = Some(reference);
+        let box_node = vm.nodes.alloc(Node::HList(body));
+        assert!(vm.state.pdf_objects.set_form_def(
+            form,
+            crate::pdf::object::FormDef {
+                width: 10,
+                height: 10,
+                depth: 0,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        let error = vm.write_form_object(form).unwrap_err();
+        match error {
+            ShipoutError::PdfError {
+                primitive,
+                message,
+            } => {
+                assert_eq!(primitive, "ext1");
+                assert_eq!(message, "form XObject cycle detected");
+            }
+            other => panic!("unexpected form cycle error: {other:?}"),
+        }
+        assert!(vm.state.pdf_objects.form_is_written(form) == false);
     }
 }

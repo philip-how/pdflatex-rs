@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\kern 5pt\pdfsavepos\pdfsave\pdfsetmatrix{2 0 0 2}\kern 1pt\vrule width 3pt height 4pt depth 1pt\pdfrestore\kern 2pt}
+\pdfxform 0
+\message{A=\the\pdflastxform}
+\shipout\vbox{\hbox{P\pdfrefxform 1 Q}\hbox{pos=\the\pdflastxpos,\the\pdflastypos}}
+\message{AFTERX=\the\pdflastxpos,\the\pdflastypos}
+\end

@@ -1,14 +1,20 @@
 //! Runtime pdfTeX color stacks (`utils.c:1000-1280`, `pdftex.web:18599-18660`).
 //!
 //! pdfTeX keeps these in C globals: they are created lazily, persist across
-//! pages within one job, and are never written to a format file.  Stack 0 is
-//! the implicit default with current content `0 g 0 G`, `direct_always`, and
-//! page-start replay enabled.  User stacks allocated by
-//! `\pdfcolorstackinit` start at 1.  The page stack is shared by all pages of
-//! a job; push/pop change the current value, and a stack marked `page`
-//! replays its current content at the start of every page.  Form stacks are
-//! not reachable until form XObjects exist, so this slice models the page
-//! side only.
+//! pages within one job, and are never written to a format file.  Every entry
+//! has two independent states, `page_stack`/`page_current` and
+//! `form_stack`/`form_current`; `page_mode` selects which one set/push/pop/
+//! current use.  `form_init` is the original literal for a new stack.
+//! Stack 0 is the implicit default with current content `0 g 0 G`,
+//! `direct_always`, and page-start replay enabled; user stacks allocated by
+//! `\pdfcolorstackinit` start at 1.
+//!
+//! The C source's `colorstackpagestart` is only called from
+//! `pdfshipoutbegin(true)`, after `page_mode` has already been set true, and
+//! its first statement returns when `page_mode` is true.  This is preserved
+//! exactly: form stacks are not reset at page or form starts in the pinned
+//! implementation.  A form that pushes leaves `form_current` changed for
+//! later forms; only fresh stacks start from `form_init`.
 
 use crate::nodes::LiteralMode;
 
@@ -18,19 +24,30 @@ pub const MAX_COLORSTACKS: usize = 32_768;
 
 #[derive(Clone, Debug)]
 struct ColorStack {
-    /// `page_stack`: saved current values.  `None` is pdfTeX's NULL string.
+    /// `page_stack`: saved page current values.  `None` is pdfTeX's NULL.
     page_stack: Vec<Option<Vec<u8>>>,
+    /// `form_stack`: saved form current values.
+    form_stack: Vec<Option<Vec<u8>>>,
     /// `page_current`: NULL, empty, or the saved C-string prefix.
     page_current: Option<Vec<u8>>,
+    /// `form_current`: same representation for form output.
+    form_current: Option<Vec<u8>>,
+    /// `form_init`: value restored by `colorstackpagestart` if it were
+    /// reachable (see module docs).
+    form_init: Option<Vec<u8>>,
     literal_mode: LiteralMode,
     page_start: bool,
 }
 
 impl ColorStack {
     fn default_stack() -> ColorStack {
+        let init = Some(COLOR_DEFAULT.to_vec());
         ColorStack {
             page_stack: Vec::new(),
-            page_current: Some(COLOR_DEFAULT.to_vec()),
+            form_stack: Vec::new(),
+            page_current: init.clone(),
+            form_current: init.clone(),
+            form_init: init,
             literal_mode: LiteralMode::DirectAlways,
             page_start: true,
         }
@@ -40,6 +57,9 @@ impl ColorStack {
 #[derive(Clone, Debug, Default)]
 pub struct ColorStacks {
     stacks: Vec<ColorStack>,
+    /// C global `page_mode`: true while `pdf_ship_out` outputs a page,
+    /// false while it outputs a Form XObject.
+    page_mode: bool,
 }
 
 /// One literal emitted while replaying page-start color stacks.
@@ -71,6 +91,31 @@ impl ColorStacks {
         self.stacks.len()
     }
 
+    pub fn page_mode(&self) -> bool {
+        self.page_mode
+    }
+
+    /// `pdfshipoutbegin(shipping_page)` (`utils.c:1357`): set the mode and,
+    /// for a page, call the (effectively disabled) form-stack reset.
+    pub fn begin_shipout(&mut self, shipping_page: bool) {
+        self.page_mode = shipping_page;
+        if shipping_page {
+            self.colorstackpagestart();
+        }
+    }
+
+    /// `colorstackpagestart` (`utils.c:1234`).  Kept source-exact; the only
+    /// caller sets `page_mode=true`, so the body returns immediately.
+    fn colorstackpagestart(&mut self) {
+        if self.page_mode {
+            return;
+        }
+        for entry in &mut self.stacks {
+            entry.form_stack.clear();
+            entry.form_current = entry.form_init.clone();
+        }
+    }
+
     /// `newcolorstack` (`utils.c:1083`).  Returns `None` for the source's
     /// "Too many color stacks" condition.  An empty initial content is
     /// stored as NULL, not as an empty string.
@@ -84,7 +129,7 @@ impl ColorStacks {
         if self.stacks.len() == MAX_COLORSTACKS {
             return None;
         }
-        let page_current = if initial.is_empty() {
+        let current = if initial.is_empty() {
             None
         } else {
             Some(saved_content(initial))
@@ -92,7 +137,10 @@ impl ColorStacks {
         let index = self.stacks.len() as i32;
         self.stacks.push(ColorStack {
             page_stack: Vec::new(),
-            page_current,
+            form_stack: Vec::new(),
+            page_current: current.clone(),
+            form_current: current.clone(),
+            form_init: current,
             literal_mode: mode,
             page_start,
         });
@@ -110,16 +158,26 @@ impl ColorStacks {
     pub fn set(&mut self, stack: i32, data: Vec<u8>) -> LiteralMode {
         self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
-        entry.page_current = Some(saved_content(data));
+        if self.page_mode {
+            entry.page_current = Some(saved_content(data));
+        } else {
+            entry.form_current = Some(saved_content(data));
+        }
         entry.literal_mode
     }
 
     /// `colorstackpush`: an empty pushed content becomes NULL.
     pub fn push(&mut self, stack: i32, data: Vec<u8>) -> LiteralMode {
         self.ensure_init();
+        let page_mode = self.page_mode;
         let entry = &mut self.stacks[stack as usize];
-        entry.page_stack.push(entry.page_current.take());
-        entry.page_current = if data.is_empty() {
+        let (saved, current) = if page_mode {
+            (&mut entry.page_stack, &mut entry.page_current)
+        } else {
+            (&mut entry.form_stack, &mut entry.form_current)
+        };
+        saved.push(current.take());
+        *current = if data.is_empty() {
             None
         } else {
             Some(saved_content(data))
@@ -131,25 +189,38 @@ impl ColorStacks {
     /// the content is the restored current value (empty means no literal).
     pub fn pop(&mut self, stack: i32) -> (LiteralMode, Option<Vec<u8>>, bool) {
         self.ensure_init();
+        let page_mode = self.page_mode;
         let entry = &mut self.stacks[stack as usize];
-        if entry.page_stack.is_empty() {
+        let (saved, current) = if page_mode {
+            (&mut entry.page_stack, &mut entry.page_current)
+        } else {
+            (&mut entry.form_stack, &mut entry.form_current)
+        };
+        if saved.is_empty() {
             return (entry.literal_mode, None, true);
         }
-        entry.page_current = entry.page_stack.pop().flatten();
-        let data = entry.page_current.clone();
+        *current = saved.pop().flatten();
+        let data = current.clone();
         (entry.literal_mode, data, false)
     }
 
     /// `colorstackcurrent`.  `None` and empty content both emit no literal.
     pub fn current(&mut self, stack: i32) -> (LiteralMode, Option<Vec<u8>>) {
         self.ensure_init();
+        let page_mode = self.page_mode;
         let entry = &mut self.stacks[stack as usize];
-        (entry.literal_mode, entry.page_current.clone())
+        let current = if page_mode {
+            &entry.page_current
+        } else {
+            &entry.form_current
+        };
+        (entry.literal_mode, current.clone())
     }
 
     /// `pdf_out_colorstack_startpage` plus `colorstackskippagestart`: replay
-    /// every page-flagged stack whose current value is neither NULL nor the
-    /// default `0 g 0 G`.
+    /// every page-flagged stack whose current page value is neither NULL nor
+    /// the default `0 g 0 G`.  This is page-side state only; forms have no
+    /// equivalent start replay.
     pub fn start_page(&mut self) -> Vec<StartPageLiteral> {
         self.ensure_init();
         let mut out = Vec::new();
@@ -179,6 +250,7 @@ mod tests {
     #[test]
     fn default_stack_zero_and_multiple_independent_stacks() {
         let mut stacks = ColorStacks::default();
+        stacks.begin_shipout(true);
         assert_eq!(stacks.used(), 1);
         assert_eq!(
             stacks.current(0),
@@ -201,6 +273,7 @@ mod tests {
     #[test]
     fn push_pop_restores_and_empty_pop_warns_once() {
         let mut stacks = ColorStacks::default();
+        stacks.begin_shipout(true);
         stacks.set(0, b"0 1 0 rg".to_vec());
         stacks.push(0, b"1 0 0 rg".to_vec());
         assert_eq!(stacks.current(0).1, Some(b"1 0 0 rg".to_vec()));
@@ -216,11 +289,30 @@ mod tests {
     #[test]
     fn empty_push_is_null_and_does_not_replay() {
         let mut stacks = ColorStacks::default();
+        stacks.begin_shipout(true);
         stacks.push(0, Vec::new());
         assert_eq!(stacks.current(0).1, None);
         assert!(stacks.start_page().is_empty());
         stacks.set(0, Vec::new());
         assert_eq!(stacks.current(0).1, Some(Vec::new()));
         assert!(stacks.start_page().is_empty(), "empty content emits nothing");
+    }
+
+    #[test]
+    fn page_and_form_state_are_independent_and_form_survives_page_start() {
+        let mut stacks = ColorStacks::default();
+        stacks.begin_shipout(true);
+        stacks.set(0, b"0 0 1 rg".to_vec());
+        assert_eq!(stacks.current(0).1, Some(b"0 0 1 rg".to_vec()));
+        stacks.begin_shipout(false);
+        assert_eq!(stacks.current(0).1, Some(COLOR_DEFAULT.to_vec()));
+        stacks.push(0, b"1 0 0 rg".to_vec());
+        assert_eq!(stacks.current(0).1, Some(b"1 0 0 rg".to_vec()));
+        // The source's start-of-page form reset is dead code (see module
+        // docs), so the pushed form value remains current across pages.
+        stacks.begin_shipout(true);
+        assert_eq!(stacks.current(0).1, Some(b"0 0 1 rg".to_vec()));
+        stacks.begin_shipout(false);
+        assert_eq!(stacks.current(0).1, Some(b"1 0 0 rg".to_vec()));
     }
 }

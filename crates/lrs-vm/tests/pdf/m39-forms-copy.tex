@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\kern 1pt\vrule width 5pt height 6pt depth 2pt\kern 1pt}
+\setbox1=\copy0
+\pdfxform 0
+\message{A=\the\pdflastxform}
+\pdfxform 1
+\message{B=\the\pdflastxform}
+\shipout\vbox{\hbox{\pdfrefxform 1\kern 3pt\pdfrefxform 2}}
+\message{REG0=\ifvoid0 VOID\else LIVE\fi REG1=\ifvoid1 VOID\else LIVE\fi}
+\end

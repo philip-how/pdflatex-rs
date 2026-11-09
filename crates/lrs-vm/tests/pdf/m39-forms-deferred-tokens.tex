@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\def\att{\relax /A 1^^ff}
+\setbox0=\hbox{\vrule width 3pt height 3pt}
+\pdfxform attr {\att} resources {\relax /B 2^^ff} 0
+\escapechar=-1
+\shipout\vbox{\hbox{\pdfrefxform 1}}
+\end
