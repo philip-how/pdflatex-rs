@@ -181,7 +181,8 @@ suite and **307** trace gates are unchanged.  Committed pinned pdfTeX
 - `m37-byte-dicts` — non-UTF-8 ExtGState resource name plus literal,
   `^^ff` page attribute, `^^fe` root attribute, object data with FF and NUL
   bytes, CropBox/Rotate/MediaBox Page bytes and 144 dpi raster; object 1/2/3
-  bytes and Page/Pages bodies match the pinned oracle.
+  bytes are exact and Page/Pages bodies match after the existing `<<` line
+  separator difference.
 - `m37-deferred-tokens` — non-stream data, stream attr and `file` name all
   render after `\escapechar=-1` at write; objects are byte-identical to
   pdfTeX (`(relax )`, `(relax )`, file payload).
