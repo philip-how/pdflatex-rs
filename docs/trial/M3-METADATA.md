@@ -158,7 +158,7 @@ runner):
 
 `cargo test -p lrs-vm --test pdf_shipout` runs 139 PDF gate tests (the
 earlier 118 plus this slice and the new epoch/outline regressions); the
-library suite runs 124, and all 308 trace gates/reload remain green.  The
+library suite runs 125, and all 308 trace gates/reload remain green.  The
 epoch gates are process-scoped (child `Command` environments), so they do
 not mutate the test process's global environment.  Every marker still
 checks page count, all MediaBoxes, normalized streams independent of the
@@ -190,8 +190,9 @@ the one-character control-symbol slot.  `match`/`end_match` are above
 that threshold in `tex.web`, and names at/above `single_base` and
 control words/control symbols are untouched.  The new gated trace
 `03-expansion-case-active` covers t/u codes, zero and 255, non-letter
-targets, groups, `\let` aliases, protected definitions and control
-word/symbol identity.  The reviewed minimal repro now prints source's
+targets, groups, `\let` aliases, protected definitions, absence of macro
+expansion during the shift, and control word/symbol identity.  The
+reviewed minimal repro now prints source's
 `TILDE=undefined` and `ACTIVEA=\protected macro:->NEW`.
 
 A two-pass hyperref article using the **actual** active `~` in section

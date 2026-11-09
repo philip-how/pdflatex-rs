@@ -563,7 +563,26 @@ fn kpse() -> Option<&'static lrs_kpse::Kpse> {
 
 #[cfg(test)]
 mod tests {
-    use super::Host;
+    use super::{Host, StartupError};
+
+    #[test]
+    fn startup_diagnostic_preserves_raw_environment_bytes() {
+        let error = StartupError::InvalidSourceDateEpoch {
+            value: b"1\xff".to_vec(),
+        };
+        assert_eq!(
+            error.diagnostic(),
+            b"pdftex: fatal: invalid epoch-seconds-timezone value for environment \
+              variable $SOURCE_DATE_EPOCH: 1\xff.\n"
+        );
+        // `%s` stops at the first NUL, exactly as the C diagnostic does.
+        let error = StartupError::InvalidSourceDateEpoch {
+            value: b"1\0ignored".to_vec(),
+        };
+        assert!(error
+            .diagnostic()
+            .ends_with(b"$SOURCE_DATE_EPOCH: 1.\n"));
+    }
 
     #[test]
     fn source_date_epoch_uses_c_strtoull_not_trim_parse() {
