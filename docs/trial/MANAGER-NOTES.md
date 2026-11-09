@@ -103,19 +103,24 @@ next.  Keep it short; replace, don't append history.
    graphicx and one/two-page article proofs remain valid scoped evidence.
    Full Type1 embedding, no subsetting; nonzero object-compression/ID parity
    and source-invalid CLOBBERED/freed-token recovery explicitly bounded.
-3. **Dest/link/annotation candidate NOT merged:**
-   origin/t3/pdf-dest-links-annotations42e62bb, schema23/114PDFtests,
-   reportedfullsuiteGREEN/307gates. Sol-high NO-MERGE, two verified defects:
-   leader replicas must preserve shared source whatsit field mutation and
-   write-time rectangle identity; per-replica improved geometry is incompatible
-   on valid input. Rect exclusion in fixture must be removed, not normalized.
-   Named destination sorting must use source escaped-name ordering, including
-   name-tree Limits (two-name and eight-name repros). Evidence:
-   /tmp/review-m38/REVIEW.md. DeepSeek substantial geometry ownership/state
-   correction plus name-tree ordering, batched focused re-review before merge.
-   Fresh serialized change may take schema24, otherwise retain23 explicitly.
-   Hard stop2026-11-10T00:55:00.000Z; scheduled pause verified enabled.
-4. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
+3. **Dest/link/annotations merged:** reviewed 8512740 + narrow tie-sort
+   fix57f9f8d, schema23,118PDFtests/307gates. Full VM/kpse/trace/reload
+   GREEN /tmp/lrs-m38-ties-full-tests.log. First geometry/name ordering
+   repros passed Sol re-review; final blocker fixed with exact source midpoint
+   quicksort swaps, not arbitrary unstable sort. Two/eight tied-name live
+   oracles now full object-map regressions; every leader Rect compared.
+   Review /tmp/review-m38-rereview/REVIEW.md also independently verified
+   legal minimal dump/load/copy cases. Corrected false no-memory-dump claim:
+   source DOES dump memory; compatibility is bounded by consumed shipped
+   trees and unchanged surviving boxes, excludes future forms/internal
+   arbitrary snapshots. Fresh format23 retained at
+   /tmp/lrs-vm-latex-fmt.GIoAGx/ours/pdflatex.lfmt,5617glyphmap.
+4. **Next implementation:** genuine pdfcatalog/pdfinfo/outline metadata
+   layer, with defaults/trailer ID/date and shared actions/object allocation
+   source-backed where needed. DeepSeek isolated feature; real hyperref
+   article probe without stubs, report exact next blocker. Schema24 available
+   for new serialized semantics. Hardstop2026-11-10T00:55:00.000Z verified.
+5. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
    object streams, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
    Keep manager brief, DeepSeek implementation and batched GPT reviews.
