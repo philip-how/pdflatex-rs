@@ -160,5 +160,30 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   (their `.tex` sources are committed); `pdf-encrypted.pdf`/`pdf-corrupt.pdf`
   are inert negative assets. No fixture script runs in production or tests.
 
-Final evidence is recorded in the hand-off report with the exact HEAD, test
-counts, real-format build and real graphicx article if available.
+## Live evidence (2026-11-09)
+
+- `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 139 library,
+  186 `pdf_shipout` gates (including the 6 new PDF-page gates + schema-27
+  process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
+  tests; the 308 trace gates are unchanged.
+- Fresh genuine format built exactly as fmtutil invokes pdflatex:
+  `/tmp/lrs-vm-latex-fmt.UrK3vp/ours/pdflatex.lfmt`, 11,325,003 bytes,
+  header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.71 s, lrs-vm 8.52 s, both
+  exit 0. It loads the 5,617-entry glyph map and resets runtime object/image
+  tables (`actual_real_format_map_and_primitives` and
+  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` pass).
+- Real `graphicx`+`xcolor`+`hyperref` article including PDF pages with
+  `page=2`, `trim`/`clip`/`angle=90`, explicit width/height, a native PNG and
+  JPEG, and `\colorbox`: both engines exit 0 with no `!` errors, the pass-2
+  `.aux` SHA256 is identical
+  (`09272726b6bcd93175bf0c45298a936362d70ab34e0bd87798585dcd7b0363fe`),
+  and `scripts/pdf-verify.py` reports matching page count, MediaBox,
+  normalized page streams and 144 dpi raster. The ignored
+  `real_pdflatex_graphicx_pdf_pages_article_matches_gates` test passes against
+  that oracle. Evidence: `/tmp/opencode/pdfarticle/`.
+
+`pdf-fonts.py` remains the native-font gate; it cannot compare source-replaced
+included font dictionaries because pdfTeX writes `/BaseFont`/`/Encoding` as
+indirect replacement objects while this slice copies the source font
+dictionary. The PDF-page tests instead compare extracted page text, copied
+ToUnicode CMap streams and the 144 dpi raster against the pinned oracle.

@@ -200,7 +200,11 @@ impl SourceDocument {
         };
         let raw_rotate = self.inherited_int(dict, b"Rotate").unwrap_or(0);
         let rotate = raw_rotate.rem_euclid(360);
-        let has_group = dict.get(b"Group").is_ok();
+        let has_group = dict
+            .get(b"Group")
+            .ok()
+            .and_then(|value| self.resolve(value))
+            .is_some_and(|value| value.as_dict().is_ok());
         let user_unit = self.inherited_number(dict, b"UserUnit").unwrap_or(1.0);
         Ok((
             PageInfo {

@@ -27,9 +27,7 @@ fn copy_image_assets(dir: &PathBuf) {
             fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy image asset");
         }
     }
-    // Use a tracked, valid PDF instead of an ignored local assets/page.pdf.
-    fs::copy(pdf_dir().join("oracle/s1-rules.pdf"), dir.join("page.pdf"))
-        .expect("copy PDF import boundary fixture");
+
 }
 
 fn repo_root() -> PathBuf {
