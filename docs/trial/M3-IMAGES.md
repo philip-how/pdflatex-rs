@@ -181,7 +181,7 @@ PDF tests use explicit `run_recovered` assertions for intentional recoveries;
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **174** tests; the
+`cargo test -p lrs-vm --test pdf_shipout` now runs **175** tests; the
 library suite is **139** and the complete targeted check
 `cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN.  Committed pinned pdfTeX
 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and `tests/pdf/oracle/`:
@@ -201,7 +201,10 @@ library suite is **139** and the complete targeted check
 - `m310-jpeg` — gray/RGB/CMYK/JFIF-resolution/progressive JPEG, exact
   `/DCTDecode` bytes for every asset, CMYK Decode array, graph/raster.
 - `m310-images-forms` — copied image box, leader repeats, page/form
-  resource isolation, `\pdfsetmatrix`, color stack, two pages, nested form.
+  resource isolation, nested form-with-image resources, `\pdfsetmatrix`,
+  color stack and two pages.
+- `m310-colorspace` — raster `page`/`cropbox` grammar and an explicit
+  colour-space object reference written through `\pdfrefobj`.
 - `m310-dump` — source image table schema-26 dump/load before and after
   writing, alpha page group, exact object graph.
 - Negative tests: missing/corrupt/truncated files, PDF/JBIG2 boundaries,

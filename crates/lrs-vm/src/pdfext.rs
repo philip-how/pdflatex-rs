@@ -683,6 +683,7 @@ impl Vm {
         } else {
             None
         };
+        // `read_jpg_info` rejects progressive DCT at PDF <= 1.2.
         let parsed = match crate::pdf::image::parse_image(&bytes, extension_kind) {
             Ok(parsed) => parsed,
             Err(crate::pdf::image::ImageError::UnknownType)
@@ -702,6 +703,17 @@ impl Vm {
                 return;
             }
         };
+        if let Some(jpeg) = &parsed.jpeg {
+            if jpeg.progressive && config.major == 1 && config.minor <= 2 {
+                self.image_failed(
+                    &name,
+                    crate::pdf::image::ImageError::Unsupported(
+                        "cannot use progressive DCT with PDF-1.2",
+                    ),
+                );
+                return;
+            }
+        }
         // `read_png_info` allocates the shared transparent page-group object
         // for an explicit alpha channel (PDF >= 1.4).
         let default_res = self.eqtb.int_par(PDF_IMAGE_RESOLUTION_CODE);

@@ -1,0 +1,10 @@
+% M3.10 raster grammar: page/pagebox keywords and an explicit colour-space ref.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=80pt \pdfpageheight=60pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfobj reserveobjnum
+\pdfobj useobjnum 1 {[/Indexed /DeviceRGB 1 <FF00000000FF>]}
+\pdfximage width 20pt height 20pt page 1 colorspace 1 cropbox {gray8.png}
+\shipout\hbox{\pdfrefobj1\pdfrefximage\pdflastximage}
+\end

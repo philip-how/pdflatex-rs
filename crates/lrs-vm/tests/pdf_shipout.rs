@@ -5400,6 +5400,16 @@ fn image_failures_are_typed_and_leave_no_pdf() {
             "reading image file failed",
         ),
         (
+            "img-crc",
+            "\\pdfximage{crcbad.png}",
+            "libpng: internal error",
+        ),
+        (
+            "img-progressive-12",
+            "\\pdfminorversion=2\\pdfximage{progressive.jpg}",
+            "cannot use progressive DCT with PDF-1.2",
+        ),
+        (
             "img-pdf",
             "\\pdfximage{page.pdf}",
             "PDF page import is not implemented",
@@ -5484,5 +5494,22 @@ fn image_hicolor_keeps_16_bit_only_when_source_knob_and_version_allow() {
         off_text.contains("/BitsPerComponent 8")
             && !off_text.contains("/BitsPerComponent 16"),
         "\\pdfimagehicolor=0 did not strip to 8-bit components:\n{off_text}"
+    );
+}
+
+#[test]
+fn raster_page_pagebox_and_colorspace_grammar_matches_source() {
+    let run = run_clean("m310-colorspace", "m310-colorspace");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.contains("/ColorSpace 1 0 R"),
+        "explicit colorspace ref was not emitted:\n{text}"
+    );
+    assert!(
+        text.contains("[/Indexed /DeviceRGB 1"),
+        "colorspace object body differs:\n{text}"
     );
 }

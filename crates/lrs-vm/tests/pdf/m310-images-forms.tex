@@ -9,7 +9,7 @@
 \setbox1=\copy0
 \pdfxform1\edef\fmone{\the\pdflastxform}
 \pdfximage width 10pt height 10pt {gray8.png}\edef\imgtwo{\the\pdflastximage}
-\setbox2=\hbox{\pdfrefximage\imgtwo}
+\setbox2=\hbox{\pdfrefxform\fmone\pdfrefximage\imgtwo}
 \pdfxform2\edef\fmtwo{\the\pdflastxform}
 \pdfcolorstackinit page direct {0 1 0 rg}\pdfcolorstack 0 set{0 0 1 rg}
 \shipout\vbox{%

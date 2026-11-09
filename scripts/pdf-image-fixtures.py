@@ -272,6 +272,9 @@ def main():
     (OUT / "jbig2.jb2").write_bytes(b"\x97\x4A\x42\x32\x0D\x0A\x1A\x0A")
     (OUT / "corrupt.png").write_bytes(b"\x89PNG")
     (OUT / "truncated.jpg").write_bytes((OUT / "rgb.jpg").read_bytes()[:16])
+    bad_crc = bytearray((OUT / "gray8.png").read_bytes())
+    bad_crc[29] ^= 0xFF  # first byte of the IHDR CRC
+    (OUT / "crcbad.png").write_bytes(bytes(bad_crc))
 
 
 if __name__ == "__main__":

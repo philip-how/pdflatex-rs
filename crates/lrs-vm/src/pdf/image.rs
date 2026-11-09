@@ -380,6 +380,7 @@ pub struct JpegInfo {
     /// 1 gray, 3 RGB/YCbCr, 4 CMYK.
     pub color_space: u8,
     pub length: usize,
+    pub progressive: bool,
 }
 
 fn be16(data: &[u8], pos: usize) -> Option<u16> {
@@ -515,6 +516,7 @@ fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
                         bits_per_component: bits,
                         color_space: components,
                         length: data.len(),
+                        progressive: code == 0xC2,
                     }),
                 });
             }
@@ -694,6 +696,15 @@ fn parse_png(data: &[u8]) -> Result<ParsedImage, ImageError> {
             return Err(png_error("libpng: internal error"));
         }
         let body = &data[pos..pos + len];
+        let stored_crc = be32(data, pos + len).ok_or(png_error("libpng: internal error"))?;
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(body);
+        // libpng treats a bad CRC on a critical chunk as fatal but only warns
+        // for ancillary chunks (critical chunk type bytes are uppercase).
+        if kind[0].is_ascii_uppercase() && crc.sum() != stored_crc {
+            return Err(png_error("libpng: internal error"));
+        }
         match kind {
             b"IHDR" => {
                 if seen_ihdr || len != 13 {
