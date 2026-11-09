@@ -874,7 +874,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
 \\pdfglyphtounicode{tfm:cmr10/V}{0056}
 \\pdfglyphtounicode{fi}{0066 0069}
 \\font\\tenrm=cmr10
-\\def\\sout{\\pdfprimitive\\shipout\\vbox{\\hrule width 20pt height 2pt\\hbox{\\tenrm AVI f\\/i}}}
+\\let\\removeglue=\\unskip
+\\def\\sout{\\pdfprimitive\\shipout\\vbox{\\hrule width 20pt height 2pt\\hbox{\\tenrm AVI f\\/i\\hskip 2pt\\removeglue B}}}
 ";
     let body = "\\sout\\end\n";
     fs::write(dir.join("fmtbuild.tex"), format!("{setup}\\dump\n")).unwrap();
@@ -926,6 +927,10 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert!(
         loaded_log.contains("Output written on loaded.pdf (1 page,"),
         "{loaded_log}"
+    );
+    assert!(
+        !loaded_log.contains("Undefined control sequence"),
+        "aliased \\unskip meaning did not survive format load:\n{loaded_log}"
     );
     for (checker, args) in [
         (

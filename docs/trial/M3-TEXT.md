@@ -26,7 +26,9 @@ This is not M3 acceptance and does not change `PLAN.md`.
 - Aliases (e.g. `\let\removeglue=\unskip`, and the real LaTeX
   `\tex_unskip:D` binding) preserve `cmd=REMOVE_ITEM` plus the payload
   through format dump/load.  The loaded genuine format shows
-  `tex_unskip:D = cmd 25, Int(10)`.
+  `tex_unskip:D = cmd 25, Int(10)`; the non-ignored schema-17 format test
+  also dumps `\removeglue`, loads it in a fresh process, removes a real
+  `\hskip`, and compares the resulting page with the direct run.
 
 ## Live oracle evidence
 
