@@ -2115,6 +2115,16 @@ impl Vm {
             "."
         };
         let mut warnings: Vec<Vec<u8>> = Vec::new();
+        if !self.pdf_copyfonts_warned
+            && self.eqtb.int_par(PDF_INCLUSION_COPY_FONT_CODE) == 0
+            && resources.as_ref().is_some_and(|dict| dict.get(b"Font").is_ok())
+        {
+            self.pdf_copyfonts_warned = true;
+            warnings.push(
+                b"PDF inclusion: font replacement is not implemented; copying source font program"
+                    .to_vec(),
+            );
+        }
         // `pdf_write_image` renders the expanded `attr` tokens at the source
         // write point, before `write_image` starts with `/Type`.  graphicx
         // uses this for `/Group<</S/Transparency/K false/I false>>`.

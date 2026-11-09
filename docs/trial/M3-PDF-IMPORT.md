@@ -101,8 +101,10 @@ read/scale. Raster pagebox keywords remain scanned no-ops, as before.
   slice does **not** implement that replacement: every font is copied with
   its original source program/encoding/CMap, which preserves glyphs,
   positions, widths and rendering. `\pdfinclusioncopyfonts=1` (verbatim copy)
-  is exactly the implemented path. The flag is scanned but both values take
-  this documented source-program copy path; no silent TFM substitution occurs.
+  is exactly the implemented path. With the default 0 the engine reports this
+  as a one-time `PDF inclusion: font replacement is not implemented; copying
+  source font program` warning; both values take the documented source-program
+  copy path, and no silent TFM substitution occurs.
 - Encrypted PDFs that require a password are not supported; empty-user-password
   handling is whatever the pinned `lopdf` security handler can decode and is
   not claimed as a password profile.
@@ -141,9 +143,10 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
 - `m311-pdf-inherited` — inherited MediaBox/CropBox/Resources/Rotate from the
   Pages node, negative-origin boxes, page Group/ExtGState transparency, a
   nested Form XObject, page-2 `/Rotate 270` + `/UserUnit 2`, named-destination
-  selection, explicit width and a Contents array. Exact object graph matches
-  the pinned oracle here because both engines use conventional output objects
-  for this fixture.
+  selection, explicit width and a Contents array. BBoxes, page/form streams,
+  raster and the copied group/resource objects match the pinned oracle; the
+  oracle's CMR10 font-replacement object graph differs because that font also
+  appears in the named-destination fixture (see the copy-font boundary).
 - `m311-pdf-reuse` — the same source page referenced repeatedly, `\copy`, a
   shared form object and a second independently copied inclusion; resource
   and font-object sharing matches the source.
@@ -167,8 +170,8 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   process gate), 13 format, 4 glyph-map, 2 trace-suite tests and 13 kpse
   tests; the 308 trace gates are unchanged.
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:
-  `/tmp/lrs-vm-latex-fmt.UrK3vp/ours/pdflatex.lfmt`, 11,325,003 bytes,
-  header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.71 s, lrs-vm 8.52 s, both
+  `/tmp/lrs-vm-latex-fmt.nnyvOR/ours/pdflatex.lfmt`, 11,325,003 bytes,
+  header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.72 s, lrs-vm 8.62 s, both
   exit 0. It loads the 5,617-entry glyph map and resets runtime object/image
   tables (`actual_real_format_map_and_primitives` and
   `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` pass).
