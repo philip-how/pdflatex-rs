@@ -210,7 +210,7 @@ ours.pdf oracle.pdf` plus `python3 scripts/pdf-fonts.py`.
 
 A fresh schema-22 real `pdflatex.lfmt` was built with
 `KEEP=1 LRS_VM=target/release/lrs-vm scripts/vm-latex-fmt.sh none` at
-`/tmp/lrs-vm-latex-fmt.Vhyn7A/ours/pdflatex.lfmt` (11,319,138 bytes).  Both
+`/tmp/lrs-vm-latex-fmt.7TeHRs/ours/pdflatex.lfmt` (11,319,138 bytes).  Both
 engines exited 0 (pdfTeX 4.7 s, lrs-vm 8.3 s); the normalized logs differ
 only in the known dump filename/statistics/trailing-space block (1,439 vs
 1,457 lines), not in loaded content.  The ignored
