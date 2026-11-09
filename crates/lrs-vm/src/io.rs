@@ -111,7 +111,7 @@ impl Vm {
         }
     }
 
-    fn append_whatsit(&mut self, w: Whatsit) {
+    pub(crate) fn append_whatsit(&mut self, w: Whatsit) {
         let id = self.nodes.alloc(Node::Whatsit(w));
         self.tail_append(id);
     }
@@ -225,7 +225,7 @@ impl Vm {
     /// (`etex.ch` §27.478): `\protected` macros and `\unexpanded` are not
     /// expanded.  Both the immediate and the deferred `\write` paths call
     /// this routine, so they behave identically.
-    fn expand_write_list(&mut self, tokens: &TokenList) -> TokenList {
+    pub(crate) fn expand_write_list(&mut self, tokens: &TokenList) -> TokenList {
         let mut list = Vec::with_capacity(tokens.len() + 2);
         list.push(Token::left_brace());
         list.extend_from_slice(tokens.as_slice());

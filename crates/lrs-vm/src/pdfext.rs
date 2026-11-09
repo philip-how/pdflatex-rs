@@ -22,6 +22,8 @@ pub const PDFTEX_BANNER_CODE: i32 = 8;
 pub const PDF_ESCAPE_STRING_CODE: i32 = 14;
 pub const PDF_ESCAPE_NAME_CODE: i32 = 15;
 pub const PDF_STRCMP_CODE: i32 = 18;
+/// `pdf_colorstack_init_code` (`pdftex.web:10825`).
+pub const PDF_COLORSTACK_INIT_CODE: i32 = 19;
 pub const PDF_ESCAPE_HEX_CODE: i32 = 20;
 pub const PDF_UNESCAPE_HEX_CODE: i32 = 21;
 pub const PDF_CREATION_DATE_CODE: i32 = 22;
@@ -33,11 +35,18 @@ pub const UNIFORM_DEVIATE_CODE: i32 = 29;
 pub const NORMAL_DEVIATE_CODE: i32 = 30;
 
 // `extension` codes (`pdftex.web` §51).
+pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
+pub const PDF_LATE_LITERAL_NODE: i32 = 8; // pdftex_first_extension_code + 1
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
 pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
-/// pdftex manual §partokenname (1.40.24).
+/// pdftex manual §partokenname (1.40.24).  The source defines the color
+/// stack node at extension code 40; this engine already uses 40 for
+/// `\partokenname`, so the color stack takes the next free modifier.  The
+/// numeric extension modifier is not observable: `\pdfprimitive` and the
+/// format store the primitive's meaning, not a public number.
+pub const PDF_COLORSTACK_NODE: i32 = 41;
 pub const PART_TOKEN_NAME_CODE: i32 = 40;
 
 impl Vm {
@@ -128,6 +137,32 @@ impl Vm {
                 self.cur_val = crate::scan::ScannedValue::Int(v);
                 v.to_string().into_bytes()
             }
+            PDF_COLORSTACK_INIT_CODE => {
+                let page_start = self.scan_keyword("page");
+                let mode = if self.scan_keyword("direct") {
+                    crate::nodes::LiteralMode::DirectAlways
+                } else if self.scan_keyword("page") {
+                    crate::nodes::LiteralMode::DirectPage
+                } else {
+                    crate::nodes::LiteralMode::SetOrigin
+                };
+                let list = TokenList::new(self.scan_toks(false, true));
+                let initial = self.tokens_to_string(&list);
+                let v = match self.pdf_color.new_stack(initial, mode, page_start) {
+                    Some(v) => v,
+                    None => {
+                        self.print_err("Too many color stacks");
+                        self.help(&[
+                            "The number of color stacks is limited to 32768.",
+                            "I'll use the default color stack 0 here.",
+                        ]);
+                        self.error();
+                        0
+                    }
+                };
+                self.cur_val = crate::scan::ScannedValue::Int(v);
+                v.to_string().into_bytes()
+            }
             PDF_CREATION_DATE_CODE => pdfutil::creation_date(&self.pdf, &self.host).into_bytes(),
             PDF_FILE_MOD_DATE_CODE => {
                 let list = TokenList::new(self.scan_toks(false, true));
@@ -209,6 +244,112 @@ impl Vm {
         }
     }
 
+    /// `check_pdfoutput` (`pdftex.web:34148`): backend primitives are errors
+    /// in DVI mode.
+    fn check_pdfoutput(&mut self, name: &str) {
+        if self.eqtb.int_par(PDF_OUTPUT_CODE) <= 0 {
+            self.normalize_selector();
+            self.print_err("pdfTeX error (");
+            self.print_str(name);
+            self.print_str("): not allowed in DVI mode (\\pdfoutput <= 0)");
+            self.succumb();
+        }
+    }
+
+    /// `@<Implement \\pdfliteral@>` (`pdftex.web:34209`).  The `shipout`
+    /// keyword selects the late subtype at scan time; it is not a separate
+    /// primitive.
+    fn do_pdfliteral(&mut self, _late_code: bool) {
+        self.check_pdfoutput("\\pdfliteral");
+        if self.done {
+            return;
+        }
+        let late = self.scan_keyword("shipout");
+        let mode = if self.scan_keyword("direct") {
+            crate::nodes::LiteralMode::DirectAlways
+        } else if self.scan_keyword("page") {
+            crate::nodes::LiteralMode::DirectPage
+        } else {
+            crate::nodes::LiteralMode::SetOrigin
+        };
+        // Non-late literals expand macros while the box is constructed;
+        // `\pdfliteral shipout` stores unexpanded tokens and expands them at
+        // shipout (`pdftex.web:18575-18596`, §36125).
+        let tokens = TokenList::new(if late {
+            self.scan_toks(false, false)
+        } else {
+            self.scan_toks(false, true)
+        });
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::Literal { late, mode, tokens },
+        ));
+    }
+
+    /// `@<Implement \\pdfcolorstack@>` (`pdftex.web:34226`).
+    fn do_pdfcolorstack(&mut self) {
+        self.check_pdfoutput("\\pdfcolorstack");
+        if self.done {
+            return;
+        }
+        self.scan_int();
+        let mut stack = self.cur_val.int();
+        let used = self.pdf_color.used() as i32;
+        if stack >= used {
+            self.print_err("Unknown color stack number ");
+            self.print_int(stack);
+            self.help(&[
+                "Allocate and initialize a color stack with \\pdfcolorstackinit.",
+                "I'll use default color stack 0 here.",
+                "Proceed, with fingers crossed.",
+            ]);
+            self.error();
+            stack = 0;
+        }
+        if stack < 0 {
+            self.print_err("Invalid negative color stack number");
+            self.help(&[
+                "I'll use default color stack 0 here.",
+                "Proceed, with fingers crossed.",
+            ]);
+            self.error();
+            stack = 0;
+        }
+        let command = if self.scan_keyword("set") {
+            Some(crate::nodes::ColorStackCommand::Set)
+        } else if self.scan_keyword("push") {
+            Some(crate::nodes::ColorStackCommand::Push)
+        } else if self.scan_keyword("pop") {
+            Some(crate::nodes::ColorStackCommand::Pop)
+        } else if self.scan_keyword("current") {
+            Some(crate::nodes::ColorStackCommand::Current)
+        } else {
+            None
+        };
+        let Some(command) = command else {
+            self.print_err("Color stack action is missing");
+            self.help(&[
+                "The expected actions for \\pdfcolorstack:",
+                "    set, push, pop, current",
+                "I'll ignore the color stack command.",
+            ]);
+            self.error();
+            return;
+        };
+        let tokens = match command {
+            crate::nodes::ColorStackCommand::Set | crate::nodes::ColorStackCommand::Push => {
+                Some(TokenList::new(self.scan_toks(false, true)))
+            }
+            _ => None,
+        };
+        self.append_whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens,
+            },
+        ));
+    }
+
     /// `glyph_to_unicode` (`pdftex.web` §51, 35355-35368): two expanded
     /// general-text arguments converted with `tokens_to_string`.  The update
     /// is immediate and global; `\immediate` before it is harmless because
@@ -227,6 +368,14 @@ impl Vm {
     /// code belongs to another track (write/openout/backend).
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
         match code {
+            PDF_LITERAL_NODE => {
+                self.do_pdfliteral(false);
+                true
+            }
+            PDF_COLORSTACK_NODE => {
+                self.do_pdfcolorstack();
+                true
+            }
             PDF_GLYPH_TO_UNICODE_CODE => {
                 self.do_glyph_to_unicode();
                 true
@@ -288,6 +437,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfuniformdeviate", CONVERT, UNIFORM_DEVIATE_CODE);
     r.primitive("pdfnormaldeviate", CONVERT, NORMAL_DEVIATE_CODE);
 
+    r.primitive("pdfcolorstackinit", CONVERT, PDF_COLORSTACK_INIT_CODE);
+    r.primitive("pdfliteral", EXTENSION, PDF_LITERAL_NODE);
+    r.primitive("pdfcolorstack", EXTENSION, PDF_COLORSTACK_NODE);
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);

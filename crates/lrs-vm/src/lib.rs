@@ -338,6 +338,9 @@ pub struct Vm {
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
     /// Runtime Type 1 faces/map, rebuilt after format load.  Never serialized.
     pub(crate) pdf_font_cache: crate::pdf::font::FontCache,
+    /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
+    /// lazily initialized, and reset by format load.
+    pub(crate) pdf_color: crate::pdf::color::ColorStacks,
     /// `pdftex.web:36185`: true while a leader replica is being output.
     /// Deferred `\openout`/`\write`/`\closeout` are skipped in that state.
     /// Render-only and never serialized.
@@ -516,6 +519,7 @@ impl Vm {
             scan_toks_head: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
+            pdf_color: crate::pdf::color::ColorStacks::default(),
             doing_leaders: false,
         };
         if let Some(n) = vm.host.max_print_line {

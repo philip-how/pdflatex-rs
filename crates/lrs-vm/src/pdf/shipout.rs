@@ -10,7 +10,10 @@ use crate::Vm;
 use crate::eqtb::GlueSpec;
 use crate::eqtb::*;
 use crate::ids::{FontId, NodeId};
-use crate::nodes::{A_LEADERS, BoxNode, C_LEADERS, MAX_DIMEN, NULL_FLAG, Node, Whatsit};
+use crate::nodes::{
+    A_LEADERS, BoxNode, C_LEADERS, ColorStackCommand, MAX_DIMEN, NULL_FLAG, Node, PdfWhatsit,
+    Whatsit,
+};
 use crate::pdf::content::{self, ContentBuilder};
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId};
 
@@ -229,6 +232,10 @@ impl Vm {
         let (media_width, media_height, cur_h_offset, cur_v_offset) =
             self.page_dimensions(&box_node)?;
         let config = *self.pdf_doc.as_ref().expect("initialized above").config();
+        let mut cursor = Cursor {
+            h: cur_h_offset as i64,
+            v: box_node.height as i64 + cur_v_offset as i64,
+        };
         let mut builder = ContentBuilder::new(config.decimal_digits, media_height);
         if config.mag != 1000 {
             builder.print_real(config.mag, 3);
@@ -236,10 +243,14 @@ impl Vm {
             builder.print_real(config.mag, 3);
             builder.push_str(" 0 0 cm\n");
         }
-        let mut cursor = Cursor {
-            h: cur_h_offset as i64,
-            v: box_node.height as i64 + cur_v_offset as i64,
-        };
+        // `pdf_out_colorstack_startpage` (`pdftex.web:18642`, called at
+        // `:19249`): page-flagged stacks replay their current literal at the
+        // start of every page, after the magnification matrix.
+        for literal in self.pdf_color.start_page() {
+            builder
+                .literal(&literal.data, literal.mode, cursor.h, cursor.v)
+                .map_err(|_| ShipoutError::DimensionOverflow { at: p })?;
+        }
         let mut fonts_used: Vec<(u32, PdfObjId)> = Vec::new();
         let traversal = match self.nodes.get(p) {
             Some(Node::VList(_)) => {
@@ -570,7 +581,7 @@ impl Vm {
                     }
                     cursor.h += width as i64;
                 }
-                Node::Whatsit(w) => self.out_whatsit(id, w, content)?,
+                Node::Whatsit(w) => self.out_whatsit(id, w, content, cursor)?,
                 Node::Ins { .. }
                 | Node::Mark { .. }
                 | Node::Adjust(_)
@@ -698,7 +709,7 @@ impl Vm {
                         at: id,
                     });
                 }
-                Node::Whatsit(w) => self.out_whatsit(id, w, content)?,
+                Node::Whatsit(w) => self.out_whatsit(id, w, content, cursor)?,
                 Node::Ins { .. }
                 | Node::Mark { .. }
                 | Node::Adjust(_)
@@ -929,7 +940,8 @@ impl Vm {
         &mut self,
         id: NodeId,
         w: Whatsit,
-        _content: &mut ContentBuilder,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
     ) -> Result<(), ShipoutError> {
         match w {
             Whatsit::Open { .. } | Whatsit::Write { .. } | Whatsit::Close { .. } => {
@@ -946,7 +958,102 @@ impl Vm {
                 at: id,
                 bytes: Vec::new(),
             }),
-            Whatsit::Pdf(_) => Err(ShipoutError::UnsupportedWhatsit {
+            Whatsit::Pdf(p) => self.out_pdf_whatsit(id, p, content, cursor),
+        }
+    }
+
+    /// `pdf_out_literal` (`pdftex.web:18575`) and `pdf_out_colorstack`
+    /// (`:18599`).  Both run at the exact list position; literals carry the
+    /// current cursor for the `set_origin` mode.
+    fn out_pdf_whatsit(
+        &mut self,
+        id: NodeId,
+        whatsit: PdfWhatsit,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+    ) -> Result<(), ShipoutError> {
+        match whatsit {
+            PdfWhatsit::Literal { late, mode, tokens } => {
+                let list = if late {
+                    self.expand_write_list(&tokens)
+                } else {
+                    tokens
+                };
+                let data = self.tokens_to_string(&list);
+                content
+                    .literal(&data, mode, cursor.h, cursor.v)
+                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                Ok(())
+            }
+            PdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens,
+            } => {
+                if stack >= self.pdf_color.used() as i32 {
+                    self.print_nl("");
+                    self.print_str("Color stack ");
+                    self.print_int(stack);
+                    self.print_str(" is not initialized for use!");
+                    self.print_nl("");
+                    return Ok(());
+                }
+                let data = tokens.as_ref().map(|tokens| {
+                    let list = tokens.clone();
+                    self.tokens_to_string(&list)
+                });
+                match command {
+                    ColorStackCommand::Set => {
+                        let value = data.unwrap_or_default();
+                        let mode = self.pdf_color.set(stack, value.clone());
+                        if !value.is_empty() {
+                            content
+                                .literal(&value, mode, cursor.h, cursor.v)
+                                .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                        }
+                    }
+                    ColorStackCommand::Push => {
+                        let value = data.unwrap_or_default();
+                        let mode = self.pdf_color.push(stack, value.clone());
+                        if !value.is_empty() {
+                            content
+                                .literal(&value, mode, cursor.h, cursor.v)
+                                .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                        }
+                    }
+                    ColorStackCommand::Pop => {
+                        let (mode, data, warned) = self.pdf_color.pop(stack);
+                        if warned {
+                            self.pdftex_warn(
+                                format!("pop empty color page stack {stack}").as_bytes(),
+                            );
+                        }
+                        if let Some(data) = data {
+                            if !data.is_empty() {
+                                content
+                                    .literal(&data, mode, cursor.h, cursor.v)
+                                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                            }
+                        }
+                    }
+                    ColorStackCommand::Current => {
+                        let (mode, data) = self.pdf_color.current(stack);
+                        if let Some(data) = data {
+                            if !data.is_empty() {
+                                content
+                                    .literal(&data, mode, cursor.h, cursor.v)
+                                    .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            }
+            PdfWhatsit::Destination { .. } => Err(ShipoutError::UnsupportedWhatsit {
+                node: "pdf destination whatsit",
+                at: id,
+            }),
+            PdfWhatsit::Other { .. } => Err(ShipoutError::UnsupportedWhatsit {
                 node: "pdf whatsit",
                 at: id,
             }),

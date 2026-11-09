@@ -137,6 +137,7 @@ pub struct ContentBuilder {
     out: Vec<u8>,
     origin_h: i32,
     origin_v: i32,
+    page_height: i32,
     digits: u32,
     min_bp: i32,
     doing_text: bool,
@@ -162,6 +163,7 @@ impl ContentBuilder {
             out: Vec::new(),
             origin_h: 0,
             origin_v,
+            page_height: origin_v,
             digits,
             min_bp: min_bp_val(digits),
             doing_text: false,
@@ -201,9 +203,13 @@ impl ContentBuilder {
         }
     }
 
-    /// `pdf_begin_text`: begin a BT section at the page origin.
+    /// `pdf_begin_text`: begin a text section at the page origin.  pdfTeX
+    /// calls `pdf_set_origin(0, cur_page_height)` first, so a literal that
+    /// moved the origin emits the compensating `cm` before `BT`.
     fn begin_text(&mut self) {
-        // pdf_set_origin(0, cur_page_height) with the page-start origin.
+        let page_height = self.page_height;
+        // The page origin is always within the i32 sp range.
+        let _ = self.set_origin(0, page_height as i64);
         self.push_str("BT\n");
         self.doing_text = true;
         self.font = None;
@@ -224,6 +230,56 @@ impl ContentBuilder {
             self.push_str("ET\n");
             self.doing_text = false;
         }
+    }
+
+    /// `pdf_set_origin` (`pdftex.web:16012`): set the origin to `h`, `v`,
+    /// updating the stored integer-sp origin by the printed `scaled_out`.
+    /// Used by text start and by `set_origin` literals.
+    pub fn set_origin(&mut self, h: i64, v: i64) -> Result<(), ()> {
+        let dh = h - self.origin_h as i64;
+        let dv = self.origin_v as i64 - v;
+        if dh.abs() >= self.min_bp as i64 || dv.abs() >= self.min_bp as i64 {
+            let dh = i32::try_from(dh).map_err(|_| ())?;
+            let dv = i32::try_from(dv).map_err(|_| ())?;
+            self.push_str("1 0 0 1 ");
+            let (units, out) = divide_scaled(dh, ONE_HUNDRED_BP, self.digits + 2);
+            self.push_str(&format_real(units, self.digits));
+            self.origin_h += out;
+            self.out.push(b' ');
+            let (units, out) = divide_scaled(dv, ONE_HUNDRED_BP, self.digits + 2);
+            self.push_str(&format_real(units, self.digits));
+            self.origin_v -= out;
+            self.push_str(" cm\n");
+        }
+        self.h = self.origin_h;
+        self.tj_start_h = self.h;
+        self.v = self.origin_v;
+        self.delta_h = 0;
+        Ok(())
+    }
+
+    /// `literal` (`pdftex.web:16431`): apply the mode transition, append the
+    /// literal bytes verbatim, then terminate with a newline.  The bytes are
+    /// never normalized or escaped.
+    pub fn literal(
+        &mut self,
+        data: &[u8],
+        mode: crate::nodes::LiteralMode,
+        h: i64,
+        v: i64,
+    ) -> Result<(), ()> {
+        use crate::nodes::LiteralMode;
+        match mode {
+            LiteralMode::SetOrigin => {
+                self.end_text();
+                self.set_origin(h, v)?;
+            }
+            LiteralMode::DirectPage => self.end_text(),
+            LiteralMode::DirectAlways => self.end_string_nl(),
+        }
+        self.out.extend_from_slice(data);
+        self.out.push(b'\n');
+        Ok(())
     }
 
     /// `pdf_set_font`: emit Tf only when resource/size changes.  `size_sp`
@@ -381,14 +437,18 @@ impl ContentBuilder {
         let h = i32::try_from(h).map_err(|_| ())?;
         self.push_str("q\n");
         if h <= ONE_BP {
-            self.set_origin_temp(x, y - (h + 1) / 2)?;
+            // pdfTeX's WEB expression is real division `(h + 1)/2`,
+            // converted to `scaled` with Pascal's round-to-nearest.  For a
+            // positive integer this is `(h + 2) div 2` (an even height moves
+            // the stroke one half-sp further than truncating division).
+            self.set_origin_temp(x, y - (h + 2) / 2)?;
             self.push_str("[]0 d 0 J ");
             self.print_bp(h);
             self.push_str(" w 0 0 m ");
             self.print_bp(w);
             self.push_str(" 0 l S\n");
         } else if w <= ONE_BP {
-            self.set_origin_temp(x + (w + 1) / 2, y)?;
+            self.set_origin_temp(x + (w + 2) / 2, y)?;
             self.push_str("[]0 d 0 J ");
             self.print_bp(w);
             self.push_str(" w 0 0 m 0 ");

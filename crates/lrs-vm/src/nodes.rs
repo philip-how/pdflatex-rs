@@ -362,15 +362,56 @@ pub enum Whatsit {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PdfWhatsit {
-    Literal { immediate: bool, tokens: TokenList },
+    Literal {
+        /// `\pdfliteral shipout`: expand the stored tokens at shipout time.
+        late: bool,
+        mode: LiteralMode,
+        tokens: TokenList,
+    },
+    ColorStack {
+        stack: i32,
+        command: ColorStackCommand,
+        /// Set/push data; absent for pop/current (`pdftex.web` §16564).
+        tokens: Option<TokenList>,
+    },
     Destination { name: String },
     Other { name: String, payload: String },
+}
+
+/// `pdftex.web` §16554: modes of resetting the text matrix while writing
+/// literal data to the page stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LiteralMode {
+    /// `set_origin`: end text if needed and set the CTM to the current point.
+    SetOrigin,
+    /// `direct_page`: end text if needed, but don't change the CTM.
+    DirectPage,
+    /// `direct_always`: don't end text and don't change the CTM.
+    DirectAlways,
+}
+
+/// `pdftex.web` §16573: color stack actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ColorStackCommand {
+    Set,
+    Push,
+    Pop,
+    Current,
 }
 
 /// Format representation of [`PdfWhatsit`].
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum FormatPdfWhatsit {
-    Literal { immediate: bool, tokens: TokenRef },
+    Literal {
+        late: bool,
+        mode: LiteralMode,
+        tokens: TokenRef,
+    },
+    ColorStack {
+        stack: i32,
+        command: ColorStackCommand,
+        tokens: Option<TokenRef>,
+    },
     Destination { name: String },
     Other { name: String, payload: String },
 }
@@ -378,9 +419,19 @@ pub(crate) enum FormatPdfWhatsit {
 impl PdfWhatsit {
     fn capture_format(self, capture: &mut TokenCapture) -> FormatPdfWhatsit {
         match self {
-            PdfWhatsit::Literal { immediate, tokens } => FormatPdfWhatsit::Literal {
-                immediate,
+            PdfWhatsit::Literal { late, mode, tokens } => FormatPdfWhatsit::Literal {
+                late,
+                mode,
                 tokens: capture.intern(&tokens),
+            },
+            PdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens,
+            } => FormatPdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens: tokens.map(|tokens| capture.intern(&tokens)),
             },
             PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
             PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
@@ -389,9 +440,22 @@ impl PdfWhatsit {
 
     fn restore_format(value: FormatPdfWhatsit, resolver: &TokenResolver) -> Result<Self, String> {
         Ok(match value {
-            FormatPdfWhatsit::Literal { immediate, tokens } => PdfWhatsit::Literal {
-                immediate,
+            FormatPdfWhatsit::Literal { late, mode, tokens } => PdfWhatsit::Literal {
+                late,
+                mode,
                 tokens: resolver.resolve(tokens)?,
+            },
+            FormatPdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens,
+            } => PdfWhatsit::ColorStack {
+                stack,
+                command,
+                tokens: match tokens {
+                    Some(tokens) => Some(resolver.resolve(tokens)?),
+                    None => None,
+                },
             },
             FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
             FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
@@ -3284,16 +3348,34 @@ impl Vm {
                 self.print_char(b')' as i32);
             }
             Whatsit::Pdf(p) => match p {
-                PdfWhatsit::Literal { immediate, tokens } => {
-                    self.print_esc(if *immediate {
-                        "pdfliteral"
-                    } else {
-                        "pdfliteral"
-                    });
-                    let list = tokens.as_slice().to_vec();
-                    self.print_char(b'{' as i32);
-                    self.show_token_list(&list, 0, None, self.error_line);
-                    self.print_char(b'}' as i32);
+                PdfWhatsit::Literal { late, mode, tokens } => {
+                    self.print_esc("pdfliteral");
+                    if *late {
+                        self.print_str(" shipout");
+                    }
+                    match mode {
+                        LiteralMode::SetOrigin => {}
+                        LiteralMode::DirectPage => self.print_str(" page"),
+                        LiteralMode::DirectAlways => self.print_str(" direct"),
+                    }
+                    self.print_mark_text(tokens);
+                }
+                PdfWhatsit::ColorStack {
+                    stack,
+                    command,
+                    tokens,
+                } => {
+                    self.print_esc("pdfcolorstack ");
+                    self.print_int(*stack);
+                    match command {
+                        ColorStackCommand::Set => self.print_str(" set "),
+                        ColorStackCommand::Push => self.print_str(" push "),
+                        ColorStackCommand::Pop => self.print_str(" pop"),
+                        ColorStackCommand::Current => self.print_str(" current"),
+                    }
+                    if let Some(tokens) = tokens {
+                        self.print_mark_text(tokens);
+                    }
                 }
                 PdfWhatsit::Destination { name } => {
                     self.print_esc("pdfdest");

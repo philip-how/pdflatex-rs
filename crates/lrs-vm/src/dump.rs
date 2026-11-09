@@ -17,15 +17,16 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, State, Vm, READ_CLOSED, TERM_ONLY};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
-// Schema 17: the next free combined layout.  Schema 13 added the transient
-// `BoxContext::Leader` variant and `GlueSpec.shared_zero` identity marker;
-// schema 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
-// `PdfState`; schema 16 added the serialized `BoxContext::ShipOut` variant
-// and the M3.1 rules-only PDF shipout contract.  Schema 17 combines all
-// three and rejects every earlier layout, because a format written without
-// any of these fields must not be misread.  Runtime PDF objects, pages and
+// Schema 18: M3.4 literal/color-stack whatsits.  Schemas 13 added the
+// transient `BoxContext::Leader` variant and `GlueSpec.shared_zero` identity
+// marker; 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
+// `PdfState`; 16 added the serialized `BoxContext::ShipOut` variant and the
+// M3.1 rules-only PDF shipout contract; 17 combined those layouts.  Schema 18
+// replaces the placeholder `PdfWhatsit::Literal` with the source-exact late
+// flag/mode and adds the serialized color-stack whatsit, so every 0..=17
+// header is rejected.  Runtime PDF objects, pages, color stacks and
 // configured fixed settings are not format state.
-const VERSION: u32 = 17;
+const VERSION: u32 = 18;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -167,6 +168,7 @@ impl Vm {
         // and font IDs restored above remain.
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
+        self.pdf_color = crate::pdf::color::ColorStacks::default();
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex);

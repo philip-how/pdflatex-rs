@@ -5,6 +5,7 @@
 //! resources and emitted object bytes are runtime state rebuilt after load
 //! (design §4.2).  M3.1 emits rules only; text needs the M3.2 font layer.
 
+pub mod color;
 pub mod content;
 pub mod font;
 pub mod object;

@@ -910,7 +910,7 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
         17,
-        "combined format must use schema 17"
+        "combined format must use schema 18"
     );
 
     let direct = Command::new(bin)
@@ -1037,7 +1037,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 17, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 18, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1079,7 +1079,7 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
         17,
-        "combined format must use schema 17"
+        "combined format must use schema 18"
     );
 
     let direct = Command::new(bin)
