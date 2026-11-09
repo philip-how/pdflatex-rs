@@ -1284,3 +1284,19 @@ fn thin_rule_half_sp_rounding_matches_pinned_pdftex() {
     assert!(!first.contains("278.4559"), "{first}");
     assert!(second.contains("0.4981 269.9875 cm"), "{second}");
 }
+
+#[test]
+fn color_stack_rgb_gray_cmyk_mix_with_glyphs_math_and_leaders() {
+    let run = run_clean("m34-mixed", "m34-color-mixed");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let stream = page_stream(&run, 0);
+    // Page-start CMYK replay, independent gray push/pop, explicit default
+    // reset, and a direct CMYK literal inside text before math and leaders.
+    assert!(stream.starts_with("0 1 0 0 k\nBT\n"), "{stream}");
+    assert!(stream.contains("0.2 g\n [(B)]TJ\n0.5 g\n [(C)]TJ"), "{stream}");
+    assert!(stream.contains("0 g 0 G\n0 0 0 1 k\n/F2"), "{stream}");
+    assert!(stream.contains("0 G\n1 0 0 1"), "{stream}");
+    assert!(stream.contains("[]0 d"), "leaders missing: {stream}");
+    assert!(stream.matches("TJ").count() >= 3, "{stream}");
+}

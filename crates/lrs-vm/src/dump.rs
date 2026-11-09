@@ -345,8 +345,19 @@ mod tests {
                 mag: 1000,
             },
         ));
+        vm.pdf_color.new_stack(
+            b"1 0 0 rg".to_vec(),
+            crate::nodes::LiteralMode::DirectPage,
+            true,
+        );
+        assert_eq!(vm.pdf_color.used(), 2);
         vm.load_format(&path.to_string_lossy()).unwrap();
         assert!(vm.pdf_doc.is_none(), "format load must drop runtime PDF state");
+        assert_eq!(
+            vm.pdf_color.used(),
+            1,
+            "color stacks are pdfTeX C globals and must reset on format load"
+        );
         assert_eq!(
             vm.pdf.glyph_to_unicode.get(b"tfm:cmr10/A"),
             Some(&crate::tounicode::GlyphUnicodeValue::Numeric(0x41))

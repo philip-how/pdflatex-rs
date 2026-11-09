@@ -84,12 +84,14 @@ Committed fixtures under `crates/lrs-vm/tests/pdf/` with pinned pdfTeX
   raw `0x80 0x81` literal bytes.
 - `m34-colorstack` — default/independently initialized stacks,
   push/pop/current and two-page page replay.
+- `m34-color-mixed` — RGB/gray/CMYK stack and literal mixing with
+  glyphs, math and leaders.
 - `m34-colorstack-negative` — empty-pop warning and unknown-stack recovery,
   exact page media/stream/raster.
 - `m34-thin-rounding` — horizontal even-height and vertical thin-rule
   half-sp boundary at four decimal digits.
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **59** tests (5 new);
+`cargo test -p lrs-vm --test pdf_shipout` now runs **60** tests (6 new);
 all compare actual MediaBox coordinates separately from whitespace-only
 decompressed streams and the same-renderer 144 dpi raster.  The 307 trace
 gates and existing 54 PDF fixtures are unchanged.  Negative fixtures assert

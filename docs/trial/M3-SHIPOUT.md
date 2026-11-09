@@ -140,7 +140,7 @@ are locked once per document.
 
 The standalone rules-only slice had 14 live oracle fixtures (19 tests); the
 combined leaders + glyph-map + M3.2 font candidate now has 27 live fixtures
-and 59 `pdf_shipout` tests (font oracles in `M3-FONTS.md`; literal/color-stack
+and 60 `pdf_shipout` tests (font oracles in `M3-FONTS.md`; literal/color-stack
 oracles in `M3-COLOUR.md`).  Fixtures compare `lrs-vm` PDFs with committed pinned
 pdfTeX 1.40.29 PDFs (`tests/pdf/oracle/`); tests never run pdfTeX. The independent
 `scripts/pdf-verify.py` checks, separately: page count, every MediaBox, the

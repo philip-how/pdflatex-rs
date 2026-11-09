@@ -1,0 +1,21 @@
+% M3.4: rgb/gray/cmyk stack+literal mixing with glyphs, math and leaders.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=220pt \pdfpageheight=140pt
+\pdfhorigin=10pt \pdfvorigin=10pt \pdfcompresslevel=0
+\font\tenrm=cmr10
+\font\teni=cmmi10
+\font\tensy=cmsy10
+\font\tenex=cmex10
+\textfont0=\tenrm \textfont1=\teni \textfont2=\tensy \textfont3=\tenex
+\scriptfont0=\tenrm \scriptfont1=\teni \scriptfont2=\tensy \scriptfont3=\tenex
+\scriptscriptfont0=\tenrm \scriptscriptfont1=\teni
+\scriptscriptfont2=\tensy \scriptscriptfont3=\tenex
+\chardef\graystack=\pdfcolorstackinit direct{0.5 g}
+\chardef\cmykstack=\pdfcolorstackinit page direct{0 1 0 0 k}
+\shipout\vbox{%
+  \hbox{\tenrm A\pdfcolorstack\graystack push{0.2 g}B\pdfcolorstack\graystack pop\relax C}%
+  \hbox{\tenrm\pdfcolorstack\cmykstack current D}%
+  \hbox{\tenrm\pdfcolorstack 0 current\relax\pdfliteral direct{0 0 0 1 k}$x+y$\pdfliteral{0 G}E}%
+  \hbox to 80pt{\leaders\hrule height 1pt\hfil}%
+}
+\end

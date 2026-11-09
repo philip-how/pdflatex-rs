@@ -100,6 +100,7 @@ impl ColorStacks {
     /// `colorstackset`: stores the exact content, including an empty string
     /// (which is not normalized to NULL).
     pub fn set(&mut self, stack: i32, data: Vec<u8>) -> LiteralMode {
+        self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
         entry.page_current = Some(data);
         entry.literal_mode
@@ -107,6 +108,7 @@ impl ColorStacks {
 
     /// `colorstackpush`: an empty pushed content becomes NULL.
     pub fn push(&mut self, stack: i32, data: Vec<u8>) -> LiteralMode {
+        self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
         entry.page_stack.push(entry.page_current.take());
         entry.page_current = if data.is_empty() { None } else { Some(data) };
@@ -116,6 +118,7 @@ impl ColorStacks {
     /// `colorstackpop`.  The bool reports the source's empty-stack warning;
     /// the content is the restored current value (empty means no literal).
     pub fn pop(&mut self, stack: i32) -> (LiteralMode, Option<Vec<u8>>, bool) {
+        self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
         if entry.page_stack.is_empty() {
             return (entry.literal_mode, None, true);
@@ -127,6 +130,7 @@ impl ColorStacks {
 
     /// `colorstackcurrent`.  `None` and empty content both emit no literal.
     pub fn current(&mut self, stack: i32) -> (LiteralMode, Option<Vec<u8>>) {
+        self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
         (entry.literal_mode, entry.page_current.clone())
     }
