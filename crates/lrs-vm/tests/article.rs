@@ -39,10 +39,12 @@ Hello world.\n\
 
 const ARTICLE_COLOR: &str = "\\documentclass{article}\n\
 \\usepackage{xcolor}\n\
+\\definecolor{mycmyk}{cmyk}{0.2,0.3,0.0,0.1}\n\
+\\definecolor{mygray}{gray}{0.4}\n\
 \\begin{document}\n\
 Hello \\textcolor{red}{Red} and \\textcolor{blue}{Blue}.\n\
 \n\
-{\\color{green}Green text} with $x+y$ math.\n\
+{\\color{green}Green text} with $x+y$ math, \\textcolor{mycmyk}{CMYK} and \\textcolor{mygray}{Gray}.\n\
 \n\
 \\colorbox{yellow}{Boxed} \\fcolorbox{red}{blue}{Framed}\n\
 \\end{document}\n";

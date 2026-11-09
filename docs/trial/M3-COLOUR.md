@@ -108,7 +108,8 @@ RawHex, 953 `tfm:` keys).  Loading it and running small `article` sources
 with the real `color` and `xcolor` packages exits 0 with no TeX errors:
 
 - `\usepackage{color}` and `\usepackage{xcolor}`: one page each,
-  `\textcolor`, `\color`, `\colorbox`, `\fcolorbox` and math; actual
+  `\textcolor`, `\color`, `\colorbox`, `\fcolorbox`, RGB/gray/CMYK
+  `\definecolor` values and math; actual
   MediaBox, whitespace-only decompressed streams, 144 dpi raster and
   font/encoding/widths/ToUnicode all match the pinned pdfLaTeX oracle.
 - Content streams use the same canonical resource names `/F32` and `/F35`
