@@ -108,7 +108,7 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
     }
 }
 
-/// Run the fixture and require a clean engine exit.
+/// Run a positive fixture and require the source-clean engine exit.
 fn run_ok(tag: &str, name: &str) -> FixtureRun {
     let run = run_fixture(tag, name);
     assert!(
@@ -116,17 +116,51 @@ fn run_ok(tag: &str, name: &str) -> FixtureRun {
         "{name}: engine aborted:\n{}",
         run.log
     );
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{name}: positive fixture reported a TeX error:\n{}",
+        run.log
+    );
     run
 }
 
 fn run_clean(tag: &str, name: &str) -> FixtureRun {
-    let run = run_ok(tag, name);
-    assert!(
-        !run.log.lines().any(|line| line.starts_with('!')),
-        "{name}: unexpected recovered TeX error:\n{}",
-        run.log
-    );
+    run_ok(tag, name)
+}
+
+/// Run a fixture that intentionally exercises a recoverable TeX error.
+///
+/// Pinned pdfTeX reports the error but keeps going and still finalizes the
+/// PDF, so both conditions are part of the oracle: exit status 1 *and* the
+/// completed/later output.  Use this only after naming the exact source
+/// diagnostic; never generalize `run_ok`/`run_clean` to accept errors.
+fn run_recovered(tag: &str, name: &str, expected: &str) -> FixtureRun {
+    let run = run_fixture(tag, name);
+    assert_recovered_error(&run, expected);
     run
+}
+
+fn assert_recovered_error(run: &FixtureRun, expected: &str) {
+    assert!(
+        !run.success,
+        "{}: recovered TeX error must exit 1:\n{}",
+        run.name, run.log
+    );
+    assert!(
+        !run.log.contains("Emergency stop"),
+        "{}: recovered TeX error became fatal:\n{}",
+        run.name, run.log
+    );
+    assert!(
+        run.log.lines().any(|line| line.starts_with('!')),
+        "{}: expected a recoverable TeX error:\n{}",
+        run.name, run.log
+    );
+    assert!(
+        run.log.contains(expected),
+        "{}: missing expected source diagnostic {expected:?}:\n{}",
+        run.name, run.log
+    );
 }
 
 fn run_inline(tag: &str, body: &str, block_pdf_path: bool) -> FixtureRun {
@@ -243,7 +277,11 @@ fn late_pagesattr_applies_to_the_document_root() {
 
 #[test]
 fn magnification_changes_restore_the_previous_value() {
-    let run = run_ok("mag-late", "mag-late");
+    let run = run_recovered(
+        "mag-late",
+        "mag-late",
+        "! Incompatible magnification (2000);",
+    );
     assert!(
         run.log.contains("Incompatible magnification") && run.log.contains("MAG=1000"),
         "{}",
@@ -605,7 +643,7 @@ fn vertical_glue_kerns_raise_and_lower_match_pdftex() {
 
 #[test]
 fn huge_page_recovery_counts_and_deferred_write_order() {
-    let run = run_ok("boundary", "boundary");
+    let run = run_recovered("boundary", "boundary", "! Huge page cannot be shipped out.");
     verify_against_oracle(&run);
     assert!(
         run.log.contains("AFTER-HUGE-DC=0,BOX=VOID"),
@@ -661,7 +699,11 @@ fn huge_page_recovery_counts_and_deferred_write_order() {
 
 #[test]
 fn untraced_huge_page_reports_the_deleted_box_diagnostic() {
-    let run = run_ok("hugeuntraced", "huge-untraced");
+    let run = run_recovered(
+        "hugeuntraced",
+        "huge-untraced",
+        "! Huge page cannot be shipped out.",
+    );
     verify_against_oracle(&run);
     assert!(
         run.log.contains("Huge page cannot be shipped out")
@@ -916,7 +958,7 @@ fn cmap_ranges_use_current_unicode_and_last_byte() {
 
 #[test]
 fn ligatures_and_kerns_paint_their_own_characters() {
-    let run = run_ok("s2liga", "s2-ligature");
+    let run = run_clean("s2liga", "s2-ligature");
     verify_against_oracle(&run);
     verify_fonts(&run);
 }
@@ -1997,7 +2039,11 @@ fn color_stack_saved_nul_prefix_and_original_emission_match_pdftex() {
 
 #[test]
 fn color_stack_empty_pop_warns_and_unknown_stack_recovers_to_zero() {
-    let run = run_ok("m34-colneg", "m34-colorstack-negative");
+    let run = run_recovered(
+        "m34-colneg",
+        "m34-colorstack-negative",
+        "! Unknown color stack number 5.",
+    );
     assert!(
         run.log.contains("pdfTeX warning") && run.log.contains("pop empty color page stack 0"),
         "{}",
@@ -2569,12 +2615,7 @@ fn missing_color_stack_action_reports_and_continues_without_a_node() {
         "\\pdfcolorstack 0 \\relax\\shipout\\hbox{\\vrule width3pt height2pt}",
         false,
     );
-    assert!(run.success, "{}", run.log);
-    assert!(
-        run.log.contains("! Color stack action is missing."),
-        "{}",
-        run.log
-    );
+    assert_recovered_error(&run, "! Color stack action is missing.");
     assert!(
         run.pdf().is_file(),
         "recoverable action error lost the page"
@@ -4254,9 +4295,12 @@ fn unused_form_objects_become_free_xref_entries_without_placeholder_bodies() {
 #[test]
 fn huge_form_is_rejected_before_resources_but_keeps_counter_and_later_page() {
     // Pinned pdfTeX 1.40.29 exits 1 and still writes the later page; the
-    // candidate deliberately exits 0 after the recovered TeX error.  The
-    // committed oracle PDF is the source object graph/page media/raster.
-    let run = run_ok("m39-forms-huge", "m39-forms-huge");
+    // recovered error is a deliberate part of this fixture's oracle.
+    let run = run_recovered(
+        "m39-forms-huge",
+        "m39-forms-huge",
+        "! Huge page cannot be shipped out.",
+    );
     verify_against_oracle(&run);
     assert_object_graph_matches_oracle(&run);
     assert!(
@@ -4299,7 +4343,11 @@ fn huge_form_is_rejected_before_resources_but_keeps_counter_and_later_page() {
 
 #[test]
 fn deferred_huge_form_rejection_keeps_the_containing_and_later_pages() {
-    let run = run_ok("m39-forms-huge-deferred", "m39-forms-huge-deferred");
+    let run = run_recovered(
+        "m39-forms-huge-deferred",
+        "m39-forms-huge-deferred",
+        "! Huge page cannot be shipped out.",
+    );
     verify_against_oracle(&run);
     assert_object_graph_matches_oracle(&run);
     assert!(
@@ -4325,7 +4373,11 @@ fn deferred_huge_form_rejection_keeps_the_containing_and_later_pages() {
 
 #[test]
 fn huge_form_rejection_does_not_flush_an_independent_copy_or_registered_box() {
-    let run = run_ok("m39-forms-huge-copy", "m39-forms-huge-copy");
+    let run = run_recovered(
+        "m39-forms-huge-copy",
+        "m39-forms-huge-copy",
+        "! Huge page cannot be shipped out.",
+    );
     verify_against_oracle(&run);
     assert_object_graph_matches_oracle(&run);
     assert!(
@@ -4454,42 +4506,45 @@ fn huge_form_axis_boundaries_share_the_source_predicate() {
         ),
     ] {
         let run = run_inline(tag, &body(setting, offset), false);
-        assert!(
-            run.success && !run.log.contains("Emergency stop"),
-            "{tag}: engine aborted:\n{}",
-            run.log
-        );
         if rejected {
+            assert_recovered_error(&run, "! Huge page cannot be shipped out.");
             assert!(
-                run.log.contains("Huge page cannot be shipped out")
-                    && run.log.contains("The following box has been deleted:"),
-                "{tag}: missing huge rejection:\n{}",
+                run.log.contains("The following box has been deleted:"),
+                "{tag}: missing huge deleted-box diagnostic:\n{}",
                 run.log
             );
         } else if setting.contains("1073741824sp") {
+            // The dimension scan reports a recoverable error, clamps, and the
+            // following accepted form/page still reach the PDF.
+            assert_recovered_error(&run, "! Dimension too large.");
             assert!(
-                run.log.contains("Dimension too large") && !run.log.contains("Huge page"),
-                "{tag}: expected the source dimension-scan diagnostic:\n{}",
+                !run.log.contains("Huge page"),
+                "{tag}: clamped dimension was treated as huge:\n{}",
                 run.log
             );
         } else {
+            assert!(
+                run.success && !run.log.contains("Emergency stop"),
+                "{tag}: clean boundary case failed:\n{}",
+                run.log
+            );
             assert!(
                 !run.log.lines().any(|line| line.starts_with('!')),
                 "{tag}: unexpected recovered error:\n{}",
                 run.log
             );
         }
+        assert!(run.pdf().is_file(), "{tag}: lost the later page PDF");
         assert_one_page_summary(&run);
     }
 }
 
 #[test]
 fn huge_form_owned_box_deferred_writes_do_not_run_and_tracing_suppresses_deleted_dump() {
-    let run = run_fixture("m39-forms-huge-trace", "m39-forms-huge-trace");
-    assert!(
-        run.success && !run.log.contains("Emergency stop"),
-        "traced huge form was fatal:\n{}",
-        run.log
+    let run = run_recovered(
+        "m39-forms-huge-trace",
+        "m39-forms-huge-trace",
+        "! Huge page cannot be shipped out.",
     );
     assert!(
         run.log.contains("Huge page cannot be shipped out")
@@ -4545,11 +4600,23 @@ fn rejected_form_state_is_schema25_roundtrippable_without_a_stale_box() {
         .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
         .output()
         .unwrap();
-    assert!(
-        build.status.success(),
-        "rejected-form format build failed:\n{}\n{}",
+    let build_log = format!(
+        "{}\n{}",
         String::from_utf8_lossy(&build.stdout),
         String::from_utf8_lossy(&build.stderr)
+    );
+    assert_eq!(
+        build.status.code(),
+        Some(1),
+        "the intentionally rejected form must propagate source error status:\n{build_log}"
+    );
+    assert!(
+        build_log.contains("! Huge page cannot be shipped out."),
+        "rejected-form format build lost the source diagnostic:\n{build_log}"
+    );
+    assert!(
+        !build_log.contains("Emergency stop"),
+        "rejected-form format build became fatal:\n{build_log}"
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");

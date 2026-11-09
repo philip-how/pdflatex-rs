@@ -1030,6 +1030,15 @@ impl Vm {
     // Driver.
     // ---------------------------------------------------------------
 
+    /// Process exit status contract: pinned pdfTeX exits non-zero once any
+    /// TeX error has been reported, even when the error was recovered and a
+    /// valid later PDF was written.  Warnings and a spotless history stay
+    /// zero.  `fatal` implies `FATAL_ERROR_STOP` history in every path here,
+    /// but keep both checks so a future fatal flag cannot silently exit 0.
+    pub fn exit_failure(&self) -> bool {
+        self.fatal || self.history >= crate::cmd::ERROR_MESSAGE_ISSUED
+    }
+
     pub fn run(&mut self, file_arg: &str) {
         // INITEX fixes the date after primitive initialization as well as
         // after selecting the format/input (pdftex.web:33401,33602).

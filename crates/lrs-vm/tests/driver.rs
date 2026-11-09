@@ -123,6 +123,119 @@ fn missing_translation_file_warns_and_continues() {
 }
 
 #[test]
+fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
+    // Pinned pdfTeX maps `history >= error_message_issued` to a non-zero
+    // process status even after recovering from the error.  A later page must
+    // still be finalized; the status is not permission to abort the output.
+    let dir = temp_dir("exit-recovered");
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("recovered.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfpagewidth=100pt \\pdfpageheight=80pt
+\\shipout\\hbox{\\vrule width3pt height2pt}
+\\errmessage{recovered-source-error}
+\\shipout\\hbox{\\vrule width4pt height2pt}
+\\end
+",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "recovered.tex"])
+        .output()
+        .expect("run lrs-vm");
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "recovered source error did not propagate status:\n{log}"
+    );
+    assert!(
+        log.contains("! recovered-source-error.") && !log.contains("Emergency stop"),
+        "expected a recovered, non-fatal source error:\n{log}"
+    );
+    assert!(
+        log.contains("Output written on recovered.pdf (2 pages,"),
+        "recovered error discarded the later page:\n{log}"
+    );
+    assert!(
+        dir.join("recovered.pdf").is_file(),
+        "recovered error removed the completed PDF"
+    );
+
+    // Warnings alone are still a successful run.
+    fs::write(
+        dir.join("warning.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfpagewidth=100pt \\pdfpageheight=80pt
+\\shipout\\hbox{\\pdfcolorstack 0 pop\\relax\\vrule width3pt height2pt}
+\\end
+",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "warning.tex"])
+        .output()
+        .expect("run lrs-vm");
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "warnings must not fail the process:\n{log}"
+    );
+    assert!(
+        log.contains("pdfTeX warning") && log.contains("Output written on warning.pdf (1 page,"),
+        "warning-only run lost the warning or page:\n{log}"
+    );
+
+    // Fatal PDF errors still discard the file and exit 1.
+    fs::write(
+        dir.join("fatal.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfpagewidth=100pt \\pdfpageheight=80pt
+\\shipout\\hbox{\\pdfsetmatrix{1 2 3}\\vrule width3pt height2pt}
+\\end
+",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fatal.tex"])
+        .output()
+        .expect("run lrs-vm");
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.status.code(), Some(1), "fatal error status:\n{log}");
+    assert!(
+        log.contains("pdfTeX error") && !log.contains("No pages of output."),
+        "fatal error did not take the source postlude:\n{log}"
+    );
+    assert!(
+        !dir.join("fatal.pdf").exists(),
+        "fatal PDF error left a completed output file"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn format_driver_propagates_mismatch_and_engine_failure() {
     let root = repo_root();
     let script = root.join("scripts/vm-latex-fmt.sh");

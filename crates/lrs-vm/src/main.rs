@@ -123,7 +123,11 @@ fn main() -> ExitCode {
         }
     }
     vm.run(first_line.as_deref().unwrap_or(&file));
-    if vm.fatal {
+    // Pinned pdfTeX propagates `history >= error_message_issued` to the
+    // process status.  A recovered TeX error therefore exits 1 even though
+    // the completed PDF (including later pages) is kept; warnings stay 0 and
+    // fatal errors still discard the PDF elsewhere.
+    if vm.exit_failure() {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
