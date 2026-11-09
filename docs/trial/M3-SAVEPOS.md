@@ -91,11 +91,13 @@ reloads its own format for the zref oracle.  The driver still exits 1 because th
 comparison differs only in the dump block: the format filename
 (`pdflatex.fmt` vs `pdflatex.lfmt`) and pdfTeX's dump-statistics lines
 (`31005 strings of total length 794083`, memory/trie/PDF statistics) which
-lrs-vm does not print.  The complete normalized diff is 24 changed lines,
-all at the end of the dump (`/tmp/schema20-acceptance/fmt-norm.diff`); there
-is no earlier difference.  That is the already-known header/dump-statistics
-boundary; the normalizer was not weakened and the comparison is not a pass
-claim.
+lrs-vm does not print.  The complete normalized diff is confined to the
+dump block: 21 content lines (plus the two diff headers), namely the
+`.fmt`/`.lfmt` suffix, one trailing space on the last font line, and
+pdfTeX's dump-statistics block (`/tmp/schema20-acceptance/fmt-norm.diff`);
+there is no earlier difference.  That is the already-known
+header/dump-statistics boundary; the normalizer was not weakened and the
+comparison is not a pass claim.
 
 Loading the retained format with the diagnostic
 `actual_real_format_map_and_primitives` gate reports 5,617 unique glyph
