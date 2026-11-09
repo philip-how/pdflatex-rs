@@ -85,51 +85,35 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** d6a9f86 object/resource lifecycle merged,
-   schema22,307tracegates,93PDFtests. Full final VM/kpse/trace/reload GREEN:
-   /tmp/opencode/m37fix/full-tests-FINAL.log. Focused Sol-high re-review GO,
-   no blockers: /tmp/review-m37-rereview/REVIEW.md. Raw dictionary bytes,
-   expanded TokenList/CS identities with source write-time rendering and
-   live raw-stream compression verified, including actual dump/load.
-   Source written-before-dump crash independently reproduced; documented
-   typed recovery retains real definition. No redundant full checks/review.
-   All previous engine/page/font/text/leader/colour/graphics/savepos merged.
-2. **Genuine format/package evidence:** fresh schema22 format
-   /tmp/lrs-vm-latex-fmt.7TeHRs/ours/pdflatex.lfmt,11319138bytes;
-   5617glyphmappings(5404Numeric,213Raw,953tfmkeys). Both engines exit0;
-   comparison only known dump-statistics/filename/trailing-space tail,
-   no M1-wide claim. Two-pass real zref PDF/aux/font/CMap passes:
-   /tmp/opencode/m37fix/real-zref-FINAL.log. Previous clean color/xcolor,
-   graphicx and one/two-page article proofs remain valid scoped evidence.
-   Full Type1 embedding, no subsetting; nonzero object-compression/ID parity
-   and source-invalid CLOBBERED/freed-token recovery explicitly bounded.
-3. **Dest/link/annotations merged:** reviewed 8512740 + narrow tie-sort
-   fix57f9f8d, schema23,118PDFtests/307gates. Full VM/kpse/trace/reload
-   GREEN /tmp/lrs-m38-ties-full-tests.log. First geometry/name ordering
-   repros passed Sol re-review; final blocker fixed with exact source midpoint
-   quicksort swaps, not arbitrary unstable sort. Two/eight tied-name live
-   oracles now full object-map regressions; every leader Rect compared.
-   Review /tmp/review-m38-rereview/REVIEW.md also independently verified
-   legal minimal dump/load/copy cases. Corrected false no-memory-dump claim:
-   source DOES dump memory; compatibility is bounded by consumed shipped
-   trees and unchanged surviving boxes, excludes future forms/internal
-   arbitrary snapshots. Fresh format23 retained at
-   /tmp/lrs-vm-latex-fmt.GIoAGx/ours/pdflatex.lfmt,5617glyphmap.
-4. **Metadata candidate NOT merged:** origin/t3/pdf-catalog-info-outline
-   9c8cc00 + narrow outline parent capture dec6091. Schema24/135PDFtests,
-   full suite reported GREEN. Sol review /tmp/review-m39/REVIEW.md found
-   nested child-list return loses parent (one-line fix committed, pending
-   regression) and permissive SOURCE_DATE_EPOCH parsing now corrupts new
-   Info/ID behavior: empty must be0, invalid/overflow fatal, not wall-clock.
-   DeepSeek must implement source strtoull/presence/structured startup-error
-   semantics and correct active-CS case shifting, the independently found
-   core blocker (/tmp/opencode/m39-tilde2/uc.tex). Preserve metadata token/
-   object lifetime and source defaults; add real nested outline regression.
-   Fresh genuine format and hyperref article must test actual NBSP/active~
-   without alias/input patches. One batched focused GPT review after this
-   core/startup correction. Hardstop2026-11-10T00:55:00.000Z verified.
-5. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
-   object streams, font formats/maps/subsetting, microtype and broad
+1. **Reviewed trial source:** metadata/core/startup stack305bfa3 merged,
+   schema24,308gatedtraces,140PDFtests; full final VM/kpse/trace/reload GREEN
+   /tmp/lrs-m39-force-full-tests.log. Sol focused review passed epoch/core
+   and outline-parent fixes, found only invalidFORCE warning. Source warning
+   now exact at interpreter date-init sites (INITEX2,normalfmt1), regression
+   + independent live source/candidate normalfmt proof; no history/exit error.
+   Prior metadatareview /tmp/review-m39/REVIEW.md and focusedreview
+   /tmp/review-m39-focused/REVIEW.md. All older PDF/engine slices merged.
+2. **Genuine format/package evidence:** fresh corrected-active-CS schema24
+   /tmp/lrs-vm-latex-fmt.b86A4X/ours/pdflatex.lfmt,11324417bytes,
+   glyphmap5617(5404Numeric,213Raw,953tfmkeys); active~ matches pdfTeX
+   ifincsname/nobreakspace body. Real two-pass hyperref+xcolor+graphicx
+   article uses NBSPs in titles/references/body, TOC/nestedbookmarks/URI;
+   both exit0/no!errors, byte-identical pass2aux, PDF/font/CMap and semantic
+   link/annotation/dest/outline checks match. Evidence
+   /tmp/opencode/m39-fixed-article/FINAL.log. Source epoch invalid inputs
+   structuredfatal before banner/log/PDF; public Host/Vm constructors Result.
+   Known dump-statistics tail still differs; no whole-M1/PDF-parity claim.
+3. **Next implementation:** genuine Form XObjects (pdfxform/refxform/queries),
+   source deferred/immediate ownership, reusable resources and form-mode
+   colour/matrix/link behavior. DeepSeek isolated feature, schema25 reserved
+   if persistent layout/semantics change. MUST revisit old live link-node
+   geometry format-reachability argument: it explicitly excluded forms;
+   source does dump memory, and form-held boxes may change legal reachability.
+   No silent discarded fields or runtime-only assumption without source proof.
+   One coherent batched Sol-high review before merge. Hardstop BEFORE
+   2026-11-10T00:55:00.000Z; scheduled pause enabled in this thread.
+4. Later: raster/PDF images, threads/structure destinations, object streams,
+   general specials, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
    Keep manager brief, DeepSeek implementation and batched GPT reviews.
 
