@@ -34,6 +34,10 @@
 \uccode`\f=`\F \uccode`\o=`\O
 \uppercase{\def\foo{BAR}}
 \message{WORD=\meaning\foo}
+% Shifting does not expand macros while scanning the token list.
+\def\payload{lower}
+\uppercase{\def\holder{\payload}}
+\message{NOEXPAND=\meaning\holder}
 \uccode`\-=`\+
 \uppercase{\def\-{DASH}}
 \message{SYMBOL=\meaning\-}
