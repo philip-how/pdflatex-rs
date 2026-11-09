@@ -1,0 +1,9 @@
+% M3.11 duplicate PostScript map names, reversed map order: the first line
+% is now CMBX10, so the source selects that program instead of CMR10.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

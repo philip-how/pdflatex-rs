@@ -1,0 +1,12 @@
+% M3.11 native font dictionaries stay keyed by TFM name while the source
+% descriptor/program are keyed by the map font file: cmr10 and cmbx10 both
+% use cmbx10.pfb here, so they keep distinct /Font dictionaries and Widths
+% but share one descriptor and one FontFile object.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=120bp \pdfpageheight=60bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\a=cmr10 at 10pt
+\font\b=cmbx10 at 11pt
+\shipout\hbox{\a A\b B}
+\end

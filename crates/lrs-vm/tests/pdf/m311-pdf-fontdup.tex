@@ -1,0 +1,10 @@
+% M3.11 duplicate PostScript map names: the first source ps_tree link wins.
+% The second TFM alias maps the same CMR10 name to a different program; it
+% must not make replacement depend on HashMap iteration order.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

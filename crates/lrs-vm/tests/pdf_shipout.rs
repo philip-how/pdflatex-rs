@@ -267,6 +267,100 @@ for page in doc:
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
+/// Exact descriptor/program/font-dictionary object facts.  Object numbers
+/// are destination numbers, so repeated deterministic runs must agree; the
+/// program hash and byte count distinguish equal FontNames backed by
+/// different source files.
+fn font_object_facts(run: &FixtureRun) -> String {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import hashlib, re, sys, fitz
+doc = fitz.open(sys.argv[1])
+def untag(name):
+    return re.sub(r"^[A-Z]{6}\+", "", name)
+programs = {}
+descriptors = []
+fonts = []
+for xref in range(1, doc.xref_length()):
+    body = doc.xref_object(xref)
+    if "/Type /FontDescriptor" in body:
+        name = re.search(r"/FontName /([^\s/]+)", body)
+        fontfile = re.search(r"/FontFile\s+(\d+)\s+0\s+R", body)
+        bbox = re.search(r"/FontBBox \[([^\]]+)\]", body)
+        ffid = int(fontfile.group(1)) if fontfile else None
+        if ffid is not None:
+            data = doc.xref_stream(ffid)
+            program_name = re.search(rb"/FontName /([^\s/]+)", data)
+            programs[ffid] = (
+                len(data),
+                hashlib.sha256(data).hexdigest()[:16],
+                untag(program_name.group(1).decode()) if program_name else "",
+            )
+        descriptors.append(
+            (xref, untag(name.group(1)) if name else "", ffid,
+             ",".join(bbox.group(1).split()) if bbox else "",
+             int("/CharSet" in body))
+        )
+    elif "/Type /FontDescriptor" not in body and re.search(r"/Type /Font\b", body):
+        base = re.search(r"/BaseFont /([^\s/]+)", body)
+        if not base:
+            ref = re.search(r"/BaseFont (\d+) 0 R", body)
+            if ref:
+                value = doc.xref_object(int(ref.group(1))).strip()
+                base = re.search(r"/([^\s/]+)", value)
+        desc = re.search(r"/FontDescriptor (\d+) 0 R", body)
+        widths = re.search(r"/Widths (\d+) 0 R", body)
+        encoding = re.search(r"/Encoding (\d+) 0 R", body)
+        tounicode = re.search(r"/ToUnicode (\d+) 0 R", body)
+        fonts.append(
+            (xref, untag(base.group(1)) if base else "",
+             int(desc.group(1)) if desc else -1,
+             int(widths.group(1)) if widths else -1,
+             int(encoding.group(1)) if encoding else -1,
+             int(tounicode.group(1)) if tounicode else -1)
+        )
+for xref, name, ffid, bbox, charset in descriptors:
+    print(f"descriptor {xref} name={name} fontfile={ffid} bbox={bbox} charset={charset}")
+for ffid, (size, digest, name) in sorted(programs.items()):
+    print(f"program {ffid} bytes={size} sha={digest} name={name}")
+for xref, base, desc, widths, encoding, tounicode in fonts:
+    print(f"font {xref} base={base} descriptor={desc} widths={widths} "
+          f"encoding={encoding} tounicode={tounicode}")
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run font object reader");
+    assert!(
+        out.status.success(),
+        "font object read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn fact_field<'a>(line: &'a str, key: &str) -> &'a str {
+    let prefix = format!("{key}=");
+    line.split_whitespace()
+        .find_map(|part| part.strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("missing {key} in {line:?}"))
+}
+
+fn fact_number(line: &str) -> &str {
+    line.split_whitespace()
+        .nth(1)
+        .unwrap_or_else(|| panic!("missing object number in {line:?}"))
+}
+
+fn fact_lines<'a>(facts: &'a str, prefix: &str) -> Vec<&'a str> {
+    facts
+        .lines()
+        .filter(|line| line.starts_with(prefix))
+        .collect()
+}
+
 fn verify_fonts(run: &FixtureRun) {
     let oracle = pdf_dir().join("oracle").join(format!("{}.pdf", run.name));
     let checker = repo_root().join("scripts/pdf-fonts.py");
@@ -5376,12 +5470,19 @@ fn pdf_replacement_shares_descriptor_with_native_type1_font() {
 import re, sys, fitz
 doc = fitz.open(sys.argv[1])
 descriptors = set()
+fontfiles = set()
 for page in doc:
     for xref, _ext, _kind, _base, _res, _enc in page.get_fonts():
         match = re.search(r"/FontDescriptor (\d+) 0 R", doc.xref_object(xref))
         assert match, "font has no indirect descriptor"
         descriptors.add(int(match.group(1)))
+        program = re.search(
+            r"/FontFile (\d+) 0 R", doc.xref_object(int(match.group(1)))
+        )
+        assert program, "descriptor has no FontFile"
+        fontfiles.add(int(program.group(1)))
 assert len(descriptors) == 1, sorted(descriptors)
+assert len(fontfiles) == 1, sorted(fontfiles)
 print(next(iter(descriptors)))
 "#,
         ])
@@ -5447,6 +5548,288 @@ fn pdf_unmapped_type1c_is_copied_without_substitution() {
     assert!(
         !facts.contains("CMBX10"),
         "an unmapped font must not be substituted:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically() {
+    // Six ordinary process runs must all select the first ps_tree entry, use
+    // the real CMR10 program (not the later CMBX10 alias), and emit stable
+    // object numbers.  A single lucky run is not enough: the old code walked
+    // an unordered HashMap and alternated faces.
+    let mut stable_ids = None;
+    for attempt in 0..6 {
+        let run = run_clean(&format!("fontdup-{attempt}"), "m311-pdf-fontdup");
+        verify_against_oracle(&run);
+        verify_fonts(&run);
+        let facts = font_object_facts(&run);
+        let descriptors = fact_lines(&facts, "descriptor ");
+        let programs = fact_lines(&facts, "program ");
+        let fonts = fact_lines(&facts, "font ");
+        assert_eq!(descriptors.len(), 1, "{facts}");
+        assert_eq!(programs.len(), 1, "{facts}");
+        assert_eq!(fonts.len(), 1, "{facts}");
+        let descriptor = descriptors[0];
+        assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
+        assert_eq!(
+            fact_field(descriptor, "bbox"),
+            "-40,-250,1009,750",
+            "the first source link is the regular cmr10.pfb program:\n{facts}"
+        );
+        assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+        let program = programs[0];
+        assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+        assert_eq!(
+            fact_field(program, "bytes"),
+            "35187",
+            "cmr10.pfb clear+encrypted program length:\n{facts}"
+        );
+        let font = fonts[0];
+        assert_eq!(fact_field(font, "base"), "CMR10", "{facts}");
+        assert_eq!(fact_field(font, "descriptor"), fact_number(descriptor), "{facts}");
+        assert!(!facts.contains("CMBX10"), "later alias leaked:\n{facts}");
+        let ids = (
+            fact_field(descriptor, "fontfile").to_string(),
+            fact_field(font, "descriptor").to_string(),
+            fact_field(font, "widths").to_string(),
+        );
+        if let Some(previous) = &stable_ids {
+            assert_eq!(previous, &ids, "object numbering changed across runs");
+        } else {
+            stable_ids = Some(ids);
+        }
+    }
+
+    // Reversing the map order reverses the selected source program: the
+    // engine follows file order, not a sorted name or a fixed preference.
+    let run = run_clean("fontdup2", "m311-pdf-fontdup2");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    let program = fact_lines(&facts, "program ")[0];
+    assert_eq!(fact_field(descriptor, "name"), "CMBX10", "{facts}");
+    assert_eq!(
+        fact_field(descriptor, "bbox"),
+        "-56,-250,1164,750",
+        "{facts}"
+    );
+    assert_eq!(fact_field(program, "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(program, "bytes"), "34246", "{facts}");
+    assert!(!facts.contains("CMR10"), "first alias leaked:\n{facts}");
+
+    // The first link's program is unavailable.  Pinned lookup_fontmap has no
+    // valid entry and copies the embedded source font; a later same-name
+    // alias with an available file is not in ps_tree and must not replace it.
+    let run = run_clean("fontmiss", "m311-pdf-fontmiss");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    let program = fact_lines(&facts, "program ")[0];
+    assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
+    assert_eq!(fact_field(descriptor, "charset"), "1", "{facts}");
+    assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+    assert_eq!(
+        fact_field(program, "bytes"),
+        "10056",
+        "the subset-tagged source program must be copied:\n{facts}"
+    );
+    assert!(!facts.contains("CMBX10"), "unavailable first link fell through:\n{facts}");
+}
+
+#[test]
+fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
+    // The imported CMR10 replacement uses cmr10.pfb; the native cmbx10 face
+    // uses boldalias.pfb, whose Type 1 /FontName was changed to CMR10.  Both
+    // faces therefore have the same PostScript name but must keep distinct
+    // descriptor and FontFile objects, with the native bold outlines intact.
+    let mut imported_hashes = Vec::new();
+    let mut native_hashes = Vec::new();
+    for name in ["m311-pdf-fontname", "m311-pdf-fontnameswap"] {
+        let run = run_clean(name, name);
+        verify_against_oracle(&run);
+        verify_fonts(&run);
+        let facts = font_object_facts(&run);
+        let descriptors = fact_lines(&facts, "descriptor ");
+        let programs = fact_lines(&facts, "program ");
+        let fonts = fact_lines(&facts, "font ");
+        assert_eq!(descriptors.len(), 2, "{facts}");
+        assert_eq!(programs.len(), 2, "{facts}");
+        assert_eq!(fonts.len(), 2, "{facts}");
+        assert!(
+            descriptors.iter().all(|line| fact_field(line, "name") == "CMR10"),
+            "both source faces carry /FontName /CMR10:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(descriptors[0], "fontfile"),
+            fact_field(descriptors[1], "fontfile"),
+            "distinct files with the same FontName shared one program:\n{facts}"
+        );
+        assert_ne!(
+            fact_number(descriptors[0]),
+            fact_number(descriptors[1]),
+            "distinct files with the same FontName shared one descriptor:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(fonts[0], "widths"),
+            fact_field(fonts[1], "widths"),
+            "font dictionaries/Widths must stay distinct:\n{facts}"
+        );
+        assert!(
+            descriptors
+                .iter()
+                .any(|line| fact_field(line, "bbox") == "-40,-250,1009,750"),
+            "imported cmr10.pfb face missing:\n{facts}"
+        );
+        assert!(
+            descriptors
+                .iter()
+                .any(|line| fact_field(line, "bbox") == "-56,-250,1164,750"),
+            "native boldalias.pfb face missing:\n{facts}"
+        );
+        assert!(
+            programs
+                .iter()
+                .any(|line| fact_field(line, "bytes") == "35187"),
+            "imported cmr10.pfb program missing:\n{facts}"
+        );
+        assert!(
+            programs
+                .iter()
+                .any(|line| fact_field(line, "bytes") == "34245"),
+            "native boldalias.pfb program missing:\n{facts}"
+        );
+        for descriptor in &descriptors {
+            let program = programs
+                .iter()
+                .find(|line| fact_number(line) == fact_field(descriptor, "fontfile"))
+                .unwrap_or_else(|| panic!("no program for {descriptor}:\n{facts}"));
+            if fact_field(descriptor, "bbox") == "-40,-250,1009,750" {
+                imported_hashes.push(fact_field(program, "sha").to_string());
+                // The imported source /Encoding survives even though the
+                // descriptor is shared with a native face.  This source PDF
+                // has no /ToUnicode; the multi-document fixture below covers
+                // preserving one when present.
+                let font = fonts
+                    .iter()
+                    .find(|line| fact_field(line, "descriptor") == fact_number(descriptor))
+                    .unwrap_or_else(|| panic!("no font for {descriptor}:\n{facts}"));
+                assert_ne!(fact_field(font, "encoding"), "-1", "{facts}");
+            } else {
+                native_hashes.push(fact_field(program, "sha").to_string());
+            }
+        }
+    }
+    assert_eq!(
+        imported_hashes[0], imported_hashes[1],
+        "imported program changed with native/import ordering"
+    );
+    assert_eq!(
+        native_hashes[0], native_hashes[1],
+        "native program changed with native/import ordering"
+    );
+    assert_ne!(
+        imported_hashes[0], native_hashes[0],
+        "distinct same-name programs produced one program object"
+    );
+}
+
+#[test]
+fn pdf_multiple_source_documents_share_program_but_keep_source_widths_and_cmap() {
+    // Two independently generated source PDFs both embed CMR10.  Default
+    // replacement maps both to cmr10.pfb, so the source fd_tree legitimately
+    // shares one descriptor/program.  Each source font dictionary must still
+    // keep its own Widths, Encoding and (for pdf-text.pdf) ToUnicode.
+    let run = run_clean("m311-pdf-fontmulti", "m311-pdf-fontmulti");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    let programs = fact_lines(&facts, "program ");
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(descriptors.len(), 2, "{facts}");
+    assert_eq!(programs.len(), 2, "{facts}");
+    assert_eq!(fonts.len(), 3, "{facts}");
+    let regular = descriptors
+        .iter()
+        .find(|line| fact_field(line, "bbox") == "-40,-250,1009,750")
+        .unwrap_or_else(|| panic!("missing cmr10.pfb descriptor:\n{facts}"));
+    let bold = descriptors
+        .iter()
+        .find(|line| fact_field(line, "bbox") == "-56,-250,1164,750")
+        .unwrap_or_else(|| panic!("missing boldalias.pfb descriptor:\n{facts}"));
+    assert_eq!(fact_field(regular, "name"), "CMR10", "{facts}");
+    assert_eq!(fact_field(bold, "name"), "CMR10", "{facts}");
+    assert_ne!(fact_number(regular), fact_number(bold), "{facts}");
+    let imported: Vec<&str> = fonts
+        .iter()
+        .copied()
+        .filter(|line| fact_field(line, "descriptor") == fact_number(regular))
+        .collect();
+    assert_eq!(imported.len(), 2, "both source fonts share the descriptor:\n{facts}");
+    assert_ne!(
+        fact_field(imported[0], "widths"),
+        fact_field(imported[1], "widths"),
+        "source Widths arrays must stay per source font:\n{facts}"
+    );
+    assert_ne!(
+        fact_field(imported[0], "encoding"),
+        fact_field(imported[1], "encoding"),
+        "source Encoding objects must stay per source font:\n{facts}"
+    );
+    assert!(
+        imported
+            .iter()
+            .any(|line| fact_field(line, "tounicode") != "-1"),
+        "the source ToUnicode CMap was lost:\n{facts}"
+    );
+    let imported_program = programs
+        .iter()
+        .find(|line| fact_number(line) == fact_field(regular, "fontfile"))
+        .unwrap_or_else(|| panic!("no imported program:\n{facts}"));
+    let bold_program = programs
+        .iter()
+        .find(|line| fact_number(line) == fact_field(bold, "fontfile"))
+        .unwrap_or_else(|| panic!("no native program:\n{facts}"));
+    assert_eq!(fact_field(imported_program, "bytes"), "35187", "{facts}");
+    assert_eq!(fact_field(bold_program, "bytes"), "34245", "{facts}");
+    assert_ne!(
+        fact_field(imported_program, "sha"),
+        fact_field(bold_program, "sha"),
+        "same FontName programs were merged:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_native_font_dictionary_sharing_stays_tfm_scoped() {
+    // Both native TFM names select cmbx10.pfb, so the source fd_tree shares
+    // one descriptor and FontFile while fo_tree keeps one dictionary and one
+    // Widths array per TFM name.
+    let run = run_clean("m311-fontfileshare", "m311-fontfileshare");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    let programs = fact_lines(&facts, "program ");
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(descriptors.len(), 1, "{facts}");
+    assert_eq!(programs.len(), 1, "{facts}");
+    assert_eq!(fonts.len(), 2, "{facts}");
+    assert_eq!(fact_field(descriptors[0], "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(descriptors[0], "fontfile"), fact_number(programs[0]), "{facts}");
+    assert_ne!(fact_number(fonts[0]), fact_number(fonts[1]), "{facts}");
+    assert_ne!(
+        fact_field(fonts[0], "widths"),
+        fact_field(fonts[1], "widths"),
+        "TFM dictionaries must not share Widths:\n{facts}"
+    );
+    assert!(
+        fonts.iter().all(|line| {
+            fact_field(line, "base") == "CMBX10"
+                && fact_field(line, "descriptor") == fact_number(descriptors[0])
+        }),
+        "{facts}"
     );
 }
 
