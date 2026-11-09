@@ -1354,6 +1354,18 @@ impl NodeArena {
             .map(|s| &s.node)
     }
 
+    /// Every live slot, including nodes not currently reachable from a box
+    /// register.  Used by load-time validation of persisted PDF references.
+    pub(crate) fn live_nodes(&self) -> impl Iterator<Item = (NodeId, &Node)> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| {
+                slot.as_ref()
+                    .map(|slot| (NodeId(index as u32), &slot.node))
+            })
+    }
+
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
         self.slots
             .get_mut(id.0 as usize)

@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\setbox0=\hbox{\vrule width7pt height8pt}
+\setbox1=\copy0
+\wd0=16000pt \hoffset=1000pt
+\immediate\pdfxform0
+\hoffset=0pt
+\pdfxform1
+\message{FORM-LAST=\the\pdflastxform NAME=\pdfxformname\pdflastxform}
+\shipout\vbox{\hbox{\pdfrefxform2}}
+\end

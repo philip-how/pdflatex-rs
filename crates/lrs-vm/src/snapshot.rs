@@ -503,8 +503,9 @@ impl FormatState {
             &resolver,
         )?;
         // Source `obj_xform_box`/`pdf_mem` point into dumped TeX node memory.
-        // Valid formats always resolve; an invalid DTO is a typed error.
-        pdf_objects.validate_form_boxes(&nodes)?;
+        // Valid formats always resolve; an invalid persisted form graph is a
+        // typed error before any `\pdfrefxform` can reach a stale slot.
+        pdf_objects.validate_form_graph(&nodes)?;
         let param_stack = self
             .param_stack
             .into_iter()

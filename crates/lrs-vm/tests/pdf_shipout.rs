@@ -1773,6 +1773,37 @@ fn normalized_objects(pdf: &[u8]) -> std::collections::BTreeMap<u32, Vec<u8>> {
     objects
 }
 
+/// Object numbers whose conventional xref entry is free, from the final xref
+/// table.  This is the source `is_obj_written`/free-entry evidence for
+/// allocated-but-rejected objects.
+fn xref_free_objects(pdf: &[u8]) -> Vec<u32> {
+    let marker = b"\nxref\n0 ";
+    let start = pdf
+        .windows(marker.len())
+        .rposition(|window| window == marker)
+        .expect("conventional xref table")
+        + marker.len();
+    let line_end = pdf[start..]
+        .iter()
+        .position(|b| *b == b'\n')
+        .expect("xref subsection count")
+        + start;
+    let count: u32 = std::str::from_utf8(&pdf[start..line_end])
+        .expect("xref count digits")
+        .trim()
+        .parse()
+        .expect("xref count");
+    let mut free = Vec::new();
+    for number in 1..count {
+        let at = line_end + 1 + number as usize * 20;
+        let entry = &pdf[at..at + 20];
+        if entry[17] == b'f' {
+            free.push(number);
+        }
+    }
+    free
+}
+
 /// Semantic links/annotation records from PyMuPDF: object numbers are
 /// intentionally dropped (font subsetting may renumber later objects).
 fn marks_dump(path: &PathBuf) -> String {
@@ -4218,6 +4249,340 @@ fn unused_form_objects_become_free_xref_entries_without_placeholder_bodies() {
     let text = String::from_utf8_lossy(&bytes);
     assert!(!text.contains("1 0 obj"), "unused form was emitted:\n{text}");
     assert!(text.contains("2 0 obj"), "used form was not emitted:\n{text}");
+}
+
+#[test]
+fn huge_form_is_rejected_before_resources_but_keeps_counter_and_later_page() {
+    // Pinned pdfTeX 1.40.29 exits 1 and still writes the later page; the
+    // candidate deliberately exits 0 after the recovered TeX error.  The
+    // committed oracle PDF is the source object graph/page media/raster.
+    let run = run_ok("m39-forms-huge", "m39-forms-huge");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("Huge page cannot be shipped out")
+            && run
+                .log
+                .contains("The page just created is more than 18 feet tall or")
+            && run.log.contains("The following box has been deleted:")
+            && run.log.contains("\\hbox(8.0+0.0)x16000.0 []"),
+        "missing source huge-form diagnostics:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("FORM-LAST=1NAME=1") && run.log.contains("FORM-AFTER=1NAME=1"),
+        "rejected form lost its source object/counter/query identity:\n{}",
+        run.log
+    );
+    assert_one_page_summary(&run);
+    let bytes = fs::read(run.pdf()).expect("read rejected-form PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        !text.contains("/Subtype /Form") && !text.contains("/XObject"),
+        "rejected form allocated a stream/resources:\n{text}"
+    );
+    assert!(
+        !text.contains("\n1 0 obj\n"),
+        "rejected form was emitted as an object:\n{text}"
+    );
+    assert!(
+        xref_free_objects(&bytes).contains(&1),
+        "rejected form object must remain an unused free xref entry"
+    );
+    assert_eq!(
+        xref_free_objects(&bytes),
+        xref_free_objects(
+            &fs::read(pdf_dir().join("oracle/m39-forms-huge.pdf")).expect("read oracle")
+        )
+    );
+}
+
+#[test]
+fn deferred_huge_form_rejection_keeps_the_containing_and_later_pages() {
+    let run = run_ok("m39-forms-huge-deferred", "m39-forms-huge-deferred");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("Huge page cannot be shipped out")
+            && run.log.contains("FORM-LAST=1NAME=1"),
+        "deferred huge form did not take the source rejection path:\n{}",
+        run.log
+    );
+    assert!(
+        run.log
+            .contains("Output written on m39-forms-huge-deferred.pdf (2 pages,"),
+        "rejected deferred form killed the containing/later page:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        !text.contains("/Subtype /Form"),
+        "deferred huge form emitted a stream but its object is free:\n{text}"
+    );
+    assert!(xref_free_objects(&bytes).contains(&1));
+}
+
+#[test]
+fn huge_form_rejection_does_not_flush_an_independent_copy_or_registered_box() {
+    let run = run_ok("m39-forms-huge-copy", "m39-forms-huge-copy");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("Huge page cannot be shipped out")
+            && run.log.contains("FORM-LAST=2NAME=2"),
+        "copy form numbering/query changed after the first form was rejected:\n{}",
+        run.log
+    );
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&bytes);
+    let free = xref_free_objects(&bytes);
+    assert!(free.contains(&1), "rejected first form must stay free");
+    assert!(
+        !free.contains(&2),
+        "independent copied form must be written"
+    );
+    assert_eq!(
+        text.matches("/Subtype /Form").count(),
+        1,
+        "only the independent copied form may be emitted:\n{text}"
+    );
+    assert!(
+        page_stream(&run, 0).contains("/Fm2 Do"),
+        "copied form did not paint from the later page"
+    );
+}
+
+#[test]
+fn re_referencing_a_rejected_form_is_a_typed_fatal_not_a_stale_box() {
+    let body = "\\pdfpagewidth=200pt \\pdfpageheight=120pt
+\\setbox0=\\hbox{\\vrule width7pt height8pt}
+\\wd0=16000pt \\hoffset=1000pt
+\\immediate\\pdfxform0
+\\hoffset=0pt
+\\pdfrefxform1
+\\shipout\\hbox{\\vrule width3pt height4pt}";
+    let run = run_inline("huge-reref", body, false);
+    assert!(!run.success, "rejected-form re-reference was not fatal");
+    assert!(
+        run.log
+            .contains("pdfTeX error (ext1): cannot find referenced object")
+            && !run.log.contains("panicked"),
+        "rejected-form re-reference did not return the typed source error:\n{}",
+        run.log
+    );
+    assert!(
+        !run.pdf().exists(),
+        "fatal rejected-form re-reference left an output PDF"
+    );
+}
+
+#[test]
+fn huge_form_axis_boundaries_share_the_source_predicate() {
+    // Source numbers: max_dimen = 1073741823sp.  At/below a single axis with a
+    // zero offset is accepted; one extra sp in the live \hoffset/\voffset (or
+    // height+depth) rejects.  A dimension scan one sp above max_dimen reports
+    // "Dimension too large" and clamps, exactly as pdfTeX does.
+    let body = |setting: &str, offset: &str| {
+        format!(
+            "\\pdfpagewidth=200pt \\pdfpageheight=120pt\n\
+             \\pdfhorigin=10pt \\pdfvorigin=10pt\n\
+             \\setbox0=\\hbox{{\\vrule width7pt height8pt}}\n\
+             \\ht0=0pt \\dp0=0pt\n\
+             {setting} {offset}\n\
+             \\immediate\\pdfxform0\n\
+             \\shipout\\hbox{{\\vrule width3pt height4pt}}"
+        )
+    };
+    for (tag, setting, offset, rejected) in [
+        ("huge-wd-max", "\\wd0=1073741823sp", "\\hoffset=0sp", false),
+        (
+            "huge-wd-below-plus",
+            "\\wd0=1073741822sp",
+            "\\hoffset=1sp",
+            false,
+        ),
+        (
+            "huge-wd-above-plus",
+            "\\wd0=1073741823sp",
+            "\\hoffset=1sp",
+            true,
+        ),
+        (
+            "huge-wd-scan-above",
+            "\\wd0=1073741824sp",
+            "\\hoffset=0sp",
+            false,
+        ),
+        ("huge-ht-max", "\\ht0=1073741823sp", "\\voffset=0sp", false),
+        (
+            "huge-ht-below-plus",
+            "\\ht0=1073741822sp",
+            "\\voffset=1sp",
+            false,
+        ),
+        (
+            "huge-ht-above-plus",
+            "\\ht0=1073741823sp",
+            "\\voffset=1sp",
+            true,
+        ),
+        (
+            "huge-ht-scan-above",
+            "\\ht0=1073741824sp",
+            "\\voffset=0sp",
+            false,
+        ),
+        ("huge-dp-max", "\\dp0=1073741823sp", "\\voffset=0sp", false),
+        (
+            "huge-dp-below-plus",
+            "\\dp0=1073741822sp",
+            "\\voffset=1sp",
+            false,
+        ),
+        (
+            "huge-dp-above-plus",
+            "\\dp0=1073741823sp",
+            "\\voffset=1sp",
+            true,
+        ),
+        (
+            "huge-dp-scan-above",
+            "\\dp0=1073741824sp",
+            "\\voffset=0sp",
+            false,
+        ),
+    ] {
+        let run = run_inline(tag, &body(setting, offset), false);
+        assert!(
+            run.success && !run.log.contains("Emergency stop"),
+            "{tag}: engine aborted:\n{}",
+            run.log
+        );
+        if rejected {
+            assert!(
+                run.log.contains("Huge page cannot be shipped out")
+                    && run.log.contains("The following box has been deleted:"),
+                "{tag}: missing huge rejection:\n{}",
+                run.log
+            );
+        } else if setting.contains("1073741824sp") {
+            assert!(
+                run.log.contains("Dimension too large") && !run.log.contains("Huge page"),
+                "{tag}: expected the source dimension-scan diagnostic:\n{}",
+                run.log
+            );
+        } else {
+            assert!(
+                !run.log.lines().any(|line| line.starts_with('!')),
+                "{tag}: unexpected recovered error:\n{}",
+                run.log
+            );
+        }
+        assert_one_page_summary(&run);
+    }
+}
+
+#[test]
+fn huge_form_owned_box_deferred_writes_do_not_run_and_tracing_suppresses_deleted_dump() {
+    let run = run_fixture("m39-forms-huge-trace", "m39-forms-huge-trace");
+    assert!(
+        run.success && !run.log.contains("Emergency stop"),
+        "traced huge form was fatal:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("Huge page cannot be shipped out")
+            && !run.log.contains("The following box has been deleted:"),
+        "traced rejection must not repeat the deleted-box dump:\n{}",
+        run.log
+    );
+    assert!(
+        !run.path("form-rejected.txt").exists(),
+        "deferred I/O inside the rejected form box executed"
+    );
+    assert!(
+        run.log.contains("TRACE-FORM=1"),
+        "source query identity lost after traced rejection:\n{}",
+        run.log
+    );
+    assert_one_page_summary(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(
+        xref_free_objects(&bytes).contains(&1),
+        "traced rejected form must stay a free xref entry"
+    );
+}
+
+#[test]
+fn rejected_form_state_is_schema25_roundtrippable_without_a_stale_box() {
+    let dir =
+        std::env::temp_dir().join(format!("lrs-pdf-fmt-rejected-form-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0
+\\pdfpagewidth=200pt \\pdfpageheight=120pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\setbox0=\\hbox{\\vrule width7pt height8pt}
+\\wd0=16000pt \\hoffset=1000pt
+\\immediate\\pdfxform0
+\\hoffset=0pt
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "rejected-form format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 25);
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
+\\shipout\\hbox{\\vrule width3pt height4pt}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "rejected-form format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        log.contains("LAST=1NAME=1") && log.contains("Output written on loaded.pdf (1 page,"),
+        "rejected form counter/query/later page lost across schema-25 reload:\n{log}"
+    );
+    assert!(
+        !String::from_utf8_lossy(&fs::read(dir.join("loaded.pdf")).unwrap()).contains("/Form"),
+        "reloaded rejected form emitted a stream"
+    );
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

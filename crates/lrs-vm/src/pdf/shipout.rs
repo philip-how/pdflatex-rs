@@ -44,6 +44,16 @@ pub enum ShipoutOutcome {
     Rejected { reason: RejectReason },
 }
 
+/// Result of writing one Form XObject.  A huge form is a recoverable source
+/// rejection, not a fatal PDF error: no stream/resources are allocated, the
+/// owned box is flushed once, and the caller continues (a later valid page in
+/// the same job must survive).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FormWriteOutcome {
+    Written,
+    Rejected { reason: RejectReason },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShipoutError {
     PdfOutputDisabled,
@@ -343,26 +353,10 @@ impl Vm {
             self.end_diagnostic(true);
         }
 
-        // Huge-page check precedes per-shipout objects and all traversal.
-        let v_offset = self.eqtb.dimen_par(V_OFFSET_CODE) as i64;
-        let h_offset = self.eqtb.dimen_par(H_OFFSET_CODE) as i64;
-        let too_large = box_node.height as i64 > MAX_DIMEN as i64
-            || box_node.depth as i64 > MAX_DIMEN as i64
-            || box_node.height as i64 + box_node.depth as i64 + v_offset > MAX_DIMEN as i64
-            || box_node.width as i64 + h_offset > MAX_DIMEN as i64;
-        if too_large {
-            self.print_err("Huge page cannot be shipped out");
-            self.help(&[
-                "The page just created is more than 18 feet tall or",
-                "more than 18 feet wide, so I suspect something went wrong.",
-            ]);
-            self.error();
-            if tracing <= 0 {
-                self.begin_diagnostic();
-                self.print_nl("The following box has been deleted:");
-                self.show_box(p);
-                self.end_diagnostic(true);
-            }
+        // Huge-page check precedes per-shipout objects and all traversal.  The
+        // same source predicate applies to Form XObjects (`write_form_contents`).
+        if self.box_is_huge(&box_node) {
+            self.report_huge_box(p, tracing);
             self.shipout_postlude(tracing);
             return Ok(ShipoutOutcome::Rejected {
                 reason: RejectReason::HugePage,
@@ -531,6 +525,35 @@ impl Vm {
             .expect("initialized")
             .mark_char(canonical, code);
         Ok((canonical, info.size, object))
+    }
+
+    /// `<Update the values of max_h and max_v; but if the page is too large,
+    /// goto done>` (`pdftex.web:15058-15078`), shared verbatim by pages and
+    /// forms.  `\voffset`/`\hoffset` are the live source globals for both.
+    fn box_is_huge(&self, box_node: &BoxNode) -> bool {
+        let v_offset = self.eqtb.dimen_par(V_OFFSET_CODE) as i64;
+        let h_offset = self.eqtb.dimen_par(H_OFFSET_CODE) as i64;
+        box_node.height as i64 > MAX_DIMEN as i64
+            || box_node.depth as i64 > MAX_DIMEN as i64
+            || box_node.height as i64 + box_node.depth as i64 + v_offset > MAX_DIMEN as i64
+            || box_node.width as i64 + h_offset > MAX_DIMEN as i64
+    }
+
+    /// The shared source diagnostic for a rejected huge box.  The caller owns
+    /// the common postlude/flush order: pages close `]`, forms do not.
+    fn report_huge_box(&mut self, root: NodeId, tracing: i32) {
+        self.print_err("Huge page cannot be shipped out");
+        self.help(&[
+            "The page just created is more than 18 feet tall or",
+            "more than 18 feet wide, so I suspect something went wrong.",
+        ]);
+        self.error();
+        if tracing <= 0 {
+            self.begin_diagnostic();
+            self.print_nl("The following box has been deleted:");
+            self.show_box(root);
+            self.end_diagnostic(true);
+        }
     }
 
     fn shipout_postlude(&mut self, tracing: i32) {
@@ -1275,7 +1298,9 @@ impl Vm {
                 .freeze_output_digits(digits);
             self.prepare_shipout_mag();
         }
-        self.write_form_object(PdfObjId(id as u32))
+        // A huge form has already printed its recoverable source diagnostic;
+        // `\immediate` continues with the rest of the input.
+        self.write_form_object(PdfObjId(id as u32)).map(|_| ())
     }
 
     /// `<Write out pending forms>` (`pdftex.web:19524-19548`).  Form objects
@@ -1283,7 +1308,10 @@ impl Vm {
     /// the number to the resource list.
     fn write_pending_forms(&mut self, ids: &[PdfObjId]) -> Result<(), ShipoutError> {
         for id in ids {
-            self.write_form_object(*id)?;
+            // A huge form is a recoverable rejection.  Its queued reference is
+            // not retried: the form slot/counter remains, the definition and
+            // owned box are gone, and the surrounding page/form still ships.
+            let _ = self.write_form_object(*id)?;
         }
         Ok(())
     }
@@ -1293,9 +1321,17 @@ impl Vm {
     /// `\pdfrefxform` can only reference an already-defined form.  An active
     /// set turns a corrupted/cyclic internal graph into a typed fatal PDF
     /// error instead of unbounded recursion.
-    fn write_form_object(&mut self, id: PdfObjId) -> Result<(), ShipoutError> {
+    fn write_form_object(&mut self, id: PdfObjId) -> Result<FormWriteOutcome, ShipoutError> {
         if self.state.pdf_objects.form_is_written(id) {
-            return Ok(());
+            return Ok(FormWriteOutcome::Written);
+        }
+        // A queued reference can still name a form rejected earlier in this
+        // job.  The source would re-enter its freed box; this port keeps the
+        // bounded typed state and skips it so later pages survive.
+        if self.state.pdf_objects.form_is_rejected(id) {
+            return Ok(FormWriteOutcome::Rejected {
+                reason: RejectReason::HugePage,
+            });
         }
         if self.pdf_form_active.contains(&id) {
             return Err(ShipoutError::PdfError {
@@ -1322,7 +1358,7 @@ impl Vm {
         &mut self,
         id: PdfObjId,
         def: &crate::pdf::object::FormDef,
-    ) -> Result<(), ShipoutError> {
+    ) -> Result<FormWriteOutcome, ShipoutError> {
         let (root, is_vlist) = match self.nodes.get(def.box_node).cloned() {
             Some(Node::VList(box_node)) => (box_node, true),
             Some(Node::HList(box_node)) => (box_node, false),
@@ -1341,6 +1377,22 @@ impl Vm {
             self.begin_diagnostic();
             self.show_box(def.box_node);
             self.end_diagnostic(true);
+        }
+
+        // The source runs the same huge-box test before `<Initialize variables
+        // as pdf_ship_out begins>`, i.e. before `pdf_last_resources` or any
+        // dictionary/stream/traversal/deferred I/O.  The form object remains
+        // allocated with its source counter and becomes a free xref entry.
+        if self.box_is_huge(&root) {
+            self.report_huge_box(def.box_node, tracing);
+            self.dead_cycles = 0;
+            self.host.flush_term();
+            let accepted = self.state.pdf_objects.reject_form(id);
+            debug_assert!(accepted, "rejected form definition disappeared");
+            self.nodes.flush_node_list(Some(def.box_node));
+            return Ok(FormWriteOutcome::Rejected {
+                reason: RejectReason::HugePage,
+            });
         }
 
         // Source order: `pdf_last_resources := pdf_new_objnum` first, then
@@ -1458,7 +1510,7 @@ impl Vm {
         let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
         self.state.pdf_objects.put(id, body);
         self.dead_cycles = 0;
-        Ok(())
+        Ok(FormWriteOutcome::Written)
     }
 
     fn resource_dict_body(
@@ -2868,6 +2920,59 @@ mod tests {
         assert_eq!(content::zround(-0.5), -1);
         assert_eq!(content::zround(-1.5), -2);
         assert_eq!(content::zround(-2.5), -3);
+    }
+
+    #[test]
+    fn a_huge_form_rejection_flushes_its_owned_box_once_and_retires_the_definition() {
+        let mut vm = crate::Vm::new(crate::cmd::BATCH_MODE, true).unwrap();
+        vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+        vm.assign_dimen_par(H_OFFSET_CODE, 1000 * 65536, true);
+        vm.start_pdf_output().expect("start PDF output");
+        let child = vm.nodes.alloc(Node::Rule {
+            width: 7 * 65536,
+            height: 8 * 65536,
+            depth: 0,
+        });
+        let mut body = BoxNode::empty(16000 * 65536);
+        body.height = 8 * 65536;
+        body.list = Some(child);
+        let box_node = vm.nodes.alloc(Node::HList(body));
+        let form = vm.state.pdf_objects.reserve_form();
+        assert!(vm.state.pdf_objects.set_form_def(
+            form,
+            crate::pdf::object::FormDef {
+                width: 16000 * 65536,
+                height: 8 * 65536,
+                depth: 0,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        let live_before = vm.nodes.live_count();
+        let outcome = vm.write_form_object(form).unwrap();
+        assert_eq!(
+            outcome,
+            FormWriteOutcome::Rejected {
+                reason: RejectReason::HugePage
+            }
+        );
+        assert!(vm.state.pdf_objects.form_is_rejected(form));
+        assert!(vm.state.pdf_objects.form_def(form.number() as i32).is_none());
+        assert!(!vm.state.pdf_objects.form_is_written(form));
+        assert_eq!(vm.state.pdf_objects.form_info(form), Some(1));
+        assert_eq!(vm.nodes.live_count(), live_before - 2);
+        assert!(vm.nodes.get(box_node).is_none());
+        assert!(vm.nodes.get(child).is_none());
+        // A second queued reference observes the retired definition and does
+        // not flush freed/reused arena slots again.
+        assert_eq!(
+            vm.write_form_object(form).unwrap(),
+            FormWriteOutcome::Rejected {
+                reason: RejectReason::HugePage
+            }
+        );
+        assert_eq!(vm.nodes.live_count(), live_before - 2);
     }
 
     #[test]

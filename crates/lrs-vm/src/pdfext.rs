@@ -153,17 +153,22 @@ impl Vm {
                 // `pdf_xform_name_code` (`pdftex.web:11032`):
                 // scan_int; pdf_check_obj(obj_type_xform, cur_val), then the
                 // result is print_int(obj_info(cur_val)) = pdf_xform_count.
+                // A recoverable huge rejection retires only the box definition;
+                // source keeps the xform slot/counter and `\pdfxformname`
+                // still succeeds, so use the persistent object identity rather
+                // than `is_form`'s live-box test.
                 self.scan_int();
                 let id = self.cur_val.int();
-                if !self.state.pdf_objects.is_form(id) {
+                let object = crate::pdf::PdfObjId(id as u32);
+                let number = self.state.pdf_objects.form_info(object).filter(|_| {
+                    id > 0
+                        && (self.state.pdf_objects.is_form(id)
+                            || self.state.pdf_objects.form_is_rejected(object))
+                });
+                let Some(number) = number else {
                     self.pdf_error_scan("ext1", "cannot find referenced object");
                     return Vec::new();
-                }
-                let number = self
-                    .state
-                    .pdf_objects
-                    .form_info(crate::pdf::PdfObjId(id as u32))
-                    .unwrap_or(0);
+                };
                 self.cur_val = crate::scan::ScannedValue::Int(number);
                 number.to_string().into_bytes()
             }

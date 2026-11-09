@@ -163,6 +163,12 @@ struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
     form: Option<FormDef>,
+    /// Source `pdf_ship_out` flushes a huge form's `obj_xform_box` after the
+    /// recoverable rejection.  The object slot/counter survive, but the
+    /// definition cannot: retaining it would point at freed node memory (or a
+    /// later reused arena slot).  This state is runtime-only; schema 25
+    /// represents it as a form slot without a definition.
+    rejected: bool,
     ident: Option<PdfObjIdentifier>,
     defined: bool,
     annot: bool,
@@ -216,6 +222,7 @@ impl ObjectStore {
     ) -> Result<ObjectStore, String> {
         let mut slots = Vec::with_capacity(table.slots.len());
         for slot in table.slots {
+            let rejected = slot.kind == PdfObjectKind::Form && slot.form.is_none();
             let raw = match slot.raw {
                 Some(def) => Some(RawObjectDef {
                     stream: def.stream,
@@ -240,6 +247,7 @@ impl ObjectStore {
                 kind: slot.kind,
                 raw,
                 form,
+                rejected,
                 ident: slot.ident,
                 defined: slot.defined,
                 annot: slot.annot,
@@ -310,6 +318,7 @@ impl ObjectStore {
             kind,
             raw: None,
             form: None,
+            rejected: false,
             ident: None,
             defined: false,
             annot: false,
@@ -383,11 +392,41 @@ impl ObjectStore {
         let Some(slot) = self.slots.get_mut(id.0 as usize - 1) else {
             return false;
         };
-        if slot.kind != PdfObjectKind::Form || slot.form.is_some() {
+        if slot.kind != PdfObjectKind::Form || slot.form.is_some() || slot.rejected {
             return false;
         }
         slot.form = Some(def);
         true
+    }
+
+    /// Recoverable huge-form rejection: retire the definition and retain the
+    /// source object slot/counter for queries and the conventional free xref
+    /// entry.  The caller owns and must flush the retired definition's box
+    /// list exactly once; no definition may keep pointing at it.
+    pub(crate) fn reject_form(&mut self, id: PdfObjId) -> bool {
+        let Some(slot) = id
+            .0
+            .checked_sub(1)
+            .and_then(|index| self.slots.get_mut(index as usize))
+        else {
+            return false;
+        };
+        if slot.kind != PdfObjectKind::Form || slot.form.is_none() {
+            return false;
+        }
+        slot.form = None;
+        slot.rejected = true;
+        true
+    }
+
+    /// True after a recoverable source rejection (for example a huge form).
+    /// The slot and `pdf_xform_count` counter remain, but no definition/box is
+    /// live, so a later reference is a typed fatal rather than a stale box.
+    pub fn form_is_rejected(&self, id: PdfObjId) -> bool {
+        id.0
+            .checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.rejected)
     }
 
     pub fn set_last_xform(&mut self, id: PdfObjId) {
@@ -429,31 +468,177 @@ impl ObjectStore {
             .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.used)
     }
 
-    /// Typed recovery for a corrupted/invalid format: every persisted form
-    /// must name an existing box node.  Valid formats never fail this check.
-    pub(crate) fn validate_form_boxes(
+    /// Typed recovery for a corrupted/invalid persisted form graph.  Valid
+    /// formats never fail this check:
+    ///
+    /// * every Form slot keeps its source counter (a rejected form retains the
+    ///   slot/counter but deliberately has no definition);
+    /// * every defined form owns one unique live box node;
+    /// * every persisted `\pdfrefxform` whatsit in every live arena slot names
+    ///   a live, defined, correctly-typed form;
+    /// * the form-ownership graph is acyclic.
+    ///
+    /// The scan is linear in the restored arena and runs only at format load,
+    /// never on the shipout hot path.  It does not inspect raw object/resource
+    /// token payloads, so legitimate unwritten reserved resources and token
+    /// aliases are not rejected.
+    pub(crate) fn validate_form_graph(
         &self,
         nodes: &crate::nodes::NodeArena,
     ) -> Result<(), String> {
+        use crate::nodes::{Node, PdfWhatsit, Whatsit};
+        use std::collections::HashSet;
+
+        let mut form_indices = Vec::new();
+        let mut box_owners = HashSet::new();
         for (index, slot) in self.slots.iter().enumerate() {
             if slot.kind != PdfObjectKind::Form {
                 continue;
             }
-            let Some(def) = slot.form.as_ref() else {
-                return Err(format!("form object {} has no definition", index + 1));
-            };
-            match nodes.get(def.box_node) {
-                Some(crate::nodes::Node::HList(_)) | Some(crate::nodes::Node::VList(_)) => {}
+            let object = index + 1;
+            match slot.ident.as_ref() {
+                Some(PdfObjIdentifier::Num(number)) if *number > 0 => {}
                 _ => {
                     return Err(format!(
-                        "form object {} references missing box node {}",
-                        index + 1,
+                        "form object {object} has a missing or invalid counter"
+                    ));
+                }
+            }
+            if let Some(def) = slot.form.as_ref() {
+                match nodes.get(def.box_node) {
+                    Some(Node::HList(_)) | Some(Node::VList(_)) => {}
+                    _ => {
+                        return Err(format!(
+                            "form object {object} references missing box node {}",
+                            def.box_node.0
+                        ));
+                    }
+                }
+                if !box_owners.insert(def.box_node) {
+                    return Err(format!(
+                        "form object {object} shares box node {} with another form",
                         def.box_node.0
                     ));
                 }
             }
+            form_indices.push(index);
+        }
+
+        // Scan the whole live arena, including registered boxes and nodes that
+        // are not reachable from a form root.  A persisted reference must never
+        // be able to index a reused/free slot or a non-form object.
+        for (node_id, node) in nodes.live_nodes() {
+            if let Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform { object, .. })) = node {
+                self.validate_form_reference(*object, node_id, nodes)?;
+            }
+        }
+
+        let mut edges = vec![Vec::new(); self.slots.len()];
+        for &index in &form_indices {
+            let Some(def) = self.slots[index].form.as_ref() else {
+                // Rejected form: no owned box remains to recurse through.
+                continue;
+            };
+            let mut refs = Vec::new();
+            let mut stack = vec![def.box_node];
+            let mut visited = HashSet::new();
+            while let Some(node_id) = stack.pop() {
+                if !visited.insert(node_id) {
+                    continue;
+                }
+                let Some(node) = nodes.get(node_id) else {
+                    return Err(format!(
+                        "form object {} references missing node {}",
+                        index + 1,
+                        node_id.0
+                    ));
+                };
+                if let Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform { object, .. })) = node {
+                    refs.push(self.validate_form_reference(*object, node_id, nodes)?);
+                }
+                if let Some(link) = nodes.link(node_id) {
+                    stack.push(link);
+                }
+                push_form_children(node, &mut stack);
+            }
+            refs.sort_unstable();
+            refs.dedup();
+            edges[index] = refs;
+        }
+
+        let mut color = vec![0u8; self.slots.len()];
+        for &start in &form_indices {
+            if self.slots[start].form.is_none() || color[start] == 2 {
+                continue;
+            }
+            color[start] = 1;
+            let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+            while let Some((vertex, next)) = stack.last_mut() {
+                if *next >= edges[*vertex].len() {
+                    color[*vertex] = 2;
+                    stack.pop();
+                    continue;
+                }
+                let target = edges[*vertex][*next];
+                *next += 1;
+                match color[target] {
+                    1 => {
+                        return Err(format!(
+                            "form XObject cycle detected in saved form graph involving object {}",
+                            target + 1
+                        ));
+                    }
+                    0 => {
+                        color[target] = 1;
+                        stack.push((target, 0));
+                    }
+                    _ => {}
+                }
+            }
         }
         Ok(())
+    }
+
+    fn validate_form_reference(
+        &self,
+        object: PdfObjId,
+        at: crate::ids::NodeId,
+        nodes: &crate::nodes::NodeArena,
+    ) -> Result<usize, String> {
+        let Some(index) = object.0.checked_sub(1).map(|index| index as usize) else {
+            return Err(format!(
+                "form reference at node {} names the null object",
+                at.0
+            ));
+        };
+        let Some(slot) = self.slots.get(index) else {
+            return Err(format!(
+                "form reference at node {} names missing object {}",
+                at.0, object.0
+            ));
+        };
+        if slot.kind != PdfObjectKind::Form {
+            return Err(format!(
+                "form reference at node {} names non-form object {}",
+                at.0, object.0
+            ));
+        }
+        let Some(def) = slot.form.as_ref() else {
+            return Err(format!(
+                "form reference at node {} names form object {} without a definition",
+                at.0, object.0
+            ));
+        };
+        match nodes.get(def.box_node) {
+            Some(crate::nodes::Node::HList(_)) | Some(crate::nodes::Node::VList(_)) => {}
+            _ => {
+                return Err(format!(
+                    "form reference at node {} names form object {} with missing box node {}",
+                    at.0, object.0, def.box_node.0
+                ));
+            }
+        }
+        Ok(index)
     }
 
     pub fn kind(&self, id: i32) -> Option<PdfObjectKind> {
@@ -782,6 +967,83 @@ impl ObjectStore {
     }
 }
 
+/// Push every owned child list root of a node.  Sibling links are followed by
+/// the caller; this mirrors `flush_node_list`'s ownership edges and is used
+/// only by load-time form-graph validation.
+fn push_form_children(node: &crate::nodes::Node, stack: &mut Vec<crate::ids::NodeId>) {
+    use crate::nodes::{MathField, Node};
+
+    match node {
+        Node::HList(b) | Node::VList(b) => {
+            if let Some(list) = b.list {
+                stack.push(list);
+            }
+        }
+        Node::Unset(u) => {
+            if let Some(list) = u.list {
+                stack.push(list);
+            }
+            if let Some(span) = u.span_head {
+                stack.push(span);
+            }
+        }
+        Node::Ins { list, .. } | Node::Adjust(list) => {
+            if let Some(list) = list {
+                stack.push(*list);
+            }
+        }
+        Node::Ligature { list, .. } => {
+            if let Some(list) = list {
+                stack.push(*list);
+            }
+        }
+        Node::Disc {
+            pre_break,
+            post_break,
+            ..
+        } => {
+            if let Some(list) = pre_break {
+                stack.push(*list);
+            }
+            if let Some(list) = post_break {
+                stack.push(*list);
+            }
+        }
+        Node::Glue { leader, .. } => {
+            if let Some(list) = leader {
+                stack.push(*list);
+            }
+        }
+        Node::Noad(n) => {
+            for field in [&n.nucleus, &n.supscr, &n.subscr, &n.accent] {
+                match field {
+                    MathField::SubBox(id) => stack.push(*id),
+                    MathField::SubMlist(list) => {
+                        if let Some(list) = list {
+                            stack.push(*list);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(list) = n.new_hlist {
+                stack.push(list);
+            }
+        }
+        Node::Choice {
+            display,
+            text,
+            script,
+            script_script,
+        } => {
+            for list in [display, text, script, script_script].into_iter().flatten() {
+                stack.push(*list);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1025,7 +1287,7 @@ mod tests {
                 resources: None,
             }
         ));
-        store.validate_form_boxes(&nodes).unwrap();
+        store.validate_form_graph(&nodes).unwrap();
         assert!(store
             .set_form_def(
                 form,
@@ -1064,7 +1326,202 @@ mod tests {
             &TokenResolver::new(TokenCapture::new().into_table()),
         )
         .unwrap();
-        assert!(invalid.validate_form_boxes(&nodes).is_err());
+        assert!(invalid.validate_form_graph(&nodes).is_err());
+    }
+
+    fn refxform_node(nodes: &mut crate::nodes::NodeArena, object: PdfObjId) -> crate::ids::NodeId {
+        nodes.alloc(crate::nodes::Node::Whatsit(crate::nodes::Whatsit::Pdf(
+            crate::nodes::PdfWhatsit::RefXform {
+                object,
+                width: 1,
+                height: 2,
+                depth: 3,
+            },
+        )))
+    }
+
+    fn form_with_box(
+        nodes: &mut crate::nodes::NodeArena,
+        list: Option<crate::ids::NodeId>,
+    ) -> (ObjectStore, PdfObjId, crate::ids::NodeId) {
+        let mut body = crate::nodes::BoxNode::empty(0);
+        body.list = list;
+        let box_node = nodes.alloc(crate::nodes::Node::HList(body));
+        let mut store = ObjectStore::new();
+        let form = store.reserve_form();
+        assert!(store.set_form_def(
+            form,
+            FormDef {
+                width: 1,
+                height: 2,
+                depth: 3,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        (store, form, box_node)
+    }
+
+    #[test]
+    fn form_reference_validation_rejects_zero_range_kind_dangling_and_cycles() {
+        assert_eq!(ObjectStore::new().form_info(PdfObjId(0)), None);
+        assert!(!ObjectStore::new().form_is_written(PdfObjId(0)));
+        assert!(!ObjectStore::new().form_is_rejected(PdfObjId(0)));
+
+        // Null and out-of-range object IDs are typed load errors.
+        for object in [PdfObjId(0), PdfObjId(99)] {
+            let mut nodes = crate::nodes::NodeArena::new();
+            let reference = refxform_node(&mut nodes, object);
+            let (store, _, _) = form_with_box(&mut nodes, Some(reference));
+            let error = store.validate_form_graph(&nodes).unwrap_err();
+            let expected = if object.0 == 0 {
+                "null object".to_string()
+            } else {
+                object.0.to_string()
+            };
+            assert!(
+                error.contains("form reference") && error.contains(&expected),
+                "{error}"
+            );
+        }
+
+        // A reference to a raw object is not a Form XObject.
+        let mut nodes = crate::nodes::NodeArena::new();
+        let mut store = ObjectStore::new();
+        let raw = store.reserve_raw();
+        let reference = refxform_node(&mut nodes, raw);
+        let box_node = nodes.alloc(crate::nodes::Node::HList({
+            let mut body = crate::nodes::BoxNode::empty(0);
+            body.list = Some(reference);
+            body
+        }));
+        let form = store.reserve_form();
+        assert!(store.set_form_def(
+            form,
+            FormDef {
+                width: 1,
+                height: 2,
+                depth: 3,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        let error = store.validate_form_graph(&nodes).unwrap_err();
+        assert!(error.contains("non-form object"), "{error}");
+
+        // A rejected form retains its counter/query identity but no definition.
+        let mut nodes = crate::nodes::NodeArena::new();
+        let (mut store, form, box_node) = form_with_box(&mut nodes, None);
+        assert!(store.reject_form(form));
+        assert!(store.form_is_rejected(form));
+        assert!(store.form_def(form.number() as i32).is_none());
+        assert_eq!(store.form_info(form), Some(1));
+        assert!(nodes.get(box_node).is_some());
+        assert!(store.validate_form_graph(&nodes).is_ok());
+
+        // Any persisted reference to that rejected slot must reject the load.
+        let mut nodes = crate::nodes::NodeArena::new();
+        let mut store = ObjectStore::new();
+        let first = store.reserve_form();
+        let rejected = store.reserve_form();
+        let reference = refxform_node(&mut nodes, rejected);
+        let box_node = nodes.alloc(crate::nodes::Node::HList({
+            let mut body = crate::nodes::BoxNode::empty(0);
+            body.list = Some(reference);
+            body
+        }));
+        assert!(store.set_form_def(
+            first,
+            FormDef {
+                width: 1,
+                height: 2,
+                depth: 3,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        // A Form slot with no definition is the persisted rejected-form shape.
+        assert!(store.form_def(rejected.number() as i32).is_none());
+        let error = store.validate_form_graph(&nodes).unwrap_err();
+        assert!(error.contains("without a definition"), "{error}");
+
+        // A corrupted ownership graph cycle is a typed error, not recursion.
+        let mut nodes = crate::nodes::NodeArena::new();
+        let mut store = ObjectStore::new();
+        let form = store.reserve_form();
+        let reference = refxform_node(&mut nodes, form);
+        let box_node = nodes.alloc(crate::nodes::Node::HList({
+            let mut body = crate::nodes::BoxNode::empty(0);
+            body.list = Some(reference);
+            body
+        }));
+        assert!(store.set_form_def(
+            form,
+            FormDef {
+                width: 1,
+                height: 2,
+                depth: 3,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        let error = store.validate_form_graph(&nodes).unwrap_err();
+        assert!(error.contains("cycle detected"), "{error}");
+    }
+
+    #[test]
+    fn form_validation_accepts_aliases_copies_and_unwritten_forms() {
+        let mut nodes = crate::nodes::NodeArena::new();
+        let mut store = ObjectStore::new();
+        let first_box = nodes.alloc(crate::nodes::Node::HList(crate::nodes::BoxNode::empty(0)));
+        let second_box = nodes.alloc(crate::nodes::Node::VList(crate::nodes::BoxNode::empty(0)));
+        let first = store.reserve_form();
+        let second = store.reserve_form();
+        for (id, box_node) in [(first, first_box), (second, second_box)] {
+            assert!(store.set_form_def(
+                id,
+                FormDef {
+                    width: 1,
+                    height: 2,
+                    depth: 3,
+                    box_node,
+                    attr: None,
+                    resources: None,
+                }
+            ));
+        }
+        let copy = refxform_node(&mut nodes, first);
+        let alias = refxform_node(&mut nodes, first);
+        let other = refxform_node(&mut nodes, second);
+        nodes.set_link(copy, Some(alias));
+        nodes.set_link(alias, Some(other));
+        assert!(store.validate_form_graph(&nodes).is_ok());
+
+        // Sharing one owned box between two forms is not a legal source copy.
+        let mut nodes = crate::nodes::NodeArena::new();
+        let box_node = nodes.alloc(crate::nodes::Node::HList(crate::nodes::BoxNode::empty(0)));
+        let mut store = ObjectStore::new();
+        let first = store.reserve_form();
+        let second = store.reserve_form();
+        for id in [first, second] {
+            assert!(store.set_form_def(
+                id,
+                FormDef {
+                    width: 1,
+                    height: 2,
+                    depth: 3,
+                    box_node,
+                    attr: None,
+                    resources: None,
+                }
+            ));
+        }
+        let error = store.validate_form_graph(&nodes).unwrap_err();
+        assert!(error.contains("shares box node"), "{error}");
     }
 
     #[test]

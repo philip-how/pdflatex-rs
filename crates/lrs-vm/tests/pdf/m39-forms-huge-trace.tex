@@ -1,0 +1,12 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\tracingoutput=1
+\setbox0=\hbox{\openout1=form-rejected.txt\write1{SHOULD-NOT-RUN}\closeout1\vrule width7pt height8pt}
+\wd0=16000pt \hoffset=1000pt
+\immediate\pdfxform0
+\hoffset=0pt
+\message{TRACE-FORM=\the\pdflastxform}
+\shipout\hbox{\vrule width3pt height4pt}
+\end

@@ -56,9 +56,13 @@ Ownership seam:
 4. `\tracingoutput > 0`: closing `]` and `show_box(root)` diagnostics, before
    any traversal or deferred write.
 5. Huge-page check on height/depth/width with `\voffset`/`\hoffset`, before
-   per-shipout object initialization or traversal. Rejection reports
-   `Huge page cannot be shipped out`; when `\tracingoutput <= 0` it also
-   reports the deleted-box diagnostic. No whatsit in the rejected box runs.
+   per-shipout object initialization or traversal. The **same** predicate and
+   diagnostic routine run at the equivalent form-output point, before form
+   resource allocation. Rejection reports `Huge page cannot be shipped out`;
+   when `\tracingoutput <= 0` it also reports the deleted-box diagnostic. No
+   whatsit in the rejected box runs. A rejected form is recoverable: its owned
+   box is flushed once, its definition is retired, but its slot/counter and the
+   free xref entry survive and a later page still ships.
 6. Accepted pages only: initialize the page, traverse in list order, increment
    physical `total_pages`, then commit the page. Rejected pages commit no page.
 7. Common postlude: close `]` when tracing is off, set `dead_cycles=0`, flush

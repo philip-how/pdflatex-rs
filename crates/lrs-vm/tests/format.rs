@@ -388,6 +388,87 @@ fn previous_combined_format_versions_are_rejected() {
 }
 
 #[test]
+fn corrupt_saved_refxform_id_is_a_typed_load_failure_not_a_panic() {
+    // Build two otherwise identical genuine formats whose only early
+    // difference is one persisted \pdfrefxform object id (1 vs 2), exactly as
+    // the scoped review located byte 84627 in its retained repro.  Patching
+    // that id to zero must be rejected during load validation, before any
+    // shipout can index the slot.
+    let dir = temp_dir("corrupt-form-ref");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    let build = |reference: i32, saved: &str| {
+        fs::write(
+            dir.join("build.tex"),
+            format!(
+                "\\input prelude\n\
+                 \\pdfoutput=1 \\pdfobjcompresslevel=0 \\pdfcompresslevel=0\n\
+                 \\pdfpagewidth=200pt \\pdfpageheight=120pt\n\
+                 \\pdfhorigin=10pt \\pdfvorigin=10pt\n\
+                 \\setbox0=\\hbox{{\\vrule width3pt height4pt}}\\pdfxform0\n\
+                 \\setbox0=\\hbox{{\\vrule width3pt height4pt}}\\pdfxform0\n\
+                 \\setbox0=\\hbox{{\\pdfrefxform{reference}}}\\pdfxform0\n\
+                 \\dump\n"
+            ),
+        )
+        .expect("build source");
+        let out = run(
+            &dir,
+            &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+        );
+        assert!(
+            out.status.success(),
+            "form format build failed:\n{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let bytes = fs::read(dir.join("build.lfmt")).expect("format file");
+        fs::write(dir.join(saved), &bytes).expect("saved format");
+        bytes
+    };
+    let first = build(1, "first.lfmt");
+    let second = build(2, "second.lfmt");
+    let differing: Vec<usize> = first
+        .iter()
+        .zip(second.iter())
+        .enumerate()
+        .filter_map(|(index, (a, b))| (a != b).then_some(index))
+        .collect();
+    let offset = *differing.first().expect("the reference id must differ");
+    assert_eq!(&first[offset..offset + 4], &1u32.to_le_bytes());
+    assert_eq!(&second[offset..offset + 4], &2u32.to_le_bytes());
+    let mut bad = first;
+    bad[offset..offset + 4].copy_from_slice(&0u32.to_le_bytes());
+    fs::write(dir.join("bad.lfmt"), bad).expect("corrupt format");
+    fs::write(
+        dir.join("load.tex"),
+        "\\shipout\\hbox{\\pdfrefxform3}\\end\n",
+    )
+    .expect("load source");
+
+    let out = run(
+        &dir,
+        &["-etex", "-interaction=nonstopmode", "-fmt=bad", "load.tex"],
+    );
+    assert!(!out.status.success(), "corrupt form reference was accepted");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("bad format data")
+            && stderr.contains("form reference")
+            && stderr.contains("null object"),
+        "unexpected corrupt-reference diagnostic: {stderr}"
+    );
+    assert!(
+        !stderr.contains("panicked") && !stderr.contains("RUST_BACKTRACE"),
+        "corrupt reference panicked the host: {stderr}"
+    );
+    assert!(
+        !dir.join("load.pdf").exists(),
+        "corrupt saved form graph wrote a PDF"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn corrupt_format_is_rejected_with_a_clear_error() {
     let dir = temp_dir("corrupt");
     fs::write(dir.join("bad.lfmt"), b"not a format at all").expect("bad format");

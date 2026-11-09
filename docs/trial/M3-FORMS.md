@@ -1,8 +1,9 @@
 # M3.9 reusable Form XObjects (`\pdfxform`, `\pdfrefxform`, queries)
 
-Status: implemented on `t3/pdf-form-xobject-support`, based on reviewed
-`origin/tex-engine-trial` `eb1fccb` (`305bfa3` source, schema 24, 308 trace
-gates, 140 PDF tests). Serialized schema **25**. This slice adds genuine
+Status: implemented on `t3/pdf-form-xobject-support` (reviewed `5e0bd8f` plus
+the zero-ID guard `70a626e`), merged on the isolated lifecycle-correction
+checkout from the latest `origin/tex-engine-trial` docs commit `9c2a283`.
+Serialized schema **25 is retained unchanged**. This slice adds genuine
 reusable PDF Form XObjects: source-exact definition/reference ownership,
 page/form-local resources, nested forms, write-once emission and the
 previously unreachable form-side colour/graphics state. It is not PDF/bitmap
@@ -78,6 +79,37 @@ was not used.
   unfilled object number and becomes a free conventional xref entry; it is
   never emitted as an empty body.
 
+## Huge-box rejection and rejected-form ownership
+
+`<(\pdfTeX) Ship box |p| out>` invokes the same size test for pages and forms
+(`pdftex.web:19153`, definition `:15058-15078`): `height > max_dimen`,
+`depth > max_dimen`, `height+depth+v_offset > max_dimen`, or
+`width+h_offset > max_dimen`. The port shares one predicate and one diagnostic
+routine between `ship_out_inner` and `write_form_contents`; there is no
+divergent form rule. The check runs at the source point, after the optional
+completed-box tracing dump but **before** `pdf_last_resources`, the form
+dictionary/stream, resource allocation, traversal or any deferred I/O.
+
+On rejection the source prints `Huge page cannot be shipped out` with the
+18-feet help, and with `\tracingoutput <= 0` also `The following box has been
+deleted:` and the box dump. It then takes the common postlude (`dead_cycles=0`,
+terminal update, box flush). A form rejection is recoverable: it is not a
+`pdf_error`, the PDF file is not removed, and a later valid page must still
+ship. `\immediate\pdfxform` has no page label/`]`; deferred rejection inside a
+page/form keeps the containing output alive.
+
+The form object/counter/`pdf_last_xform` slot survives exactly as source
+state, so `\pdfxformname` and later allocation numbers are unchanged; the
+unwritten object stays a free conventional xref entry. The owned
+`obj_xform_box` is consumed and `flush_node_list` runs exactly once, and the
+typed `FormDef` is retired (`ObjectStore::reject_form`) so no stale definition
+can point at freed/reused arena memory. A later `\pdfrefxform` to that slot is
+the typed fatal `pdfTeX error (ext1): cannot find referenced object` rather
+than a source use-after-free, panic or silently wrong box. A queued internal
+reference observes the rejected state and is skipped without a second flush,
+so a page containing the rejected form still completes. `\copy`-independent
+form boxes are unaffected.
+
 ## Form-mode colour and graphics state
 
 The previously unreachable form side of `utils.c:1018-1280` is implemented:
@@ -131,32 +163,59 @@ either capture. The node is never treated as a box-register value again.
 Source formats dump TeX node memory and `pdf_mem`, including
 `obj_xform_box`. Schema 25 persists the form dimensions, owned box `NodeId`,
 and token-list ids. No rendered dictionary/stream bytes, `Rc` addresses,
-written flags or process pointers are serialized. Dump/load before writing
-restores the form, nested resources and control-sequence identities and ships
-the exact oracle form stream. **Dump/load after writing** is a proven
-source-invalid case: pinned pdfTeX dumped the freed `obj_xform_box` and
-segfaulted when the reloaded format referenced the form (exit 139, partial
-92-byte PDF). This port keeps the real box as bounded typed recovery, so the
-legal format workflow does not crash and rewrites the same stream; this is a
-documented source-bug recovery, not an improvement for valid source memory
-semantics. `validate_form_boxes` rejects a corrupted DTO with a missing box
-node at load, and an impossible internal cycle becomes the typed fatal
-`pdfTeX error (ext1): form XObject cycle detected` instead of unbounded Rust
-recursion.
+written flags or process pointers are serialized. The DTO layout is unchanged
+by this lifecycle correction: a rejected form is represented by a Form slot
+with its source counter and **no** definition; runtime load reconstructs the
+typed rejected state from that shape. Dump/load before writing restores the
+form, nested resources and control-sequence identities and ships the exact
+oracle form stream. A rejected/reloaded form keeps its counter and free xref
+slot, while `\pdfrefxform` to it is fatal and no stale box is touched.
+**Dump/load after writing** is a proven source-invalid case: pinned pdfTeX
+dumped the freed `obj_xform_box` and segfaulted when the reloaded format
+referenced the form (exit 139, partial 92-byte PDF). This port keeps the real
+box as bounded typed recovery, so the legal format workflow does not crash and
+rewrites the same stream; this is a documented source-bug recovery, not an
+improvement for valid source memory semantics. Dumping after a huge rejection
+similarly records the bounded rejected state instead of the source's dangling
+pointer. Any persisted `\pdfrefxform` to that retired slot fails load typed
+rather than crossing the format boundary.
+
+Load-time `validate_form_graph` checks the whole restored live arena, not just
+form roots: every Form slot keeps a positive source counter; every defined
+form owns a unique live `HList`/`VList` box; every persisted `\pdfrefxform`
+whatsit (including references in registered boxes, arbitrary live nodes and
+form-owned child lists) names a live, defined, correctly-typed Form; and the
+form-ownership graph is acyclic. Zero/out-of-range/wrong-kind IDs, missing
+definitions/boxes, shared form boxes and corrupt identity cycles become typed
+`bad format data ...` load errors with no host panic or recursion. The scan is
+outside shipout and does not inspect raw object/resource token payloads, so
+legitimate unwritten/reserved resources, token aliases, copies and unwritten
+form definitions remain accepted. The runtime cycle guard at shipout remains
+the typed fatal `pdfTeX error (ext1): form XObject cycle detected`.
 
 Schema 25 rejects every header `0..=24` with
 `has format version N, expected 25`. Runtime page/object bytes, written
 flags, resource lists, colour/graphics stacks, last-position queries and
 form recursion state are reset on load; the persistent form table/numbering
-survives.
+survives. The retained schema-25 real format still loads through the new
+validation; no schema-26 rebuild was needed because no DTO layout changed.
 
 ## Live oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **157** tests (17 new form
-gates) and the library suite **132**. The complete targeted check
-`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 132 lib + 157 PDF + 12
+`cargo test -p lrs-vm --test pdf_shipout` now runs **164** tests (24 form
+gates) and the library suite **135**. The complete targeted check
+`cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN: 135 lib + 164 PDF + 14
 format + 4 glyph-map + 3 driver + 2 trace-suite tests + 13 kpse, 0 failed.
-The 308 trace gates and all pre-existing PDF fixtures remain unchanged.
+The 308 trace gates and all pre-existing PDF fixtures remain unchanged. The
+added gates cover the shared huge-form predicate and all four axes at
+max/just-below/above, immediate and deferred output, tracing on/off, deferred
+writes inside a rejected owned box, copy independence, rejected-state
+dump/load at schema 25, exact source queries/free xref entries, and typed
+fatal re-reference. A process-level format test builds two genuine dumps whose
+only early difference is one persisted RefXform ID (1 vs 2), patches it to
+zero, and asserts a clean typed load failure with no PDF or host panic;
+object-store DTO tests additionally cover zero/out-of-range/wrong-kind,
+missing-definition, shared-box and cycle graphs.
 
 Committed pinned pdfTeX 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and
 `tests/pdf/oracle/`:
@@ -181,6 +240,18 @@ Committed pinned pdfTeX 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and
   resource entry.
 - `m39-forms-unused` — unused first form is a free xref entry; used second
   form is emitted; complete object graph equality.
+- `m39-forms-huge` — `\immediate\pdfxform` with a below-max page box but
+  `width+\hoffset > max_dimen`: exact huge diagnostic/help/deleted box,
+  `\pdflastxform`/`\pdfxformname` retained, no form stream/resources, object 1
+  a free xref entry, later page MediaBox/stream/raster match pinned pdfTeX
+  (which exits 1 while still writing that page).
+- `m39-forms-huge-trace` — traced rejection suppresses the duplicate
+  deleted-box dump and deferred open/write/close inside the flushed box never
+  executes; later page ships.
+- `m39-forms-huge-deferred` — the rejected form is queued from a page whose
+  page box itself is not huge; containing and later pages both survive.
+- `m39-forms-huge-copy` — rejecting the first form does not flush the
+  independent `\copy` box; the second form still paints from the later page.
 - `m39-forms-compress` — immediate/deferred form streams read the live
   `\pdfcompresslevel` at their own write point while page content stays at
   the first-page freeze.
@@ -189,11 +260,18 @@ Committed pinned pdfTeX 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and
   point after `\escapechar=-1`, preserving `relax` and raw `0xFF` bytes.
 - Format gates: dump/load before writing yields the exact
   `m39-forms-nested` object graph and form streams; dump/load after writing
-  rewrites the same form stream without a crash or `CLOBBERED`/fatal.
+  rewrites the same form stream without a crash or `CLOBBERED`/fatal; dump/load
+  after a huge rejection restores the counter/query/free slot with no stale
+  box and the later page still ships.
 - Negative tests assert exact diagnostics and no PDF: void form box, missing
   or wrong-type `\pdfrefxform`, invalid `\pdfxformname`, annotations/links/
   destinations inside a form, and unmatched form `\pdfsave`. Malformed
   `\pdfsetmatrix` inside a form is accepted and emitted as source bytes.
+- The malformed-format process gate builds genuine schema-25 dumps with
+  RefXform IDs 1 and 2, patches both differing refs at the first differing
+  offset to zero, and requires a clean typed load error, no PDF, and no host
+  panic. DTO tests cover zero/out-of-range/wrong-kind/missing-definition/
+  shared-box/cycle graphs.
 
 Each positive fixture is checked by `scripts/pdf-verify.py` (page count,
 MediaBox, whitespace-normalized page streams, same-renderer 144 dpi raster)
@@ -218,7 +296,10 @@ KEEP=1 LRS_VM=target/release/lrs-vm scripts/vm-latex-fmt.sh none
 - the fresh format loads with the 5,617-entry glyph map (5,404 Numeric, 213
   RawHex, 953 `tfm:` keys), fresh runtime object table, and passes the
   ignored `actual_real_format_map_and_primitives` and
-  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` gates.
+  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` gates;
+- the *retained* schema-25 format above was re-run after adding
+  `validate_form_graph` (no fresh rebuild, no schema bump): both ignored gates
+  pass again, proving the new validation accepts a genuine format.
 
 With that format, the real two-pass hyperref+xcolor+graphicx article exits 0
 on both passes with no `!` errors, byte-identical pass-2 `.aux`/`.toc`, and
@@ -246,6 +327,9 @@ the oracle. Evidence: `/tmp/opencode/m39f-tikz`.
   additions, VF/TTF/PK, subsetting or byte-identical whole files.
 - Form resources that name images/unsupported PDF objects are not synthesized;
   unsupported operations remain visible errors.
-- A form box is retained for the whole job/snapshot as the documented
-  recovery for the source's post-write freed pointer; it is not reparsed as a
-  TeX box register and mutations are not supported.
+- A successfully written form box is retained for the whole job/snapshot as
+  the documented recovery for the source's post-write freed pointer; it is not
+  reparsed as a TeX box register and mutations are not supported. A
+  huge-rejected form is the opposite case: its box is flushed and its
+  definition retired, so re-reference or a persisted reference to that slot is
+  a typed fatal/load error, not valid source semantics.
