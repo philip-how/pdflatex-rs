@@ -90,13 +90,17 @@ PDF tests are unchanged.
 
 ## Real package evidence
 
-With the fresh schema-19 `pdflatex.lfmt`, a genuine `article` using
-`graphicx` (no image files) runs `\rotatebox{30}`, `\rotatebox[origin=c]{-25}`,
+With the fresh schema-19 `pdflatex.lfmt` (11,318,780 bytes; 5,617
+glyph-map entries preserved), a genuine `article` using `graphicx` (no
+image files) runs `\rotatebox{30}`, `\rotatebox[origin=c]{-25}`,
 `\rotatebox{90}`, `\scalebox{1.5}[0.75]`, `\reflectbox` and
 `\scalebox{-0.8}`: both lrs-vm and pinned pdfLaTeX exit 0, and MediaBox,
-normalized streams, 144 dpi raster and font/CMap gates match.  The ignored
-`real_pdflatex_graphicx_article_matches_gates` test keeps the gate
-(`LRS_REAL_FORMAT`, `LRS_GRAPHICS_ARTICLE_ORACLE`).
+normalized streams, 144 dpi raster and font/CMap gates match.  The same
+fresh format preserves the canonical `/F32`/`/F35` resources for the
+xcolor article gate.  The ignored `real_pdflatex_graphicx_article_matches_gates`
+test keeps the gate (`LRS_REAL_FORMAT`, `LRS_GRAPHICS_ARTICLE_ORACLE`).
+Final `cargo test -p lrs-vm -p lrs-kpse` is GREEN: 212 passed, 0 failed
+(6 ignored environment gates), including both trace-suite tests.
 
 ## Gaps / boundaries
 
