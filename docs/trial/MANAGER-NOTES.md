@@ -103,15 +103,19 @@ next.  Keep it short; replace, don't append history.
    /tmp/opencode/m39-fixed-article/FINAL.log. Source epoch invalid inputs
    structuredfatal before banner/log/PDF; public Host/Vm constructors Result.
    Known dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **Next implementation:** genuine Form XObjects (pdfxform/refxform/queries),
-   source deferred/immediate ownership, reusable resources and form-mode
-   colour/matrix/link behavior. DeepSeek isolated feature, schema25 reserved
-   if persistent layout/semantics change. MUST revisit old live link-node
-   geometry format-reachability argument: it explicitly excluded forms;
-   source does dump memory, and form-held boxes may change legal reachability.
-   No silent discarded fields or runtime-only assumption without source proof.
-   One coherent batched Sol-high review before merge. Hardstop BEFORE
-   2026-11-10T00:55:00.000Z; scheduled pause enabled in this thread.
+3. **Forms candidate NOT merged:** origin/t3/pdf-form-xobject-support
+   5e0bd8f + zero-ID index guard70a626e, schema25/157PDFtests/308gates,
+   fullsuite reportedGREEN. Sol review /tmp/forms-review/REVIEW.md found
+   missing huge-form rejection (recoverable source error; later page must
+   survive) and corrupt saved RefXform ID accepted then panic. Zero-ID
+   lookups now safe locally; DeepSeek must implement source shared size
+   rejection/owned-tree discard without stale handles and validate ALL
+   persisted form references, then exact regressions/fullchecks.
+   Other 48targeted/source/live/form-state/dump/package checks passed,
+   source written-before-dump crash independently confirmed typed boundary.
+   Keep candidate unmerged until lifecycle correction verified/reviewed.
+   Source25 realfmt retained /tmp/lrs-vm-latex-fmt.PiuHVS/ours/pdflatex.lfmt.
+   Hardstop BEFORE2026-11-10T00:55:00.000Z, scheduled pause verified enabled.
 4. Later: raster/PDF images, threads/structure destinations, object streams,
    general specials, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
