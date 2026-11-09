@@ -3,6 +3,18 @@
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
+## User pause pending — overrides the work queue
+
+User requested a couple-day pause after the CURRENT DeepSeek font-identity
+worker finishes because Codex weekly usage is nearly exhausted. Let that
+worker finish/checkpoint only. On completion record its exact result and
+preserved ref, disable the remaining pricing task, and STOP. Do not launch
+GPT review, re-review, another implementation task or automatic resumption.
+Wait for the user's explicit go-ahead; do not schedule a two-day restart.
+Current task suffix: d3f6585d-1526-4e3e-a5f7-2b4d38e18d4a (OpenCode Go).
+Pricing hard stop still applies before 2026-11-10T00:55:00.000Z if it remains
+active. Scheduled task75b3d8e5 is now STOP-ONLY and must not chain a resume.
+
 ## Operating lessons
 
 - **Pricing guard (UTC):** never run `opencode-go` DeepSeek Monday-Friday
