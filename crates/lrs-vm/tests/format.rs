@@ -31,6 +31,15 @@ fn run(dir: &Path, args: &[&str]) -> std::process::Output {
         .expect("run lrs-vm")
 }
 
+fn run_env(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> std::process::Output {
+    let mut command = Command::new(bin());
+    command.current_dir(dir).args(args);
+    for (key, value) in envs {
+        command.env(key, value);
+    }
+    command.output().expect("run lrs-vm")
+}
+
 fn build_small_format(dir: &Path) -> String {
     fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
     fs::write(
@@ -101,6 +110,64 @@ fn reload_restores_state_and_prints_preloaded_banner() {
     assert!(log.contains("Hello"));
     assert!(log.contains("> 42."));
     assert!(log.contains("cmr10"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
+    let dir = temp_dir("epoch-reload");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\\pdfoutput=1\n\\dump\n",
+    )
+    .expect("format source");
+    let out = run_env(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+        &[("SOURCE_DATE_EPOCH", "0"), ("FORCE_SOURCE_DATE", "1"), ("TZ", "UTC")],
+    );
+    assert!(out.status.success(), "format build failed");
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\message{CD=\\pdfcreationdate}\n\
+         \\shipout\\hbox{\\vrule width10pt height10pt}\\end\n",
+    )
+    .expect("use source");
+    let out = run_env(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+        &[("SOURCE_DATE_EPOCH", "86400"), ("FORCE_SOURCE_DATE", "1"), ("TZ", "UTC")],
+    );
+    assert!(
+        out.status.success(),
+        "format load with a new epoch failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("CD=D:19700102000000Z"),
+        "loaded state kept the dump-time start epoch:\n{log}"
+    );
+    let pdf = fs::read(dir.join("use.pdf")).expect("use PDF");
+    assert!(
+        pdf.windows(b"/CreationDate (D:19700102000000Z)".len())
+            .any(|window| window == b"/CreationDate (D:19700102000000Z)"),
+        "loaded Info did not use the load-time epoch"
+    );
+    let expected_id = lrs_vm::pdfutil::md5_hex(b"D:19700102000000Zuse.pdf");
+    let id_hex = String::from_utf8_lossy(&expected_id).into_owned();
+    let marker = format!("/ID [<{}> <{}>]", id_hex, id_hex);
+    assert!(
+        pdf.windows(marker.len()).any(|window| window == marker.as_bytes()),
+        "loaded default /ID did not hash the load-time start-time string and output name"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
