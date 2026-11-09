@@ -221,9 +221,10 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   Pages node, negative-origin boxes, page Group/ExtGState transparency, a
   nested Form XObject, page-2 `/Rotate 270` + `/UserUnit 2`, named-destination
   selection, explicit width and a Contents array. BBoxes, page/form streams,
-  raster and the copied group/resource objects match the pinned oracle; the
-  oracle's CMR10 font-replacement object graph differs because that font also
-  appears in the named-destination fixture (see the copy-font boundary).
+  raster and the copied group/resource objects match the pinned oracle; only
+  conventional-xref object numbers differ from the oracle's compressed
+  object-stream numbering, while font identity, encoding, CMap and glyphs
+  follow the replacement policy below.
 - `m311-pdf-reuse` — the same source page referenced repeatedly, `\copy`, a
   shared form object and a second independently copied inclusion; resource
   and font-object sharing matches the source.
@@ -306,8 +307,9 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   `real_pdflatex_graphicx_pdf_pages_article_matches_gates` test passes against
   that oracle. Evidence: `/tmp/opencode/pdfarticle/`.
 
-`pdf-fonts.py` remains the native-font gate; it cannot compare source-replaced
-included font dictionaries because pdfTeX writes `/BaseFont`/`/Encoding` as
-indirect replacement objects while this slice copies the source font
-dictionary. The PDF-page tests instead compare extracted page text, copied
-ToUnicode CMap streams and the 144 dpi raster against the pinned oracle.
+`pdf-fonts.py` remains the semantic font gate. For copied fonts it compares
+the source identity/widths/encoding/CMap; for replaced fonts it compares the
+map-selected BaseFont (subset tag stripped), source FirstChar/LastChar/Widths,
+the `epdf_write_enc` Differences and the copied ToUnicode CMap. The
+replacement tests additionally assert the descriptor/program face and the
+actual 144 dpi glyph raster, so equal extracted text alone is not accepted.
