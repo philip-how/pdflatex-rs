@@ -125,7 +125,7 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` runs **112** tests (19 new) and
+`cargo test -p lrs-vm --test pdf_shipout` runs **113** tests (20 new) and
 the library suite **117**.  The 307 trace gates and all earlier PDF
 fixtures/normalizers are unchanged; nothing is normalized away beyond
 existing whitespace/token-spacing handling.  Committed pinned oracles:
@@ -159,7 +159,8 @@ existing whitespace/token-spacing handling.  Committed pinned oracles:
   query reset, persistent mark objects and loaded shipping; an object-table
   unit test pins identifiers, `defined`/`annot`, name-list reset and
   scheduled-on-load.
-- Negative inline cases pin fatal vertical-mode links, endlink underflow,
+- An inline meaning probe prints all six primitive names exactly; negative
+  inline cases pin fatal vertical-mode links, endlink underflow,
   stack overflow, invalid annotation object number, invalid destination
   id/type and the explicit structure-destination boundary.
 

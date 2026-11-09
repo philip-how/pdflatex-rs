@@ -2861,6 +2861,12 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
         direct_log.contains("LASTA=1,LASTL=2"),
         "direct object-number queries changed:\n{direct_log}"
     );
+    let direct = fs::read(dir.join("direct.pdf")).expect("direct PDF");
+    assert!(
+        String::from_utf8_lossy(&direct).contains("/Annots [ 1 0 R 2 0 R]"),
+        "direct run changed the captured mark object ids:\n{}",
+        String::from_utf8_lossy(&direct)
+    );
     let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
     assert!(
         loaded_log.contains("LASTA=0,LASTL=0"),
@@ -2880,25 +2886,11 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
         "pre-dump mark objects must stay free after undump scheduling:\n{text}"
     );
     assert!(
-        loaded_like_page_annots(&loaded) >= 2,
-        "loaded page lost its /Annots references:\n{text}"
+        text.contains("/Annots [ 6 0 R 7 0 R]"),
+        "loaded page did not allocate the source undump mark ids:\n{text}"
     );
 }
 
-fn loaded_like_page_annots(pdf: &[u8]) -> usize {
-    let text = String::from_utf8_lossy(pdf);
-    let Some(start) = text.find("/Annots [") else {
-        return 0;
-    };
-    let tail = &text[start + "/Annots [".len()..];
-    let Some(end) = tail.find(']') else {
-        return 0;
-    };
-    tail[..end]
-        .split_whitespace()
-        .filter(|token| *token == "R")
-        .count()
-}
 
 #[test]
 fn eight_destination_name_tree_levels_match_pdftex() {
@@ -2983,4 +2975,21 @@ fn article_thread_actions_are_an_explicit_first_slice_boundary() {
         run.log
     );
     assert!(!run.pdf().exists(), "thread action wrote a PDF");
+}
+
+#[test]
+fn destination_link_and_annotation_meanings_print_source_names() {
+    let run = run_inline(
+        "m38-mark-meanings",
+        "\\immediate\\write16{MEANINGS=\\meaning\\pdfannot,\\meaning\\pdfstartlink,\\meaning\\pdfendlink,\\meaning\\pdfdest,\\meaning\\pdflastannot,\\meaning\\pdflastlink}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "MEANINGS=\\pdfannot,\\pdfstartlink,\\pdfendlink,\\pdfdest,\\pdflastannot,\\pdflastlink"
+        ),
+        "{}",
+        run.log
+    );
 }
