@@ -103,13 +103,18 @@ next.  Keep it short; replace, don't append history.
    graphicx and one/two-page article proofs remain valid scoped evidence.
    Full Type1 embedding, no subsetting; nonzero object-compression/ID parity
    and source-invalid CLOBBERED/freed-token recovery explicitly bounded.
-3. **Next substantive implementation:** destinations/links/annotations,
-   DeepSeek isolated feature, real source object/action/rectangle lifecycle,
-   transformed coordinates and multi-line/page link handling. Raw attrs and
-   expanded payloads must preserve bytes and source render timing. New
-   persistent variants may use schema23; source semantics govern state.
-   One coherent batched Sol-high review before merge. Hard stop before
-   2026-11-10T00:55:00.000Z; scheduled pause verified enabled in this thread.
+3. **Dest/link/annotation candidate NOT merged:**
+   origin/t3/pdf-dest-links-annotations42e62bb, schema23/114PDFtests,
+   reportedfullsuiteGREEN/307gates. Sol-high NO-MERGE, two verified defects:
+   leader replicas must preserve shared source whatsit field mutation and
+   write-time rectangle identity; per-replica improved geometry is incompatible
+   on valid input. Rect exclusion in fixture must be removed, not normalized.
+   Named destination sorting must use source escaped-name ordering, including
+   name-tree Limits (two-name and eight-name repros). Evidence:
+   /tmp/review-m38/REVIEW.md. DeepSeek substantial geometry ownership/state
+   correction plus name-tree ordering, batched focused re-review before merge.
+   Fresh serialized change may take schema24, otherwise retain23 explicitly.
+   Hard stop2026-11-10T00:55:00.000Z; scheduled pause verified enabled.
 4. Later: forms/images/outlines/metadata, remaining pdfTeX primitives,
    object streams, font formats/maps/subsetting, microtype and broad
    conformance. PLAN.md governs order. No PRs or Actions; local checks only.
