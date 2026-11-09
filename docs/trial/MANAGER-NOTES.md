@@ -13,8 +13,24 @@ next.  Keep it short; replace, don't append history.
   providers or using the free tier to bypass the pause. Keep the next pricing
   boundary scheduled in this manager thread using explicit UTC timestamps;
   recheck the time on delivery (a delayed wake may land in another window).
-  Initial pause: 2026-11-09 00:55 UTC; scheduled task
-  `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` chains later boundaries.
+  Maintain ONE-TIME alternating events: weekday 00:55Z pause -> 04:00Z
+  resume -> 05:55Z pause -> 10:00Z resume -> next weekday 00:55Z pause.
+  Friday 10:00Z resumes through the weekend; next pause is Monday 00:55Z.
+  On delayed delivery use actual UTC, never resume inside a blocked window
+  or its five-minute-early buffer; recreate the next future boundary.
+  Before each paid launch verify an enabled scheduled pause exists and put
+  its hard stop in the brief. At pause enumerate active child tasks, recover
+  taskIds from delegation records and cancel paid DeepSeek with task_cancel;
+  checkpoint any remaining WIP yourself as unverified, not via a paid agent.
+  **Paused at 2026-11-09T00:55:06Z:** enumeration found no active paid
+  DeepSeek delegates (leader implementation already completed). Leader
+  worktree t3-0b60ab9f is clean at f82d39b, identical to its pushed feature
+  ref. No cancellation or unverified WIP commit needed. Existing independent
+  Sol-high leader review continues; it is not a substitute implementation.
+  **Next event verified:** 2026-11-09T04:00:00.000Z resume in this thread;
+  enabled task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
+  Resume must recheck UTC and schedule 2026-11-09T05:55:00.000Z pause before
+  any paid launch (recalculate if delayed).
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
@@ -89,7 +105,13 @@ next.  Keep it short; replace, don't append history.
    families. Retained format: /tmp/opencode/m3newfmt/pdflatex.lfmt.
    Log banner/map-open and dump-statistics differences remain; no full M1
    or broad document/PDF-parity claim. Full Type1 embedding, not subsetting.
-3. **Next substantive implementation: M3.3b leader painting.** DeepSeek only;
+3. **M3.3b leader painting checkpoint:** origin/t3/native-pdf-leader-rendering
+   f82d39b, worktree t3-0b60ab9f, clean and pushed; full suite GREEN,
+   54 PDF tests, 307 traces, schema17. One Sol-high focused review running:
+   delegation task suffix 8247d20c-85bd-4b1f-bbb9-6a78321eae57. Wait for its
+   delivered result; no polling or duplicate review. No main merge yet.
+   Any implementation continuation/corrections wait for allowed resume.
+   DeepSeek only;
    port source h/v leader placement, rounding/slop, axis-specific rules,
    shifts and suppression of replicated deferred file operations. Batch
    meaningful oracle coverage and one Sol-high review before merge. Keep
