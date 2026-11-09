@@ -381,6 +381,9 @@ pub enum PdfWhatsit {
     Save,
     /// `\pdfrestore` (`pdftex.web:16586`): no data.
     Restore,
+    /// `\pdfsavepos` (`pdftex.web:33786`): at shipout the traversal writes the
+    /// current source coordinates to the runtime last-position pair.
+    SavePos,
     Destination { name: String },
     Other { name: String, payload: String },
 }
@@ -424,6 +427,7 @@ pub(crate) enum FormatPdfWhatsit {
     },
     Save,
     Restore,
+    SavePos,
     Destination { name: String },
     Other { name: String, payload: String },
 }
@@ -450,6 +454,7 @@ impl PdfWhatsit {
             },
             PdfWhatsit::Save => FormatPdfWhatsit::Save,
             PdfWhatsit::Restore => FormatPdfWhatsit::Restore,
+            PdfWhatsit::SavePos => FormatPdfWhatsit::SavePos,
             PdfWhatsit::Destination { name } => FormatPdfWhatsit::Destination { name },
             PdfWhatsit::Other { name, payload } => FormatPdfWhatsit::Other { name, payload },
         }
@@ -479,6 +484,7 @@ impl PdfWhatsit {
             },
             FormatPdfWhatsit::Save => PdfWhatsit::Save,
             FormatPdfWhatsit::Restore => PdfWhatsit::Restore,
+            FormatPdfWhatsit::SavePos => PdfWhatsit::SavePos,
             FormatPdfWhatsit::Destination { name } => PdfWhatsit::Destination { name },
             FormatPdfWhatsit::Other { name, payload } => PdfWhatsit::Other { name, payload },
         })
@@ -3405,6 +3411,7 @@ impl Vm {
                 }
                 PdfWhatsit::Save => self.print_esc("pdfsave"),
                 PdfWhatsit::Restore => self.print_esc("pdfrestore"),
+                PdfWhatsit::SavePos => self.print_esc("pdfsavepos"),
                 PdfWhatsit::Destination { name } => {
                     self.print_esc("pdfdest");
                     self.print_str(name);

@@ -184,6 +184,11 @@ fn trunc_half_add(coord: i64, n: i64) -> i64 {
 }
 
 impl ContentBuilder {
+    /// The page height in sp used by shipout traversal.
+    pub(crate) fn page_height(&self) -> i32 {
+        self.page_height
+    }
+
     pub fn new(digits: u32, origin_v: i32) -> ContentBuilder {
         ContentBuilder {
             out: Vec::new(),

@@ -810,6 +810,12 @@ impl Vm {
             crate::pdfext::PDFTEX_VERSION_CODE => {
                 self.cur_val = ScannedValue::Int(crate::pdfutil::PDFTEX_VERSION)
             }
+            crate::pdfext::PDF_LAST_X_POS_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_x_pos)
+            }
+            crate::pdfext::PDF_LAST_Y_POS_CODE => {
+                self.cur_val = ScannedValue::Int(self.pdf_last_y_pos)
+            }
             crate::pdfext::ELAPSED_TIME_CODE => {
                 self.cur_val = ScannedValue::Int(self.pdf.elapsed(crate::host::Host::now_parts()))
             }
