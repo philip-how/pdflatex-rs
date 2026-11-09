@@ -1,0 +1,21 @@
+% M3.10 natural size, source resolution, anisotropic resolution, explicit
+% width/height/depth and \pdfimageresolution/\pdfimagehicolor knobs.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=220pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfimageresolution=72
+\def\measure#1{\setbox0=\hbox{\pdfrefximage#1}%
+  \message{SIZE=\the\wd0 x\the\ht0 +\the\dp0}%
+  \box0\kern2pt}
+\shipout\vbox{%
+  \hbox{\pdfximage{gray8.png}\measure{\pdflastximage}%
+        \pdfximage{res72.png}\measure{\pdflastximage}%
+        \pdfximage{res_aniso.png}\measure{\pdflastximage}}%
+  \hbox{\pdfximage width 30pt {rgb8.png}\measure{\pdflastximage}%
+        \pdfximage height 20pt depth 5pt {rgb8.png}\measure{\pdflastximage}%
+        \pdfximage width 30pt depth 2pt {rgb8.png}\measure{\pdflastximage}}%
+  \hbox{\pdfximage width 24pt height 12pt depth 3pt {rgb8.png}\measure{\pdflastximage}}}
+\pdfimagehicolor=0
+\message{LAST=\the\pdflastximage}
+\end

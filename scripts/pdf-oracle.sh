@@ -39,6 +39,9 @@ for tex in "${files[@]}"; do
     trap 'rm -rf "$tmp"' EXIT
     cp "$PRELUDE" "$tmp/prelude.tex"
     cp "$tex" "$tmp/$base"
+    if [ -d "$PDFDIR/assets" ]; then
+        cp -a "$PDFDIR/assets/." "$tmp/"
+    fi
     if [ -d "$PDFDIR/$name.d" ]; then
         cp -a "$PDFDIR/$name.d/." "$tmp/"
     fi

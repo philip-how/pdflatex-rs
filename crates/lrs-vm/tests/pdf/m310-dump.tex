@@ -1,0 +1,10 @@
+% M3.10 image-table format round trip: dump before writing, reload, paint.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=160pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 20pt height 20pt {rgb8.png}
+\pdfximage width 10pt height 10pt {gray8.png}
+\setbox0=\hbox{\pdfrefximage1}
+\shipout\vbox{\hbox{\pdfrefximage1}\hbox{\pdfrefximage2}\box0}
+\end

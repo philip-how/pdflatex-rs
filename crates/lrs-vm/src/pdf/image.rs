@@ -14,6 +14,27 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Source `cur_file_name` bytes for an image lookup.  `find_input_file`
+/// returns the local `./name` form; absolute and parent-relative paths stay
+/// unchanged.  Bytes are never decoded through UTF-8.
+#[cfg(unix)]
+pub fn display_name(path: &std::path::Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    let raw = path.as_os_str().as_bytes();
+    if raw.starts_with(b"/") || raw.starts_with(b"../") || raw.starts_with(b"..\\") {
+        return raw.to_vec();
+    }
+    let trimmed = raw.strip_prefix(b"./").unwrap_or(raw);
+    let mut out = b"./".to_vec();
+    out.extend_from_slice(trimmed);
+    out
+}
+
+#[cfg(not(unix))]
+pub fn display_name(path: &std::path::Path) -> Vec<u8> {
+    path.to_string_lossy().into_owned().into_bytes()
+}
+
 /// `check_pdfversion`'s image-related `fixed_*` globals.  The first PDF
 /// object or `\pdfximage` freezes them; later assignments do not affect an
 /// already-read image.
@@ -193,7 +214,7 @@ pub fn scale_image(
     if x <= 0 || y <= 0 || xr < 0 || yr < 0 {
         return Err(ImageError::Corrupt("invalid image dimensions"));
     }
-    if (xr != 0 || yr != 0) && (x / 226 >= xr || y / 226 >= yr) {
+    if (xr != 0 || yr != 0) && ((x / 226 >= xr) || (y / 226 >= yr)) {
         xr = 0;
         yr = 0;
         warnings.push(ImageScaleWarning::TooSmallResolution);
@@ -438,12 +459,6 @@ fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
         match code {
             0xC5 | 0xC6 | 0xC7 | 0xC9 | 0xCA | 0xCB | 0xCD | 0xCE | 0xCF => {
                 return Err(ImageError::Unsupported("unsupported type of compression"));
-            }
-            0xC2 => {
-                // Progressive DCT is allowed above PDF 1.2; the PDF version is
-                // checked at write time because readimage has it as an
-                // argument.  Store the marker type in the parse result via a
-                // later field would duplicate state; the scan remains legal.
             }
             0xC0 | 0xC1 | 0xC2 | 0xC3 => {
                 let length = be16(data, scan).ok_or(ImageError::ReadingFailed)? as usize;
@@ -1149,7 +1164,12 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         data.resize(row_start + (info.width as usize * out_depth as usize + 7) / 8, 0);
                         pack_sample(&mut data[row_start..], x as usize, out_depth, gray);
                     } else {
-                        write_sample(&mut data, gray, out_depth);
+                        write_source_sample(
+                            &mut data,
+                            gray,
+                            samples.bit_depth,
+                            out_depth,
+                        );
                     }
                     if alpha_out {
                         smask.push(alpha);
@@ -1157,7 +1177,7 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                 }
                 4 => {
                     let gray = px[0];
-                    write_sample(&mut data, gray, out_depth);
+                    write_source_sample(&mut data, gray, samples.bit_depth, out_depth);
                     if alpha_out {
                         smask.push(alpha_byte(px[1], samples.bit_depth));
                     }
@@ -1172,17 +1192,17 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         }
                         _ => 255u8,
                     };
-                    write_sample(&mut data, r, out_depth);
-                    write_sample(&mut data, g, out_depth);
-                    write_sample(&mut data, b, out_depth);
+                    write_source_sample(&mut data, r, samples.bit_depth, out_depth);
+                    write_source_sample(&mut data, g, samples.bit_depth, out_depth);
+                    write_source_sample(&mut data, b, samples.bit_depth, out_depth);
                     if alpha_out {
                         smask.push(alpha);
                     }
                 }
                 6 => {
-                    write_sample(&mut data, px[0], out_depth);
-                    write_sample(&mut data, px[1], out_depth);
-                    write_sample(&mut data, px[2], out_depth);
+                    write_source_sample(&mut data, px[0], samples.bit_depth, out_depth);
+                    write_source_sample(&mut data, px[1], samples.bit_depth, out_depth);
+                    write_source_sample(&mut data, px[2], samples.bit_depth, out_depth);
                     if alpha_out {
                         smask.push(alpha_byte(px[3], samples.bit_depth));
                     }
@@ -1223,6 +1243,15 @@ fn write_sample(out: &mut Vec<u8>, sample: u16, depth: u8) {
             // only used for colour channels at 8/16 bits.
             out.push(sample as u8 & ((1 << d) - 1));
         }
+    }
+}
+
+fn write_source_sample(out: &mut Vec<u8>, sample: u16, source_depth: u8, out_depth: u8) {
+    if source_depth == 16 && out_depth == 8 {
+        // libpng `png_set_strip_16` keeps the high byte.
+        out.push((sample >> 8) as u8);
+    } else {
+        write_sample(out, sample, out_depth);
     }
 }
 

@@ -1847,22 +1847,37 @@ impl Vm {
                 let options = crate::pdf::image::PngOptions {
                     major: config.major,
                     minor: config.minor,
-                    hicolor: config.hicolor,
+                    // write_png forces hicolor off below PDF 1.5.
+                    hicolor: config.hicolor && !(config.major == 1 && config.minor < 5),
                     apply_gamma: config.apply_gamma,
                 };
                 let (body, needs_group) = if crate::pdf::image::png_copy_allowed(png, &options) {
                     let copy = crate::pdf::image::png_copy(png);
+                    self.print_str(" (PNG copy)");
                     let mut header = Self::image_header(&entry, attr.as_deref())?;
                     header.extend_from_slice(
                         format!(
-                            "/DecodeParms<</Colors {}/Columns {}/BitsPerComponent {}/Predictor 10>>\n",
-                            copy.colors, copy.columns, copy.bits_per_component
+                            "/Width {}\n/Height {}\n/BitsPerComponent {}\n/ColorSpace ",
+                            png.width, png.height, png.bit_depth
                         )
                         .as_bytes(),
                     );
+                    if entry.colorspace_ref != 0 {
+                        header.extend_from_slice(
+                            format!("{} 0 R\n", entry.colorspace_ref).as_bytes(),
+                        );
+                    } else if png.color_type == 2 {
+                        header.extend_from_slice(b"/DeviceRGB\n");
+                    } else {
+                        header.extend_from_slice(b"/DeviceGray\n");
+                    }
+                    let filter = format!(
+                        "/Filter/FlateDecode\n/DecodeParms<</Colors {}/Columns {}/BitsPerComponent {}/Predictor 10>>",
+                        copy.colors, copy.columns, copy.bits_per_component
+                    );
                     let body = crate::pdf::stream_body_with_header(
                         &copy.idat,
-                        "/Filter/FlateDecode",
+                        &filter,
                         &header,
                     );
                     (body, false)

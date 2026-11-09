@@ -1,0 +1,20 @@
+% M3.10 image placement/resources: copied boxes, leaders, form-local images,
+% page resources, colour stack, save/matrix/restore and multipage reuse.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 12pt height 9pt {rgb8.png}
+\setbox0=\hbox{\pdfrefximage1}
+\setbox1=\copy0
+\pdfxform1\edef\fmone{\the\pdflastxform}
+\pdfximage width 10pt height 10pt {gray8.png}\edef\imgtwo{\the\pdflastximage}
+\setbox2=\hbox{\pdfrefximage\imgtwo}
+\pdfxform2\edef\fmtwo{\the\pdflastxform}
+\pdfcolorstackinit page direct {0 1 0 rg}\pdfcolorstack 0 set{0 0 1 rg}
+\shipout\vbox{%
+  \hbox{\box0\hskip5pt\pdfrefxform\fmone\leaders\hbox{\pdfrefximage1}\hskip40pt}%
+  \hbox{\pdfsave\pdfsetmatrix{2 0 0 2}\pdfrefximage1\pdfrestore}%
+  \hbox{\pdfrefximage\imgtwo}}
+\shipout\vbox{\hbox{\pdfrefxform\fmtwo\hskip5pt\pdfrefximage1}}
+\end

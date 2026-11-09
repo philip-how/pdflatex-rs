@@ -155,7 +155,7 @@ pub struct State {
     /// pdfTeX's persistent `obj_tab`/`pdf_mem` raw-object state.  Page, font
     /// and emitted bodies are runtime-only; format capture keeps the typed
     /// expanded raw-definition token lists and object-number sequence
-    /// (schema 25).
+    /// (schema 26).
     pub pdf_objects: crate::pdf::object::ObjectStore,
     /// pdfTeX's persistent `image_array` (`dumpimagemeta`): source filename,
     /// detected type and the dumped metadata/counters.  Runtime file bytes

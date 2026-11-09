@@ -77,7 +77,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 25);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 26);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -349,7 +349,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 25"),
+        stderr.contains("has format version 2, expected 26"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -380,7 +380,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 25")),
+            stderr.contains(&format!("has format version {version}, expected 26")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

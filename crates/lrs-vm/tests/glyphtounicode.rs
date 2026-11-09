@@ -93,8 +93,8 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(&bytes[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        25,
-        "combined persistent map must use format schema 25"
+        26,
+        "combined persistent map must use format schema 26"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");

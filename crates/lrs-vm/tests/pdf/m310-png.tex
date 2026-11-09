@@ -1,0 +1,13 @@
+% M3.10 native PNG Image XObjects: copy/decode, palette, alpha, bit depth,
+% interlacing and page/form ProcSet flags.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=220pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\def\place#1{\pdfximage width 20pt height 20pt {#1}\pdfrefximage\pdflastximage\kern2pt}
+\shipout\vbox{%
+  \hbox{\place{gray8.png}\place{rgb8.png}\place{rgba8.png}\place{gray1.png}}%
+  \hbox{\place{palette8.png}\place{palette2.png}\place{palette_trns.png}\place{rgb16.png}}%
+  \hbox{\place{interlaced_rgb8.png}\place{res72.png}\place{res_aniso.png}}}
+\message{PNG-LAST=\the\pdflastximage PAGES=\the\pdflastximagepages DEPTH=\the\pdflastximagecolordepth}
+\end

@@ -1,6 +1,6 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 25); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 26); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;

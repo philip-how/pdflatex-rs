@@ -662,6 +662,9 @@ impl Vm {
             self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
             return;
         };
+        // pdfTeX stores the resolved file name in `image_array`, and undump
+        // reopens exactly those bytes.
+        let name = crate::pdf::image::display_name(&path);
         let Some(bytes) = crate::host::Host::read_file(&path) else {
             self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
             return;

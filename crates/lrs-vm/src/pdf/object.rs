@@ -198,7 +198,7 @@ struct ObjectEntry {
     /// Source `pdf_ship_out` flushes a huge form's `obj_xform_box` after the
     /// recoverable rejection.  The object slot/counter survive, but the
     /// definition cannot: retaining it would point at freed node memory (or a
-    /// later reused arena slot).  This state is runtime-only; schema 25
+    /// later reused arena slot).  This state is runtime-only; schema 26
     /// represents it as a form slot without a definition.
     rejected: bool,
     ident: Option<PdfObjIdentifier>,

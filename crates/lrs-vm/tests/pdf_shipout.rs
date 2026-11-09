@@ -15,6 +15,20 @@ fn pdf_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/pdf")
 }
 
+/// Small mechanically generated PNG/JPEG files shared by image fixtures.
+fn copy_image_assets(dir: &PathBuf) {
+    let assets = pdf_dir().join("assets");
+    let Ok(entries) = fs::read_dir(assets) else {
+        return;
+    };
+    for entry in entries {
+        let entry = entry.expect("image asset");
+        if entry.file_type().expect("image asset type").is_file() {
+            fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy image asset");
+        }
+    }
+}
+
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -72,6 +86,7 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
         dir.join("prelude.tex"),
     )
     .expect("copy prelude");
+    copy_image_assets(&dir);
     fs::copy(
         pdf_dir().join(format!("{name}.tex")),
         dir.join(format!("{name}.tex")),
@@ -181,6 +196,7 @@ fn run_inline_env(
         dir.join("prelude.tex"),
     )
     .unwrap();
+    copy_image_assets(&dir);
     fs::write(
         dir.join("case.tex"),
         format!("\\input prelude\n\\pdfoutput=1\n{body}\n\\end\n"),
@@ -1147,8 +1163,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        25,
-        "combined format must use schema 25"
+        26,
+        "combined format must use schema 26"
     );
 
     let direct = Command::new(bin)
@@ -1286,7 +1302,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 25, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 26, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1327,8 +1343,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        25,
-        "combined format must use schema 25"
+        26,
+        "combined format must use schema 26"
     );
 
     let direct = Command::new(bin)
@@ -1429,8 +1445,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        25,
-        "object table requires schema 25"
+        26,
+        "object table requires schema 26"
     );
 
     let direct = Command::new(bin)
@@ -1546,8 +1562,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        25,
-        "raw object token lists require schema 25"
+        26,
+        "raw object token lists require schema 26"
     );
 
     let direct = Command::new(bin)
@@ -3055,8 +3071,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        25,
-        "link/annotation whatsits require schema 25"
+        26,
+        "link/annotation whatsits require schema 26"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -4570,7 +4586,7 @@ fn huge_form_owned_box_deferred_writes_do_not_run_and_tracing_suppresses_deleted
 }
 
 #[test]
-fn rejected_form_state_is_schema25_roundtrippable_without_a_stale_box() {
+fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     let dir =
         std::env::temp_dir().join(format!("lrs-pdf-fmt-rejected-form-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -4620,7 +4636,7 @@ fn rejected_form_state_is_schema25_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 25);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -4693,7 +4709,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 25);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -4919,4 +4935,518 @@ fn unmatched_pdfsave_inside_a_form_is_a_fatal_form_shipout_error() {
         "pdftex_fail must skip the normal postlude:\n{}",
         run.log
     );
+}
+
+// ---------------------------------------------------------------------------
+// M3.10 native PNG/JPEG Image XObjects
+// ---------------------------------------------------------------------------
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|window| window == needle)
+}
+
+#[test]
+fn native_png_image_objects_and_decoded_pixels_match_pinned_pdftex() {
+    let run = run_clean("m310-png", "m310-png");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    assert!(
+        run.log.contains("PNG-LAST=12PAGES=1DEPTH=8"),
+        "source image queries changed:\n{}",
+        run.log
+    );
+    let pdf = fs::read(run.pdf()).expect("read image PDF");
+    // Non-copy RGB 3x2 stream is the exact decoded pixel array (the fixture
+    // has gAMA=1/2.2 so pdfTeX re-encodes it instead of copying IDAT).
+    assert!(
+        contains_bytes(
+            &pdf,
+            &[
+                255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90
+            ]
+        ),
+        "decoded RGB samples are not the mechanically generated pixels"
+    );
+    // 16-bit RGB is stripped to 8-bit high bytes at the default PDF 1.4
+    // (write_png forces fixedimagehicolor=0 below 1.5).
+    assert!(
+        contains_bytes(
+            &pdf,
+            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 128, 64, 32]
+        ),
+        "16-bit RGB was not source-stripped to its high bytes"
+    );
+    // Adam7 5x5 row-major pixels.
+    let mut interlaced = Vec::new();
+    for y in 0..5 {
+        for x in 0..5 {
+            interlaced.extend_from_slice(&[
+                ((x * 40) % 256) as u8,
+                ((y * 50) % 256) as u8,
+                ((x * 20 + y * 10) % 256) as u8,
+            ]);
+        }
+    }
+    assert!(
+        contains_bytes(&pdf, &interlaced),
+        "interlaced PNG did not deinterlace to source row order"
+    );
+    // 2-bit palette row padding and packed indices.
+    assert!(
+        contains_bytes(&pdf, &[0x1B, 0xE4]),
+        "packed palette indices differ"
+    );
+    // tRNS palette becomes RGBA plus an 8-bit SMask.
+    assert!(
+        contains_bytes(
+            &pdf,
+            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]
+        ),
+        "palette tRNS colour bytes differ"
+    );
+    assert!(
+        contains_bytes(&pdf, &[0, 85, 170, 255]),
+        "palette tRNS alpha bytes differ"
+    );
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/SMask") && text.contains("/S/Transparency"),
+        "alpha PNG did not emit its SMask/page group"
+    );
+    assert!(
+        text.contains("/ProcSet [ /PDF /ImageB /ImageC /ImageI ]"),
+        "image ProcSet flags differ:\n{text}"
+    );
+}
+
+#[test]
+fn jpeg_dct_bytes_are_preserved_and_colour_spaces_are_source_exact() {
+    let run = run_clean("m310-jpeg", "m310-jpeg");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read JPEG PDF");
+    for asset in [
+        "gray.jpg",
+        "rgb.jpg",
+        "cmyk.jpg",
+        "res144.jpg",
+        "progressive.jpg",
+    ] {
+        let bytes = fs::read(pdf_dir().join("assets").join(asset)).expect("jpeg asset");
+        assert!(
+            contains_bytes(&pdf, &bytes),
+            "{asset} was re-encoded instead of copied as DCTDecode bytes"
+        );
+    }
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/DeviceGray") && text.contains("/DeviceRGB"),
+        "JPEG grey/RGB dictionaries missing"
+    );
+    assert!(
+        text.contains("/DeviceCMYK")
+            && text.contains("/Decode [1 0 1 0 1 0 1 0]"),
+        "JPEG CMYK dictionary/Decode array missing"
+    );
+    assert!(
+        run.log.contains("JPEG-LAST=5PAGES=1DEPTH=8"),
+        "JPEG query values changed:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn image_resolution_aspect_and_explicit_dimensions_match_source() {
+    let run = run_clean("m310-res", "m310-res");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    // Exact source `\showbox` dimensions at 72dpi, including anisotropic
+    // resolution and the explicit width/height/depth branches.
+    for expected in [
+        "SIZE=2.0075ptx2.0075pt+0.0pt",
+        "SIZE=4.015ptx2.0075pt+0.0pt",
+        "SIZE=4.015ptx1.00375pt+0.0pt",
+        "SIZE=30.0ptx20.0pt+0.0pt",
+        "SIZE=37.5ptx20.0pt+5.0pt",
+        "SIZE=30.0ptx18.0pt+2.0pt",
+        "SIZE=24.0ptx12.0pt+3.0pt",
+    ] {
+        assert!(
+            run.log.contains(expected),
+            "missing source dimension {expected}:\n{}",
+            run.log
+        );
+    }
+    assert!(
+        run.log.contains("LAST=7"),
+        "last image object changed:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn image_query_primitives_report_source_values() {
+    let run = run_inline(
+        "img-query",
+        "\\pdfximage width 10pt depth 2pt {gray8.png}\
+         \\message{A=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}\
+         \\message{B1=\\pdfximagebbox\\pdflastximage1 B2=\\pdfximagebbox\\pdflastximage2 \
+         B3=\\pdfximagebbox\\pdflastximage3 B4=\\pdfximagebbox\\pdflastximage4}",
+        false,
+    );
+    assert!(
+        run.success && !run.log.lines().any(|line| line.starts_with('!')),
+        "image queries failed:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("A=1P=1D=8"),
+        "image page/colour-depth queries differ:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("B1=0.0ptB2=0.0ptB3=0.0ptB4=0.0pt"),
+        "raster \\pdfximagebbox must be zero like pinned pdfTeX:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn image_forms_leaders_and_multipage_keep_resource_isolation() {
+    let run = run_clean("m310-images-forms", "m310-images-forms");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let pdf_bytes = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf_bytes);
+    // The page-level form reference and direct image are both present.
+    assert!(
+        text.contains("/Fm1") && text.contains("/Im1") && text.contains("/Im2"),
+        "page/form image resources missing:\n{text}"
+    );
+    // The image used inside form 1 appears in that form's own resources.
+    let form = text.find("/Subtype /Form").expect("form object");
+    let form_head = &text[form..form + 450];
+    assert!(
+        form_head.contains("/Resources"),
+        "form resource reference missing:\n{form_head}"
+    );
+    assert!(
+        text.matches("/Im1 1 0 R").count() >= 3,
+        "shared image resource was not deduplicated per page/form"
+    );
+    assert!(
+        text.contains("/ProcSet [ /PDF /ImageB ]")
+            && text.contains("/ProcSet [ /PDF /ImageC ]"),
+        "form/page ProcSets were not isolated:\n{text}"
+    );
+    let page_streams = [0, 1, 2]
+        .map(|page| page_stream(&run, page))
+        .join("\n");
+    assert!(
+        page_streams.contains("/Im1 Do") && page_streams.contains("/Fm1 Do"),
+        "direct/form image painting missing:\n{page_streams}"
+    );
+    // 120pt of leaders with a 12pt image produces repeated image paints
+    // while the resource list still has one /Im1 entry.
+    assert!(
+        page_streams.matches("/Im1 Do").count() >= 4,
+        "leader/copy/multipage image painting count changed:\n{page_streams}"
+    );
+}
+
+#[test]
+fn image_table_survives_schema26_dump_load_before_and_after_writing() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-image-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=160pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\pdfximage width 20pt height 20pt {rgb8.png}
+\\pdfximage width 10pt height 10pt {gray8.png}
+\\setbox0=\\hbox{\\pdfrefximage1}
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "image format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("build.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\box0}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "image format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let oracle = pdf_dir().join("oracle/m310-dump.pdf");
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded.pdf"))
+        .arg(&oracle)
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "reloaded image PDF differs:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let ours = fs::read(dir.join("loaded.pdf")).unwrap();
+    let oracle_bytes = fs::read(&oracle).unwrap();
+    assert_eq!(
+        normalized_objects(&ours),
+        normalized_objects(&oracle_bytes),
+        "reloaded image object graph differs"
+    );
+
+    // Dump after the image object was already written.  Source formats dump
+    // the image *metadata*, and undump reopens the files; rewriting the same
+    // objects after load is valid source behaviour (unlike form boxes).
+    fs::write(
+        dir.join("build-written.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=160pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\pdfximage width 20pt height 20pt {rgb8.png}
+\\pdfximage width 10pt height 10pt {gray8.png}
+\\setbox0=\\hbox{\\pdfrefximage1}
+\\shipout\\vbox{\\hbox{\\pdfrefximage1}}
+\\dump
+",
+    )
+    .unwrap();
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args([
+            "-ini",
+            "-etex",
+            "-interaction=nonstopmode",
+            "build-written.tex",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "post-write image format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    fs::write(
+        dir.join("loaded-written.tex"),
+        "\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\box0}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args([
+            "-fmt=build-written",
+            "-interaction=nonstopmode",
+            "loaded-written.tex",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "post-write image format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let verify = Command::new("python3")
+        .arg(repo_root().join("scripts/pdf-verify.py"))
+        .arg(dir.join("loaded-written.pdf"))
+        .arg(&oracle)
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "post-write reloaded image PDF differs:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn image_format_load_reopens_a_changed_file() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-image-changed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=160pt \\pdfpageheight=100pt
+\\pdfhorigin=10pt \\pdfvorigin=10pt
+\\pdfximage width 20pt height 20pt {rgb8.png}
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(build.status.success(), "changed-file format build failed");
+    // Replace the image with a different same-format PNG after the dump.  The
+    // source reopens the file at undump and uses the new pixels/dictionary,
+    // while the scanned TeX box dimensions stay as dumped.
+    fs::copy(
+        pdf_dir().join("assets/palette8.png"),
+        dir.join("rgb8.png"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\shipout\\vbox{\\hbox{\\pdfrefximage1}}\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    assert!(loaded.status.success(), "changed-file load failed:\n{log}");
+    let pdf = fs::read(dir.join("loaded.pdf")).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/Width 2") && text.contains("/BitsPerComponent 8"),
+        "load did not reopen the changed image metadata:\n{text}"
+    );
+    assert!(
+        text.contains("/ColorSpace [/Indexed /DeviceRGB 3"),
+        "load did not use the replacement palette image:\n{text}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn image_failures_are_typed_and_leave_no_pdf() {
+    for (tag, body, expected) in [
+        (
+            "img-missing",
+            "\\pdfximage{missing-image.png}",
+            "cannot find image file",
+        ),
+        (
+            "img-corrupt",
+            "\\pdfximage{corrupt.png}",
+            "reading image file failed",
+        ),
+        (
+            "img-truncated",
+            "\\pdfximage{truncated.jpg}",
+            "reading image file failed",
+        ),
+        (
+            "img-pdf",
+            "\\pdfximage{page.pdf}",
+            "PDF page import is not implemented",
+        ),
+        (
+            "img-jbig2",
+            "\\pdfximage{jbig2.jb2}",
+            "JBIG2 image inclusion is not implemented",
+        ),
+        (
+            "img-bbox",
+            "\\pdfximage{gray8.png}\\pdfximagebbox\\pdflastximage5",
+            "pdfTeX error (pdfximagebbox): invalid parameter",
+        ),
+        (
+            "img-ref",
+            "\\pdfrefximage 99",
+            "pdfTeX error (ext1): cannot find referenced object",
+        ),
+    ] {
+        let run = run_inline(tag, body, false);
+        assert!(!run.success, "{tag}: engine exited successfully");
+        assert!(
+            run.log.contains(expected),
+            "{tag}: missing {expected:?}:\n{}",
+            run.log
+        );
+        assert!(!run.pdf().exists(), "{tag}: error left a PDF");
+        assert!(
+            !run.log.contains("No pages of output."),
+            "{tag}: pdftex_fail must skip the normal postlude:\n{}",
+            run.log
+        );
+    }
+    let dvi = run_inline(
+        "img-dvi",
+        "\\pdfoutput=0\\pdfximage{gray8.png}",
+        false,
+    );
+    assert!(!dvi.success, "{}", dvi.log);
+    assert!(
+        dvi.log.contains("not allowed in DVI mode"),
+        "{}",
+        dvi.log
+    );
+}
+
+#[test]
+fn unsupported_png_gamma_application_is_a_visible_boundary() {
+    let run = run_inline(
+        "img-gamma",
+        "\\pdfimageapplygamma=1\\pdfximage{gray8.png}\\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("\\pdfimageapplygamma PNG gamma application is not implemented"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "unsupported gamma wrote a PDF");
 }

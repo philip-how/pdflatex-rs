@@ -1,0 +1,11 @@
+% M3.10 native JPEG DCT passthrough: gray, RGB, CMYK, JFIF resolution and
+% progressive DCT.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\def\place#1{\pdfximage width 20pt height 20pt {#1}\pdfrefximage\pdflastximage\kern2pt}
+\shipout\vbox{%
+  \hbox{\place{gray.jpg}\place{rgb.jpg}\place{cmyk.jpg}\place{res144.jpg}\place{progressive.jpg}}}
+\message{JPEG-LAST=\the\pdflastximage PAGES=\the\pdflastximagepages DEPTH=\the\pdflastximagecolordepth}
+\end
