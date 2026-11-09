@@ -1493,6 +1493,9 @@ impl Vm {
                     internal_v = Some(self.quad());
                 } else if self.scan_keyword("ex") {
                     internal_v = Some(self.x_height());
+                } else if self.scan_keyword("px") {
+                    // pdfTeX `pdf_px_dimen` unit (`pdftex.web:10532-10537`).
+                    internal_v = Some(self.eqtb.dimen_par(crate::eqtb::PDF_PX_DIMEN_CODE));
                 }
             }
             if let Some(v) = internal_v {

@@ -5079,6 +5079,7 @@ fn image_resolution_aspect_and_explicit_dimensions_match_source() {
         "SIZE=30.0ptx18.0pt+2.0pt",
         "SIZE=24.0ptx12.0pt+3.0pt",
         "SIZE=16.0ptx12.0pt+0.0pt",
+        "SIZE=10.0ptx10.0pt+0.0pt",
         "SIZE=8.03ptx8.03pt+0.0pt",
         "SIZE=4.015ptx4.015pt+0.0pt",
         "SIZE=6.0225ptx6.0225pt+0.0pt",
@@ -5090,7 +5091,7 @@ fn image_resolution_aspect_and_explicit_dimensions_match_source() {
         );
     }
     assert!(
-        run.log.contains("LAST=11"),
+        run.log.contains("LAST=12"),
         "last image object changed:\n{}",
         run.log
     );
