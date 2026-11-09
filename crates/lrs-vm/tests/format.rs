@@ -369,9 +369,22 @@ fn actual_real_format_map_and_primitives() {
          {undefined} undefined; {tfm_keys} tfm keys)"
     );
     assert_eq!(total, numeric + raw + undefined);
-    assert!(total > 5000, "real pdflatex format lost its glyph table: {total}");
+    assert_eq!(
+        (total, numeric, raw, undefined, tfm_keys),
+        (5617, 5404, 213, 0, 953),
+        "pinned pdflatex glyph table changed"
+    );
 
-    for name in [b"leaders".as_slice(), b"cleaders", b"xleaders", b"shipout"] {
+    for name in [
+        b"leaders".as_slice(),
+        b"cleaders",
+        b"xleaders",
+        b"shipout",
+        b"unskip",
+        b"unkern",
+        b"unpenalty",
+        b"tex_unskip:D",
+    ] {
         let cs = vm.eqtb.id_lookup(name);
         eprintln!(
             "primitive {}: {:?}",
@@ -383,4 +396,12 @@ fn actual_real_format_map_and_primitives() {
     let leaders = vm.eqtb.id_lookup(b"leaders");
     assert!(!vm.eqtb.meaning(shipout).is_undefined());
     assert!(!vm.eqtb.meaning(leaders).is_undefined());
+    for name in [b"unskip".as_slice(), b"unkern", b"unpenalty", b"tex_unskip:D"] {
+        let cs = vm.eqtb.id_lookup(name);
+        assert!(
+            !vm.eqtb.meaning(cs).is_undefined(),
+            "{} is undefined in the genuine pdflatex format",
+            String::from_utf8_lossy(name)
+        );
+    }
 }

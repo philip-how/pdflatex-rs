@@ -123,12 +123,36 @@ python3 scripts/pdf-fonts.py  .../article.pdf .../article-oracle.pdf
 Both gates pass: one page, MediaBox `595.276 x 841.89`, `CMR10` as
 `/F32` (the persisted real font number), normalized stream
 `BT /F32 9.9626 Tf 148.712 707.125 Td [(Hello)-333(w)27(orld.)]TJ ...`,
-same 144 dpi raster, and the real-format ToUnicode CMap.  The run also logs
-three recoverable `Undefined control sequence` errors for `\tex_unskip:D`
-during LaTeX's `para/end` and output-box reinsertion hooks.  Exact next
-blocker: `\unskip` is not a registered primitive (`PRIMITIVES.md` status
-`missing`), so the expl3 alias is undefined; this is not stubbed or hidden.
-No article/PDF parity is claimed beyond this smoke.
+same 144 dpi raster, and the real-format ToUnicode CMap.
+
+After the §1257 `\unskip`/`\unkern`/`\unpenalty` implementation (see
+`M3-TEXT.md`), a freshly rebuilt genuine `pdflatex.lfmt` defines
+`\tex_unskip:D` (`cmd 25`, `Int(10)`).  The same article now exits 0 with no
+errors and still passes the PDF and font gates; the retained older format
+is not reused because it predates the new primitive meanings.  No full
+article/PDF parity is claimed beyond this smoke.
+
+## Focused corrections (2026-11-09)
+
+Four HIGH-review findings were fixed before the M3.3 work, each with a live
+pinned-pdfTeX fixture in `tests/pdf/`:
+
+- `font-cmap-sentinel`: `gtab` has 257 slots with the `UNI_UNDEF` sentinel,
+  so a Numeric entry in encoding slot 255 (ecrm1000 `germandbls` = `00FF`)
+  cannot read past the array.
+- `font-cmap-range`: range grouping compares each current code with its
+  successor and validates that code's last UTF-16BE byte, exactly as
+  `tounicode.c`; A/B/C/D = `00FD/00FE/00FF/0100` yields `<41>-<42>` plus
+  bfchar `<43>`/`<44>`.
+- `font-same-baseline`: the content builder tracks the internal font+size
+  identity separately from the shared canonical `/F` resource, so cmr10
+  10pt -> 20pt -> 10pt emits all three `/F1 ... Tf` size switches.
+- `font-small-width`: `/Widths` divides by `pdf_use_font`'s quantized
+  `scaled_out` size, not the raw TFM size; cmr10 at 0.1pt matches the
+  oracle's `750.2` first width without a float fudge.
+
+All four compare page media, decompressed streams and 144 dpi rasters, and
+the font fixtures compare identity/Widths/Differences/CMap bytes.
 
 ## Scope boundaries / debts
 
