@@ -214,11 +214,7 @@ impl FontCache {
     /// Fill the lazily allocated indirect `/BaseFont` name object of an
     /// existing descriptor (`fd->fn_objnum`).  A native writer may have
     /// created the descriptor first without one.
-    pub fn set_shared_font_name(
-        &mut self,
-        key: &FontDescriptorKey,
-        name: crate::pdf::PdfObjId,
-    ) {
+    pub fn set_shared_font_name(&mut self, key: &FontDescriptorKey, name: crate::pdf::PdfObjId) {
         if let Some(shared) = self.descriptors.get_mut(key) {
             shared.name = Some(name);
         }
@@ -1723,36 +1719,28 @@ mod tests {
     fn postscript_replacement_index_keeps_the_first_source_link() {
         // `avl_do_entry` keeps the first ps_name/slant/extend link.  The
         // TFM alias order must not change the selected program.
-        let first = parse_font_map(
-            b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n",
-        )
-        .unwrap();
+        let first = parse_font_map(b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n").unwrap();
         assert_eq!(
             first.replacement_entry("CMR10").unwrap().font_file,
             "cmr10.pfb"
         );
-        let reversed = parse_font_map(
-            b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n",
-        )
-        .unwrap();
+        let reversed =
+            parse_font_map(b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n").unwrap();
         assert_eq!(
             reversed.replacement_entry("CMR10").unwrap().font_file,
             "cmbx10.pfb"
         );
         // A duplicate TFM line exits avl_do_entry before the ps link, so it
         // cannot smuggle a second PostScript alias into replacement.
-        let duplicate_tfm = parse_font_map(
-            b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n",
-        )
-        .unwrap();
+        let duplicate_tfm =
+            parse_font_map(b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n").unwrap();
         assert_eq!(
             duplicate_tfm.replacement_entry("CMR10").unwrap().font_file,
             "cmr10.pfb"
         );
         assert!(duplicate_tfm.replacement_entry("CMBX10").is_none());
         // ps_tree only receives embedded Type1 font files.
-        let non_type1 =
-            parse_font_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n").unwrap();
+        let non_type1 = parse_font_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n").unwrap();
         assert_eq!(
             non_type1.replacement_entry("CMR10").unwrap().font_file,
             "cmr10.pfb"
@@ -1764,12 +1752,8 @@ mod tests {
 
     #[test]
     fn descriptor_keys_follow_the_map_font_file_not_the_postscript_name() {
-        let regular = parse_map_line("cmr10 CMR10 <cmr10.pfb")
-            .unwrap()
-            .unwrap();
-        let same_file_alias = parse_map_line("other CMR10 <cmr10.pfb")
-            .unwrap()
-            .unwrap();
+        let regular = parse_map_line("cmr10 CMR10 <cmr10.pfb").unwrap().unwrap();
+        let same_file_alias = parse_map_line("other CMR10 <cmr10.pfb").unwrap().unwrap();
         let bold_alias = parse_map_line("cmbx10 AliasLabel <boldalias.pfb")
             .unwrap()
             .unwrap();

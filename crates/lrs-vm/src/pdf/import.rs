@@ -1144,8 +1144,7 @@ fn write_replacement_font(
         let name_id = match shared.name {
             Some(name_id) => name_id,
             None => {
-                let name_id =
-                    objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
+                let name_id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
                 faces.set_shared_font_name(&descriptor_key, name_id);
                 name_id
             }

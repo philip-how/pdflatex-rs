@@ -350,19 +350,28 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
 
 ## Live evidence (2026-11-10)
 
-- `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 139 library,
-  199 `pdf_shipout` gates (the reviewed page-inclusion suite plus the filter,
+- `cargo test -j1 -p lrs-vm -p lrs-kpse` at this slice is GREEN: 141 library,
+  203 `pdf_shipout` gates (the reviewed page-inclusion suite plus the filter,
   effective-box, negative-rotation, Type1/Type1C replacement, copyfonts,
-  native-sharing and dump/load gates), 13 format, 4 glyph-map, 2 trace-suite
+  duplicate-map, same-name/different-program, multi-document and native
+  dictionary/descriptor sharing gates), 13 format, 4 glyph-map, 2 trace-suite
   tests, 12 kpse library tests and 1 kpse oracle test; the 308 trace gates are
-  unchanged. Log: `/tmp/opencode/final-full-tests.log` (rerun at final HEAD;
-  the focused PDF suite is `/tmp/opencode/pdf-shipout-final.log`).
+  unchanged. Log: `/tmp/opencode/fix-fontcache-full-tests.log`; the focused
+  PDF suite is `/tmp/opencode/pdf-shipout-new.log`.
+- The shared-identity correction was rechecked against the retained ordinary
+  repros: six `mapdup` process runs and the `sharing` same-`FontName` case
+  match their pinned pdfTeX oracles on page/form streams, font
+  identity/Widths/Encoding/CMap and 144 dpi raster. The four earlier
+  filter/box/rotation/replacement proofs still match. Evidence:
+  `/tmp/opencode/fix-fontcache-evidence/`.
 - Fresh genuine format built exactly as fmtutil invokes pdflatex:
-  `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt`, 11,325,003 bytes,
+  `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt`, 11,325,003 bytes
+  (SHA256 `0ed47e3515ce53ae777051a7ae01743cbf3f2465d586921ff0efc99804a56d4f`),
   header `LRSFMT01` schema 27 (`0x1b`); pdfTeX 4.71 s, lrs-vm 8.32 s, both
-  exit 0. It loads the 5,617-entry glyph map and resets runtime object/image
-  tables (`actual_real_format_map_and_primitives` and
-  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` pass).
+  exit 0. It still loads the 5,617-entry glyph map and resets runtime
+  object/image/font caches (`actual_real_format_map_and_primitives` and
+  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` pass);
+  the runtime identity keys required no persistent layout change or rebuild.
 - Real `graphicx`+`xcolor`+`hyperref` article including PDF pages with
   `page=2`, `trim`/`clip`/`angle=90`, explicit width/height, a native PNG and
   JPEG, and `\colorbox`: both engines exit 0 with no `!` errors, the pass-2
@@ -370,8 +379,9 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   (`09272726b6bcd93175bf0c45298a936362d70ab34e0bd87798585dcd7b0363fe`),
   and `scripts/pdf-verify.py` reports matching page count, MediaBox,
   normalized page streams and 144 dpi raster. The ignored
-  `real_pdflatex_graphicx_pdf_pages_article_matches_gates` test passes against
-  that oracle. Evidence: `/tmp/opencode/pdfarticle/`.
+  `real_pdflatex_graphicx_pdf_pages_article_matches_gates` test passes at
+  this HEAD against `/tmp/opencode/pdfarticle/oracle.pdf`. Evidence:
+  `/tmp/opencode/pdfarticle/`.
 
 `pdf-fonts.py` remains the semantic font gate. For copied fonts it compares
 the source identity/widths/encoding/CMap; for replaced fonts it compares the

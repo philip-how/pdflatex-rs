@@ -5586,7 +5586,11 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
         );
         let font = fonts[0];
         assert_eq!(fact_field(font, "base"), "CMR10", "{facts}");
-        assert_eq!(fact_field(font, "descriptor"), fact_number(descriptor), "{facts}");
+        assert_eq!(
+            fact_field(font, "descriptor"),
+            fact_number(descriptor),
+            "{facts}"
+        );
         assert!(!facts.contains("CMBX10"), "later alias leaked:\n{facts}");
         let ids = (
             fact_field(descriptor, "fontfile").to_string(),
@@ -5635,7 +5639,10 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
         "10056",
         "the subset-tagged source program must be copied:\n{facts}"
     );
-    assert!(!facts.contains("CMBX10"), "unavailable first link fell through:\n{facts}");
+    assert!(
+        !facts.contains("CMBX10"),
+        "unavailable first link fell through:\n{facts}"
+    );
 }
 
 #[test]
@@ -5658,7 +5665,9 @@ fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
         assert_eq!(programs.len(), 2, "{facts}");
         assert_eq!(fonts.len(), 2, "{facts}");
         assert!(
-            descriptors.iter().all(|line| fact_field(line, "name") == "CMR10"),
+            descriptors
+                .iter()
+                .all(|line| fact_field(line, "name") == "CMR10"),
             "both source faces carry /FontName /CMR10:\n{facts}"
         );
         assert_ne!(
@@ -5767,7 +5776,11 @@ fn pdf_multiple_source_documents_share_program_but_keep_source_widths_and_cmap()
         .copied()
         .filter(|line| fact_field(line, "descriptor") == fact_number(regular))
         .collect();
-    assert_eq!(imported.len(), 2, "both source fonts share the descriptor:\n{facts}");
+    assert_eq!(
+        imported.len(),
+        2,
+        "both source fonts share the descriptor:\n{facts}"
+    );
     assert_ne!(
         fact_field(imported[0], "widths"),
         fact_field(imported[1], "widths"),
@@ -5817,7 +5830,11 @@ fn pdf_native_font_dictionary_sharing_stays_tfm_scoped() {
     assert_eq!(programs.len(), 1, "{facts}");
     assert_eq!(fonts.len(), 2, "{facts}");
     assert_eq!(fact_field(descriptors[0], "name"), "CMBX10", "{facts}");
-    assert_eq!(fact_field(descriptors[0], "fontfile"), fact_number(programs[0]), "{facts}");
+    assert_eq!(
+        fact_field(descriptors[0], "fontfile"),
+        fact_number(programs[0]),
+        "{facts}"
+    );
     assert_ne!(fact_number(fonts[0]), fact_number(fonts[1]), "{facts}");
     assert_ne!(
         fact_field(fonts[0], "widths"),
