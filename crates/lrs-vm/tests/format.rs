@@ -68,7 +68,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 21);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 22);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -290,7 +290,7 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 21 adds the persistent raw-object table and pdfobj whatsits.
+    // Schema 22 stores raw-object definitions as expanded token lists.
     // Every earlier header
     // must be rejected rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
