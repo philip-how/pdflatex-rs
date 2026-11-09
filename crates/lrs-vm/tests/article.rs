@@ -8,6 +8,8 @@
 //! LRS_REAL_FORMAT=/path/pdflatex.lfmt \
 //! LRS_ARTICLE_ORACLE=/path/article-oracle.pdf \
 //! LRS_ARTICLE_LONG_ORACLE=/path/article-long-oracle.pdf \
+//! LRS_ZREF_ARTICLE_ORACLE=/path/zref-oracle.pdf \
+//! LRS_ZREF_ARTICLE_AUX=/path/zref-oracle.aux \
 //! cargo test -p lrs-vm --test article -- --ignored --nocapture
 //! ```
 //!
@@ -62,6 +64,49 @@ Hello \\rotatebox{30}{Rotated} world.\n\
 \n\
 \\begin{center}\\rotatebox{90}{sideways}\\end{center}\n\
 \\end{document}\n";
+
+/// Genuine zref-savepos document: labels around text, a rule, raised and
+/// lowered boxes on page 1, and a second page.  `\zsavepos` records a
+/// deferred `\pdflastxpos`/`\pdflastypos` write, so pass 2 is real
+/// cross-run aux feedback.
+const ARTICLE_ZREF_SAVEPOS: &str = r#"\documentclass{article}
+\usepackage{zref-savepos}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+\begin{document}
+\zsavepos{before}%
+First line text \zsavepos{after-text}.
+\par
+\zsavepos{before-rule}\rule{40pt}{10pt}\zsavepos{after-rule}
+\par
+\raisebox{12pt}{Raised \zsavepos{raised}}\zsavepos{after-raised}
+\par
+\raisebox{-8pt}{Lowered \zsavepos{lowered}}\zsavepos{after-lowered}
+\par
+\typeout{ZPOS-P1:before=\zposx{before},\zposy{before}}
+\typeout{ZPOS-P1:after-text=\zposx{after-text},\zposy{after-text}}
+\typeout{ZPOS-P1:before-rule=\zposx{before-rule},\zposy{before-rule}}
+\typeout{ZPOS-P1:after-rule=\zposx{after-rule},\zposy{after-rule}}
+\typeout{ZPOS-P1:raised=\zposx{raised},\zposy{raised}}
+\typeout{ZPOS-P1:after-raised=\zposx{after-raised},\zposy{after-raised}}
+\typeout{ZPOS-P1:lowered=\zposx{lowered},\zposy{lowered}}
+\typeout{ZPOS-P1:after-lowered=\zposx{after-lowered},\zposy{after-lowered}}
+\newpage
+\zsavepos{page2-before}%
+Second page text \zsavepos{page2-text}.
+\par
+\zsavepos{page2-before-rule}\rule{\textwidth}{0.4pt}\zsavepos{page2-after-rule}
+\par
+\raisebox{20pt}{\zsavepos{page2-raised}}\zsavepos{page2-after-raised}
+\par
+\typeout{ZPOS-P2:page2-before=\zposx{page2-before},\zposy{page2-before}}
+\typeout{ZPOS-P2:page2-text=\zposx{page2-text},\zposy{page2-text}}
+\typeout{ZPOS-P2:page2-before-rule=\zposx{page2-before-rule},\zposy{page2-before-rule}}
+\typeout{ZPOS-P2:page2-after-rule=\zposx{page2-after-rule},\zposy{page2-after-rule}}
+\typeout{ZPOS-P2:page2-raised=\zposx{page2-raised},\zposy{page2-raised}}
+\typeout{ZPOS-P2:page2-after-raised=\zposx{page2-after-raised},\zposy{page2-after-raised}}
+\end{document}
+"#;
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -123,6 +168,81 @@ fn smoke(tag: &str, source: &str, pages: usize, oracle: &str) {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// Two genuine passes.  Pass 1 writes the zref labels; pass 2 reads them
+/// through `\zposx`/`\zposy`.  The final aux must equal pinned pdfLaTeX's,
+/// and the labels must resolve to integer source coordinates in pass 2.
+fn smoke_zref_savepos(tag: &str, source: &str, pages: usize, oracle_pdf: &str, oracle_aux: &str) {
+    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let dir = std::env::temp_dir().join(format!("lrs-article-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("article.tex"), source).unwrap();
+
+    let mut logs = Vec::new();
+    for pass in 1..=2 {
+        let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+            .current_dir(&dir)
+            .args([
+                &format!("-fmt={format}"),
+                "-interaction=nonstopmode",
+                "article.tex",
+            ])
+            .output()
+            .expect("run lrs-vm");
+        let log = fs::read_to_string(dir.join("article.log")).unwrap();
+        assert!(
+            out.status.success(),
+            "article pass {pass} failed:\n{}\n{log}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            !log.lines().any(|line| line.starts_with("! ")),
+            "article pass {pass} log has errors:\n{log}"
+        );
+        logs.push(log);
+    }
+
+    assert!(
+        logs[0].contains("Rerun to get cross-references right"),
+        "pass 1 did not report the expected aux feedback:\n{}",
+        logs[0]
+    );
+    assert!(
+        !logs[1].contains("Rerun to get cross-references right"),
+        "pass 2 still needs a rerun:\n{}",
+        logs[1]
+    );
+    let expected = if pages == 1 { "1 page," } else { "2 pages," };
+    assert!(
+        logs[1].contains(&format!("Output written on article.pdf ({expected}")),
+        "article did not produce {pages} page(s):\n{}",
+        logs[1]
+    );
+
+    let mut labels = 0usize;
+    for line in logs[1].lines().filter(|line| line.starts_with("ZPOS-")) {
+        let (_, value) = line.split_once('=').expect("ZPOS line has no value");
+        let (x, y) = value.split_once(',').expect("ZPOS value has no comma");
+        x.parse::<i64>().expect("ZPOS x is not an integer");
+        y.parse::<i64>().expect("ZPOS y is not an integer");
+        labels += 1;
+    }
+    assert_eq!(labels, 14, "missing resolved zref labels:\n{}", logs[1]);
+
+    let ours_aux = fs::read(dir.join("article.aux")).expect("article wrote no aux");
+    let oracle_aux = fs::read(oracle_aux).expect("read oracle aux");
+    assert_eq!(
+        ours_aux, oracle_aux,
+        "article.aux differs from pinned pdfLaTeX"
+    );
+
+    let pdf = dir.join("article.pdf");
+    assert!(pdf.is_file(), "article wrote no PDF");
+    run_checker("pdf-verify.py", &pdf, Path::new(oracle_pdf));
+    run_checker("pdf-fonts.py", &pdf, Path::new(oracle_pdf));
+    let _ = fs::remove_dir_all(dir);
+}
+
 #[test]
 #[ignore = "requires LRS_REAL_FORMAT and LRS_ARTICLE_ORACLE"]
 fn real_pdflatex_article_matches_gates() {
@@ -151,4 +271,12 @@ fn real_pdflatex_graphicx_article_matches_gates() {
     let oracle =
         std::env::var("LRS_GRAPHICS_ARTICLE_ORACLE").expect("set LRS_GRAPHICS_ARTICLE_ORACLE");
     smoke("graphicx", ARTICLE_GRAPHICS, 1, &oracle);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT, LRS_ZREF_ARTICLE_ORACLE and LRS_ZREF_ARTICLE_AUX"]
+fn real_pdflatex_zref_savepos_article_matches_gates() {
+    let oracle = std::env::var("LRS_ZREF_ARTICLE_ORACLE").expect("set LRS_ZREF_ARTICLE_ORACLE");
+    let aux = std::env::var("LRS_ZREF_ARTICLE_AUX").expect("set LRS_ZREF_ARTICLE_AUX");
+    smoke_zref_savepos("zref-savepos", ARTICLE_ZREF_SAVEPOS, 2, &oracle, &aux);
 }

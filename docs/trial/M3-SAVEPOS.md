@@ -1,10 +1,13 @@
 # M3.6 save-position whatsit (`\pdfsavepos`, `\pdflastxpos`, `\pdflastypos`)
 
 Status: implementation slice on `t3/native-pdf-savepos` from reviewed
-`ab01f91` (schema 19).  This slice registers the real primitives, serializes
-the typed whatsit under fresh schema **20**, and records source coordinates
-at the exact shipout list position.  It does not add destinations, links,
-annotations, forms, images, object streams or DVI output.
+`ab01f91` (schema 19), integrated at candidate `53b9c0a` with the two
+focused review corrections below.  This slice registers the real
+primitives, serializes the typed whatsit under fresh schema **20**, and
+records source coordinates at the exact shipout list position.  A genuine
+schema-20 `pdflatex.lfmt` and a two-pass `zref-savepos` article now verify
+the slice end to end.  It does not add destinations, links, annotations,
+forms, images, object streams or DVI output.
 
 ## Source semantics
 
@@ -69,6 +72,88 @@ The fixture deliberately puts deferred writes immediately after each
 `\pdfsavepos`, so the write expansion is a live probe of the value at that
 list position.  The first line is the immediate-construction control.
 
+## Genuine schema-20 format
+
+Built with the release engine from the pinned `pdflatex.ini` exactly as
+fmtutil invokes it, with no stubs, input patches, cache fallback or
+injected old-format meanings:
+
+```sh
+KEEP=1 scripts/vm-latex-fmt.sh none
+```
+
+The retained work directory is `/tmp/lrs-vm-latex-fmt.U9fB9V`; the real
+format is `/tmp/lrs-vm-latex-fmt.U9fB9V/ours/pdflatex.lfmt`, 11,318,934
+bytes with header `LRSFMT01` and schema 20.  Both engine processes exited
+0 (pinned pdfTeX 4.72 s, lrs-vm 8.22 s) and both actually dumped and
+reloaded their formats.  The driver still exits 1 because the diagnostic
+comparison first differs at normalized line 1399 on dump statistics:
+lrs-vm prints font lines such as `\font\nullfont=nullfont` where pdfTeX
+prints `31005 strings of total length 794083`.  That is the already-known
+header/dump-statistics boundary; the normalizer was not weakened and the
+comparison is not a pass claim.
+
+Loading the retained format with the diagnostic
+`actual_real_format_map_and_primitives` gate reports 5,617 unique glyph
+map entries (5,404 Numeric, 213 RawHex, 0 Undefined, 953 `tfm:` keys).
+A probe against the loaded format prints `RESET=0,0` before any shipout,
+`MEANING=\pdfsavepos`, aliases `\pdfsavepos`, `\pdflastxpos`,
+`\pdflastypos`, and `FONT=cmr10`, byte-identical to pinned pdfLaTeX, with
+exit 0 and no `!` errors.  The runtime pair is therefore reset on format
+load, not serialized.  Old formats are rejected cleanly: retained schema-17
+and schema-18 files report `has format version 17/18, expected 20`, and
+the format suite's synthetic headers 0..19 all reject.
+
+## zref-savepos two-pass article
+
+The genuine source is retained at
+`/tmp/schema20-acceptance/zref/zref-savepos.tex`.  It uses the real
+`zref-savepos` package and places labels before and after text, a rule,
+raised/lowered boxes on page 1, plus labels before/after content on
+page 2.  Ours ran with the fresh format above; pinned pdfLaTeX ran the
+same source with its installed format.  Both engines ran two passes:
+
+- pass 1 wrote the aux labels and asked for a rerun; pass 2 resolved
+  `\zposx`/`\zposy` and did not ask again;
+- `article.aux` after pass 1 and after pass 2 is byte-identical between
+  lrs-vm and pinned pdfLaTeX, and stable across passes;
+- both engines exit 0 with no `!` errors or missing-command diagnostics;
+- `scripts/pdf-verify.py` matches 2 pages, MediaBox, decompressed streams
+  and the same 144 dpi rasters; `scripts/pdf-fonts.py` matches font
+  identity/encoding/widths/ToUnicode and CMaps.
+
+The exact page-1 source integers (`\zposx,\zposy`) from pass 2, identical
+to pinned pdfLaTeX, are:
+
+```text
+before=8799518,47171296          after-text=13001111,46515936
+before-rule=8799518,46515936     after-rule=11420958,45729504
+raised=10923979,45208857         after-raised=10923979,44422425
+lowered=11395474,43111705        after-lowered=11395474,43635993
+```
+
+Page 2: `page2-before=8799518,47171296`,
+`page2-text=13914976,46515936`,
+`page2-before-rule=8799518,46388505`,
+`page2-after-rule=31409438,45729504`,
+`page2-raised=8799518,45663968`,
+`page2-after-raised=8799518,44353248`.  These are the actual deferred
+`\pdflastxpos`/`\pdflastypos` values, not constants.
+
+The opt-in gate `real_pdflatex_zref_savepos_article_matches_gates` in
+`crates/lrs-vm/tests/article.rs` runs both passes, requires the rerun
+marker only on pass 1, parses all 14 resolved integer pairs, compares
+`article.aux` byte-for-byte with the pinned oracle and runs the PDF gates.
+It needs `LRS_REAL_FORMAT`, `LRS_ZREF_ARTICLE_ORACLE` and
+`LRS_ZREF_ARTICLE_AUX`; it is ignored in normal runs like the other
+article gates.  Retained evidence is under
+`/tmp/schema20-acceptance/zref/` (source, both engines' pass-1/pass-2
+terminals, logs, aux files, PDFs, `pdf-verify.log`, `pdf-fonts.log` and the
+article gate log); the oracle PDF/aux are
+`/tmp/schema20-acceptance/zref/crossrun/oracle/article.pdf` and
+`article-pass2.aux`.  Format-build and focused-repro logs are in
+`/tmp/schema20-acceptance/`.
+
 ## Gaps
 
 - DVI output does not exist, so the DVI offset variant at `:36175` is only
@@ -76,11 +161,10 @@ list position.  The first line is the immediate-construction control.
   unsupported state.
 - Forms/xobjects (`pdf_xform_height + pdf_xform_depth - cur_v`) remain out of
   scope with the rest of the form layer.
-- No zref-savepos package-level probe yet: a genuine fresh schema-20
-  format containing the new primitive meanings must be built first.  Retained
-  schema-19 and older formats are correctly rejected; they cannot supply
-  these meanings.  That fresh-format build plus the zref probe is the exact
-  next step after this checkpoint.
+- The format driver comparison remains diagnostic: the known dump-statistics
+  and banner/header wording differences above are not normalized away.
+  Full M1 acceptance and destinations/links/annotations are still later
+  layers.
 - `docs/trial/PRIMITIVES.md` was regenerated from `--list-primitives`; all
   three primitives now show `implemented`.
 
@@ -90,5 +174,9 @@ The completed Sol-high review found two defects: missing pdfsavepos meaning
 printing, and unchecked signed y subtraction. Meaning and aliases now print
 the primitive name. The source's 32-bit integer result uses explicit wrapping
 subtraction: the legal 42000pt saved-y repro yields -1542455296sp, matching
-pinned pdfTeX. A focused integration regression covers both cases. Genuine
-schema-20 format and zref-savepos package validation remain pending.
+pinned pdfTeX. A focused integration regression covers both cases. The
+focused rerun here also matches pinned pdfTeX on the retained minimal
+actual format dump/load (meaning aliases, `reset:0,0`, exact aux bytes) and
+on the legal 42000pt overflow source (exit 0, `overflow:655360,-1542455296`,
+PDF written, no panic).  The genuine schema-20 format and two-pass
+zref-savepos article above close the former pending integration gap.
