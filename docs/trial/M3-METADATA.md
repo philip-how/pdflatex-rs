@@ -112,15 +112,20 @@ runner):
 - `m39-catalog` — raw catalog bytes with duplicate `/PageMode`, forward
   page-2 openaction, exact action/catalog object IDs.
 - `m39-names` — dest name tree plus raw `\pdfnames` entries.
+- `m39-names-empty` — `\pdfnames{}` still creates the source's non-null
+  empty `/Names` dictionary.
 - `m39-outlines` — nested/open/closed counts, local numeric/named/page
   and URI actions, attr, non-ASCII/NUL/escaped/hex/empty titles, forward
   destination objects, exact object graph and PyMuPDF hierarchy.
 - `m39-trailer` — raw duplicate trailer keys, non-UTF-8 bytes, explicit
   deterministic `/ID`; an inline gate covers empty `\pdftrailerid` and
   omitted `/ID`.
+- `m39-meta-text` — real `cmr10` text/ligature plus Info/catalog/outline;
+  the content stream, 144 dpi raster and font/CMap gates are unchanged.
 
-`cargo test -p lrs-vm --test pdf_shipout` runs the full earlier PDF gate
-suite plus these fixtures.  Every marker still checks page count, all
+`cargo test -p lrs-vm --test pdf_shipout` runs 132 PDF gate tests (the
+earlier 118 plus this slice); the library suite runs 123, and all 307 trace
+gates/reload remain green.  Every marker still checks page count, all
 MediaBoxes, normalized streams independent of the raster, and the same
 144 dpi raster; `scripts/pdf-fonts.py` gates font identity/encoding/
 widths/ToUnicode.  Outline/catalog/name objects are compared as complete
