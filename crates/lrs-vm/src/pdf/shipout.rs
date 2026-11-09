@@ -2115,6 +2115,12 @@ impl Vm {
             }
         })?;
         let group = import::page_group(&source, page_id).cloned();
+        if entry.group_ref != 0 && group.is_none() {
+            return Err(ShipoutError::PdfError {
+                primitive: "image",
+                message: "PDF inclusion: /Group dict missing",
+            });
+        }
         let page_keys = [
             b"LastModified".as_slice(),
             b"Metadata",
@@ -2147,7 +2153,6 @@ impl Vm {
         } else {
             "."
         };
-        let mut extra_objects: Vec<(PdfObjId, Vec<u8>)> = Vec::new();
         let mut warnings: Vec<Vec<u8>> = Vec::new();
         let mut body = b"<<\n/Type /XObject\n/Subtype /Form\n/FormType 1\n".to_vec();
         if suppress & 2 == 0 {
@@ -2174,7 +2179,7 @@ impl Vm {
                     );
                 }
             }
-            let rotate = info.rotate;
+            let rotate = info.raw_rotate;
             if rotate != 0 && rotate % 90 == 0 {
                 let scale = match rotate {
                     90 => Some((0.0, -1.0, 1.0, 0.0, info.bbox[0] - info.bbox[1], info.bbox[1] + info.bbox[2])),
@@ -2271,6 +2276,9 @@ impl Vm {
                         .ok()
                         .cloned()
                         .unwrap_or(lopdf::Object::Integer(stream.content.len() as i64));
+                    let length = import::resolve_in(doc, &length)
+                        .cloned()
+                        .unwrap_or(length);
                     body.extend_from_slice(b"/Length ");
                     let text = import::copy_object(
                         doc,
@@ -2287,13 +2295,16 @@ impl Vm {
                     body.push(b'\n');
                     if let Ok(filter) = stream.dict.get(b"Filter") {
                         if !matches!(filter, lopdf::Object::Null) {
+                            let filter = import::resolve_in(doc, filter)
+                                .cloned()
+                                .unwrap_or_else(|| filter.clone());
                             body.extend_from_slice(b"/Filter ");
                             let text = import::copy_object(
                                 doc,
                                 &mut self.state.pdf_objects,
                                 map,
                                 queue,
-                                filter,
+                                &filter,
                             )
                             .map_err(|_| ShipoutError::PdfError {
                                 primitive: "image",
@@ -2303,13 +2314,16 @@ impl Vm {
                             body.push(b'\n');
                             if let Ok(params) = stream.dict.get(b"DecodeParms") {
                                 if !matches!(params, lopdf::Object::Null) {
+                                    let params = import::resolve_in(doc, params)
+                                        .cloned()
+                                        .unwrap_or_else(|| params.clone());
                                     body.extend_from_slice(b"/DecodeParms ");
                                     let text = import::copy_object(
                                         doc,
                                         &mut self.state.pdf_objects,
                                         map,
                                         queue,
-                                        params,
+                                        &params,
                                     )
                                     .map_err(|_| ShipoutError::PdfError {
                                         primitive: "image",
@@ -2383,9 +2397,6 @@ impl Vm {
         // map live; later inclusions of the same file reuse the copied fonts,
         // resources and objects.  Keep both the parsed document and map.
         self.state.pdf_imports.insert(entry.name.clone(), source);
-        for (object, body) in extra_objects.drain(..) {
-            self.state.pdf_objects.put(object, body);
-        }
         Ok(())
     }
 

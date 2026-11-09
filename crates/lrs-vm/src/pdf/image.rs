@@ -7,10 +7,10 @@
 //! byte-level PNG/JPEG readers.  Emitted streams/dictionaries are runtime
 //! only and live with the rest of the PDF writer.
 //!
-//! PDF page import and JBIG2 are deliberately visible boundaries: their
-//! headers/extensions are recognised exactly as the source detects them, then
-//! the scan fails instead of substituting an external renderer or a fake
-//! image.
+//! PDF page import is implemented separately in `pdf::import`; the byte
+//! reader here keeps PNG/JPEG metadata and deliberately rejects direct PDF
+//! parsing (the page selector and page box are part of the inclusion API).
+//! JBIG2 remains a visible boundary.
 
 use serde::{Deserialize, Serialize};
 
@@ -408,7 +408,7 @@ impl ImageError {
             ImageError::ReadingFailed => "reading image file failed",
             ImageError::UnknownType => "unknown type of image",
             ImageError::UnsupportedPdf => {
-                "PDF page import is not implemented in this image-only slice"
+                "PDF page needs page selection metadata"
             }
             ImageError::UnsupportedJbig2 => {
                 "JBIG2 image inclusion is not implemented in this image-only slice"

@@ -87,7 +87,10 @@ pub struct PageInfo {
     pub pages: i32,
     /// Effective selected box in source `PDFRectangle` order.
     pub bbox: [f64; 4],
+    /// Normalized `epdf_rotate` (`%360`, negative made positive).
     pub rotate: i32,
+    /// The raw page `/Rotate` used by `write_epdf`'s matrix switch.
+    pub raw_rotate: i32,
     /// Source `bp2int` values (`epdf_orig_x`, `epdf_orig_y`).
     pub orig_x: i32,
     pub orig_y: i32,
@@ -195,10 +198,8 @@ impl SourceDocument {
         } else {
             (bbox[3], bbox[1])
         };
-        let rotate = self
-            .inherited_int(dict, b"Rotate")
-            .unwrap_or(0)
-            .rem_euclid(360);
+        let raw_rotate = self.inherited_int(dict, b"Rotate").unwrap_or(0);
+        let rotate = raw_rotate.rem_euclid(360);
         let has_group = dict.get(b"Group").is_ok();
         let user_unit = self
             .inherited_number(dict, b"UserUnit")
@@ -209,6 +210,7 @@ impl SourceDocument {
                 pages: page_count,
                 bbox: [x1, y1, x2, y2],
                 rotate,
+                raw_rotate,
                 orig_x: bp2int(x1),
                 orig_y: bp2int(y1),
                 width: bp2int(x2 - x1),

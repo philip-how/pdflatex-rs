@@ -306,7 +306,7 @@ CMYK: \includegraphics[width=2cm]{cmyk.jpg}
 /// Genuine graphicx PNG+JPEG article through the real pdflatex format.
 /// Run explicitly with `LRS_REAL_FORMAT` and `LRS_IMAGE_ARTICLE_ORACLE`.
 #[test]
-#[ignore = "requires a genuine schema-26 pdflatex.lfmt and a pinned image-article oracle"]
+#[ignore = "requires a genuine schema-27 pdflatex.lfmt and a pinned image-article oracle"]
 fn real_pdflatex_graphicx_images_article_matches_gates() {
     let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let oracle = std::env::var("LRS_IMAGE_ARTICLE_ORACLE").expect("set LRS_IMAGE_ARTICLE_ORACLE");

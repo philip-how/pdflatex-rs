@@ -5164,6 +5164,36 @@ fn pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects() {
         text.contains("/FontFile") && text.contains("/ToUnicode"),
         "embedded font program/CMap were not copied:\n{text}"
     );
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import re, sys, fitz
+ours = fitz.open(sys.argv[1])
+oracle = fitz.open(sys.argv[2])
+assert [p.get_text() for p in ours] == [p.get_text() for p in oracle], "extracted page text differs"
+def cmaps(doc):
+    found = []
+    for page in doc:
+        for xref, _ext, _kind, _base, _res, _enc in page.get_fonts():
+            body = doc.xref_object(xref)
+            match = re.search(r"/ToUnicode (\d+) 0 R", body)
+            if match:
+                found.append(doc.xref_stream(int(match.group(1))).decode("latin1"))
+    return sorted(found)
+assert cmaps(ours) == cmaps(oracle), "imported ToUnicode CMaps differ"
+"#,
+        ])
+        .arg(run.pdf())
+        .arg(pdf_dir().join("oracle/m311-pdf-basic.pdf"))
+        .output()
+        .expect("run PDF text/CMap comparison");
+    assert!(
+        out.status.success(),
+        "imported text/CMap gate failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -5528,6 +5558,111 @@ fn image_format_load_reopens_a_changed_file() {
         "load did not use the replacement palette image:\n{text}"
     );
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pdf_inclusion_metadata_suppression_and_obsolete_options_match_source() {
+    let suppressed = run_inline(
+        "pdf-suppress",
+        "\\pdfminorversion=7\\pdfsuppressptexinfo=15\
+         \\pdfximage page 1 {pdf-text.pdf}\
+         \\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+    );
+    assert!(suppressed.success, "{}", suppressed.log);
+    let pdf = fs::read(suppressed.pdf()).expect("read suppressed PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        !text.contains("/PTEX.FileName")
+            && !text.contains("/PTEX.PageNumber")
+            && !text.contains("/PTEX.InfoDict"),
+        "\\pdfsuppressptexinfo did not remove all PTEX keys:\n{text}"
+    );
+
+    let underscore = run_inline(
+        "pdf-underscore",
+        "\\pdfminorversion=7\\pdfptexuseunderscore=1\
+         \\pdfximage page 1 {pdf-text.pdf}\
+         \\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+    );
+    assert!(underscore.success, "{}", underscore.log);
+    let pdf = fs::read(underscore.pdf()).expect("read underscore PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/PTEX_FileName") && text.contains("/PTEX_PageNumber"),
+        "\\pdfptexuseunderscore did not rename the source metadata keys:\n{text}"
+    );
+
+    let obsolete = run_inline(
+        "pdf-obsolete",
+        "\\pdfminorversion=7\\pdfoptionalwaysusepdfpagebox=1\
+         \\pdfximage page 1 {pdf-inherited.pdf}\
+         \\message{B1=\\pdfximagebbox\\pdflastximage1 B4=\\pdfximagebbox\\pdflastximage4}",
+        false,
+    );
+    assert!(obsolete.success, "{}", obsolete.log);
+    assert!(
+        obsolete.log.contains(
+            "pdfTeX warning (PDF inclusion): Primitive \\pdfoptionalwaysusepdfpagebox is obsolete; use \\pdfpagebox instead."
+        ),
+        "obsolete pagebox warning differs:\n{}",
+        obsolete.log
+    );
+    assert!(
+        obsolete.log.contains("B1=-20.075ptB4=70.2625pt"),
+        "obsolete pagebox did not select MediaBox:\n{}",
+        obsolete.log
+    );
+}
+
+#[test]
+fn pdf_version_error_levels_match_source_warning_error_and_silence() {
+    let warned = run_inline(
+        "pdf-version-warn",
+        "\\pdfminorversion=4\\pdfinclusionerrorlevel=0\
+         \\pdfximage page 1 {pdf-text.pdf}\
+         \\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+    );
+    assert!(warned.success, "{}", warned.log);
+    assert!(
+        warned.log.contains(
+            "pdfTeX warning: pdftex (file ./pdf-text.pdf): PDF inclusion: found PDF version <1.5>, but at most version <1.4> allowed"
+        ),
+        "version warning differs:\n{}",
+        warned.log
+    );
+
+    let silent = run_inline(
+        "pdf-version-silent",
+        "\\pdfminorversion=4\\pdfinclusionerrorlevel=-1\
+         \\pdfximage page 1 {pdf-text.pdf}\
+         \\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+    );
+    assert!(silent.success, "{}", silent.log);
+    assert!(
+        !silent.log.contains("PDF inclusion: found PDF version"),
+        "errorlevel -1 still warned:\n{}",
+        silent.log
+    );
+
+    let fatal = run_inline(
+        "pdf-version-fatal",
+        "\\pdfminorversion=4\\pdfinclusionerrorlevel=1\
+         \\pdfximage page 1 {pdf-text.pdf}",
+        false,
+    );
+    assert!(!fatal.success, "{}", fatal.log);
+    assert!(
+        fatal.log.contains(
+            "PDF inclusion: found PDF version <1.5>, but at most version <1.4> allowed"
+        ),
+        "version error differs:\n{}",
+        fatal.log
+    );
+    assert!(!fatal.pdf().exists(), "errorlevel 1 wrote a PDF");
 }
 
 #[test]

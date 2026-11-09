@@ -162,7 +162,7 @@ fn reloaded_format_can_define_and_replace_entries() {
 }
 
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-26 pdflatex.lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-27 pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");

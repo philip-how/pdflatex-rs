@@ -55,8 +55,12 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // XObjects: the persistent source image table (`dumpimagemeta`), the
 // `obj_type_ximage` slots with scanned dimensions/expanded attr tokens, and
 // `\pdfrefximage` whatsits.  Runtime file handles/decoded pixels are never
-// serialized; load reopens each image file as `undumpimagemeta` does.  Every
-// 0..=26 header is rejected.
+// serialized; load reopens each image file as `undumpimagemeta` does.
+// Schema 27 adds PDF-page image metadata (`page_box`/`selected_page`), page
+// rotation and page-box origin/extent fields to the persistent image table;
+// the opened PDF document, its source-object map and copied output objects
+// stay runtime-only and are rebuilt from the file.  Every 0..=26 header is
+// rejected.
 const VERSION: u32 = 27;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
