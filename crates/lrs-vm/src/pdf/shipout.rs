@@ -164,6 +164,7 @@ impl Vm {
                     self.history = crate::cmd::FATAL_ERROR_STOP;
                     self.done = true;
                     self.fatal = true;
+                    self.pdf_aborted = true;
                 }
                 ShipoutError::UnmatchedPdfSaves(n) => {
                     // `pdftex_fail` (`utils.c:1367`): `!pdfTeX error:
@@ -179,6 +180,7 @@ impl Vm {
                     self.history = crate::cmd::FATAL_ERROR_STOP;
                     self.done = true;
                     self.fatal = true;
+                    self.pdf_aborted = true;
                 }
                 _ => self.fatal_error(&format!("*** (lrs-vm: {})", e.message())),
             }

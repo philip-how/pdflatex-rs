@@ -373,6 +373,11 @@ fn invalid_setmatrix_is_a_fatal_pdf_error_without_output() {
         run.log
     );
     assert!(!run.pdf().exists(), "fatal setmatrix wrote a PDF");
+    assert!(
+        !run.log.contains("No pages of output."),
+        "pdftex_fail must skip the normal page postlude:\n{}",
+        run.log
+    );
 }
 
 #[test]
@@ -390,6 +395,11 @@ fn unmatched_pdfsave_aborts_after_traversal_without_output() {
         run.log
     );
     assert!(!run.pdf().exists(), "unmatched save wrote a PDF");
+    assert!(
+        !run.log.contains("No pages of output."),
+        "pdftex_fail must skip the normal page postlude:\n{}",
+        run.log
+    );
 }
 
 #[test]
@@ -1415,6 +1425,9 @@ fn backend_primitives_fail_visibly_in_dvi_mode() {
     for (tag, primitive) in [
         ("dvi-lit", "\\pdfliteral{1 0 0 rg}"),
         ("dvi-col", "\\pdfcolorstack 0 pop\\relax"),
+        ("dvi-save", "\\pdfsave"),
+        ("dvi-restore", "\\pdfrestore"),
+        ("dvi-matrix", "\\pdfsetmatrix{1 0 0 1}"),
     ] {
         let run = run_inline(
             tag,

@@ -201,6 +201,8 @@ M3.4 literals and color stacks are implemented on the M3.4 candidate
 (`M3-COLOUR.md`): `\pdfliteral` with all three text/CTM modes, late
 shipout expansion, `\pdfcolorstackinit`/`\pdfcolorstack` with genuine page
 stacks and replay, and the thin-rule half-sp correction.  Schema is **18**;
+the graphics-state slice supersedes it with schema **19**
+(`M3-TRANSFORMS.md`).
 the real schema-18 pdflatex format runs `color`/`xcolor` articles with no
 stubs and matches the pinned oracle gates.  Remaining layers are resources/
 links/destinations/annotations/specials, images/forms/metadata, remaining

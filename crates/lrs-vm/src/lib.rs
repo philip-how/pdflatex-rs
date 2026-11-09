@@ -348,6 +348,9 @@ pub struct Vm {
     /// Deferred `\openout`/`\write`/`\closeout` are skipped in that state.
     /// Render-only and never serialized.
     pub(crate) doing_leaders: bool,
+    /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
+    /// TeX's normal `No pages of output.` postlude.  Runtime only.
+    pub(crate) pdf_aborted: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -525,6 +528,7 @@ impl Vm {
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
             doing_leaders: false,
+            pdf_aborted: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -1165,7 +1169,7 @@ impl Vm {
         // the physical page count/byte summary.  A document with no accepted
         // pages leaves no PDF file and reports `No pages of output.`.
         let pdf_summary = self.finish_pdf_output();
-        if self.total_pages == 0 {
+        if self.total_pages == 0 && !self.pdf_aborted {
             self.print_nl("");
             self.print_str("No pages of output.");
             self.print_ln();
