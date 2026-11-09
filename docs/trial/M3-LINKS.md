@@ -32,10 +32,11 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
 - `\pdfstartlink`/`\pdfendlink` are horizontal-mode primitives; vertical
   mode is the source fatal `pdf_error` (`:34924-34945`).  `StartLink`
   stores the rule dimensions, optional expanded `attr` tokens and an action.
-- Actions parse `user`, `goto`, `thread`, optional `file`, `page`/`name`/
-  `num` identifiers and `newwindow`/`nonewwindow` with the source ordering
-  and validation (`:34774-34868`).  Type `thread` action records are
-  emitted, but thread/bead construction remains a later layer.
+- Actions parse `user`, `goto`, optional `file`, `page`/`name`/`num`
+  identifiers and `newwindow`/`nonewwindow` with the source ordering and
+  validation (`:34774-34868`).  `thread` actions are a visible first-slice
+  fatal boundary: article-thread/bead construction and the `/Threads`
+  catalog are later.
 - Every token-bearing field uses `scan_pdf_ext_toks` (`scan_toks(false,
   true)`): macros expand at box construction, while annotation dictionaries,
   attribute dictionaries, file/page names and user action payloads call
@@ -85,7 +86,7 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
   action is a raw `user` action, optional `attr` bytes, `/Rect`, and the
   action (`:19605-19624`).  Action output preserves the source
   `/F`/`/NewWindow` handling, local `GoTo` destinations, `GoToR` page/name
-  forms, `Thread` references, and raw user dictionaries.
+  forms and raw user dictionaries.
 - `set_rect_dimens` (`:36434-36462`) ports running `width`/`height`/`depth`
   from the enclosing h/vbox, exact `\pdflinkmargin`/`\pdfdestmargin`
   application, and the source order “matrix transform first, margin second.”
@@ -124,7 +125,7 @@ and was not used.  Live oracles are pdfTeX 3.141592653-2.6-1.40.29.
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` runs **111** tests (18 new) and
+`cargo test -p lrs-vm --test pdf_shipout` runs **112** tests (19 new) and
 the library suite **117**.  The 307 trace gates and all earlier PDF
 fixtures/normalizers are unchanged; nothing is normalized away beyond
 existing whitespace/token-spacing handling.  Committed pinned oracles:
@@ -135,8 +136,9 @@ existing whitespace/token-spacing handling.  Committed pinned oracles:
 - `m38-names8` — balanced two-leaf name tree and `/Limits`/`/Dests`/
   catalog `/Names`.
 - `m38-dest-crosspage` — scan-time duplicate detection across pages.
-- `m38-links` — local num/name GoTo, raw URI user action with attrs,
-  remote file/page `/NewWindow`, forward page action, exact object ids.
+- `m38-links` — forward and backward local num/name GoTo, raw URI user
+  action with attrs, remote file/page `/NewWindow`, remote named
+  `/nonewwindow`, forward page action and exact object ids.
 - `m38-missing` — missing numeric, named and forward-page references,
   source warning order and fixed `/Fit` objects.
 - `m38-spanned` — multiline and cross-page running links, segment
@@ -199,9 +201,9 @@ package path is not silently accepted.
 - `\pdfdest struct` and action `struct` destinations are a visible
   first-slice fatal boundary; regular numeric/named destinations, forward
   references and missing references are implemented.
-- Thread action records parse and emit local/remote references, but
-  `\pdfthread`, `\pdfstartthread`, `\pdfendthread` and bead construction
-  are not implemented.
+- `thread` actions, `\pdfthread`, `\pdfstartthread`, `\pdfendthread`,
+  bead construction and the `/Threads` catalog are a visible first-slice
+  fatal boundary.
 - Link/annotation rectangles inside leader replicas: pdfTeX stores all
   replica annotations' pointer at one shared whatsit node, so every
   emitted `/Rect` reads that node's final (and in the pinned binary

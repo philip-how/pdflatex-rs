@@ -427,7 +427,7 @@ impl Vm {
     /// visible first-slice boundary; the other source forms are parsed fully.
     fn scan_action(&mut self) -> Option<crate::pdf::link::PdfAction> {
         use crate::pdf::link::{PdfAction, PdfActionKind};
-        let kind = if self.scan_keyword("user") {
+        let kind: Option<bool> = if self.scan_keyword("user") {
             let tokens = TokenList::new(self.scan_toks(false, true));
             return Some(PdfAction {
                 file: None,
@@ -437,7 +437,11 @@ impl Vm {
         } else if self.scan_keyword("goto") {
             None
         } else if self.scan_keyword("thread") {
-            Some(true)
+            self.pdf_error_scan(
+                "ext1",
+                "article-thread actions are not implemented in this links slice",
+            );
+            return None;
         } else {
             self.pdf_error_scan("ext1", "action type missing");
             return None;

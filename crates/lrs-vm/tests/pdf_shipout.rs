@@ -2967,3 +2967,20 @@ fn transformed_fit_destination_variants_match_pdftex() {
         "CTM-transformed destination variants differ from pinned pdfTeX"
     );
 }
+
+#[test]
+fn article_thread_actions_are_an_explicit_first_slice_boundary() {
+    let run = run_inline(
+        "m38-thread-action",
+        "\\shipout\\vbox{\\hbox{\\pdfstartlink thread num 1\\hbox{a}\\pdfendlink}}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("article-thread actions are not implemented in this links slice"),
+        "{}",
+        run.log
+    );
+    assert!(!run.pdf().exists(), "thread action wrote a PDF");
+}

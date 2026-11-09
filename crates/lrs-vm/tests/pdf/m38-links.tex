@@ -9,7 +9,11 @@
  \hbox to 100pt{\pdfstartlink attr {/C [1 0 0]} user {/Subtype /Link /A << /S /URI /URI (http://example.com/x) >>}\kern 5pt\hbox{Z}\pdfendlink\hfil}%
  \hbox to 100pt{\pdfstartlink width 20pt height 4pt depth 1pt goto file {other.pdf} page 3 {/XYZ 0 0 0} newwindow\kern 5pt\hbox{W}\pdfendlink\hfil}%
  \hbox to 100pt{\pdfstartlink goto page 2 {/Fit}\kern 5pt\hbox{P}\pdfendlink\hfil}%
+ \hbox to 100pt{\pdfstartlink width 8pt height 3pt depth 1pt goto file {other.pdf} name {Far} nonewwindow\kern 2pt\hbox{R}\pdfendlink\hfil}%
  \pdfdest num 10 fit
 }
-\shipout\vbox{\hbox{\pdfdest name {Named} xyz zoom 500\hbox{N}}\hrule width 5pt height 2pt}
+\shipout\vbox{\hbox{\pdfdest name {Named} xyz zoom 500\hbox{N}}%
+ \hbox{\pdfstartlink width 8pt height 4pt depth 1pt goto num 10\hbox{B}\pdfendlink
+       \pdfstartlink goto name {Named}\hbox{C}\pdfendlink}%
+ \hrule width 5pt height 2pt}
 \end

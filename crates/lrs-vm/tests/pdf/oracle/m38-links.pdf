@@ -1,6 +1,6 @@
 %PDF-1.4
 %ÐÔÅØ
-8 0 obj
+9 0 obj
 <<
 /Length 0         
 >>
@@ -8,14 +8,14 @@ stream
 
 endstream
 endobj
-7 0 obj
+8 0 obj
 <<
 /Type /Page
-/Contents 8 0 R
-/Resources 6 0 R
+/Contents 9 0 R
+/Resources 7 0 R
 /MediaBox [0 0 199.253 99.626]
-/Parent 10 0 R
-/Annots [ 1 0 R 2 0 R 3 0 R 4 0 R 5 0 R ]
+/Parent 11 0 R
+/Annots [ 1 0 R 2 0 R 3 0 R 4 0 R 5 0 R 6 0 R ]
 >>
 endobj
 1 0 obj
@@ -23,7 +23,7 @@ endobj
 /Type /Annot
 /Subtype /Link
 /Rect [7.97 85.679 16.936 101.619]
-/A << /S /GoTo /D 9 0 R >>
+/A << /S /GoTo /D 10 0 R >>
 >>
 endobj
 2 0 obj
@@ -55,18 +55,26 @@ endobj
 /Type /Annot
 /Subtype /Link
 /Rect [7.97 87.671 16.936 91.656]
-/A << /S /GoTo /D [12 0 R /Fit] >>
+/A << /S /GoTo /D [13 0 R /Fit] >>
 >>
 endobj
-9 0 obj
-[7 0 R /Fit]
-endobj
 6 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/Rect [7.97 86.675 19.925 94.645]
+/A << /F (other.pdf) /NewWindow false /S /GoToR /D (Far) >>
+>>
+endobj
+10 0 obj
+[8 0 R /Fit]
+endobj
+7 0 obj
 <<
 /ProcSet [ /PDF ]
 >>
 endobj
-14 0 obj
+17 0 obj
 <<
 /Length 49        
 >>
@@ -78,86 +86,106 @@ Q
 
 endstream
 endobj
-12 0 obj
-<<
-/Type /Page
-/Contents 14 0 R
-/Resources 13 0 R
-/MediaBox [0 0 199.253 99.626]
-/Parent 10 0 R
->>
-endobj
-11 0 obj
-<<
-/D [12 0 R /XYZ 9.963 89.664 0.500]
->>
-endobj
 13 0 obj
 <<
-/ProcSet [ /PDF ]
+/Type /Page
+/Contents 17 0 R
+/Resources 16 0 R
+/MediaBox [0 0 199.253 99.626]
+/Parent 11 0 R
+/Annots [ 14 0 R 15 0 R ]
 >>
 endobj
-10 0 obj
+14 0 obj
 <<
-/Type /Pages
-/Count 2
-/Kids [7 0 R 12 0 R]
+/Type /Annot
+/Subtype /Link
+/Rect [7.97 86.675 19.925 95.641]
+/A << /S /GoTo /D 10 0 R >>
 >>
 endobj
 15 0 obj
 <<
-/Names [(Named) 11 0 R]
-/Limits [(Named) (Named)]
+/Type /Annot
+/Subtype /Link
+/Rect [7.97 87.671 11.955 91.656]
+/A << /S /GoTo /D (Named) >>
+>>
+endobj
+12 0 obj
+<<
+/D [13 0 R /XYZ 9.963 89.664 0.500]
 >>
 endobj
 16 0 obj
 <<
-/Dests 15 0 R
+/ProcSet [ /PDF ]
 >>
 endobj
-17 0 obj
+11 0 obj
 <<
-/Type /Catalog
-/Pages 10 0 R
-/Names 16 0 R
+/Type /Pages
+/Count 2
+/Kids [8 0 R 13 0 R]
 >>
 endobj
 18 0 obj
 <<
+/Names [(Named) 12 0 R]
+/Limits [(Named) (Named)]
+>>
+endobj
+19 0 obj
+<<
+/Dests 18 0 R
+>>
+endobj
+20 0 obj
+<<
+/Type /Catalog
+/Pages 11 0 R
+/Names 19 0 R
+>>
+endobj
+21 0 obj
+<<
 /Producer (pdfTeX-1.40.29)
 /Creator (TeX)
-/CreationDate (D:20261109235455+11'00')
-/ModDate (D:20261109235455+11'00')
+/CreationDate (D:20261110001653+11'00')
+/ModDate (D:20261110001653+11'00')
 /Trapped /False
 /PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
 >>
 endobj
 xref
-0 19
+0 22
 0000000000 65535 f 
-0000000227 00000 n 
-0000000338 00000 n 
-0000000450 00000 n 
-0000000589 00000 n 
-0000000739 00000 n 
-0000000885 00000 n 
+0000000233 00000 n 
+0000000345 00000 n 
+0000000457 00000 n 
+0000000596 00000 n 
+0000000746 00000 n 
+0000000864 00000 n 
+0000001036 00000 n 
 0000000073 00000 n 
 0000000015 00000 n 
-0000000857 00000 n 
-0000001245 00000 n 
-0000001147 00000 n 
-0000001032 00000 n 
-0000001205 00000 n 
-0000000924 00000 n 
-0000001310 00000 n 
-0000001382 00000 n 
-0000001418 00000 n 
-0000001483 00000 n 
+0000001007 00000 n 
+0000001647 00000 n 
+0000001549 00000 n 
+0000001183 00000 n 
+0000001324 00000 n 
+0000001436 00000 n 
+0000001607 00000 n 
+0000001075 00000 n 
+0000001712 00000 n 
+0000001784 00000 n 
+0000001820 00000 n 
+0000001885 00000 n 
 trailer
-<< /Size 19
-/Root 17 0 R
-/Info 18 0 R
-/ID [<FCB55275F78A199AC982006CD2444E3B> <FCB55275F78A199AC982006CD2444E3B>] >>
+<< /Size 22
+/Root 20 0 R
+/Info 21 0 R
+/ID [<A25B3DDE8D6323A529A0375FA03B5598> <A25B3DDE8D6323A529A0375FA03B5598>] >>
 startxref
-1744
+2146
 %%EOF
