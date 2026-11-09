@@ -1,0 +1,14 @@
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=160pt \pdfpageheight=80pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfcompresslevel=0
+\def\halfscale{0.5 0 0 0.5}
+\def\shear{ 1 0.25 -0.25 1 }
+\shipout\vbox{%
+  \hbox{\pdfsave\pdfsetmatrix{\halfscale}\vrule width 4pt height 2pt\pdfrestore}%
+  \hbox{\pdfsave\pdfsetmatrix{\shear}\vrule width 4pt height 2pt\pdfrestore}%
+  \hbox{\pdfsave\pdfsetmatrix{0x1p1 0 0 1e0}\vrule width 2pt height 2pt\pdfrestore}%
+  \hbox{\pdfsave\pdfsetmatrix{ +.5 -0 -0 5. }\vrule width 2pt height 2pt\pdfrestore}%
+}
+\end

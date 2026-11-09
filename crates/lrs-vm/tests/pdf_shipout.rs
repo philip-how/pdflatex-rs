@@ -296,6 +296,17 @@ fn assert_one_page_summary(run: &FixtureRun) {
 }
 
 #[test]
+fn setmatrix_expands_macro_tokens_and_accepts_c99_number_forms() {
+    let run = run_clean("m35-gs-syntax", "m35-transform-syntax");
+    verify_against_oracle(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(stream.contains("0.5 0 0 0.5 0 0 cm"), "{stream}");
+    assert!(stream.contains(" 1 0.25 -0.25 1  0 0 cm"), "{stream}");
+    assert!(stream.contains("0x1p1 0 0 1e0 0 0 cm"), "{stream}");
+    assert!(stream.contains(" +.5 -0 -0 5.  0 0 cm"), "{stream}");
+}
+
+#[test]
 fn pdf_graphics_state_transforms_match_pinned_pdftex() {
     let run = run_clean("m35-gs", "m35-transform");
     verify_against_oracle(&run);

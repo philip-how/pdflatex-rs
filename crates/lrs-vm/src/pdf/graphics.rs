@@ -67,7 +67,9 @@ impl GraphicsState {
     }
 
     pub fn end_page(&mut self) -> Result<(), usize> {
-        self.page_mode = false;
+        // `pdfshipoutend` does not reset `page_mode`; only the next
+        // `pdfshipoutbegin` does.  No whatsit executes between page
+        // traversals, so this is bookkeeping fidelity.
         if self.pos_stack.is_empty() {
             Ok(())
         } else {

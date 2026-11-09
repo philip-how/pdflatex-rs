@@ -73,6 +73,9 @@ Committed fixtures and pinned pdfTeX 1.40.29 oracles under
 - `m35-transform-restore` — restore underflow and positive/negative
   misplaced-restore diagnostics (including `%u` wraparound) continue and
   still emit the source `Q` bytes.
+- `m35-transform-syntax` — expanded macro token lists, source spelling and
+  spacing preservation, hexadecimal float, `1e0`, `+.5`, `-0`, `5.` and
+  trailing-space forms.
 - Negative inline tests: `\pdfsetmatrix{1 2 3}` is a fatal no-PDF
   `Unrecognized format.`; an unmatched `\pdfsave` is a fatal no-PDF
   `1 unmatched \pdfsave after page shipout`.
@@ -81,7 +84,7 @@ Unit tests cover the four-double parser (hex/inf/NaN/junk), source matrix
 composition about the current point, save-depth rewind/underflow/unmatched
 counting, page-start position reset with matrix retention, format
 round-trip of all three whatsits, and runtime-stack reset on format load.
-`cargo test -p lrs-vm --test pdf_shipout` runs **68** tests (5 new) and the
+`cargo test -p lrs-vm --test pdf_shipout` runs **69** tests (6 new) and the
 library suite **110** tests.  The 307 trace gates and the 63 pre-existing
 PDF tests are unchanged.
 
