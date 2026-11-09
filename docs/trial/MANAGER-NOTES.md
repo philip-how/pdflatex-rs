@@ -107,10 +107,16 @@ next.  Keep it short; replace, don't append history.
    or broad document/PDF-parity claim. Full Type1 embedding, not subsetting.
 3. **M3.3b leader painting checkpoint:** origin/t3/native-pdf-leader-rendering
    f82d39b, worktree t3-0b60ab9f, clean and pushed; full suite GREEN,
-   54 PDF tests, 307 traces, schema17. One Sol-high focused review running:
-   delegation task suffix 8247d20c-85bd-4b1f-bbb9-6a78321eae57. Wait for its
-   delivered result; no polling or duplicate review. No main merge yet.
-   Any implementation continuation/corrections wait for allowed resume.
+   54 PDF tests, 307 traces, schema17. Sol-high focused review completed GO:
+   no verified in-scope blockers; four targeted tests and independent live
+   cross-checks across 227 pages passed, including boundary arithmetic,
+   direct shifts, nested text/fonts, I/O and format loading. All three new
+   oracles matched fresh generation. Evidence:
+   /tmp/leader-independent-review/REVIEW.md. Unchanged ordinary thin-rule
+   rounding discrepancy is documented outside this delta; track later.
+   No main merge yet: merge reviewed f82d39b at allowed resume, preserving
+   current pricing-policy docs; do not repeat broad review or full checks
+   without new changes. Implementation remains paused until allowed resume.
    DeepSeek only;
    port source h/v leader placement, rounding/slop, axis-specific rules,
    shifts and suppression of replicated deferred file operations. Batch
