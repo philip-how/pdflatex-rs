@@ -85,35 +85,37 @@ next.  Keep it short; replace, don't append history.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** formfix970c31c merged, schema25,
-   308tracegates/164PDFtests, full VM/kpse/trace/reload GREEN. Sol focused
-   re-review GO /tmp/forms-rereview-970c31c/REVIEW.md: both missing huge-form
-   rejection and corrupt persisted-reference blockers fixed; 21 targeted
-   tests/live graphs/PDF gates passed. Typed rejected FormDef owns no stale
-   box, slots/counters/free xref preserved, later pages survive; corrupt
-   refs rejected across arena at LOAD. No repeated broad checks/review.
-   All prior engine/font/PDF/link/metadata/core-case slices merged.
-2. **Genuine format/package evidence:** schema25 retained
-   /tmp/lrs-vm-latex-fmt.PiuHVS/ours/pdflatex.lfmt,11324631bytes,
-   5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real TikZ shading form
-   and hyperref+xcolor+graphicx two-pass articles independently match PDF/
-   fonts/aux/toc. Source written-before-dump freed-form crash independently
-   proven; retained-definition typed recovery bounded to that unsafe edge.
-   No whole-M1/PDF-parity claim; dump-statistics tail still differs.
-3. **Next implementation:** image XObjects, genuine pdfximage/refximage/
-   queries with first PNG/JPEG slice and explicit later PDF-import boundary.
-   DeepSeek isolated feature, schema26 allocated if persistence changes.
-   First isolated checkpoint fixes inherited CLI recovered-error status:
-   source errors exit1 but preserve later PDF; current engine exits0. Don't
-   confuse failed status with fatal abort/PDF removal; positive test helpers
-   must stay strict and recovered cases explicit. Then native image resources,
-   source dimensions/resolution/bytes/alpha and real graphicx inclusion proof.
-   One coherent batched Sol-high review before merge. Hardstop BEFORE
-   2026-11-10T00:55:00.000Z; scheduled pause enabled and verified.
-4. Later: PDF-page image import, threads/structure destinations, object
-   streams, general specials, font formats/maps/subsetting, microtype and
-   broad conformance. PLAN.md governs order. No PRs/Actions; local checks.
-   Manager brief, DeepSeek implementation, batched GPT reviews.
+1. **Reviewed trial source:** native images+CLI fe45ab1 merged, schema26,
+   308tracegates/179PDFtests; final VM/kpse/trace/reload GREEN
+   /tmp/lrs-images-header-full-tests.log. Ordinary-image/CLI focused review
+   /tmp/image-review-09b5/REVIEW.md passed pixels/alpha/dimensions/rawJPEG/
+   form-leader-reuse/format/package cases except initial extension priority;
+   fixed with header-first detection, strict stored-type reload retained,
+   new pinned opposite-extension PNG/JPEG regression. Missing ignored PDF
+   boundary-test asset replaced by tracked rules PDF. CLI recovered errors
+   now exit1 while preserving later PDF; warnings0, fataldiscard unchanged.
+   Original broad review was stopped by automatic safeguard before findings;
+   replacement scope excluded malformed/adversarial validation. No security
+   validation claim. All prior native engine/PDF slices reviewed and merged.
+2. **Genuine format/package evidence:** schema26 retained
+   /tmp/lrs-vm-latex-fmt.8znikW/ours/pdflatex.lfmt,11325003bytes,
+   5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicx+xcolor+
+   hyperref PNG/JPEG article width/height/angle/trim/clip two-pass clean,
+   aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
+   link/active~ package proofs remain scoped evidence, not broad parity.
+   Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
+3. **Next implementation:** native PDF-page image import through pdfximage,
+   ordinary unencrypted PDF profile, real parser/page tree/selected boxes/
+   rotation/resource object remapping/fonts/transparency. No raster/external
+   renderer workaround or old LayoutResult calibration. Compressed INPUT
+   xref/object streams are ordinary source PDFs, distinct from deferred output
+   object-stream support. DeepSeek isolated feature, schema27 available for
+   persistence changes; one batched correctness review before merge.
+   Hardstop BEFORE2026-11-10T00:55:00.000Z, scheduled pause verified enabled.
+4. Later: threads/structure destinations, output object streams, general
+   specials, font formats/maps/subsetting, microtype and broad conformance.
+   PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
+   DeepSeek implementation, batched GPT reviews.
 
 ## Known debts
 
