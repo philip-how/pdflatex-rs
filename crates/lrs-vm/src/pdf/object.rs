@@ -411,7 +411,7 @@ impl ObjectStore {
     /// `obj_info` of an `obj_type_xform`: the `pdf_xform_count` value used
     /// in `/Fm<number>` resource names and by `\pdfxformname`.
     pub fn form_info(&self, id: PdfObjId) -> Option<i32> {
-        let slot = self.slots.get(id.0 as usize - 1)?;
+        let slot = self.slots.get(id.0.checked_sub(1)? as usize)?;
         if slot.kind != PdfObjectKind::Form {
             return None;
         }
@@ -424,8 +424,8 @@ impl ObjectStore {
     /// `is_obj_written` for a Form XObject.  pdfTeX resets the written flag on
     /// undump, so this is deliberately runtime-only.
     pub fn form_is_written(&self, id: PdfObjId) -> bool {
-        self.slots
-            .get(id.0 as usize - 1)
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
             .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.used)
     }
 
