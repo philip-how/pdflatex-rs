@@ -80,10 +80,12 @@ Ownership seam:
   fail visibly. Chars/ligatures fail visibly until M3.2. Known non-visual
   `Ins`/`Mark`/`Adjust`/`Disc`/`Penalty` are ignored but remain owned;
   disconnected `pre_break`/`post_break`/ligature diagnostics are never painted.
-- Leaders are rejected visibly (`unsupported shipout node leaders`) rather
-  than painted as ordinary glue. Unknown specials and all PDF whatsits fail
-  visibly. Deferred `\openout`/`\write`/`\closeout` execute in exact list
-  position through `out_what`; `\language` is consumed silently.
+- Leaders are painted by the reviewed M3.3b branches (`M3-LEADERS.md`) rather
+  than rejected; deferred writes inside replicas are suppressed exactly as
+  `pdftex.web:36179-36198`, while ordinary deferred
+  `\openout`/`\write`/`\closeout` execute in list position through `out_what`.
+  Unknown specials and all PDF whatsits still fail visibly. `\language` is
+  consumed silently.
 
 ## Page termination (§1039 `its_all_over`)
 
@@ -119,8 +121,8 @@ control pin the pinned pdfTeX behaviour (page count/media, normalized streams,
 ## Explicit first-slice boundaries (visible errors)
 
 - `\pdfoutput <= 0` (no DVI backend).
-- Characters/ligatures until M3.2 fonts; leaders until reviewed M3.3b;
-  specials and PDF whatsits; unsupported structural nodes.
+- Characters/ligatures until M3.2 fonts; specials and PDF whatsits;
+  unsupported structural nodes.  Leaders are implemented per M3.3b.
 - `\pdfdraftmode > 0`, non-empty `\pdfpageattr`/`\pdfpageresources`/
   `\pdfpagesattr`, and `\pdfcompresslevel` outside 0..9.
 - `\pdfobjcompresslevel > 0` is accepted but this slice always emits a
