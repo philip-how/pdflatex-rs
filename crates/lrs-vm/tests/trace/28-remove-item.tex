@@ -1,0 +1,35 @@
+% tex.web §1257: \unskip, \unkern, \unpenalty remove only a matching
+% item at the tail; a mismatched tail and char nodes are untouched.
+\input prelude
+\showboxbreadth=100 \showboxdepth=100
+
+\setbox0=\hbox{A\hskip 2pt\unskip B}\showbox0
+\setbox0=\hbox{A\kern 2pt\unkern B}\showbox0
+\setbox0=\hbox{A\penalty 7\unpenalty B}\showbox0
+
+\setbox0=\hbox{A\hskip 2pt\unkern B}\showbox0
+\setbox0=\hbox{A\kern 2pt\unpenalty B}\showbox0
+\setbox0=\hbox{A\penalty 7\unskip B}\showbox0
+
+% The last item is a char node, not a removable item.
+\setbox0=\hbox{A\unskip\unkern\unpenalty}\showbox0
+
+% A discretionary is not traversed; the tail remains.
+\setbox0=\hbox{A\discretionary{B}{C}{D}\unskip}\showbox0
+
+% Glue carrying a leader is freed with the removed glue node.
+\setbox0=\hbox{\leaders\hrule height 1pt\hskip 3pt\unskip X}\showbox0
+
+% An alias keeps the primitive meaning and payload.
+\let\removeglue=\unskip
+\setbox0=\hbox{A\hskip 2pt\removeglue B}\showbox0
+
+% Internal vertical mode can remove glue from its own list.
+\setbox0=\vbox{\vskip 3pt\unskip\hbox{A}}\showbox0
+
+% Top-level vertical mode cannot reach the page list.  \unskip after
+% non-glue is a silent no-op; after glue it reports the source error.
+\unskip
+\vskip 1pt
+\unskip
+\end

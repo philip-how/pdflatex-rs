@@ -783,9 +783,9 @@ impl Vm {
             UN_HBOX => self.print_esc(if chr_code == 0 { "unhbox" } else { "unhcopy" }),
             UN_VBOX => self.print_esc(if chr_code == 0 { "unvbox" } else { "unvcopy" }),
             REMOVE_ITEM => self.print_esc(match chr_code {
-                0 => "unskip",
-                1 => "unkern",
-                3 => "unpenalty",
+                10 => "unskip",
+                11 => "unkern",
+                12 => "unpenalty",
                 _ => "unskip",
             }),
             HSKIP => self.print_esc(match chr_code {

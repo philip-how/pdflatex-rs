@@ -1,0 +1,90 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**28-remove-item.tex
+(./28-remove-item.tex (./prelude.tex)
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+
+! OK.
+l.6 \setbox0=\hbox{A\hskip 2pt\unskip B}\showbox0
+                                                 
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.7 \setbox0=\hbox{A\kern 2pt\unkern B}\showbox0
+                                                
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.8 ...ox0=\hbox{A\penalty 7\unpenalty B}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x2.0
+.\glue 2.0
+
+! OK.
+l.10 \setbox0=\hbox{A\hskip 2pt\unkern B}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x2.0
+.\kern 2.0
+
+! OK.
+l.11 ...ox0=\hbox{A\kern 2pt\unpenalty B}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\penalty 7
+
+! OK.
+l.12 \setbox0=\hbox{A\penalty 7\unskip B}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.15 ...=\hbox{A\unskip\unkern\unpenalty}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\discretionary
+
+! OK.
+l.18 ...{A\discretionary{B}{C}{D}\unskip}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.21 ...le height 1pt\hskip 3pt\unskip X}\showbox0
+                                                  
+
+> \box0=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.25 ...0=\hbox{A\hskip 2pt\removeglue B}\showbox0
+                                                  
+
+> \box0=
+\vbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+
+! OK.
+l.28 ...=\vbox{\vskip 3pt\unskip\hbox{A}}\showbox0
+                                                  
+
+ )
+No pages of output.

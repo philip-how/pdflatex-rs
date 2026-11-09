@@ -1392,6 +1392,95 @@ impl Vm {
         Some(boxed)
     }
 
+    /// §1257: `delete_last` for `\unskip`, `\unkern`, `\unpenalty`.
+    /// `cur_chr` is the tex.web node type (glue 10, kern 11, penalty 12).
+    pub fn delete_last(&mut self) {
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        enum NodeKind {
+            Glue,
+            Kern,
+            Penalty,
+        }
+        let wanted = match self.cur_chr {
+            10 => NodeKind::Glue,
+            11 => NodeKind::Kern,
+            12 => NodeKind::Penalty,
+            _ => return,
+        };
+        if self.mode == VMODE && self.cur_list.head.is_none() {
+            // §1257: at top level the current list has already gone to the
+            // page builder.  Apologize unless `\unskip` follows non-glue
+            // (last_glue = max_halfword in tex.web).
+            let is_glue = wanted == NodeKind::Glue;
+            if !is_glue || self.last_glue.is_some() {
+                self.you_cant();
+                let first = match wanted {
+                    NodeKind::Kern => "Try `I\\kern-\\lastkern' instead.",
+                    NodeKind::Penalty => "Perhaps you can make the output routine do it.",
+                    NodeKind::Glue => "Sorry...I usually can't take things from the current page.",
+                };
+                self.help(&[first, "Try `I\\vskip-\\lastskip' instead."]);
+                self.error();
+            }
+            return;
+        }
+        let Some(tail) = self.cur_list.tail else {
+            return;
+        };
+        // Only the tail itself is removable; a char node is never one of
+        // these item types, and any other node type is a silent no-op.
+        let tail_matches = match self.nodes.get(tail) {
+            Some(Node::Glue { .. }) => NodeKind::Glue,
+            Some(Node::Kern { .. }) => NodeKind::Kern,
+            Some(Node::Penalty { .. }) => NodeKind::Penalty,
+            _ => return,
+        };
+        if tail_matches != wanted {
+            return;
+        }
+        let Some(head) = self.cur_list.head else {
+            return;
+        };
+        if head == tail {
+            // Single-node list: the predecessor is TeX's head sentinel.
+            self.cur_list.head = None;
+            self.cur_list.tail = None;
+            self.nodes.flush_node_list(Some(tail));
+            return;
+        }
+        // Brute-force predecessor scan, skipping a discretionary's
+        // replacement list so `p` is the predecessor in the visible list.
+        // If the tail sits inside a replacement list, do nothing.
+        let mut q = head;
+        let prev = loop {
+            let mut p = q;
+            if let Some(Node::Disc { replace_count, .. }) = self.nodes.get(q) {
+                for _ in 0..*replace_count {
+                    match self.nodes.link(p) {
+                        Some(next) => p = next,
+                        None => return,
+                    }
+                }
+                if p == tail {
+                    return;
+                }
+            }
+            match self.nodes.link(p) {
+                Some(next) => q = next,
+                None => return,
+            }
+            if q == tail {
+                break p;
+            }
+        };
+        // Detach then free the removed node and its owned subtree exactly
+        // once.  A glue leader, discretionary replacement list or math
+        // sublist is freed by flush_node_list along with the item.
+        self.nodes.set_link(prev, None);
+        self.cur_list.tail = Some(prev);
+        self.nodes.flush_node_list(Some(tail));
+    }
+
     /// §1075: `\raise`, `\lower`, `\moveleft`, `\moveright`.  `chr_code` 1
     /// negates the scanned displacement (`\raise`/`\moveleft`).
     pub fn move_box(&mut self, vertical: bool) {
@@ -3248,6 +3337,10 @@ pub fn register(r: &mut crate::registry::Registry) {
     r.primitive("unvbox", UN_VBOX, 0);
     r.primitive("unvcopy", UN_VBOX, 1);
     r.primitive("penalty", BREAK_PENALTY, 0);
+    // §1257: `remove_item`; chr is tex.web's node type.
+    r.primitive("unpenalty", REMOVE_ITEM, 12);
+    r.primitive("unkern", REMOVE_ITEM, 11);
+    r.primitive("unskip", REMOVE_ITEM, 10);
     r.primitive("vrule", VRULE, 0);
     r.primitive("hrule", HRULE, 0);
     // §1054: the three leader kinds; `\shipout` is `leader_ship` with
@@ -3471,6 +3564,82 @@ mod tests {
         arena.flush_node_list(Some(copy));
         assert!(!arena.is_valid(boxed));
         assert!(!arena.is_valid(copy));
+    }
+
+    #[test]
+    fn delete_last_removes_owned_glue_leader_once() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.mode = -VMODE;
+        vm.cur_list.mode = -VMODE;
+        let rule = vm.nodes.alloc(Node::Rule {
+            width: 10,
+            height: 10,
+            depth: 0,
+        });
+        let glue = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec::default(),
+            subtype: NORMAL,
+            leader: Some(rule),
+        });
+        vm.cur_list.head = Some(glue);
+        vm.cur_list.tail = Some(glue);
+        vm.cur_chr = 10;
+        vm.delete_last();
+        assert_eq!(vm.cur_list.head, None);
+        assert_eq!(vm.cur_list.tail, None);
+        assert_eq!(vm.nodes.live_count(), 0, "removed leader subtree leaked");
+    }
+
+    #[test]
+    fn delete_last_scans_disc_replacement_and_protects_its_tail() {
+        let mut vm = Vm::new(BATCH_MODE, true);
+        vm.mode = -HMODE;
+        vm.cur_list.mode = -HMODE;
+        let disc = vm.nodes.alloc(Node::Disc {
+            replace_count: 1,
+            pre_break: None,
+            post_break: None,
+        });
+        let replaced = vm.nodes.alloc(Node::Kern {
+            width: 65536,
+            subtype: EXPLICIT,
+        });
+        let tail = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec::default(),
+            subtype: NORMAL,
+            leader: None,
+        });
+        vm.nodes.set_link(disc, Some(replaced));
+        vm.nodes.set_link(replaced, Some(tail));
+        vm.cur_list.head = Some(disc);
+        vm.cur_list.tail = Some(tail);
+        vm.cur_chr = 10;
+        vm.delete_last();
+        assert!(!vm.nodes.is_valid(tail), "visible tail glue was not freed");
+        assert!(vm.nodes.is_valid(replaced));
+        assert_eq!(vm.nodes.link(replaced), None);
+        assert_eq!(vm.cur_list.tail, Some(replaced));
+        vm.nodes.flush_node_list(Some(disc));
+
+        // A tail that is itself the discretionary replacement must stay.
+        let disc = vm.nodes.alloc(Node::Disc {
+            replace_count: 1,
+            pre_break: None,
+            post_break: None,
+        });
+        let hidden = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec::default(),
+            subtype: NORMAL,
+            leader: None,
+        });
+        vm.nodes.set_link(disc, Some(hidden));
+        vm.cur_list.head = Some(disc);
+        vm.cur_list.tail = Some(hidden);
+        vm.delete_last();
+        assert!(vm.nodes.is_valid(hidden), "replacement tail was removed");
+        assert_eq!(vm.cur_list.tail, Some(hidden));
+        vm.nodes.flush_node_list(Some(disc));
+        assert_eq!(vm.nodes.live_count(), 0);
     }
 
     #[test]

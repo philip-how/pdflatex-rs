@@ -315,6 +315,32 @@ fn running_rules_negative_parent_and_uncompressed_stream() {
 }
 
 #[test]
+fn line_broken_paragraph_baselines_match_pdftex() {
+    let run = run_ok("s3", "s3-lines");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_one_page_summary(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.matches("Td").count() >= 3,
+        "three paragraph lines need explicit baselines:\n{stream}"
+    );
+}
+
+#[test]
+fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
+    let run = run_ok("s3math", "s3-math-pages");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-math-pages.pdf (2 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn cumulative_glue_rounding_matches_pdftex() {
     let run = run_ok("s4b", "s4b-cumglue");
     verify_against_oracle(&run);

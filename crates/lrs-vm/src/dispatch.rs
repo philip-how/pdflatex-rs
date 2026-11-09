@@ -422,10 +422,8 @@ impl Vm {
                 _ => self.illegal_case(),
             },
             LEADER_SHIP => self.leader_ship(),
-            // Typesetting and other later-milestone areas.
-            REMOVE_ITEM => {
-                self.unimplemented_command();
-            }
+            // §1257: `\unskip`, `\unkern`, `\unpenalty`.
+            REMOVE_ITEM => self.delete_last(),
             _ => {
                 self.unimplemented_command();
             }
