@@ -3670,6 +3670,27 @@ fn metadata_primitives_register_source_codes_and_meanings() {
 }
 
 #[test]
+fn dvi_mode_info_catalog_and_trailer_primitives_warn_and_ignore() {
+    let run = run_inline(
+        "m39-dvi-soft",
+        "\\pdfoutput=0\\pdfinfo{/Title (X)}\\pdfcatalog{/PageMode /UseNone}\\pdftrailer{/X 1}\\pdftrailerid{seed}\\message{AFTER}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    for primitive in ["\\pdfinfo", "\\pdfcatalog", "\\pdftrailer", "\\pdftrailerid"] {
+        assert!(
+            run.log.contains(&format!(
+                "pdfTeX warning ({primitive}): not allowed in DVI mode (\\pdfoutput <= 0); ignoring it"
+            )),
+            "missing {primitive} warning:\n{}",
+            run.log
+        );
+    }
+    assert!(run.log.contains("AFTER"), "{}", run.log);
+    assert!(!run.pdf().exists());
+}
+
+#[test]
 fn duplicate_openaction_is_a_fatal_source_error() {
     let run = run_inline(
         "m39-dup-openaction",

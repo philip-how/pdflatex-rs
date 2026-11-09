@@ -307,7 +307,6 @@ impl Vm {
             self.print_str(name);
             self.print_str("): not allowed in DVI mode (\\pdfoutput <= 0); ignoring it");
             self.print_ln();
-            self.print_ln();
             if self.history == crate::cmd::SPOTLESS {
                 self.history = crate::cmd::WARNING_ISSUED;
             }

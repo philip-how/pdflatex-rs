@@ -123,7 +123,7 @@ runner):
 - `m39-meta-text` — real `cmr10` text/ligature plus Info/catalog/outline;
   the content stream, 144 dpi raster and font/CMap gates are unchanged.
 
-`cargo test -p lrs-vm --test pdf_shipout` runs 134 PDF gate tests (the
+`cargo test -p lrs-vm --test pdf_shipout` runs 135 PDF gate tests (the
 earlier 118 plus this slice); the library suite runs 123, and all 307 trace
 gates/reload remain green.  Every marker still checks page count, all
 MediaBoxes, normalized streams independent of the raster, and the same
