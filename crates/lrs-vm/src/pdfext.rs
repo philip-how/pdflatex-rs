@@ -36,7 +36,6 @@ pub const NORMAL_DEVIATE_CODE: i32 = 30;
 
 // `extension` codes (`pdftex.web` §51).
 pub const PDF_LITERAL_NODE: i32 = 7; // pdftex_first_extension_code + 0
-pub const PDF_LATE_LITERAL_NODE: i32 = 8; // pdftex_first_extension_code + 1
 pub const RESET_TIMER_CODE: i32 = 33;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
@@ -259,7 +258,7 @@ impl Vm {
     /// `@<Implement \\pdfliteral@>` (`pdftex.web:34209`).  The `shipout`
     /// keyword selects the late subtype at scan time; it is not a separate
     /// primitive.
-    fn do_pdfliteral(&mut self, _late_code: bool) {
+    fn do_pdfliteral(&mut self) {
         self.check_pdfoutput("\\pdfliteral");
         if self.done {
             return;
@@ -369,7 +368,7 @@ impl Vm {
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
         match code {
             PDF_LITERAL_NODE => {
-                self.do_pdfliteral(false);
+                self.do_pdfliteral();
                 true
             }
             PDF_COLORSTACK_NODE => {

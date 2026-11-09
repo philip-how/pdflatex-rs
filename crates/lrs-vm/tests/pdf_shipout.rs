@@ -1300,3 +1300,24 @@ fn color_stack_rgb_gray_cmyk_mix_with_glyphs_math_and_leaders() {
     assert!(stream.contains("[]0 d"), "leaders missing: {stream}");
     assert!(stream.matches("TJ").count() >= 3, "{stream}");
 }
+
+#[test]
+fn backend_primitives_fail_visibly_in_dvi_mode() {
+    for (tag, primitive) in [
+        ("dvi-lit", "\\pdfliteral{1 0 0 rg}"),
+        ("dvi-col", "\\pdfcolorstack 0 pop\\relax"),
+    ] {
+        let run = run_inline(
+            tag,
+            &format!("\\pdfoutput=0 {primitive} \\shipout\\hbox{{}}"),
+            false,
+        );
+        assert!(!run.success, "{}", run.log);
+        assert!(
+            run.log.contains("not allowed in DVI mode (\\pdfoutput <= 0)"),
+            "{}",
+            run.log
+        );
+        assert!(!run.pdf().exists(), "DVI-rejected primitive wrote a PDF");
+    }
+}

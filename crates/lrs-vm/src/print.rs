@@ -885,7 +885,6 @@ impl Vm {
                 5 => "immediate",
                 6 => "setlanguage",
                 _ if chr_code == crate::pdfext::PDF_LITERAL_NODE => "pdfliteral",
-                _ if chr_code == crate::pdfext::PDF_LATE_LITERAL_NODE => "pdfliteral shipout",
                 _ if chr_code == crate::pdfext::PDF_COLORSTACK_NODE => "pdfcolorstack",
                 _ if chr_code == crate::pdfext::PDF_GLYPH_TO_UNICODE_CODE => "pdfglyphtounicode",
                 _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
