@@ -181,7 +181,7 @@ PDF tests use explicit `run_recovered` assertions for intentional recoveries;
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **173** tests; the
+`cargo test -p lrs-vm --test pdf_shipout` now runs **174** tests; the
 library suite is **139** and the complete targeted check
 `cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN.  Committed pinned pdfTeX
 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and `tests/pdf/oracle/`:
@@ -192,8 +192,12 @@ library suite is **139** and the complete targeted check
   additionally asserts the actual decoded RGB/interlaced/palette/SMask
   pixel bytes (not just a raster comparison).
 - `m310-res` — exact `\showbox` sizes for default 72dpi, pHYs 72dpi,
-  anisotropic 72x144dpi, explicit width, height+depth, width+depth and all
-  three; `\pdfimageresolution`; an expanded `attr` (`/Interpolate true`).
+  anisotropic 72x144dpi, JPEG natural/JFIF-144dpi, explicit width,
+  height+depth, width+depth and all three; `\pdfimageresolution`; an
+  expanded `attr` (`/Interpolate true`).
+- `m310-hicolor`/`m310-hicolor-off` — PDF 1.5 16-bit PNG keeps
+  `/BitsPerComponent 16` and the PNG-copy predictor with the default
+  `\pdfimagehicolor=1`, while the explicit 0 strips to high bytes.
 - `m310-jpeg` — gray/RGB/CMYK/JFIF-resolution/progressive JPEG, exact
   `/DCTDecode` bytes for every asset, CMYK Decode array, graph/raster.
 - `m310-images-forms` — copied image box, leader repeats, page/form

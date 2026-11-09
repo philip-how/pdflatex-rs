@@ -5462,3 +5462,27 @@ fn unsupported_png_gamma_application_is_a_visible_boundary() {
     );
     assert!(!run.pdf().exists(), "unsupported gamma wrote a PDF");
 }
+
+#[test]
+fn image_hicolor_keeps_16_bit_only_when_source_knob_and_version_allow() {
+    let on = run_clean("m310-hicolor", "m310-hicolor");
+    verify_against_oracle(&on);
+    assert_object_graph_matches_oracle(&on);
+    let on_bytes = fs::read(on.pdf()).expect("read PDF");
+    let on_text = String::from_utf8_lossy(&on_bytes);
+    assert!(
+        on_text.contains("/BitsPerComponent 16")
+            && on_text.contains("/Predictor 10"),
+        "PDF 1.5 hicolor image did not keep 16-bit components:\n{on_text}"
+    );
+    let off = run_clean("m310-hicolor-off", "m310-hicolor-off");
+    verify_against_oracle(&off);
+    assert_object_graph_matches_oracle(&off);
+    let off_bytes = fs::read(off.pdf()).expect("read PDF");
+    let off_text = String::from_utf8_lossy(&off_bytes);
+    assert!(
+        off_text.contains("/BitsPerComponent 8")
+            && !off_text.contains("/BitsPerComponent 16"),
+        "\\pdfimagehicolor=0 did not strip to 8-bit components:\n{off_text}"
+    );
+}

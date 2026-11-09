@@ -1,0 +1,10 @@
+% M3.10 16-bit PNG at PDF 1.5 with \pdfimagehicolor=0: strip to high bytes.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfminorversion=5
+\pdfimagehicolor=0
+\pdfpagewidth=80pt \pdfpageheight=60pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 20pt height 20pt {rgb16.png}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end
