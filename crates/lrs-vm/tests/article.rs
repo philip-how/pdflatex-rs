@@ -49,6 +49,20 @@ Hello \\textcolor{red}{Red} and \\textcolor{blue}{Blue}.\n\
 \\colorbox{yellow}{Boxed} \\fcolorbox{red}{blue}{Framed}\n\
 \\end{document}\n";
 
+const ARTICLE_GRAPHICS: &str = "\\documentclass{article}\n\
+\\usepackage{graphicx}\n\
+\\begin{document}\n\
+Hello \\rotatebox{30}{Rotated} world.\n\
+\n\
+\\scalebox{1.5}[0.75]{Scaled text}\n\
+\n\
+\\reflectbox{Reflected text}\n\
+\n\
+\\rotatebox[origin=c]{-25}{\\textbf{Bold} rotated} and \\scalebox{-0.8}{negative}.\n\
+\n\
+\\begin{center}\\rotatebox{90}{sideways}\\end{center}\n\
+\\end{document}\n";
+
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -129,4 +143,12 @@ fn real_pdflatex_multipage_article_matches_gates() {
 fn real_pdflatex_xcolor_article_matches_gates() {
     let oracle = std::env::var("LRS_COLOR_ARTICLE_ORACLE").expect("set LRS_COLOR_ARTICLE_ORACLE");
     smoke("xcolor", ARTICLE_COLOR, 1, &oracle);
+}
+
+#[test]
+#[ignore = "requires LRS_REAL_FORMAT and LRS_GRAPHICS_ARTICLE_ORACLE"]
+fn real_pdflatex_graphicx_article_matches_gates() {
+    let oracle =
+        std::env::var("LRS_GRAPHICS_ARTICLE_ORACLE").expect("set LRS_GRAPHICS_ARTICLE_ORACLE");
+    smoke("graphicx", ARTICLE_GRAPHICS, 1, &oracle);
 }
