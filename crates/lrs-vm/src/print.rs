@@ -884,6 +884,8 @@ impl Vm {
                 3 => "special",
                 5 => "immediate",
                 6 => "setlanguage",
+                _ if chr_code == crate::pdfext::PDF_OBJ_CODE => "pdfobj",
+                _ if chr_code == crate::pdfext::PDF_REFOBJ_NODE => "pdfrefobj",
                 _ if chr_code == crate::pdfext::PDF_LITERAL_NODE => "pdfliteral",
                 _ if chr_code == crate::pdfext::PDF_COLORSTACK_NODE => "pdfcolorstack",
                 _ if chr_code == crate::pdfext::PDF_SETMATRIX_NODE => "pdfsetmatrix",

@@ -153,7 +153,7 @@ minor-version change after an early immediate object.  The format test dumps
 object 1, a reserved slot and a boxed reference, reloads schema 21, fills the
 slot, defines the next object and compares the loaded PDF with the direct run.
 
-`cargo test -p lrs-vm --test pdf_shipout` runs **88** tests; the library suite
+`cargo test -p lrs-vm --test pdf_shipout` runs **89** tests; the library suite
 and the 307 trace gates are unchanged.  Generate oracles with
 `bash scripts/pdf-oracle.sh` (pinned pdfTeX only; tests never invoke it) and
 verify with `python3 scripts/pdf-verify.py ours.pdf oracle.pdf` plus

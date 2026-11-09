@@ -1842,6 +1842,23 @@ fn raw_page_attributes_are_frozen_unexpanded_at_assignment() {
 }
 
 #[test]
+fn object_primitive_meanings_print_their_source_names() {
+    let run = run_inline(
+        "m37-meanings",
+        "\\immediate\\write16{MEANING=\\meaning\\pdfobj,\\meaning\\pdfrefobj,\\meaning\\pdflastobj,\\meaning\\pdfretval}\\shipout\\hbox{\\vrule width1pt height1pt}",
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "MEANING=\\pdfobj,\\pdfrefobj,\\pdflastobj,\\pdfretval"
+        ),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn immediate_reserveobjnum_is_a_fatal_source_error() {
     let run = run_inline(
         "m37-imm-reserve",
