@@ -10,7 +10,7 @@ use crate::Vm;
 use crate::eqtb::GlueSpec;
 use crate::eqtb::*;
 use crate::ids::{FontId, NodeId};
-use crate::nodes::{BoxNode, MAX_DIMEN, NULL_FLAG, Node, Whatsit};
+use crate::nodes::{A_LEADERS, BoxNode, C_LEADERS, MAX_DIMEN, NULL_FLAG, Node, Whatsit};
 use crate::pdf::content::{self, ContentBuilder};
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId};
 
@@ -450,6 +450,7 @@ impl Vm {
         fonts_used: &mut Vec<(u32, PdfObjId)>,
     ) -> Result<(), ShipoutError> {
         let base_line = cursor.v;
+        let left_edge = cursor.h;
         let g_order = this_box.glue_order;
         let g_sign = this_box.glue_sign;
         let glue_set = this_box.glue_set;
@@ -542,16 +543,20 @@ impl Vm {
                     }
                     cursor.h += rule_wd;
                 }
-                Node::Glue { spec, leader, .. } => {
-                    if leader.is_some() {
-                        return Err(ShipoutError::UnsupportedNode {
-                            node: "leaders",
-                            at: id,
-                        });
-                    }
-                    let width =
+                Node::Glue {
+                    spec,
+                    subtype,
+                    leader,
+                } => {
+                    let rule_wd =
                         effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
-                    cursor.h += width;
+                    match leader {
+                        Some(leader_id) => self.hlist_leader(
+                            id, subtype, leader_id, rule_wd, this_box, content, cursor, base_line,
+                            left_edge, fonts_used,
+                        )?,
+                        None => cursor.h += rule_wd,
+                    }
                 }
                 Node::Kern { width, .. } => {
                     cursor.h += width as i64;
@@ -597,6 +602,7 @@ impl Vm {
     ) -> Result<(), ShipoutError> {
         let left_edge = cursor.h;
         cursor.v -= this_box.height as i64;
+        let top_edge = cursor.v;
         let g_order = this_box.glue_order;
         let g_sign = this_box.glue_sign;
         let glue_set = this_box.glue_set;
@@ -668,16 +674,20 @@ impl Vm {
                         cursor.h = left_edge;
                     }
                 }
-                Node::Glue { spec, leader, .. } => {
-                    if leader.is_some() {
-                        return Err(ShipoutError::UnsupportedNode {
-                            node: "leaders",
-                            at: id,
-                        });
-                    }
-                    let height =
+                Node::Glue {
+                    spec,
+                    subtype,
+                    leader,
+                } => {
+                    let rule_ht =
                         effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
-                    cursor.v += height;
+                    match leader {
+                        Some(leader_id) => self.vlist_leader(
+                            id, subtype, leader_id, rule_ht, this_box, content, cursor, left_edge,
+                            top_edge, fonts_used,
+                        )?,
+                        None => cursor.v += rule_ht,
+                    }
                 }
                 Node::Kern { width, .. } => {
                     cursor.v += width as i64;
@@ -711,6 +721,210 @@ impl Vm {
         Ok(())
     }
 
+    /// `pdftex.web:18855-18896`, `@<(\pdfTeX) Output leaders in an hlist>`.
+    /// `rule_wd` is the adjusted glue width.  The stored leader node is only
+    /// read; every replica re-enters the ordinary recursive output routine
+    /// from the saved parent coordinates.
+    #[allow(clippy::too_many_arguments)]
+    fn hlist_leader(
+        &mut self,
+        at: NodeId,
+        subtype: u8,
+        leader_id: NodeId,
+        rule_wd: i64,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        base_line: i64,
+        left_edge: i64,
+        fonts_used: &mut Vec<(u32, PdfObjId)>,
+    ) -> Result<(), ShipoutError> {
+        let leader = self
+            .nodes
+            .get(leader_id)
+            .cloned()
+            .ok_or(ShipoutError::UnsupportedNode {
+                node: "missing leader box",
+                at: leader_id,
+            })?;
+        match leader {
+            Node::Rule {
+                width: _,
+                height,
+                depth,
+            } => {
+                let mut rule_ht = height as i64;
+                let mut rule_dp = depth as i64;
+                if height == NULL_FLAG {
+                    rule_ht = this_box.height as i64;
+                }
+                if depth == NULL_FLAG {
+                    rule_dp = this_box.depth as i64;
+                }
+                let thickness = rule_ht + rule_dp;
+                if thickness > 0 && rule_wd > 0 {
+                    cursor.v = base_line + rule_dp;
+                    content
+                        .set_rule(cursor.h, cursor.v, rule_wd, thickness)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+                    cursor.v = base_line;
+                }
+                cursor.h += rule_wd;
+            }
+            Node::HList(box_node) | Node::VList(box_node) => {
+                let is_vlist = matches!(self.nodes.get(leader_id), Some(Node::VList(_)));
+                let leader_wd = box_node.width as i64;
+                if leader_wd > 0 && rule_wd > 0 {
+                    let rule_wd = rule_wd + 10; // floating-point rounding slop
+                    let edge = cursor.h + rule_wd;
+                    let mut lx = 0i64;
+                    if subtype == A_LEADERS {
+                        let save_h = cursor.h;
+                        cursor.h = left_edge + leader_wd * ((cursor.h - left_edge) / leader_wd);
+                        if cursor.h < save_h {
+                            cursor.h += leader_wd;
+                        }
+                    } else {
+                        let lq = rule_wd / leader_wd;
+                        let lr = rule_wd % leader_wd;
+                        if subtype == C_LEADERS {
+                            cursor.h += lr / 2;
+                        } else {
+                            lx = lr / (lq + 1);
+                            cursor.h += (lr - (lq - 1) * lx) / 2;
+                        }
+                    }
+                    while cursor.h + leader_wd <= edge {
+                        let save_h = cursor.h;
+                        cursor.v = base_line + box_node.shift as i64;
+                        let outer = self.doing_leaders;
+                        self.doing_leaders = true;
+                        let result = if is_vlist {
+                            self.vlist_out(&box_node, content, cursor, fonts_used)
+                        } else {
+                            self.hlist_out(&box_node, content, cursor, fonts_used)
+                        };
+                        self.doing_leaders = outer;
+                        result?;
+                        cursor.v = base_line;
+                        cursor.h = save_h + leader_wd + lx;
+                    }
+                    cursor.h = edge - 10;
+                } else {
+                    cursor.h += rule_wd;
+                }
+            }
+            _ => {
+                return Err(ShipoutError::UnsupportedNode {
+                    node: node_name(&self.nodes, leader_id),
+                    at: leader_id,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// `pdftex.web:18995-19044`, `@<(\pdfTeX) Output leaders in a vlist>`.
+    #[allow(clippy::too_many_arguments)]
+    fn vlist_leader(
+        &mut self,
+        at: NodeId,
+        subtype: u8,
+        leader_id: NodeId,
+        rule_ht: i64,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        left_edge: i64,
+        top_edge: i64,
+        fonts_used: &mut Vec<(u32, PdfObjId)>,
+    ) -> Result<(), ShipoutError> {
+        let leader = self
+            .nodes
+            .get(leader_id)
+            .cloned()
+            .ok_or(ShipoutError::UnsupportedNode {
+                node: "missing leader box",
+                at: leader_id,
+            })?;
+        match leader {
+            Node::Rule {
+                width,
+                height: _,
+                depth: _,
+            } => {
+                // `pdftex.web:19016-19022`: a rule leader in a vlist sets
+                // `rule_wd` from the rule but `rule_dp:=0`, so `fin_rule`
+                // paints one rule whose thickness is the adjusted glue
+                // height; the stored height/depth are not used.
+                let rule_wd = if width == NULL_FLAG {
+                    this_box.width as i64
+                } else {
+                    width as i64
+                };
+                let thickness = rule_ht;
+                cursor.v += thickness;
+                if thickness > 0 && rule_wd > 0 {
+                    content
+                        .set_rule(cursor.h, cursor.v, rule_wd, thickness)
+                        .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+                    cursor.h = left_edge;
+                }
+            }
+            Node::HList(box_node) | Node::VList(box_node) => {
+                let is_vlist = matches!(self.nodes.get(leader_id), Some(Node::VList(_)));
+                let leader_ht = box_node.height as i64 + box_node.depth as i64;
+                if leader_ht > 0 && rule_ht > 0 {
+                    let rule_ht = rule_ht + 10; // floating-point rounding slop
+                    let edge = cursor.v + rule_ht;
+                    let mut lx = 0i64;
+                    if subtype == A_LEADERS {
+                        let save_v = cursor.v;
+                        cursor.v = top_edge + leader_ht * ((cursor.v - top_edge) / leader_ht);
+                        if cursor.v < save_v {
+                            cursor.v += leader_ht;
+                        }
+                    } else {
+                        let lq = rule_ht / leader_ht;
+                        let lr = rule_ht % leader_ht;
+                        if subtype == C_LEADERS {
+                            cursor.v += lr / 2;
+                        } else {
+                            lx = lr / (lq + 1);
+                            cursor.v += (lr - (lq - 1) * lx) / 2;
+                        }
+                    }
+                    while cursor.v + leader_ht <= edge {
+                        let save_v = cursor.v;
+                        cursor.h = left_edge + box_node.shift as i64;
+                        cursor.v = save_v + box_node.height as i64;
+                        let outer = self.doing_leaders;
+                        self.doing_leaders = true;
+                        let result = if is_vlist {
+                            self.vlist_out(&box_node, content, cursor, fonts_used)
+                        } else {
+                            self.hlist_out(&box_node, content, cursor, fonts_used)
+                        };
+                        self.doing_leaders = outer;
+                        result?;
+                        cursor.h = left_edge;
+                        cursor.v = save_v + leader_ht + lx;
+                    }
+                    cursor.v = edge - 10;
+                } else {
+                    cursor.v += rule_ht;
+                }
+            }
+            _ => {
+                return Err(ShipoutError::UnsupportedNode {
+                    node: node_name(&self.nodes, leader_id),
+                    at: leader_id,
+                });
+            }
+        }
+        Ok(())
+    }
+
     fn out_whatsit(
         &mut self,
         id: NodeId,
@@ -719,7 +933,12 @@ impl Vm {
     ) -> Result<(), ShipoutError> {
         match w {
             Whatsit::Open { .. } | Whatsit::Write { .. } | Whatsit::Close { .. } => {
-                self.out_what(id);
+                // `pdftex.web:36179-36198`: deferred file operations are not
+                // implemented inside leader replicas.  Immediate operations
+                // during construction still run through `out_what` directly.
+                if !self.doing_leaders {
+                    self.out_what(id);
+                }
                 Ok(())
             }
             Whatsit::Language { .. } => Ok(()),

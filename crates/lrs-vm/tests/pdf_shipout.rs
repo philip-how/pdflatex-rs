@@ -685,7 +685,8 @@ fn cmap_lookahead_at_slot_255_matches_pdftex() {
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert!(
-        run.log.contains("Output written on font-cmap-sentinel.pdf (1 page,"),
+        run.log
+            .contains("Output written on font-cmap-sentinel.pdf (1 page,"),
         "{}",
         run.log
     );
@@ -1123,18 +1124,74 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+fn page_stream(run: &FixtureRun, page: usize) -> String {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            "import fitz,sys; print(fitz.open(sys.argv[1])[int(sys.argv[2])].read_contents().decode('latin1'))",
+        ])
+        .arg(run.pdf())
+        .arg(page.to_string())
+        .output()
+        .expect("run PyMuPDF stream reader");
+    assert!(
+        out.status.success(),
+        "stream read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
 #[test]
-fn leaders_remain_explicitly_unsupported_at_shipout() {
+fn s5_leader_painting_matches_pinned_pdftex() {
+    let run = run_ok("s5", "s5-leaders");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+    let stream = page_stream(&run, 0);
+    // Running \hrule across 80pt, then exactly 40 two-point leader squares
+    // in each of the centered and expanded rows.
+    assert!(stream.contains("79.701 0 l"), "{stream}");
+    assert_eq!(stream.matches("1.993 1.993 re f").count(), 80, "{stream}");
+    assert!(stream.contains(" 9.963 96.638 cm"), "{stream}");
+    assert!(stream.contains(" 11.955 96.638 cm"), "{stream}");
+    assert!(stream.contains(" 87.671 96.638 cm"), "{stream}");
+    assert!(stream.contains(" 9.963 84.682 cm"), "{stream}");
+    assert!(stream.contains(" 87.671 84.682 cm"), "{stream}");
+}
+
+#[test]
+fn s5v_vertical_leader_kinds_match_pinned_pdftex() {
+    let run = run_ok("s5v", "s5v-leaders");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+    let stream = page_stream(&run, 0);
+    // Three rule-leader columns paint the full adjusted glue as one rule
+    // each, and the three box-leader columns replicate 2+1pt boxes.
+    assert_eq!(stream.matches("52.802 l S").count(), 3, "{stream}");
+    assert_eq!(stream.matches("3.985 2.989 re f").count(), 51, "{stream}");
+    assert!(stream.contains("1 10.162 34.869 cm"), "{stream}");
+    assert!(stream.contains("1 10.56 34.869 cm"), "{stream}");
+    assert!(stream.contains("1 10.959 34.869 cm"), "{stream}");
+}
+
+#[test]
+fn deferred_writes_are_suppressed_inside_replicated_leaders() {
     let run = run_inline(
-        "leader-shipout",
-        "\\setbox0=\\hbox{\\leaders\\hrule height 1pt\\hskip 5pt}\\shipout\\box0",
+        "leader-deferred",
+        "\\shipout\\hbox{\\openout2=replicated.aux \
+         \\openout3=before.aux\\write3{BEFORE}\\closeout3 \
+         \\leaders\\hbox{\\write2{INSIDE}\\leaders\\hbox{\\write2{NESTED}}\\hskip 2pt}\\hskip 20pt \
+         \\write2{AFTER}\\closeout2}",
         false,
     );
-    assert!(!run.success, "{}", run.log);
+    assert!(run.success, "{}", run.log);
+    assert!(run.pdf().exists(), "leaders did not ship a page");
+    let before = fs::read(run.path("before.aux")).expect("ordinary before write");
+    assert_eq!(before, b"BEFORE\n");
+    let replicated = fs::read(run.path("replicated.aux")).expect("after write");
+    assert_eq!(replicated, b"AFTER\n");
     assert!(
-        run.log.contains("unsupported shipout node leaders"),
-        "{}",
-        run.log
+        !run.dir.join("INSIDE").exists() && !run.dir.join("NESTED").exists(),
+        "a replicated leader write escaped suppression"
     );
-    assert!(!run.pdf().exists(), "leaders wrote a PDF page");
 }
