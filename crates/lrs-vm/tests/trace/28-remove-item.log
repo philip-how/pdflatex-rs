@@ -86,5 +86,17 @@ l.25 ...0=\hbox{A\hskip 2pt\removeglue B}\showbox0
 l.28 ...=\vbox{\vskip 3pt\unskip\hbox{A}}\showbox0
                                                   
 
+! You can't use `\unkern' in vertical mode.
+l.35 \unkern
+            
+Sorry...I usually can't take things from the current page.
+Try `I\kern-\lastkern' instead.
+
+! You can't use `\unpenalty' in vertical mode.
+l.36 \unpenalty
+               
+Sorry...I usually can't take things from the current page.
+Perhaps you can make the output routine do it.
+
  )
 No pages of output.

@@ -89,6 +89,16 @@ fn run_ok(tag: &str, name: &str) -> FixtureRun {
     run
 }
 
+fn run_clean(tag: &str, name: &str) -> FixtureRun {
+    let run = run_ok(tag, name);
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{name}: unexpected recovered TeX error:\n{}",
+        run.log
+    );
+    run
+}
+
 fn run_inline(tag: &str, body: &str, block_pdf_path: bool) -> FixtureRun {
     run_inline_env(tag, body, block_pdf_path, &[])
 }
@@ -316,7 +326,7 @@ fn running_rules_negative_parent_and_uncompressed_stream() {
 
 #[test]
 fn line_broken_paragraph_baselines_match_pdftex() {
-    let run = run_ok("s3", "s3-lines");
+    let run = run_clean("s3", "s3-lines");
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert_one_page_summary(&run);
@@ -329,7 +339,7 @@ fn line_broken_paragraph_baselines_match_pdftex() {
 
 #[test]
 fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
-    let run = run_ok("s3math", "s3-math-pages");
+    let run = run_clean("s3math", "s3-math-pages");
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert!(
@@ -352,7 +362,7 @@ fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
 
 #[test]
 fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
-    let run = run_ok("s3vtop", "s3-vtop-glue");
+    let run = run_clean("s3vtop", "s3-vtop-glue");
     verify_against_oracle(&run);
     verify_fonts(&run);
     let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
@@ -368,7 +378,7 @@ fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
 
 #[test]
 fn custom_output_routine_ships_multiple_line_text_pages() {
-    let run = run_ok("s3output", "s3-output-pages");
+    let run = run_clean("s3output", "s3-output-pages");
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert_eq!(

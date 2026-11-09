@@ -1414,12 +1414,15 @@ impl Vm {
             let is_glue = wanted == NodeKind::Glue;
             if !is_glue || self.last_glue.is_some() {
                 self.you_cant();
-                let first = match wanted {
+                let second = match wanted {
                     NodeKind::Kern => "Try `I\\kern-\\lastkern' instead.",
                     NodeKind::Penalty => "Perhaps you can make the output routine do it.",
-                    NodeKind::Glue => "Sorry...I usually can't take things from the current page.",
+                    NodeKind::Glue => "Try `I\\vskip-\\lastskip' instead.",
                 };
-                self.help(&[first, "Try `I\\vskip-\\lastskip' instead."]);
+                self.help(&[
+                    "Sorry...I usually can't take things from the current page.",
+                    second,
+                ]);
                 self.error();
             }
             return;
