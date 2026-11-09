@@ -280,3 +280,80 @@ fn real_pdflatex_zref_savepos_article_matches_gates() {
     let aux = std::env::var("LRS_ZREF_ARTICLE_AUX").expect("set LRS_ZREF_ARTICLE_AUX");
     smoke_zref_savepos("zref-savepos", ARTICLE_ZREF_SAVEPOS, 2, &oracle, &aux);
 }
+
+const ARTICLE_IMAGES: &str = r#"\documentclass{article}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\begin{document}
+\section{Images}
+PNG: \includegraphics[width=3cm,height=2cm]{gray8.png}
+
+Rotate: \includegraphics[width=2cm,height=2cm,angle=30]{rgb8.png}
+
+Trim+clip: \includegraphics[trim=0 0 0 0,clip,width=2cm]{rgba8.png}
+
+Palette: \includegraphics[width=1cm]{palette2.png}
+
+JPEG: \includegraphics[width=2cm]{gray.jpg} \includegraphics[width=2cm]{rgb.jpg}
+
+CMYK: \includegraphics[width=2cm]{cmyk.jpg}
+
+\href{https://example.com}{link} \textcolor{red}{color}
+\end{document}
+"#;
+
+/// Genuine graphicx PNG+JPEG article through the real pdflatex format.
+/// Run explicitly with `LRS_REAL_FORMAT` and `LRS_IMAGE_ARTICLE_ORACLE`.
+#[test]
+#[ignore = "requires a genuine schema-26 pdflatex.lfmt and a pinned image-article oracle"]
+fn real_pdflatex_graphicx_images_article_matches_gates() {
+    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let oracle = std::env::var("LRS_IMAGE_ARTICLE_ORACLE").expect("set LRS_IMAGE_ARTICLE_ORACLE");
+    let dir = std::env::temp_dir().join(format!("lrs-article-images-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("article.tex"), ARTICLE_IMAGES).unwrap();
+    for asset in [
+        "gray8.png",
+        "rgb8.png",
+        "rgba8.png",
+        "palette2.png",
+        "gray.jpg",
+        "rgb.jpg",
+        "cmyk.jpg",
+    ] {
+        let from = repo_root().join("crates/lrs-vm/tests/pdf/assets").join(asset);
+        fs::copy(from, dir.join(asset)).expect("copy image asset");
+    }
+    for pass in 1..=2 {
+        let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+            .current_dir(&dir)
+            .args([
+                &format!("-fmt={format}"),
+                "-interaction=nonstopmode",
+                "article.tex",
+            ])
+            .output()
+            .expect("run lrs-vm");
+        let log = fs::read_to_string(dir.join("article.log")).unwrap();
+        assert!(
+            out.status.success(),
+            "image article pass {pass} failed:\n{}\n{log}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            !log.lines().any(|line| line.starts_with('!')),
+            "image article pass {pass} has TeX errors:\n{log}"
+        );
+        assert!(
+            log.contains("Output written on article.pdf (1 page,"),
+            "image article pass {pass} did not write one page:\n{log}"
+        );
+    }
+    let pdf = dir.join("article.pdf");
+    run_checker("pdf-verify.py", &pdf, Path::new(&oracle));
+    run_checker("pdf-fonts.py", &pdf, Path::new(&oracle));
+    assert!(dir.join("article.aux").is_file(), "article wrote no aux");
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -179,6 +179,17 @@ impl ImageStore {
         self.table.entries.len()
     }
 
+    /// First shared transparent page-group object recorded by a persisted
+    /// alpha PNG.  `undumpimagemeta` restores image metadata but not the C
+    /// `transparent_page_group` global; the object itself is in `obj_tab`.
+    pub fn transparent_group(&self) -> Option<crate::pdf::PdfObjId> {
+        self.table
+            .entries
+            .iter()
+            .find(|entry| entry.group_ref > 0)
+            .map(|entry| crate::pdf::PdfObjId(entry.group_ref as u32))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.table.entries.is_empty()
     }
@@ -339,12 +350,18 @@ pub fn parse_image(data: &[u8], expected: Option<PdfImageKind>) -> Result<Parsed
     } else if data.starts_with(b"%PDF-1.") {
         return Err(ImageError::UnsupportedPdf);
     }
-    let kind = kind.ok_or(ImageError::UnknownType)?;
-    if let Some(expected) = expected {
-        if expected != kind {
-            return Err(ImageError::Corrupt("image type changed in the image file"));
+    let kind = match kind {
+        Some(kind) => {
+            if let Some(expected) = expected {
+                if expected != kind {
+                    return Err(ImageError::Corrupt("image type changed in the image file"));
+                }
+            }
+            kind
         }
-    }
+        // `checktypebyextension` runs only when the header matched nothing.
+        None => expected.ok_or(ImageError::UnknownType)?,
+    };
     match kind {
         PdfImageKind::Png => parse_png(data),
         PdfImageKind::Jpeg => parse_jpeg(data),

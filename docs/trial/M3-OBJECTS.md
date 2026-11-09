@@ -236,6 +236,8 @@ still matches the pinned two-pass zref PDF/aux and font/CMap gates
   this port; the source has freed the token list and a later reference is
   undefined (`\CLOBBERED.`/crash, confirmed with pinned pdfTeX).
 - Links/destinations/annotations are documented in `M3-LINKS.md`; Info,
-  catalog, names, trailer `/ID` and outlines in `M3-METADATA.md` (schema 24).
-  Images, forms, general `\special`, runtime map additions, DVI output and
-  font subsetting remain later layers.
+  catalog, names, trailer `/ID` and outlines in `M3-METADATA.md` (schema 24);
+  reusable forms in `M3-FORMS.md` (schema 25) and native PNG/JPEG Image
+  XObjects in `M3-IMAGES.md` (schema 26).  PDF page import, general
+  `\special`, runtime map additions, DVI output and font subsetting remain
+  later layers.

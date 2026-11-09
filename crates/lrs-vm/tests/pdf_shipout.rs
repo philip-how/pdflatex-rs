@@ -5070,6 +5070,9 @@ fn image_resolution_aspect_and_explicit_dimensions_match_source() {
         "SIZE=37.5ptx20.0pt+5.0pt",
         "SIZE=30.0ptx18.0pt+2.0pt",
         "SIZE=24.0ptx12.0pt+3.0pt",
+        "SIZE=16.0ptx12.0pt+0.0pt",
+        "SIZE=8.03ptx8.03pt+0.0pt",
+        "SIZE=4.015ptx4.015pt+0.0pt",
     ] {
         assert!(
             run.log.contains(expected),
@@ -5078,7 +5081,7 @@ fn image_resolution_aspect_and_explicit_dimensions_match_source() {
         );
     }
     assert!(
-        run.log.contains("LAST=7"),
+        run.log.contains("LAST=10"),
         "last image object changed:\n{}",
         run.log
     );
@@ -5173,6 +5176,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
 \\pdfhorigin=10pt \\pdfvorigin=10pt
 \\pdfximage width 20pt height 20pt {rgb8.png}
 \\pdfximage width 10pt height 10pt {gray8.png}
+\\pdfximage width 8pt height 8pt {rgba8.png}
 \\setbox0=\\hbox{\\pdfrefximage1}
 \\dump
 ",
@@ -5195,7 +5199,8 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 26);
     fs::write(
         dir.join("loaded.tex"),
-        "\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\box0}
+        "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
+\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\hbox{\\pdfrefximage3}\\box0}
 \\end
 ",
     )
@@ -5224,6 +5229,11 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
         String::from_utf8_lossy(&verify.stdout),
         String::from_utf8_lossy(&verify.stderr)
     );
+    let loaded_log = fs::read_to_string(dir.join("loaded.log")).unwrap();
+    assert!(
+        loaded_log.contains("LAST=3Q=0/0"),
+        "image counters/queries did not follow source dump rules:\n{loaded_log}"
+    );
     let ours = fs::read(dir.join("loaded.pdf")).unwrap();
     let oracle_bytes = fs::read(&oracle).unwrap();
     assert_eq!(
@@ -5243,6 +5253,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
 \\pdfhorigin=10pt \\pdfvorigin=10pt
 \\pdfximage width 20pt height 20pt {rgb8.png}
 \\pdfximage width 10pt height 10pt {gray8.png}
+\\pdfximage width 8pt height 8pt {rgba8.png}
 \\setbox0=\\hbox{\\pdfrefximage1}
 \\shipout\\vbox{\\hbox{\\pdfrefximage1}}
 \\dump
@@ -5267,7 +5278,8 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     fs::write(
         dir.join("loaded-written.tex"),
-        "\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\box0}
+        "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
+\\shipout\\vbox{\\hbox{\\pdfrefximage1}\\hbox{\\pdfrefximage2}\\hbox{\\pdfrefximage3}\\box0}
 \\end
 ",
     )

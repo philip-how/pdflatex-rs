@@ -326,9 +326,11 @@ the oracle. Evidence: `/tmp/opencode/m39f-tikz`.
 
 ## Boundaries
 
-- No PDF/bitmap image import, image XObjects, SMask/soft masks, transparency
-  groups, image ProcSets or `\pdfximage`; PGF shadings are supported only
-  because they are pure forms/resources in this probe.
+- Native PNG/JPEG Image XObjects and `\pdfximage` are implemented in
+  `M3-IMAGES.md` (schema 26).  PDF/bitmap page import, JBIG2, PDF page-box
+  selection, external renderers and general soft masks remain later layers;
+  PGF shadings are supported only because they are pure forms/resources in
+  this probe.
 - No appearance streams/borders/optional content for annotations; form
   annotations/links/destinations are source fatals rather than silently
   dropped.

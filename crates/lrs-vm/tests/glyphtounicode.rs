@@ -162,7 +162,7 @@ fn reloaded_format_can_define_and_replace_entries() {
 }
 
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-25 pdflatex.lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-26 pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
@@ -192,4 +192,7 @@ fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     // emitted state start fresh, while the persistent table itself is intact.
     assert!(vm.state.pdf_objects.is_empty());
     assert_eq!(vm.state.pdf_objects.last_obj(), 0);
+    assert!(vm.state.pdf_images.is_empty());
+    assert_eq!(vm.state.pdf_images.count(), 0);
+    assert_eq!(vm.state.pdf_images.last(), 0);
 }

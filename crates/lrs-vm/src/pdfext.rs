@@ -671,8 +671,32 @@ impl Vm {
         };
         let info = self.state.pdf_images.count() + 1;
         let object = self.state.pdf_objects.reserve_ximage(info);
-        let parsed = match crate::pdf::image::parse_image(&bytes, None) {
+        // `checktypebyextension` fallback after the header check.
+        let lower: Vec<u8> = name
+            .iter()
+            .map(|b| b.to_ascii_lowercase())
+            .collect();
+        let extension_kind = if lower.ends_with(b".png") {
+            Some(crate::pdf::image::PdfImageKind::Png)
+        } else if lower.ends_with(b".jpg") || lower.ends_with(b".jpeg") {
+            Some(crate::pdf::image::PdfImageKind::Jpeg)
+        } else {
+            None
+        };
+        let parsed = match crate::pdf::image::parse_image(&bytes, extension_kind) {
             Ok(parsed) => parsed,
+            Err(crate::pdf::image::ImageError::UnknownType)
+                if lower.ends_with(b".pdf") =>
+            {
+                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedPdf);
+                return;
+            }
+            Err(crate::pdf::image::ImageError::UnknownType)
+                if lower.ends_with(b".jb2") || lower.ends_with(b".jbig2") =>
+            {
+                self.image_failed(&name, crate::pdf::image::ImageError::UnsupportedJbig2);
+                return;
+            }
             Err(error) => {
                 self.image_failed(&name, error);
                 return;

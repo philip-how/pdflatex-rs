@@ -220,7 +220,7 @@ impl Vm {
         self.pdf_pending_objects.clear();
         self.pdf_last_ximage_pages = 0;
         self.pdf_last_ximage_colordepth = 0;
-        self.pdf_transparent_page_group = None;
+        self.pdf_transparent_page_group = self.state.pdf_images.transparent_group();
         self.pdf_transparent_page_group_written = false;
         self.pdf_page_group_val = None;
         self.pdf_image_config = None;

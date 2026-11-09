@@ -1983,7 +1983,12 @@ impl Vm {
             self.state.pdf_objects.put(object, body);
         }
         if needs_group && entry.group_ref > 0 {
-            if let Some(group) = self.pdf_transparent_page_group {
+            // A format load restores the image table and the group object
+            // number but not the C `transparent_page_group` global.
+            let group = self
+                .pdf_transparent_page_group
+                .or_else(|| Some(PdfObjId(entry.group_ref as u32)));
+            if let Some(group) = group {
                 if !self.pdf_transparent_page_group_written {
                     self.pdf_transparent_page_group_written = true;
                     let mut body = Vec::new();
