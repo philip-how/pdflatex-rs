@@ -1175,6 +1175,23 @@ fn s5v_vertical_leader_kinds_match_pinned_pdftex() {
 }
 
 #[test]
+fn s5t_text_ligature_and_nested_leaders_match_pinned_pdftex() {
+    let run = run_ok("s5t", "s5t-leaders");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_one_page_summary(&run);
+    let stream = page_stream(&run, 0);
+    // Two `office` leader boxes own the ff/ffi ligature glyph; the two sizes
+    // of cmr10 share one canonical font resource.  The nested leader then
+    // paints 14 vertical-rule and 14 running-hrule replicas.
+    assert_eq!(stream.matches("o\\016ce").count(), 2, "{stream}");
+    assert_eq!(stream.matches("TJ").count(), 2, "{stream}");
+    assert_eq!(stream.matches("/F1 ").count(), 2, "{stream}");
+    assert_eq!(stream.matches("1.993 0 l S").count(), 14, "{stream}");
+    assert_eq!(stream.matches("2.989 0 l S").count(), 14, "{stream}");
+}
+
+#[test]
 fn deferred_writes_are_suppressed_inside_replicated_leaders() {
     let run = run_inline(
         "leader-deferred",
