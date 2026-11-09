@@ -1,0 +1,16 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfannot reserveobjnum
+\immediate\write16{LASTANNOTRES=\the\pdflastannot}
+\shipout\vbox{%
+ \hbox{\pdfannot width 20pt height 5pt depth 2pt {/Subtype /Text /Contents (raw ^^ff binary)}}\vskip 3pt
+ \hbox{\pdfannot useobjnum \the\pdflastannot width 10pt height 3pt depth 1pt {/Subtype /Square}}\vskip 3pt
+ \setbox0=\hbox{\pdfannot width 8pt height 2pt depth 1pt {/Subtype /Circle /T (copied)}}%
+ \copy0 \copy0 \box0 \vskip 3pt
+ \hbox to 60pt{\leaders\hbox{\pdfannot width 4pt height 4pt depth 0pt {/Subtype /Ink}}\hfil}\vskip 3pt
+ \pdfdest num 3 fit
+}
+\shipout\vbox{\pdfannot width 5pt height 2pt depth 0pt {/Subtype /Stamp /Contents (page2)}\hrule width 10pt height 1pt}
+\end

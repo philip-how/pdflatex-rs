@@ -1,0 +1,20 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfdestmargin=2pt
+\shipout\vbox{%
+  \pdfdest num 1 fit
+  \hbox to 30pt{\pdfdest num 2 xyz zoom 1500\pdfdest name {NamedA} xyz\pdfdest name {Named B} fitbh\pdfdest name {^^ffbin} fit\hfil}%
+  \pdfdest num 3 fitv
+  \pdfdest num 4 fitb
+  \pdfdest num 5 fitbv
+  \pdfdest num 6 fitr width 10pt height 5pt depth 2pt
+  \pdfdest num 7 fith
+  \pdfdest num 2 fit
+  \pdfdest name {NamedA} fit
+  \pdfdest name {Miss} fitv
+  \hrule width 5pt height 2pt
+}
+\shipout\vbox{\pdfdest num 8 fit\hrule width 3pt height 1pt}
+\end

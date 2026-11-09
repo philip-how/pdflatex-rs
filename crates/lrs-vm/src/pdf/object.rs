@@ -721,6 +721,47 @@ mod tests {
     }
 
     #[test]
+    fn destination_page_and_thread_identifiers_survive_capture_and_load() {
+        let mut store = ObjectStore::new();
+        let page = store.get_or_create_page(3);
+        let named = store.get_or_create_named_dest(b"Na\xffme".to_vec());
+        let numeric = store.get_or_create_num_dest(7);
+        let thread = store.get_or_create_thread(None, Some(4));
+        store.mark_defined(named);
+        store.mark_annot(numeric);
+        assert_eq!(store.dest_names(), &[(b"Na\xffme".to_vec(), named)]);
+
+        let restored = roundtrip(&store);
+        assert_eq!(restored.len(), store.len());
+        assert_eq!(
+            restored.get_or_create_page(3),
+            page,
+            "page identifier must find the loaded slot"
+        );
+        assert_eq!(
+            restored.get_or_create_named_dest(b"Na\xffme".to_vec()),
+            named
+        );
+        assert_eq!(restored.get_or_create_num_dest(7), numeric);
+        assert_eq!(restored.get_or_create_thread(None, Some(4)), thread);
+        assert!(restored.is_defined(named), "obj_aux destination flag");
+        assert!(
+            restored.annot_available(numeric.number() as i32) == false,
+            "obj_annot_ptr flag must survive"
+        );
+        // `dest_names` is a C global that pdfTeX does not dump; loaded named
+        // destinations remain findable by identifier but start outside the
+        // new run's name-tree list.
+        assert!(restored.dest_names().is_empty());
+        for id in 1..=store.len() {
+            assert!(
+                restored.is_scheduled(PdfObjId(id as u32)),
+                "undump sets obj_offset = -1 for every restored slot"
+            );
+        }
+    }
+
+    #[test]
     fn written_objects_keep_expanded_tokens_for_a_later_dump() {
         // Only the rendered body is runtime state.  A dump still stores the
         // real expanded definition, never the rendered bytes; source

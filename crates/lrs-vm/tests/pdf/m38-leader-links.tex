@@ -1,0 +1,9 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\shipout\vbox{%
+ \hbox to 60pt{\leaders\hbox{\pdfstartlink width 3pt height 2pt depth 1pt goto num 3\vrule width 2pt height 2pt\pdfendlink}\hfil}%
+ \pdfdest num 3 fit
+}
+\end

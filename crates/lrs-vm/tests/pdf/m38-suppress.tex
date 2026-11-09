@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfsuppresswarningdupdest=1
+\shipout\vbox{%
+ \hbox{\pdfdest num 1 fit\hbox{a}\pdfdest num 1 fit\hbox{b}%
+       \pdfdest name {Same} fit\hbox{c}\pdfdest name {Same} fit\hbox{d}}%
+}
+\end

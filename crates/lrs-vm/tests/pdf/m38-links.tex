@@ -1,0 +1,15 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdflinkmargin=2pt
+\shipout\vbox{%
+ \hbox to 100pt{\pdfstartlink height 10pt depth 2pt goto num 10\kern 5pt\hbox{X}\pdfendlink\hfil}%
+ \hbox to 100pt{\pdfstartlink goto name {Named}\kern 5pt\hbox{Y}\pdfendlink\hfil}%
+ \hbox to 100pt{\pdfstartlink attr {/C [1 0 0]} user {/Subtype /Link /A << /S /URI /URI (http://example.com/x) >>}\kern 5pt\hbox{Z}\pdfendlink\hfil}%
+ \hbox to 100pt{\pdfstartlink width 20pt height 4pt depth 1pt goto file {other.pdf} page 3 {/XYZ 0 0 0} newwindow\kern 5pt\hbox{W}\pdfendlink\hfil}%
+ \hbox to 100pt{\pdfstartlink goto page 2 {/Fit}\kern 5pt\hbox{P}\pdfendlink\hfil}%
+ \pdfdest num 10 fit
+}
+\shipout\vbox{\hbox{\pdfdest name {Named} xyz zoom 500\hbox{N}}\hrule width 5pt height 2pt}
+\end

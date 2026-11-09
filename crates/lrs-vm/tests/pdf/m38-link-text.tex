@@ -1,0 +1,16 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdflinkmargin=1pt
+\pdfdestmargin=2pt
+\font\tenrm=cmr10
+\shipout\vbox{%
+ \hbox{\pdfliteral{1 0 0 rg}\pdfsave\pdfsetmatrix{2 0 0 2}%
+   \pdfstartlink goto num 1\tenrm xy\pdfendlink
+   \pdfannot width 10pt height 4pt depth 2pt {/Subtype /Square /T (m)}%
+   \pdfdest num 1 xyz zoom 750\tenrm z\pdfrestore}\vskip 5pt
+ \hbox{\pdfstartlink attr {/C [0 0 1]} user {/Subtype /Link /A << /S /URI /URI (http://example.com/a) >>}\tenrm w\pdfendlink}%
+}
+\shipout\vbox{\hbox{\pdfdest name {Second} fith\tenrm S}\hrule width 4pt height 1pt}
+\end
