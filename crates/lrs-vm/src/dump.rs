@@ -208,7 +208,7 @@ impl Vm {
         self.pdf_pending_objects.clear();
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.
-        let scratch = Vm::new(interaction, etex);
+        let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
         self.handlers = scratch.handlers;
         Ok(())
     }
@@ -351,7 +351,7 @@ mod tests {
 
     #[test]
     fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
-        let mut source = Vm::new(BATCH_MODE, false);
+        let mut source = Vm::new(BATCH_MODE, false).expect("test startup environment");
         source
             .pdf
             .glyph_to_unicode
@@ -370,7 +370,7 @@ mod tests {
         data.extend_from_slice(&bytes);
         std::fs::write(&path, data).unwrap();
 
-        let mut vm = Vm::new(BATCH_MODE, false);
+        let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
         vm.pdf_doc = Some(crate::pdf::PdfDocument::new(
             "runtime-reset.pdf".to_string(),
             crate::pdf::PdfConfig {

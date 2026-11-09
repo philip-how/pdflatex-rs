@@ -18,7 +18,7 @@ use lrs_vm::Vm;
 const N: usize = 1_000_000;
 
 fn new_vm() -> Vm {
-    let mut vm = Vm::new(BATCH_MODE, true);
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.selector = lrs_vm::NO_PRINT;
     vm
 }

@@ -1060,7 +1060,7 @@ mod tests {
         use crate::cmd::{BATCH_MODE, HYPH_DATA, OTHER_CHAR};
         use crate::ids::TokenList;
         use crate::token::Token;
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.ini = true;
         let list = TokenList::new(vec![
             Token::left_brace(),
@@ -1084,7 +1084,7 @@ mod tests {
         use crate::cmd::{BATCH_MODE, HYPH_DATA, OTHER_CHAR};
         use crate::ids::TokenList;
         use crate::token::Token;
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.history = crate::cmd::SPOTLESS;
         // Simulate a format that already packed its trie.
         vm.hyph.build.not_ready = false;
@@ -1172,7 +1172,7 @@ mod tests {
         use crate::cmd::BATCH_MODE;
         use crate::eqtb::{LANGUAGE_CODE, LEFT_HYPHEN_MIN_CODE, RIGHT_HYPHEN_MIN_CODE};
 
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(LEFT_HYPHEN_MIN_CODE, 1);
         vm.eqtb.set_int_par(RIGHT_HYPHEN_MIN_CODE, 1);
@@ -1195,7 +1195,7 @@ mod tests {
         use crate::cmd::BATCH_MODE;
         use crate::eqtb::{LANGUAGE_CODE, LEFT_HYPHEN_MIN_CODE, RIGHT_HYPHEN_MIN_CODE};
 
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(LEFT_HYPHEN_MIN_CODE, 1);
         vm.eqtb.set_int_par(RIGHT_HYPHEN_MIN_CODE, 1);
@@ -1221,7 +1221,7 @@ mod tests {
 
         // \savinghyphcodes=1: \hyphenation uses the \lccode values saved
         // with the patterns, not the current ones.
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(SAVING_HYPH_CODES_CODE, 1);
         vm.eqtb.set_code(CodeKind::Lc, b'A', 0);
@@ -1244,7 +1244,7 @@ mod tests {
         assert!(vm.hyph.exceptions.words.is_empty());
 
         // Without \savinghyphcodes the current \lccode is used.
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(SAVING_HYPH_CODES_CODE, 0);
         vm.eqtb.set_code(CodeKind::Lc, b'A', 0);
@@ -1477,7 +1477,7 @@ mod tests {
             return;
         };
         let text = strip_comments(&text);
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.ini = true; // §960: \patterns is INITEX-only
         vm.history = crate::cmd::SPOTLESS;
         vm.eqtb.set_int_par(crate::eqtb::LEFT_HYPHEN_MIN_CODE, 2);

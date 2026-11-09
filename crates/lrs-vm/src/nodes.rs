@@ -3972,7 +3972,7 @@ mod tests {
 
     #[test]
     fn math_nodes_copy_and_flush_own_their_fields() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let char_kern = vm.nodes.alloc(Node::Kern {
             width: 65536,
             subtype: NORMAL,
@@ -4011,7 +4011,7 @@ mod tests {
 
     #[test]
     fn leader_glue_copy_flush_preserve_the_leader_and_its_subtype() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let rule = vm.nodes.alloc(Node::Rule {
             width: 10,
             height: NULL_FLAG,
@@ -4086,7 +4086,7 @@ mod tests {
             action: action.clone(),
             geometry: PdfMarkGeometry::dimensions(1, 2, 3),
         });
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let id = vm.nodes.alloc(Node::Whatsit(start.clone()));
         let copy = vm.nodes.copy_node_list(Some(id)).unwrap();
         let mut words = [10, 20, 30, 40];
@@ -4221,7 +4221,7 @@ mod tests {
 
     #[test]
     fn delete_last_removes_owned_glue_leader_once() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.mode = -VMODE;
         vm.cur_list.mode = -VMODE;
         let rule = vm.nodes.alloc(Node::Rule {
@@ -4245,7 +4245,7 @@ mod tests {
 
     #[test]
     fn delete_last_scans_disc_replacement_and_protects_its_tail() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.mode = -HMODE;
         vm.cur_list.mode = -HMODE;
         let disc = vm.nodes.alloc(Node::Disc {
@@ -4297,7 +4297,7 @@ mod tests {
 
     #[test]
     fn delete_last_handles_math_glue_and_copied_leader_ownership() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.mode = -MMODE;
         vm.cur_list.mode = -MMODE;
         let mu = vm.nodes.alloc(Node::Glue {
@@ -4344,7 +4344,7 @@ mod tests {
 
     #[test]
     fn replacing_a_box_register_flushes_the_old_box() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         for _ in 0..1000 {
             let boxed = vm.hpack(None, 0, PackMode::Exactly);
             vm.assign_box_reg(0, Some(boxed), false);
@@ -4360,7 +4360,7 @@ mod tests {
 
     #[test]
     fn group_restore_flushes_the_discarded_box() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         for _ in 0..1000 {
             vm.new_save_level(0);
             let boxed = vm.hpack(None, 0, PackMode::Exactly);
@@ -4376,7 +4376,7 @@ mod tests {
 
     #[test]
     fn hpack_transfers_adjustments_only_while_collecting() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let child = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
         let inner = vm.nodes.alloc(Node::Kern {
             width: 65536,
@@ -4395,7 +4395,7 @@ mod tests {
 
         // Collecting: hpack moves (and frees) the adjust node, leaving its
         // inner list on the adjustment list.
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let child = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
         let inner = vm.nodes.alloc(Node::Kern {
             width: 65536,
@@ -4429,7 +4429,7 @@ mod tests {
 
     #[test]
     fn last_box_keeps_a_discretionary_replacement_list() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.mode = -VMODE;
         let disc = vm.nodes.alloc(Node::Disc {
             replace_count: 1,
@@ -4455,7 +4455,7 @@ mod tests {
 
     #[test]
     fn nest_push_pop_and_tail_append() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let a = vm.nodes.alloc(Node::Penalty { penalty: 1 });
         vm.tail_append(a);
         assert_eq!(vm.cur_list.head, Some(a));

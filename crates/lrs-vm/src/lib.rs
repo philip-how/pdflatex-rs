@@ -536,8 +536,11 @@ impl State {
 }
 
 impl Vm {
-    pub fn new(interaction: u8, etex: bool) -> Vm {
-        let host = Host::new();
+    /// Capture the process startup environment.  Invalid
+    /// `SOURCE_DATE_EPOCH` values return the source fatal as a typed error
+    /// before any VM state or output exists.
+    pub fn new(interaction: u8, etex: bool) -> Result<Vm, crate::host::StartupError> {
+        let host = Host::new()?;
         let mut state = State::new(interaction, etex);
         state.pdf = crate::pdfstate::PdfState::new(&host);
         let mut vm = Vm {
@@ -578,7 +581,7 @@ impl Vm {
         vm.eqtb.set_int_par(TIME_CODE, time);
         vm.init_primitives();
         vm.history = FATAL_ERROR_STOP;
-        vm
+        Ok(vm)
     }
 
     // ---------------------------------------------------------------

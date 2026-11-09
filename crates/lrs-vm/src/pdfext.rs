@@ -1303,7 +1303,7 @@ mod tests {
 
     #[test]
     fn savepos_primitives_register_the_source_codes() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         for (name, cmd, chr) in [
             (b"pdfsavepos".as_slice(), EXTENSION, PDF_SAVE_POS_NODE),
             (b"pdflastxpos".as_slice(), LAST_ITEM, PDF_LAST_X_POS_CODE),
@@ -1318,7 +1318,7 @@ mod tests {
 
     #[test]
     fn object_primitives_register_the_source_codes() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         for (name, cmd, chr) in [
             (b"pdfobj".as_slice(), EXTENSION, PDF_OBJ_CODE),
             (b"pdfrefobj".as_slice(), EXTENSION, PDF_REFOBJ_NODE),
@@ -1334,7 +1334,7 @@ mod tests {
 
     #[test]
     fn primitive_registers_with_the_pdftex_extension_code() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let cs = vm.eqtb.id_lookup(b"pdfglyphtounicode");
         assert_eq!(
             vm.primitive_meaning(cs),
@@ -1344,7 +1344,7 @@ mod tests {
 
     #[test]
     fn expanded_arguments_reach_the_global_map() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let g = vm.id_lookup(b"g");
         let v = vm.id_lookup(b"v");
         vm.geq_define(
@@ -1389,7 +1389,7 @@ mod tests {
 
     #[test]
     fn the_update_is_global_across_a_group() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.new_save_level(crate::SIMPLE_GROUP);
         call(
             &mut vm,
@@ -1414,7 +1414,7 @@ mod tests {
 
     #[test]
     fn immediate_before_the_primitive_is_harmless() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let pdfglyph = vm.id_lookup(b"pdfglyphtounicode");
         vm.begin_token_list(TokenList::new(vec![Token::cs(pdfglyph)]), crate::INSERTED);
         vm.cur_cmd = EXTENSION;
@@ -1427,7 +1427,7 @@ mod tests {
 
     #[test]
     fn invalid_argument_prints_the_pdftex_warning_and_preserves_the_map() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         call(
             &mut vm,
             vec![

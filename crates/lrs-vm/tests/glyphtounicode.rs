@@ -66,7 +66,7 @@ fn warning_terminal_history_invocation_and_truncation_match_pdftex() {
 
 #[test]
 fn print_cs_and_sprint_cs_distinguish_the_null_sentinel() {
-    let mut vm = Vm::new(BATCH_MODE, true);
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.selector = lrs_vm::NEW_STRING;
     vm.print_cs(lrs_vm::ids::CsId::NONE);
     assert_eq!(vm.string_buf, b"\\IMPOSSIBLE.");
@@ -82,7 +82,7 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     let name = base.to_string_lossy().into_owned();
     let expected = build_map();
 
-    let mut vm = Vm::new(BATCH_MODE, true);
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.job_name = name.clone();
     vm.pdf.glyph_to_unicode = expected.clone();
     vm.store_fmt_file();
@@ -97,7 +97,7 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
         "combined persistent map must use format schema 24"
     );
 
-    let mut loaded = Vm::new(BATCH_MODE, true);
+    let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");
     loaded.load_format(&name).expect("reload format");
     assert_eq!(loaded.pdf.glyph_to_unicode, expected);
     assert_eq!(
@@ -131,12 +131,12 @@ fn reloaded_format_can_define_and_replace_entries() {
     let base = dir.join("mapfmt");
     let name = base.to_string_lossy().into_owned();
 
-    let mut vm = Vm::new(BATCH_MODE, true);
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.job_name = name.clone();
     assert_eq!(vm.pdf.glyph_to_unicode.define(b"A", b"0041"), None);
     vm.store_fmt_file();
 
-    let mut loaded = Vm::new(BATCH_MODE, true);
+    let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");
     loaded.load_format(&name).expect("reload format");
     assert_eq!(
         loaded.pdf.glyph_to_unicode.get(b"A"),
@@ -165,7 +165,7 @@ fn reloaded_format_can_define_and_replace_entries() {
 #[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-24 pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
-    let mut vm = Vm::new(BATCH_MODE, true);
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.load_format(&path).expect("load real pdflatex format");
     assert_eq!(
         vm.pdf.glyph_to_unicode.len(),

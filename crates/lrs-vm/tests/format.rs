@@ -344,7 +344,7 @@ fn actual_real_format_map_and_primitives() {
     use lrs_vm::tounicode::GlyphUnicodeValue;
 
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
-    let mut vm = lrs_vm::Vm::new(lrs_vm::cmd::NONSTOP_MODE, true);
+    let mut vm = lrs_vm::Vm::new(lrs_vm::cmd::NONSTOP_MODE, true).expect("test startup environment");
     vm.load_format(&path).expect("load real format");
 
     let mut numeric = 0usize;

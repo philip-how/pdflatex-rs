@@ -53,7 +53,13 @@ fn main() -> ExitCode {
         }
     }
     if list_primitives {
-        let out = lrs_vm::list_primitives::list();
+        let out = match lrs_vm::list_primitives::list() {
+            Ok(out) => out,
+            Err(error) => {
+                let _ = error.write_stderr();
+                return ExitCode::FAILURE;
+            }
+        };
         let mut stdout = std::io::stdout().lock();
         if stdout.write_all(&out).is_err() {
             return ExitCode::FAILURE;
@@ -96,7 +102,13 @@ fn main() -> ExitCode {
     if let Some(name) = &progname {
         lrs_vm::host::set_program_name(name);
     }
-    let mut vm = Vm::new(interaction, etex);
+    let mut vm = match Vm::new(interaction, etex) {
+        Ok(vm) => vm,
+        Err(error) => {
+            let _ = error.write_stderr();
+            return ExitCode::FAILURE;
+        }
+    };
     vm.ini = ini;
     if let Some(name) = &jobname {
         vm.job_name = name.clone();

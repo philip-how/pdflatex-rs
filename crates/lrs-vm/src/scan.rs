@@ -1687,7 +1687,7 @@ mod tests {
     use crate::Vm;
 
     fn vm_with_input(tokens: Vec<Token>) -> Vm {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.begin_token_list(TokenList::new(tokens), 0);
         vm
     }
@@ -1702,7 +1702,7 @@ mod tests {
 
     #[test]
     fn scan_toks_nested_scans_keep_their_own_list() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.primitive("nested", crate::cmd::TOP_BOT_MARK, 0);
         let cs = vm.id_lookup(b"nested");
         {

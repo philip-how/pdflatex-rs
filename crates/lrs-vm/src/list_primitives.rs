@@ -9,12 +9,12 @@ use crate::Vm;
 use crate::cmd::BATCH_MODE;
 
 /// One line per registered primitive, sorted by byte name.
-pub fn list() -> Vec<u8> {
-    let vm = Vm::new(BATCH_MODE, true);
+pub fn list() -> Result<Vec<u8>, crate::host::StartupError> {
+    let vm = Vm::new(BATCH_MODE, true)?;
     let mut out = Vec::new();
     for name in &vm.state.eqtb.primitive_names {
         out.extend_from_slice(name);
         out.push(b'\n');
     }
-    out
+    Ok(out)
 }

@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn owner_modules_fill_the_handler_tables() {
-        let vm = Vm::new(BATCH_MODE, true);
+        let vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         for cmd in [
             DEF,
             LET,

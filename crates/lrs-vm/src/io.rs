@@ -387,7 +387,7 @@ mod tests {
         let path =
             std::env::temp_dir().join(format!("lrs-vm-outwhat-{}-{}.txt", std::process::id(), 7));
         let _ = std::fs::remove_file(&path);
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let open = vm.nodes.alloc(Node::Whatsit(Whatsit::Open {
             stream: 7,
             name: path.to_string_lossy().into_owned(),
@@ -422,7 +422,7 @@ mod tests {
             8
         ));
         let _ = std::fs::remove_file(&path);
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let p = vm.id_lookup(b"p");
         vm.geq_define(
             p,

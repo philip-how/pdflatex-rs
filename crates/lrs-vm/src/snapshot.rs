@@ -673,7 +673,7 @@ mod tests {
 
     #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let first = TokenList::new(vec![Token::letter(b'x')]);
         let second = TokenList::new(vec![Token::letter(b'x')]);
         vm.eqtb.assign_toks_reg(0, first, true);
@@ -689,7 +689,7 @@ mod tests {
 
     #[test]
     fn aliased_token_registers_share_after_a_snapshot() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'y')]);
         vm.eqtb.assign_toks_reg(0, list.clone(), true);
         vm.eqtb.assign_toks_reg(1, list, true);
@@ -707,7 +707,7 @@ mod tests {
         use crate::eqtb::GlueSpec;
         use crate::nodes::{BoxContext, BoxNode, LeaderKind, Node, A_LEADERS};
 
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let rule = vm.nodes.alloc(Node::Rule {
             width: crate::nodes::NULL_FLAG, // running width, preserved verbatim
             height: 4,
@@ -777,7 +777,7 @@ mod tests {
 
     #[test]
     fn vsplit_marks_keep_their_alias_across_a_snapshot() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'm')]);
         vm.split_first_mark = Some(list.clone());
         vm.split_bot_mark = Some(list);
@@ -795,7 +795,7 @@ mod tests {
         use crate::nodes::{BoxNode, Node};
         use crate::page::PageInsClass;
 
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let page_box = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
         let ins_list = vm
             .nodes
@@ -881,7 +881,7 @@ mod tests {
             ColorStackCommand, LiteralMode, Node, PdfWhatsit, Whatsit,
         };
 
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let shared = TokenList::new(vec![Token::letter(b'R'), Token::space()]);
         let literal = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
             PdfWhatsit::Literal {
@@ -939,7 +939,7 @@ mod tests {
     fn graphics_state_whatsits_roundtrip_through_a_format() {
         use crate::nodes::{Node, PdfWhatsit, Whatsit};
 
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let shared = TokenList::new(vec![
             Token::other(b'1'),
             Token::space(),
@@ -986,7 +986,7 @@ mod tests {
     fn glyph_to_unicode_map_survives_a_snapshot_with_all_variants() {
         use crate::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
 
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let _ = vm.pdf.glyph_to_unicode.define(b"numeric", b"1F600");
         let _ = vm.pdf.glyph_to_unicode.define(b"raw", b"0041 00");
         let _ = vm.pdf.glyph_to_unicode.define(b"undefined", b"110000");
@@ -1024,7 +1024,7 @@ mod tests {
 
     #[test]
     fn snapshot_contexts_do_not_leak_between_calls() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'z')]);
         vm.eqtb.assign_toks_reg(0, list.clone(), true);
         vm.eqtb.assign_toks_reg(1, list, true);
@@ -1039,7 +1039,7 @@ mod tests {
 
     #[test]
     fn the_same_state_dumps_to_identical_bytes() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'd')]);
         vm.eqtb.assign_toks_reg(0, list.clone(), true);
         vm.eqtb.assign_toks_reg(1, list, true);
@@ -1053,7 +1053,7 @@ mod tests {
 
     #[test]
     fn repeated_loads_do_not_share_a_context() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'r')]);
         vm.eqtb.assign_toks_reg(0, list.clone(), true);
         vm.eqtb.assign_toks_reg(1, list, true);
@@ -1087,7 +1087,7 @@ mod tests {
         use crate::eqtb::GlueSpec;
         use crate::nodes::{Node, UnsetNode, NULL_FLAG};
         use crate::token::Token;
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         // Both templates share one token list; the snapshot must preserve
         // that Rc identity across the format boundary (§1213).
         let shared = TokenList::new(vec![Token::letter(b'a'), Token::tab()]);
@@ -1172,7 +1172,7 @@ mod tests {
         use crate::nodes::{
             MathField, MathTarget, NoadField, NoadNode, Node, SemanticNest, FRACTION_NOAD, ORD_NOAD,
         };
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let font = crate::ids::FontId(0);
 
         // An actual mlist behind a noad nucleus: char -> kern.
@@ -1286,7 +1286,7 @@ mod tests {
 
     #[test]
     fn a_failed_decode_does_not_contaminate_the_next_load() {
-        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true);
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let list = TokenList::new(vec![Token::letter(b'q')]);
         vm.eqtb.assign_toks_reg(0, list.clone(), true);
         vm.eqtb.assign_toks_reg(1, list, true);

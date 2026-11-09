@@ -3090,7 +3090,7 @@ mod tests {
 
     #[test]
     fn math_code_fields_use_tex_bit_layout() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         // INITEX digits are ord/family 0; letters are ord/family 1.
         assert_eq!(vm.math_char_fields(0x7030), (0, 0));
         // Entering math sets \fam=-1; only then is the encoded family used.
@@ -3107,7 +3107,7 @@ mod tests {
 
     #[test]
     fn second_pass_inserts_rel_penalty_and_frees_mlist() {
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.eqtb.assign_int_par(REL_PENALTY_CODE, 501, false);
         let a = vm.nodes.alloc(Node::Noad(NoadNode::new(ORD_NOAD)));
         let rel = vm.nodes.alloc(Node::Noad(NoadNode::new(REL_NOAD)));
@@ -3135,7 +3135,7 @@ mod tests {
         use crate::eqtb::FontSub;
         use crate::fonts::FontInfo;
 
-        let mut vm = Vm::new(BATCH_MODE, true);
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let mut font = FontInfo::null();
         font.bc = 1;
         font.ec = 2;

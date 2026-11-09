@@ -6,11 +6,62 @@
 //! so a huge transcript streams to disk instead of accumulating in memory.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::fs::File;
 use std::io::{BufWriter, Stdout, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// A failure detected while capturing process-wide startup state, before the
+/// interpreter has an input stream or log.  The source reports these through
+/// `FATAL`/`FATAL1`: a single stderr line and exit status 1, with no banner,
+/// log or PDF.  Keeping them typed leaves the choice of process exit to the
+/// CLI instead of a reusable library call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StartupError {
+    /// `init_start_time` (`texmfmp.c:2441-2463`) rejected
+    /// `SOURCE_DATE_EPOCH` with `strtoull(..., 10)`.
+    InvalidSourceDateEpoch { value: Vec<u8> },
+}
+
+impl StartupError {
+    /// The exact bytes `FATAL1` writes.  `%s` stops at the first NUL because
+    /// the OS environment cannot contain one; all other bytes are verbatim.
+    pub fn diagnostic(&self) -> Vec<u8> {
+        let StartupError::InvalidSourceDateEpoch { value } = self;
+        let mut out = format!(
+            "{}: fatal: invalid epoch-seconds-timezone value for environment variable \
+             $SOURCE_DATE_EPOCH: ",
+            invocation_name()
+        )
+        .into_bytes();
+        let end = value
+            .iter()
+            .position(|&byte| byte == 0)
+            .unwrap_or(value.len());
+        out.extend_from_slice(&value[..end]);
+        out.extend_from_slice(b".\n");
+        out
+    }
+
+    /// Write the source fatal diagnostic to stderr.  Returns the underlying
+    /// I/O result; callers that must continue can ignore it.
+    pub fn write_stderr(&self) -> std::io::Result<()> {
+        std::io::stderr().write_all(&self.diagnostic())
+    }
+}
+
+impl fmt::Display for StartupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let diagnostic = self.diagnostic();
+        let text = String::from_utf8_lossy(&diagnostic);
+        f.write_str(text.trim_end_matches('\n'))
+    }
+}
+
+impl std::error::Error for StartupError {}
 
 /// Program name used for kpathsea's `$progname` qualifier.  The CLI's
 /// `-progname` sets it before anything looks a file up (`texmfmp.c`).
@@ -61,9 +112,9 @@ pub struct Host {
 }
 
 impl Host {
-    pub fn new() -> Host {
+    pub fn new() -> Result<Host, StartupError> {
         let (start_secs, start_micros) = Self::now_parts();
-        let source_date_epoch = Self::read_source_date_epoch();
+        let source_date_epoch = Self::read_source_date_epoch()?;
         let mut host = Host {
             term: BufWriter::new(std::io::stdout()),
             log_file: None,
@@ -110,7 +161,7 @@ impl Host {
             }
         }
         host.max_print_line = max_print_line;
-        host
+        Ok(host)
     }
 
     /// The current wall-clock time as (seconds since the epoch, microseconds).
@@ -138,10 +189,20 @@ impl Host {
         self.source_date_epoch
     }
 
-    fn read_source_date_epoch() -> Option<i64> {
-        std::env::var("SOURCE_DATE_EPOCH")
-            .ok()
-            .and_then(|v| v.trim().parse::<i64>().ok())
+    /// `getenv("SOURCE_DATE_EPOCH")` plus the source `strtoull(..., 10)`
+    /// check (`texmfmp.c:2448-2462`).  Presence is meaningful even for the
+    /// empty value, which the C routine converts to zero.
+    fn read_source_date_epoch() -> Result<Option<i64>, StartupError> {
+        let Some(raw) = std::env::var_os("SOURCE_DATE_EPOCH") else {
+            return Ok(None);
+        };
+        let bytes = raw.as_bytes();
+        match parse_source_date_epoch(bytes) {
+            Ok(epoch) => Ok(Some(epoch)),
+            Err(()) => Err(StartupError::InvalidSourceDateEpoch {
+                value: c_string_bytes(bytes).to_vec(),
+            }),
+        }
     }
 
     /// `FORCE_SOURCE_DATE` from the environment (`texmfmp.c`).
@@ -399,6 +460,81 @@ fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<
     lines
 }
 
+/// The C view of an environment value: bytes up to the first NUL.
+fn c_string_bytes(bytes: &[u8]) -> &[u8] {
+    let end = bytes
+        .iter()
+        .position(|&byte| byte == 0)
+        .unwrap_or(bytes.len());
+    &bytes[..end]
+}
+
+/// `strtoull(source_date_epoch, &endptr, 10)` followed by
+/// `*endptr != '\0' || errno != 0` (`texmfmp.c:2448-2462`).
+///
+/// This intentionally is not `trim().parse()`.  C accepts leading
+/// whitespace and a leading sign, requires every remaining byte to be a
+/// digit through the NUL, and treats the empty string as a successful zero.
+/// A missing conversion leaves `endptr` at the original pointer, so
+/// whitespace-only (and `"+"`/`"-"`) values fail.  Out-of-range magnitudes
+/// set `ERANGE` and fail even when the digit run ends at the NUL.  The
+/// returned unsigned value is assigned to `time_t`; on the pinned 64-bit
+/// target that is a wrapping two's-complement conversion, so `-1` and
+/// `18446744073709551615` both denote the epoch one second before 1970.
+fn parse_source_date_epoch(bytes: &[u8]) -> Result<i64, ()> {
+    let bytes = c_string_bytes(bytes);
+    if bytes.is_empty() {
+        // `strtoull("")` performs no conversion and leaves `endptr` on the
+        // terminating NUL, which the source accepts as zero.
+        return Ok(0);
+    }
+    let mut i = 0;
+    while i < bytes.len() && matches!(bytes[i], b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r') {
+        i += 1;
+    }
+    let mut negative = false;
+    if i < bytes.len() {
+        match bytes[i] {
+            b'+' => i += 1,
+            b'-' => {
+                negative = true;
+                i += 1;
+            }
+            _ => {}
+        }
+    }
+    let digit_start = i;
+    let mut value: u64 = 0;
+    let mut overflow = false;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        if !overflow {
+            match value
+                .checked_mul(10)
+                .and_then(|v| v.checked_add((bytes[i] - b'0') as u64))
+            {
+                Some(next) => value = next,
+                None => overflow = true,
+            }
+        }
+        i += 1;
+    }
+    // No conversion: C stores the original pointer, which points at
+    // whitespace or a sign, not at the terminating NUL.
+    if i == digit_start {
+        return Err(());
+    }
+    // `errno == ERANGE` or a trailing byte before the C terminator.
+    if overflow || i != bytes.len() {
+        return Err(());
+    }
+    let value = if negative {
+        value.wrapping_neg()
+    } else {
+        value
+    };
+    Ok(value as i64)
+}
+
 /// `gmtime`/`localtime` broken-down time (`get_date_and_time`, texmfmp.c).
 /// `utc` selects `gmtime`, which is used when `FORCE_SOURCE_DATE=1`.
 fn broken_down_time(secs: i64, utc: bool) -> libc::tm {
@@ -430,10 +566,59 @@ mod tests {
     use super::Host;
 
     #[test]
+    fn source_date_epoch_uses_c_strtoull_not_trim_parse() {
+        // Empty is a present zero; absent is handled by the caller.
+        assert_eq!(super::parse_source_date_epoch(b""), Ok(0));
+        assert_eq!(super::parse_source_date_epoch(b"0"), Ok(0));
+        assert_eq!(super::parse_source_date_epoch(b" 1"), Ok(1));
+        assert_eq!(super::parse_source_date_epoch(b"\t\r\n\x0b\x0c1"), Ok(1));
+        assert_eq!(super::parse_source_date_epoch(b"+1"), Ok(1));
+        assert_eq!(super::parse_source_date_epoch(b"01"), Ok(1));
+        // `strtoull` negates an unsigned magnitude modulo 2^64; the
+        // subsequent `time_t` assignment on the pinned target is signed.
+        assert_eq!(super::parse_source_date_epoch(b"-1"), Ok(-1));
+        assert_eq!(super::parse_source_date_epoch(b"-0"), Ok(0));
+        assert_eq!(
+            super::parse_source_date_epoch(b"18446744073709551615"),
+            Ok(-1)
+        );
+        assert_eq!(
+            super::parse_source_date_epoch(b"-18446744073709551615"),
+            Ok(1)
+        );
+        // A C string stops at NUL; the OS cannot create such an environment
+        // value, but the conversion itself still follows the source routine.
+        assert_eq!(super::parse_source_date_epoch(b"12\0junk"), Ok(12));
+
+        for invalid in [
+            b" ".as_slice(),
+            b"  ",
+            b"\t",
+            b"1 ",
+            b"1x",
+            b"abc",
+            b"+",
+            b"-",
+            b"18446744073709551616",
+            b"-18446744073709551616",
+            b"999999999999999999999999999999999",
+        ] {
+            assert_eq!(
+                super::parse_source_date_epoch(invalid),
+                Err(()),
+                "{invalid:?} must be the source ERANGE/trailing-character fatal"
+            );
+        }
+    }
+
+    #[test]
     fn utc_breakdown_matches_get_date_and_time() {
         // 2009-02-13 23:31:30 UTC, the clock FORCE_SOURCE_DATE fixes.
         let tm = super::broken_down_time(1_234_567_890, true);
-        assert_eq!((tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday), (2009, 2, 13));
+        assert_eq!(
+            (tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday),
+            (2009, 2, 13)
+        );
         assert_eq!((tm.tm_hour, tm.tm_min, tm.tm_sec), (23, 31, 30));
     }
 
