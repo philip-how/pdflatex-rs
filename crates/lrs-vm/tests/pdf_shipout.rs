@@ -5569,3 +5569,15 @@ print(" ".join("1" if "/Group" in doc.xref_object(page.xref) else "0" for page i
         "form-only alpha page must have no /Group; direct alpha page must"
     );
 }
+
+#[test]
+fn image_in_vlist_advances_height_depth_and_matches_source() {
+    let run = run_clean("m310-vlist", "m310-vlist");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let stream = page_stream(&run, 0);
+    assert!(
+        stream.contains("/Im1 Do"),
+        "vlist image was not painted:\n{stream}"
+    );
+}

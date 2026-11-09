@@ -1,0 +1,8 @@
+% M3.10 image whatsit directly in a vertical list.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=100pt \pdfpageheight=90pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 10pt height 8pt depth 2pt {rgb8.png}
+\shipout\vbox{\hrule width20pt height1pt\pdfrefximage\pdflastximage\hrule width20pt height1pt}
+\end

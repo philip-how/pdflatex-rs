@@ -184,7 +184,7 @@ PDF tests use explicit `run_recovered` assertions for intentional recoveries;
 
 ## Oracles and tests
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **177** tests; the
+`cargo test -p lrs-vm --test pdf_shipout` now runs **178** tests; the
 library suite is **139** and the complete targeted check
 `cargo test -j1 -p lrs-vm -p lrs-kpse` is GREEN.  Committed pinned pdfTeX
 1.40.29 fixtures under `crates/lrs-vm/tests/pdf/` and `tests/pdf/oracle/`:
@@ -202,6 +202,8 @@ library suite is **139** and the complete targeted check
 - `m310-hicolor`/`m310-hicolor-off` — PDF 1.5 16-bit PNG keeps
   `/BitsPerComponent 16` and the PNG-copy predictor with the default
   `\pdfimagehicolor=1`, while the explicit 0 strips to high bytes.
+- `m310-vlist` — a direct image whatsit in a vertical list uses the source
+  height+depth cursor advance and paints the same object.
 - `m310-alpha-form` — a form-only transparent image does not leak its
   page group into the enclosing page, while a direct alpha reference sets
   it, matching the source page-object write point.
