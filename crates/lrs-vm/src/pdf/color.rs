@@ -20,7 +20,7 @@ pub const MAX_COLORSTACKS: usize = 32_768;
 struct ColorStack {
     /// `page_stack`: saved current values.  `None` is pdfTeX's NULL string.
     page_stack: Vec<Option<Vec<u8>>>,
-    /// `page_current`: NULL, empty, or the exact byte content.
+    /// `page_current`: NULL, empty, or the saved C-string prefix.
     page_current: Option<Vec<u8>>,
     literal_mode: LiteralMode,
     page_start: bool,
@@ -46,6 +46,14 @@ pub struct ColorStacks {
 pub struct StartPageLiteral {
     pub mode: LiteralMode,
     pub data: Vec<u8>,
+}
+
+/// `xstrdup(makecstring(s))` saves only bytes before the first NUL.
+fn saved_content(mut data: Vec<u8>) -> Vec<u8> {
+    if let Some(end) = data.iter().position(|&byte| byte == 0) {
+        data.truncate(end);
+    }
+    data
 }
 
 impl ColorStacks {
@@ -79,7 +87,7 @@ impl ColorStacks {
         let page_current = if initial.is_empty() {
             None
         } else {
-            Some(initial)
+            Some(saved_content(initial))
         };
         let index = self.stacks.len() as i32;
         self.stacks.push(ColorStack {
@@ -97,12 +105,12 @@ impl ColorStacks {
             .map(|entry| entry.literal_mode)
     }
 
-    /// `colorstackset`: stores the exact content, including an empty string
+    /// `colorstackset`: stores the C-string prefix, including an empty string
     /// (which is not normalized to NULL).
     pub fn set(&mut self, stack: i32, data: Vec<u8>) -> LiteralMode {
         self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
-        entry.page_current = Some(data);
+        entry.page_current = Some(saved_content(data));
         entry.literal_mode
     }
 
@@ -111,7 +119,11 @@ impl ColorStacks {
         self.ensure_init();
         let entry = &mut self.stacks[stack as usize];
         entry.page_stack.push(entry.page_current.take());
-        entry.page_current = if data.is_empty() { None } else { Some(data) };
+        entry.page_current = if data.is_empty() {
+            None
+        } else {
+            Some(saved_content(data))
+        };
         entry.literal_mode
     }
 

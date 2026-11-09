@@ -1253,6 +1253,12 @@ fn color_stack_push_pop_current_and_cross_page_replay_match_pdftex() {
 }
 
 #[test]
+fn color_stack_saved_nul_prefix_and_original_emission_match_pdftex() {
+    let run = run_clean("m34-col-nul", "m34-colorstack-nul");
+    verify_against_oracle(&run);
+}
+
+#[test]
 fn color_stack_empty_pop_warns_and_unknown_stack_recovers_to_zero() {
     let run = run_ok("m34-colneg", "m34-colorstack-negative");
     assert!(

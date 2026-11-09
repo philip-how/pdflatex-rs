@@ -1,0 +1,20 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=100pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt \pdfcompresslevel=0
+\chardef\s=\pdfcolorstackinit page direct{0 g\pdfunescapehex{00} 1 g}
+\chardef\t=\pdfcolorstackinit page direct{\pdfunescapehex{00} 1 g}
+\shipout\hbox{\vrule width10pt height10pt}
+\shipout\hbox{
+  \pdfcolorstack\s set{0.25 g\pdfunescapehex{00} 1 g}
+  \vrule width10pt height10pt
+  \pdfcolorstack\s current \vrule width10pt height10pt
+  \pdfcolorstack\s push{0.5 g\pdfunescapehex{00} 1 g}
+  \vrule width10pt height10pt
+  \pdfcolorstack\s current \vrule width10pt height10pt
+  \pdfcolorstack\s pop \vrule width10pt height10pt}
+\shipout\hbox{\vrule width10pt height10pt}
+\shipout\hbox{
+  \pdfcolorstack\s push{\pdfunescapehex{00} 1 g}
+  \pdfcolorstack\s current \vrule width10pt height10pt
+  \pdfcolorstack\s pop \vrule width10pt height10pt}
+\end

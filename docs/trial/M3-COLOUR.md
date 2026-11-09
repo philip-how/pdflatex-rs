@@ -92,7 +92,7 @@ Committed fixtures under `crates/lrs-vm/tests/pdf/` with pinned pdfTeX
   half-sp boundaries at four decimal digits, including negative rule
   coordinates (truncation toward zero).
 
-`cargo test -p lrs-vm --test pdf_shipout` now runs **62** tests (8 new);
+`cargo test -p lrs-vm --test pdf_shipout` now runs **63** tests (9 new);
 all compare actual MediaBox coordinates separately from whitespace-only
 decompressed streams and the same-renderer 144 dpi raster.  The 307 trace
 gates and the 54 pre-existing PDF tests are unchanged.  Negative fixtures assert
@@ -128,3 +128,13 @@ by the pinned `pdflatex`; the test never runs pdfTeX).
   unreachable until the forms layer.
 - VF/TTF/PK, subsetting, runtime map additions and full hyperref/graphicx
   parity remain out of scope.
+
+## Review correction
+
+The focused Sol-high review verified one saved-state defect. Runtime stack
+values now preserve pdfTeX's C-string prefix before the first NUL while
+original set/push node payloads still emit in full. NULL and allocated empty
+values remain distinct. `m34-colorstack-nul` compares initialization, set,
+push, current, pop and cross-page replay against a fresh pinned oracle.
+Stack initialization is allowed in DVI mode; literal/action commands retain
+their source-required DVI diagnostics.
