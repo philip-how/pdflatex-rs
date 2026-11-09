@@ -26,6 +26,7 @@ struct FixtureRun {
     dir: PathBuf,
     name: String,
     log: String,
+    stderr: String,
     success: bool,
 }
 
@@ -96,11 +97,13 @@ fn run_fixture(tag: &str, name: &str) -> FixtureRun {
         command.env(key, value);
     }
     let output = command.output().expect("run lrs-vm");
-    let log = fs::read_to_string(dir.join(format!("{name}.log"))).expect("read fixture log");
+    let log = fs::read_to_string(dir.join(format!("{name}.log"))).unwrap_or_default();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     FixtureRun {
         dir,
         name: name.to_string(),
-        log: format!("{}\n{}", String::from_utf8_lossy(&output.stderr), log),
+        log: format!("{stderr}\n{log}"),
+        stderr,
         success: output.status.success(),
     }
 }
@@ -160,11 +163,13 @@ fn run_inline_env(
         command.env(key, value);
     }
     let out = command.output().unwrap();
-    let log = fs::read_to_string(dir.join("case.log")).unwrap();
+    let log = fs::read_to_string(dir.join("case.log")).unwrap_or_default();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     FixtureRun {
         dir,
         name: "case".into(),
-        log,
+        log: format!("{stderr}\n{log}"),
+        stderr,
         success: out.status.success(),
     }
 }
@@ -2804,8 +2809,7 @@ fn two_leader_replicas_resolve_the_source_shared_rectangle() {
     let run = run_clean("m38-leader-geometry", "m38-leader-geometry");
     verify_against_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
-    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-geometry.pdf"))
-        .expect("read oracle");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-geometry.pdf")).expect("read oracle");
     assert_eq!(
         normalized_objects(&bytes),
         normalized_objects(&oracle),
@@ -2824,8 +2828,7 @@ fn leader_node_state_stays_shared_across_h_v_copy_transform_and_followup() {
     let run = run_clean("m38-leader-shared", "m38-leader-shared");
     verify_against_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
-    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-shared.pdf"))
-        .expect("read oracle");
+    let oracle = fs::read(pdf_dir().join("oracle/m38-leader-shared.pdf")).expect("read oracle");
     assert_eq!(
         normalized_objects(&bytes),
         normalized_objects(&oracle),
@@ -2844,8 +2847,7 @@ fn escaped_destination_names_sort_by_rendered_pdf_bytes() {
         let run = run_clean(name, name);
         verify_against_oracle(&run);
         let bytes = fs::read(run.pdf()).expect("read PDF");
-        let oracle = fs::read(pdf_dir().join(format!("oracle/{name}.pdf")))
-            .expect("read oracle");
+        let oracle = fs::read(pdf_dir().join(format!("oracle/{name}.pdf"))).expect("read oracle");
         assert_eq!(
             normalized_objects(&bytes),
             normalized_objects(&oracle),
@@ -3003,7 +3005,6 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     );
 }
 
-
 #[test]
 fn eight_destination_name_tree_levels_match_pdftex() {
     let run = run_clean("m38-names8", "m38-names8");
@@ -3131,7 +3132,10 @@ fn trailer_bytes(pdf: &[u8]) -> &[u8] {
 /// `/Info N 0 R` object number from the conventional trailer.
 fn info_object_number(pdf: &[u8]) -> Option<u32> {
     let trailer = trailer_bytes(pdf);
-    let at = trailer.windows(b"/Info ".len()).position(|w| w == b"/Info ")? + b"/Info ".len();
+    let at = trailer
+        .windows(b"/Info ".len())
+        .position(|w| w == b"/Info ")?
+        + b"/Info ".len();
     let digits = trailer[at..]
         .iter()
         .take_while(|byte| byte.is_ascii_digit())
@@ -3145,7 +3149,10 @@ fn info_object_number(pdf: &[u8]) -> Option<u32> {
 /// The two `/ID` hex strings from the trailer, if present.
 fn trailer_id_hex(pdf: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let trailer = trailer_bytes(pdf);
-    let at = trailer.windows(b"/ID [<".len()).position(|w| w == b"/ID [<")? + b"/ID [<".len();
+    let at = trailer
+        .windows(b"/ID [<".len())
+        .position(|w| w == b"/ID [<")?
+        + b"/ID [<".len();
     let first_end = trailer[at..].iter().position(|&b| b == b'>')? + at;
     let second_at = first_end + b"> <".len();
     let second_end = trailer[second_at..].iter().position(|&b| b == b'>')? + second_at;
@@ -3205,10 +3212,7 @@ fn info_explicit_fields_duplicates_and_defaults_match_pdftex() {
             .any(|w| w == b"/Producer (pdfTeX-1.40.29)"),
         "default Producer must be suppressed by the user key"
     );
-    let expected_date = format!(
-        "/CreationDate ({})",
-        lrs_vm::pdfutil::pdf_date(0, true)
-    );
+    let expected_date = format!("/CreationDate ({})", lrs_vm::pdfutil::pdf_date(0, true));
     assert!(
         info.windows(expected_date.len())
             .any(|w| w == expected_date.as_bytes()),
@@ -3289,6 +3293,161 @@ fn default_info_producer_creator_dates_and_ptex_match_pdftex() {
         trailer_id_hex(&oracle),
         Some((default_id.clone(), default_id)),
         "default /ID differs from pinned pdfTeX"
+    );
+}
+
+/// `SOURCE_DATE_EPOCH` uses C `strtoull(..., 10)` and its trailing-byte /
+/// `errno` checks, not Rust `trim().parse()`.  Invalid values are source
+/// fatals before the banner, log or PDF, so the subprocess boundary is both
+/// the API contract and the diagnostic check.
+#[test]
+fn invalid_source_date_epoch_is_a_fatal_before_any_output() {
+    for (index, value) in [
+        "abc",
+        "1 ",
+        " ",
+        "18446744073709551616",
+        "-18446744073709551616",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let envs = [
+            ("SOURCE_DATE_EPOCH", value.to_string()),
+            ("FORCE_SOURCE_DATE", "1".to_string()),
+        ];
+        let run = run_inline_env(
+            &format!("m39-epoch-invalid-{index}"),
+            "\\pdfpagewidth=100pt\\pdfpageheight=100pt\n\
+             \\shipout\\hbox{\\vrule width10pt height10pt}",
+            false,
+            &envs,
+        );
+        assert!(!run.success, "invalid epoch {value:?} exited zero");
+        assert!(
+            !run.pdf().exists(),
+            "invalid epoch {value:?} wrote a PDF:\n{}",
+            run.log
+        );
+        assert!(
+            !run.log.contains("This is lrs-vm"),
+            "invalid epoch {value:?} reached the engine banner:\n{}",
+            run.log
+        );
+        assert_eq!(
+            run.stderr,
+            format!(
+                "pdftex: fatal: invalid epoch-seconds-timezone value for environment \
+                 variable $SOURCE_DATE_EPOCH: {value}.\n"
+            ),
+            "source fatal bytes for {value:?}"
+        );
+    }
+}
+
+#[test]
+fn empty_and_c_strtoull_accepted_epochs_set_source_dates_and_id() {
+    let body = "\\pdfpagewidth=100pt\\pdfpageheight=100pt\n\
+                \\shipout\\hbox{\\vrule width10pt height10pt}";
+    for (index, (value, epoch)) in [
+        ("", 0i64),
+        (" 1", 1),
+        ("+1", 1),
+        ("01", 1),
+        ("-0", 0),
+        ("-1", -1),
+        ("18446744073709551615", -1),
+        ("-18446744073709551615", 1),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let envs = [
+            ("SOURCE_DATE_EPOCH", value.to_string()),
+            ("FORCE_SOURCE_DATE", "1".to_string()),
+        ];
+        let run = run_inline_env(&format!("m39-epoch-valid-{index}"), body, false, &envs);
+        assert!(
+            run.success && !run.log.lines().any(|line| line.starts_with('!')),
+            "accepted epoch {value:?} failed:\n{}",
+            run.log
+        );
+        let date = lrs_vm::pdfutil::pdf_date(epoch, true);
+        let info = rendered_info(&run);
+        for key in ["CreationDate", "ModDate"] {
+            let expected = format!("/{key} ({date})");
+            assert!(
+                info.windows(expected.len())
+                    .any(|window| window == expected.as_bytes()),
+                "default {key} for {value:?} is not {date}: {:?}",
+                String::from_utf8_lossy(&info)
+            );
+        }
+        let expected_id = lrs_vm::pdfutil::md5_hex(format!("{date}case.pdf").as_bytes());
+        assert_eq!(
+            trailer_id_hex(&fs::read(run.pdf()).expect("read epoch PDF")),
+            Some((expected_id.clone(), expected_id)),
+            "default /ID for {value:?} must hash the source date string and output name"
+        );
+    }
+}
+
+#[test]
+fn source_epoch_controls_pdf_metadata_while_force_controls_tex_date() {
+    let body = "\\pdfpagewidth=100pt\\pdfpageheight=100pt\n\
+                \\message{VM=\\the\\year-\\the\\month-\\the\\day-\\the\\time}\n\
+                \\message{CD=\\pdfcreationdate}\n\
+                \\shipout\\hbox{\\vrule width10pt height10pt}";
+    let date = lrs_vm::pdfutil::pdf_date(86_400, true);
+    let expected_id = lrs_vm::pdfutil::md5_hex(format!("{date}case.pdf").as_bytes());
+    let mut ids = Vec::new();
+    for force in ["0", "1"] {
+        let envs = [
+            ("SOURCE_DATE_EPOCH", "86400".to_string()),
+            ("FORCE_SOURCE_DATE", force.to_string()),
+            ("TZ", "UTC+05".to_string()),
+        ];
+        let run = run_inline_env(&format!("m39-epoch-force-{force}"), body, false, &envs);
+        assert!(run.success, "{}", run.log);
+        assert!(
+            !run.log.lines().any(|line| line.starts_with('!')),
+            "{}",
+            run.log
+        );
+        assert!(
+            run.log.contains(&format!("CD={date}")),
+            "\\pdfcreationdate must use SOURCE_DATE_EPOCH regardless of FORCE_SOURCE_DATE:\n{}",
+            run.log
+        );
+        if force == "1" {
+            assert!(
+                run.log.contains("VM=1970-1-2-0"),
+                "FORCE_SOURCE_DATE=1 must use the source UTC broken-down time:\n{}",
+                run.log
+            );
+        } else {
+            assert!(
+                !run.log.contains("VM=1970-1-2-0"),
+                "FORCE_SOURCE_DATE=0 must keep the local startup clock:\n{}",
+                run.log
+            );
+        }
+        let info = rendered_info(&run);
+        let expected = format!("/CreationDate ({date})");
+        assert!(
+            info.windows(expected.len())
+                .any(|window| window == expected.as_bytes()),
+            "Info date must use the source epoch under both FORCE_SOURCE_DATE values: {:?}",
+            String::from_utf8_lossy(&info)
+        );
+        let bytes = fs::read(run.pdf()).expect("read force PDF");
+        let id = trailer_id_hex(&bytes).expect("default /ID");
+        assert_eq!(id, (expected_id.clone(), expected_id.clone()));
+        ids.push(id.0);
+    }
+    assert_eq!(
+        ids[0], ids[1],
+        "FORCE_SOURCE_DATE must not change the default /ID"
     );
 }
 
@@ -3472,7 +3631,10 @@ fn pdfnames_tokens_merge_with_the_destination_name_tree() {
             .position(|w| w == b"/Root ")
             .unwrap()
             + b"/Root ".len();
-        let digits = trailer[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+        let digits = trailer[at..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
         std::str::from_utf8(&trailer[at..at + digits])
             .unwrap()
             .parse::<u32>()
@@ -3522,7 +3684,10 @@ fn metadata_does_not_change_text_streams_or_font_cmaps() {
             .position(|w| w == b"/Root ")
             .unwrap()
             + b"/Root ".len();
-        let digits = trailer[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+        let digits = trailer[at..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
         std::str::from_utf8(&trailer[at..at + digits])
             .unwrap()
             .parse::<u32>()
@@ -3576,7 +3741,11 @@ print(json.dumps(toc, sort_keys=True))
         .arg(run.pdf())
         .output()
         .expect("run PyMuPDF toc reader");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let out_oracle = Command::new("python3")
         .args([
             "-c",
@@ -3606,6 +3775,41 @@ print(json.dumps(toc, sort_keys=True))
 }
 
 #[test]
+fn nested_outline_returns_to_parent_and_grandparent_like_pdftex() {
+    let run = run_clean("m39-outlines-nested", "m39-outlines-nested");
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let oracle = fs::read(pdf_dir().join("oracle/m39-outlines-nested.pdf")).expect("read oracle");
+    assert_eq!(
+        normalized_objects(&bytes),
+        normalized_objects(&oracle),
+        "nested /Parent /Prev /Next /Last /Count object graph differs from pinned pdfTeX"
+    );
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys, json
+doc = fitz.open(sys.argv[1])
+print(json.dumps([[level, title] for level, title, page in doc.get_toc(simple=True)]))
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run PyMuPDF nested toc reader");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        r#"[[1, "Parent"], [2, "Child"], [3, "Grandchild"], [2, "ChildSibling"], [1, "RootSibling"]]"#,
+        "nested outline hierarchy differs from the reviewed source TOC 1,2,3,2,1"
+    );
+}
+
+#[test]
 fn explicit_trailer_tokens_and_id_match_pdftex() {
     let run = run_clean("m39-trailer", "m39-trailer");
     verify_against_oracle(&run);
@@ -3617,7 +3821,11 @@ fn explicit_trailer_tokens_and_id_match_pdftex() {
         "explicit-trailer object graph differs from pinned pdfTeX"
     );
     let trailer = trailer_bytes(&bytes);
-    for expected in [b"/Dup 1".as_slice(), b"/Dup 2".as_slice(), b"/Custom (\xff)".as_slice()] {
+    for expected in [
+        b"/Dup 1".as_slice(),
+        b"/Dup 2".as_slice(),
+        b"/Custom (\xff)".as_slice(),
+    ] {
         assert!(
             trailer.windows(expected.len()).any(|w| w == expected),
             "trailer lost {expected:?}: {:?}",
@@ -3643,7 +3851,11 @@ fn empty_pdftrailerid_omits_the_id_entry() {
         false,
     );
     assert!(run.success, "{}", run.log);
-    assert!(!run.log.lines().any(|line| line.starts_with('!')), "{}", run.log);
+    assert!(
+        !run.log.lines().any(|line| line.starts_with('!')),
+        "{}",
+        run.log
+    );
     let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
         trailer_id_hex(&bytes).is_none(),
@@ -3677,7 +3889,12 @@ fn dvi_mode_info_catalog_and_trailer_primitives_warn_and_ignore() {
         false,
     );
     assert!(run.success, "{}", run.log);
-    for primitive in ["\\pdfinfo", "\\pdfcatalog", "\\pdftrailer", "\\pdftrailerid"] {
+    for primitive in [
+        "\\pdfinfo",
+        "\\pdfcatalog",
+        "\\pdftrailer",
+        "\\pdftrailerid",
+    ] {
         assert!(
             run.log.contains(&format!(
                 "pdfTeX warning ({primitive}): not allowed in DVI mode (\\pdfoutput <= 0); ignoring it"
@@ -3699,7 +3916,8 @@ fn duplicate_openaction_is_a_fatal_source_error() {
     );
     assert!(!run.success, "{}", run.log);
     assert!(
-        run.log.contains("pdfTeX error (ext1): duplicate of openaction."),
+        run.log
+            .contains("pdfTeX error (ext1): duplicate of openaction."),
         "{}",
         run.log
     );
@@ -3715,7 +3933,8 @@ fn invalid_outline_action_reports_the_source_error_without_a_pdf() {
     );
     assert!(!run.success, "{}", run.log);
     assert!(
-        run.log.contains("pdfTeX error (ext1): page number must be positive."),
+        run.log
+            .contains("pdfTeX error (ext1): page number must be positive."),
         "{}",
         run.log
     );

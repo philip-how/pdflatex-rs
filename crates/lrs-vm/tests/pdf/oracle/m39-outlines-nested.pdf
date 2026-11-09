@@ -1,0 +1,168 @@
+%PDF-1.4
+%ÐÔÅØ
+1 0 obj
+<< /S /GoTo /D [2 0 R /Fit] >>
+endobj
+4 0 obj
+(Parent)
+endobj
+5 0 obj
+<< /S /GoTo /D [2 0 R /Fit] >>
+endobj
+7 0 obj
+(Child)
+endobj
+8 0 obj
+<< /S /GoTo /D [2 0 R /Fit] >>
+endobj
+10 0 obj
+(Grandchild)
+endobj
+11 0 obj
+<< /S /GoTo /D [2 0 R /Fit] >>
+endobj
+13 0 obj
+(ChildSibling)
+endobj
+14 0 obj
+<< /S /GoTo /D [2 0 R /Fit] >>
+endobj
+16 0 obj
+(RootSibling)
+endobj
+18 0 obj
+<<
+/Length 61        
+>>
+stream
+q
+1 0 0 1 72 27.128 cm
+[]0 d 0 J 0.996 w 0 0 m 0.996 0 l S
+Q
+
+endstream
+endobj
+2 0 obj
+<<
+/Type /Page
+/Contents 18 0 R
+/Resources 17 0 R
+/MediaBox [0 0 199.253 99.626]
+/Parent 19 0 R
+>>
+endobj
+17 0 obj
+<<
+/ProcSet [ /PDF ]
+>>
+endobj
+19 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [2 0 R]
+>>
+endobj
+20 0 obj
+<<
+/Type /Outlines
+/First 3 0 R
+/Last 15 0 R
+/Count 5
+>>
+endobj
+15 0 obj
+<<
+/Title 16 0 R
+/A 14 0 R
+/Parent 20 0 R
+/Prev 3 0 R
+>>
+endobj
+12 0 obj
+<<
+/Title 13 0 R
+/A 11 0 R
+/Parent 3 0 R
+/Prev 6 0 R
+>>
+endobj
+9 0 obj
+<<
+/Title 10 0 R
+/A 8 0 R
+/Parent 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Title 7 0 R
+/A 5 0 R
+/Parent 3 0 R
+/Next 12 0 R
+/First 9 0 R
+/Last 9 0 R
+/Count 1
+>>
+endobj
+3 0 obj
+<<
+/Title 4 0 R
+/A 1 0 R
+/Parent 20 0 R
+/Next 15 0 R
+/First 6 0 R
+/Last 12 0 R
+/Count 3
+>>
+endobj
+21 0 obj
+<<
+/Type /Catalog
+/Pages 19 0 R
+/Outlines 20 0 R
+>>
+endobj
+22 0 obj
+<<
+/Producer (pdfTeX-1.40.29)
+/Creator (TeX)
+/CreationDate (D:20261110023442+11'00')
+/ModDate (D:20261110023442+11'00')
+/Trapped /False
+/PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
+>>
+endobj
+xref
+0 23
+0000000000 65535 f 
+0000000015 00000 n 
+0000000504 00000 n 
+0000001096 00000 n 
+0000000061 00000 n 
+0000000085 00000 n 
+0000000992 00000 n 
+0000000131 00000 n 
+0000000154 00000 n 
+0000000934 00000 n 
+0000000200 00000 n 
+0000000229 00000 n 
+0000000862 00000 n 
+0000000276 00000 n 
+0000000307 00000 n 
+0000000789 00000 n 
+0000000354 00000 n 
+0000000618 00000 n 
+0000000384 00000 n 
+0000000658 00000 n 
+0000000716 00000 n 
+0000001202 00000 n 
+0000001270 00000 n 
+trailer
+<< /Size 23
+/Root 21 0 R
+/Info 22 0 R
+/ID [<831D730B83F507DEEBA9B7A2A6420C1C> <831D730B83F507DEEBA9B7A2A6420C1C>] >>
+startxref
+1531
+%%EOF

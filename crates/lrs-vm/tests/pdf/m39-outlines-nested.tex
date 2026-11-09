@@ -1,0 +1,13 @@
+\input prelude
+\pdfoutput=1 \pdfobjcompresslevel=0 \pdfcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=100pt
+% The reviewed topology: closing the Grandchild list must return to Child,
+% then ChildSibling must still be a child of Parent before the final pop to
+% RootSibling.  Counts are the source open/closed visibility controls.
+\pdfoutline goto page 1 {/Fit} count 2 {Parent}
+\pdfoutline goto page 1 {/Fit} count 1 {Child}
+\pdfoutline goto page 1 {/Fit} {Grandchild}
+\pdfoutline goto page 1 {/Fit} {ChildSibling}
+\pdfoutline goto page 1 {/Fit} {RootSibling}
+\shipout\hbox{\vrule width1pt height1pt}
+\end
