@@ -166,4 +166,9 @@ array declared by `/Subrs N array`. The corrected parser retains those indices,
 keeps uninitialized slots invalid and uses the same indices for marking and
 emission. Regression tests cover reversed definitions and sparse arrays.
 The live reordered-CMR10 reproduction is retained under
-`/tmp/type1-scoped-review/reordered/`; validation results follow below.
+`/tmp/type1-scoped-review/reordered/`; the corrected binary exits 0 like pdfTeX. Reordered and original controls
+all emit the same subset program SHA256
+`6e63d0b337dfbe63ecbdcc431e10d2008cbef0f40095209cc9232a2f436780c1`.
+Media, normalized streams, 144 dpi rasters and font/CMap gates match.
+Five focused subset tests pass, including reordered definitions and sparse
+array indices. Logs: `/tmp/type1-subr-index-{unit,live,full}.log`.
