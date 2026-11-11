@@ -1,13 +1,13 @@
 # M3.2: Type 1 fonts, glyph painting and ToUnicode
 
-Status: **implemented on the integration candidate** `t3/integrate-leader-glyph-pdf`
-merged into `t3/default-page-termination-type1-fonts`; schema stays **17**
-(no serialized font layout changed).  This is the approved first Type 1
-slice: genuine `pdftex.map` resolution, PFB embedding, TFM-width text,
-`/Encoding /Differences`, and per-font ToUnicode.  It is **not** a full
-pdfTeX font profile: VF, TrueType/OpenType, PK, expansion/protrusion output,
-runtime `\pdfmapfile`/`\pdfmapline`, subsetting and transformed/no-embed map
-entries are later explicit boundaries.
+Status: **implemented**; schema stays **27** (no serialized font layout
+changed).  This covers genuine `pdftex.map` resolution, PFB embedding,
+TFM-width text, `/Encoding /Differences`, per-font ToUnicode and, as of
+`t3/subset-type1-fonts`, source-correct Type 1 subsetting.  It is **not** a
+full pdfTeX font profile: VF, TrueType/OpenType, PK, expansion/protrusion
+output, runtime `\pdfmapfile`/`\pdfmapline`, PFA/synthetic Type 1 and
+transformed/no-embed map entries remain explicit boundaries.  The subsetting
+contract and byte-level evidence are in `M3-TYPE1-SUBSET.md`.
 
 ## API and runtime split
 
@@ -39,6 +39,13 @@ entries are later explicit boundaries.
     lookup order (strip after `.`, recursive `_` components, font-qualified
     `tfm:<tfm>/<glyph>`, exact global, `uniXXXX`, `uXXXX`; lowercase hex is
     accepted only by these algorithmic fallbacks, as in `tounicode.c`).
+  - `DescriptorState`, `mark_native_used`, `register_imported` and
+    `write_shared_font_objects`: runtime `fd_tree` glyph union over native
+    faces, imported `/CharSet` names or `all_glyphs`, and final program/tag/
+    `/CharSet` emission.  `pdf/type1subset.rs` ports `writet1.c`'s
+    `t1_subset_ascii_part`, `t1_read_subrs`, `t1_subset_charstrings`,
+    `cs_mark`, `t1_flush_cs`, the eexec re-encryption and
+    `utils.c:make_subset_tag`; see `M3-TYPE1-SUBSET.md`.
   - `write_tounicode`: encoding-wide CMap at document finalization,
     `TeX-<tfm>-<enc-without-.enc>-0` / `-builtin-0`, codespace `<00> <FF>`,
     deterministic bfrange then bfchar, chunks of at most 100, `utf16be_str`
@@ -71,12 +78,20 @@ entries are later explicit boundaries.
   are the used-code range within `bc..=ec`.  `/Differences` uses the actual
   encoding names for the codes used by the document (matching pdfTeX's
   encoding optimisation); ToUnicode remains encoding-wide, as required.
-- Full Type 1 program embedding: PFB clear+encrypted bytes, `/Length1`
-  clear length, `/Length2` encrypted length, `/Length3 0`.  No subset tag,
-  `/CharSet` or re-encrypted CharStrings; these are permitted full-embedding
-  differences under design §8.5.  Descriptor FontName/FontBBox/ItalicAngle
-  come from the Type 1 program, Ascent/CapHeight/Descent/StemV/XHeight from
-  the pdfTeX TFM fallback formulas.  AFM data is not used for placement.
+- Map embedding policy is source `mapfile.c`: `<file` includes and subsets,
+  while `<<file`/`<[file` embeds the whole program.  Default pinned CM/EC map
+  entries use `<`, so glyphs are subsetted from the union of every painted
+  code across pages, sizes, forms, leaders and native/imported references;
+  `writet1.c` closure follows `callsubr` and `seac` dependencies, keeps Subrs
+  through the highest used index and re-encrypts the private part.
+  `/CharSet` is emitted for subsetted Type 1 fonts unless
+  `\pdfomitcharset` is nonzero, and the six-letter `TAG+` is the pinned
+  MD5-derived `make_subset_tag`.  `<<` keeps the original PFB clear+encrypted
+  bytes with no tag, no `/CharSet` and no CharStrings rewrite.  Descriptor
+  FontName/FontBBox/ItalicAngle come from the Type 1 program; a native-created
+  descriptor keeps the pdfTeX TFM fallback metrics, while an import-created
+  descriptor keeps the source StemV/program-metric path.  AFM data is not used
+  for placement.  Full details: `M3-TYPE1-SUBSET.md`.
 - ToUnicode is generated at `finish`, so `\pdfglyphtounicode` assignments
   after page emission are reflected.  A present `Undefined` value blocks
   every fallback for that name.  `\pdfgentounicode=0` suppresses CMaps.  A
@@ -106,6 +121,14 @@ decompressed streams, 144 dpi raster, and the semantic font gate.
 - `s2-gtu-null` — gentounicode on with a NULL map warns exactly once,
   omits CMaps; page still matches.
 - `s2-late-map` — map entry added after shipout appears in the final CMap.
+- `m312-font-subset` — cmr10 and EC `ecrm1000` at two sizes, a Form, a
+  leader and a late-page glyph: both programs, tags and `/CharSet` bytes are
+  byte-identical to pinned pdfTeX (`M3-TYPE1-SUBSET.md`).
+- `m312-font-wholeembed` — `<<cmr10.pfb` keeps the full 35,187-byte program
+  with no tag or `/CharSet`; `m312-font-omitcharset` keeps the real subset
+  tag/program but omits `/CharSet`; `m312-font-importwhole` proves an imported
+  source without `/CharSet` marks all CharStrings while still applying the
+  map's subset tag/encoding policy.
 - `s2-multisz` — cmr10 at 10pt and 11pt share the canonical `/F1` object.
 - `s2-ligature` — `ffi`/`fi` ligatures, italic correction, kerns, an inline
   rule and text after a rule paint at exact positions; the diagnostic list is
@@ -198,13 +221,20 @@ unchanged.
 
 ## Scope boundaries / debts
 
-- No subsetting: font files are fully embedded and `/BaseFont` has no subset
-  tag; `/CharSet` is omitted.  File bytes and size differ from pdfTeX.
+- Subsetting is genuine for PFB `<` entries; `<<` whole embedding is real
+  policy.  PFA (hex eexec) and synthetic Type 1 fonts still fail visibly, and
+  whole-embedding bytes keep the full PFB concatenation rather than pdfTeX's
+  re-encrypted private part (permitted full-embedding difference, no fake
+  tag).  Native-created descriptor metrics still use the TFM fallback while
+  pdfTeX overrides them from program keys; placement/gates do not use them.
+  The measured 55-page PDF is 168,619 B vs pdfTeX 154,372 B (was 204,613 B
+  with full embedding); residual size is object/stream overhead.
 - Descriptor-only values are close but not byte-identical (e.g. StemV uses
   the TFM period-width fallback; pdfTeX may read another value from the
   font).  The gate does not use descriptor metrics for placement.
 - Only the default `pdftex.map`; runtime `\pdfmapfile`/`\pdfmapline` remain
   later.  VF/TTF/PK, synthetic/transformed fonts and non-embedded fonts are
   explicit errors, not silently approximated.
-- No leaders painting, images/forms/links/colour/specials, or full
-  pdfTeX font parity is claimed.
+- Full pdfTeX font-protocol parity (runtime maps, VF/TTF/PK and
+  expansion/protrusion output) is not claimed; leaders/forms/content gates
+  exercised by `m312-font-subset` pass.

@@ -1842,6 +1842,27 @@ mod tests {
         assert_eq!(ec.encoding_file.as_deref(), Some("cm-super-t1.enc"));
         assert_eq!(ec.font_file, "sfrm1000.pfb");
         assert!(map.get("CMR10").is_none());
+        assert!(cmr.included && cmr.subsetted);
+    }
+
+    #[test]
+    fn map_embedding_flags_distinguish_subset_from_whole_embedding() {
+        let map = parse_font_map(
+            b"a A <a.pfb\nb B <<b.pfb\nc C << c.pfb\nd D <[d.pfb\ne E \" enc ReEncodeFont \" <e.enc <e.pfb\n",
+        )
+        .unwrap();
+        assert!(map.get("a").unwrap().subsetted);
+        assert!(map.get("a").unwrap().included);
+        for tfm in ["b", "c", "d"] {
+            let entry = map.get(tfm).unwrap();
+            assert!(entry.included, "{tfm}");
+            assert!(!entry.subsetted, "{tfm} must be whole embedding");
+            assert_eq!(entry.font_file, format!("{tfm}.pfb"));
+        }
+        let reencoded = map.get("e").unwrap();
+        assert!(reencoded.subsetted);
+        assert_eq!(reencoded.encoding_file.as_deref(), Some("e.enc"));
+        assert_eq!(reencoded.font_file, "e.pfb");
     }
 
     #[test]

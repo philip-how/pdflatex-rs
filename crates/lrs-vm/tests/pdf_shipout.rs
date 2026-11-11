@@ -300,10 +300,11 @@ fn descriptor_profile(facts: &str) -> Vec<String> {
         .into_iter()
         .map(|line| {
             format!(
-                "name={} bbox={} charset={}",
+                "name={} bbox={} charset={} charsettext={}",
                 fact_field(line, "name"),
                 fact_field(line, "bbox"),
-                fact_field(line, "charset")
+                fact_field(line, "charset"),
+                fact_field(line, "charsettext")
             )
         })
         .collect()
@@ -336,10 +337,11 @@ for xref in range(1, doc.xref_length()):
                 hashlib.sha256(data).hexdigest()[:16],
                 untag(program_name.group(1).decode()) if program_name else "",
             )
+        charset = re.search(r"/CharSet \(([^)]*)\)", body)
         descriptors.append(
             (xref, untag(name.group(1)) if name else "", ffid,
              ",".join(bbox.group(1).split()) if bbox else "",
-             int("/CharSet" in body))
+             int("/CharSet" in body), charset.group(1) if charset else "")
         )
     elif "/Type /FontDescriptor" not in body and re.search(r"/Type /Font\b", body):
         base = re.search(r"/BaseFont /([^\s/]+)", body)
@@ -359,8 +361,9 @@ for xref in range(1, doc.xref_length()):
              int(encoding.group(1)) if encoding else -1,
              int(tounicode.group(1)) if tounicode else -1)
         )
-for xref, name, ffid, bbox, charset in descriptors:
-    print(f"descriptor {xref} name={name} fontfile={ffid} bbox={bbox} charset={charset}")
+for xref, name, ffid, bbox, charset, charsettext in descriptors:
+    print(f"descriptor {xref} name={name} fontfile={ffid} bbox={bbox} "
+          f"charset={charset} charsettext={charsettext}")
 for ffid, (size, digest, name) in sorted(programs.items()):
     print(f"program {ffid} bytes={size} sha={digest} name={name}")
 for xref, base, desc, widths, encoding, tounicode in fonts:
@@ -7212,5 +7215,36 @@ fn pdf_omitcharset_keeps_genuine_subset_program_without_charset() {
     assert!(
         regex_subset_tag_present(&text),
         "the subset tag must remain when /CharSet is omitted:\n{text}"
+    );
+}
+
+#[test]
+fn pdf_import_without_source_charset_uses_whole_glyph_closure() {
+    let run = run_clean("m312-font-importwhole", "m312-font-importwhole");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-importwhole");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "whole-glyph imported subset differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "descriptor/CharSet policy differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "1", "{facts}");
+    assert_eq!(
+        fact_field(descriptor, "charsettext"),
+        "",
+        "no source /CharSet names means the source emits an empty /CharSet ():\n{facts}"
+    );
+    let program = fact_lines(&facts, "program ")[0];
+    assert!(
+        fact_field(program, "bytes").parse::<usize>().unwrap() > 30_000,
+        "embed_whole_font must mark all CharStrings:\n{facts}"
     );
 }
