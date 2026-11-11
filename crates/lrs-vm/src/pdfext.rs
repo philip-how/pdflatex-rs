@@ -756,37 +756,32 @@ impl Vm {
                 && !bytes.starts_with(b"\xFF\xD8")
                 && extension_pdf);
         if is_pdf {
-            // `find_add_document` reuses the open document (and its copied
-            // object identity map) when the same file is included again.
-            let opened = if self.state.pdf_imports.contains_key(&name) {
-                None
-            } else {
-                match crate::pdf::import::SourceDocument::open(&bytes) {
-                    Ok(source) => Some(source),
-                    Err(error) => {
-                        self.image_failed(
-                            &name,
-                            crate::pdf::image::ImageError::Import(error.message()),
-                        );
-                        return;
-                    }
-                }
-            };
+            // `find_add_document` reuses an open document and its copied
+            // object identity map, or a released record only when the file
+            // stat is unchanged.  The read itself is one occurrence; the
+            // subsequent Form write decrements it.
             let errorlevel = self.eqtb.int_par(PDF_INCLUSION_ERRORLEVEL_CODE);
-            let (page_info, warnings) = {
-                let source = opened
-                    .as_ref()
-                    .unwrap_or_else(|| self.state.pdf_imports.get(&name).expect("cached PDF"));
-                match source.page_info(named.as_deref(), page, pagebox, config.major, config.minor)
-                {
-                    Ok(value) => value,
-                    Err(error) => {
-                        self.image_failed(
-                            &name,
-                            crate::pdf::image::ImageError::Import(error.message()),
-                        );
-                        return;
-                    }
+            let page_result = self
+                .state
+                .pdf_imports
+                .find_add(name.clone(), Some(path.clone()), &bytes)
+                .and_then(|entry| {
+                    entry.source.page_info(
+                        named.as_deref(),
+                        page,
+                        pagebox,
+                        config.major,
+                        config.minor,
+                    )
+                });
+            let (page_info, warnings) = match page_result {
+                Ok(value) => value,
+                Err(error) => {
+                    self.image_failed(
+                        &name,
+                        crate::pdf::image::ImageError::Import(error.message()),
+                    );
+                    return;
                 }
             };
             for warning in warnings {
@@ -865,9 +860,6 @@ impl Vm {
             self.pdf_last_ximage_pages = parsed.pages;
             self.pdf_last_ximage_colordepth = 0;
             self.pdf_image_data.insert(index, bytes);
-            if let Some(source) = opened {
-                self.state.pdf_imports.insert(name, source);
-            }
             return;
         }
         let extension_kind =

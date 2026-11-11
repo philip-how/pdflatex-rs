@@ -17,6 +17,7 @@
 //! shared by every inclusion of the same file, exactly like `InObj`.
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 
@@ -126,6 +127,15 @@ impl SourceDocument {
             queue: Vec::new(),
             written: HashSet::new(),
         })
+    }
+
+    /// `free_in_obj_list` (`pdftoepdf.cc:227-235`): forget which source
+    /// objects were copied while keeping the parsed document for the next
+    /// `find_add_document` reuse.
+    pub fn reset_copied_objects(&mut self) {
+        self.map.clear();
+        self.queue.clear();
+        self.written.clear();
     }
 
     /// `read_pdf_info` (`pdftoepdf.cc:758-851`): version check, page/named
@@ -473,6 +483,190 @@ impl SourceDocument {
             }
         }
         None
+    }
+}
+
+/// `struct stat` fields compared by `find_add_document` when a released
+/// document is considered for reuse (`pdftoepdf.cc:186-226`).  The source
+/// checks device, inode, modification time and size, not file contents.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SourceFileStat {
+    dev: u64,
+    ino: u64,
+    mtime: i64,
+    mtime_nsec: i64,
+    size: u64,
+}
+
+fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path).ok()?;
+    Some(SourceFileStat {
+        dev: meta.dev(),
+        ino: meta.ino(),
+        mtime: meta.mtime(),
+        mtime_nsec: meta.mtime_nsec(),
+        size: meta.len(),
+    })
+}
+
+/// One open `PdfDocument` record (`pdftoepdf.cc:145-163`).  `occurrences`
+/// and the released/stat fields are runtime-only; the parsed document and
+/// `InObj` map are shared by every inclusion of the same resolved filename.
+pub struct SourceEntry {
+    pub source: SourceDocument,
+    /// Source `occurences`: each `find_add_document` increments and each
+    /// written Form XObject decrements.  The map is released when it becomes
+    /// negative after a write (`epdf_delete`).
+    pub occurrences: i32,
+    /// Resolved name used by `stat_file` when the released document is
+    /// considered for reuse.  `None` only for synthetic entries.
+    pub path: Option<PathBuf>,
+    /// Stat captured by `epdf_delete` when this entry became the source
+    /// global `releasedDocument`.
+    pub released_stat: Option<SourceFileStat>,
+    /// This entry is the single `releasedDocument`: its `InObj` map has been
+    /// freed and may be reused only if the file stat is unchanged.
+    pub released: bool,
+}
+
+impl SourceEntry {
+    pub fn open(
+        source: SourceDocument,
+        path: Option<PathBuf>,
+        occurrences: i32,
+    ) -> SourceEntry {
+        SourceEntry {
+            source,
+            occurrences,
+            path,
+            released_stat: None,
+            released: false,
+        }
+    }
+}
+
+/// Runtime counterpart of the source `pdfDocuments` list plus the single
+/// `releasedDocument` pointer.  Entries are keyed by the exact resolved
+/// filename bytes used by `img_name`.
+#[derive(Default)]
+pub struct SourceCache {
+    entries: HashMap<Vec<u8>, SourceEntry>,
+    released: Option<Vec<u8>>,
+}
+
+impl SourceCache {
+    /// `find_add_document` (`pdftoepdf.cc:186-226`).  Reuse an open document
+    /// without touching its copied-object map; reuse a released document only
+    /// when the file has not changed, then the caller starts with an empty
+    /// map because `free_in_obj_list` already ran.
+    pub fn find_add(
+        &mut self,
+        name: Vec<u8>,
+        path: Option<PathBuf>,
+        bytes: &[u8],
+    ) -> Result<&mut SourceEntry, ImportError> {
+        let released_here = self.released.as_deref() == Some(name.as_slice());
+        if released_here {
+            // The source clears `releasedDocument` before stat'ing the file.
+            self.released = None;
+            let unchanged = self
+                .entries
+                .get(&name)
+                .and_then(|entry| {
+                    let current = entry.path.as_deref().and_then(source_file_stat)?;
+                    Some(entry.released_stat == Some(current))
+                })
+                .unwrap_or(false);
+            if !unchanged {
+                // `delete_document`: the old record and its freed map are
+                // gone; the next read opens a fresh PDFDoc.
+                self.entries.remove(&name);
+            }
+        }
+        match self.entries.entry(name) {
+            std::collections::hash_map::Entry::Occupied(mut occupied) => {
+                let entry = occupied.get_mut();
+                entry.occurrences = entry.occurrences.saturating_add(1);
+                Ok(occupied.into_mut())
+            }
+            std::collections::hash_map::Entry::Vacant(vacant) => {
+                let source = SourceDocument::open(bytes)?;
+                Ok(vacant.insert(SourceEntry::open(source, path, 0)))
+            }
+        }
+    }
+
+    /// `undumpimagemeta` reopens each dumped PDF image through
+    /// `read_pdf_info`, so every stored row is one `find_add_document`
+    /// occurrence.  The document parsed by `ImageStore::from_table` is kept
+    /// only for the first row of a filename.
+    pub fn find_add_opened(
+        &mut self,
+        name: Vec<u8>,
+        path: Option<PathBuf>,
+        source: SourceDocument,
+    ) -> &mut SourceEntry {
+        match self.entries.entry(name) {
+            std::collections::hash_map::Entry::Occupied(mut occupied) => {
+                let entry = occupied.get_mut();
+                entry.occurrences = entry.occurrences.saturating_add(1);
+                occupied.into_mut()
+            }
+            std::collections::hash_map::Entry::Vacant(vacant) => {
+                vacant.insert(SourceEntry::open(source, path, 0))
+            }
+        }
+    }
+
+    pub fn from_loaded(
+        loaded: Vec<(Vec<u8>, Option<PathBuf>, SourceDocument)>,
+    ) -> SourceCache {
+        let mut cache = SourceCache::default();
+        for (name, path, source) in loaded {
+            cache.find_add_opened(name, path, source);
+        }
+        cache
+    }
+
+    /// Remove an entry for writing.  The caller decrements `occurrences`
+    /// exactly where `write_epdf` does and hands it back to [`finish_write`].
+    pub fn take(&mut self, name: &[u8]) -> Option<SourceEntry> {
+        if self.released.as_deref() == Some(name) {
+            self.released = None;
+        }
+        self.entries.remove(name)
+    }
+
+    /// `delete_image`/`epdf_delete` after `write_epdf`.  In INI mode the
+    /// source `deleteimage` returns before `epdf_delete`, so maps survive the
+    /// whole run; otherwise a non-negative occurrence count keeps the map for
+    /// later inclusions, while the first write past zero frees it and keeps
+    /// the parsed document as the reusable released record.
+    pub fn finish_write(&mut self, name: Vec<u8>, mut entry: SourceEntry, ini: bool) {
+        if ini {
+            self.entries.insert(name, entry);
+            return;
+        }
+        if entry.occurrences < 0 && !entry.released {
+            // Only one releasedDocument is retained; releasing another one
+            // deletes the previous record first.
+            if let Some(previous) = self.released.take() {
+                self.entries.remove(&previous);
+            }
+            let stat = entry.path.as_deref().and_then(source_file_stat);
+            if let Some(stat) = stat {
+                entry.source.reset_copied_objects();
+                entry.released = true;
+                entry.released_stat = Some(stat);
+                self.released = Some(name.clone());
+            } else {
+                // `stat_file` failed: the source deletes the document rather
+                // than retaining an unusable released record.
+                return;
+            }
+        }
+        self.entries.insert(name, entry);
     }
 }
 

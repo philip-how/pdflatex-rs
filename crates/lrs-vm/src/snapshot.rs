@@ -509,13 +509,14 @@ impl FormatState {
         let pdf_objects = crate::pdf::object::ObjectStore::from_table(self.pdf_objects, &resolver)?;
         // Source `undumpimagemeta` reopens every image file after restoring
         // its dumped metadata; missing/replaced files are typed load errors.
-        let (pdf_images, image_bytes) = crate::pdf::image::ImageStore::from_table(
-            self.pdf_images,
-            eqtb.int_par(crate::eqtb::PDF_MAJOR_VERSION_CODE),
-            eqtb.int_par(crate::eqtb::PDF_MINOR_VERSION_CODE),
-            eqtb.int_par(crate::eqtb::PDF_INCLUSION_ERRORLEVEL_CODE),
-        )
-        .map_err(|e| String::from_utf8_lossy(&e.message_bytes()).into_owned())?;
+        let (pdf_images, image_bytes, loaded_pdf_sources) =
+            crate::pdf::image::ImageStore::from_table(
+                self.pdf_images,
+                eqtb.int_par(crate::eqtb::PDF_MAJOR_VERSION_CODE),
+                eqtb.int_par(crate::eqtb::PDF_MINOR_VERSION_CODE),
+                eqtb.int_par(crate::eqtb::PDF_INCLUSION_ERRORLEVEL_CODE),
+            )
+            .map_err(|e| String::from_utf8_lossy(&e.message_bytes()).into_owned())?;
         // Source `obj_xform_box`/`pdf_mem` point into dumped TeX node memory.
         // Valid formats always resolve; an invalid persisted form/image graph
         // is a typed error before any reference can reach a stale slot.
@@ -586,7 +587,7 @@ impl FormatState {
             pdf_objects,
             pdf_images,
             pdf_image_data,
-            pdf_imports: std::collections::HashMap::new(),
+            pdf_imports: crate::pdf::import::SourceCache::from_loaded(loaded_pdf_sources),
             input_stack,
             buffer: self.buffer,
             first: self.first,

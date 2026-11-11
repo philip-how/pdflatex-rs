@@ -2016,21 +2016,22 @@ impl Vm {
 
     /// `write_epdf` (`pdftoepdf.cc:854-1103`): emit the selected source page
     /// as a real Form XObject, copy every reachable resource/stream/object,
-    /// then run the source `writeRefs` pass.  Object identity is shared only
-    /// within this inclusion, matching `epdf_delete`'s `free_in_obj_list`
-    /// between inclusions.
+    /// then run the source `writeRefs` pass.  The source-object map is shared
+    /// by the inclusions that are active together and is freed by
+    /// `epdf_delete`'s `free_in_obj_list` after the last one is written (in
+    /// non-INI runs); descriptor/program caches stay global.
     fn write_pdf_page_object(
         &mut self,
         id: PdfObjId,
         def: &crate::pdf::object::XImageDef,
         entry: &crate::pdf::image::ImageEntry,
     ) -> Result<(), ShipoutError> {
-        use crate::pdf::import::{self, PageContents, SourceDocument};
+        use crate::pdf::import::{self, PageContents, SourceDocument, SourceEntry};
         let pdf = entry.pdf.as_ref().ok_or(ShipoutError::PdfError {
             primitive: "ext1",
             message: "PDF image metadata missing",
         })?;
-        let mut source = if let Some(source) = self.state.pdf_imports.remove(&entry.name) {
+        let mut source_entry = if let Some(source) = self.state.pdf_imports.take(&entry.name) {
             source
         } else {
             let bytes = self.state.pdf_image_data.get(&def.image).cloned().ok_or(
@@ -2039,11 +2040,21 @@ impl Vm {
                     message: "cannot find image file",
                 },
             )?;
-            SourceDocument::open(&bytes).map_err(|_error| ShipoutError::PdfError {
-                primitive: "image",
-                message: "xpdf: reading PDF image failed",
-            })?
+            let path = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
+                .map(|(path, _display)| path);
+            SourceEntry::open(
+                SourceDocument::open(&bytes).map_err(|_error| ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "xpdf: reading PDF image failed",
+                })?,
+                path,
+                0,
+            )
         };
+        // `write_epdf` decrements the document's occurrence count before
+        // copying the page.  `delete_image` runs after the Form is written.
+        source_entry.occurrences -= 1;
+        let mut source = source_entry.source;
         let config = self
             .pdf_image_config
             .unwrap_or_else(|| self.freeze_image_config());
@@ -2410,12 +2421,16 @@ impl Vm {
                 ),
             }
         })?;
-        // `epdf_delete` releases the document only when its occurrence count
-        // is negative.  Scans increment and writes decrement, so the normal
-        // include/write cycle leaves the document and its `InObj` identity
-        // map live; later inclusions of the same file reuse the copied fonts,
-        // resources and objects.  Keep both the parsed document and map.
-        self.state.pdf_imports.insert(entry.name.clone(), source);
+        // `delete_image` runs after `write_epdf`.  In INI mode the source
+        // returns before `epdf_delete`, so the map survives to the dump; in
+        // an ordinary run `epdf_delete` frees it once the occurrence count
+        // goes negative, while a still-positive cycle keeps it for later
+        // inclusions.  The parsed document may be retained as the single
+        // released record, but its copied-object identity map is empty.
+        source_entry.source = source;
+        self.state
+            .pdf_imports
+            .finish_write(entry.name.clone(), source_entry, self.ini);
         Ok(())
     }
 

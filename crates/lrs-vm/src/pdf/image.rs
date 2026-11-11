@@ -158,13 +158,22 @@ impl ImageStore {
         major: i32,
         minor: i32,
         errorlevel: i32,
-    ) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
+    ) -> Result<
+        (
+            ImageStore,
+            Vec<Vec<u8>>,
+            Vec<(Vec<u8>, Option<std::path::PathBuf>, crate::pdf::import::SourceDocument)>,
+        ),
+        ImageError,
+    > {
         let mut bytes = Vec::with_capacity(table.entries.len());
         let mut entries = Vec::with_capacity(table.entries.len());
         let mut load_warnings = Vec::new();
+        let mut loaded_sources = Vec::new();
         for mut entry in table.entries {
             let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
                 .ok_or(ImageError::NotFound)?;
+            let path = file.0.clone();
             let data = crate::host::Host::read_file(&file.0).ok_or(ImageError::NotFound)?;
             if entry.kind == PdfImageKind::Pdf {
                 let pdf = entry.pdf.as_ref().ok_or(ImageError::Corrupt(
@@ -183,6 +192,10 @@ impl ImageStore {
                         load_warnings.push((entry.name.clone(), warning.message()));
                     }
                 }
+                // `undumpimagemeta` calls `read_pdf_info`, so every dumped
+                // PDF row is one find/add occurrence even if the parsed
+                // document is reused for the next row of the same file.
+                loaded_sources.push((entry.name.clone(), Some(path), source));
                 entry.width = info.width;
                 entry.height = info.height;
                 entry.pages = info.pages;
@@ -212,6 +225,7 @@ impl ImageStore {
                 load_warnings,
             },
             bytes,
+            loaded_sources,
         ))
     }
 

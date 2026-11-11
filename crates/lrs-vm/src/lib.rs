@@ -165,12 +165,13 @@ pub struct State {
     /// load, as `undumpimagemeta` does).  Dropped after the image object is
     /// written and always cleared on load/reload.
     pub(crate) pdf_image_data: std::collections::HashMap<usize, Vec<u8>>,
-    /// Runtime `PdfDocument*` cache for included PDFs, keyed by the exact
-    /// source filename bytes.  It owns the opened `lopdf` document and the
-    /// source-object -> destination-object identity map shared by every
-    /// inclusion of the same file (`InObj`).  Never serialized; load starts
-    /// empty and reopens the file on first use.
-    pub(crate) pdf_imports: std::collections::HashMap<Vec<u8>, crate::pdf::import::SourceDocument>,
+    /// Runtime `PdfDocument*` list and released-document pointer for included
+    /// PDFs, keyed by the exact source filename bytes.  It owns the opened
+    /// `lopdf` document and the source-object -> destination-object identity
+    /// map shared by the inclusions that are active together (`InObj`).
+    /// Never serialized; load reopens the dumped image rows and starts with
+    /// the same occurrence counts and empty maps as `undumpimagemeta`.
+    pub(crate) pdf_imports: crate::pdf::import::SourceCache,
 
     // §301-310: input stacks.
     pub input_stack: Vec<InputState>,
@@ -446,7 +447,7 @@ impl State {
             pdf_objects: crate::pdf::object::ObjectStore::new(),
             pdf_images: crate::pdf::image::ImageStore::new(),
             pdf_image_data: std::collections::HashMap::new(),
-            pdf_imports: std::collections::HashMap::new(),
+            pdf_imports: crate::pdf::import::SourceCache::default(),
             nest: Vec::new(),
             cur_list: crate::nodes::SemanticNest::new(),
             box_specs: Vec::new(),
