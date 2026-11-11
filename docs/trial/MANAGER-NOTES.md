@@ -5,15 +5,17 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-User resumed2026-11-11 and now explicitly prioritizes the measured long-doc
-performance gap. PDF import/lifetime correction6f8bd89 passed focused review
-and was merged09dc544; source crates/scripts exactly match tested candidate.
-No new feature implementation while DeepSeek profiles the benchmark.
-Performance branch intentionally starts from schema26/fe45ab1 baseline;
-main is now schema27. Preserve exact profiling baseline; integrate any verified
-optimization later and recheck on current source. Next pricing pause remains
-2026-11-12T00:55:00.000Z, verified enabled/boundtask75b3d8e5. Include hard stop
-in every paid brief, recheck UTC before launch; no peak-provider bypass.
+User resumed2026-11-11 and prioritizes the measured long-document gap.
+PDF import/lifetime6f8bd89 is merged09dc544, schema27/206PDFtests/308gates.
+Profiling completed: feature t3/profile-latex-slowdown7b445e8, code c00c99b.
+Per-word language tracking rescanned entire paragraphs (128,860,307 node visits).
+Source-backed SemanticNest::clang removes the scan: 860.198ms -> 204.616ms,
+4.20x faster; still1.60x pdfTeX. All55pages retain strict output parity.
+Candidate is schema26 baseline; next DeepSeek task integrates into current
+schema27 and verifies current-source benchmark/output/full tests, then ONE
+focused SolHIGH correctness review before merge. No further optimization yet.
+Next pricing pause2026-11-12T00:55:00.000Z verified at12:06UTC enabled,
+bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
 
 ## Operating lessons
 
@@ -110,21 +112,21 @@ in every paid brief, recheck UTC before launch; no peak-provider bypass.
    xcolor/hyperref/nativeimages/form articles match scoped PDF/font/aux gates.
    Source-invalid freed-object typed recovery and remaining profile gaps
    remain explicit; no whole-M1/PDF parity, dump-statistics tail differs.
-3. **Performance investigation active:** DeepSeek task
-   0ad4295d-e565-4969-a97d-629c3e24088f, source0e3faf3(enginefe45ab1/schema26),
-   exact55-page benchmark. PROFILE before edits; user authorizes small safe
-   evidence-based fix, unchanged outputs/features. Await completion, no
-   polling or extra competing builds. Preserve original release/rawdata,
-   verify before/after and reference, all55page strict output gates. Any
-   code optimization gets ONE focused review and current-main integration
-   check; read-only profile needs none. Cause not yet known.
+3. **Performance integration next:** completed profile7b445e8/code c00c99b
+   replaces quadratic language scan with cached source clang state. Baseline
+   860.198ms vs candidate204.616ms/reference127.541ms, repeated1.59–1.60x
+   reference ratio, controls unchanged. Report PERFORMANCE-PROFILE-2026-11-11.md
+   currently on feature branch; raw/scripts profiling-2026-11-11/.
+   Integrate into latest main, verify state/mode/snapshot lifecycle and all
+   existing206PDF/308trace gates, rerun paired release benchmarks and55page
+   strict outputs. Then ONE focused SolHIGH review; no duplicate broad audit.
 4. **Benchmark complete:** PERFORMANCE-2026-11-11.md + committedraw/harness.
    Reviewed enginefe45ab1/schema26, i5-1135G7 CPU3 warmcachepairedprocess,
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,
-   ifx1.48,hello1.14,long55pages6.68,packageimages1.40. Long853.73msvs127.76ms,
+   ifx1.48,hello1.14,long55pages6.68,packageimages1.40. Original long853.73msvs127.76ms,
    startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
-   CMap/aux match. RSS~46.6vs25–28MB. No speedup demonstrated; don't promise
-   gains or identify culprit before profile. Output fullType1fonts larger.
+   CMap/aux match. RSS~46.6vs25–28MB. New isolated profile candidate improves long case4.2x, pending integration
+   and review. Output fullType1fonts larger.
 5. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
    except user explicitly prioritized this performance investigation now.
@@ -147,8 +149,9 @@ result before publishing rewritten history. No rewrite/force-push performed.
 ## Known debts
 
 - Hot-path allocation (macro args cloned, back_input allocates). Fresh release
-  benchmark: csname1.65x/ifx1.48x slower, long typeset document6.68x slower;
-  PERFORMANCE-2026-11-11.md. M5 profiling needed, no promised speedup.
+  benchmark: csname1.65x/ifx1.48x slower, original long document6.68x slower, cached-language candidate1.60x;
+  PERFORMANCE-2026-11-11.md and candidate profile report. Remaining costs
+  distributed; no promised future speedup.
 - Realformat candidate:11.3MB lfmt vs2.31MB pdfTeXfmt; measuredreloads vary
   bybuild/machine(about28/59ms release/review,377msdebug). No controlled
   head-to-head benchmark yet; size/load dedup/performance remain M5 work.
