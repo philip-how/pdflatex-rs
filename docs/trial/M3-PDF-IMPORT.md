@@ -3,7 +3,10 @@
 Status: implemented on `t3/pdf-import-font-replacement` on the isolated
 checkout base `origin/tex-engine-trial` `2a98d43`, merged with the reviewed
 page-inclusion feature `fcc7403` (base `97e9da9`, reviewed source `fe45ab1`).
-Serialized schema **27** is unchanged. This is ordinary unencrypted PDF-page
+Serialized schema **27** is unchanged.  The 2026-11-11 runtime source-document
+lifetime correction adds the exact `PdfDocument` occurrence/`InObj` release
+boundary below; it changes no output feature and needs no format rebuild.
+This is ordinary unencrypted PDF-page
 import: a real PDF object/stream parser, page-tree/effective-box/rotation
 selection, lossless Contents decoding, and the selected page emitted as a
 genuine Form XObject with copied resources, content streams, font programs,
@@ -106,11 +109,63 @@ read/scale. Raster pagebox keywords remain scanned no-ops, as before.
   SMasks/transparency groups and CMap streams are copied through the same
   indirect-object graph.
 - The source-object -> destination-object map is keyed by `(object number,
-  generation)`, writes objects once and is shared across inclusions of the
-  same file while that document remains open (`epdf_delete` only releases
-  when its occurrence count is negative). Catalog/document-level data is not
-  copied wholesale; only the page dictionary subset above and reachable
-  resources are imported.
+  generation)`, writes each destination object once per map lifetime, and is
+  keyed by the exact resolved filename. Its lifetime is the source
+  `PdfDocument`/`InObj` occurrence contract, described below; it is not a
+  per-image cache and it is not retained for the whole job. Catalog/document-
+  level data is not copied wholesale; only the page dictionary subset above
+  and reachable resources are imported.
+
+## Source document lifetime and copied-object reset
+
+One runtime record per exact source filename (`find_add_document`,
+`pdftoepdf.cc:186-226`) holds the parsed PDFDoc, the `InObj` map (source
+object -> destination object), the pending queue, written flags,
+`occurences`, and the release stat.  The state is runtime-only and keyed by
+the same resolved name bytes `img_name` stores.
+
+- Each `\pdfximage`/`read_pdf_info` and each `undumpimagemeta` row is one
+  `find_add_document` read.  A new record starts at `occurences = 0`; every
+  later read of the same name increments it.  `write_epdf` decrements once
+  for each source Form actually written (the ximage object is written at most
+  once).  `delete_image` runs after that write.
+- In INI mode (`iniversion`, i.e. a format build or an `-ini` run without a
+  loaded format) `deleteimage` returns before `epdf_delete`.  No source map is
+  released, so all inclusions of a file keep one dictionary/Widths/Encoding/
+  ToUnicode/Info identity and direct INI output shares it exactly.  This is
+  why the reset-open and reset-released controls legitimately share.
+- In a normal non-INI run, `epdf_delete` runs after each written Form.  When
+  `occurences` becomes negative it calls `free_in_obj_list`: the copied
+  dictionary, Widths, Encoding, ToUnicode, Info/group/other reachable objects
+  are forgotten, while the parsed PDFDoc may be retained as the single
+  `releasedDocument` for reuse.  Releasing another document deletes the
+  previous released record.
+- A released record is reused by `find_add_document` only when `stat` device/
+  inode/mtime/size are unchanged; otherwise the old record is deleted and the
+  file is reopened.  Reuse clears the released pointer and starts from the
+  already-empty map.
+- All entries read before the last outstanding write share the map.  A normal
+  single-read/write/read/write sequence releases between the two writes, so
+  the later inclusion allocates a fresh dictionary/Widths/Encoding/ToUnicode/
+  Info graph.  Multiple entries declared before their writes (reset-open)
+  share the same map and therefore the same resource identities.
+- After a normal format load, `undumpimagemeta` reopens every dumped PDF image
+  row, and each row is one read.  Counts are rebuilt from those source rows,
+  never guessed from the image-table length, an output object count or a
+  whatsits refcount.  The first write of a one-row source therefore releases
+  its map immediately; a second inclusion after that starts a fresh map.
+  This is the reset-minimal boundary that the ordinary loaded test pins.
+- `FontProgramKey`/`FontDescriptorKey` caches (`ff_tree`/`fd_tree`) and the
+  lazy `/BaseFont` name object are global and are never cleared by this
+  reset.  A replacement font's descriptor/FontFile stay shared across source
+  cycles (and with a native TFM face selecting the same program file), while
+  each new source cycle gets its own font dictionary, Widths, Encoding and
+  ToUnicode.  Native TFM font dictionaries remain `fo_tree`-scoped.
+- The source persistent fields (filename, selected page, page-box code, group
+  reference, counters such as `pdf_ximage_count`/`pdflastximage`) remain in
+  the schema-27 image table.  Parsed handles, occurrence/release state, file
+  stats, maps, queues and written flags are not dumped and are rebuilt at
+  load as described.  No serialized layout or meaning changed.
 
 ## Embedded-font replacement policy
 
@@ -233,17 +288,22 @@ restored from the dumped value, including a positive page-group object number
 after writing. Schema 27 rejects every header `0..=26` with
 `has format version N, expected 27`; the DTOs remain exhaustive.
 
-The source-open document, replacement object map, descriptor/program/name
-caches, decoded bodies and map-file state are runtime-only. `fixed_inclusion_copy_font`
+The runtime `PdfDocument` records, parsed handout/doc bodies, `InObj` maps,
+pending queues, written flags, `occurences`, release stats, descriptor/
+program/name caches and map-file state are runtime-only. `fixed_inclusion_copy_font`
 is not persisted: like the C global, it is recomputed when the reloaded
 engine first checks `pdfversion`, from the restored integer parameter. The
 dumped image record keeps the source file name, selected page and page-box
 code; the file is reopened at load and replacement is resolved at the next
-write. No serialized layout or meaning changed, so schema 27 stays current
-and no format rebuild is required. The replacement gate builds a format
-after `\pdfximage` with the fixed value 0, changes the parameter to 1 before
-`\dump`, reloads, and proves the reloaded write copies the source face while
-`LAST=1/P=0/D=0`; its page/raster matches the direct `copyfonts=1` oracle.
+write.  `ImageStore::from_table` registers exactly one read per dumped PDF
+row (the `undumpimagemeta` `read_pdf_info` calls), so `SourceCache` starts
+with the source occurrence counts and empty maps, not a guessed count from
+the image table.  No serialized layout or meaning changed, so schema 27 stays
+current and no format rebuild is required.  The replacement gate builds a
+format after `\pdfximage` with the fixed value 0, changes the parameter to 1
+before `\dump`, reloads, and proves the reloaded write copies the source face
+while `LAST=1/P=0/D=0`; its page/raster matches the direct `copyfonts=1`
+oracle.
 
 ## Evidence
 
@@ -331,6 +391,21 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   `cmbx10.pfb`: they keep distinct font dictionaries and Widths arrays but
   share one descriptor and FontFile object, separating `fo_tree` dictionary
   identity from `fd_tree`/`ff_tree` identity.
+- `m311-pdf-lifetime` — the source-document lifetime control: two source
+  files (`pdf-fontsource.pdf`, two pages of `pdf-text.pdf`), a native
+  `cmbx10` face, and a boxed/loading companion test.  The direct INI fixture
+  proves every pdf-text Form shares one dictionary/Widths/Encoding/CMap
+  while descriptor/FontFile are shared with the native face.  The ordinary
+  loaded test build/dumps the boxed fontsource image, ships it, then includes
+  pdf-text page 1 and page 2 with the reset-minimal sequence.  It requires
+  the old page-1 Form to keep its dictionary and the later page-2 Form to
+  allocate a fresh dictionary/Widths/Encoding/ToUnicode, while all
+  descriptors/programs (including native) stay shared.  `pdf-verify.py` and
+  `pdf-fonts.py` still compare the loaded output with the direct oracle, so
+  page boxes/streams/raster/CMap semantics cannot hide the structural reset.
+  Unit tests `pdf::import::lifecycle_tests` pin the cache transitions for
+  open sharing, INI never-release, release at zero, released reuse and
+  changed-file reopen.
 - `m311-pdf-fontcff` / `m311-pdf-fontcffcopy` — an ordinary Type 1C source
   (raw CFF from a TeX Live OTF). The mapped case proves CFF charset/encoding
   names are extracted and the local map replaces the program with CMBX10;
@@ -347,6 +422,40 @@ Committed pinned pdfTeX fixtures and oracles (`crates/lrs-vm/tests/pdf/`):
   `pdf-fontsource-cff.pdf`/`pdf-fontsource-cffcopy.pdf` are one-time pinned
   CFF test documents; `pdf-encrypted.pdf`/`pdf-corrupt.pdf` are inert negative
   assets. No fixture script runs in production or tests.
+
+## Live evidence (2026-11-11)
+
+- Source lifetime/reset correction at this HEAD: the retained ordinary
+  `reset-minimal` reproducer (dumped boxed `pdf-fontsource.pdf`, reload, ship
+  it, include `pdf-text.pdf` page 1 beside it, then page 2 beside the already
+  included page 1) now matches the pinned pdfTeX graph.  Oracle page fonts
+  are `(9,d7,p30,W10,E8)`; `(9,d7,p30,W10,E8)` plus
+  `(18,d7,p30,W19,E17,CMap20)`; `(18,...,W19,E17,CMap20)` plus
+  `(27,d7,p30,W28,E26,CMap29)`.  Candidate uses destination numbers
+  `(12,d9,p7,W11,E10)`, `(12...)` plus `(21,d9,p7,W19,E18,CMap20)`,
+  `(21...)` plus `(30,d9,p7,W28,E27,CMap29)`.  The partition (shared old
+  Form, fresh later Form, shared descriptor/program) is identical; all runs
+  exit 0 with no `!` errors and `pdf-verify.py`/`pdf-fonts.py` pass.
+  Reproducer and logs: `/tmp/pdf-rereview-8628/reset-minimal/`.
+- The direct INI controls `reset-open`, `reset-released` and `reset-three`
+  still share one source dictionary/Widths/Encoding/CMap in both engines
+  (INI `deleteimage` never releases).  The loaded and direct roundtrip
+  repros match their respective oracle partitions: loaded allocates a fresh
+  page-2 pdf-text dictionary, direct INI keeps the shared identity.
+- Full local suite at this HEAD: `cargo test -j1 -p lrs-vm -p lrs-kpse`
+  GREEN with 143 library tests (two new lifecycle-cache unit tests), 206
+  `pdf_shipout` gates (the three new lifetime tests), 13 format, 4 glyph-map,
+  4 driver, 2 trace-suite tests, 12 kpse library tests and 1 kpse oracle
+  test.  Log: `/tmp/opencode/lifecycle-full-tests.log`.
+- The retained genuine schema-27 format
+  `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt` still loads with its
+  5,617-entry glyph map and resets runtime object/image/font caches;
+  `actual_real_format_map_and_primitives`,
+  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime` and
+  `real_pdflatex_graphicx_pdf_pages_article_matches_gates` pass at this HEAD
+  with `/tmp/opencode/pdfarticle/oracle.pdf`.  No format rebuild was needed
+  because the lifetime state is runtime-only.  Log:
+  `/tmp/opencode/lifecycle-realfmt.log`.
 
 ## Live evidence (2026-11-10)
 

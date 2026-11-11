@@ -14,7 +14,8 @@
 //! `convertNumToPDF`, `stripzeros` and the source header order.  Object
 //! numbers are destination IDs from the VM object table; the source
 //! document-to-destination identity map lives in [`SourceDocument`] and is
-//! shared by every inclusion of the same file, exactly like `InObj`.
+//! shared by the inclusions that are active together (`InObj`), then freed
+//! by [`SourceCache`]'s `epdf_delete` transition.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -105,7 +106,8 @@ pub struct PageInfo {
 
 pub struct SourceDocument {
     pub doc: Document,
-    /// `InObj` destination identity map shared by all inclusions.
+    /// `InObj` destination identity map shared while this record is active;
+    /// `reset_copied_objects` is `free_in_obj_list`.
     pub map: HashMap<ObjectId, PdfObjId>,
     /// Destination objects allocated but not yet written.
     pub queue: Vec<(PdfObjId, ObjectId)>,
