@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
-ROOT = BENCH.parent
+ROOT = BENCH.parent.parent  # Shared Cargo workspace target directory.
 LRS = ROOT / "target/release/lrs"
 PDFLATEX = Path.home() / ".TinyTeX/bin/x86_64-linux/pdflatex"
 WORK = Path(tempfile.mkdtemp(prefix="loom-bench-"))

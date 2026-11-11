@@ -40,7 +40,7 @@ build.  The resolver finds TinyTeX automatically when it is installed at
 
 ```sh
 cargo build --release -j1
-export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"   # fmtutil's TeX Live tree
+export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"   # installed TeX Live data tree
 
 # Build a genuine pdflatex format with lrs-vm itself.  `*` enters
 # extended (e-TeX) mode, as in pdfTeX's first-input-line convention.
@@ -88,7 +88,7 @@ cargo test -j1 -p lrs-vm -p lrs-kpse
 On the reviewed base this is **387 passed, 0 failed, 10 ignored** across the
 native crates: 206/206 PDF tests, 145 unit tests and the trace runner's
 **308/308 gated traces** (the runner prints 308/309 because it also counts a
-non-gated format trace).  `format_reload_equivalence` runs every gated trace
+non-gated page-output trace).  `format_reload_equivalence` runs every gated trace
 under INITEX and under the loaded format.  The ignored `article` tests are
 explicit live-oracle checks selected with `--ignored` and a retained format.
 

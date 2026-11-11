@@ -5,28 +5,20 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-User resumed2026-11-11 and prioritizes the measured long-document gap.
-PDF import/lifetime6f8bd89 is merged09dc544, schema27/206PDFtests/308gates.
-Profiling completed: feature t3/profile-latex-slowdown7b445e8, code c00c99b.
-Per-word language tracking rescanned entire paragraphs (128,860,307 node visits).
-Source-backed SemanticNest::clang removes the scan: 860.198ms -> 204.616ms,
-4.20x faster; still1.60x pdfTeX. All55pages retain strict output parity.
-Optimization bd837a2 passed scoped SolHIGH review c938dc56; merge now.
-Current-main schema27 baseline859.105ms ->205.454/205.840ms, reference
-127.3–127.9ms; full suite387passed/206PDF/308gates and retained format/
-package checks green. Source crates/scripts must equal reviewed candidate.
-Review evidence /tmp/clang-review-1t1l59it; no verified blockers. Live cache
-is source-exact; structural snapshot inference may differ after copy/unbox,
-ordinary format loads clear semantic nest; no incremental continuation claim.
-User-authorized next task: native-first repo layout, old pipeline legacy/.
-DeepSeek implements relocation/build/docs checks; no engine semantic changes.
-Completed on `t3/promote-lrs-vm-layout` (see Queue item 5); default members
-`lrs-vm`+`lrs-kpse`, legacy five crates/assets/examples/bench/docs under
-`legacy/`, one buildable workspace; root README rewritten.  Final head checks:
-387/0/10 native, 46/0 legacy, real format-loaded article PDF gates; the
-format-build log still differs only at the known dump-statistics tail.
-Next pricing pause2026-11-12T00:55:00.000Z verified at12:58UTC enabled,
-bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
+User resumed2026-11-11. Reviewed native source is schema27/206PDF/308gates.
+Cached-language optimization merged673584b after SolHIGH GO c938dc56;
+long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.
+Native-first reorganization13624b5 merged; native source/Cargo.lock unchanged,
+all five legacy crates are byte-for-byte moves to legacy/crates/. Default
+build/test now selects lrs-vm + lrs-kpse; legacy source/assets/examples/docs/
+bench/tools retained under legacy/. Fullnative387passed/legacy46passed;
+workspace compile and realformatarticle gates pass. Manager found/fixed
+legacy benchmark's shared target-directory path and smoke-ran its CLI flow;
+checked defaultmembers and README links, no extraGPT needed for pure moves.
+No active paid task. Authorship cleanup remains deferred/preparation only;
+next engine scope follows PLAN, no unsupported parity/performance claims.
+Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at12:58UTC,
+task75b3d8e5; recheck UTC/schedule before each paid launch.
 
 ## Operating lessons
 
@@ -116,7 +108,7 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    InObj lifetime/reset fixed while global descriptors/programs share.
    Existing observable query differences documented, no full-parity claim.
    Crates/scripts merge tree exactly equals tested candidate; no duplicate
-   full tests/review. Native-first repository reorganization is next.
+   full tests/review. Native-first repository reorganization is now complete.
 2. **Genuine format/package evidence:** retained schema27
    /tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt11325003bytes,
    5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicxPDFpages+
@@ -135,11 +127,11 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,
    ifx1.48,hello1.14,long55pages6.68,packageimages1.40. Original long853.73msvs127.76ms,
    startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
-   CMap/aux match. RSS~46.6vs25–28MB. New isolated profile candidate improves long case4.2x, pending integration
-   and review. Output fullType1fonts larger.
+   CMap/aux match. RSS~46.6vs25–28MB. Reviewed merged correction improves long case4.2x. Output fullType1fonts larger.
 5. **User-authorized repository reorganization (complete):** branch
-   `t3/promote-lrs-vm-layout`, feature commit `0cc3fa2` (plus a docs update
-   commit at handoff).  `crates/lrs-vm` + `crates/lrs-kpse` are primary and
+   `t3/promote-lrs-vm-layout`13624b5, feature commit `0cc3fa2`.
+   Manager bounded path review fixed legacy/bench/compare.py workspace ROOT
+   and verified its actual CLI benchmark smoke; native code/lock unchanged.  `crates/lrs-vm` + `crates/lrs-kpse` are primary and
    workspace default-members.  The old five crates moved together to
    `legacy/crates/` with their package names and source unchanged; legacy-only
    assets, examples, historical bench/docs/tools/smoke moved under `legacy/`.
