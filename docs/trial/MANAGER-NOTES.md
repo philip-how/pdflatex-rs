@@ -1,26 +1,25 @@
-# Manager notes (handoff, 2026-11-09)
+# Manager notes (handoff, 2026-11-11)
 
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
-## USER-PAUSED — wait for explicit go-ahead
+## User resumed — pricing pause until 10:00 UTC
 
-The current DeepSeek worker completed and pushed its checkpoint. Work is now
-paused at the user's request for a couple days due Codex weekly usage.
-No reviews, merges, implementation tasks or automatic restarts are authorized
-until the user resumes. Scheduled pricing task75b3d8e5-e3ff-45ee-bf56-ee5278c612be
-is DISABLED; on explicit resume recheck UTC and restore the next pricing pause
-before launching paid DeepSeek.
-
-Preserved UNMERGED feature: origin/t3/fix-font-cache-identity,
-8628d0cca262b01ea8a60dbbe220e54f2658a038. Source-keyed font program/descriptor
-identity and PS first-link selection corrected; implementation reports full
-suite GREEN (203 PDF tests, 308 trace gates). Evidence:
+User explicitly resumed on 2026-11-11. Actual UTC07:41:08 is inside the
+weekday DeepSeek peak window; no paid implementation is running. Focused
+Sol-high review of the preserved checkpoint is authorized now, not a
+substitute implementation. No duplicate broad review or rerun needed.
+Preserved UNMERGED feature origin/t3/fix-font-cache-identity,
+8628d0cca262b01ea8a60dbbe220e54f2658a038, schema27; reported full suite
+GREEN (203 PDF tests,308gates). Source-keyed descriptor/program caches and
+PS first-link selection corrected. Evidence:
 /tmp/opencode/fix-fontcache-final-head-tests.log and
-/tmp/opencode/fix-fontcache-evidence/. No independent re-review performed.
-After explicit resume, inspect handoff/evidence and request ONE focused
-Sol-high correctness re-review before considering any merge. The queue below
-is historical context, not permission to restart during the pause.
+/tmp/opencode/fix-fontcache-evidence/. Pending independent re-review before
+any merge. Pricing task75b3d8e5 re-enabled with ONE-TIME resume at
+2026-11-11T10:00:00.000Z in this thread; verified enabled/bound/nextRunAt.
+At that wake recheck UTC and schedule next pause before paidlaunch,
+normally2026-11-12T00:55:00.000Z. Budget policy remains batching and
+DeepSeek engineering with explicit Sol-high review.
 
 ## Operating lessons
 
@@ -41,12 +40,11 @@ is historical context, not permission to restart during the pause.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Resumed at 2026-11-09T10:00:11Z:** UTC allowed window verified.
-  Next ONE-TIME pause verified enabled and bound to this manager thread:
-  2026-11-10T00:55:00.000Z, task
-  `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
-  Every paid brief must include that hard stop; at pause cancel active paid
-  delegates and preserve WIP yourself, then schedule next allowed resume.
+  **2026-11-11T07:41:08Z check:** blocked pricing window, zero active
+  paid delegates on enumeration. Next ONE-TIME allowed resume verified:
+  2026-11-11T10:00:00.000Z, enabled and bound to this manager thread,
+  task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
+  Next pause must be scheduled and verified BEFORE any paid launch.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
