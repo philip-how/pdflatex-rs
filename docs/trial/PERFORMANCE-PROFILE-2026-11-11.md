@@ -34,13 +34,16 @@ retained schema-26 format:
 | baseline, n=7 | 860.198 (19.105) ms | 127.467 (0.562) ms | **6.748** (paired 6.693) | 859.6 ms | 46,592 / 27,492 kB | 204,613 / 154,372 |
 | candidate run 1, n=7 | 204.616 (1.584) ms | 127.541 (0.146) ms | **1.604** (paired 1.598) | 204.0 ms | 46,700 / 27,448 kB | 204,613 / 154,372 |
 | candidate run 2, n=7 | 203.721 (0.515) ms | 127.793 (0.450) ms | **1.594** (paired 1.587) | 203.2 ms | 46,616 / 27,492 kB | 204,613 / 154,372 |
+| candidate rerun of `repro.sh`, n=7 | 203.840 (0.412) ms | 127.671 (0.267) ms | **1.597** (paired 1.597) | — | 46,580 / 27,496 kB | 204,613 / 154,372 |
 
 The fix removes **655.6 ms of 860.2 ms (76.2 %)** from the long-document
 wall time: **4.20× faster than the same-source baseline**, and the gap to
 pdfTeX falls from 6.75× to 1.60×.  PDF size, RSS and output content are
 unchanged.  Raw data: `raw/baseline-long.json`,
-`raw/candidate-all.json`, `raw/candidate-long-run2.json` and the matching
-`*-samples.csv` files.
+`raw/candidate-all.json`, `raw/candidate-long-run2.json`,
+`raw/candidate-long-repro.json` and the matching `*-samples.csv` files.  The
+last row is a clean `repro.sh` run: it rebuilt the candidate binary from
+`c00c99b` to the same sha256 (`cafe…`) and reproduced the ratio independently.
 
 Controls from the same candidate release (the original report measured the
 same baseline binary hash) show no broad regression:
@@ -76,8 +79,9 @@ installed.  No kernel or security setting was changed.  Instead:
    removed before the code commit (`raw/langstats.txt`).
 
 The sampler's overhead and extra debuginfo are why profile percentages are
-used only for ranking, never as benchmark numbers.  `tools/repro.sh`
-documents the full build/run/symbolize sequence.
+used only for ranking, never as benchmark numbers.
+`docs/trial/profiling-2026-11-11/repro.sh` documents the full
+build/run/symbolize sequence.
 
 ## Profile result: baseline
 
