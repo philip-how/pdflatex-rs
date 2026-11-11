@@ -1357,10 +1357,42 @@ impl Vm {
                 None
             }
         };
-        for warning in self.pdf_font_cache.take_warnings() {
-            self.pdftex_warn(warning.as_bytes());
-        }
+        self.flush_pdf_font_warnings();
         result
+    }
+
+    /// Drain map/subset warnings gathered by the runtime font cache.  Called
+    /// after each face resolution so default-map and parser diagnostics keep
+    /// their source order, and again at document end for subset warnings.
+    pub(crate) fn flush_pdf_font_warnings(&mut self) {
+        for event in self.pdf_font_cache.take_map_events() {
+            self.print_map_event(event);
+        }
+        for warning in self.pdf_font_cache.take_warnings() {
+            match warning.file {
+                Some(file) => self.pdftex_warn_file(file.as_bytes(), warning.message.as_bytes()),
+                None => self.pdftex_warn(warning.message.as_bytes()),
+            }
+        }
+    }
+
+    /// Print one `\pdfmapfile`/`\pdfmapline` database event in source order:
+    /// `{file` before its lines, the `pdftex_warn` diagnostics, then `}`.
+    pub(crate) fn print_map_event(&mut self, event: crate::pdf::font::MapEvent) {
+        use crate::pdf::font::MapEvent;
+        match event {
+            MapEvent::BeginFile(name) => {
+                self.print_char(b'{' as i32);
+                for &byte in name.as_bytes() {
+                    self.print_char(byte as i32);
+                }
+            }
+            MapEvent::EndFile => self.print_char(b'}' as i32),
+            MapEvent::Warning { file, message } => match file {
+                Some(file) => self.pdftex_warn_file(file.as_bytes(), message.as_bytes()),
+                None => self.pdftex_warn(message.as_bytes()),
+            },
+        }
     }
 
     pub fn close_files_and_terminate(&mut self) {

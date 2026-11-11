@@ -1,0 +1,12 @@
+% M3.13 empty \pdfmapline blocks the default map before first font use; the
+% custom cmr10 entry therefore controls the program instead of being ignored
+% as a duplicate of the default CMR10 entry.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapline{}
+\pdfmapline{+cmr10 CMBX10 <cmbx10.pfb}
+\font\regular=cmr10
+\shipout\hbox{\regular ABC}
+\end

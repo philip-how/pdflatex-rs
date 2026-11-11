@@ -1,0 +1,12 @@
+% M3.13 replacing an unused map entry before import selects the new program
+% for the embedded CMR10 source face.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapline{}
+\pdfmapline{+cmr10 CMR10 <cmr10.pfb}
+\pdfmapline{=cmr10 CMR10 <cmbx10.pfb}
+\immediate\pdfximage{pdf-fontsource.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

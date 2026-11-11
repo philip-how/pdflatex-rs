@@ -15,19 +15,62 @@ use crate::ids::FontId;
 use crate::pdf::object::{ObjectStore, PdfObjectKind};
 use crate::pdf::type1subset::make_subset_tag;
 
-/// One `pdftex.map` entry selected for a TFM name.
+/// Source `fm_entry` font format (`mapfile.c:554-569`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapFormat {
+    Type1,
+    TrueType,
+    OpenType,
+    Pk,
+}
+
+/// One scanned `pdftex.map` line (`fm_entry`).  Fields keep the source
+/// parser's notion: a missing `ps_name`/font file is `None`, and a source
+/// line that this backend cannot embed keeps `unsupported` until that exact
+/// TFM is selected.  Line syntax errors are rejected while scanning.
 #[derive(Clone, Debug)]
 pub struct MapEntry {
     pub tfm_name: String,
-    pub ps_name: String,
-    /// `<fontfile` token, e.g. `cmr10.pfb`.
-    pub font_file: String,
+    pub ps_name: Option<String>,
+    /// `<fontfile` token, e.g. `cmr10.pfb` (`fm->ff_name`).
+    pub font_file: Option<String>,
     /// `.enc` file from a `ReEncodeFont` map line, if any.
     pub encoding_file: Option<String>,
     /// Source map embedding flags (`mapfile.c:526-546`): `<` includes and
     /// subsets, `<<`/`<[` includes the whole program.
     pub included: bool,
     pub subsetted: bool,
+    pub slant: i32,
+    pub extend: i32,
+    pub format: MapFormat,
+    /// Source-valid entry whose embedding policy this backend does not
+    /// implement.  It remains in the map database (so source duplicate,
+    /// replace and delete semantics still apply) but fails at first use.
+    pub unsupported: Option<String>,
+}
+
+impl MapEntry {
+    pub fn ps_name(&self) -> &str {
+        self.ps_name.as_deref().unwrap_or("")
+    }
+
+    pub fn font_file(&self) -> &str {
+        self.font_file.as_deref().unwrap_or("")
+    }
+
+    pub fn program_key(&self) -> FontProgramKey {
+        FontProgramKey {
+            font_file: self.font_file().to_string(),
+        }
+    }
+
+    pub fn descriptor_key(&self) -> FontDescriptorKey {
+        FontDescriptorKey {
+            program: self.program_key(),
+            slant: self.slant,
+            extend: self.extend,
+        }
+    }
 }
 
 /// Source identity of a font program: the exact `<fontfile` token
@@ -53,52 +96,349 @@ pub struct FontDescriptorKey {
     pub extend: i32,
 }
 
-impl MapEntry {
-    pub fn program_key(&self) -> FontProgramKey {
-        FontProgramKey {
-            font_file: self.font_file.clone(),
-        }
-    }
-
-    pub fn descriptor_key(&self) -> FontDescriptorKey {
-        FontDescriptorKey {
-            program: self.program_key(),
-            slant: 0,
-            extend: 0,
-        }
-    }
+/// One `fm_entry` in the runtime map database.  `tfm_link` and `ps_link`
+/// mirror the source AVL link bits; `in_use` is `fmlookup`'s pin that makes
+/// later `=`/`-` operations refuse to replace or delete the entry.
+#[derive(Clone, Debug)]
+struct MapSlot {
+    entry: MapEntry,
+    tfm_link: bool,
+    ps_link: bool,
+    in_use: bool,
 }
 
-/// Parsed map lines, first occurrence per TFM name.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapMode {
+    DupIgnore,
+    Replace,
+    Delete,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MapEvent {
+    BeginFile(String),
+    EndFile,
+    Warning {
+        file: Option<String>,
+        message: String,
+    },
+}
+
+/// Runtime map database (`tfm_tree`/`ps_tree`).  The default `pdftex.map`
+/// is read lazily on the first lookup or modifier map operation; a bare
+/// (unmodified) `\pdfmapfile`/`\pdfmapline` blocks that read
+/// (`mapfile.c:849-866`, manual §pdfmapfile).
+#[derive(Clone, Debug)]
 pub struct FontMap {
-    entries: HashMap<String, MapEntry>,
-    /// First map entry per source PostScript link, in file order, restricted
-    /// to embedded Type 1 programs.  This is the source `ps_tree` used by
-    /// `lookup_fontmap` for PDF font replacement.  The key includes
-    /// slant/extend exactly like `comp_fm_entry_ps`; accepted entries always
-    /// use `(ps_name, 0, 0)` because transformed entries are rejected.
-    ps_entries: HashMap<(String, i32, i32), MapEntry>,
-    invalid: HashMap<String, String>,
+    slots: Vec<MapSlot>,
+    tfm_entries: HashMap<String, usize>,
+    /// Source `ps_tree`: exact `(ps_name, slant, extend)`.
+    ps_entries: HashMap<(String, i32, i32), usize>,
+    default_pending: bool,
+}
+
+impl Default for FontMap {
+    fn default() -> Self {
+        FontMap {
+            slots: Vec::new(),
+            tfm_entries: HashMap::new(),
+            ps_entries: HashMap::new(),
+            default_pending: true,
+        }
+    }
 }
 
 impl FontMap {
+    /// Read-only lookup used by diagnostics/tests.
     pub fn get(&self, tfm: &str) -> Option<&MapEntry> {
-        self.entries.get(tfm)
+        self.tfm_entries
+            .get(tfm)
+            .map(|&slot| &self.slots[slot].entry)
+    }
+
+    /// `fmlookup` (`mapfile.c:641-656`): exact TFM lookup, marking the
+    /// entry `in_use`.  A later `=`/`-` operation refuses to touch it.
+    fn lookup_tfm(&mut self, tfm: &str) -> Option<MapEntry> {
+        let slot = *self.tfm_entries.get(tfm)?;
+        self.slots[slot].in_use = true;
+        Some(self.slots[slot].entry.clone())
     }
 
     pub fn error_for(&self, tfm: &str) -> Option<&str> {
-        self.invalid.get(tfm).map(String::as_str)
+        self.get(tfm).and_then(|entry| entry.unsupported.as_deref())
     }
 
     /// `lookup_fontmap(ps_name)` selects a Type 1 map entry by PostScript
     /// name, independent of the TFM key.  Map lines with transformations or
     /// non-Type1 formats are absent from this table, as in the source
-    /// `ps_tree`.
+    /// `ps_tree`.  The selected entry is pinned: observed source behavior
+    /// refuses a later `=`/`-` for a map entry already used by an embedded
+    /// font replacement.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
-        self.ps_entries.get(&(ps_name.to_string(), 0, 0))
+        let (name, slant, extend) = split_ps_transform(ps_name);
+        self.ps_entries
+            .get(&(name.to_string(), slant, extend))
+            .map(|&slot| &self.slots[slot].entry)
+    }
+
+    fn lookup_replacement(&mut self, ps_name: &str) -> Option<MapEntry> {
+        let (name, slant, extend) = split_ps_transform(ps_name);
+        let slot = *self
+            .ps_entries
+            .get(&(name.to_string(), slant, extend))?;
+        self.slots[slot].in_use = true;
+        Some(self.slots[slot].entry.clone())
+    }
+
+    fn slot(&mut self, entry: MapEntry) -> usize {
+        let index = self.slots.len();
+        self.slots.push(MapSlot {
+            entry,
+            tfm_link: false,
+            ps_link: false,
+            in_use: false,
+        });
+        index
+    }
+
+    /// `avl_do_entry` (`mapfile.c:180-239`).  Returns whether a link changed.
+    fn do_entry(
+        &mut self,
+        entry: MapEntry,
+        mode: MapMode,
+        suppress_dup: bool,
+        file: Option<&str>,
+        events: &mut Vec<MapEvent>,
+    ) -> bool {
+        let mut changed = false;
+        let mut drop_entry = false;
+        let tfm_name = entry.tfm_name.clone();
+        let ps_key = entry
+            .ps_name
+            .as_ref()
+            .map(|name| (name.clone(), entry.slant, entry.extend));
+        let add_tfm = tfm_name != "<nontfm>";
+        let mut new_slot = None;
+
+        if add_tfm {
+            if let Some(&old) = self.tfm_entries.get(&tfm_name) {
+                match mode {
+                    MapMode::DupIgnore => {
+                        if !suppress_dup {
+                            events.push(MapEvent::Warning {
+                                file: file.map(ToOwned::to_owned),
+                                message: format!(
+                                    "fontmap entry for `{tfm_name}' already exists, duplicates ignored"
+                                ),
+                            });
+                        }
+                        drop_entry = true;
+                    }
+                    MapMode::Replace | MapMode::Delete => {
+                        if self.slots[old].in_use {
+                            events.push(MapEvent::Warning {
+                                file: file.map(ToOwned::to_owned),
+                                message: format!(
+                                    "fontmap entry for `{tfm_name}' has been used, replace/delete not allowed"
+                                ),
+                            });
+                            drop_entry = true;
+                        } else {
+                            self.tfm_entries.remove(&tfm_name);
+                            self.slots[old].tfm_link = false;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !drop_entry && mode != MapMode::Delete {
+                let slot = self.slot(entry.clone());
+                self.slots[slot].tfm_link = true;
+                self.tfm_entries.insert(tfm_name.clone(), slot);
+                new_slot = Some(slot);
+                changed = true;
+            }
+        }
+
+        if !drop_entry {
+            if let Some(key) = ps_key {
+                if let Some(&old) = self.ps_entries.get(&key) {
+                    match mode {
+                        MapMode::DupIgnore => {
+                            drop_entry = true;
+                        }
+                        MapMode::Replace | MapMode::Delete => {
+                            if self.slots[old].in_use {
+                                drop_entry = true;
+                            } else {
+                                self.ps_entries.remove(&key);
+                                self.slots[old].ps_link = false;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                // The source probes ps_tree only for an included Type 1 font
+                // file (`is_t1fontfile(fm) && is_included(fm)`).
+                let add_ps = !drop_entry
+                    && mode != MapMode::Delete
+                    && entry.format == MapFormat::Type1
+                    && entry.font_file.is_some()
+                    && entry.included;
+                if add_ps {
+                    let slot = match new_slot {
+                        Some(slot) => slot,
+                        None => self.slot(entry.clone()),
+                    };
+                    self.slots[slot].ps_link = true;
+                    self.ps_entries.insert(key, slot);
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
+    fn process_line(
+        &mut self,
+        line: &[u8],
+        mode: MapMode,
+        suppress_dup: bool,
+        file: Option<&str>,
+        events: &mut Vec<MapEvent>,
+    ) -> bool {
+        let (entry, warnings) = parse_map_line(line);
+        for warning in warnings {
+            events.push(MapEvent::Warning {
+                file: file.map(ToOwned::to_owned),
+                message: warning,
+            });
+        }
+        match entry {
+            Some(entry) => self.do_entry(entry, mode, suppress_dup, file, events),
+            None => false,
+        }
+    }
+
+    fn process_file(
+        &mut self,
+        name: &str,
+        mode: MapMode,
+        suppress_dup: bool,
+        events: &mut Vec<MapEvent>,
+    ) -> bool {
+        let Some((path, _display)) = Host::find_file(name, lrs_kpse::Format::Map) else {
+            events.push(MapEvent::Warning {
+                file: Some(name.to_string()),
+                message: "cannot open font map file".to_string(),
+            });
+            return false;
+        };
+        let Some(data) = Host::read_file(&path) else {
+            events.push(MapEvent::Warning {
+                file: Some(name.to_string()),
+                message: "cannot open font map file".to_string(),
+            });
+            return false;
+        };
+        // `fm_read_info` leaves `cur_file_name` pointing at the opened
+        // path, including a kpathsea-added `.map` suffix.
+        let path_text = path.to_string_lossy();
+        let display = path_text.strip_prefix("./").unwrap_or(&path_text).to_string();
+        events.push(MapEvent::BeginFile(display.clone()));
+        let mut changed = false;
+        for raw in normalized_map_file_lines(&data) {
+            changed |= self.process_line(&raw, mode, suppress_dup, Some(&display), events);
+        }
+        events.push(MapEvent::EndFile);
+        changed
     }
 }
+
+/// Read the default map once (`fm_read_info` via `pdf_init_map_file`).  A
+/// missing default file is a warning, not a fatal error; the following font
+/// lookup is what fails visibly.
+fn ensure_default_map(map: &mut FontMap, events: &mut Vec<MapEvent>) -> bool {
+    if !map.default_pending {
+        return false;
+    }
+    map.default_pending = false;
+    map.process_file("pdftex.map", MapMode::DupIgnore, false, events)
+}
+
+/// Source `append_char_to_buf` normalization for MAPFILE lines: tab becomes
+/// a space, CR/EOF/newline ends the line, and consecutive spaces collapse.
+fn normalized_map_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
+    let mut lines = Vec::new();
+    let mut line = Vec::new();
+    for &byte in data {
+        if byte == b'\r' || byte == b'\n' {
+            lines.push(std::mem::take(&mut line));
+            continue;
+        }
+        let byte = if byte == b'\t' { b' ' } else { byte };
+        if byte == b' ' && line.is_empty() {
+            continue;
+        }
+        if byte == b' ' && line.last() == Some(&b' ') {
+            continue;
+        }
+        line.push(byte);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// `lookup_fontmap` name transformation: strip a six-letter subset tag, then
+/// the optional `-Slant_<slant>`/`-Extend_<extend>` suffix (`mapfile.c:690-745`).
+fn split_ps_transform(ps_name: &str) -> (&str, i32, i32) {
+    let base = strip_subset_tag(ps_name);
+    if let Some(i) = base.find("-Slant_") {
+        let rest = &base[i + "-Slant_".len()..];
+        if let Some((slant, used)) = parse_signed_decimal_prefix(rest) {
+            let after = &rest[used..];
+            if after.is_empty() {
+                return (&base[..i], slant, 0);
+            }
+            if let Some(j) = after.find("-Extend_") {
+                let rest = &after[j + "-Extend_".len()..];
+                if let Some((extend, used)) = parse_signed_decimal_prefix(rest) {
+                    if used == rest.len() {
+                        return (&base[..i], slant, extend);
+                    }
+                }
+            }
+        }
+    } else if let Some(i) = base.find("-Extend_") {
+        let rest = &base[i + "-Extend_".len()..];
+        if let Some((extend, used)) = parse_signed_decimal_prefix(rest) {
+            if used == rest.len() {
+                return (&base[..i], 0, extend);
+            }
+        }
+    }
+    (base, 0, 0)
+}
+
+/// `strtol` prefix used by the `-Slant_`/`-Extend_` suffix parser.
+fn parse_signed_decimal_prefix(bytes: &str) -> Option<(i32, usize)> {
+    let bytes = bytes.as_bytes();
+    let mut i = 0;
+    if matches!(bytes.first(), Some(b'+') | Some(b'-')) {
+        i += 1;
+    }
+    let start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    std::str::from_utf8(&bytes[..i]).ok()?.parse().ok().map(|v| (v, i))
+}
+
 
 /// Why a font face could not be resolved.  These are visible fatal errors;
 /// no substitute face or encoding is ever invented.
@@ -152,10 +492,12 @@ pub struct FontFace {
 /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
 #[derive(Default)]
 pub struct FontCache {
-    map: Option<FontMap>,
+    map: FontMap,
     faces: HashMap<FontId, Rc<FontFace>>,
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
-    /// subset tag.  Shared across every inclusion and page selection.
+    /// subset tag.  Shared across every inclusion and page selection.  Any
+    /// map database change clears this cache: source `lookup_fontmap` runs
+    /// again for each newly included source font.
     replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
     /// Source `fd_tree`: descriptor state keyed by font file plus
     /// slant/extend, shared across embedded-PDF replacement and native Type 1
@@ -165,7 +507,16 @@ pub struct FontCache {
     /// Subset tags already used in this document (`make_subset_tag`'s
     /// process-global collision table).
     used_tags: HashSet<String>,
-    warnings: Vec<String>,
+    warnings: Vec<FontWarning>,
+    /// Default-map read events deferred until the VM can print them at the
+    /// first face/replacement lookup.
+    map_events: Vec<MapEvent>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FontWarning {
+    pub file: Option<String>,
+    pub message: String,
 }
 
 /// Object numbers shared for one source descriptor.  `name` is present only
@@ -203,7 +554,10 @@ pub struct DescriptorState {
 }
 
 impl FontCache {
-    /// Resolve and cache the face for one VM font record.
+    /// Resolve and cache the face for one VM font record.  The map lookup is
+    /// pinned to this font id: a later map mutation cannot change a face that
+    /// has already been used, but a newly loaded font record performs a fresh
+    /// `fmlookup` exactly like source `pdffontmap`.
     pub fn face(
         &mut self,
         id: FontId,
@@ -212,21 +566,105 @@ impl FontCache {
         if let Some(face) = self.faces.get(&id) {
             return Ok(face.clone());
         }
-        if self.map.is_none() {
-            self.map = Some(load_default_map()?);
-        }
-        let map = self.map.as_ref().expect("loaded");
-        let entry = map.get(&info.name).ok_or_else(|| {
-            if let Some(error) = map.error_for(&info.name) {
+        self.ensure_default_loaded();
+        let entry = self.map.lookup_tfm(&info.name).ok_or_else(|| {
+            if let Some(error) = self.map.error_for(&info.name) {
                 FontError::new(error.to_string())
             } else {
                 FontError::new(format!("font {} is not in pdftex.map", display_name(info)))
             }
         })?;
-        let face = load_face(entry)?;
+        if let Some(reason) = &entry.unsupported {
+            return Err(FontError::new(reason.clone()));
+        }
+        let face = load_face(&entry)?;
         let face = Rc::new(face);
         self.faces.insert(id, face.clone());
         Ok(face)
+    }
+
+    /// Apply `\pdfmapfile`/`\pdfmapline`.  The default map is flushed first
+    /// for a modified item unless it has already been read or blocked by a
+    /// bare (unmodified) call.  Events are returned so the VM can print
+    /// `pdftex_warn` diagnostics at the primitive, not at document end.
+    pub fn map_operation(
+        &mut self,
+        file: bool,
+        argument: &[u8],
+        suppress_dup: bool,
+    ) -> Vec<MapEvent> {
+        let mut events = Vec::new();
+        let mut s = argument;
+        if s.first() == Some(&b' ') {
+            s = &s[1..];
+        }
+        let mut mode = MapMode::DupIgnore;
+        let default_blocked_here = match s.first() {
+            Some(b'+') => {
+                s = &s[1..];
+                false
+            }
+            Some(b'=') => {
+                s = &s[1..];
+                mode = MapMode::Replace;
+                false
+            }
+            Some(b'-') => {
+                s = &s[1..];
+                mode = MapMode::Delete;
+                false
+            }
+            _ => {
+                // `process_map_item` (`mapfile.c:772-828`): a bare item also
+                // suppresses the pending default map read.
+                self.map.default_pending = false;
+                true
+            }
+        };
+        if !default_blocked_here {
+            self.ensure_default_loaded_events(&mut events);
+        }
+        if s.first() == Some(&b' ') {
+            s = &s[1..];
+        }
+        if s.is_empty() {
+            return events;
+        }
+        let changed = if file {
+            let name = s
+                .split(|&b| b == b' ')
+                .next()
+                .unwrap_or(&[]);
+            let name = String::from_utf8_lossy(name).into_owned();
+            self.map
+                .process_file(&name, mode, suppress_dup, &mut events)
+        } else {
+            self.map
+                .process_line(s, mode, suppress_dup, None, &mut events)
+        };
+        if changed {
+            // Source has no face cache; a fresh source PDF inclusion calls
+            // `lookup_fontmap` again after the database changes.
+            self.replacement_faces.clear();
+        }
+        events
+    }
+
+    fn ensure_default_loaded(&mut self) {
+        let mut events = Vec::new();
+        self.ensure_default_loaded_events(&mut events);
+        self.map_events.extend(events);
+    }
+
+    pub(crate) fn take_map_events(&mut self) -> Vec<MapEvent> {
+        std::mem::take(&mut self.map_events)
+    }
+
+    fn ensure_default_loaded_events(&mut self, events: &mut Vec<MapEvent>) {
+        let changed = ensure_default_map(&mut self.map, events);
+        if changed {
+            self.replacement_faces.clear();
+        }
     }
 
     pub fn shared_font_objects(&self, key: &FontDescriptorKey) -> Option<SharedFontObjects> {
@@ -379,7 +817,15 @@ impl FontCache {
                     all_glyphs,
                     &subset_tag,
                 )?;
-                self.warnings.extend(output.warnings);
+                self.warnings.extend(
+                    output
+                        .warnings
+                        .into_iter()
+                        .map(|message| FontWarning {
+                            file: None,
+                            message,
+                        }),
+                );
                 tag = Some(subset_tag);
                 charset = Some(output.charset.clone());
                 program = output.program;
@@ -430,29 +876,36 @@ impl FontCache {
             .map(|state| tagged_name(&state.face.ps_name, state.tag.as_deref()))
     }
 
-    pub fn take_warnings(&mut self) -> Vec<String> {
+    pub fn take_warnings(&mut self) -> Vec<FontWarning> {
         std::mem::take(&mut self.warnings)
     }
 
     /// `lookup_fontmap` for embedded-PDF Type 1 replacement: strip the
-    /// optional six-uppercase-letter subset tag, then select a map entry by
-    /// its PostScript name.  A map entry whose program file is unavailable
-    /// is not eligible and the source font is copied instead.
+    /// optional six-uppercase-letter subset tag and source slant/extend name
+    /// suffix, then select a map entry by its PostScript name.  A map entry
+    /// whose program file is unavailable is not eligible and the source font
+    /// is copied instead.
     pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Rc<FontFace>>, FontError> {
         let name = strip_subset_tag(base_font);
         if let Some(cached) = self.replacement_faces.get(name) {
             return Ok(cached.clone());
         }
-        if self.map.is_none() {
-            self.map = Some(load_default_map()?);
-        }
-        let entry = self
-            .map
-            .as_ref()
-            .and_then(|map| map.replacement_entry(name));
+        self.ensure_default_loaded();
+        let entry = self.map.replacement_entry(base_font).cloned();
+        let available = entry.as_ref().and_then(|entry| entry.font_file.as_deref());
         let face = match entry {
-            Some(entry) if Host::find_file(&entry.font_file, lrs_kpse::Format::Type1).is_some() => {
-                Some(Rc::new(load_face(entry)?))
+            Some(entry)
+                if available
+                    .is_some_and(|file| Host::find_file(file, lrs_kpse::Format::Type1).is_some()) =>
+            {
+                if let Some(reason) = &entry.unsupported {
+                    return Err(FontError::new(reason.clone()));
+                }
+                let face = Rc::new(load_face(&entry)?);
+                // An unavailable replacement copies the source font and must
+                // remain mutable; pin only a successfully selected program.
+                self.map.lookup_replacement(base_font);
+                Some(face)
             }
             _ => None,
         };
@@ -565,234 +1018,426 @@ fn display_name(info: &crate::fonts::FontInfo) -> String {
     format!("{}{}", info.area, info.name)
 }
 
-fn load_default_map() -> Result<FontMap, FontError> {
-    let Some((path, _display)) = Host::find_file("pdftex.map", lrs_kpse::Format::Map) else {
-        return Err(FontError::new("pdftex.map not found"));
+/// One map line parser, ported from `fm_scan_line` (`mapfile.c:431-582`).
+/// Returns an accepted `fm_entry` plus parser warnings.  Source-invalid
+/// lines are dropped; source-valid lines that select unsupported embedding
+/// stay in the database with a deferred `unsupported` reason.
+fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
+    let mut warnings = Vec::new();
+    if line.is_empty() || is_cfg_comment(line[0]) {
+        return (None, warnings);
+    }
+    let mut cur = MapCursor { bytes: line, pos: 0 };
+    let mut entry = MapEntry {
+        tfm_name: String::new(),
+        ps_name: None,
+        font_file: None,
+        encoding_file: None,
+        included: false,
+        subsetted: false,
+        slant: 0,
+        extend: 0,
+        format: MapFormat::Pk,
+        unsupported: None,
     };
-    let data = Host::read_file(&path)
-        .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
-    parse_font_map(&data)
-}
-
-/// Parse the first map line for each exact TFM name.  Unsupported entries
-/// are kept as deferred errors and only fail if that TFM is selected, so an
-/// unrelated `SlantFont` line in the full map cannot break a document.
-pub fn parse_font_map(data: &[u8]) -> Result<FontMap, FontError> {
-    let mut map = FontMap::default();
-    for raw in String::from_utf8_lossy(data).lines() {
-        let line = raw.split('%').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        let first = line.split_whitespace().next().unwrap_or("");
-        match parse_map_line(line) {
-            Ok(Some(entry)) => {
-                // `avl_do_entry` in pinned mapfile.c returns before the
-                // ps_name link when the TFM name is already present, so a
-                // duplicate TFM line contributes no `ps_tree` entry.  This
-                // matters for replacement selection: the duplicate must not
-                // introduce an alias that the source never indexes.
-                if map.entries.contains_key(&entry.tfm_name) {
-                    continue;
-                }
-                if is_type1_program(&entry.font_file) {
-                    let key = (entry.ps_name.clone(), 0, 0);
-                    map.ps_entries.entry(key).or_insert_with(|| entry.clone());
-                }
-                map.entries.insert(entry.tfm_name.clone(), entry);
-            }
-            Ok(None) => {}
-            Err(e) => {
-                map.invalid.entry(first.to_string()).or_insert(e.0);
-            }
+    let tfm = cur.read_field();
+    entry.tfm_name = tfm;
+    if !cur.digit() {
+        let ps = cur.read_field();
+        if !ps.is_empty() {
+            entry.ps_name = Some(ps);
         }
     }
-    Ok(map)
-}
-
-fn is_type1_program(file: &str) -> bool {
-    let ext = file.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    ext == "pfb" || ext == "pfa"
-}
-
-/// One map line: `tfm psname [options] <enc? <fontfile`.
-fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
-    let tokens = tokenize_map_line(line)?;
-    if tokens.len() < 2 {
-        return Err(FontError::new(format!("invalid pdftex.map line: {line}")));
-    }
-    let tfm_name = tokens[0].clone();
-    let ps_name = tokens[1].clone();
-    let mut font_file = None;
-    let mut encoding_file = None;
-    let mut included = false;
-    let mut subsetted = false;
-    let mut pending_embed: Option<bool> = None;
-    let mut reencode = false;
-    let mut options: Vec<String> = Vec::new();
-    for token in tokens.iter().skip(2) {
-        if token == "ReEncodeFont" {
-            reencode = true;
-            continue;
+    if cur.digit() {
+        // Font descriptor /Flags digits, only when followed by a field
+        // delimiter (not e.g. `8r.enc`).
+        let start = cur.pos;
+        while cur.digit() {
+            cur.pos += 1;
         }
-        if let Some(rest) = token.strip_prefix('<') {
-            let (name, whole) = if let Some(name) = rest.strip_prefix('<') {
-                (name, true)
-            } else if let Some(name) = rest.strip_prefix('[') {
-                (name, true)
-            } else {
-                (rest, false)
-            };
-            if name.is_empty() {
-                pending_embed = Some(whole);
-                continue;
-            }
-            store_map_file(
-                name,
-                whole,
-                &mut font_file,
-                &mut encoding_file,
-                &mut included,
-                &mut subsetted,
-            )?;
-            continue;
-        }
-        if let Some(whole) = pending_embed.take() {
-            store_map_file(
-                token,
-                whole,
-                &mut font_file,
-                &mut encoding_file,
-                &mut included,
-                &mut subsetted,
-            )?;
-            continue;
-        }
-        match token.as_str() {
-            "" => {}
-            "SlantFont" | "ExtendFont" => {
-                return Err(FontError::new(format!(
-                    "transformed fonts are unsupported ({token}): {line}"
-                )));
-            }
-            "NoEmbed" => {
-                return Err(FontError::new(format!(
-                    "non-embedded font is unsupported: {line}"
-                )));
-            }
-            "Synthetic" | "Pid" | "Cid" | "UCS" | "Imported" | "NoSubset" => {
-                return Err(FontError::new(format!(
-                    "unsupported map option {token}: {line}"
-                )));
-            }
-            other => options.push(other.to_string()),
-        }
-    }
-    // Option words that name an encoding are harmless only with
-    // ReEncodeFont; transformations and non-embedded fonts are explicit
-    // first-slice boundaries.  Encoding identifiers are map-local names
-    // (T1Encoding, TeXnANSIEncoding, ...), not faces.
-    if !reencode {
-        if let Some(other) = options.first() {
-            return Err(FontError::new(format!(
-                "unsupported map option {other}: {line}"
-            )));
-        }
-    }
-    let Some(font_file) = font_file else {
-        return Err(FontError::new(format!(
-            "map line has no embedded font file: {line}"
-        )));
-    };
-    if reencode && encoding_file.is_none() {
-        return Err(FontError::new(format!(
-            "ReEncodeFont without an .enc file: {line}"
-        )));
-    }
-    Ok(Some(MapEntry {
-        tfm_name,
-        ps_name,
-        font_file,
-        encoding_file,
-        included,
-        subsetted,
-    }))
-}
-
-fn store_map_file(
-    name: &str,
-    whole: bool,
-    font_file: &mut Option<String>,
-    encoding_file: &mut Option<String>,
-    included: &mut bool,
-    subsetted: &mut bool,
-) -> Result<(), FontError> {
-    if name.to_ascii_lowercase().ends_with(".enc") {
-        *encoding_file = Some(name.to_string());
-        return Ok(());
-    }
-    if font_file.is_some() {
-        return Err(FontError::new(format!(
-            "multiple font files are unsupported in map line: {name}"
-        )));
-    }
-    *font_file = Some(name.to_string());
-    *included = true;
-    *subsetted = !whole;
-    Ok(())
-}
-
-fn tokenize_map_line(line: &str) -> Result<Vec<String>, FontError> {
-    let mut tokens = Vec::new();
-    let mut chars = line.chars().peekable();
-    while let Some(&c) = chars.peek() {
-        if c.is_whitespace() {
-            chars.next();
-        } else if c == '"' {
-            chars.next();
-            let mut token = String::new();
-            while let Some(&c) = chars.peek() {
-                chars.next();
-                if c == '"' {
-                    break;
-                }
-                token.push(c);
-            }
-            for word in token.split_whitespace() {
-                tokens.push(word.to_string());
-            }
+        if matches!(cur.peek(), None | Some(b' ' | b'"' | b'<')) {
+            // fd_flags is not used by this backend.
         } else {
-            let mut token = String::new();
-            while let Some(&c) = chars.peek() {
-                if c.is_whitespace() {
-                    break;
-                }
-                token.push(c);
-                chars.next();
-            }
-            tokens.push(token);
+            cur.pos = start;
         }
     }
-    Ok(tokens)
+    let mut u = 0u8;
+    let mut v = 0u8;
+    loop {
+        cur.skip_space();
+        let Some(c) = cur.peek() else { break };
+        match c {
+            b'"' => {
+                cur.pos += 1;
+                loop {
+                    cur.skip_space();
+                    if let Some((value, used)) = cur.float_prefix() {
+                        cur.pos += used;
+                        cur.skip_whitespace();
+                        let rest = &line[cur.pos..];
+                        if rest.starts_with(b"SlantFont") {
+                            entry.slant = round_float_milli(value);
+                            cur.pos += b"SlantFont".len();
+                        } else if rest.starts_with(b"ExtendFont") {
+                            entry.extend = round_float_milli(value);
+                            if entry.extend == 1000 {
+                                entry.extend = 0;
+                            }
+                            cur.pos += b"ExtendFont".len();
+                        } else {
+                            let name_start = cur.pos;
+                            while !matches!(cur.peek(), None | Some(b' ' | b'"')) {
+                                cur.pos += 1;
+                            }
+                            let name = String::from_utf8_lossy(
+                                &line[name_start..cur.pos],
+                            )
+                            .into_owned();
+                            warnings.push(format!(
+                                "invalid entry for `{}': unknown name `{name}' ignored",
+                                entry.tfm_name
+                            ));
+                        }
+                    } else {
+                        while !matches!(cur.peek(), None | Some(b' ' | b'"')) {
+                            cur.pos += 1;
+                        }
+                    }
+                    if cur.peek() == Some(b' ') {
+                        continue;
+                    }
+                    if cur.peek() == Some(b'"') {
+                        cur.pos += 1;
+                        break;
+                    }
+                    warnings.push(format!(
+                        "invalid entry for `{}': closing quote missing",
+                        entry.tfm_name
+                    ));
+                    return (None, warnings);
+                }
+            }
+            b'P' => {
+                if let Some(used) = parse_pid_eid(&line[cur.pos..], &mut entry) {
+                    cur.pos += used;
+                } else {
+                    parse_map_special(&mut cur, &mut entry, &mut u, &mut v, &mut warnings);
+                }
+            }
+            _ => parse_map_special(&mut cur, &mut entry, &mut u, &mut v, &mut warnings),
+        }
+    }
+    // `done:` classification (`mapfile.c:554-569`).
+    if entry.ps_name.is_none() && entry.font_file.is_none() {
+        entry.format = MapFormat::Pk;
+    } else {
+        entry.format = match entry.font_file.as_deref() {
+            Some(file) if has_extension(file, "ttf") || has_extension(file, "ttc") => {
+                MapFormat::TrueType
+            }
+            Some(file) if has_extension(file, "otf") => MapFormat::OpenType,
+            _ => MapFormat::Type1,
+        };
+    }
+    if !check_fm_entry(&mut entry, &mut warnings) {
+        return (None, warnings);
+    }
+    // Valid source entries this backend cannot embed.  Keep the database
+    // entry and fail only when the TFM is selected.
+    entry.unsupported = match entry.format {
+        MapFormat::TrueType => Some(format!(
+            "font format .ttf is unsupported (Type 1 only): {}",
+            entry.font_file()
+        )),
+        MapFormat::OpenType => Some(format!(
+            "font format .otf is unsupported (Type 1 only): {}",
+            entry.font_file()
+        )),
+        MapFormat::Pk => Some("PK bitmap fonts are unsupported (Type 1 only)".to_string()),
+        MapFormat::Type1 if entry.font_file.is_none() => Some(format!(
+            "built-in Type 1 font is unsupported (no embedded font file): {}",
+            entry.tfm_name
+        )),
+        MapFormat::Type1 if !entry.included => Some(format!(
+            "non-embedded Type 1 font is unsupported: {}",
+            entry.font_file()
+        )),
+        MapFormat::Type1 if entry.slant != 0 || entry.extend != 0 => Some(format!(
+            "transformed fonts are unsupported (SlantFont/ExtendFont): {}",
+            entry.font_file()
+        )),
+        _ => None,
+    };
+    (Some(entry), warnings)
 }
+
+fn is_cfg_comment(c: u8) -> bool {
+    matches!(c, b'\n' | b'*' | b'#' | b';' | b'%')
+}
+
+fn has_extension(file: &str, ext: &str) -> bool {
+    file.len() > ext.len() + 1
+        && file.as_bytes()[file.len() - ext.len() - 1] == b'.'
+        && file[file.len() - ext.len()..].eq_ignore_ascii_case(ext)
+}
+
+fn round_float_milli(value: f64) -> i32 {
+    let scaled = value * 1000.0;
+    if scaled > 0.0 {
+        (scaled + 0.5) as i32
+    } else {
+        (scaled - 0.5) as i32
+    }
+}
+
+struct MapCursor<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> MapCursor<'a> {
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.pos).copied()
+    }
+
+    fn digit(&self) -> bool {
+        self.peek().is_some_and(|b| b.is_ascii_digit())
+    }
+
+    fn skip_space(&mut self) {
+        if self.peek() == Some(b' ') {
+            self.pos += 1;
+        }
+    }
+
+    fn skip_whitespace(&mut self) {
+        while self
+            .peek()
+            .is_some_and(|b| b == b' ' || b == b'\t' || b == b'\r' || b == b'\n')
+        {
+            self.pos += 1;
+        }
+    }
+
+    fn read_field(&mut self) -> String {
+        let start = self.pos;
+        while !matches!(self.peek(), None | Some(b' ' | b'<' | b'"')) {
+            self.pos += 1;
+        }
+        let field = String::from_utf8_lossy(&self.bytes[start..self.pos]).into_owned();
+        self.skip_space();
+        field
+    }
+
+    fn float_prefix(&self) -> Option<(f64, usize)> {
+        let rest = std::str::from_utf8(&self.bytes[self.pos..]).ok()?;
+        let bytes = rest.as_bytes();
+        let mut end = 0usize;
+        let mut seen_digit = false;
+        let mut seen_dot = false;
+        let mut seen_exp = false;
+        while end < bytes.len() {
+            let b = bytes[end];
+            match b {
+                b'+' | b'-' if end == 0 => end += 1,
+                b'0'..=b'9' => {
+                    seen_digit = true;
+                    end += 1;
+                }
+                b'.' if !seen_dot && !seen_exp => {
+                    seen_dot = true;
+                    end += 1;
+                }
+                b'e' | b'E' if seen_digit && !seen_exp => {
+                    seen_exp = true;
+                    end += 1;
+                    if matches!(bytes.get(end), Some(b'+') | Some(b'-')) {
+                        end += 1;
+                    }
+                }
+                _ => break,
+            }
+        }
+        if !seen_digit {
+            return None;
+        }
+        rest[..end].parse().ok().map(|value| (value, end))
+    }
+}
+
+fn parse_pid_eid(bytes: &[u8], entry: &mut MapEntry) -> Option<usize> {
+    let rest = std::str::from_utf8(bytes).ok()?;
+    let tail = rest.strip_prefix("PidEid=")?;
+    let (pid, tail) = parse_decimal_prefix(tail)?;
+    let tail = tail.strip_prefix(',')?.trim_start_matches(' ');
+    let (eid, tail) = parse_decimal_prefix(tail)?;
+    entry.unsupported = Some(format!(
+        "PidEid={pid},{eid} is unsupported (TrueType subfonts only)"
+    ));
+    Some(bytes.len() - tail.len())
+}
+
+fn parse_decimal_prefix(s: &str) -> Option<(i32, &str)> {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    if matches!(bytes.first(), Some(b'+') | Some(b'-')) {
+        i += 1;
+    }
+    let start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    s[..i].parse().ok().map(|value| (value, &s[i..]))
+}
+
+fn parse_map_special(
+    cur: &mut MapCursor<'_>,
+    entry: &mut MapEntry,
+    u: &mut u8,
+    v: &mut u8,
+    warnings: &mut Vec<String>,
+) {
+    let mut a = 0u8;
+    let mut b = 0u8;
+    if cur.peek() == Some(b'<') {
+        a = b'<';
+        cur.pos += 1;
+        if matches!(cur.peek(), Some(b'<' | b'[')) {
+            b = cur.peek().unwrap();
+            cur.pos += 1;
+        }
+    }
+    let field = cur.read_field();
+    if field.len() > 4 && field.to_ascii_lowercase().ends_with(".enc") {
+        entry.encoding_file = Some(field);
+        *u = 0;
+        *v = 0;
+    } else if !field.is_empty() {
+        if a == b'<' || *u == b'<' {
+            entry.included = true;
+            if (a == b'<' && b == 0) || (a == 0 && *v == 0) {
+                entry.subsetted = true;
+            }
+        }
+        entry.font_file = Some(field);
+        *u = 0;
+        *v = 0;
+    } else {
+        *u = a;
+        *v = b;
+    }
+    let _ = warnings;
+}
+
+/// `check_fm_entry` (`mapfile.c:279-365`).  Returns false for a line the
+/// source discards.  `font file present but not included` only clears the
+/// file and keeps the entry, so all source diagnostics remain visible.
+fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
+    let mut bad = 0;
+    if entry.font_file.is_some() && !entry.included {
+        warnings.push(format!(
+            "ambiguous entry for `{}': font file present but not included, will be treated as font file not present",
+            entry.tfm_name
+        ));
+        entry.font_file = None;
+    }
+    if entry.tfm_name.is_empty() {
+        warnings.push("invalid map entry: tfm missing".to_string());
+        bad += 1;
+    }
+    if entry.format == MapFormat::TrueType
+        && entry.encoding_file.is_some()
+        && !entry.subsetted
+    {
+        warnings.push(format!(
+            "invalid entry for `{}': only subsetted TrueType fonts can be reencoded",
+            entry.tfm_name
+        ));
+        bad += 2;
+    }
+    let t1_included = entry.format == MapFormat::Type1
+        && entry.font_file.is_some()
+        && entry.included;
+    if (entry.slant != 0 || entry.extend != 0)
+        && (entry.tfm_name.is_empty() || !t1_included)
+    {
+        warnings.push(format!(
+            "invalid entry for `{}': SlantFont/ExtendFont can be used only with embedded Type1 fonts",
+            entry.tfm_name
+        ));
+        bad += 4;
+    }
+    if entry.slant.abs() > 1000 {
+        warnings.push(format!(
+            "invalid entry for `{}': SlantFont value too big: {}",
+            entry.tfm_name,
+            entry.slant as f64 / 1000.0
+        ));
+        bad += 8;
+    }
+    if entry.extend.abs() > 2000 {
+        warnings.push(format!(
+            "invalid entry for `{}': ExtendFont value too big: {}",
+            entry.tfm_name,
+            entry.extend as f64 / 1000.0
+        ));
+        bad += 16;
+    }
+    if entry.unsupported.as_deref().is_some_and(|s| s.starts_with("PidEid="))
+        && !(entry.format == MapFormat::TrueType
+            && entry.subsetted
+            && entry.encoding_file.is_none())
+    {
+        warnings.push(format!(
+            "invalid entry for `{}': PidEid can be used only with subsetted non-reencoded TrueType fonts",
+            entry.tfm_name
+        ));
+        bad += 32;
+    }
+    if entry.font_file.is_some() && entry.format == MapFormat::Pk {
+        warnings.push(format!(
+            "invalid entry for `{}': FontFile cannot be specified for bitmap PK font: {}",
+            entry.tfm_name,
+            entry.font_file()
+        ));
+        bad += 64;
+    }
+    if entry.ps_name.is_some() && entry.format == MapFormat::Pk {
+        warnings.push(format!(
+            "invalid entry for `{}': PsName cannot be specified for bitmap PK font: {}",
+            entry.tfm_name,
+            entry.ps_name()
+        ));
+        bad += 128;
+    }
+    bad == 0
+}
+
 
 fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
-    let ext = entry
-        .font_file
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if ext != "pfb" && ext != "pfa" {
+    let Some(file) = entry.font_file.as_deref() else {
         return Err(FontError::new(format!(
-            "font format .{ext} is unsupported (Type 1 only): {}",
-            entry.font_file
+            "map entry for {} has no embedded font file",
+            entry.tfm_name
+        )));
+    };
+    if entry.format != MapFormat::Type1 {
+        let ext = file.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        return Err(FontError::new(format!(
+            "font format .{ext} is unsupported (Type 1 only): {file}"
         )));
     }
-    let Some((path, _)) = Host::find_file(&entry.font_file, lrs_kpse::Format::Type1) else {
+    if entry.slant != 0 || entry.extend != 0 {
         return Err(FontError::new(format!(
-            "Type 1 font file not found: {}",
-            entry.font_file
+            "transformed fonts are unsupported: {file}"
+        )));
+    }
+    let Some((path, _)) = Host::find_file(file, lrs_kpse::Format::Type1) else {
+        return Err(FontError::new(format!(
+            "Type 1 font file not found: {file}"
         )));
     };
     let bytes = Host::read_file(&path)
@@ -804,12 +1449,11 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     if let Some(font_type) = font_type {
         if font_type != 1 {
             return Err(FontError::new(format!(
-                "Type{} fonts are unsupported: {}",
-                font_type, entry.font_file
+                "Type{font_type} fonts are unsupported: {file}"
             )));
         }
     }
-    let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name.clone());
+    let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
     let (bbox, italic_angle) = parse_descriptor_keys(clear);
     let private = if parts.len2 > 0 {
         type1_decrypt_private(
@@ -1828,60 +2472,69 @@ pub fn char_range(bc: u8, ec: u8, used: &BTreeSet<u8>) -> (u8, u8) {
 mod tests {
     use super::*;
 
+    fn parse_map(data: &[u8]) -> FontMap {
+        let mut map = FontMap::default();
+        map.default_pending = false;
+        let mut events = Vec::new();
+        for line in normalized_map_file_lines(data) {
+            map.process_line(&line, MapMode::DupIgnore, false, None, &mut events);
+        }
+        map
+    }
+
+    fn parse_one(line: &str) -> Option<MapEntry> {
+        parse_map_line(line.as_bytes()).0
+    }
+
     #[test]
     fn map_line_selects_exact_tfm_and_reencoding() {
-        let map = parse_font_map(
+        let map = parse_map(
             b"cmr10 CMR10 <cmr10.pfb\necrm1000 SFRM1000 \" T1Encoding ReEncodeFont \" <cm-super-t1.enc <sfrm1000.pfb\n% comment\n",
-        )
-        .unwrap();
+        );
         let cmr = map.get("cmr10").unwrap();
-        assert_eq!(cmr.ps_name, "CMR10");
-        assert_eq!(cmr.font_file, "cmr10.pfb");
+        assert_eq!(cmr.ps_name.as_deref(), Some("CMR10"));
+        assert_eq!(cmr.font_file.as_deref(), Some("cmr10.pfb"));
         assert!(cmr.encoding_file.is_none());
         let ec = map.get("ecrm1000").unwrap();
         assert_eq!(ec.encoding_file.as_deref(), Some("cm-super-t1.enc"));
-        assert_eq!(ec.font_file, "sfrm1000.pfb");
+        assert_eq!(ec.font_file.as_deref(), Some("sfrm1000.pfb"));
         assert!(map.get("CMR10").is_none());
         assert!(cmr.included && cmr.subsetted);
     }
 
     #[test]
     fn map_embedding_flags_distinguish_subset_from_whole_embedding() {
-        let map = parse_font_map(
+        let map = parse_map(
             b"a A <a.pfb\nb B <<b.pfb\nc C << c.pfb\nd D <[d.pfb\ne E \" enc ReEncodeFont \" <e.enc <e.pfb\n",
-        )
-        .unwrap();
+        );
         assert!(map.get("a").unwrap().subsetted);
         assert!(map.get("a").unwrap().included);
         for tfm in ["b", "c", "d"] {
             let entry = map.get(tfm).unwrap();
             assert!(entry.included, "{tfm}");
             assert!(!entry.subsetted, "{tfm} must be whole embedding");
-            assert_eq!(entry.font_file, format!("{tfm}.pfb"));
+            assert_eq!(entry.font_file.as_deref(), Some(format!("{tfm}.pfb").as_str()));
         }
         let reencoded = map.get("e").unwrap();
         assert!(reencoded.subsetted);
         assert_eq!(reencoded.encoding_file.as_deref(), Some("e.enc"));
-        assert_eq!(reencoded.font_file, "e.pfb");
+        assert_eq!(reencoded.font_file.as_deref(), Some("e.pfb"));
     }
 
     #[test]
-    fn unsupported_map_transformations_fail() {
-        for line in [
-            "x X \" SlantFont \" <x.pfb",
-            "x X \" ExtendFont \" <x.pfb",
-            "x X NoEmbed <x.pfb",
-        ] {
-            assert!(parse_map_line(line).is_err(), "{line}");
-        }
+    fn unsupported_map_transformations_are_deferred_to_use() {
+        let map = parse_map(b"x X \" 0.167 SlantFont \" <x.pfb\ny Y \" 1.2 ExtendFont \" <y.pfb\n");
+        assert!(map.get("x").is_some());
+        assert!(map.get("x").unwrap().unsupported.is_some());
+        assert!(map.get("y").unwrap().unsupported.is_some());
+        assert!(map.error_for("x").unwrap().contains("transformed"));
     }
 
     #[test]
     fn map_errors_are_deferred_to_the_selected_font() {
-        let map = parse_font_map(
-            b"slanted S \" .167 SlantFont T1Encoding ReEncodeFont \" <e.enc <s.pfb\ncmr10 CMR10 <cmr10.pfb\n",
-        )
-        .unwrap();
+        let map = parse_map(
+            b"slanted S \" 0.167 SlantFont T1Encoding ReEncodeFont \" <e.enc <s.pfb\ncmr10 CMR10 <cmr10.pfb\n",
+        );
         assert!(map.get("cmr10").is_some());
         assert!(map.error_for("slanted").is_some());
     }
@@ -2111,47 +2764,150 @@ mod tests {
     fn postscript_replacement_index_keeps_the_first_source_link() {
         // `avl_do_entry` keeps the first ps_name/slant/extend link.  The
         // TFM alias order must not change the selected program.
-        let first = parse_font_map(b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n").unwrap();
+        let first = parse_map(b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n");
         assert_eq!(
-            first.replacement_entry("CMR10").unwrap().font_file,
-            "cmr10.pfb"
+            first.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            Some("cmr10.pfb")
         );
-        let reversed =
-            parse_font_map(b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n").unwrap();
+        let reversed = parse_map(b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n");
         assert_eq!(
-            reversed.replacement_entry("CMR10").unwrap().font_file,
-            "cmbx10.pfb"
+            reversed.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            Some("cmbx10.pfb")
         );
         // A duplicate TFM line exits avl_do_entry before the ps link, so it
         // cannot smuggle a second PostScript alias into replacement.
-        let duplicate_tfm =
-            parse_font_map(b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n").unwrap();
+        let duplicate_tfm = parse_map(b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n");
         assert_eq!(
-            duplicate_tfm.replacement_entry("CMR10").unwrap().font_file,
-            "cmr10.pfb"
+            duplicate_tfm.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            Some("cmr10.pfb")
         );
         assert!(duplicate_tfm.replacement_entry("CMBX10").is_none());
         // ps_tree only receives embedded Type1 font files.
-        let non_type1 = parse_font_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n").unwrap();
+        let non_type1 = parse_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n");
         assert_eq!(
-            non_type1.replacement_entry("CMR10").unwrap().font_file,
-            "cmr10.pfb"
+            non_type1.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            Some("cmr10.pfb")
         );
-        let noembed = parse_font_map(b"a CMR10 cmr10.pfb\n").unwrap();
+        let noembed = parse_map(b"a CMR10 cmr10.pfb\n");
         assert!(noembed.replacement_entry("CMR10").is_none());
         assert!(noembed.error_for("a").is_some());
     }
 
     #[test]
-    fn descriptor_keys_follow_the_map_font_file_not_the_postscript_name() {
-        let regular = parse_map_line("cmr10 CMR10 <cmr10.pfb").unwrap().unwrap();
-        let same_file_alias = parse_map_line("other CMR10 <cmr10.pfb").unwrap().unwrap();
-        let bold_alias = parse_map_line("cmbx10 AliasLabel <boldalias.pfb")
-            .unwrap()
-            .unwrap();
-        assert_eq!(regular.descriptor_key(), same_file_alias.descriptor_key());
-        assert_ne!(regular.descriptor_key(), bold_alias.descriptor_key());
-        assert_ne!(regular.program_key(), bold_alias.program_key());
-        assert_eq!(regular.descriptor_key().program, regular.program_key());
+    fn replace_and_delete_follow_source_link_lifetimes() {
+        let mut map = parse_map(b"cmr10 CMR10 <cmr10.pfb\n");
+        let mut events = Vec::new();
+        let replacement = parse_one("cmr10 CMBX10 <cmbx10.pfb").unwrap();
+        assert!(map.do_entry(
+            replacement,
+            MapMode::Replace,
+            false,
+            None,
+            &mut events
+        ));
+        assert_eq!(
+            map.get("cmr10").unwrap().font_file.as_deref(),
+            Some("cmbx10.pfb")
+        );
+        // The old ps link outlives its TFM link, exactly as avl_do_entry's
+        // two trees do.
+        assert_eq!(
+            map.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            Some("cmr10.pfb")
+        );
+        let deletion = parse_one("cmr10 CMBX10 <cmbx10.pfb").unwrap();
+        assert!(map.do_entry(deletion, MapMode::Delete, false, None, &mut events));
+        assert!(map.get("cmr10").is_none());
+        assert!(map.replacement_entry("CMBX10").is_none());
+        assert!(map.replacement_entry("CMR10").is_some());
+    }
+
+    #[test]
+    fn used_map_entries_refuse_replace_and_delete_with_source_warning() {
+        let mut map = parse_map(b"cmr10 CMR10 <cmr10.pfb\n");
+        assert!(map.lookup_tfm("cmr10").is_some());
+        let mut events = Vec::new();
+        let replacement = parse_one("cmr10 CMBX10 <cmbx10.pfb").unwrap();
+        assert!(!map.do_entry(
+            replacement,
+            MapMode::Replace,
+            false,
+            None,
+            &mut events
+        ));
+        assert_eq!(
+            map.get("cmr10").unwrap().font_file.as_deref(),
+            Some("cmr10.pfb")
+        );
+        assert!(matches!(
+            &events[0],
+            MapEvent::Warning { message, .. }
+                if message.contains("has been used, replace/delete not allowed")
+        ));
+        let mut events = Vec::new();
+        let deletion = parse_one("cmr10 CMR10 <cmr10.pfb").unwrap();
+        assert!(!map.do_entry(deletion, MapMode::Delete, false, None, &mut events));
+        assert!(map.get("cmr10").is_some());
+    }
+
+    #[test]
+    fn duplicate_tfm_warns_once_unless_suppressed() {
+        let mut map = parse_map(b"cmr10 CMR10 <cmr10.pfb\n");
+        let mut events = Vec::new();
+        let duplicate = parse_one("cmr10 CMR10 <cmbx10.pfb").unwrap();
+        assert!(!map.do_entry(
+            duplicate,
+            MapMode::DupIgnore,
+            false,
+            Some("x.map"),
+            &mut events
+        ));
+        assert!(matches!(
+            &events[0],
+            MapEvent::Warning { file: Some(file), message }
+                if file == "x.map" && message.contains("already exists, duplicates ignored")
+        ));
+        let mut events = Vec::new();
+        let duplicate = parse_one("cmr10 CMR10 <cmbx10.pfb").unwrap();
+        map.do_entry(
+            duplicate,
+            MapMode::DupIgnore,
+            true,
+            Some("x.map"),
+            &mut events,
+        );
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn bare_map_operation_blocks_the_pending_default_map() {
+        let mut cache = FontCache::default();
+        assert!(cache.map.default_pending);
+        let events = cache.map_operation(false, b"", false);
+        assert!(events.is_empty());
+        assert!(!cache.map.default_pending);
+    }
+
+    #[test]
+    fn replacement_lookup_obeys_source_slant_extend_suffix() {
+        let map = parse_map(
+            b"cmr10 CMR10 <cmr10.pfb\nsl CMR10 \" 0.167 SlantFont \" <cmr10.pfb\n",
+        );
+        assert_eq!(
+            map.replacement_entry("CMR10-Slant_167")
+                .unwrap()
+                .font_file
+                .as_deref(),
+            Some("cmr10.pfb")
+        );
+        // The transformed entry is in ps_tree, but this backend defers its
+        // unsupported embedding until it is actually selected.
+        assert!(map.replacement_entry("CMR10-Slant_167").unwrap().unsupported.is_some());
+        assert_eq!(
+            map.replacement_entry("ABCDEF+CMR10-Slant_167")
+                .unwrap()
+                .tfm_name,
+            "sl"
+        );
     }
 }

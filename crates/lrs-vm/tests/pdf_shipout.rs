@@ -310,6 +310,23 @@ fn descriptor_profile(facts: &str) -> Vec<String> {
         .collect()
 }
 
+/// Compare every emitted program and descriptor identity/metrics profile to
+/// the pinned pdfTeX oracle without relying on destination object numbers.
+fn assert_font_objects_match_oracle(run: &FixtureRun, name: &str) {
+    let facts = font_object_facts(run);
+    let oracle = oracle_font_object_facts(name);
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "font programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "font descriptors differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+}
+
 fn font_object_facts_path(path: &std::path::Path) -> String {
     let out = Command::new("python3")
         .args([
@@ -5803,6 +5820,170 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
         !facts.contains("CMBX10"),
         "unavailable first link fell through:\n{facts}"
     );
+}
+
+#[test]
+fn runtime_map_lines_block_replace_delete_pin_and_warn_like_pdftex() {
+    let run = run_clean("m313-map-lines", "m313-map-lines");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-lines");
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    let programs = fact_lines(&facts, "program ");
+    assert_eq!(descriptors.len(), 2, "{facts}");
+    assert_eq!(programs.len(), 2, "{facts}");
+    let names: Vec<_> = descriptors
+        .iter()
+        .map(|line| fact_field(line, "name"))
+        .collect();
+    assert!(names.contains(&"CMBX10"), "{facts}");
+    assert!(names.contains(&"CMR10"), "{facts}");
+    assert_eq!(
+        run.log
+            .matches("fontmap entry for `cmr10' has been used, replace/delete not allowed")
+            .count(),
+        2,
+        "one warning for = and one for - after first use:\n{}",
+        run.log
+    );
+    assert_eq!(
+        run.log
+            .matches("fontmap entry for `cmr10' already exists, duplicates ignored")
+            .count(),
+        1,
+        "the unsuppressed duplicate warns once; \\pdfsuppresswarningdupmap hides the next:\n{}",
+        run.log
+    );
+    assert!(
+        run.log
+            .contains("(file no-such-map-file.map): cannot open font map file"),
+        "missing runtime map file must warn with its file name:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn empty_pdfmapline_blocks_the_default_map_before_first_use() {
+    let run = run_clean("m313-map-block", "m313-map-block");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-block");
+    let facts = font_object_facts(&run);
+    assert_eq!(fact_lines(&facts, "descriptor ").len(), 1, "{facts}");
+    assert!(
+        facts.contains("name=CMBX10") && !facts.contains("name=CMR10"),
+        "the custom cmr10 entry must win because the default map was blocked:\n{facts}"
+    );
+    assert!(
+        !run.log.contains("already exists, duplicates ignored"),
+        "the default map was read before the blocking call:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn imported_replacement_pins_the_map_entry_after_first_use() {
+    let run = run_clean("m313-map-import", "m313-map-import");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-import");
+    let facts = font_object_facts(&run);
+    assert_eq!(fact_lines(&facts, "descriptor ").len(), 1, "{facts}");
+    assert!(
+        facts.contains("name=CMR10") && !facts.contains("name=CMBX10"),
+        "the second inclusion must keep the pinned first replacement:\n{facts}"
+    );
+    assert_eq!(
+        run.log
+            .matches("fontmap entry for `cmr10' has been used, replace/delete not allowed")
+            .count(),
+        1,
+        "the imported face pins its entry exactly like a native font:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn imported_replacement_uses_a_replaced_unused_map_entry() {
+    let run = run_clean("m313-map-import-replace", "m313-map-import-replace");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-import-replace");
+    let facts = font_object_facts(&run);
+    assert!(
+        facts.contains("name=CMBX10") && !facts.contains("name=CMR10"),
+        "the pre-import replacement must select the bold program:\n{facts}"
+    );
+    assert!(!run.log.contains("has been used"), "{}", run.log);
+}
+
+#[test]
+fn mapfile_duplicate_order_and_replace_match_pdftex() {
+    let run = run_clean("m313-map-file", "m313-map-file");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-file");
+    let facts = font_object_facts(&run);
+    assert!(
+        facts.contains("name=CMBX10") && !facts.contains("name=CMR10"),
+        "the first duplicate line is ignored and =second.map replaces the TFM entry:\n{facts}"
+    );
+    assert!(
+        run.log
+            .contains("(file first.map): fontmap entry for `cmbx10' already exists, duplicates ignored"),
+        "the duplicate warning carries the map file name:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn runtime_map_delete_before_first_use_removes_the_entry() {
+    let run = run_inline(
+        "m313-map-delete",
+        "\\pdfmapline{}\n\\pdfmapline{+cmr10 CMR10 <cmr10.pfb}\n\\pdfmapline{-cmr10}\n\\font\\regular=cmr10\n\\shipout\\hbox{\\regular A}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("font cmr10 is not in pdftex.map"),
+        "the deleted entry must not resolve:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn empty_pdfmapfile_blocks_the_default_map_before_first_use() {
+    let run = run_inline(
+        "m313-mapfile-block",
+        "\\pdfmapfile{}\n\\font\\regular=cmr10\n\\shipout\\hbox{\\regular A}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("font cmr10 is not in pdftex.map"),
+        "a bare empty \\pdfmapfile must suppress the default map:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn runtime_map_transform_fails_visibly_only_when_selected() {
+    let run = run_inline(
+        "m313-map-transform",
+        "\\pdfmapline{}\n\\pdfmapline{+cmr10 CMR10 \" 0.167 SlantFont \" <cmr10.pfb}\n\\font\\regular=cmr10\n\\shipout\\hbox{\\regular A}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log
+            .contains("transformed fonts are unsupported (SlantFont/ExtendFont): cmr10.pfb"),
+        "the selected transform must fail visibly:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
 }
 
 #[test]

@@ -81,6 +81,10 @@ pub const PDF_DEST_NODE: i32 = 19;
 pub const PDF_OUTLINE_CODE: i32 = 18;
 /// `pdf_save_pos_node` (`pdftex.web:33786`): `pdftex_first_extension_code+16`.
 pub const PDF_SAVE_POS_NODE: i32 = 23;
+/// `pdf_map_file_code`/`pdf_map_line_code` (`pdftex.web:33790-33791`):
+/// extension codes 29/30.
+pub const PDF_MAP_FILE_CODE: i32 = 29;
+pub const PDF_MAP_LINE_CODE: i32 = 30;
 /// `pdf_info_code`/`pdf_catalog_code`/`pdf_names_code` (`pdftex.web:33787-33789`):
 /// extension codes 24/25/26.
 pub const PDF_INFO_CODE: i32 = 24;
@@ -1673,6 +1677,27 @@ impl Vm {
         ));
     }
 
+    /// `@<Implement \\pdfmapfile@>`/`@<Implement \\pdfmapline@>`
+    /// (`pdftex.web:35386-35399`): `check_pdfoutput`, one expanded
+    /// `scan_pdf_ext_toks`, then `pdfmapfile`/`pdfmapline`.  The map
+    /// database is runtime-only; the primitive is not dumped.
+    fn do_pdf_map(&mut self, file: bool) {
+        let primitive = if file { "\\pdfmapfile" } else { "\\pdfmapline" };
+        self.check_pdfoutput(primitive);
+        if self.done {
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        let argument = self.tokens_to_string(&tokens);
+        let suppress = self.eqtb.int_par(PDF_SUPPRESS_WARNING_DUP_MAP_CODE) > 0;
+        let events = self
+            .pdf_font_cache
+            .map_operation(file, &argument, suppress);
+        for event in events {
+            self.print_map_event(event);
+        }
+    }
+
     /// `glyph_to_unicode` (`pdftex.web` §51, 35355-35368): two expanded
     /// general-text arguments converted with `tokens_to_string`.  The update
     /// is immediate and global; `\immediate` before it is harmless because
@@ -1788,6 +1813,14 @@ impl Vm {
                 self.do_glyph_to_unicode();
                 true
             }
+            PDF_MAP_FILE_CODE => {
+                self.do_pdf_map(true);
+                true
+            }
+            PDF_MAP_LINE_CODE => {
+                self.do_pdf_map(false);
+                true
+            }
             RESET_TIMER_CODE => {
                 self.pdf.reset_timer(crate::host::Host::now_parts());
                 true
@@ -1887,6 +1920,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);
+    r.primitive("pdfmapfile", EXTENSION, PDF_MAP_FILE_CODE);
+    r.primitive("pdfmapline", EXTENSION, PDF_MAP_LINE_CODE);
     r.primitive("partokenname", EXTENSION, PART_TOKEN_NAME_CODE);
 
     r.primitive("pdfprimitive", NO_EXPAND, 1);
@@ -1906,6 +1941,19 @@ mod tests {
         vm.cur_cmd = EXTENSION;
         vm.cur_chr = PDF_GLYPH_TO_UNICODE_CODE;
         assert!(vm.do_pdf_extension(PDF_GLYPH_TO_UNICODE_CODE));
+    }
+
+    #[test]
+    fn map_primitives_register_the_source_extension_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for (name, cmd, chr) in [
+            (b"pdfmapfile".as_slice(), EXTENSION, PDF_MAP_FILE_CODE),
+            (b"pdfmapline".as_slice(), EXTENSION, PDF_MAP_LINE_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!((PDF_MAP_FILE_CODE, PDF_MAP_LINE_CODE), (29, 30));
     }
 
     #[test]
