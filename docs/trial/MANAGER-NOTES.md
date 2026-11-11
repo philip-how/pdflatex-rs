@@ -137,9 +137,19 @@ merge until verified. Keep next review focused, not broad/repeated.
    streams/text/fonts/CMap/144dpi rasters match, aux matches. RSSlrs~46.6MB
    vspdfTeX~25–28MB. Full Type1 embedding makes PDFs bigger; no fullfilebyte
    parity claim. No engine changes or optimization. Future performance work
-   should PROFILE long document first; cause not yet established. No new
-   optimization task launched merely from the benchmark request.
-5. Later: threads/structure destinations, output object streams, general
+   should PROFILE long document first; cause not yet established. User
+   explicitly prioritized investigating the gap at2026-11-11T11:16UTC.
+5. **Performance investigation now authorized/prioritized:** DeepSeek
+   profiles exact benchmark55-page source on reviewed merged engine first,
+   sampling/call counts/scaling evidence before edits. If a small safe
+   bottleneck is demonstrated, implement isolated fix and compare same
+   release workloads with exact output gates. No input-specific shortcuts,
+   disabled hyphenation/linebreaking or changed compression/font policy.
+   Preserve baseline raw data and source hashes. Code changes get one
+   focused correctness/performance review; read-only profiling needs none.
+   Main performance source is schema26; lifecycle candidate schema27 review
+   remains independent/unmerged. Integrate only after both are verified.
+6. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
    DeepSeek implementation, batched GPT reviews.
