@@ -29,7 +29,13 @@ Next coherent M3 gap: runtime pdfmapfile/pdfmapline source map updates and
 font-cache timing; DeepSeek implementation, one batched HIGH review afterward.
 User reminded parallel agents are authorized when useful. Parallel attribution preparation3a837178 completed899b189, now merged
 docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
-Runtime mapfile/mapline taskb9d7df7d-e0d3-4635-9522-bf91df7720fb is active.
+Runtime mapfile/mapline taskb9d7df7d completed candidate47ecca82cf8d350128681d38c3308f1c22f80876
+on t3/runtime-font-map-updates, unmerged pending one SolHIGH review. Full
+suite411passed/0failed/10ignored,156lib/219PDF/308gates. New genuineformat
+/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B schema27;
+new primitive meanings require freshformat, layoutunchanged. Runtime map
+UTF8/String and missing-font diagnostic limits explicitly need review scope.
+No active paid DeepSeek implementation; do not poll reviewer.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:04UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
