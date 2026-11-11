@@ -3,25 +3,18 @@
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
-## User resumed — pricing pause until 10:00 UTC
+## Resumed at allowed boundary
 
-User explicitly resumed on 2026-11-11. Actual UTC07:41:08 is inside the
-weekday DeepSeek peak window; no paid implementation is running. Focused
-Sol-high review of the preserved checkpoint is authorized now, not a
-substitute implementation. No duplicate broad review or rerun needed.
-Preserved UNMERGED feature origin/t3/fix-font-cache-identity,
-8628d0cca262b01ea8a60dbbe220e54f2658a038, schema27; reported full suite
-GREEN (203 PDF tests,308gates). Source-keyed descriptor/program caches and
-PS first-link selection corrected. Evidence:
-/tmp/opencode/fix-fontcache-final-head-tests.log and
-/tmp/opencode/fix-fontcache-evidence/. Focused re-review completed NO-MERGE: wrong-face fixes pass; one source
-resource-map release/reset mismatch remains after normal schema27 reload.
-Evidence /tmp/pdf-rereview-8628/REVIEW.md; implementation waits until10:00UTC.
-No duplicate broad review; preserve exact dictionary/resource identity checks. Pricing task75b3d8e5 re-enabled with ONE-TIME resume at
-2026-11-11T10:00:00.000Z in this thread; verified enabled/bound/nextRunAt.
-At that wake recheck UTC and schedule next pause before paidlaunch,
-normally2026-11-12T00:55:00.000Z. Budget policy remains batching and
-DeepSeek engineering with explicit Sol-high review.
+Actual UTC2026-11-11T10:00:12Z verified allowed. User budget pause is lifted.
+Next pricing pause verified enabled/bound to this manager thread at
+2026-11-12T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
+Preserved UNMERGED origin/t3/fix-font-cache-identity8628d0c/schema27,
+203PDFtests/308gates reportedgreen. Independent review passes wrong-face
+fixes and keys but reports one SourceDocument/InObj release/reset mismatch
+after normal format reload; /tmp/pdf-rereview-8628/REVIEW.md. Implement
+source document lifetime/refcount+resource-map boundary, preserving actual
+descriptor/program sharing; no unconditional per-inclusion clearing. No
+merge until verified. Keep next review focused, not broad/repeated.
 
 ## Operating lessons
 
@@ -42,11 +35,10 @@ DeepSeek engineering with explicit Sol-high review.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **2026-11-11T07:41:08Z check:** blocked pricing window, zero active
-  paid delegates on enumeration. Next ONE-TIME allowed resume verified:
-  2026-11-11T10:00:00.000Z, enabled and bound to this manager thread,
+  **Resumed2026-11-11T10:00:12Z:** allowed UTC window verified.
+  Next ONE-TIME pause verified enabled/bound:2026-11-12T00:55:00.000Z,
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
-  Next pause must be scheduled and verified BEFORE any paid launch.
+  Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
   code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
@@ -134,7 +126,7 @@ DeepSeek engineering with explicit Sol-high review.
    reset-open/reset-released controls legitimately share. Minimal actual
    format reproducer /tmp/pdf-rereview-8628/reset-minimal/ with structural
    identities.json. Raster/font semantics pass, structural parity does not.
-   Paid implementation waits for10:00UTC resume; no merge or new review yet.
+   Resume10:00UTC allowed; DeepSeek lifecycle correction next. No merge yet.
 4. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
