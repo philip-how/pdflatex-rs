@@ -11,9 +11,13 @@ Profiling completed: feature t3/profile-latex-slowdown7b445e8, code c00c99b.
 Per-word language tracking rescanned entire paragraphs (128,860,307 node visits).
 Source-backed SemanticNest::clang removes the scan: 860.198ms -> 204.616ms,
 4.20x faster; still1.60x pdfTeX. All55pages retain strict output parity.
-Candidate is schema26 baseline; next DeepSeek task integrates into current
-schema27 and verifies current-source benchmark/output/full tests, then ONE
-focused SolHIGH correctness review before merge. No further optimization yet.
+Integrated candidate t3/integrate-measured-optimization bd837a2 is pushed,
+unmerged. Current-main schema27 baseline859.105ms ->205.454/205.840ms,
+reference127.3–127.9ms; full suite387passed/206PDF/308gates and retained
+format/package checks green. Source delta includes structural recover_clang;
+its post-unboxing snapshot inference boundary needs the focused review.
+Next ONE SolHIGH review covers language lifecycle/snapshot/integration only,
+not another broad PDF audit or full-suite duplication. Then reorganization.
 User additionally authorizes making lrs-vm the repository focus and moving
 the old pipeline under legacy/. Queue this AFTER current performance
 integration; do not move paths underneath the running delegate.
@@ -115,16 +119,17 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    xcolor/hyperref/nativeimages/form articles match scoped PDF/font/aux gates.
    Source-invalid freed-object typed recovery and remaining profile gaps
    remain explicit; no whole-M1/PDF parity, dump-statistics tail differs.
-3. **Performance integration running:** DeepSeek task
-   a7d5ae1f-fd8e-46ac-809b-070cba501fba; hardstop2026-11-12T00:55Z.
-   Completed profile7b445e8/code c00c99b
-   replaces quadratic language scan with cached source clang state. Baseline
-   860.198ms vs candidate204.616ms/reference127.541ms, repeated1.59–1.60x
-   reference ratio, controls unchanged. Report PERFORMANCE-PROFILE-2026-11-11.md
-   currently on feature branch; raw/scripts profiling-2026-11-11/.
-   Integrate into latest main, verify state/mode/snapshot lifecycle and all
-   existing206PDF/308trace gates, rerun paired release benchmarks and55page
-   strict outputs. Then ONE focused SolHIGH review; no duplicate broad audit.
+3. **Performance integration complete, review next:** bd837a21006fd76df9f028988f5415e8d2ae9d64
+   on t3/integrate-measured-optimization; code b2d479c, base1cf2921.
+   Main206PDF/308gates/retainedschema27/realpackage checks pass; all55pages
+   match reference and baseline, aux exact. Current-source long859.105ms
+   ->205.454/205.840ms, reference127.3–127.9ms. Full suite387passed.
+   Four sourcefiles +121/-12; cached clang and recover_clang on structural
+   restore. serde(skip) keeps ordinary format bytes compatible; explicit
+   copied/unboxed whatsit snapshot boundary must be assessed in focused
+   review. Report/raw in PERFORMANCE-PROFILE-2026-11-11.md and
+   profiling-2026-11-11/current-integration/ on candidate. Do not merge before
+   one SolHIGH review. No new performance campaign or broad conformance audit.
 4. **Benchmark complete:** PERFORMANCE-2026-11-11.md + committedraw/harness.
    Reviewed enginefe45ab1/schema26, i5-1135G7 CPU3 warmcachepairedprocess,
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,
