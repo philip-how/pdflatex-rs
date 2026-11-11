@@ -74,7 +74,17 @@
         "tip": "d3f7c87d0e3ade6df92bfdd45d1021f56398024f",
         "unique_matching": 2
       }
-    }
+    },
+    "optional_unique_commit_shas": [
+      "afcfab58bd2dbcf1223e0aa8b4cef490d8c4f45b",
+      "169680f467ebeee4f1d6651e12d0484b3e818954",
+      "5c16e614db8b23f5df76df5af6cbf2bddd7e8fbb",
+      "348584ecc104d5b232e13177e6a984b1bc04a798",
+      "e5dc1ecf1552d0ff7f6a766be4a2b6c4a052a85d",
+      "e1670ff8ae534f2e3bd894cc9e5c440ef511b1dc",
+      "d3f7c87d0e3ade6df92bfdd45d1021f56398024f",
+      "867513aae2e3b6e13500e5896718089e2337f4b1"
+    ]
   },
   "rewrite": {
     "workdir": "/home/philip/.cache/latex-rs-author-attribution/rehearsal-20261111T231038Z",
