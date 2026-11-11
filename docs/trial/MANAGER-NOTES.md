@@ -15,9 +15,14 @@ bench/tools retained under legacy/. Fullnative387passed/legacy46passed;
 workspace compile and realformatarticle gates pass. Manager found/fixed
 legacy benchmark's shared target-directory path and smoke-ran its CLI flow;
 checked defaultmembers and README links, no extraGPT needed for pure moves.
-No active paid task. Authorship cleanup remains deferred/preparation only;
-next engine scope follows PLAN, no unsupported parity/performance claims.
-Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at12:58UTC,
+User reaffirmed autonomous continuation after manager mistakenly stopped at
+a completed reorganization checkpoint. Do not treat a checkpoint as a user
+pause: handle completed results and launch the next justified authorized
+slice, unless pricing/budget/user pause or required input blocks it.
+Next DeepSeek implementation: genuine Type1 font subsetting (M3 requirement),
+retaining correct program/descriptor identity, glyph coverage and output.
+Authorship cleanup remains deferred/preparation only; no history rewrite.
+Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at22:27UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
 
 ## Operating lessons
@@ -146,7 +151,11 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
    real format-loaded article passes PDF stream/raster and font/ToUnicode gates.
    Known inherited format-log difference remains only the dump-statistics tail
    (first normalized diff line ~1399), documented, not caused by relocation.
-6. Later: threads/structure destinations, outputobjectstreams, generalspecials,
+6. **Next implementation:** genuine Type1 subsetting, source map embedding
+   policy and used-glyph closure, one coherent review after verified handoff.
+   Existing full-font policy makes PDFs larger; M3 explicitly requires this.
+   No speedup promise, no encoding/glyph-placement shortcuts.
+7. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
    except user explicitly prioritized this performance investigation now.
    No PRs/Actions; local checks. Managerbrief/DeepSeekengineering/batchedGPT.
