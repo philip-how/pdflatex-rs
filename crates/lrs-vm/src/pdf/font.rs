@@ -7,11 +7,13 @@
 //! fallback face, T1/OT1 table or AFM-advance placement.  TFM `FontInfo`
 //! widths remain authoritative.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::host::Host;
 use crate::ids::FontId;
+use crate::pdf::object::{ObjectStore, PdfObjectKind};
+use crate::pdf::type1subset::make_subset_tag;
 
 /// One `pdftex.map` entry selected for a TFM name.
 #[derive(Clone, Debug)]
@@ -22,6 +24,10 @@ pub struct MapEntry {
     pub font_file: String,
     /// `.enc` file from a `ReEncodeFont` map line, if any.
     pub encoding_file: Option<String>,
+    /// Source map embedding flags (`mapfile.c:526-546`): `<` includes and
+    /// subsets, `<<`/`<[` includes the whole program.
+    pub included: bool,
+    pub subsetted: bool,
 }
 
 /// Source identity of a font program: the exact `<fontfile` token
@@ -119,10 +125,17 @@ pub struct FontFace {
     pub len1: u32,
     pub len2: u32,
     pub len3: u32,
-    /// Actual glyph name per code; `None` is `.notdef`.
+    /// Effective glyph name per code; `None` is `.notdef`.
     pub encoding: [Option<Vec<u8>>; 256],
+    /// The program's own encoding, used to rewrite the embedded
+    /// `/Encoding` when subsetting; independent of a map `.enc`.
+    pub builtin_encoding: [Option<Vec<u8>>; 256],
+    pub builtin_is_standard: bool,
     /// `.enc` name from the map line, used for the CMap name.
     pub enc_file: Option<String>,
+    /// Source `<` vs `<<` policy.
+    pub included: bool,
+    pub subsetted: bool,
     pub bbox: [i32; 4],
     pub italic_angle: i32,
     /// Type 1 descriptor keys read like `writefont.c`'s `t1_scan_keys`.
@@ -144,13 +157,15 @@ pub struct FontCache {
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
     /// subset tag.  Shared across every inclusion and page selection.
     replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
-    /// Source `ff_tree`: one program object per exact map font-file token.
-    programs: HashMap<FontProgramKey, crate::pdf::PdfObjId>,
-    /// Source `fd_tree`: descriptor/program/BaseFont-name objects keyed by
-    /// font file plus slant/extend, shared across embedded-PDF replacement
-    /// and native Type 1 fonts.  Never keyed by the PostScript name alone:
-    /// distinct files may legitimately carry the same FontName.
-    descriptors: HashMap<FontDescriptorKey, SharedFontObjects>,
+    /// Source `fd_tree`: descriptor state keyed by font file plus
+    /// slant/extend, shared across embedded-PDF replacement and native Type 1
+    /// fonts.  Never keyed by the PostScript name alone: distinct files may
+    /// legitimately carry the same FontName.
+    descriptors: HashMap<FontDescriptorKey, DescriptorState>,
+    /// Subset tags already used in this document (`make_subset_tag`'s
+    /// process-global collision table).
+    used_tags: HashSet<String>,
+    warnings: Vec<String>,
 }
 
 /// Object numbers shared for one source descriptor.  `name` is present only
@@ -162,6 +177,29 @@ pub struct SharedFontObjects {
     pub font_file: crate::pdf::PdfObjId,
     pub descriptor: crate::pdf::PdfObjId,
     pub name: Option<crate::pdf::PdfObjId>,
+}
+
+/// How a shared `/FontDescriptor` was first registered.  The source
+/// `fd_tree` is keyed only by font file plus slant/extend; the first font
+/// dictionary that creates the descriptor fixes its metric fallbacks
+/// (`preset_fontmetrics` for native TFM fonts, source `/StemV` for imported
+/// PDF replacement fonts).
+#[derive(Clone)]
+pub enum DescriptorStyle {
+    Tfm(crate::fonts::FontInfo),
+    Imported { source_stem_v: i32 },
+}
+
+pub struct DescriptorState {
+    pub face: Rc<FontFace>,
+    pub style: DescriptorStyle,
+    pub objects: SharedFontObjects,
+    /// Source `gl_tree`: top-level used encoding names (before seac closure).
+    pub glyphs: BTreeSet<Vec<u8>>,
+    /// Source `fd->all_glyphs`: imported font without a source `/CharSet`.
+    pub all_glyphs: bool,
+    pub tag: Option<String>,
+    pub charset: BTreeSet<Vec<u8>>,
 }
 
 impl FontCache {
@@ -191,33 +229,209 @@ impl FontCache {
         Ok(face)
     }
 
-    pub fn program_object(&self, key: &FontProgramKey) -> Option<crate::pdf::PdfObjId> {
-        self.programs.get(key).copied()
-    }
-
-    pub fn insert_program_object(&mut self, key: FontProgramKey, object: crate::pdf::PdfObjId) {
-        self.programs.entry(key).or_insert(object);
-    }
-
     pub fn shared_font_objects(&self, key: &FontDescriptorKey) -> Option<SharedFontObjects> {
-        self.descriptors.get(key).copied()
+        self.descriptors.get(key).map(|state| state.objects)
     }
 
-    pub fn insert_shared_font_objects(
+    /// Register a native TFM face and collect its used encoding names into
+    /// the source `fd_tree` glyph set.  The first registration fixes the
+    /// descriptor object numbers and metric fallbacks.  Full-embedding
+    /// (`<<`) descriptors keep no used-glyph set because no subset is written.
+    pub fn mark_native_used(
         &mut self,
-        key: FontDescriptorKey,
-        objects: SharedFontObjects,
+        objects: &mut ObjectStore,
+        face: &Rc<FontFace>,
+        info: &crate::fonts::FontInfo,
+        used: &BTreeSet<u8>,
     ) {
-        self.descriptors.entry(key).or_insert(objects);
+        let key = face.descriptor_key.clone();
+        if !self.descriptors.contains_key(&key) {
+            let objects = SharedFontObjects {
+                font_file: objects.reserve(PdfObjectKind::Other),
+                descriptor: objects.reserve(PdfObjectKind::Other),
+                name: None,
+            };
+            self.descriptors.insert(
+                key.clone(),
+                DescriptorState {
+                    face: face.clone(),
+                    style: DescriptorStyle::Tfm(info.clone()),
+                    objects,
+                    glyphs: BTreeSet::new(),
+                    all_glyphs: false,
+                    tag: None,
+                    charset: BTreeSet::new(),
+                },
+            );
+        }
+        if !face.subsetted {
+            return;
+        }
+        let state = self.descriptors.get_mut(&key).expect("registered above");
+        for code in used {
+            match &face.encoding[*code as usize] {
+                Some(name) => {
+                    state.glyphs.insert(name.clone());
+                }
+                // `t1_subset_ascii_part` takes non-reencoded codes through
+                // the program's builtin names; an absent slot is `.notdef`.
+                None if face.enc_file.is_none() => {
+                    state.glyphs.insert(b".notdef".to_vec());
+                }
+                None => {}
+            }
+        }
     }
 
-    /// Fill the lazily allocated indirect `/BaseFont` name object of an
-    /// existing descriptor (`fd->fn_objnum`).  A native writer may have
-    /// created the descriptor first without one.
-    pub fn set_shared_font_name(&mut self, key: &FontDescriptorKey, name: crate::pdf::PdfObjId) {
-        if let Some(shared) = self.descriptors.get_mut(key) {
-            shared.name = Some(name);
+    /// Register an embedded-PDF replacement face (`epdf_create_fontdescriptor`
+    /// + `epdf_mark_glyphs`/`embed_whole_font`).  A source `/CharSet` marks
+    /// those glyph names; without one the whole program is marked
+    /// (`all_glyphs`).  The descriptor, program and indirect BaseFont name
+    /// objects are reserved in the source allocation order used by the
+    /// previous importer: program, name, descriptor.
+    pub fn register_imported(
+        &mut self,
+        objects: &mut ObjectStore,
+        face: &Rc<FontFace>,
+        source_stem_v: i32,
+        source_charset: Option<Vec<Vec<u8>>>,
+    ) {
+        let key = face.descriptor_key.clone();
+        let state = if let Some(state) = self.descriptors.get_mut(&key) {
+            state
+        } else {
+            let font_file = objects.reserve(PdfObjectKind::Other);
+            let name = objects.reserve(PdfObjectKind::Other);
+            let descriptor = objects.reserve(PdfObjectKind::Other);
+            self.descriptors.insert(
+                key.clone(),
+                DescriptorState {
+                    face: face.clone(),
+                    style: DescriptorStyle::Imported { source_stem_v },
+                    objects: SharedFontObjects {
+                        font_file,
+                        descriptor,
+                        name: Some(name),
+                    },
+                    glyphs: BTreeSet::new(),
+                    all_glyphs: false,
+                    tag: None,
+                    charset: BTreeSet::new(),
+                },
+            );
+            self.descriptors.get_mut(&key).expect("just inserted")
+        };
+        if state.objects.name.is_none() {
+            state.objects.name = Some(objects.reserve(PdfObjectKind::Other));
         }
+        if !face.subsetted {
+            return;
+        }
+        match source_charset {
+            Some(names) => state.glyphs.extend(names),
+            None => state.all_glyphs = true,
+        }
+    }
+
+    /// Source `writefontstuff` order: programs/descriptors in `fd_tree` key
+    /// order (font file, slant, extend), then the font dictionaries in the
+    /// caller.  Subset tags are computed here after every native/imported
+    /// reference has contributed its used glyphs.
+    pub fn write_shared_font_objects(
+        &mut self,
+        objects: &mut ObjectStore,
+        compress_level: i32,
+        omit_charset: bool,
+    ) -> Result<(), String> {
+        let mut keys: Vec<FontDescriptorKey> = self.descriptors.keys().cloned().collect();
+        keys.sort_by(|a, b| {
+            (a.program.font_file.as_str(), a.slant, a.extend).cmp(&(
+                b.program.font_file.as_str(),
+                b.slant,
+                b.extend,
+            ))
+        });
+        for key in keys {
+            let (face, glyphs, all_glyphs, style, shared) = {
+                let state = self.descriptors.get(&key).expect("collected above");
+                (
+                    state.face.clone(),
+                    state.glyphs.clone(),
+                    state.all_glyphs,
+                    state.style.clone(),
+                    state.objects,
+                )
+            };
+            let mut tag = None;
+            let mut charset = None;
+            let mut program = face.program.clone();
+            let (mut len1, mut len2, mut len3) = (face.len1, face.len2, face.len3);
+            if face.subsetted {
+                let subset_tag =
+                    make_subset_tag(&glyphs, face.ps_name.as_bytes(), &mut self.used_tags);
+                let output = super::type1subset::subset_program(
+                    &face.program,
+                    face.len1,
+                    face.len2,
+                    &face.builtin_encoding,
+                    face.builtin_is_standard,
+                    &glyphs,
+                    all_glyphs,
+                    &subset_tag,
+                )?;
+                self.warnings.extend(output.warnings);
+                tag = Some(subset_tag);
+                charset = Some(output.charset.clone());
+                program = output.program;
+                len1 = output.len1;
+                len2 = output.len2;
+                len3 = output.len3;
+            }
+            let (payload, filter) = crate::pdf::compress_bytes(&program, compress_level);
+            objects.put(
+                shared.font_file,
+                crate::pdf::stream_body_with_header(
+                    &payload,
+                    filter,
+                    format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n").as_bytes(),
+                ),
+            );
+            let state = self.descriptors.get_mut(&key).expect("collected above");
+            state.tag = tag.clone();
+            state.charset = charset.clone().unwrap_or_default();
+            let name = tagged_name(&face.ps_name, tag.as_deref());
+            if let Some(name_object) = shared.name {
+                objects.put(name_object, format!("/{name}").into_bytes());
+            }
+            let charset_block = if face.subsetted && !omit_charset {
+                charset.as_ref().map(|chars| {
+                    let mut block = b"/CharSet (".to_vec();
+                    for glyph in chars {
+                        block.push(b'/');
+                        block.extend_from_slice(glyph);
+                    }
+                    block.extend_from_slice(b")\n");
+                    block
+                })
+            } else {
+                None
+            };
+            let descriptor = descriptor_body(&face, &style, &name, charset_block, shared.font_file);
+            objects.put(shared.descriptor, descriptor);
+        }
+        Ok(())
+    }
+
+    /// Glyph name used in `/BaseFont`, `/FontName` and the indirect name
+    /// object: `TAG+Name` for a subsetted descriptor.
+    pub fn font_name(&self, key: &FontDescriptorKey) -> Option<String> {
+        self.descriptors
+            .get(key)
+            .map(|state| tagged_name(&state.face.ps_name, state.tag.as_deref()))
+    }
+
+    pub fn take_warnings(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.warnings)
     }
 
     /// `lookup_fontmap` for embedded-PDF Type 1 replacement: strip the
@@ -246,6 +460,94 @@ impl FontCache {
             .insert(name.to_string(), face.clone());
         Ok(face)
     }
+}
+
+fn tagged_name(ps_name: &str, tag: Option<&str>) -> String {
+    match tag {
+        Some(tag) => format!("{tag}+{ps_name}"),
+        None => ps_name.to_string(),
+    }
+}
+
+/// `write_fontdescriptor` (`writefont.c:434`): descriptor metrics come from
+/// the style that created the shared descriptor, then FontName, CharSet and
+/// FontFile.  `CharSet` is printed between `/XHeight` and `/FontFile`.
+fn descriptor_body(
+    face: &FontFace,
+    style: &DescriptorStyle,
+    name: &str,
+    charset: Option<Vec<u8>>,
+    font_file: crate::pdf::PdfObjId,
+) -> Vec<u8> {
+    use crate::pdf::content::divide_scaled;
+    let bbox = face.bbox;
+    let italic = face.italic_angle;
+    let mut body = format!(
+        "<< /Type /FontDescriptor\n/FontName /{name}\n/Flags 4\n/FontBBox [{} {} {} {}]\n",
+        bbox[0], bbox[1], bbox[2], bbox[3]
+    )
+    .into_bytes();
+    match style {
+        DescriptorStyle::Tfm(info) => {
+            let size = info.size.max(1);
+            let height = |c: u8| -> i32 {
+                if info.char_exists(c) {
+                    divide_scaled(info.char_height(c), size, 3).0
+                } else {
+                    0
+                }
+            };
+            let depth = |c: u8| -> i32 {
+                if info.char_exists(c) {
+                    divide_scaled(info.char_depth(c), size, 3).0
+                } else {
+                    0
+                }
+            };
+            let width = |c: u8| -> i32 {
+                if info.char_exists(c) {
+                    divide_scaled(info.char_width(c) / 3, size, 3).0
+                } else {
+                    0
+                }
+            };
+            let ascent = height(b'h');
+            let cap_height = height(b'H');
+            let x_height = info
+                .params
+                .get(4)
+                .map(|v| divide_scaled(*v, size, 3).0)
+                .unwrap_or(0);
+            let descent = -depth(b'y');
+            let stem_v = width(b'.');
+            body.extend_from_slice(
+                format!(
+                    "/Ascent {ascent}\n/CapHeight {cap_height}\n/Descent {descent}\n/ItalicAngle {italic}\n/StemV {stem_v}\n/XHeight {x_height}\n"
+                )
+                .as_bytes(),
+            );
+        }
+        DescriptorStyle::Imported { source_stem_v } => {
+            let ascent = face.ascent.unwrap_or(bbox[3]);
+            let cap_height = face.cap_height.unwrap_or(bbox[3]);
+            let descent = face.descent.unwrap_or(bbox[1]);
+            let stem_v = face.stem_v.unwrap_or(*source_stem_v);
+            body.extend_from_slice(
+                format!(
+                    "/Ascent {ascent}\n/CapHeight {cap_height}\n/Descent {descent}\n/ItalicAngle {italic}\n/StemV {stem_v}\n"
+                )
+                .as_bytes(),
+            );
+            if let Some(x_height) = face.x_height {
+                body.extend_from_slice(format!("/XHeight {x_height}\n").as_bytes());
+            }
+        }
+    }
+    if let Some(charset) = charset {
+        body.extend_from_slice(&charset);
+    }
+    body.extend_from_slice(format!("/FontFile {} 0 R\n>>", font_file.0).as_bytes());
+    body
 }
 
 /// Source `lookup_fontmap` skips an `ABCDEF+` subset tag before matching.
@@ -323,37 +625,54 @@ fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
     let ps_name = tokens[1].clone();
     let mut font_file = None;
     let mut encoding_file = None;
+    let mut included = false;
+    let mut subsetted = false;
+    let mut pending_embed: Option<bool> = None;
     let mut reencode = false;
     let mut options: Vec<String> = Vec::new();
     for token in tokens.iter().skip(2) {
-        if let Some(file) = token.strip_prefix('<') {
-            let file = file.to_string();
-            if reencode && encoding_file.is_none() {
-                encoding_file = Some(file);
-            } else if font_file.is_none() {
-                font_file = Some(file);
-            } else {
-                return Err(FontError::new(format!(
-                    "multiple font files are unsupported in map line: {line}"
-                )));
-            }
-        } else if token == "ReEncodeFont" {
+        if token == "ReEncodeFont" {
             reencode = true;
-        } else {
-            options.push(token.clone());
+            continue;
         }
-    }
-    // Option words that name an encoding are harmless only with
-    // ReEncodeFont; transformations and non-embedded fonts are explicit
-    // first-slice boundaries.  Encoding identifiers are map-local names
-    // (T1Encoding, TeXnANSIEncoding, ...), not faces.
-    let mut unknown_options = Vec::new();
-    for option in &options {
-        match option.as_str() {
-            "ReEncodeFont" | "" => {}
+        if let Some(rest) = token.strip_prefix('<') {
+            let (name, whole) = if let Some(name) = rest.strip_prefix('<') {
+                (name, true)
+            } else if let Some(name) = rest.strip_prefix('[') {
+                (name, true)
+            } else {
+                (rest, false)
+            };
+            if name.is_empty() {
+                pending_embed = Some(whole);
+                continue;
+            }
+            store_map_file(
+                name,
+                whole,
+                &mut font_file,
+                &mut encoding_file,
+                &mut included,
+                &mut subsetted,
+            )?;
+            continue;
+        }
+        if let Some(whole) = pending_embed.take() {
+            store_map_file(
+                token,
+                whole,
+                &mut font_file,
+                &mut encoding_file,
+                &mut included,
+                &mut subsetted,
+            )?;
+            continue;
+        }
+        match token.as_str() {
+            "" => {}
             "SlantFont" | "ExtendFont" => {
                 return Err(FontError::new(format!(
-                    "transformed fonts are unsupported ({option}): {line}"
+                    "transformed fonts are unsupported ({token}): {line}"
                 )));
             }
             "NoEmbed" => {
@@ -363,21 +682,27 @@ fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
             }
             "Synthetic" | "Pid" | "Cid" | "UCS" | "Imported" | "NoSubset" => {
                 return Err(FontError::new(format!(
-                    "unsupported map option {option}: {line}"
+                    "unsupported map option {token}: {line}"
                 )));
             }
-            other => unknown_options.push(other.to_string()),
+            other => options.push(other.to_string()),
         }
     }
+    // Option words that name an encoding are harmless only with
+    // ReEncodeFont; transformations and non-embedded fonts are explicit
+    // first-slice boundaries.  Encoding identifiers are map-local names
+    // (T1Encoding, TeXnANSIEncoding, ...), not faces.
     if !reencode {
-        if let Some(other) = unknown_options.first() {
+        if let Some(other) = options.first() {
             return Err(FontError::new(format!(
                 "unsupported map option {other}: {line}"
             )));
         }
     }
     let Some(font_file) = font_file else {
-        return Err(FontError::new(format!("map line has no font file: {line}")));
+        return Err(FontError::new(format!(
+            "map line has no embedded font file: {line}"
+        )));
     };
     if reencode && encoding_file.is_none() {
         return Err(FontError::new(format!(
@@ -389,7 +714,32 @@ fn parse_map_line(line: &str) -> Result<Option<MapEntry>, FontError> {
         ps_name,
         font_file,
         encoding_file,
+        included,
+        subsetted,
     }))
+}
+
+fn store_map_file(
+    name: &str,
+    whole: bool,
+    font_file: &mut Option<String>,
+    encoding_file: &mut Option<String>,
+    included: &mut bool,
+    subsetted: &mut bool,
+) -> Result<(), FontError> {
+    if name.to_ascii_lowercase().ends_with(".enc") {
+        *encoding_file = Some(name.to_string());
+        return Ok(());
+    }
+    if font_file.is_some() {
+        return Err(FontError::new(format!(
+            "multiple font files are unsupported in map line: {name}"
+        )));
+    }
+    *font_file = Some(name.to_string());
+    *included = true;
+    *subsetted = !whole;
+    Ok(())
 }
 
 fn tokenize_map_line(line: &str) -> Result<Vec<String>, FontError> {
@@ -469,6 +819,7 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
         Vec::new()
     };
     let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
+    let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
     let encoding = if let Some(enc) = &entry.encoding_file {
         let Some((enc_path, _)) = Host::find_file(enc, lrs_kpse::Format::Enc) else {
             return Err(FontError::new(format!("encoding file not found: {enc}")));
@@ -477,7 +828,7 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
             .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
         parse_enc_file(&enc_data)?
     } else {
-        parse_builtin_encoding(clear)?
+        builtin_encoding.clone()
     };
     Ok(FontFace {
         tfm_name: entry.tfm_name.clone(),
@@ -489,7 +840,11 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
         len2: parts.len2,
         len3: parts.len3,
         encoding,
+        builtin_encoding,
+        builtin_is_standard,
         enc_file: entry.encoding_file.clone(),
+        included: entry.included,
+        subsetted: entry.subsetted,
         bbox,
         italic_angle,
         ascent,
@@ -759,6 +1114,22 @@ fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontEr
     Ok(encoding)
 }
 
+/// Builtin encoding plus whether the program used the predefined
+/// `StandardEncoding`, which the subset writer must emit verbatim.
+fn parse_builtin_program_encoding(
+    clear: &[u8],
+) -> Result<([Option<Vec<u8>>; 256], bool), FontError> {
+    let encoding = parse_builtin_encoding(clear)?;
+    let standard = clear_lines(clear)
+        .map(trim)
+        .find(|line| line.starts_with(b"/Encoding"))
+        .is_some_and(|line| {
+            line.windows(b"StandardEncoding".len())
+                .any(|window| window == b"StandardEncoding")
+        });
+    Ok((encoding, standard))
+}
+
 fn parse_dup_encoding(text: &[u8], encoding: &mut [Option<Vec<u8>>; 256]) -> Result<(), FontError> {
     let mut found = false;
     for line in text.split(|&b| b == b'\n') {
@@ -871,7 +1242,7 @@ fn standard_encoding() -> [Option<Vec<u8>>; 256] {
 }
 
 /// Adobe StandardEncoding (`writet1.c:52`).
-const STANDARD_ENCODING: [&str; 256] = [
+pub(crate) const STANDARD_ENCODING: [&str; 256] = [
     // 0x00
     ".notdef",
     ".notdef",

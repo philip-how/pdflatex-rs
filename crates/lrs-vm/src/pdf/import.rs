@@ -1240,6 +1240,9 @@ struct ReplacementInfo {
     face: std::rc::Rc<crate::pdf::font::FontFace>,
     encoding: crate::pdf::sourcefont::SourceEncoding,
     source_stem_v: i32,
+    /// Source `/CharSet` names (`epdf_mark_glyphs`) when the source font is
+    /// already subsetted; `None` selects `embed_whole_font` (`all_glyphs`).
+    source_charset: Option<Vec<Vec<u8>>>,
     descriptor_ref: ObjectId,
     font_dict: Dictionary,
 }
@@ -1323,13 +1326,32 @@ fn replacement_info(
         .unwrap_or(0.0)
         .round() as i32;
     let encoding = crate::pdf::sourcefont::source_font_encoding(source, font_dict, descriptor);
+    let source_charset = descriptor
+        .get(b"CharSet")
+        .ok()
+        .and_then(|value| resolve_in(&source.doc, value))
+        .and_then(|value| match value {
+            Object::String(bytes, _) => Some(parse_char_set(bytes)),
+            _ => None,
+        });
     Ok(Some(ReplacementInfo {
         face,
         encoding,
         source_stem_v,
+        source_charset,
         descriptor_ref,
         font_dict: font_dict.clone(),
     }))
+}
+
+/// `epdf_mark_glyphs` name splitting: generic spaces and `/` delimit glyph
+/// names (`/a/b/c`, `/a /b` and newlines all work).
+fn parse_char_set(bytes: &[u8]) -> Vec<Vec<u8>> {
+    bytes
+        .split(|&byte| byte == b'/' || matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0c))
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_vec())
+        .collect()
 }
 
 fn write_replacement_font(
@@ -1337,67 +1359,21 @@ fn write_replacement_font(
     objects: &mut ObjectStore,
     font_id: ObjectId,
     info: ReplacementInfo,
-    compress_level: i32,
     faces: &mut crate::pdf::font::FontCache,
 ) -> Result<PdfObjId, ImportError> {
     let face = info.face;
-    let ps_name = face.ps_name.clone();
-    let program_key = face.program_key.clone();
     let descriptor_key = face.descriptor_key.clone();
-
-    let shared = faces.shared_font_objects(&descriptor_key);
-    let (_, name_id, descriptor_id) = if let Some(shared) = shared {
-        // `fd->fn_objnum` is lazy: a native writer may have registered the
-        // descriptor without the indirect BaseFont name object.
-        let name_id = match shared.name {
-            Some(name_id) => name_id,
-            None => {
-                let name_id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
-                faces.set_shared_font_name(&descriptor_key, name_id);
-                name_id
-            }
-        };
-        (shared.font_file, name_id, shared.descriptor)
-    } else {
-        let file_id = if let Some(file_id) = faces.program_object(&program_key) {
-            file_id
-        } else {
-            let (payload, filter) = crate::pdf::compress_bytes(&face.program, compress_level);
-            let header = format!(
-                "/Length1 {}\n/Length2 {}\n/Length3 {}\n",
-                face.len1, face.len2, face.len3
-            );
-            let file_id = objects.add(
-                PdfObjectKind::Other,
-                crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes()),
-            );
-            faces.insert_program_object(program_key.clone(), file_id);
-            file_id
-        };
-        let name_id = objects.add(PdfObjectKind::Other, format!("/{ps_name}").into_bytes());
-        let ascent = face.ascent.unwrap_or(face.bbox[3]);
-        let cap_height = face.cap_height.unwrap_or(face.bbox[3]);
-        let descent = face.descent.unwrap_or(face.bbox[1]);
-        let stem_v = face.stem_v.unwrap_or(info.source_stem_v);
-        let mut body = format!(
-            "<<\n/Type /FontDescriptor\n/FontName /{ps_name}\n/Flags 4\n/FontBBox [{} {} {} {}]\n/Ascent {ascent}\n/CapHeight {cap_height}\n/Descent {descent}\n/ItalicAngle {}\n/StemV {stem_v}\n",
-            face.bbox[0], face.bbox[1], face.bbox[2], face.bbox[3], face.italic_angle
-        );
-        if let Some(x_height) = face.x_height {
-            body.push_str(&format!("/XHeight {x_height}\n"));
-        }
-        body.push_str(&format!("/FontFile {} 0 R\n>>", file_id.number()));
-        let descriptor_id = objects.add(PdfObjectKind::Other, body.into_bytes());
-        faces.insert_shared_font_objects(
-            descriptor_key.clone(),
-            crate::pdf::font::SharedFontObjects {
-                font_file: file_id,
-                descriptor: descriptor_id,
-                name: Some(name_id),
-            },
-        );
-        (file_id, name_id, descriptor_id)
-    };
+    faces.register_imported(
+        objects,
+        &face,
+        info.source_stem_v,
+        info.source_charset.clone(),
+    );
+    let shared = faces
+        .shared_font_objects(&descriptor_key)
+        .expect("registered above");
+    let name_id = shared.name.expect("imported descriptor has a name");
+    let descriptor_id = shared.descriptor;
     // `addFontDesc`: references to the source descriptor resolve to this
     // replacement descriptor instead of copying the original.  An earlier
     // generic copy wins, as in the source InObj list.
@@ -1455,7 +1431,6 @@ pub fn write_page_resources(
     resources: &Dictionary,
     faces: &mut crate::pdf::font::FontCache,
     copy_fonts: bool,
-    compress_level: i32,
     warnings: &mut Vec<Vec<u8>>,
 ) -> Result<Vec<u8>, ImportError> {
     let mut out = b"/Resources <<\n".to_vec();
@@ -1485,14 +1460,9 @@ pub fn write_page_resources(
                                 replacement_info(source, *font_id, faces)?
                             };
                             match replacement {
-                                Some(info) => write_replacement_font(
-                                    source,
-                                    objects,
-                                    *font_id,
-                                    info,
-                                    compress_level,
-                                    faces,
-                                )?,
+                                Some(info) => {
+                                    write_replacement_font(source, objects, *font_id, info, faces)?
+                                }
                                 None => {
                                     let id = copy_reference(
                                         objects,

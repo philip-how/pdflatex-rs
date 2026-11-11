@@ -1,0 +1,1055 @@
+//! Genuine Type 1 subsetting for PDF font programs.
+//!
+//! This ports the source policy and program rewriting of `writet1.c`:
+//!
+//! - `t1_subset_ascii_part`: drop `/UniqueID`, rewrite `/Encoding` from the
+//!   used glyph-name set intersected with the program's builtin encoding, and
+//!   prefix `/FontName` with the computed subset tag.
+//! - `t1_read_subrs` / `t1_subset_charstrings`: parse the eexec-encrypted
+//!   `/Subrs` and `/CharStrings` dictionaries with `RD`/`ND` or `-|`/`|-`
+//!   tokens.
+//! - `cs_mark`: decrypt each used CharString, follow `callsubr` dependencies
+//!   and `seac` base/accent glyphs, tolerate the `callothersubr`/`pop` hint
+//!   stack convention, and add seac components to the `/CharSet` set.
+//! - `t1_flush_cs`: keep only used CharStrings, keep subrs `0..subr_max`
+//!   while replacing unused subrs by an encrypted `return`, and rewrite the
+//!   two dictionary counts.
+//! - `t1_start_eexec` / `t1_stop_eexec`: re-encrypt the whole private part
+//!   with the fixed seed and four zero pad bytes, stopping at
+//!   `mark currentfile closefile`.
+//! - `make_subset_tag` (`utils.c`): the six-letter MD5-derived tag over the
+//!   sorted top-level glyph set and the program FontName.
+//!
+//! The caller owns used-glyph collection.  The set passed here is the
+//! top-level encoding-name set (source `fd->gl_tree` before `cs_mark`);
+//! `SubsetProgram::charset` additionally contains seac components, exactly
+//! the set printed in `/CharSet` by `writefont.c`.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use md5::{Digest, Md5};
+
+use super::font::STANDARD_ENCODING;
+
+const NOTDEF: &[u8] = b".notdef";
+const T1_C1: u16 = 52_845;
+const T1_C2: u16 = 22_719;
+const EEXEC_SEED: u16 = 55_665;
+const CHARSTRING_SEED: u16 = 4_330;
+
+const CS_1BYTE_MAX: usize = 32;
+const CS_DOTSECTION: usize = CS_1BYTE_MAX;
+const CS_VSTEM3: usize = CS_1BYTE_MAX + 1;
+const CS_HSTEM3: usize = CS_1BYTE_MAX + 2;
+const CS_SEAC: usize = CS_1BYTE_MAX + 6;
+const CS_SBW: usize = CS_1BYTE_MAX + 7;
+const CS_DIV: usize = CS_1BYTE_MAX + 12;
+const CS_CALLOTHERSUBR: usize = CS_1BYTE_MAX + 16;
+const CS_POP: usize = CS_1BYTE_MAX + 17;
+const CS_SETCURRENTPOINT: usize = CS_1BYTE_MAX + 33;
+const CS_MAX: usize = CS_SETCURRENTPOINT + 1;
+
+/// Result of rewriting one subsetted Type 1 program.
+pub struct SubsetProgram {
+    pub program: Vec<u8>,
+    pub len1: u32,
+    pub len2: u32,
+    pub len3: u32,
+    /// Glyph names for `/CharSet`: top-level used names plus seac components.
+    pub charset: BTreeSet<Vec<u8>>,
+    pub warnings: Vec<String>,
+}
+
+fn cdecrypt(cipher: u8, cr: &mut u16) -> u8 {
+    let plain = cipher ^ (*cr >> 8) as u8;
+    *cr = (cipher as u16)
+        .wrapping_add(*cr)
+        .wrapping_mul(T1_C1)
+        .wrapping_add(T1_C2);
+    plain
+}
+
+fn cencrypt(plain: u8, cr: &mut u16) -> u8 {
+    let cipher = plain ^ (*cr >> 8) as u8;
+    *cr = (cipher as u16)
+        .wrapping_add(*cr)
+        .wrapping_mul(T1_C1)
+        .wrapping_add(T1_C2);
+    cipher
+}
+
+fn decrypt(data: &[u8], seed: u16) -> Vec<u8> {
+    let mut cr = seed;
+    data.iter().map(|&byte| cdecrypt(byte, &mut cr)).collect()
+}
+
+fn encrypt(data: &[u8], seed: u16) -> Vec<u8> {
+    let mut cr = seed;
+    data.iter().map(|&byte| cencrypt(byte, &mut cr)).collect()
+}
+
+/// `make_subset_tag` (`utils.c:107`): MD5 over the sorted glyph names, each
+/// followed by a space, then the FontName and the collision counter.  On
+/// x86 the counter is a little-endian 32-bit zero word.
+pub fn make_subset_tag(
+    glyphs: &BTreeSet<Vec<u8>>,
+    fontname: &[u8],
+    used_tags: &mut HashSet<String>,
+) -> String {
+    for collision in 0u32..100 {
+        let mut hasher = Md5::new();
+        for glyph in glyphs {
+            hasher.update(glyph);
+            hasher.update(b" ");
+        }
+        hasher.update(fontname);
+        hasher.update(collision.to_le_bytes());
+        let digest = hasher.finalize();
+        let mut values = [0i32; 6];
+        values[0] = digest[..13].iter().map(|&b| b as i32).sum();
+        for i in 1..6 {
+            values[i] = values[i - 1] - digest[i - 1] as i32 + digest[(i + 12) % 16] as i32;
+        }
+        let tag: String = values
+            .iter()
+            .map(|value| char::from(b'A' + (value.rem_euclid(26) as u8)))
+            .collect();
+        if used_tags.insert(tag.clone()) {
+            return tag;
+        }
+    }
+    unreachable!("make_subset_tag collision loop is bounded to 100 rounds")
+}
+
+/// Rewrite one included Type 1 program.  `program` is the PFB clear +
+/// encrypted concatenation; `len1` separates them.  `builtin` is the
+/// program's own encoding (not a map `.enc`).
+pub fn subset_program(
+    program: &[u8],
+    len1: u32,
+    len2: u32,
+    builtin: &[Option<Vec<u8>>; 256],
+    builtin_is_standard: bool,
+    top_level: &BTreeSet<Vec<u8>>,
+    all_glyphs: bool,
+    tag: &str,
+) -> Result<SubsetProgram, String> {
+    let len1 = len1 as usize;
+    let len2 = len2 as usize;
+    if len2 == 0 || len1 + len2 > program.len() {
+        return Err("subsetting a Type 1 program without eexec data is unsupported".into());
+    }
+    let clear = &program[..len1];
+    let encrypted = &program[len1..len1 + len2];
+
+    let fontname =
+        parse_font_name(clear).ok_or_else(|| "Type 1 program has no /FontName".to_string())?;
+    let mut warnings = Vec::new();
+    let clear_out = rewrite_clear(
+        clear,
+        &fontname,
+        tag,
+        builtin,
+        builtin_is_standard,
+        top_level,
+    )?;
+
+    let mut private = decrypt(encrypted, EEXEC_SEED);
+    if private.len() < 4 {
+        return Err("truncated Type 1 eexec data".into());
+    }
+    private.drain(..4);
+    let mut charset = top_level.clone();
+    let private_out =
+        rewrite_private(&private, top_level, all_glyphs, &mut charset, &mut warnings)?;
+
+    let mut plaintext = vec![0u8; 4];
+    plaintext.extend_from_slice(&private_out);
+    let encrypted_out = encrypt(&plaintext, EEXEC_SEED);
+
+    let mut out = clear_out;
+    let new_len1 = out.len() as u32;
+    out.extend_from_slice(&encrypted_out);
+    Ok(SubsetProgram {
+        program: out,
+        len1: new_len1,
+        len2: encrypted_out.len() as u32,
+        len3: 0,
+        charset,
+        warnings,
+    })
+}
+
+fn parse_font_name(clear: &[u8]) -> Option<Vec<u8>> {
+    for line in lines(clear) {
+        let line = trim(line);
+        if let Some(rest) = line.strip_prefix(b"/FontName") {
+            let rest = trim(rest);
+            let name = rest.strip_prefix(b"/").unwrap_or(rest);
+            let end = name
+                .iter()
+                .position(|&b| b.is_ascii_whitespace())
+                .unwrap_or(name.len());
+            if end > 0 {
+                return Some(name[..end].to_vec());
+            }
+        }
+    }
+    None
+}
+
+fn lines(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    data.split(|&b| b == b'\n')
+}
+
+fn trim(mut bytes: &[u8]) -> &[u8] {
+    while bytes.first().is_some_and(|b| b.is_ascii_whitespace()) {
+        bytes = &bytes[1..];
+    }
+    while bytes.last().is_some_and(|b| b.is_ascii_whitespace()) {
+        bytes = &bytes[..bytes.len() - 1];
+    }
+    bytes
+}
+
+/// Split at line endings while retaining the newline in each returned slice.
+fn line_spans(data: &[u8]) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    for (index, &byte) in data.iter().enumerate() {
+        if byte == b'\n' {
+            spans.push((start, index + 1));
+            start = index + 1;
+        }
+    }
+    if start < data.len() {
+        spans.push((start, data.len()));
+    }
+    spans
+}
+
+fn line_content(line: &[u8]) -> &[u8] {
+    line.strip_suffix(b"\n").unwrap_or(line)
+}
+
+fn skip_unique_id(line: &[u8]) -> bool {
+    let content = line_content(line);
+    content.starts_with(b"/UniqueID") && content.ends_with(b"def")
+}
+
+/// `append_char_to_buf`/`append_eol` normalisation (`ptexmac.h:86`): every
+/// input line read by `t1_getline` drops leading spaces, collapses runs of
+/// spaces, converts tabs to spaces, removes one trailing space before the
+/// newline, and skips blank lines.  Both the clear and decrypted private
+/// streams pass through this reader.
+fn normalize_line(content: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(content.len() + 1);
+    for &byte in content {
+        let byte = if byte == b'\t' { b' ' } else { byte };
+        if byte == b'\r' {
+            break;
+        }
+        if byte == b' ' && (out.is_empty() || out.last() == Some(&b' ')) {
+            continue;
+        }
+        out.push(byte);
+    }
+    if out.is_empty() {
+        return None;
+    }
+    if out.last() == Some(&b' ') {
+        out.pop();
+    }
+    out.push(b'\n');
+    Some(out)
+}
+
+fn normalized_lines(data: &[u8]) -> Vec<Vec<u8>> {
+    line_spans(data)
+        .into_iter()
+        .filter_map(|(start, end)| normalize_line(line_content(&data[start..end])))
+        .collect()
+}
+
+/// Rewrite the decimal dictionary size in one normalised header line.
+fn header_with_count(header: &[u8], key: &[u8], count: usize) -> Vec<u8> {
+    let key_at = find(header, key).expect("header contains key");
+    let mut pos = key_at + key.len();
+    while pos < header.len() && header[pos] == b' ' {
+        pos += 1;
+    }
+    let digits = pos;
+    while pos < header.len() && header[pos].is_ascii_digit() {
+        pos += 1;
+    }
+    let mut out = Vec::with_capacity(header.len() + 4);
+    out.extend_from_slice(&header[..digits]);
+    out.extend_from_slice(count.to_string().as_bytes());
+    out.extend_from_slice(&header[pos..]);
+    out
+}
+
+/// `t1_subset_ascii_part`: rewrite `/Encoding`, drop `/UniqueID`, prefix the
+/// program `/FontName`, and stop after the `currentfile eexec` line.
+fn rewrite_clear(
+    clear: &[u8],
+    fontname: &[u8],
+    tag: &str,
+    builtin: &[Option<Vec<u8>>; 256],
+    builtin_is_standard: bool,
+    top_level: &BTreeSet<Vec<u8>>,
+) -> Result<Vec<u8>, String> {
+    let lines = normalized_lines(clear);
+    let mut out = Vec::with_capacity(clear.len());
+    let mut index = 0usize;
+    while index < lines.len() {
+        if lines[index].starts_with(b"/Encoding") {
+            break;
+        }
+        if !skip_unique_id(&lines[index]) {
+            out.extend_from_slice(&rewrite_font_name(&lines[index], fontname, tag));
+        }
+        index += 1;
+    }
+    if index == lines.len() {
+        return Err("Type 1 program has no /Encoding".into());
+    }
+
+    // Consume the original encoding through its terminating `def` line.
+    let standard_line = lines[index]
+        .windows(b"StandardEncoding".len())
+        .any(|window| window == b"StandardEncoding");
+    while index < lines.len() {
+        let is_end = trim(line_content(&lines[index])).ends_with(b"def");
+        index += 1;
+        if is_end {
+            break;
+        }
+    }
+    if builtin_is_standard || standard_line {
+        out.extend_from_slice(b"/Encoding StandardEncoding def\n");
+    } else {
+        out.extend_from_slice(b"/Encoding 256 array\n");
+        out.extend_from_slice(b"0 1 255 {1 index exch /.notdef put} for\n");
+        let mut codes: BTreeMap<&[u8], usize> = BTreeMap::new();
+        for (code, name) in builtin.iter().enumerate() {
+            if let Some(name) = name.as_deref() {
+                codes.entry(name).or_insert(code);
+            }
+        }
+        let mut emitted = 0usize;
+        for glyph in top_level {
+            if let Some(&code) = codes.get(glyph.as_slice()) {
+                out.extend_from_slice(format!("dup {code} /").as_bytes());
+                out.extend_from_slice(glyph);
+                out.extend_from_slice(b" put\n");
+                emitted += 1;
+            }
+        }
+        if emitted == 0 {
+            out.extend_from_slice(b"dup 0 /.notdef put\n");
+        }
+        out.extend_from_slice(b"readonly def\n");
+    }
+
+    // Copy the remaining clear text through the eexec marker.
+    let mut found_eexec = false;
+    while index < lines.len() {
+        let line = &lines[index];
+        if !skip_unique_id(line) {
+            out.extend_from_slice(line);
+        }
+        index += 1;
+        if contains(line, b"currentfile eexec") {
+            found_eexec = true;
+            break;
+        }
+    }
+    if !found_eexec {
+        return Err("Type 1 program has no eexec marker".into());
+    }
+    Ok(out)
+}
+
+fn rewrite_font_name(line: &[u8], fontname: &[u8], tag: &str) -> Vec<u8> {
+    let Some(key) = find(line, b"/FontName") else {
+        return line.to_vec();
+    };
+    let after = key + b"/FontName".len();
+    let Some(slash_rel) = line[after..].iter().position(|&b| b == b'/') else {
+        return line.to_vec();
+    };
+    let slash = after + slash_rel;
+    // Ignore a program /FontName that does not carry the source name; the
+    // source scan overwrites fd->fontname with it, but the accepted pinned
+    // fonts all agree with the map name.
+    if !line[slash + 1..].starts_with(fontname) {
+        return line.to_vec();
+    }
+    let mut out = Vec::with_capacity(line.len() + 7);
+    out.extend_from_slice(&line[..slash + 1]);
+    out.extend_from_slice(tag.as_bytes());
+    out.push(b'+');
+    out.extend_from_slice(&line[slash + 1..]);
+    out
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    find(haystack, needle).is_some()
+}
+
+fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+#[derive(Clone, Debug)]
+struct CsEntry {
+    name: Vec<u8>,
+    /// Two-byte token plus surrounding spaces, e.g. ` RD `.
+    token_prefix: Vec<u8>,
+    /// Encrypted CharString bytes (`cslen` bytes).
+    data: Vec<u8>,
+    /// Bytes after the data through the end of the line, e.g. ` NP`.
+    token_suffix: Vec<u8>,
+    used: bool,
+    valid: bool,
+}
+
+#[derive(Clone, Debug)]
+struct CsSection {
+    /// Normalised header line, including `/Subrs` or `/CharStrings`.
+    header: Vec<u8>,
+    entries: Vec<CsEntry>,
+    /// Byte position immediately after the last entry line.
+    after_entries: usize,
+    start: usize,
+}
+
+fn parse_cs_section(
+    data: &[u8],
+    key: &[u8],
+    require_line_start: bool,
+) -> Result<CsSection, String> {
+    let mut pos = 0usize;
+    let mut found = None;
+    while pos < data.len() {
+        let end = data[pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map(|offset| pos + offset + 1)
+            .unwrap_or(data.len());
+        let line = &data[pos..end];
+        if (require_line_start && line.starts_with(key))
+            || (!require_line_start && contains(line, key))
+        {
+            found = Some(pos);
+            break;
+        }
+        pos = end;
+    }
+    let start =
+        found.ok_or_else(|| format!("Type 1 program has no {}", String::from_utf8_lossy(key)))?;
+    let newline = data[start..]
+        .iter()
+        .position(|&b| b == b'\n')
+        .map(|offset| start + offset + 1)
+        .unwrap_or(data.len());
+    let header = normalize_line(line_content(&data[start..newline]))
+        .ok_or_else(|| "Type 1 dictionary header is empty".to_string())?;
+    if header_with_count(&header, key, 0) == header {
+        return Err(format!(
+            "Type 1 {} header has no dictionary size",
+            String::from_utf8_lossy(key)
+        ));
+    }
+
+    let mut entries = Vec::new();
+    let mut pos = newline;
+    loop {
+        let line_end = data[pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map(|offset| pos + offset + 1)
+            .unwrap_or(data.len());
+        let line = &data[pos..line_end];
+        let entry_ok = if key == b"/Subrs" {
+            line.starts_with(b"dup ")
+        } else {
+            line.starts_with(b"/")
+        };
+        if !entry_ok {
+            break;
+        }
+        let (entry, next) = parse_cs_entry(data, pos)?;
+        entries.push(entry);
+        pos = next;
+    }
+    Ok(CsSection {
+        header,
+        entries,
+        after_entries: pos,
+        start,
+    })
+}
+
+fn newline_after(data: &[u8], pos: usize) -> usize {
+    if pos >= data.len() {
+        return data.len();
+    }
+    data[pos..]
+        .iter()
+        .position(|&b| b == b'\n')
+        .map(|offset| pos + offset + 1)
+        .unwrap_or(data.len())
+}
+
+fn parse_cs_entry(data: &[u8], start: usize) -> Result<(CsEntry, usize), String> {
+    let mut pos = start;
+    if data.get(pos) != Some(&b'/') && !data[pos..].starts_with(b"dup ") {
+        return Err("invalid CharString entry".into());
+    }
+    if data[pos..].starts_with(b"dup ") {
+        pos += 4;
+        while pos < data.len() && data[pos].is_ascii_whitespace() {
+            pos += 1;
+        }
+        while pos < data.len() && data[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        while pos < data.len() && data[pos] == b' ' {
+            pos += 1;
+        }
+        let name = b"<subr>".to_vec();
+        parse_entry_rest(data, pos, name)
+    } else {
+        pos += 1;
+        let name_start = pos;
+        while pos < data.len() && !data[pos].is_ascii_whitespace() && data[pos] != b'/' {
+            pos += 1;
+        }
+        let name = data[name_start..pos].to_vec();
+        parse_entry_rest(data, pos, name)
+    }
+}
+
+/// Normalise a non-newline segment with `append_char_to_buf`'s collapsing,
+/// using the preceding line byte for the "previous was space" test.
+fn normalize_segment(bytes: &[u8], previous: Option<u8>, trim_trailing: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut last = previous;
+    for &byte in bytes {
+        let byte = if byte == b'\t' { b' ' } else { byte };
+        if byte == b'\r' {
+            break;
+        }
+        if byte == b' ' && last == Some(b' ') {
+            continue;
+        }
+        out.push(byte);
+        last = Some(byte);
+    }
+    if trim_trailing {
+        while out.last() == Some(&b' ') {
+            out.pop();
+        }
+    }
+    out
+}
+
+fn parse_entry_rest(
+    data: &[u8],
+    mut pos: usize,
+    name: Vec<u8>,
+) -> Result<(CsEntry, usize), String> {
+    while pos < data.len() && data[pos].is_ascii_whitespace() {
+        pos += 1;
+    }
+    let len_start = pos;
+    while pos < data.len() && data[pos].is_ascii_digit() {
+        pos += 1;
+    }
+    if pos == len_start {
+        return Err("CharString entry has no length".into());
+    }
+    let cslen: usize = std::str::from_utf8(&data[len_start..pos])
+        .map_err(|_| "invalid CharString length")?
+        .parse()
+        .map_err(|_| "invalid CharString length")?;
+    let token_prefix_start = pos;
+    // ` RD ` / ` -| `: two bytes plus the surrounding spaces.
+    while pos < data.len() && data[pos] == b' ' {
+        pos += 1;
+    }
+    let token_start = pos;
+    while pos < data.len() && !data[pos].is_ascii_whitespace() && pos - token_start < 2 {
+        pos += 1;
+    }
+    while pos < data.len() && data[pos] == b' ' {
+        pos += 1;
+    }
+    if pos - token_start < 2 {
+        return Err("CharString entry has no RD/ND token".into());
+    }
+    let token_prefix = normalize_segment(&data[token_prefix_start..pos], Some(b'0'), false);
+    if pos + cslen > data.len() {
+        return Err("truncated CharString data".into());
+    }
+    let encrypted = data[pos..pos + cslen].to_vec();
+    pos += cslen;
+    let suffix_start = pos;
+    while pos < data.len() && data[pos] != b'\n' {
+        pos += 1;
+    }
+    let previous = encrypted.last().copied();
+    let token_suffix = normalize_segment(&data[suffix_start..pos], previous, true);
+    if pos < data.len() && data[pos] == b'\n' {
+        pos += 1;
+    }
+    Ok((
+        CsEntry {
+            name,
+            token_prefix,
+            data: encrypted,
+            token_suffix,
+            used: false,
+            valid: true,
+        },
+        pos,
+    ))
+}
+
+fn rewrite_private(
+    private: &[u8],
+    top_level: &BTreeSet<Vec<u8>>,
+    all_glyphs: bool,
+    charset: &mut BTreeSet<Vec<u8>>,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<u8>, String> {
+    let subrs = parse_cs_section(private, b"/Subrs", true).ok();
+    let charstrings = parse_cs_section(private, b"/CharStrings", false)?;
+
+    // Prefix through the region before /Subrs (or /CharStrings).
+    let prefix_end = subrs.as_ref().map_or(charstrings.start, |s| s.start);
+    let mut out = Vec::with_capacity(private.len());
+    for line in normalized_lines(&private[..prefix_end]) {
+        if !skip_unique_id(&line) {
+            out.extend_from_slice(&line);
+        }
+    }
+
+    let len_iv = scan_len_iv(private).unwrap_or(4);
+    if len_iv < 0 {
+        return Err("negative Type 1 /lenIV is unsupported".into());
+    }
+    let mut subsetter = Subsetter::new(
+        subrs
+            .as_ref()
+            .map(|section| section.entries.clone())
+            .unwrap_or_default(),
+        charstrings.entries.clone(),
+        len_iv,
+    );
+    subsetter.run(top_level, all_glyphs)?;
+    *charset = subsetter.charset.clone();
+    warnings.extend(subsetter.warnings.iter().cloned());
+
+    if let Some(section) = &subrs {
+        let subr_entries = &subsetter.subrs;
+        let subr_max = subr_entries
+            .iter()
+            .rposition(|entry| entry.used)
+            .map(|index| index as i32)
+            .unwrap_or(-1);
+        let pair = subr_entries
+            .first()
+            .map(|entry| (entry.token_prefix.clone(), entry.token_suffix.clone()))
+            .ok_or_else(|| "Type 1 /Subrs dictionary is empty".to_string())?;
+        let count = (subr_max + 1) as usize;
+        out.extend_from_slice(&header_with_count(&section.header, b"/Subrs", count));
+        let return_data = return_charstring(len_iv);
+        for (index, entry) in subr_entries.iter().enumerate().take(count) {
+            if entry.used {
+                out.extend_from_slice(format!("dup {index} {}", entry.data.len()).as_bytes());
+                out.extend_from_slice(&entry.token_prefix);
+                out.extend_from_slice(&entry.data);
+                out.extend_from_slice(&entry.token_suffix);
+                out.push(b'\n');
+            } else {
+                out.extend_from_slice(format!("dup {index} {}", return_data.len()).as_bytes());
+                out.extend_from_slice(&pair.0);
+                out.extend_from_slice(&return_data);
+                out.extend_from_slice(&pair.1);
+                out.push(b'\n');
+            }
+        }
+        // Source `subr_array_end`: bytes between the Subrs entries and the
+        // CharStrings header (the scan stops at the header line).
+        for line in normalized_lines(&private[section.after_entries..charstrings.start]) {
+            out.extend_from_slice(&line);
+        }
+    }
+
+    // CharStrings.
+    let entries = &subsetter.charstrings;
+    let used_count = entries.iter().filter(|entry| entry.used).count();
+    out.extend_from_slice(&header_with_count(
+        &charstrings.header,
+        b"/CharStrings",
+        used_count,
+    ));
+    for entry in entries.iter().filter(|entry| entry.used) {
+        out.push(b'/');
+        out.extend_from_slice(&entry.name);
+        out.extend_from_slice(format!(" {}", entry.data.len()).as_bytes());
+        out.extend_from_slice(&entry.token_prefix);
+        out.extend_from_slice(&entry.data);
+        out.extend_from_slice(&entry.token_suffix);
+        out.push(b'\n');
+    }
+    // Source `cs_dict_end` is the first non-entry line after CharStrings
+    // (normally `end end`).
+    let cs_tail_end = newline_after(private, charstrings.after_entries);
+    for line in normalized_lines(&private[charstrings.after_entries..cs_tail_end]) {
+        out.extend_from_slice(&line);
+    }
+
+    // Trailer through `mark currentfile closefile`.
+    let mut pos = cs_tail_end;
+    let mut found_end = false;
+    while pos < private.len() {
+        let end = newline_after(private, pos);
+        let raw = &private[pos..end];
+        pos = end;
+        let Some(line) = normalize_line(line_content(raw)) else {
+            continue;
+        };
+        out.extend_from_slice(&line);
+        if contains(&line, b"mark currentfile closefile") {
+            found_end = true;
+            break;
+        }
+    }
+    if !found_end {
+        return Err("Type 1 eexec data has no closefile marker".into());
+    }
+    Ok(out)
+}
+
+fn scan_len_iv(private: &[u8]) -> Option<i32> {
+    for line in lines(private) {
+        let line = trim(line);
+        if let Some(rest) = line.strip_prefix(b"/lenIV") {
+            let value = String::from_utf8_lossy(rest);
+            return value
+                .split_whitespace()
+                .next()
+                .and_then(|value| value.parse::<i32>().ok());
+        }
+    }
+    None
+}
+
+fn return_charstring(len_iv: i32) -> Vec<u8> {
+    let mut plaintext = vec![0u8; len_iv.max(0) as usize];
+    plaintext.push(11); // CS_RETURN
+    encrypt(&plaintext, CHARSTRING_SEED)
+}
+
+#[derive(Clone, Copy)]
+struct CcEntry {
+    nargs: i32,
+    bottom: bool,
+    clear: bool,
+    valid: bool,
+}
+
+fn set_cc(table: &mut [CcEntry; CS_MAX], index: usize, bottom: bool, nargs: i32, clear: bool) {
+    table[index] = CcEntry {
+        nargs,
+        bottom,
+        clear,
+        valid: true,
+    };
+}
+
+fn cc_table() -> [CcEntry; CS_MAX] {
+    let empty = CcEntry {
+        nargs: 0,
+        bottom: false,
+        clear: false,
+        valid: false,
+    };
+    let mut table = [empty; CS_MAX];
+    set_cc(&mut table, 1, true, 2, true); // hstem
+    set_cc(&mut table, 3, true, 2, true); // vstem
+    set_cc(&mut table, 4, true, 1, true); // vmoveto
+    set_cc(&mut table, 5, true, 2, true); // rlineto
+    set_cc(&mut table, 6, true, 1, true); // hlineto
+    set_cc(&mut table, 7, true, 1, true); // vlineto
+    set_cc(&mut table, 8, true, 6, true); // rrcurveto
+    set_cc(&mut table, 9, false, 0, true); // closepath
+    set_cc(&mut table, 10, false, 1, false); // callsubr
+    set_cc(&mut table, 11, false, 0, false); // return
+    set_cc(&mut table, 13, true, 2, true); // hsbw
+    set_cc(&mut table, 14, false, 0, true); // endchar
+    set_cc(&mut table, 21, true, 2, true); // rmoveto
+    set_cc(&mut table, 22, true, 1, true); // hmoveto
+    set_cc(&mut table, 30, true, 4, true); // vhcurveto
+    set_cc(&mut table, 31, true, 4, true); // hvcurveto
+    set_cc(&mut table, CS_DOTSECTION, false, 0, true);
+    set_cc(&mut table, CS_VSTEM3, true, 6, true);
+    set_cc(&mut table, CS_HSTEM3, true, 6, true);
+    set_cc(&mut table, CS_SEAC, true, 5, true);
+    set_cc(&mut table, CS_SBW, true, 4, true);
+    set_cc(&mut table, CS_DIV, false, 2, false);
+    set_cc(&mut table, CS_CALLOTHERSUBR, false, 0, false);
+    set_cc(&mut table, CS_POP, false, 0, false);
+    set_cc(&mut table, CS_SETCURRENTPOINT, true, 2, true);
+    table
+}
+
+fn standard_glyph_name(code: i32) -> Option<&'static [u8]> {
+    if (0..256).contains(&code) {
+        Some(STANDARD_ENCODING[code as usize].as_bytes())
+    } else {
+        None
+    }
+}
+
+struct Subsetter {
+    subrs: Vec<CsEntry>,
+    charstrings: Vec<CsEntry>,
+    len_iv: i32,
+    table: [CcEntry; CS_MAX],
+    last_other_subr3: i32,
+    stack: Vec<i32>,
+    charset: BTreeSet<Vec<u8>>,
+    warnings: Vec<String>,
+}
+
+impl Subsetter {
+    fn new(subrs: Vec<CsEntry>, charstrings: Vec<CsEntry>, len_iv: i32) -> Subsetter {
+        Subsetter {
+            subrs,
+            charstrings,
+            len_iv,
+            table: cc_table(),
+            last_other_subr3: 3,
+            stack: Vec::new(),
+            charset: BTreeSet::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    fn run(&mut self, top_level: &BTreeSet<Vec<u8>>, all_glyphs: bool) -> Result<(), String> {
+        if all_glyphs {
+            for entry in &mut self.charstrings {
+                entry.used = entry.valid;
+            }
+            for entry in &mut self.subrs {
+                entry.used = entry.valid;
+            }
+            return Ok(());
+        }
+        // The source marks the first four subrs without parsing.
+        for entry in self.subrs.iter_mut().take(4) {
+            entry.used = true;
+        }
+        self.mark_glyph(NOTDEF)?;
+        let names: Vec<Vec<u8>> = top_level.iter().cloned().collect();
+        for name in names {
+            self.mark_glyph(&name)?;
+        }
+        Ok(())
+    }
+
+    fn mark_glyph(&mut self, name: &[u8]) -> Result<(), String> {
+        let Some(index) = self.charstrings.iter().position(|entry| entry.name == name) else {
+            self.warnings.push(format!(
+                "glyph `{}' undefined",
+                String::from_utf8_lossy(name)
+            ));
+            return Ok(());
+        };
+        if !self.charstrings[index].valid || self.charstrings[index].used {
+            return Ok(());
+        }
+        self.charstrings[index].used = true;
+        self.decode(false, index)
+    }
+
+    fn mark_subr(&mut self, index: usize) -> Result<(), String> {
+        if index >= self.subrs.len() {
+            return Err(format!("Subrs entry index out of range ({index})"));
+        }
+        if !self.subrs[index].valid {
+            return Err(format!("cannot call invalid Subr ({index})"));
+        }
+        self.subrs[index].used = true;
+        self.decode(true, index)
+    }
+
+    fn decode(&mut self, is_subr: bool, index: usize) -> Result<(), String> {
+        let data = if is_subr {
+            self.subrs[index].data.clone()
+        } else {
+            self.charstrings[index].data.clone()
+        };
+        let mut cr = CHARSTRING_SEED;
+        let mut plain = Vec::with_capacity(data.len());
+        for &cipher in &data {
+            plain.push(cdecrypt(cipher, &mut cr));
+        }
+        if plain.len() < self.len_iv as usize {
+            return Err("Type 1 CharString shorter than /lenIV".into());
+        }
+        let mut data = &plain[self.len_iv as usize..];
+        let mut last_cmd = 0usize;
+        let result = self.decode_bytes(&mut data, &mut last_cmd);
+        if result.is_err() {
+            if is_subr {
+                self.subrs[index].valid = false;
+                self.subrs[index].used = false;
+            } else {
+                self.charstrings[index].valid = false;
+                self.charstrings[index].used = false;
+            }
+            self.stack.clear();
+            return result;
+        }
+        if is_subr && last_cmd != 11 {
+            self.warnings
+                .push("last command in subr is not a RETURN; adding it".to_string());
+            append_return(&mut self.subrs[index])?;
+        }
+        Ok(())
+    }
+
+    fn decode_bytes(&mut self, data: &mut &[u8], last_cmd: &mut usize) -> Result<(), String> {
+        while !data.is_empty() {
+            let byte = data[0];
+            *data = &data[1..];
+            if byte >= 32 {
+                let value = if byte <= 246 {
+                    byte as i32 - 139
+                } else if byte <= 250 {
+                    let next = *data
+                        .first()
+                        .ok_or_else(|| "truncated Type 1 CharString number".to_string())?
+                        as i32;
+                    *data = &data[1..];
+                    ((byte as i32 - 247) << 8) + 108 + next
+                } else if byte <= 254 {
+                    let next = *data
+                        .first()
+                        .ok_or_else(|| "truncated Type 1 CharString number".to_string())?
+                        as i32;
+                    *data = &data[1..];
+                    -((byte as i32 - 251) << 8) - 108 - next
+                } else {
+                    if data.len() < 4 {
+                        return Err("truncated Type 1 CharString number".into());
+                    }
+                    let value = i32::from_be_bytes([data[0], data[1], data[2], data[3]]);
+                    *data = &data[4..];
+                    value
+                };
+                self.stack.push(value);
+                continue;
+            }
+            let mut command = byte as usize;
+            if command == 12 {
+                let escape = *data
+                    .first()
+                    .ok_or_else(|| "truncated Type 1 escape command".to_string())?;
+                *data = &data[1..];
+                command = escape as usize + CS_1BYTE_MAX;
+            }
+            if command >= CS_MAX {
+                return Err(format!("CharString command out of range: {command}"));
+            }
+            let cc = self.table[command];
+            if !cc.valid {
+                return Err(format!("CharString command not valid: {command}"));
+            }
+            if cc.bottom && self.stack.len() != cc.nargs as usize {
+                return Err(format!(
+                    "CharString stack has {} entries, command {command} needs {}",
+                    self.stack.len(),
+                    cc.nargs
+                ));
+            }
+            *last_cmd = command;
+            match command {
+                10 => {
+                    let index = self.stack.pop().unwrap_or(-1);
+                    if index < 0 {
+                        return Err(format!("Subrs entry index out of range ({index})"));
+                    }
+                    self.mark_subr(index as usize)?;
+                }
+                CS_DIV => {
+                    if self.stack.len() < 2 {
+                        return Err("CharString div stack underflow".into());
+                    }
+                    self.stack.truncate(self.stack.len() - 2);
+                    self.stack.push(0);
+                }
+                CS_CALLOTHERSUBR => {
+                    let top = *self.stack.last().unwrap_or(&0);
+                    if top == 3 {
+                        if self.stack.len() < 3 {
+                            return Err("CharString callothersubr stack underflow".into());
+                        }
+                        self.last_other_subr3 = self.stack[self.stack.len() - 3];
+                    }
+                    if self.stack.len() < 2 {
+                        return Err("CharString callothersubr stack underflow".into());
+                    }
+                    let pop = self.stack[self.stack.len() - 2] + 2;
+                    if pop < 0 || self.stack.len() < pop as usize {
+                        return Err("CharString callothersubr stack underflow".into());
+                    }
+                    self.stack.truncate(self.stack.len() - pop as usize);
+                }
+                CS_POP => self.stack.push(self.last_other_subr3),
+                CS_SEAC => {
+                    if self.stack.len() < 5 {
+                        return Err("CharString seac stack underflow".into());
+                    }
+                    let base = self.stack[3];
+                    let accent = self.stack[4];
+                    self.stack.clear();
+                    for code in [base, accent] {
+                        let name = standard_glyph_name(code)
+                            .ok_or_else(|| format!("CharString seac code out of range ({code})"))?;
+                        self.mark_glyph(name)?;
+                        self.charset.insert(name.to_vec());
+                    }
+                }
+                _ => {
+                    if cc.clear {
+                        self.stack.clear();
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn append_return(entry: &mut CsEntry) -> Result<(), String> {
+    let mut cr = CHARSTRING_SEED;
+    let mut plain = Vec::with_capacity(entry.data.len() + 1);
+    for &cipher in &entry.data {
+        plain.push(cdecrypt(cipher, &mut cr));
+    }
+    plain.push(11);
+    entry.data = encrypt(&plain, CHARSTRING_SEED);
+    Ok(())
+}

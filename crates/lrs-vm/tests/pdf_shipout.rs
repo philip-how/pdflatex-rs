@@ -272,6 +272,44 @@ for page in doc:
 /// program hash and byte count distinguish equal FontNames backed by
 /// different source files.
 fn font_object_facts(run: &FixtureRun) -> String {
+    font_object_facts_path(&run.pdf())
+}
+
+fn oracle_font_object_facts(name: &str) -> String {
+    font_object_facts_path(&pdf_dir().join("oracle").join(format!("{name}.pdf")))
+}
+
+/// Program facts without destination object numbers: bytes/hash/name.
+fn program_profile(facts: &str) -> Vec<String> {
+    fact_lines(facts, "program ")
+        .into_iter()
+        .map(|line| {
+            format!(
+                "bytes={} sha={} name={}",
+                fact_field(line, "bytes"),
+                fact_field(line, "sha"),
+                fact_field(line, "name")
+            )
+        })
+        .collect()
+}
+
+/// Descriptor identity without destination object numbers.
+fn descriptor_profile(facts: &str) -> Vec<String> {
+    fact_lines(facts, "descriptor ")
+        .into_iter()
+        .map(|line| {
+            format!(
+                "name={} bbox={} charset={}",
+                fact_field(line, "name"),
+                fact_field(line, "bbox"),
+                fact_field(line, "charset")
+            )
+        })
+        .collect()
+}
+
+fn font_object_facts_path(path: &std::path::Path) -> String {
     let out = Command::new("python3")
         .args([
             "-c",
@@ -330,7 +368,7 @@ for xref, base, desc, widths, encoding, tounicode in fonts:
           f"encoding={encoding} tounicode={tounicode}")
 "#,
         ])
-        .arg(run.pdf())
+        .arg(path)
         .output()
         .expect("run font object reader");
     assert!(
@@ -5674,13 +5712,23 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
             "-40,-250,1009,750",
             "the first source link is the regular cmr10.pfb program:\n{facts}"
         );
-        assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+        assert_eq!(
+            fact_field(descriptor, "charset"),
+            "1",
+            "subsetted programs emit /CharSet:\n{facts}"
+        );
         let program = programs[0];
         assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+        let oracle = oracle_font_object_facts("m311-pdf-fontdup");
         assert_eq!(
-            fact_field(program, "bytes"),
-            "35187",
-            "cmr10.pfb clear+encrypted program length:\n{facts}"
+            program_profile(&facts),
+            program_profile(&oracle),
+            "subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+        );
+        assert_eq!(
+            descriptor_profile(&facts),
+            descriptor_profile(&oracle),
+            "subset descriptor differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
         );
         let font = fonts[0];
         assert_eq!(fact_field(font, "base"), "CMR10", "{facts}");
@@ -5717,7 +5765,17 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
         "{facts}"
     );
     assert_eq!(fact_field(program, "name"), "CMBX10", "{facts}");
-    assert_eq!(fact_field(program, "bytes"), "34246", "{facts}");
+    let oracle = oracle_font_object_facts("m311-pdf-fontdup2");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "subset descriptor differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
     assert!(!facts.contains("CMR10"), "first alias leaked:\n{facts}");
 
     // The first link's program is unavailable.  Pinned lookup_fontmap has no
@@ -5732,10 +5790,11 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
     assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
     assert_eq!(fact_field(descriptor, "charset"), "1", "{facts}");
     assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+    let oracle = oracle_font_object_facts("m311-pdf-fontmiss");
     assert_eq!(
-        fact_field(program, "bytes"),
-        "10056",
-        "the subset-tagged source program must be copied:\n{facts}"
+        program_profile(&facts),
+        program_profile(&oracle),
+        "copied subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
     );
     assert!(
         !facts.contains("CMBX10"),
@@ -5795,17 +5854,15 @@ fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
                 .any(|line| fact_field(line, "bbox") == "-56,-250,1164,750"),
             "native boldalias.pfb face missing:\n{facts}"
         );
-        assert!(
-            programs
-                .iter()
-                .any(|line| fact_field(line, "bytes") == "35187"),
-            "imported cmr10.pfb program missing:\n{facts}"
-        );
-        assert!(
-            programs
-                .iter()
-                .any(|line| fact_field(line, "bytes") == "34245"),
-            "native boldalias.pfb program missing:\n{facts}"
+        let oracle = oracle_font_object_facts(name);
+        assert_eq!(
+            program_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            program_profile(&oracle)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
         );
         for descriptor in &descriptors {
             let program = programs
@@ -5895,16 +5952,24 @@ fn pdf_multiple_source_documents_share_program_but_keep_source_widths_and_cmap()
             .any(|line| fact_field(line, "tounicode") != "-1"),
         "the source ToUnicode CMap was lost:\n{facts}"
     );
+    let oracle = oracle_font_object_facts("m311-pdf-fontmulti");
+    assert_eq!(
+        program_profile(&facts)
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        program_profile(&oracle)
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
     let imported_program = programs
         .iter()
         .find(|line| fact_number(line) == fact_field(regular, "fontfile"))
-        .unwrap_or_else(|| panic!("no imported program:\n{facts}"));
+        .unwrap();
     let bold_program = programs
         .iter()
         .find(|line| fact_number(line) == fact_field(bold, "fontfile"))
-        .unwrap_or_else(|| panic!("no native program:\n{facts}"));
-    assert_eq!(fact_field(imported_program, "bytes"), "35187", "{facts}");
-    assert_eq!(fact_field(bold_program, "bytes"), "34245", "{facts}");
+        .unwrap();
     assert_ne!(
         fact_field(imported_program, "sha"),
         fact_field(bold_program, "sha"),
