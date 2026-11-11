@@ -288,7 +288,7 @@ restored from the dumped value, including a positive page-group object number
 after writing. Schema 27 rejects every header `0..=26` with
 `has format version N, expected 27`; the DTOs remain exhaustive.
 
-The runtime `PdfDocument` records, parsed handout/doc bodies, `InObj` maps,
+The runtime `PdfDocument` records, parsed documents/bodies, `InObj` maps,
 pending queues, written flags, `occurences`, release stats, descriptor/
 program/name caches and map-file state are runtime-only. `fixed_inclusion_copy_font`
 is not persisted: like the C global, it is recomputed when the reloaded
