@@ -64,15 +64,17 @@ Created read-only with `snapshot.sh`; refs were stable during the snapshot.
 | immutable bundle | `repo-all.bundle` (362 MiB, outside git) |
 | bundle sha256 | `eececcb2cfede9de8137fb4f9381bd233ff6333f71a449528ef649f38e1b15a9` |
 | refs manifest sha256 | `feeaa602abc73b810bfd87bd11524dad211fedc7476bad254fa1214c61b326ee` |
-| frozen refs | 837: 157 heads, 92 remotes, 587 `refs/t3` checkpoints, 1 tag |
+| frozen refs | 837 data refs in bundle: 157 heads, 92 remotes, 587 `refs/t3` checkpoints, 1 tag; plus 2 symbolic remote `HEAD` refs recorded (839 live entries) |
 | default branch | `master` (`origin/HEAD -> origin/master`) |
 | frozen `master` | `73345a05680e4d737fde4e3abdbe963b4cbc49fc` |
 | frozen `tex-engine-trial` | `486a4df433af229d5abbb64ba65dda3d25b0cf35` |
 | frozen `v0.1.0` | `94dee92ed42084d6463ff9908a21468ccabff60b` |
 
-`git bundle verify` reports a complete history. Live heads can advance while
-font work continues; the values above are a rehearsal baseline, not the latest
-publishable heads.
+`git bundle verify` reports a complete history. The bundle omits the two
+symbolic remote `HEAD` refs (`origin/HEAD`, `local-origin/HEAD`); they carry no
+objects and are recorded in the live refs manifest, so they are not rewrite
+scope. Live heads can advance while font work continues; the values above are a
+rehearsal baseline, not the latest publishable heads.
 
 ## Inventory and ref scope
 

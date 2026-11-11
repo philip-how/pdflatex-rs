@@ -27,6 +27,8 @@ git -C "$repo" bundle create "$dest/repo-all.bundle" \
     --branches --tags --remotes --glob='refs/t3/*'
 git -C "$repo" bundle verify "$dest/repo-all.bundle" > "$dest/bundle-verify.txt" 2>&1
 git -C "$repo" bundle list-heads "$dest/repo-all.bundle" > "$dest/refs.manifest"
+git -C "$repo" for-each-ref --format='%(refname) %(symref)' \
+    | awk 'NF == 2 && $2 != ""' > "$dest/symbolic-refs.manifest"
 git -C "$repo" worktree list --porcelain > "$dest/worktrees.manifest"
 
 # Detect ref movement during the freeze. The bundle manifest is authoritative.
@@ -45,7 +47,8 @@ fi
     cd "$dest"
     sha256sum repo-all.bundle refs.manifest head.sha.txt head.ref.txt \
         config-user-name.txt config-user-email.txt snapshot-utc.txt \
-        worktrees.manifest live-refs-before.manifest live-refs-after.manifest \
+        symbolic-refs.manifest worktrees.manifest \
+        live-refs-before.manifest live-refs-after.manifest \
         live-refs-drift.txt > SHA256SUMS
 )
 chmod a-w "$dest"/*

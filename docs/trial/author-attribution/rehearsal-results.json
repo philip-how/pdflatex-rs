@@ -11,6 +11,11 @@
     "config_user_name": "Philip Howard",
     "config_user_email": "161447541+philip-how@users.noreply.github.com",
     "refs_total": 837,
+    "live_ref_entries": 839,
+    "symbolic_remote_heads": [
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/local-origin/HEAD"
+    ],
     "refs_by_namespace": {
       "heads": 157,
       "remotes": 92,
