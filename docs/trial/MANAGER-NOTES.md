@@ -115,19 +115,25 @@ merge until verified. Keep next review focused, not broad/repeated.
    aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
    link/active~ package proofs remain scoped evidence, not broad parity.
    Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **PDF import candidate NOT merged:** origin/t3/fix-font-cache-identity
-   8628d0c, schema27/203PDFtests/308gates, reportedfullsuiteGREEN. Focused
-   review /tmp/pdf-rereview-8628/REVIEW.md passes both wrong-face fixes and
-   source cache key contracts. RemainingP2: after ordinary format reload,
-   SourceDocument/InObj map retention over-shares imported dictionaries,
-   Widths/Encoding/ToUnicode where source release clears that per-document
-   identity map. Descriptor/program sharing must remain intact. Source
-   pdftoepdf.cc1105–1126 free_in_obj_list; do NOT clear on every inclusion,
-   reset-open/reset-released controls legitimately share. Minimal actual
-   format reproducer /tmp/pdf-rereview-8628/reset-minimal/ with structural
-   identities.json. Raster/font semantics pass, structural parity does not.
-   Resume10:00UTC allowed; DeepSeek lifecycle correction next. No merge yet.
-4. Later: threads/structure destinations, output object streams, general
+3. **PDF import lifecycle candidate NOT merged:** origin/recheckT3rename
+   6f8bd89f91c75ff8a42de74103f723bcee8a4322 (actual pushed feature name).
+   Based on8628d0c+6b8a1c3, schema27unchanged. Reports fullsuiteGREEN,
+   206PDFtests/143lib/308gates; /tmp/opencode/lifecycle-full-tests.log.
+   Source occurrence/read/write/INI-delete/releasedDocument/stat-change
+   lifecycle now explicit; per-source InObj map clears only at source last
+   release, while parsed file may be retained and global descriptor/program
+   caches survive. reset-minimal partition and all open/direct/INI controls
+   reportedly match; /tmp/opencode/source-pdf-lifecycle/partition-check.txt.
+   Retained fmt27/realgraphicxPDFarticle checks pass. Pending ONE narrow
+   Sol-high lifecycle re-review; do not merge yet. Start it AFTER current
+   benchmark finishes to avoid extra compilation during timing.
+4. **Benchmark running:** DeepSeek task181690a3-99e0-47dd-b2f5-cd8c8f331e4a,
+   source main6b8a1c3 (enginefe45ab1/schema26), release comparisons to pinned
+   pdfTeX, no engine changes. User requested fresh measured performance.
+   Await completion, no task polling. Avoid other heavy builds while timing.
+   Report exact source/medians/variability/output parity/noise and distinguish
+   startup from longer work; show a chart. No speedup claim before data.
+5. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
    DeepSeek implementation, batched GPT reviews.
