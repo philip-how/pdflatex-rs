@@ -3,18 +3,17 @@
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
-## Resumed at allowed boundary
+## Active work and pricing boundary
 
-Actual UTC2026-11-11T10:00:12Z verified allowed. User budget pause is lifted.
-Next pricing pause verified enabled/bound to this manager thread at
-2026-11-12T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
-Preserved UNMERGED origin/t3/fix-font-cache-identity8628d0c/schema27,
-203PDFtests/308gates reportedgreen. Independent review passes wrong-face
-fixes and keys but reports one SourceDocument/InObj release/reset mismatch
-after normal format reload; /tmp/pdf-rereview-8628/REVIEW.md. Implement
-source document lifetime/refcount+resource-map boundary, preserving actual
-descriptor/program sharing; no unconditional per-inclusion clearing. No
-merge until verified. Keep next review focused, not broad/repeated.
+User resumed2026-11-11 and now explicitly prioritizes the measured long-doc
+performance gap. PDF import/lifetime correction6f8bd89 passed focused review
+and was merged09dc544; source crates/scripts exactly match tested candidate.
+No new feature implementation while DeepSeek profiles the benchmark.
+Performance branch intentionally starts from schema26/fe45ab1 baseline;
+main is now schema27. Preserve exact profiling baseline; integrate any verified
+optimization later and recheck on current source. Next pricing pause remains
+2026-11-12T00:55:00.000Z, verified enabled/boundtask75b3d8e5. Include hard stop
+in every paid brief, recheck UTC before launch; no peak-provider bypass.
 
 ## Operating lessons
 
@@ -96,63 +95,40 @@ merge until verified. Keep next review focused, not broad/repeated.
 
 ## Queue (in order)
 
-1. **Reviewed trial source:** native images+CLI fe45ab1 merged, schema26,
-   308tracegates/179PDFtests; final VM/kpse/trace/reload GREEN
-   /tmp/lrs-images-header-full-tests.log. Ordinary-image/CLI focused review
-   /tmp/image-review-09b5/REVIEW.md passed pixels/alpha/dimensions/rawJPEG/
-   form-leader-reuse/format/package cases except initial extension priority;
-   fixed with header-first detection, strict stored-type reload retained,
-   new pinned opposite-extension PNG/JPEG regression. Missing ignored PDF
-   boundary-test asset replaced by tracked rules PDF. CLI recovered errors
-   now exit1 while preserving later PDF; warnings0, fataldiscard unchanged.
-   Original broad review was stopped by automatic safeguard before findings;
-   replacement scope excluded malformed/adversarial validation. No security
-   validation claim. All prior native engine/PDF slices reviewed and merged.
-2. **Genuine format/package evidence:** schema26 retained
-   /tmp/lrs-vm-latex-fmt.8znikW/ours/pdflatex.lfmt,11325003bytes,
-   5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicx+xcolor+
-   hyperref PNG/JPEG article width/height/angle/trim/clip two-pass clean,
-   aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
-   link/active~ package proofs remain scoped evidence, not broad parity.
-   Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **PDF import lifecycle candidate NOT merged:** origin/recheckT3rename
-   6f8bd89f91c75ff8a42de74103f723bcee8a4322 (actual pushed feature name).
-   Based on8628d0c+6b8a1c3, schema27unchanged. Reports fullsuiteGREEN,
-   206PDFtests/143lib/308gates; /tmp/opencode/lifecycle-full-tests.log.
-   Source occurrence/read/write/INI-delete/releasedDocument/stat-change
-   lifecycle now explicit; per-source InObj map clears only at source last
-   release, while parsed file may be retained and global descriptor/program
-   caches survive. reset-minimal partition and all open/direct/INI controls
-   reportedly match; /tmp/opencode/source-pdf-lifecycle/partition-check.txt.
-   Retained fmt27/realgraphicxPDFarticle checks pass. Pending ONE narrow
-   Sol-high lifecycle re-review; do not merge yet. Start it AFTER current
-   benchmark finishes to avoid extra compilation during timing.
-4. **Benchmark complete, no speedup demonstrated:** reproducible report
-   docs/trial/PERFORMANCE-2026-11-11.md and benchmark-2026-11-11 raw/scripts.
-   Measured reviewed engine sourcefe45ab1/schema26 via6b8a1c3 RELEASE, not
-   unmerged PDFimport. i5-1135G7, pinnedCPU3,warmcache,alternatingfreshprocess,
-   7–15samples, quietCPU; two runs agree. lrs/pdfTeX medians: startup1.11,
-   csname1.65,ifx1.48,hello1.14,55pagearticle6.68,packageimages1.40.
-   Long853.73ms vs127.76ms; startup45.41ms vs40.76ms. All PDF pages media/
-   streams/text/fonts/CMap/144dpi rasters match, aux matches. RSSlrs~46.6MB
-   vspdfTeX~25–28MB. Full Type1 embedding makes PDFs bigger; no fullfilebyte
-   parity claim. No engine changes or optimization. Future performance work
-   should PROFILE long document first; cause not yet established. User
-   explicitly prioritized investigating the gap at2026-11-11T11:16UTC.
-5. **Performance investigation now authorized/prioritized:** DeepSeek
-   profiles exact benchmark55-page source on reviewed merged engine first,
-   sampling/call counts/scaling evidence before edits. If a small safe
-   bottleneck is demonstrated, implement isolated fix and compare same
-   release workloads with exact output gates. No input-specific shortcuts,
-   disabled hyphenation/linebreaking or changed compression/font policy.
-   Preserve baseline raw data and source hashes. Code changes get one
-   focused correctness/performance review; read-only profiling needs none.
-   Main performance source is schema26; lifecycle candidate schema27 review
-   remains independent/unmerged. Integrate only after both are verified.
-6. Later: threads/structure destinations, output object streams, general
-   specials, font formats/maps/subsetting, microtype and broad conformance.
-   PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
-   DeepSeek implementation, batched GPT reviews.
+1. **Reviewed trial source:** PDF import/lifetime6f8bd89 merged09dc544,
+   schema27/206PDFtests/308gates; final VM/kpse/trace/reload reportedGREEN
+   /tmp/opencode/lifecycle-full-tests.log. Sol focused GO
+   /tmp/pdf-lifetime-review-6f8bd89/REVIEW.md;3PDF+2cache tests,
+   6freshoracle comparisons/retained-format load pass. Source per-document
+   InObj lifetime/reset fixed while global descriptors/programs share.
+   Existing observable query differences documented, no full-parity claim.
+   Crates/scripts merge tree exactly equals tested candidate; no duplicate
+   full tests/review. No further feature delegate until performance findings.
+2. **Genuine format/package evidence:** retained schema27
+   /tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt11325003bytes,
+   5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicxPDFpages+
+   xcolor/hyperref/nativeimages/form articles match scoped PDF/font/aux gates.
+   Source-invalid freed-object typed recovery and remaining profile gaps
+   remain explicit; no whole-M1/PDF parity, dump-statistics tail differs.
+3. **Performance investigation active:** DeepSeek task
+   0ad4295d-e565-4969-a97d-629c3e24088f, source0e3faf3(enginefe45ab1/schema26),
+   exact55-page benchmark. PROFILE before edits; user authorizes small safe
+   evidence-based fix, unchanged outputs/features. Await completion, no
+   polling or extra competing builds. Preserve original release/rawdata,
+   verify before/after and reference, all55page strict output gates. Any
+   code optimization gets ONE focused review and current-main integration
+   check; read-only profile needs none. Cause not yet known.
+4. **Benchmark complete:** PERFORMANCE-2026-11-11.md + committedraw/harness.
+   Reviewed enginefe45ab1/schema26, i5-1135G7 CPU3 warmcachepairedprocess,
+   7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,
+   ifx1.48,hello1.14,long55pages6.68,packageimages1.40. Long853.73msvs127.76ms,
+   startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
+   CMap/aux match. RSS~46.6vs25–28MB. No speedup demonstrated; don't promise
+   gains or identify culprit before profile. Output fullType1fonts larger.
+5. Later: threads/structure destinations, outputobjectstreams, generalspecials,
+   fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
+   except user explicitly prioritized this performance investigation now.
+   No PRs/Actions; local checks. Managerbrief/DeepSeekengineering/batchedGPT.
 
 ## Known debts
 
