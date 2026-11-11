@@ -1,0 +1,148 @@
+
+== leaf function (samples=2622) ==
+  1526  58.20%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref
+   281  10.72%  <lrs_vm::Vm>::fix_language_if_needed
+   180   6.86%  ??
+   100   3.81%  <usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::get
+    95   3.62%  <lrs_vm::nodes::NodeArena>::link::{closure#1}
+    24   0.92%  <lrs_vm::Vm>::get_next
+    17   0.65%  <lrs_vm::nodes::Node as core::clone::Clone>::clone
+    16   0.61%  lrs_vm::pdf::content::divide_scaled
+    15   0.57%  <miniz_oxide::deflate::core::DictOxide>::find_match
+    12   0.46%  <lrs_vm::token::Token>::kind
+    10   0.38%  <lrs_vm::paragraph::LineBreaker>::try_break_inner
+     9   0.34%  core::intrinsics::unlikely
+     9   0.34%  miniz_oxide::deflate::core::compress_normal
+     8   0.31%  <lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone
+     8   0.31%  core::ptr::drop_glue::<lrs_vm::nodes::Node>
+     7   0.27%  <alloc::rc::Rc<[lrs_vm::token::Token]> as core::ops::drop::Drop>::drop
+     6   0.23%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     6   0.23%  core::ptr::drop_glue::<core::option::Option<lrs_vm::nodes::NodeSlot>>
+     6   0.23%  <lrs_vm::fonts::FontInfo as core::clone::Clone>::clone
+     6   0.23%  <lrs_vm::eqtb::Payload>::as_value
+     6   0.23%  <lrs_vm::pdf::content::ContentBuilder>::begin_string
+     6   0.23%  <lrs_vm::nodes::NodeArena>::alloc
+     5   0.19%  core::intrinsics::rotate_left::<u64>
+     5   0.19%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::finish
+     5   0.19%  <lrs_vm::paragraph::LineBreaker>::entry_link
+     5   0.19%  <lrs_vm::nodes::NodeArena>::flush_node_list
+     5   0.19%  <lrs_vm::eqtb::GlueSpec as core::clone::Clone>::clone
+     4   0.15%  core::hash::sip::u8to64_le
+     4   0.15%  <lrs_vm::Vm>::get_token
+     4   0.15%  <lrs_vm::paragraph::LineBreaker>::run
+
+== inclusive function (samples=2622) ==
+  2621  99.96%  lrs_vm::main
+  2621  99.96%  std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>
+  2621  99.96%  <std::sys::process::unix::common::ExitCode>::as_i32
+  2621  99.96%  <std::process::ExitCode>::to_i32
+  2621  99.96%  std::rt::lang_start::<std::process::ExitCode>::{closure#0}
+  2621  99.96%  std::rt::lang_start_internal::{closure#0}
+  2621  99.96%  std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+  2621  99.96%  std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+  2621  99.96%  std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+  2621  99.96%  std::rt::lang_start_internal
+  2621  99.96%  main
+  2620  99.92%  _start
+  2556  97.48%  <lrs_vm::Vm>::run
+  2488  94.89%  <lrs_vm::Vm>::main_control
+  2394  91.30%  <lrs_vm::Vm>::dispatch
+  2014  76.81%  <lrs_vm::Vm>::main_loop
+  1980  75.51%  <lrs_vm::Vm>::fix_language_if_needed
+  1612  61.48%  <lrs_vm::nodes::NodeArena>::get
+  1526  58.20%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref
+  1513  57.70%  <lrs_vm::nodes::NodeArena>::get::{closure#0}
+  1513  57.70%  <core::option::Option<&core::option::Option<lrs_vm::nodes::NodeSlot>>>::and_then::<&lrs_vm::nodes::NodeSlot, <lrs_vm::nodes::NodeArena>::get::{closure#0}>
+   513  19.57%  <lrs_vm::Vm>::vlist_out
+   243   9.27%  <lrs_vm::Vm>::expand
+   242   9.23%  core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>
+   222   8.47%  <lrs_vm::Vm>::leader_ship
+   210   8.01%  <lrs_vm::Vm>::ship_out_box
+   200   7.63%  <lrs_vm::Vm>::ship_out_inner
+   195   7.44%  <lrs_vm::Vm>::get_x_token
+   180   6.86%  <lrs_vm::Vm>::hlist_out
+   139   5.30%  <lrs_vm::Vm>::pdf_font_for
+
+== leaf function+line (samples=2622) ==
+  2621  99.96%  std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode> @ 172
+  2621  99.96%  <std::sys::process::unix::common::ExitCode>::as_i32 @ 595
+  2621  99.96%  <std::process::ExitCode>::to_i32 @ 2290
+  2621  99.96%  std::rt::lang_start::<std::process::ExitCode>::{closure#0} @ 206
+  2621  99.96%  std::rt::lang_start_internal::{closure#0} @ ?
+  2621  99.96%  std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize> @ 576
+  2621  99.96%  std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}> @ 544
+  2621  99.96%  std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize> @ 359
+  2621  99.96%  std::rt::lang_start_internal @ 171
+  2621  99.96%  main @ ?
+  2620  99.92%  _start @ ?
+  2556  97.48%  lrs_vm::main @ 125
+  2489  94.93%  <lrs_vm::Vm>::run @ 1147
+  2394  91.30%  <lrs_vm::Vm>::main_control @ 30
+  2018  76.96%  <lrs_vm::Vm>::dispatch @ 251
+  1980  75.51%  <lrs_vm::Vm>::main_loop @ 164
+  1726  65.83%  <lrs_vm::Vm>::fix_language_if_needed @ 214
+  1526  58.20%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref @ 743
+  1526  58.20%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/option.rs:743
+  1513  57.70%  <lrs_vm::nodes::NodeArena>::get::{closure#0} @ 1390
+  1513  57.70%  <core::option::Option<&core::option::Option<lrs_vm::nodes::NodeSlot>>>::and_then::<&lrs_vm::nodes::NodeSlot, <lrs_vm::nodes::NodeArena>::get::{closure#0}> @ 1542
+  1513  57.70%  <lrs_vm::nodes::NodeArena>::get @ 1390
+   342  13.04%  <lrs_vm::Vm>::vlist_out @ ?
+   242   9.23%  core::ptr::drop_glue::<lrs_vm::scan::ScannedValue> @ 847
+   242   9.23%  <lrs_vm::Vm>::expand @ 26
+   222   8.47%  <lrs_vm::Vm>::leader_ship @ 2293
+   222   8.47%  <lrs_vm::Vm>::dispatch @ 424
+   200   7.63%  <lrs_vm::Vm>::ship_out_box @ 216
+   180   6.86%  ?? @ ??:0
+   171   6.52%  <lrs_vm::Vm>::ship_out_inner @ 426
+   170   6.48%  <lrs_vm::Vm>::vlist_out @ 1014
+   157   5.99%  <lrs_vm::Vm>::fix_language_if_needed @ 213
+   157   5.99%  <lrs_vm::Vm>::fix_language_if_needed @ /home/philip/.t3/worktrees/latex-rs/t3-ca9ccba8/crates/lrs-vm/src/paragraph.rs:213
+   139   5.30%  <core::result::Result<(u32, i32, lrs_vm::pdf::object::PdfObjId), lrs_vm::pdf::shipout::ShipoutError> as core::ops::try_trait::Try>::branch @ 2177
+   139   5.30%  <lrs_vm::Vm>::hlist_out @ 808
+   130   4.96%  <lrs_vm::Vm>::get_x_token @ 804
+   122   4.65%  <lrs_vm::Vm>::fix_language_if_needed @ /home/philip/.t3/worktrees/latex-rs/t3-ca9ccba8/crates/lrs-vm/src/paragraph.rs:214
+   100   3.81%  <[core::option::Option<lrs_vm::nodes::NodeSlot>]>::get::<usize> @ 576
+    99   3.78%  <lrs_vm::nodes::NodeArena>::get @ 1389
+    98   3.74%  <usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::get @ 186
+
+== call edge (callee <- caller) (samples=2622) ==
+  2733 104.23%  ('??', '??')
+  2621  99.96%  ('std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>', '<std::sys::process::unix::common::ExitCode>::as_i32')
+  2621  99.96%  ('<std::sys::process::unix::common::ExitCode>::as_i32', 'std::rt::lang_start_internal::{closure#0}')
+  2621  99.96%  ('std::rt::lang_start_internal::{closure#0}', 'main')
+  2621  99.96%  ('main', '??')
+  2620  99.92%  ('??', '_start')
+  2609  99.50%  ('lrs_vm::main', 'std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>')
+  2551  97.29%  ('<lrs_vm::Vm>::run', 'lrs_vm::main')
+  2139  81.58%  ('<lrs_vm::Vm>::dispatch', '<lrs_vm::Vm>::run')
+  1508  57.51%  ('<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref', '<lrs_vm::Vm>::dispatch')
+   341  13.01%  ('<lrs_vm::Vm>::vlist_out', '<lrs_vm::Vm>::vlist_out')
+   281  10.72%  ('<lrs_vm::Vm>::fix_language_if_needed', '<lrs_vm::Vm>::dispatch')
+   222   8.47%  ('<lrs_vm::Vm>::leader_ship', '<lrs_vm::Vm>::run')
+   171   6.52%  ('<lrs_vm::Vm>::vlist_out', '<lrs_vm::Vm>::ship_out_inner')
+   171   6.52%  ('<lrs_vm::Vm>::ship_out_inner', '<lrs_vm::Vm>::leader_ship')
+   126   4.81%  ('<core::result::Result<(u32, i32, lrs_vm::pdf::object::PdfObjId), lrs_vm::pdf::shipout::ShipoutError> as core::ops::try_trait::Try>::branch', '<lrs_vm::Vm>::vlist_out')
+   117   4.46%  ('<lrs_vm::Vm>::pdf_font_for', '<core::result::Result<(u32, i32, lrs_vm::pdf::object::PdfObjId), lrs_vm::pdf::shipout::ShipoutError> as core::ops::try_trait::Try>::branch')
+    99   3.78%  ('<usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::get', '<lrs_vm::Vm>::dispatch')
+    95   3.62%  ('<lrs_vm::nodes::NodeArena>::link::{closure#1}', '<lrs_vm::Vm>::dispatch')
+    93   3.55%  ('<lrs_vm::Vm>::get_x_token', '<lrs_vm::Vm>::run')
+    87   3.32%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', 'lrs_vm::expand::expand_after')
+    87   3.32%  ('lrs_vm::expand::expand_after', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+    84   3.20%  ('<lrs_vm::Vm>::line_break', '<lrs_vm::Vm>::normal_paragraph')
+    84   3.20%  ('<lrs_vm::Vm>::normal_paragraph', '<lrs_vm::Vm>::dispatch')
+    79   3.01%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<lrs_vm::Vm>::get_x_token')
+    75   2.86%  ('<lrs_vm::nodes::NodeArena>::flush_node_list', '<lrs_vm::nodes::NodeArena>::flush_node_list')
+    52   1.98%  ('<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>', '<core::cell::Cell<u32>>::get')
+    52   1.98%  ('<core::cell::Cell<u32>>::get', '<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>')
+    52   1.98%  ('<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>', '<core::option::Option<lrs_kpse::Kpse>>::as_ref')
+    52   1.98%  ('<core::option::Option<lrs_kpse::Kpse>>::as_ref', '<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch')
+    52   1.98%  ('<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch', 'lrs_vm::main')
+    49   1.87%  ('??', '<lrs_vm::Vm>::pdf_font_for')
+    45   1.72%  ('<core::result::Result<lrs_vm::snapshot::FormatState, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<lrs_vm::Vm>::run')
+    44   1.68%  ('<lrs_vm::Vm>::scan_toks', '<core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new')
+    35   1.33%  ('<lrs_vm::nodes::NodeArena>::copy_node_list', '<lrs_vm::nodes::NodeArena>::copy_node_list')
+    33   1.26%  ('??', '<alloc::raw_vec::RawVecInner>::try_allocate_in')
+    33   1.26%  ('core::mem::replace::<core::option::Option<lrs_vm::token::Token>>', '<lrs_vm::Vm>::run')
+    31   1.18%  ('miniz_oxide::deflate::stream::deflate', '<flate2::ffi::miniz_oxide::Deflate as flate2::ffi::DeflateBackend>::compress')
+    30   1.14%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<lrs_vm::Vm>::scan_toks')
+    29   1.11%  ('<core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
