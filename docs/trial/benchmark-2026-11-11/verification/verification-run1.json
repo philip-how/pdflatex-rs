@@ -1,0 +1,425 @@
+{
+  "cases": {
+    "startup": {
+      "note": "process start + format load; ends through \\csname @@end\\endcsname, no page",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 548,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": null
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 871,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": null
+      },
+      "pdf": null
+    },
+    "macro-csname": {
+      "note": "1,000,000 source-level \\csname lookups",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 579,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": "(./macro-csname.tex CSNAME-COUNT=1000000 ) "
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 901,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": "CSNAME-COUNT=1000000 ) "
+      },
+      "pdf": null
+    },
+    "macro-ifx": {
+      "note": "1,000,000 source-level \\ifx comparisons",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 570,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": "(./macro-ifx.tex IFX-COUNT=1000000 ) "
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 892,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": null,
+        "count_marker": "IFX-COUNT=1000000 ) "
+      },
+      "pdf": null
+    },
+    "hello": {
+      "note": "one-page article, 144dpi raster gate",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 2248,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": "Output written on hello.pdf (1 page, 35963 bytes).",
+        "count_marker": null
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 2764,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": "Output written on hello.pdf (1 page, 12876 bytes).",
+        "count_marker": null
+      },
+      "pdf": {
+        "ours": "/tmp/latex-rs-benchmark-20261111/runs/hello/lrs/r09/hello.pdf",
+        "oracle": "/tmp/latex-rs-benchmark-20261111/runs/hello/pdftex/r09/hello.pdf",
+        "ours_bytes": 35963,
+        "oracle_bytes": 12876,
+        "ours_pages": 1,
+        "oracle_pages": 1,
+        "page_count_equal": true,
+        "mediabox_equal": true,
+        "text_equal": true,
+        "text_first_diff_page": null,
+        "streams_equal": true,
+        "stream_first_diff_page": null,
+        "fonts_equal": true,
+        "ours_fonts": [
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "oracle_fonts": [
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "tounicode_equal": true,
+        "rasters": [
+          {
+            "page": 0,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          }
+        ],
+        "raster_all_equal": true
+      }
+    },
+    "long": {
+      "note": "55-page generated article, Knuth-Plass/hyphenation/PDF",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 2507,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": "Output written on long.pdf (55 pages, 204613 bytes).",
+        "count_marker": null
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 3103,
+        "tex_error_lines": [],
+        "warning_lines": [],
+        "output_line": "Output written on long.pdf (55 pages, 154372 bytes).",
+        "count_marker": null
+      },
+      "pdf": {
+        "ours": "/tmp/latex-rs-benchmark-20261111/runs/long/lrs/r06/long.pdf",
+        "oracle": "/tmp/latex-rs-benchmark-20261111/runs/long/pdftex/r06/long.pdf",
+        "ours_bytes": 204613,
+        "oracle_bytes": 154372,
+        "ours_pages": 55,
+        "oracle_pages": 55,
+        "page_count_equal": true,
+        "mediabox_equal": true,
+        "text_equal": true,
+        "text_first_diff_page": null,
+        "streams_equal": true,
+        "stream_first_diff_page": null,
+        "fonts_equal": true,
+        "ours_fonts": [
+          [
+            "CMBX12",
+            "pfa",
+            "Type1",
+            ""
+          ],
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "oracle_fonts": [
+          [
+            "CMBX12",
+            "pfa",
+            "Type1",
+            ""
+          ],
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "tounicode_equal": true,
+        "rasters": [
+          {
+            "page": 0,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          },
+          {
+            "page": 13,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          },
+          {
+            "page": 27,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          },
+          {
+            "page": 40,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          },
+          {
+            "page": 54,
+            "width": 1191,
+            "height": 1684,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          }
+        ],
+        "raster_all_equal": true
+      }
+    },
+    "gx": {
+      "note": "one-pass xcolor+graphicx+hyperref PNG/JPEG article",
+      "lrs_exit": 0,
+      "pdftex_exit": 0,
+      "lrs_log": {
+        "exists": true,
+        "bytes": 12580,
+        "tex_error_lines": [],
+        "warning_lines": [
+          "Package rerunfilecheck Warning: File `gx-article.out' has changed."
+        ],
+        "output_line": "Output written on gx-article.pdf (1 page, 71990 bytes).",
+        "count_marker": null
+      },
+      "pdftex_log": {
+        "exists": true,
+        "bytes": 13154,
+        "tex_error_lines": [],
+        "warning_lines": [
+          "Package rerunfilecheck Warning: File `gx-article.out' has changed."
+        ],
+        "output_line": "Output written on gx-article.pdf (1 page, 29778 bytes).",
+        "count_marker": null
+      },
+      "pdf": {
+        "ours": "/tmp/latex-rs-benchmark-20261111/runs/gx/lrs/r08/gx-article.pdf",
+        "oracle": "/tmp/latex-rs-benchmark-20261111/runs/gx/pdftex/r08/gx-article.pdf",
+        "ours_bytes": 71990,
+        "oracle_bytes": 29778,
+        "ours_pages": 1,
+        "oracle_pages": 1,
+        "page_count_equal": true,
+        "mediabox_equal": true,
+        "text_equal": true,
+        "text_first_diff_page": null,
+        "streams_equal": true,
+        "stream_first_diff_page": null,
+        "fonts_equal": true,
+        "ours_fonts": [
+          [
+            "CMBX12",
+            "pfa",
+            "Type1",
+            ""
+          ],
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "oracle_fonts": [
+          [
+            "CMBX12",
+            "pfa",
+            "Type1",
+            ""
+          ],
+          [
+            "CMR10",
+            "pfa",
+            "Type1",
+            ""
+          ]
+        ],
+        "tounicode_equal": true,
+        "rasters": [
+          {
+            "page": 0,
+            "width": 1224,
+            "height": 1584,
+            "size_equal": true,
+            "changed_samples": 0,
+            "changed_fraction": 0.0,
+            "max_abs_diff": 0,
+            "equal": true
+          }
+        ],
+        "raster_all_equal": true
+      }
+    }
+  },
+  "gx_two_pass": {
+    "engine": {
+      "lrs": [
+        {
+          "pass": 1,
+          "exit": 0,
+          "wall_ms": 213.826928
+        },
+        {
+          "pass": 2,
+          "exit": 0,
+          "wall_ms": 215.354287
+        }
+      ],
+      "pdftex": [
+        {
+          "pass": 1,
+          "exit": 0,
+          "wall_ms": 152.550912
+        },
+        {
+          "pass": 2,
+          "exit": 0,
+          "wall_ms": 151.99824
+        }
+      ]
+    },
+    "aux_equal": true,
+    "out_equal": true,
+    "pdf_equal": true,
+    "pdf": {
+      "ours": "/tmp/latex-rs-benchmark-20261111/verification/gx-two-pass/lrs/gx-article.pdf",
+      "oracle": "/tmp/latex-rs-benchmark-20261111/verification/gx-two-pass/pdftex/gx-article.pdf",
+      "ours_bytes": 72323,
+      "oracle_bytes": 29872,
+      "ours_pages": 1,
+      "oracle_pages": 1,
+      "page_count_equal": true,
+      "mediabox_equal": true,
+      "text_equal": true,
+      "text_first_diff_page": null,
+      "streams_equal": true,
+      "stream_first_diff_page": null,
+      "fonts_equal": true,
+      "ours_fonts": [
+        [
+          "CMBX12",
+          "pfa",
+          "Type1",
+          ""
+        ],
+        [
+          "CMR10",
+          "pfa",
+          "Type1",
+          ""
+        ]
+      ],
+      "oracle_fonts": [
+        [
+          "CMBX12",
+          "pfa",
+          "Type1",
+          ""
+        ],
+        [
+          "CMR10",
+          "pfa",
+          "Type1",
+          ""
+        ]
+      ],
+      "tounicode_equal": true,
+      "rasters": [
+        {
+          "page": 0,
+          "width": 1224,
+          "height": 1584,
+          "size_equal": true,
+          "changed_samples": 0,
+          "changed_fraction": 0.0,
+          "max_abs_diff": 0,
+          "equal": true
+        }
+      ],
+      "raster_all_equal": true
+    },
+    "toc_equal": true
+  }
+}

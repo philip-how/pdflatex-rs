@@ -1,0 +1,4 @@
+format parity probe (same .tex, same retained/installed pdflatex formats)
+
+PROBE-END=macro:->\spacefactor \@m {}@end PROBE-FMT=1/92 PROBE-FONT=nullfont PROBE-MAG=1000 )
+PROBE-END=macro:->\spacefactor \@m {}@end PROBE-FMT=1/92 PROBE-FONT=nullfont PROBE-MAG=1000 )
