@@ -127,12 +127,18 @@ merge until verified. Keep next review focused, not broad/repeated.
    Retained fmt27/realgraphicxPDFarticle checks pass. Pending ONE narrow
    Sol-high lifecycle re-review; do not merge yet. Start it AFTER current
    benchmark finishes to avoid extra compilation during timing.
-4. **Benchmark running:** DeepSeek task181690a3-99e0-47dd-b2f5-cd8c8f331e4a,
-   source main6b8a1c3 (enginefe45ab1/schema26), release comparisons to pinned
-   pdfTeX, no engine changes. User requested fresh measured performance.
-   Await completion, no task polling. Avoid other heavy builds while timing.
-   Report exact source/medians/variability/output parity/noise and distinguish
-   startup from longer work; show a chart. No speedup claim before data.
+4. **Benchmark complete, no speedup demonstrated:** reproducible report
+   docs/trial/PERFORMANCE-2026-11-11.md and benchmark-2026-11-11 raw/scripts.
+   Measured reviewed engine sourcefe45ab1/schema26 via6b8a1c3 RELEASE, not
+   unmerged PDFimport. i5-1135G7, pinnedCPU3,warmcache,alternatingfreshprocess,
+   7–15samples, quietCPU; two runs agree. lrs/pdfTeX medians: startup1.11,
+   csname1.65,ifx1.48,hello1.14,55pagearticle6.68,packageimages1.40.
+   Long853.73ms vs127.76ms; startup45.41ms vs40.76ms. All PDF pages media/
+   streams/text/fonts/CMap/144dpi rasters match, aux matches. RSSlrs~46.6MB
+   vspdfTeX~25–28MB. Full Type1 embedding makes PDFs bigger; no fullfilebyte
+   parity claim. No engine changes or optimization. Future performance work
+   should PROFILE long document first; cause not yet established. No new
+   optimization task launched merely from the benchmark request.
 5. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
@@ -140,8 +146,9 @@ merge until verified. Keep next review focused, not broad/repeated.
 
 ## Known debts
 
-- Hot-path allocation (macro args cloned, back_input allocates); measured
-  ~1.4x slower than pdfTeX on \csname/\ifx.  M5, but don't let it get worse.
+- Hot-path allocation (macro args cloned, back_input allocates). Fresh release
+  benchmark: csname1.65x/ifx1.48x slower, long typeset document6.68x slower;
+  PERFORMANCE-2026-11-11.md. M5 profiling needed, no promised speedup.
 - Realformat candidate:11.3MB lfmt vs2.31MB pdfTeXfmt; measuredreloads vary
   bybuild/machine(about28/59ms release/review,377msdebug). No controlled
   head-to-head benchmark yet; size/load dedup/performance remain M5 work.
