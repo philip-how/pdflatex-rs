@@ -1,4 +1,7 @@
-# Architecture
+# Architecture (legacy pipeline, historical)
+
+> This document describes the legacy Loom pipeline, not the native `lrs-vm`
+> engine.  The primary engine is documented in [`../../README.md`](../../README.md).
 
 ```
 .tex source

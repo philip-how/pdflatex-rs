@@ -1,5 +1,9 @@
 # latex-rs code survey (branch `tex-engine-trial`)
 
+> **Historical survey note:** paths in this report describe the tree before the
+> 2026-11-11 native-first reorganization.  Legacy crates and assets now live under
+> `legacy/`; native `lrs-vm`/`lrs-kpse` remain under `crates/`.
+
 Base commit `73345a0`. All paths relative to repository root; `file:line` references are to that commit.
 No code was changed for this survey.
 

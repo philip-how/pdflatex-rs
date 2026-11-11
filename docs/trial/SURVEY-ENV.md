@@ -1,5 +1,9 @@
 # latex-rs environment and test-harness survey
 
+> **Historical survey note:** paths in this report describe the tree before the
+> 2026-11-11 native-first reorganization.  Legacy crates and assets now live under
+> `legacy/`; native `lrs-vm`/`lrs-kpse` remain under `crates/`.
+
 Survey date: 2026-11-07. Checkout `/home/philip/.t3/worktrees/latex-rs/t3-6c15f86e`, commit `73345a05680e4d737fde4e3abdbe963b4cbc49fc` (clean before this file). Host: Ubuntu 25.10, Linux 6.17.0-41-generic x86_64, Intel i5-1135G7 (4C/8T), 6.6 GiB RAM, Rust/Cargo 1.99.1. Commands run from the checkout root unless another `cd` is shown.
 
 ## 1. TeX installation

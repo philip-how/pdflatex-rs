@@ -122,6 +122,10 @@ combined.
 
 ## Candidate engines
 
+Build the selected candidate first: `cargo build --release -p lrs-vm` for the
+native format engine, or `cargo build --release -p lrs-cli` for the legacy
+pipeline.  Both binaries land in the workspace `target/release/`.
+
 - `--candidate old` (default): `target/release/lrs build {main} -o {pdf}`
 - `--candidate vm`: `target/release/lrs-vm -fmt=<format> -interaction=nonstopmode {main}`
 

@@ -25,7 +25,7 @@ download, corpus run or full test was performed.
 - Native Rust shipout/PDF writer for `lrs-vm`; no `pdftex` subprocess in
   production.
 - Lossless consumption of TeX boxes/whatsits with explicit ownership.
-- Audit what in `crates/lrs-pdf` is reusable, what needs isolation, and what is
+- Audit what in `legacy/crates/lrs-pdf` is reusable, what needs isolation, and what is
   tied to the old `lrs-layout` model, calibration code, or `f64` positioning.
 - First slice: rules, basic Type1 glyphs, h/vboxes, line-broken text, genuine
   PDF.  Everything else is an explicit later layer.
@@ -40,7 +40,7 @@ download, corpus run or full test was performed.
 
 | # | Finding | Evidence |
 |---|---|---|
-| F1 | `lrs-pdf`'s public writer is not a VM backend: `write_pdf` takes `&LayoutResult`, `&FontBook`, `&ImageStore`; the crate depends on `lrs-layout`/`lrs-tex`. | `crates/lrs-pdf/src/lib.rs:5-8`, `writer.rs:109-127` |
+| F1 | `lrs-pdf`'s public writer is not a VM backend: `write_pdf` takes `&LayoutResult`, `&FontBook`, `&ImageStore`; the crate depends on `lrs-layout`/`lrs-tex`. | `legacy/crates/lrs-pdf/src/lib.rs:5-8`, `writer.rs:109-127` |
 | F2 | Old writer is float-positioned: imports `to_bp`, converts page/media/text positions through `f64`. | `writer.rs:6`, `:270-277`, `:1648-1687`, `:1744` |
 | F3 | Old writer contains calibration/substitution: hard-coded Nimbus/LM vertical metrics, `zero_lm_roman10_descriptor`, name-inferred faces, bare-article anchor offsets. | `writer.rs:38-39`, `:728-744`, `:881-887`, `:2358-2406`, `:2830-2915` |
 | F4 | Type1 support is a self-contained PFB/AFM/CharStrings parser, but encoding vocabulary is only hard-coded T1/OT1.  It does not parse `pdftex.map`, `.enc`, `/StandardEncoding`, or a font's own `/Encoding`. | `type1.rs:9-266`, `:275-308`, `:459-488`, `:493-572` |
@@ -70,7 +70,7 @@ U+0053).  This is not a used-glyph subset.  The old draft's scalar/`Vec<u16>`
 storage claim is rejected by `tounicode.c:61-130`; the corrected contract is
 §8.1.
 
-## 3. Reuse matrix for `crates/lrs-pdf`
+## 3. Reuse matrix for `legacy/crates/lrs-pdf`
 
 **Decision: do not make `lrs-vm` depend on `lrs-pdf`.**  Its public API/data
 types are the old document model.  A new `lrs-vm::pdf` module (or an isolated

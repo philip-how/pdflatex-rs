@@ -4,7 +4,7 @@
 Our PDF backend embeds TrueType (glyf) fonts.  Keeping the conversion in the
 repository makes the generated assets reproducible:
 
-    PYTHONPATH=/path/to/fonttools python3 tools/convert_fonts.py SRC OUT
+    PYTHONPATH=/path/to/fonttools python3 legacy/tools/convert_fonts.py SRC OUT
 
 Requires fontTools (pure Python).  Outlines are converted with cu2qu; hinting is
 intentionally dropped (PDF renderers rasterise at device resolution).

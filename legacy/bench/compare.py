@@ -5,7 +5,7 @@ Measures:
   * cold full compile (one pdflatex run vs one lrs run)
   * warm/edited compile latency (edit one word in the middle of the source)
 
-Usage: python3 bench/compare.py [sections...]
+Usage: python3 legacy/bench/compare.py [sections...]
 """
 import json
 import os
@@ -18,7 +18,8 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+BENCH = Path(__file__).resolve().parent
+ROOT = BENCH.parent
 LRS = ROOT / "target/release/lrs"
 PDFLATEX = Path.home() / ".TinyTeX/bin/x86_64-linux/pdflatex"
 WORK = Path(tempfile.mkdtemp(prefix="loom-bench-"))
@@ -94,7 +95,7 @@ def main():
         src = d / f"{name}.tex"
         with src.open("w") as f:
             subprocess.run(
-                [sys.executable, str(ROOT / "bench/gen_doc.py"), str(sections), "8"],
+                [sys.executable, str(BENCH / "gen_doc.py"), str(sections), "8"],
                 stdout=f,
                 check=True,
             )
@@ -104,7 +105,7 @@ def main():
         # irrelevant, but keep the inputs identical for the cold run).
         with src.open("w") as f:
             subprocess.run(
-                [sys.executable, str(ROOT / "bench/gen_doc.py"), str(sections), "8"],
+                [sys.executable, str(BENCH / "gen_doc.py"), str(sections), "8"],
                 stdout=f,
                 check=True,
             )
@@ -130,7 +131,7 @@ def main():
         }
         results.append(row)
         print(json.dumps(row), flush=True)
-    (ROOT / "bench/results.json").write_text(json.dumps(results, indent=2) + "\n")
+    (BENCH / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     shutil.rmtree(WORK, ignore_errors=True)
 
 

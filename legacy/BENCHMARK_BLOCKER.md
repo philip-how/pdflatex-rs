@@ -1,4 +1,8 @@
-# texbench blocker — exact visual/structure across the corpus
+# texbench blocker — exact visual/structure across the corpus (historical)
+
+> Historical legacy-pipeline benchmark note, retained for provenance.  It is
+> not a current native-engine acceptance claim; see
+> [`README.md`](README.md) and [`../docs/trial/PLAN.md`](../docs/trial/PLAN.md).
 
 Date: 2026-10-30
 Engine commit: 0b75e3c

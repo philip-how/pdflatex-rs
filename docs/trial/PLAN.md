@@ -41,11 +41,14 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   `\pdfadjustspacing`, `\pdfprotrudechars`, ...), not only its new
   primitives.  It executes the real `latex.ltx`, `.cls` and `.sty` files.
   It does not depend on `lrs-tex`, `lrs-layout` or `lrs-engine`.
-- User direction (2026-11-11): make `lrs-vm` the primary repository path
-  and relocate the older pipeline under `legacy/` after the current
-  performance integration. Preserve its source and buildability; update
-  Cargo, scripts and documentation together. This authorizes organizational
-  relocation, not unrelated legacy rewrites or deletion.
+- User direction (2026-11-11): `lrs-vm` is the primary repository path.  The
+  older pipeline lives together under `legacy/crates/` (`lrs-tex`,
+  `lrs-layout`, `lrs-pdf`, `lrs-engine`, `lrs-cli`); one workspace keeps it
+  buildable, while the workspace `default-members` select `lrs-vm` and
+  `lrs-kpse` so the default build/test path is native.  Legacy-only assets,
+  examples and historical benchmark material live under `legacy/`; shared
+  harnesses such as `bench/texbench` stay at the root.  This authorizes
+  organizational relocation, not legacy rewrites or deletion.
 - **Back end:** `lrs-vm` gets its own shipout/PDF writer that consumes TeX
   boxes losslessly (whatsits, `\pdfliteral`, object reservation and
   references, forms, annotations, color stack, exact shipout order).

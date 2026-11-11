@@ -1,116 +1,162 @@
-# latex-rs — Loom
+# latex-rs — native TeX engine
 
-A from-scratch, LaTeX-compatible typesetting engine in Rust, designed for
-near-instant incremental previews.
+`lrs-vm` is a from-scratch, source-faithful TeX82 + e-TeX + pdfTeX 1.40.29
+interpreter.  It executes the real `latex.ltx`, class and package code, and
+reads the installed TeX Live packages, fonts, metrics, encodings and maps
+through `lrs-kpse`, a pure-Rust kpathsea-compatible resolver.  It builds a
+genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
+without calling a TeX engine.
 
-> **Status:** early development. The engine already parses a broad LaTeX
-> subset, performs macro expansion, lays out text and mathematics, and writes
-> PDFs. The public feature matrix and benchmark numbers live in
-> [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) and
-> [`bench/RESULTS.md`](bench/RESULTS.md).
->
-> **Verification:** the `latex-semantic-v2` smoke suite (text, math, layout,
-> graphics, bibliography) matches pdfLaTeX exactly: zero changed pixels at
-> 144 and 288 DPI, identical glyph origins and bounds, paths, text spans,
-> paint order, links, fonts and document semantics.  The one normalized
-> field is pdfTeX's `/PTEX.Fullbanner` provenance string
-> (`benchmarks/v2-provenance.patch`); see
-> [`BENCHMARK_BLOCKER.md`](BENCHMARK_BLOCKER.md) for the contract and the
-> remaining paper-corpus blockers.
+> **Status:** active trial engine.  Current scoped evidence is 206 PDF tests,
+> 308 gated trace tests and a reloaded format; schema 27.  This is not a
+> full-parity or edge-case-complete claim.  See
+> [`docs/trial/PLAN.md`](docs/trial/PLAN.md) for direction and
+> [`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)
+> for the latest measured report.
 
-## Design
+## Primary crates
 
-- **TeX front end:** catcode-aware lexer, macro expansion with arguments,
-  `\def`/`\newcommand`, user environments, conditionals, counters, lengths,
-  packages-as-noops, source-aware diagnostics.
-- **LaTeX document model:** headings, paragraphs, lists, floats, tables,
-  theorems, footnotes, references, bibliography, display mathematics, and
-  two-column body flow with full-width title/abstract.
-- **Typography:** Latin Modern text and math fonts, HarfBuzz-compatible shaping
-  (via `rustybuzz`), Knuth–Plass line breaking, Liang hyphenation, TeX math
-  spacing and OpenType MATH constants.
-- **PDF:** direct PDF 1.7 writer with embedded/subset TrueType fonts,
-  PNG/JPEG images (including alpha), vector PDF figures, Unicode text mapping,
-  links, bookmarks and compressed streams. No external tools.
-- **Incremental engine:** content-addressed paragraph/math/table layout caches;
-  an edit re-shapes only affected material and repaginates from cached boxes.
+| Path | Role |
+|---|---|
+| `crates/lrs-vm` | TeX82/e-TeX/pdfTeX interpreter, page builder and PDF shipout |
+| `crates/lrs-kpse` | Rust kpathsea-compatible file resolver (`texmf.cnf`, `ls-R`) |
+| `bench/texbench` | Shared full-document differential harness and pinned corpus |
+| `scripts/` | Native format, trace, PDF-oracle and primitive-maintenance tools |
+| `docs/trial/` | Native engine plan, milestone reports and performance evidence |
+| `legacy/` | Historical Loom pipeline, kept buildable for reference (see below) |
 
-## Build
+There is one Cargo workspace.  Its default members are `lrs-vm` and
+`lrs-kpse`, so a plain `cargo build` or `cargo test` targets the native engine;
+the legacy crates are explicit `-p` or `--workspace` targets.
 
-```sh
-cargo build --release
-./target/release/lrs build examples/hello.tex
-```
+## Build and format
 
-The repository vendors Latin Modern (GUST Font License) and the public-domain
-Liang English hyphenation patterns.
-
-## CLI
+The pinned reference environment is TeX Live 2026 / TinyTeX with pdfTeX
+3.141592653-2.6-1.40.29.  The native engine uses the installation's data
+files; `pdftex`/`pdflatex` binaries are **not** used by the engine or format
+build.  The resolver finds TinyTeX automatically when it is installed at
+`~/.TinyTeX`; otherwise set `LRS_TINYTEX_BIN` to the TeX binary directory.
 
 ```sh
-lrs build paper.tex -o paper.pdf --stats
-lrs watch paper.tex              # live preview, prints edit-to-PDF latency
-lrs bench paper.tex --edits 50   # incremental latency benchmark
+cargo build --release -j1
+export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"   # fmtutil's TeX Live tree
+
+# Build a genuine pdflatex format with lrs-vm itself.  `*` enters
+# extended (e-TeX) mode, as in pdfTeX's first-input-line convention.
+mkdir -p /tmp/lrs-format && cd /tmp/lrs-format
+printf '\\input pdflatex.ini\n' > fmtbuild.tex
+/path/to/latex-rs/target/release/lrs-vm -ini -jobname=pdflatex \
+  -progname=pdflatex '*fmtbuild.tex'
+
+# Load the format and compile a real article.
+cat > hello.tex <<'EOF'
+\documentclass{article}
+\begin{document}
+Hello, native TeX.
+\end{document}
+EOF
+/path/to/latex-rs/target/release/lrs-vm -fmt=./pdflatex.lfmt \
+  -progname=pdflatex -interaction=nonstopmode hello.tex
 ```
 
-Raster images and vector PDF figures are supported directly:
+The engine writes `hello.pdf` and `hello.log`.  The format source
+`pdflatex.ini`/`latex.ltx`, packages, classes, TFM/Type1 fonts, `.enc` files
+and `pdftex.map` are resolved from the TeX installation in-process.  To
+reproduce the format build against pdfTeX's log:
 
-```tex
-\includegraphics[width=0.8\textwidth]{figures/plot.png}
-\includegraphics[scale=0.5]{figures/photo.jpg}
-\includegraphics[width=\textwidth]{figures/diagram.pdf}
+```sh
+scripts/vm-latex-fmt.sh none
 ```
 
-## Performance
-
-Measured on an Intel i5-1135G7 with a generated math-heavy corpus
-(see [`bench/RESULTS.md`](bench/RESULTS.md)):
-
-| Pages | Incremental edit-to-PDF | Warm pdflatex | Speedup |
-|---:|---:|---:|---:|
-| 17 | 6.5 ms | 109.1 ms | 16.8x |
-| 50 | 16.8 ms | 169.5 ms | 10.1x |
-| 125 | 33.3 ms | 279.5 ms | 8.4x |
-
-Cold compilation is 52.0 ms / 114.8 ms / 260.6 ms for the same corpus, also
-faster than pdflatex on this machine.
-
-![Edit-to-PDF latency benchmark](bench/speedup.png)  Incremental latency stays low because
-paragraphs, display math, vertical block material, page display lists and
-compressed PDF page streams are all content-addressed and reused.
+`scripts/vm-oracle.sh`, `scripts/pdf-oracle.sh` and the `bench/texbench`
+harness are the oracle side: they invoke pinned pdfTeX/pdflatex to create
+expected logs/PDFs.  They are test tooling, never a production fallback.
 
 ## Tests
 
 ```sh
-cargo test
-python3 bench/compare.py 8 24 60
+cargo test -j1 -p lrs-vm -p lrs-kpse
 ```
 
-The suite covers the lexer, macro expansion, LaTeX parsing, math parsing,
-Knuth–Plass layout, hyphenation and TrueType subsetting.
+On the reviewed base this is **387 passed, 0 failed, 10 ignored** across the
+native crates: 206/206 PDF tests, 145 unit tests and the trace runner's
+**308/308 gated traces** (the runner prints 308/309 because it also counts a
+non-gated format trace).  `format_reload_equivalence` runs every gated trace
+under INITEX and under the loaded format.  The ignored `article` tests are
+explicit live-oracle checks selected with `--ignored` and a retained format.
 
-## Known limitations
+The primitive matrix is generated from the engine and checked in:
+`lrs-vm --list-primitives`; see `docs/trial/PRIMITIVES.md` and
+`scripts/primitives/regenerate.sh`.
 
-This is an early engine, not a drop-in replacement for every LaTeX package.
-The supported subset and the compatibility roadmap are documented in
-[`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md).  In particular:
+## Measured performance
 
-- PDF figures are imported as vector Form XObjects, with `page=` and `trim=`
-  selection.  EPS/PostScript figures use labelled placeholders.
-- Explicit `[t]`/`[b]` floats are placed at the top/bottom of the next page.
-  Default/`[h]` figures and tables stay together with their captions and are
-  scaled down slightly when a block would otherwise overflow a page; complex
-  multi-page float queues are not yet implemented.
-- `\input`, included `.bbl` files and `\graphicspath` are supported; a
-  pre-generated `.bbl` is preferred and a built-in reader handles common
-  `.bib` entries as a fallback.  BibTeX/Biber themselves are not executed.
-- Two-column body flow, full-width front matter, page-width
-  `figure*`/`table*` floats, balanced final columns and multi-page float
-  queues are supported.  Tables wrapped in block-level `\resizebox` are not
-  yet implemented.  TikZ is not implemented.
-- Unsupported commands produce diagnostics and degrade gracefully.
+Warm-cache, fresh-process measurements on one i5-1135G7, paired against the
+pinned pdfTeX; details and raw data are in
+[`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)
+and [`docs/trial/PERFORMANCE-2026-11-11.md`](docs/trial/PERFORMANCE-2026-11-11.md).
+
+| Workload | `lrs-vm` | pdfTeX | Ratio |
+|---|---:|---:|---:|
+| 55-page article | ~205 ms | ~127.5 ms | ~1.6× slower |
+| hello article | 67.5 ms | 58.8 ms | 1.15× slower |
+| startup + format load | 44.9 ms | 40.5 ms | 1.11× slower |
+
+The measured language-tracking correction took the 55-page case from ~860 ms
+to ~205 ms: about **4.2× faster** at identical output.  No future speedup or
+edge/full-parity result is promised here.  These are native-engine numbers;
+the historical incremental figures in `legacy/bench/RESULTS.md` belong to the
+legacy pipeline and are not comparable.
+
+## Current scope and honest limits
+
+- The interpreter follows `tex.web`, `etex.ch` and pdfTeX's changes, including
+  real `latex.ltx` execution, macro expansion, boxes, paragraphs, math,
+  alignments, page building, font/map resolution, PDF shipout, links,
+  annotations, forms, images, colour and PDF import.
+- Scoped parity is measured by gate traces and committed PDF fixtures; the
+  current long article matches page count, media boxes, normalized content
+  streams, fonts/ToUnicode and 144 dpi rasters on all 55 pages, with
+  byte-identical auxiliary files in the tested cases.
+- The `.lfmt` snapshot is genuine but about 11.3 MB versus pdfTeX's 2.31 MB;
+  reload time, subsetting, dump-statistics tails and remaining profile gaps
+  are explicit debts.  Output currently embeds full Type 1 programs, so PDF
+  bytes can be larger than pdfTeX's.
+- Undefined primitives stay undefined rather than silently stubbed.  TRIP,
+  broad corpus coverage and every package/edge case are not claimed complete.
+  Whole-file PDF bytes are not a gate (object order, IDs, dates and
+  compression legitimately differ).
+- The legacy pipeline is not a fallback for unsupported native behavior.  It
+  is a separate historical implementation under `legacy/`.
+
+## Legacy pipeline
+
+The old five-crate Loom pipeline (`lrs-tex`, `lrs-layout`, `lrs-pdf`,
+`lrs-engine`, `lrs-cli`) is under `legacy/crates/` with its own assets,
+examples, historical benchmark results and docs.  It keeps its package names
+and old `lrs` CLI; it does not feed the native engine.  Explicit entry points:
+
+```sh
+cargo build --release -p lrs-cli
+./target/release/lrs build legacy/examples/hello.tex -o /tmp/legacy-hello.pdf
+cargo test -p lrs-tex -p lrs-layout -p lrs-pdf -p lrs-engine -p lrs-cli
+```
+
+See [`legacy/README.md`](legacy/README.md) for the historical benchmark
+claims, compatibility notes and limitations.  They are labelled legacy
+results, not native-engine results.
 
 ## License
 
-MIT OR Apache-2.0.  Vendored Latin Modern fonts and the public-domain Liang
-hyphenation patterns retain their own notices; see `assets/fonts/NOTICE.md`.
+`crates/lrs-vm` is **GPL-2.0-or-later**; its implementation ports routines
+from `tex.web`, `etex.ch` and pdfTeX's C sources.  `crates/lrs-kpse` and the
+legacy pipeline crates are **MIT OR Apache-2.0**.  The repository keeps
+[`LICENSE-GPL-2.0`](LICENSE-GPL-2.0), [`LICENSE-MIT`](LICENSE-MIT) and
+[`LICENSE-APACHE`](LICENSE-APACHE).  Nothing is silently relicensed.
+
+The native engine does not vendor fonts; it uses the installed TeX Live font
+files and their notices.  The legacy pipeline's vendored Latin Modern,
+DejaVu, URW and Computer Modern material retains its notices under
+[`legacy/assets/fonts/NOTICE.md`](legacy/assets/fonts/NOTICE.md); the
+public-domain Liang hyphenation patterns are under
+[`legacy/assets/hyphen/`](legacy/assets/hyphen/).

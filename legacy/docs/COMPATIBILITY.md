@@ -1,4 +1,7 @@
-# LaTeX compatibility
+# LaTeX compatibility (legacy pipeline, historical)
+
+> This document describes the legacy Loom pipeline, not the native `lrs-vm`
+> engine.  The primary engine is documented in [`../../README.md`](../../README.md).
 
 This is a living document.  The goal is correctness-first compatibility with
 the document-level LaTeX that authors actually write, not byte-for-byte
