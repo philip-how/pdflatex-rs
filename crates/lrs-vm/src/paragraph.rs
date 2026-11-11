@@ -106,6 +106,7 @@ impl Vm {
         let lang = if (0..=255).contains(&language) { language } else { 0 };
         // tex.web `@'100` and `@'200000` are octal 64 and 65536.
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
+        self.cur_list.clang = lang;
         if indented {
             let indent = self.eqtb.dimen_par(PAR_INDENT_CODE);
             let b = self.nodes.alloc(Node::HList(BoxNode::empty(indent)));
@@ -207,17 +208,7 @@ impl Vm {
         }
         let language = self.eqtb.int_par(LANGUAGE_CODE);
         let language = if (0..=255).contains(&language) { language } else { 0 };
-        let mut clang = self.cur_list.prev_graf % 65_536;
-        let mut p = self.cur_list.head;
-        while let Some(id) = p {
-            if let Some(Node::Whatsit(crate::nodes::Whatsit::Language { number, .. })) =
-                self.nodes.get(id)
-            {
-                clang = *number;
-            }
-            p = self.nodes.link(id);
-        }
-        if language != clang {
+        if language != self.cur_list.clang {
             let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
             let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
             let w = self
@@ -228,6 +219,7 @@ impl Vm {
                     right_hyphen_min: right,
                 }));
             self.tail_append(w);
+            self.cur_list.clang = language;
         }
     }
 
@@ -1077,6 +1069,7 @@ impl Vm {
         } else {
             value
         };
+        self.cur_list.clang = language;
         let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
         let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
         if let Some(Node::Whatsit(crate::nodes::Whatsit::Language {
