@@ -1621,7 +1621,8 @@ pub struct SemanticNest {
     /// `clang` (`pdftex.web` §1054, `aux.hh.rh`): the hyphenation language
     /// currently active in this horizontal list.  Runtime-only word-list
     /// state; the format loader discards `cur_list`/`nest`, so keeping it
-    /// out of the snapshot preserves the schema-26 format bytes.
+    /// out of the serialized representation preserves the schema-27 format
+    /// bytes and the retained format.
     #[serde(skip)]
     pub clang: i32,
     pub mode_line: i32,
