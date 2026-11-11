@@ -237,6 +237,7 @@ impl FormatState {
             pdf_objects,
             pdf_images,
             pdf_image_data: _,
+            pdf_imports: _,
             input_stack,
             buffer,
             first,
@@ -505,14 +506,17 @@ impl FormatState {
         let resolver = TokenResolver::new(self.token_lists);
         let eqtb = crate::eqtb::Eqtb::restore_format(self.eqtb, &resolver)?;
         let nodes = crate::nodes::NodeArena::restore_format(self.nodes, &resolver)?;
-        let pdf_objects = crate::pdf::object::ObjectStore::from_table(
-            self.pdf_objects,
-            &resolver,
-        )?;
+        let pdf_objects = crate::pdf::object::ObjectStore::from_table(self.pdf_objects, &resolver)?;
         // Source `undumpimagemeta` reopens every image file after restoring
         // its dumped metadata; missing/replaced files are typed load errors.
-        let (pdf_images, image_bytes) = crate::pdf::image::ImageStore::from_table(self.pdf_images)
-            .map_err(|e| e.message().to_string())?;
+        let (pdf_images, image_bytes, loaded_pdf_sources) =
+            crate::pdf::image::ImageStore::from_table(
+                self.pdf_images,
+                eqtb.int_par(crate::eqtb::PDF_MAJOR_VERSION_CODE),
+                eqtb.int_par(crate::eqtb::PDF_MINOR_VERSION_CODE),
+                eqtb.int_par(crate::eqtb::PDF_INCLUSION_ERRORLEVEL_CODE),
+            )
+            .map_err(|e| String::from_utf8_lossy(&e.message_bytes()).into_owned())?;
         // Source `obj_xform_box`/`pdf_mem` point into dumped TeX node memory.
         // Valid formats always resolve; an invalid persisted form/image graph
         // is a typed error before any reference can reach a stale slot.
@@ -557,10 +561,7 @@ impl FormatState {
                         .split_first
                         .map(|id| resolver.resolve(id))
                         .transpose()?,
-                    split_bot: marks
-                        .split_bot
-                        .map(|id| resolver.resolve(id))
-                        .transpose()?,
+                    split_bot: marks.split_bot.map(|id| resolver.resolve(id)).transpose()?,
                 },
             );
         }
@@ -586,6 +587,7 @@ impl FormatState {
             pdf_objects,
             pdf_images,
             pdf_image_data,
+            pdf_imports: crate::pdf::import::SourceCache::from_loaded(loaded_pdf_sources),
             input_stack,
             buffer: self.buffer,
             first: self.first,
@@ -692,8 +694,8 @@ impl FormatState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ids::TokenList;
     use crate::Vm;
+    use crate::ids::TokenList;
 
     #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
@@ -704,11 +706,13 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, second, true);
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
-        assert!(!state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            !state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
@@ -719,17 +723,19 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, list, true);
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
-        assert!(state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
     fn leader_nodes_and_an_open_leader_context_survive_a_snapshot() {
         use crate::eqtb::GlueSpec;
-        use crate::nodes::{BoxContext, BoxNode, LeaderKind, Node, A_LEADERS};
+        use crate::nodes::{A_LEADERS, BoxContext, BoxNode, LeaderKind, Node};
 
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let rule = vm.nodes.alloc(Node::Rule {
@@ -821,9 +827,7 @@ mod tests {
 
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let page_box = vm.nodes.alloc(Node::HList(BoxNode::empty(65536)));
-        let ins_list = vm
-            .nodes
-            .alloc(Node::HList(BoxNode::empty(32768)));
+        let ins_list = vm.nodes.alloc(Node::HList(BoxNode::empty(32768)));
         let held = vm.nodes.alloc(Node::Ins {
             subtype: 3,
             float_cost: 100,
@@ -901,26 +905,24 @@ mod tests {
 
     #[test]
     fn literal_and_colorstack_whatsits_roundtrip_with_shared_tokens() {
-        use crate::nodes::{
-            ColorStackCommand, LiteralMode, Node, PdfWhatsit, Whatsit,
-        };
+        use crate::nodes::{ColorStackCommand, LiteralMode, Node, PdfWhatsit, Whatsit};
 
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let shared = TokenList::new(vec![Token::letter(b'R'), Token::space()]);
-        let literal = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::Literal {
+        let literal = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal {
                 late: true,
                 mode: LiteralMode::DirectPage,
                 tokens: shared.clone(),
-            },
-        )));
-        let stack = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::ColorStack {
+            })));
+        let stack = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::ColorStack {
                 stack: 3,
                 command: ColorStackCommand::Push,
                 tokens: Some(shared.clone()),
-            },
-        )));
+            })));
         let copy = vm.nodes.copy_node_list(Some(literal)).unwrap();
         assert_ne!(copy, literal);
         match vm.nodes.get(copy) {
@@ -939,7 +941,10 @@ mod tests {
             Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal { late, mode, tokens }))) => {
                 assert!(*late);
                 assert_eq!(*mode, LiteralMode::DirectPage);
-                assert_eq!(tokens.as_slice(), &[Token::letter(b'R'), Token::space()][..]);
+                assert_eq!(
+                    tokens.as_slice(),
+                    &[Token::letter(b'R'), Token::space()][..]
+                );
             }
             other => panic!("literal lost in format: {other:?}"),
         }
@@ -964,18 +969,18 @@ mod tests {
         use crate::nodes::{Node, PdfWhatsit, Whatsit};
 
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
-        let shared = TokenList::new(vec![
-            Token::other(b'1'),
-            Token::space(),
-            Token::other(b'0'),
-        ]);
-        let matrix = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::SetMatrix {
+        let shared = TokenList::new(vec![Token::other(b'1'), Token::space(), Token::other(b'0')]);
+        let matrix = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::SetMatrix {
                 tokens: shared.clone(),
-            },
-        )));
-        let save = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Save)));
-        let restore = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Restore)));
+            })));
+        let save = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Save)));
+        let restore = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Restore)));
         let copy = vm.nodes.copy_node_list(Some(matrix)).unwrap();
         match vm.nodes.get(copy) {
             Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::SetMatrix { tokens }))) => {
@@ -1054,11 +1059,13 @@ mod tests {
         vm.eqtb.assign_toks_reg(1, list, true);
         let first = FormatState::capture(vm.state).restore().unwrap();
         let second = FormatState::capture(first).restore().unwrap();
-        assert!(second
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(1)));
+        assert!(
+            second
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(1))
+        );
     }
 
     #[test]
@@ -1087,29 +1094,35 @@ mod tests {
         let second: FormatState = bincode::deserialize(&bytes).unwrap();
         let first = first.restore().unwrap();
         let second = second.restore().unwrap();
-        assert!(first
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&first.eqtb.toks_regs.get(1)));
-        assert!(second
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(1)));
-        assert!(!first
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&second.eqtb.toks_regs.get(0)));
+        assert!(
+            first
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&first.eqtb.toks_regs.get(1))
+        );
+        assert!(
+            second
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(1))
+        );
+        assert!(
+            !first
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&second.eqtb.toks_regs.get(0))
+        );
     }
 
     #[test]
     fn live_alignment_state_and_alignrecord_templates_survive_a_snapshot() {
         use crate::align::AlignStackLevel;
-        use crate::eqtb::TAB_SKIP_CODE;
         use crate::eqtb::GlueSpec;
-        use crate::nodes::{Node, UnsetNode, NULL_FLAG};
+        use crate::eqtb::TAB_SKIP_CODE;
+        use crate::nodes::{NULL_FLAG, Node, UnsetNode};
         use crate::token::Token;
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         // Both templates share one token list; the snapshot must preserve
@@ -1123,7 +1136,10 @@ mod tests {
             subtype: TAB_SKIP_CODE as u8 + 1,
             leader: None,
         });
-        let span = vm.nodes.alloc(Node::Span { width: 456, span: 1 });
+        let span = vm.nodes.alloc(Node::Span {
+            width: 456,
+            span: 1,
+        });
         let rec = vm.nodes.alloc(Node::Unset(UnsetNode {
             width: 456,
             height: 0,
@@ -1180,10 +1196,7 @@ mod tests {
         let u = saved.u_part.as_ref().expect("u template");
         let v = saved.v_part.as_ref().expect("v template");
         assert!(u.ptr_eq(v), "u/v sharing was not preserved");
-        assert_eq!(
-            u.as_slice(),
-            &[Token::letter(b'a'), Token::tab()][..]
-        );
+        assert_eq!(u.as_slice(), &[Token::letter(b'a'), Token::tab()][..]);
         let Some(Node::Span { width, span: count }) = state.nodes.get(span) else {
             panic!("span node did not survive the snapshot");
         };
@@ -1194,7 +1207,7 @@ mod tests {
     fn live_mathlists_and_paragraph_nests_survive_a_snapshot() {
         use crate::cmd::{HMODE, MMODE};
         use crate::nodes::{
-            MathField, MathTarget, NoadField, NoadNode, Node, SemanticNest, FRACTION_NOAD, ORD_NOAD,
+            FRACTION_NOAD, MathField, MathTarget, NoadField, NoadNode, Node, ORD_NOAD, SemanticNest,
         };
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let font = crate::ids::FontId(0);
@@ -1322,10 +1335,12 @@ mod tests {
 
         let reloaded: FormatState = bincode::deserialize(&bytes).unwrap();
         let state = reloaded.restore().unwrap();
-        assert!(state
-            .eqtb
-            .toks_regs
-            .get(0)
-            .ptr_eq(&state.eqtb.toks_regs.get(1)));
+        assert!(
+            state
+                .eqtb
+                .toks_regs
+                .get(0)
+                .ptr_eq(&state.eqtb.toks_regs.get(1))
+        );
     }
 }

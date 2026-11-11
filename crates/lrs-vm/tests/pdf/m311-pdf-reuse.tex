@@ -1,0 +1,15 @@
+% M3.11 repeated refs/copies: the same source page is included twice with
+% different dimensions; fonts, nested XObjects and the page group are copied
+% per inclusion while the form resource name stays page-local.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfximage page 1 {pdf-text.pdf}
+\shipout\vbox{%
+  \hbox{\pdfrefximage\pdflastximage\kern 5bp \pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\setbox0=\hbox{\pdfrefximage\pdflastximage}\copy0\box0}}
+\pdfximage width 40bp page 1 mediabox {pdf-inherited.pdf}
+\shipout\vbox{\hbox{\pdfrefximage\pdflastximage}}
+\end

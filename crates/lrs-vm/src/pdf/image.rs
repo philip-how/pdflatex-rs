@@ -7,10 +7,10 @@
 //! byte-level PNG/JPEG readers.  Emitted streams/dictionaries are runtime
 //! only and live with the rest of the PDF writer.
 //!
-//! PDF page import and JBIG2 are deliberately visible boundaries: their
-//! headers/extensions are recognised exactly as the source detects them, then
-//! the scan fails instead of substituting an external renderer or a fake
-//! image.
+//! PDF page import is implemented separately in `pdf::import`; the byte
+//! reader here keeps PNG/JPEG metadata and deliberately rejects direct PDF
+//! parsing (the page selector and page box are part of the inclusion API).
+//! JBIG2 remains a visible boundary.
 
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +46,10 @@ pub struct ImageConfig {
     pub image_gamma: i32,
     pub hicolor: bool,
     pub apply_gamma: bool,
+    /// `fixed_inclusion_copy_font` frozen by `check_pdfversion`
+    /// (`pdftex.web:15491`): 0 enables embedded-font replacement, 1 copies
+    /// the source program.  Later parameter changes are ignored, as source.
+    pub copy_fonts: bool,
 }
 
 /// Source `IMAGE_COLOR_*` ProcSet flags (`image.h`).
@@ -53,10 +57,10 @@ pub const IMAGE_COLOR_B: u8 = 1;
 pub const IMAGE_COLOR_C: u8 = 2;
 pub const IMAGE_COLOR_I: u8 = 4;
 
-/// Source `IMAGE_TYPE_PNG`/`IMAGE_TYPE_JPG`.  Unsupported source kinds are
-/// not representable in a persisted table; they fail at scan time.
+/// Source `IMAGE_TYPE_PDF`/`IMAGE_TYPE_PNG`/`IMAGE_TYPE_JPG`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PdfImageKind {
+    Pdf,
     Png,
     Jpeg,
 }
@@ -64,10 +68,25 @@ pub enum PdfImageKind {
 impl PdfImageKind {
     pub fn source_code(self) -> i32 {
         match self {
+            PdfImageKind::Pdf => 1,
             PdfImageKind::Png => 2,
             PdfImageKind::Jpeg => 3,
         }
     }
+
+    pub fn is_pdf(self) -> bool {
+        self == PdfImageKind::Pdf
+    }
+}
+
+/// Source `pdf_image_struct` fields that `dumpimagemeta` persists for a PDF
+/// page: page box selector and resolved page number.  Rotation is not dumped
+/// by pinned pdfTeX; this port persists it as bounded typed recovery so a
+/// reloaded page is placed identically (see `M3-PDF-IMPORT.md`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PdfImageMeta {
+    pub page_box: i32,
+    pub selected_page: i32,
 }
 
 /// The source `image_entry` fields pdfTeX actually dumps
@@ -86,6 +105,14 @@ pub struct ImageEntry {
     pub pages: i32,
     pub colorspace_ref: i32,
     pub group_ref: i32,
+    /// Source `img_rotate`; `0` for PNG/JPEG.
+    pub rotate: i32,
+    /// Source `pdf_ptr(img)->orig_x`/`orig_y` in sp (`0` for rasters).
+    pub orig_x: i32,
+    pub orig_y: i32,
+    /// PDF page-selection metadata (`dumpimagemeta`'s `page_box` and
+    /// `selected_page`); `None` for PNG/JPEG.
+    pub pdf: Option<PdfImageMeta>,
 }
 
 /// Persistent image table (`dumpimagemeta`/`undumpimagemeta`) plus the two
@@ -103,6 +130,9 @@ pub struct ImageTable {
 /// `undumpimagemeta`, and refreshes the source metadata before use.
 pub struct ImageStore {
     table: ImageTable,
+    /// Warnings produced while reopening PDF images at undump; the caller
+    /// prints them with the source `pdftex_warn` file prefix.
+    load_warnings: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 impl Default for ImageStore {
@@ -115,18 +145,73 @@ impl ImageStore {
     pub fn new() -> ImageStore {
         ImageStore {
             table: ImageTable::default(),
+            load_warnings: Vec::new(),
         }
     }
 
-    pub fn from_table(table: ImageTable) -> Result<(ImageStore, Vec<Vec<u8>>), ImageError> {
+    /// `undumpimagemeta` reopens every image and re-reads the metadata.  PDF
+    /// pages are re-selected by their dumped page number and page-box code;
+    /// the current major/minor/error-level parameters are the live eqtb
+    /// values, exactly as the source passes them to `undumpimagemeta`.
+    pub fn from_table(
+        table: ImageTable,
+        major: i32,
+        minor: i32,
+        errorlevel: i32,
+    ) -> Result<
+        (
+            ImageStore,
+            Vec<Vec<u8>>,
+            Vec<(Vec<u8>, Option<std::path::PathBuf>, crate::pdf::import::SourceDocument)>,
+        ),
+        ImageError,
+    > {
         let mut bytes = Vec::with_capacity(table.entries.len());
         let mut entries = Vec::with_capacity(table.entries.len());
+        let mut load_warnings = Vec::new();
+        let mut loaded_sources = Vec::new();
         for mut entry in table.entries {
             let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
                 .ok_or(ImageError::NotFound)?;
+            let path = file.0.clone();
             let data = crate::host::Host::read_file(&file.0).ok_or(ImageError::NotFound)?;
-            let parsed = parse_image(&data, Some(entry.kind))?;
-            apply_metadata(&mut entry, &parsed);
+            if entry.kind == PdfImageKind::Pdf {
+                let pdf = entry.pdf.as_ref().ok_or(ImageError::Corrupt(
+                    "PDF image metadata missing from format",
+                ))?;
+                let source =
+                    crate::pdf::import::SourceDocument::open(&data).map_err(import_image_error)?;
+                let (info, warnings) = source
+                    .page_info(None, pdf.selected_page, pdf.page_box, major, minor)
+                    .map_err(import_image_error)?;
+                for warning in warnings {
+                    if errorlevel > 0 {
+                        return Err(import_image_error(warning));
+                    }
+                    if errorlevel == 0 {
+                        load_warnings.push((entry.name.clone(), warning.message()));
+                    }
+                }
+                // `undumpimagemeta` calls `read_pdf_info`, so every dumped
+                // PDF row is one find/add occurrence even if the parsed
+                // document is reused for the next row of the same file.
+                loaded_sources.push((entry.name.clone(), Some(path), source));
+                entry.width = info.width;
+                entry.height = info.height;
+                entry.pages = info.pages;
+                entry.orig_x = info.orig_x;
+                entry.orig_y = info.orig_y;
+                entry.rotate = info.rotate;
+                entry.x_res = 0;
+                entry.y_res = 0;
+                entry.color = 0;
+                // `img_group_ref` is a dumped field; undump keeps it (-1
+                // before writing, a real group object number after writing).
+                // Do not derive it from the reopened page.
+            } else {
+                let parsed = parse_image(&data, Some(entry.kind))?;
+                apply_metadata(&mut entry, &parsed);
+            }
             entries.push(entry);
             bytes.push(data);
         }
@@ -137,13 +222,19 @@ impl ImageStore {
                     count: table.count,
                     last: table.last,
                 },
+                load_warnings,
             },
             bytes,
+            loaded_sources,
         ))
     }
 
     pub fn capture_table(&self) -> ImageTable {
         self.table.clone()
+    }
+
+    pub fn take_load_warnings(&mut self) -> Vec<(Vec<u8>, Vec<u8>)> {
+        std::mem::take(&mut self.load_warnings)
     }
 
     pub fn count(&self) -> i32 {
@@ -213,8 +304,14 @@ pub fn scale_image(
     default_res: i32,
 ) -> Result<((i32, i32, i32), Vec<ImageScaleWarning>), ImageError> {
     let mut warnings = Vec::new();
-    let x = parsed.width;
-    let y = parsed.height;
+    // `scale_image` swaps x/y for PDF pages rotated by 90/270; raster images
+    // keep their natural dimensions.
+    let (x, y) =
+        if parsed.kind == PdfImageKind::Pdf && (parsed.rotate == 90 || parsed.rotate == 270) {
+            (parsed.height, parsed.width)
+        } else {
+            (parsed.width, parsed.height)
+        };
     let mut xr = parsed.x_res;
     let mut yr = parsed.y_res;
     if xr > 65535 || yr > 65535 {
@@ -233,7 +330,11 @@ pub fn scale_image(
     let running = |v: i32| v == crate::nodes::NULL_FLAG;
     let mut w = 0i32;
     let mut h = 0i32;
-    if running(width) && running(height) {
+    if parsed.kind == PdfImageKind::Pdf {
+        // PDF pages carry their natural size in sp; no pixel resolution.
+        w = x;
+        h = y;
+    } else if running(width) && running(height) {
         let mut xr = xr;
         let mut yr = yr;
         let default_res = default_res.clamp(0, 65535);
@@ -285,6 +386,15 @@ pub struct ParsedImage {
     pub y_res: i32,
     pub color: u8,
     pub pages: i32,
+    /// Selected PDF page rotation (`0` for PNG/JPEG).
+    pub rotate: i32,
+    /// PDF page `orig_x`/`orig_y` in sp (`0` for PNG/JPEG).
+    pub orig_x: i32,
+    pub orig_y: i32,
+    /// Selected PDF page has `/Group` (false for PNG/JPEG).
+    pub has_page_group: bool,
+    /// PDF page-box selector and selected page (for persistence).
+    pub pdf: Option<PdfImageMeta>,
     /// PNG bit depth / JPEG bits per component (`imagecolordepth`).
     pub colordepth: i32,
     /// Explicit alpha channel (`png_get_color_type` 4/6); tRNS alone does not
@@ -304,6 +414,8 @@ pub enum ImageError {
     UnsupportedJbig2,
     Corrupt(&'static str),
     Unsupported(&'static str),
+    /// A typed `read_pdf_info`/`write_epdf` error with source bytes.
+    Import(Vec<u8>),
 }
 
 impl ImageError {
@@ -312,16 +424,26 @@ impl ImageError {
             ImageError::NotFound => "cannot find image file",
             ImageError::ReadingFailed => "reading image file failed",
             ImageError::UnknownType => "unknown type of image",
-            ImageError::UnsupportedPdf => {
-                "PDF page import is not implemented in this image-only slice"
-            }
+            ImageError::UnsupportedPdf => "PDF page needs page selection metadata",
             ImageError::UnsupportedJbig2 => {
                 "JBIG2 image inclusion is not implemented in this image-only slice"
             }
             ImageError::Corrupt(what) => what,
             ImageError::Unsupported(what) => what,
+            ImageError::Import(_) => "PDF inclusion failed",
         }
     }
+
+    pub fn message_bytes(&self) -> Vec<u8> {
+        match self {
+            ImageError::Import(bytes) => bytes.clone(),
+            other => other.message().as_bytes().to_vec(),
+        }
+    }
+}
+
+fn import_image_error(error: crate::pdf::import::ImportError) -> ImageError {
+    ImageError::Import(error.message())
 }
 
 fn apply_metadata(entry: &mut ImageEntry, parsed: &ParsedImage) {
@@ -381,6 +503,7 @@ fn parse_image_inner(
     match kind {
         PdfImageKind::Png => parse_png(data),
         PdfImageKind::Jpeg => parse_jpeg(data),
+        PdfImageKind::Pdf => Err(ImageError::UnsupportedPdf),
     }
 }
 
@@ -523,6 +646,11 @@ fn parse_jpeg(data: &[u8]) -> Result<ParsedImage, ImageError> {
                     y_res,
                     color,
                     pages: 1,
+                    rotate: 0,
+                    orig_x: 0,
+                    orig_y: 0,
+                    has_page_group: false,
+                    pdf: None,
                     colordepth: bits as i32,
                     has_alpha_channel: false,
                     png: None,
@@ -829,6 +957,11 @@ fn parse_png(data: &[u8]) -> Result<ParsedImage, ImageError> {
         y_res,
         color,
         pages: 1,
+        rotate: 0,
+        orig_x: 0,
+        orig_y: 0,
+        has_page_group: false,
+        pdf: None,
         colordepth: info.bit_depth as i32,
         has_alpha_channel: has_alpha,
         png: Some(info.clone()),
@@ -960,19 +1093,16 @@ fn sample_at(
                 return Ok(0);
             }
             let bit = x * depth as usize;
-            let byte = *row.get(bit / 8).ok_or(png_error("libpng: internal error"))?;
+            let byte = *row
+                .get(bit / 8)
+                .ok_or(png_error("libpng: internal error"))?;
             let shift = 8 - depth as usize - (bit % 8);
             Ok((byte >> shift) as u16 & ((1u16 << depth) - 1))
         }
     }
 }
 
-fn unfilter_row(
-    filter: u8,
-    row: &mut [u8],
-    prev: &[u8],
-    bpp: usize,
-) -> Result<(), ImageError> {
+fn unfilter_row(filter: u8, row: &mut [u8], prev: &[u8], bpp: usize) -> Result<(), ImageError> {
     match filter {
         0 => {}
         1 => {
@@ -1207,7 +1337,10 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         _ => 255u8,
                     };
                     if out_depth < 8 {
-                        data.resize(row_start + (info.width as usize * out_depth as usize + 7) / 8, 0);
+                        data.resize(
+                            row_start + (info.width as usize * out_depth as usize + 7) / 8,
+                            0,
+                        );
                         pack_sample(&mut data[row_start..], x as usize, out_depth, gray);
                     } else {
                         // libpng expands sub-byte gray to 8 bits with full
@@ -1219,12 +1352,7 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                         } else {
                             gray
                         };
-                        write_source_sample(
-                            &mut data,
-                            gray,
-                            samples.bit_depth,
-                            out_depth,
-                        );
+                        write_source_sample(&mut data, gray, samples.bit_depth, out_depth);
                     }
                     if alpha_out {
                         smask.push(alpha);
@@ -1240,11 +1368,7 @@ pub fn png_output(info: &PngInfo, options: &PngOptions) -> Result<PngOutput, Ima
                 2 => {
                     let (r, g, b) = (px[0], px[1], px[2]);
                     let alpha = match trns_rgb {
-                        Some((tr, tg, tb))
-                            if version_alpha && r == tr && g == tg && b == tb =>
-                        {
-                            0u8
-                        }
+                        Some((tr, tg, tb)) if version_alpha && r == tr && g == tg && b == tb => 0u8,
                         _ => 255u8,
                     };
                     write_source_sample(&mut data, r, samples.bit_depth, out_depth);
@@ -1363,6 +1487,11 @@ mod tests {
             y_res: 0,
             color: IMAGE_COLOR_B,
             pages: 1,
+            rotate: 0,
+            orig_x: 0,
+            orig_y: 0,
+            has_page_group: false,
+            pdf: None,
             colordepth: 8,
             has_alpha_channel: false,
             png: None,
@@ -1382,7 +1511,10 @@ mod tests {
 
     #[test]
     fn truncated_and_unknown_files_are_typed_errors() {
-        assert_eq!(parse_image(b"", None).unwrap_err(), ImageError::ReadingFailed);
+        assert_eq!(
+            parse_image(b"", None).unwrap_err(),
+            ImageError::ReadingFailed
+        );
         assert_eq!(
             parse_image(b"not an image at all", None).unwrap_err(),
             ImageError::UnknownType

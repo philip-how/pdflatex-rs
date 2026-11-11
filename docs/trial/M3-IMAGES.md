@@ -165,10 +165,9 @@ PDF tests use explicit `run_recovered` assertions for intentional recoveries;
 
 ## Unsupported first-slice boundaries (visible)
 
-- PDF page import is **not implemented**.  A `%PDF-` header or `.pdf`
-  extension fails visibly with `PDF page import is not implemented in this
-  image-only slice`; no external renderer, `lopdf` page import or fake image
-  handle is used.  This is the next blocker, not a silent fallback.
+- PDF page import was the next slice after this image work; it is now
+  implemented in `M3-PDF-IMPORT.md` (schema 27).  This image document remains
+  the schema-26 historical record for PNG/JPEG XObjects.
 - JBIG2 image inclusion is a visible boundary (its magic/extension is
   recognised and rejected).
 - `\pdfimageapplygamma=1` is a visible boundary for PNG.  `\pdfimagegamma`
@@ -260,12 +259,9 @@ and fonts/CMaps match the oracle (`/tmp/opencode/gx`; committed ignored gate
 
 ## Next blocker
 
-PDF/bitmap page import: a bounded PDF object/stream parser, page-tree and
-box selection, imported page resources/fonts/transparency groups, and
-encryption handling.  Until that exists, `page=`, `named` and PDF page-box
-selection remain parse-only grammar for raster files and any `%PDF-` input
-fails visibly.  There is no claim of full `graphicx` image parity beyond the
-genuinely supported PNG/JPEG features above.
+PDF page import is implemented in `M3-PDF-IMPORT.md` (schema 27).  Remaining
+image-layer boundaries: JBIG2, `\pdfimageapplygamma=1`, font replacement for
+included PDF fonts, output object streams and broad `graphicx`/corpus parity.
 
 ## Focused review correction
 

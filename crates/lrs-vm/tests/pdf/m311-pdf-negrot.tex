@@ -1,0 +1,13 @@
+% M3.11 negative and equivalent >360 page rotations use the normalized
+% PageAttrs value for the inclusion Matrix.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=300bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{%
+  \hbox{\pdfximage page 1 {pdf-negrot.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 2 {pdf-negrot.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 3 {pdf-negrot.pdf}\pdfrefximage\pdflastximage}}
+\end

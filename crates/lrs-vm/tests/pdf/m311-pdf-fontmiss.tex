@@ -1,0 +1,10 @@
+% M3.11 first PostScript link has no available program: the source
+% `lookup_fontmap` finds no valid replacement and copies the embedded font.
+% A later same-name alias must not be selected in its place.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

@@ -1,0 +1,11 @@
+% M3.11 alpha image plus an included PDF page group on the same page: the
+% source's page-group object allocation/reset order is observable.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{%
+  \hbox{\pdfximage width 10bp {rgba8.png}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 1 mediabox {pdf-inherited.pdf}\pdfrefximage\pdflastximage}}
+\end
