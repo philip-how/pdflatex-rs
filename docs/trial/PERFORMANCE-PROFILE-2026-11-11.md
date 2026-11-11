@@ -42,8 +42,10 @@ pdfTeX falls from 6.75× to 1.60×.  PDF size, RSS and output content are
 unchanged.  Raw data: `raw/baseline-long.json`,
 `raw/candidate-all.json`, `raw/candidate-long-run2.json`,
 `raw/candidate-long-repro.json` and the matching `*-samples.csv` files.  The
-last row is a clean `repro.sh` run: it rebuilt the candidate binary from
-`c00c99b` to the same sha256 (`cafe…`) and reproduced the ratio independently.
+last row is a clean `repro.sh` run: it rebuilt the candidate binary with the
+same engine source as `c00c99b` (then-current HEAD was the docs-only
+`1d81b47`) to the same sha256 (`cafe…`) and reproduced the ratio
+independently.
 
 Controls from the same candidate release (the original report measured the
 same baseline binary hash) show no broad regression:
