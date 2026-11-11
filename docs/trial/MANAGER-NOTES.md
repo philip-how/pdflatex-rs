@@ -14,6 +14,9 @@ Source-backed SemanticNest::clang removes the scan: 860.198ms -> 204.616ms,
 Candidate is schema26 baseline; next DeepSeek task integrates into current
 schema27 and verifies current-source benchmark/output/full tests, then ONE
 focused SolHIGH correctness review before merge. No further optimization yet.
+User additionally authorizes making lrs-vm the repository focus and moving
+the old pipeline under legacy/. Queue this AFTER current performance
+integration; do not move paths underneath the running delegate.
 Next pricing pause2026-11-12T00:55:00.000Z verified at12:06UTC enabled,
 bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
 
@@ -112,7 +115,9 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    xcolor/hyperref/nativeimages/form articles match scoped PDF/font/aux gates.
    Source-invalid freed-object typed recovery and remaining profile gaps
    remain explicit; no whole-M1/PDF parity, dump-statistics tail differs.
-3. **Performance integration next:** completed profile7b445e8/code c00c99b
+3. **Performance integration running:** DeepSeek task
+   a7d5ae1f-fd8e-46ac-809b-070cba501fba; hardstop2026-11-12T00:55Z.
+   Completed profile7b445e8/code c00c99b
    replaces quadratic language scan with cached source clang state. Baseline
    860.198ms vs candidate204.616ms/reference127.541ms, repeated1.59–1.60x
    reference ratio, controls unchanged. Report PERFORMANCE-PROFILE-2026-11-11.md
@@ -127,7 +132,27 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
    CMap/aux match. RSS~46.6vs25–28MB. New isolated profile candidate improves long case4.2x, pending integration
    and review. Output fullType1fonts larger.
-5. Later: threads/structure destinations, outputobjectstreams, generalspecials,
+5. **User-authorized repository reorganization (after performance work):**
+   Make crates/lrs-vm + crates/lrs-kpse the primary workspace/default build.
+   Move old lrs-tex/layout/pdf/engine/cli together under legacy/crates/;
+   preserve package names, buildability and source. Keep one workspace unless
+   evidence warrants otherwise; default-members should select native crates.
+   Root README must describe native engine, genuine format/build/package
+   workflow, scoped parity, GPL-vs-legacy licensing, current measured
+   performance and honest limitations. Archive old README/benchmark claims
+   with legacy rather than presenting old incremental results as native.
+   Classify old bench/examples/docs/assets/scripts by actual consumers;
+   relocate only legacy-only material, retain shared assets and native oracle
+   harnesses. Fix Cargo paths, include_str!/assets paths, scripts, links and
+   workflow references; leave Actions disabled. Preserve historical raw
+   reports as historical evidence with clear labels. No engine semantic
+   changes, crate renaming or history rewrite as part of this task.
+   Verify native full checks + legacy cargo build/tests and path-sensitive
+   smoke commands; report root/default workspace targets and moved paths.
+   User request supersedes the older PLAN instruction against refactoring
+   the old pipeline ONLY for this organizational relocation. Implementation
+   via DeepSeek, batched focused review if substantive risks remain.
+6. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
    except user explicitly prioritized this performance investigation now.
    No PRs/Actions; local checks. Managerbrief/DeepSeekengineering/batchedGPT.

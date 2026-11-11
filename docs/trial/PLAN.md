@@ -41,8 +41,11 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
   `\pdfadjustspacing`, `\pdfprotrudechars`, ...), not only its new
   primitives.  It executes the real `latex.ltx`, `.cls` and `.sty` files.
   It does not depend on `lrs-tex`, `lrs-layout` or `lrs-engine`.
-- The old pipeline stays untouched and working until `lrs-vm` beats it on
-  the corpus.  Do not delete or refactor it.
+- User direction (2026-11-11): make `lrs-vm` the primary repository path
+  and relocate the older pipeline under `legacy/` after the current
+  performance integration. Preserve its source and buildability; update
+  Cargo, scripts and documentation together. This authorizes organizational
+  relocation, not unrelated legacy rewrites or deletion.
 - **Back end:** `lrs-vm` gets its own shipout/PDF writer that consumes TeX
   boxes losslessly (whatsits, `\pdfliteral`, object reservation and
   references, forms, annotations, color stack, exact shipout order).
