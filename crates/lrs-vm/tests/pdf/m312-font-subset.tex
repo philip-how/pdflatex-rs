@@ -1,0 +1,17 @@
+% M3.12 genuine Type1 subsetting union: one EC program used at two sizes,
+% an inline Form XObject, a leader box and a late-page glyph.  The subset
+% must contain the union of every painted code, including \char224 which
+% first appears on page 3, and its callsubr closure.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=120bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\ec=ecrm1000 at 10pt
+\font\big=ecrm1000 at 20pt
+\font\cm=cmr10 at 10pt
+\setbox0=\hbox{\ec Form\char233}
+\pdfxform0
+\shipout\hbox{\cm Hello \ec A\char233 \big Z\pdfrefxform\pdflastxform}
+\shipout\hbox{\leaders\hbox{\ec\char231}\hskip 60pt\cm Late Q}
+\shipout\hbox{\ec ffi\char224\char233}
+\end

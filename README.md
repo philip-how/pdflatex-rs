@@ -126,9 +126,11 @@ legacy pipeline and are not comparable.
   streams, fonts/ToUnicode and 144 dpi rasters on all 55 pages, with
   byte-identical auxiliary files in the tested cases.
 - The `.lfmt` snapshot is genuine but about 11.3 MB versus pdfTeX's 2.31 MB;
-  reload time, subsetting, dump-statistics tails and remaining profile gaps
-  are explicit debts.  Output currently embeds full Type 1 programs, so PDF
-  bytes can be larger than pdfTeX's.
+  reload time, dump-statistics tails and remaining profile gaps are explicit
+  debts.  Type 1 `<` map entries are genuinely subsetted (with source-correct
+  glyph/subr/seac closure, subset tags and `/CharSet`); the measured 55-page
+  article is 168,619 B vs pdfTeX 154,372 B, down from 204,613 B with full
+  embedding.  `<<` whole embedding remains available.
 - Undefined primitives stay undefined rather than silently stubbed.  TRIP,
   broad corpus coverage and every package/edge case are not claimed complete.
   Whole-file PDF bytes are not a gate (object order, IDs, dates and

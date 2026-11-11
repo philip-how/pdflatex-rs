@@ -1,0 +1,10 @@
+% M3.12 \pdfomitcharset suppresses /CharSet but keeps the genuine subset
+% tag and subsetted program.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=120bp \pdfpageheight=60bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfomitcharset=1
+\font\cm=cmr10 at 10pt
+\shipout\hbox{\cm Omit}
+\end

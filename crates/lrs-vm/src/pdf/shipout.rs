@@ -2269,14 +2269,12 @@ impl Vm {
                 }
             }
             if let Some(resources) = &resources {
-                let page_compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
                 let text = import::write_page_resources(
                     &mut source,
                     &mut self.state.pdf_objects,
                     resources,
                     &mut self.pdf_font_cache,
                     config.copy_fonts,
-                    page_compress_level,
                     &mut warnings,
                 )
                 .map_err(|error| ShipoutError::PdfError {

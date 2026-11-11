@@ -19,12 +19,14 @@ User reaffirmed autonomous continuation after manager mistakenly stopped at
 a completed reorganization checkpoint. Do not treat a checkpoint as a user
 pause: handle completed results and launch the next justified authorized
 slice, unless pricing/budget/user pause or required input blocks it.
-Type1 implementation7e9c8ce1 completed: t3/subset-type1-fonts3f58dd3,
-schema27 unchanged. Unmerged pending ONE batched SolHIGH review of map
-policy/CharStrings closure/sharednative-imported identity/program emission.
-Full tests149lib/211PDF/308gates green; retainedrealarticle passes. Evidence
-M3-TYPE1-SUBSET.md;55pages168619B vs204613Bbefore/154372Bsource,
-all55page strict output matches; testedsubsetfont programs byte-exact.
+Type1 subsetting ae4f7e6 merged after scoped HIGH review identified one P1:
+explicit Subr indices discarded. Manager fixed locally d64a2ac, added reverse/
+sparse tests; reordered CMR10 now byte-exact with source/control (SHA6e63d0b3),
+PDF/raster/font gates pass. Full final-source suite398passed/0failed/10ignored,
+151unit/211PDF/308gates + formatreload; /tmp/type1-subr-index-full.log.
+Schema27 unchanged. Other scoped review checks passed; /tmp/type1-scoped-review.
+Next coherent M3 gap: runtime pdfmapfile/pdfmapline source map updates and
+font-cache timing; DeepSeek implementation, one batched HIGH review afterward.
 User reminded parallel agents are authorized when useful. Parallel second
 DeepSeek task3a837178-3134-483b-8219-39344e501b7f prepares reversible GitHub attribution cleanup in OFFLINE snapshot only,
 with immutable backup/mapping/verification; no live rewrite or remote update.
@@ -139,7 +141,7 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,
    ifx1.48,hello1.14,long55pages6.68,packageimages1.40. Original long853.73msvs127.76ms,
    startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
-   CMap/aux match. RSS~46.6vs25–28MB. Reviewed merged correction improves long case4.2x. Output fullType1fonts larger.
+   CMap/aux match. RSS~46.6vs25–28MB. Reviewed merged correction improves long case4.2x. FullType1 embedding was the then-current policy; subsetting now implemented.
 5. **User-authorized repository reorganization (complete):** branch
    `t3/promote-lrs-vm-layout`13624b5, feature commit `0cc3fa2`.
    Manager bounded path review fixed legacy/bench/compare.py workspace ROOT
@@ -158,10 +160,11 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
    real format-loaded article passes PDF stream/raster and font/ToUnicode gates.
    Known inherited format-log difference remains only the dump-statistics tail
    (first normalized diff line ~1399), documented, not caused by relocation.
-6. **Next implementation:** genuine Type1 subsetting, source map embedding
-   policy and used-glyph closure, one coherent review after verified handoff.
-   Existing full-font policy makes PDFs larger; M3 explicitly requires this.
-   No speedup promise, no encoding/glyph-placement shortcuts.
+6. **Type1 subsetting complete:** ae4f7e6, policy/closure/identity review
+   plus manager explicit-index fix verified. Defaultsubset programs exact in
+   testedfonts,55page168619Bvs204613Bbefore, source154372B, unchangedrendering.
+   Next runtime mapfile/mapline primitives and source cache timing. No claims
+   of PFA/VF/TTF support, descriptor-metric exactness or whole-PDF identity.
 7. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
    except user explicitly prioritized this performance investigation now.

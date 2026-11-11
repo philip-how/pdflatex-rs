@@ -1,0 +1,11 @@
+% M3.12 imported replacement without a source /CharSet: epdf's
+% embed_whole_font path marks all CharStrings while still applying the local
+% map's < subset policy (tag + program encoding rewrite).  The imported source
+% itself was made with << whole embedding.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-wholeembed.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

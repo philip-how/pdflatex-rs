@@ -1,0 +1,10 @@
+% M3.12 math Type 1 subsetting: cmmi10 and cmsy10 (different sizes and
+% programs) exercise the same closure without AFM placement fallbacks.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=160bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\mi=cmmi10 at 10pt
+\font\sy=cmsy10 at 7pt
+\shipout\hbox{\mi\char0\char1\char2\char3 \sy\char0\char1\char2}
+\end

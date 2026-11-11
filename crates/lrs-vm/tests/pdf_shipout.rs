@@ -272,6 +272,45 @@ for page in doc:
 /// program hash and byte count distinguish equal FontNames backed by
 /// different source files.
 fn font_object_facts(run: &FixtureRun) -> String {
+    font_object_facts_path(&run.pdf())
+}
+
+fn oracle_font_object_facts(name: &str) -> String {
+    font_object_facts_path(&pdf_dir().join("oracle").join(format!("{name}.pdf")))
+}
+
+/// Program facts without destination object numbers: bytes/hash/name.
+fn program_profile(facts: &str) -> Vec<String> {
+    fact_lines(facts, "program ")
+        .into_iter()
+        .map(|line| {
+            format!(
+                "bytes={} sha={} name={}",
+                fact_field(line, "bytes"),
+                fact_field(line, "sha"),
+                fact_field(line, "name")
+            )
+        })
+        .collect()
+}
+
+/// Descriptor identity without destination object numbers.
+fn descriptor_profile(facts: &str) -> Vec<String> {
+    fact_lines(facts, "descriptor ")
+        .into_iter()
+        .map(|line| {
+            format!(
+                "name={} bbox={} charset={} charsettext={}",
+                fact_field(line, "name"),
+                fact_field(line, "bbox"),
+                fact_field(line, "charset"),
+                fact_field(line, "charsettext")
+            )
+        })
+        .collect()
+}
+
+fn font_object_facts_path(path: &std::path::Path) -> String {
     let out = Command::new("python3")
         .args([
             "-c",
@@ -298,10 +337,11 @@ for xref in range(1, doc.xref_length()):
                 hashlib.sha256(data).hexdigest()[:16],
                 untag(program_name.group(1).decode()) if program_name else "",
             )
+        charset = re.search(r"/CharSet \(([^)]*)\)", body)
         descriptors.append(
             (xref, untag(name.group(1)) if name else "", ffid,
              ",".join(bbox.group(1).split()) if bbox else "",
-             int("/CharSet" in body))
+             int("/CharSet" in body), charset.group(1) if charset else "")
         )
     elif "/Type /FontDescriptor" not in body and re.search(r"/Type /Font\b", body):
         base = re.search(r"/BaseFont /([^\s/]+)", body)
@@ -321,8 +361,9 @@ for xref in range(1, doc.xref_length()):
              int(encoding.group(1)) if encoding else -1,
              int(tounicode.group(1)) if tounicode else -1)
         )
-for xref, name, ffid, bbox, charset in descriptors:
-    print(f"descriptor {xref} name={name} fontfile={ffid} bbox={bbox} charset={charset}")
+for xref, name, ffid, bbox, charset, charsettext in descriptors:
+    print(f"descriptor {xref} name={name} fontfile={ffid} bbox={bbox} "
+          f"charset={charset} charsettext={charsettext}")
 for ffid, (size, digest, name) in sorted(programs.items()):
     print(f"program {ffid} bytes={size} sha={digest} name={name}")
 for xref, base, desc, widths, encoding, tounicode in fonts:
@@ -330,7 +371,7 @@ for xref, base, desc, widths, encoding, tounicode in fonts:
           f"encoding={encoding} tounicode={tounicode}")
 "#,
         ])
-        .arg(run.pdf())
+        .arg(path)
         .output()
         .expect("run font object reader");
     assert!(
@@ -5674,13 +5715,23 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
             "-40,-250,1009,750",
             "the first source link is the regular cmr10.pfb program:\n{facts}"
         );
-        assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+        assert_eq!(
+            fact_field(descriptor, "charset"),
+            "1",
+            "subsetted programs emit /CharSet:\n{facts}"
+        );
         let program = programs[0];
         assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+        let oracle = oracle_font_object_facts("m311-pdf-fontdup");
         assert_eq!(
-            fact_field(program, "bytes"),
-            "35187",
-            "cmr10.pfb clear+encrypted program length:\n{facts}"
+            program_profile(&facts),
+            program_profile(&oracle),
+            "subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+        );
+        assert_eq!(
+            descriptor_profile(&facts),
+            descriptor_profile(&oracle),
+            "subset descriptor differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
         );
         let font = fonts[0];
         assert_eq!(fact_field(font, "base"), "CMR10", "{facts}");
@@ -5717,7 +5768,17 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
         "{facts}"
     );
     assert_eq!(fact_field(program, "name"), "CMBX10", "{facts}");
-    assert_eq!(fact_field(program, "bytes"), "34246", "{facts}");
+    let oracle = oracle_font_object_facts("m311-pdf-fontdup2");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "subset descriptor differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
     assert!(!facts.contains("CMR10"), "first alias leaked:\n{facts}");
 
     // The first link's program is unavailable.  Pinned lookup_fontmap has no
@@ -5732,10 +5793,11 @@ fn pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically()
     assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
     assert_eq!(fact_field(descriptor, "charset"), "1", "{facts}");
     assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+    let oracle = oracle_font_object_facts("m311-pdf-fontmiss");
     assert_eq!(
-        fact_field(program, "bytes"),
-        "10056",
-        "the subset-tagged source program must be copied:\n{facts}"
+        program_profile(&facts),
+        program_profile(&oracle),
+        "copied subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
     );
     assert!(
         !facts.contains("CMBX10"),
@@ -5795,17 +5857,15 @@ fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
                 .any(|line| fact_field(line, "bbox") == "-56,-250,1164,750"),
             "native boldalias.pfb face missing:\n{facts}"
         );
-        assert!(
-            programs
-                .iter()
-                .any(|line| fact_field(line, "bytes") == "35187"),
-            "imported cmr10.pfb program missing:\n{facts}"
-        );
-        assert!(
-            programs
-                .iter()
-                .any(|line| fact_field(line, "bytes") == "34245"),
-            "native boldalias.pfb program missing:\n{facts}"
+        let oracle = oracle_font_object_facts(name);
+        assert_eq!(
+            program_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            program_profile(&oracle)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
         );
         for descriptor in &descriptors {
             let program = programs
@@ -5895,16 +5955,24 @@ fn pdf_multiple_source_documents_share_program_but_keep_source_widths_and_cmap()
             .any(|line| fact_field(line, "tounicode") != "-1"),
         "the source ToUnicode CMap was lost:\n{facts}"
     );
+    let oracle = oracle_font_object_facts("m311-pdf-fontmulti");
+    assert_eq!(
+        program_profile(&facts)
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        program_profile(&oracle)
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
     let imported_program = programs
         .iter()
         .find(|line| fact_number(line) == fact_field(regular, "fontfile"))
-        .unwrap_or_else(|| panic!("no imported program:\n{facts}"));
+        .unwrap();
     let bold_program = programs
         .iter()
         .find(|line| fact_number(line) == fact_field(bold, "fontfile"))
-        .unwrap_or_else(|| panic!("no native program:\n{facts}"));
-    assert_eq!(fact_field(imported_program, "bytes"), "35187", "{facts}");
-    assert_eq!(fact_field(bold_program, "bytes"), "34245", "{facts}");
+        .unwrap();
     assert_ne!(
         fact_field(imported_program, "sha"),
         fact_field(bold_program, "sha"),
@@ -7044,4 +7112,159 @@ fn image_in_vlist_advances_height_depth_and_matches_source() {
 fn image_headers_override_initial_filename_extensions() {
     let run = run_clean("image-headers", "m310-header-detection");
     verify_against_oracle(&run);
+}
+
+#[test]
+fn pdf_type1_subset_covers_sizes_forms_leaders_and_late_glyphs() {
+    let run = run_clean("m312-font-subset", "m312-font-subset");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-subset");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "subset descriptors differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let programs = fact_lines(&facts, "program ");
+    assert_eq!(programs.len(), 2, "expected cmr10 + ecrm1000:\n{facts}");
+    // Genuine subsetting: the EC program is much smaller than the full
+    // sfrm1000.pfb (136,966 bytes of eexec data alone) and every program is
+    // subset-tagged by the name object.
+    assert!(
+        programs
+            .iter()
+            .all(|line| fact_field(line, "bytes").parse::<usize>().unwrap() < 20_000),
+        "fonts were not subsetted:\n{facts}"
+    );
+    assert!(
+        fact_lines(&facts, "descriptor ")
+            .iter()
+            .all(|line| fact_field(line, "charset") == "1"),
+        "subsetted descriptors must carry /CharSet:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_type1_map_whole_embedding_keeps_full_program_without_subset_tag() {
+    let run = run_clean("m312-font-wholeembed", "m312-font-wholeembed");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    let program = fact_lines(&facts, "program ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+    assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
+    assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+    assert_eq!(
+        fact_field(program, "bytes"),
+        "35187",
+        "<< must embed the whole clear+encrypted PFB program:\n{facts}"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        !regex_subset_tag_present(&text),
+        "whole embedding must not receive a fake subset tag:\n{text}"
+    );
+    assert!(
+        text.contains("/CharSet") == false,
+        "whole embedding must not claim a /CharSet:\n{text}"
+    );
+}
+
+fn regex_subset_tag_present(pdf: &str) -> bool {
+    // A subset BaseFont/FontName is exactly six uppercase letters before '+'.
+    let mut bytes = pdf.as_bytes();
+    while let Some(pos) = bytes.windows(2).position(|w| w[1] == b'+') {
+        let start = pos.saturating_sub(5);
+        if pos >= 6
+            && bytes[start..pos + 1]
+                .iter()
+                .take(6)
+                .all(|b| b.is_ascii_uppercase())
+        {
+            return true;
+        }
+        bytes = &bytes[pos + 1..];
+    }
+    false
+}
+
+#[test]
+fn pdf_omitcharset_keeps_genuine_subset_program_without_charset() {
+    let run = run_clean("m312-font-omitcharset", "m312-font-omitcharset");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-omitcharset");
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "omit-charset subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        regex_subset_tag_present(&text),
+        "the subset tag must remain when /CharSet is omitted:\n{text}"
+    );
+}
+
+#[test]
+fn pdf_import_without_source_charset_uses_whole_glyph_closure() {
+    let run = run_clean("m312-font-importwhole", "m312-font-importwhole");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-importwhole");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "whole-glyph imported subset differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "descriptor/CharSet policy differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "1", "{facts}");
+    assert_eq!(
+        fact_field(descriptor, "charsettext"),
+        "",
+        "no source /CharSet names means the source emits an empty /CharSet ():\n{facts}"
+    );
+    let program = fact_lines(&facts, "program ")[0];
+    assert!(
+        fact_field(program, "bytes").parse::<usize>().unwrap() > 30_000,
+        "embed_whole_font must mark all CharStrings:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
+    let run = run_clean("m312-font-math", "m312-font-math");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-math");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "cmmi10/cmsy10 subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "math font descriptors/CharSet differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(fact_lines(&facts, "program ").len(), 2, "{facts}");
 }

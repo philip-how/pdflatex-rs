@@ -15,6 +15,7 @@ pub mod object;
 mod shipout;
 mod source_encoding;
 pub mod sourcefont;
+pub mod type1subset;
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -418,77 +419,42 @@ impl PdfDocument {
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
         font_cache: &mut font::FontCache,
-    ) {
+        omit_charset: bool,
+    ) -> Result<(), String> {
         let compress = self.config.compress_level;
+        // `create_fontdictionary` marks each used TeX font's encoding names
+        // into its descriptor `gl_tree`; imported replacements were marked at
+        // import time.  The shared descriptors/programs are written only
+        // after every native and imported reference has contributed, so a
+        // subset is the union over all users of one source program.
         for index in 0..self.fonts.len() {
-            let (
-                program,
-                len1,
-                len2,
-                len3,
-                face_encoding,
-                tfm_name,
-                enc_file,
-                ps_name,
-                program_key,
-                descriptor_key,
-                bbox,
-                italic,
-                info,
-                used,
-                font_object,
+            let font = &self.fonts[index];
+            font_cache.mark_native_used(
+                objects,
+                &font.face.clone(),
+                &font.info.clone(),
+                &font.used.clone(),
             );
-            {
-                let font = &self.fonts[index];
-                program = font.face.program.clone();
-                len1 = font.face.len1;
-                len2 = font.face.len2;
-                len3 = font.face.len3;
-                face_encoding = font.face.encoding.clone();
-                tfm_name = font.face.tfm_name.clone();
-                enc_file = font.face.enc_file.clone();
-                ps_name = font.face.ps_name.clone();
-                program_key = font.face.program_key.clone();
-                descriptor_key = font.face.descriptor_key.clone();
-                bbox = font.face.bbox;
-                italic = font.face.italic_angle;
-                info = font.info.clone();
-                used = font.used.clone();
-                font_object = font.object;
-            }
-            // Source `fd_tree` is global and keyed by the map font file plus
-            // slant/extend, not by the PostScript name: an imported-PDF
-            // replacement descriptor/program for the same source file is
-            // shared with a native TFM font, while a different file with an
-            // equal FontName keeps its own descriptor and program.
-            let descriptor = if let Some(shared) = font_cache.shared_font_objects(&descriptor_key) {
-                shared.descriptor
-            } else {
-                let fontfile = if let Some(fontfile) = font_cache.program_object(&program_key) {
-                    fontfile
-                } else {
-                    let (payload, filter) = compress_bytes(&program, compress);
-                    let fontfile = Self::add_stream_body(
-                        objects,
-                        &payload,
-                        filter,
-                        &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
-                    );
-                    font_cache.insert_program_object(program_key.clone(), fontfile);
-                    fontfile
-                };
-                let descriptor =
-                    Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
-                font_cache.insert_shared_font_objects(
-                    descriptor_key.clone(),
-                    font::SharedFontObjects {
-                        font_file: fontfile,
-                        descriptor,
-                        name: None,
-                    },
-                );
-                descriptor
-            };
+        }
+        font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
+
+        for index in 0..self.fonts.len() {
+            let font = &self.fonts[index];
+            let (face_encoding, tfm_name, enc_file, info, used, font_object) = (
+                font.face.encoding.clone(),
+                font.face.tfm_name.clone(),
+                font.face.enc_file.clone(),
+                font.info.clone(),
+                font.used.clone(),
+                font.object,
+            );
+            let descriptor_key = font.face.descriptor_key.clone();
+            let shared = font_cache
+                .shared_font_objects(&descriptor_key)
+                .ok_or_else(|| format!("missing shared descriptor for {tfm_name}"))?;
+            let name = font_cache
+                .font_name(&descriptor_key)
+                .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = Self::write_widths(objects, &info, first, last);
             let encoding = if enc_file.is_some() {
@@ -505,8 +471,8 @@ impl PdfDocument {
                 None
             };
             let mut dict = format!(
-                "<< /Type /Font\n/Subtype /Type1\n/BaseFont /{ps_name}\n/FontDescriptor {} 0 R\n/FirstChar {first}\n/LastChar {last}\n/Widths {} 0 R",
-                descriptor.0, widths.0
+                "<< /Type /Font\n/Subtype /Type1\n/BaseFont /{name}\n/FontDescriptor {} 0 R\n/FirstChar {first}\n/LastChar {last}\n/Widths {} 0 R",
+                shared.descriptor.0, widths.0
             );
             if let Some(encoding) = encoding {
                 dict.push_str(&format!("\n/Encoding {} 0 R", encoding.0));
@@ -517,6 +483,7 @@ impl PdfDocument {
             dict.push_str(" >>");
             objects.put(font_object, dict.into_bytes());
         }
+        Ok(())
     }
 
     fn add_stream_body(
@@ -526,55 +493,6 @@ impl PdfDocument {
         extra: &str,
     ) -> PdfObjId {
         objects.add(PdfObjectKind::Other, stream_body(payload, filter, extra))
-    }
-
-    fn write_descriptor(
-        objects: &mut ObjectStore,
-        ps_name: &str,
-        bbox: [i32; 4],
-        italic: i32,
-        info: &FontInfo,
-        fontfile: PdfObjId,
-    ) -> PdfObjId {
-        let size = info.size.max(1);
-        let height = |c: u8| -> i32 {
-            if info.char_exists(c) {
-                divide_scaled(info.char_height(c), size, 3).0
-            } else {
-                0
-            }
-        };
-        let depth = |c: u8| -> i32 {
-            if info.char_exists(c) {
-                divide_scaled(info.char_depth(c), size, 3).0
-            } else {
-                0
-            }
-        };
-        let width = |c: u8| -> i32 {
-            if info.char_exists(c) {
-                divide_scaled(info.char_width(c) / 3, size, 3).0
-            } else {
-                0
-            }
-        };
-        let ascent = height(b'h');
-        let cap_height = height(b'H');
-        let x_height = info
-            .params
-            .get(4)
-            .map(|v| divide_scaled(*v, size, 3).0)
-            .unwrap_or(0);
-        let descent = -depth(b'y');
-        let stem_v = width(b'.');
-        let mut body = format!(
-            "<< /Type /FontDescriptor\n/FontName /{ps_name}\n/Flags 4\n/FontBBox [{} {} {} {}]\n/Ascent {ascent}\n/CapHeight {cap_height}\n/Descent {descent}\n/ItalicAngle {}\n/StemV {stem_v}\n/XHeight {x_height}\n/FontFile {} 0 R\n>>",
-            bbox[0], bbox[1], bbox[2], bbox[3], italic, fontfile.0
-        );
-        if !body.ends_with(">>") {
-            body.push_str(">>");
-        }
-        objects.add(PdfObjectKind::Other, body.into_bytes())
     }
 
     fn write_widths(objects: &mut ObjectStore, info: &FontInfo, first: u8, last: u8) -> PdfObjId {
@@ -643,8 +561,9 @@ impl PdfDocument {
         pages_attr: Option<&[u8]>,
         metadata: crate::pdf::meta::PdfMetaRender,
         font_cache: &mut font::FontCache,
+        omit_charset: bool,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(objects, gentounicode, map, font_cache);
+        self.write_font_objects(objects, gentounicode, map, font_cache, omit_charset)?;
         let root = self.build_pages_tree(objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline

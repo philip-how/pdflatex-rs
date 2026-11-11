@@ -1317,6 +1317,7 @@ impl Vm {
         let creation_date = crate::pdfutil::creation_date(&self.pdf, &self.host);
         let metadata = self.render_pdf_metadata(doc.output_name(), &creation_date);
         let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
+        let omit_charset = self.eqtb.int_par(PDF_OMIT_CHARSET_CODE) != 0;
         let map = self.pdf.glyph_to_unicode.clone();
         let mut emit_cmaps = gentounicode && !map.is_empty();
         if gentounicode && map.is_empty() && doc.has_fonts() {
@@ -1335,13 +1336,14 @@ impl Vm {
                 if bytes.is_empty() { None } else { Some(bytes) }
             }
         };
-        match doc.finish(
+        let result = match doc.finish(
             &mut self.state.pdf_objects,
             emit_cmaps,
             &map,
             pages_attr.as_deref(),
             metadata,
             &mut self.pdf_font_cache,
+            omit_charset,
         ) {
             Ok(summary) => Some(summary),
             Err(e) => {
@@ -1354,7 +1356,11 @@ impl Vm {
                 self.fatal = true;
                 None
             }
+        };
+        for warning in self.pdf_font_cache.take_warnings() {
+            self.pdftex_warn(warning.as_bytes());
         }
+        result
     }
 
     pub fn close_files_and_terminate(&mut self) {
