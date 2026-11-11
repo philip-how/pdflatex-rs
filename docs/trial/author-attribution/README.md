@@ -65,6 +65,7 @@ Created read-only with `snapshot.sh`; refs were stable during the snapshot.
 | bundle sha256 | `eececcb2cfede9de8137fb4f9381bd233ff6333f71a449528ef649f38e1b15a9` |
 | refs manifest sha256 | `feeaa602abc73b810bfd87bd11524dad211fedc7476bad254fa1214c61b326ee` |
 | frozen refs | 837: 157 heads, 92 remotes, 587 `refs/t3` checkpoints, 1 tag |
+| default branch | `master` (`origin/HEAD -> origin/master`) |
 | frozen `master` | `73345a05680e4d737fde4e3abdbe963b4cbc49fc` |
 | frozen `tex-engine-trial` | `486a4df433af229d5abbb64ba65dda3d25b0cf35` |
 | frozen `v0.1.0` | `94dee92ed42084d6463ff9908a21468ccabff60b` |
@@ -80,14 +81,14 @@ publishable heads.
 | `refs/heads/master` | 351 commits | 346 | rewrite |
 | `refs/heads/tex-engine-trial` | 913 commits | 346 | rewrite |
 | 150 other local heads (`120 t3/*`, 30 legacy) | each contains shared history | 346 shared, 0 unique | leave; old attribution remains |
-| 7 old experiment heads | 267-321 commits | 1-2 unique each (8 total) | optional, separate decision |
+| 7 old experiment heads | 255-321 commits | 1-2 unique each (8 total) | optional, separate decision |
 | 587 `refs/t3/orchestration-v2/checkpoints/*` | internal T3 refs | 0 unique | leave |
 | `refs/tags/v0.1.0` | 21 commits | 21 | optional tag update |
 | `refs/remotes/origin/*` | 84 | mirrors | force-update only master/trial after push |
 | `refs/remotes/local-origin/*` | 8 | stale local bare remote | leave |
 
 All 1,517 commits in the frozen repo were inspected. 354 carry the exact
-identity pair, and 1,516 commits are descendants of such a commit. A
+identity pair, and 1,516 commits are at or below such a commit. A
 hypothetical all-ref rewrite would therefore change 1,516 SHAs for only 354
 metadata edits; that is unnecessarily disruptive. This proposal changes 913
 commits for the two branches that matter.
@@ -149,8 +150,10 @@ Verification covered every one of the 913 pairs:
 - non-identity/non-parent headers identical: 0 mismatches (no `encoding` or
   signature headers existed);
 - parent list equals mapped old parents: 0 mismatches (72 merges preserved);
-- old/new commit counts 351/351 and 913/913, merge counts 72/72;
+- old/new commit counts 351/351 and 913/913, merge counts 72/72, root
+  counts 1/1;
 - new `master` is an ancestor of new `tex-engine-trial`;
+- the commit map covers exactly the old and new reachable sets;
 - `git fsck` clean.
 
 No signed commits and no annotated/signed tags were detected (the tag is a
@@ -165,7 +168,7 @@ Outside the repository (contains bundles/objects, intentionally not committed):
 
 - frozen snapshot: `/home/philip/.cache/latex-rs-author-attribution/snapshot-20261111T231038Z`
 - rehearsal: `/home/philip/.cache/latex-rs-author-attribution/rehearsal-20261111T231038Z`
-- repeatable driver test: `/home/philip/.cache/latex-rs-author-attribution/driver-test-231310`
+- repeatable driver test: `/home/philip/.cache/latex-rs-author-attribution/driver-final-231636`
 - old/new map: `rehearsal/commit-map.tsv` (913 pairs, sha256
   `ed474799f4fe0b26f65f2d4d49dfab956caaf333a8ff7e02e857d1e349881947`)
 - verification: `rehearsal/verification.json`
@@ -200,7 +203,8 @@ advanced.
    pushes.
 2. Create a fresh snapshot and rehearsal with the commands above. Confirm
    `verification.json` has `"ok": true`.
-3. From a publication clone with an `origin` remote, force-push with lease:
+3. From a publication clone with an `origin` remote, fetch first, then
+   force-push with lease:
 
 ```sh
 git push --force-with-lease=refs/heads/master:<old_master> \
@@ -215,7 +219,9 @@ git push --force origin <new_tag>:refs/tags/v0.1.0
    worktrees (`git reset --hard` after verifying they are clean), then fetch.
    Rebase active feature branches onto the new base if they should adopt the new
    commit IDs; leave obsolete branches alone. Do not mass-force-push the 150
-   unaffected heads or the 587 checkpoint refs.
+   unaffected heads or the 587 checkpoint refs. Do not merge an old-history
+   branch back into the rewritten branches without rebasing it first, or the
+   old commit IDs (and old attribution) will be reintroduced.
 5. Verify with `git ls-remote origin`, a fresh clone and `git fsck`; confirm the
    tree IDs equal the old ones and no old identity remains in the published
    branch histories.

@@ -94,10 +94,12 @@ def main():
     counts = {"pairs": len(pairs), "tree_mismatch": 0, "message_mismatch": 0,
               "timestamp_tz_mismatch": 0, "unexpected_identity_change": 0,
               "identity_not_rewritten": 0, "header_mismatch": 0,
-              "parent_mismatch": 0, "tip_mismatch": 0,
+              "parent_mismatch": 0, "tip_mismatch": 0, "map_mismatch": 0,
               "author_changes": 0, "committer_changes": 0,
               "both_changes": 0, "sha_changed": 0, "sha_unchanged": 0,
-              "other_identity_commits": 0}
+              "other_identity_commits": 0, "old_merge_commits": 0,
+              "new_merge_commits": 0, "old_root_commits": 0,
+              "new_root_commits": 0}
     signed_old, signed_new, encodings = [], [], set()
 
     def fail(kind, detail):
@@ -119,6 +121,14 @@ def main():
                     (PARENT_RE.match(l) for l in oh) if m]
         nparents = [m.group(1).decode() for m in
                     (PARENT_RE.match(l) for l in nh) if m]
+        if len(oparents) > 1:
+            counts["old_merge_commits"] += 1
+        if len(nparents) > 1:
+            counts["new_merge_commits"] += 1
+        if not oparents:
+            counts["old_root_commits"] += 1
+        if not nparents:
+            counts["new_root_commits"] += 1
         expected = [mapping.get(p, p) for p in oparents]
         if nparents != expected:
             fail("parent_mismatch", f"{old}: {oparents} -> {nparents}")
@@ -185,6 +195,12 @@ def main():
             actual = git(repo, "rev-parse", "--verify", ref).decode().strip()
             if actual != new_tip:
                 fail("tip_mismatch", f"{ref}: {actual} != {new_tip}")
+        old_reachable = set(git(repo, "rev-list", *summary["old_tips"].values()).decode().split())
+        new_reachable = set(git(repo, "rev-list", *summary["new_tips"].values()).decode().split())
+        if old_reachable != set(mapping):
+            fail("map_mismatch", "old reachable set != commit-map old shas")
+        if new_reachable != set(mapping.values()):
+            fail("map_mismatch", "new reachable set != commit-map new shas")
 
     result = {
         "repo": repo,
