@@ -7110,3 +7110,107 @@ fn image_headers_override_initial_filename_extensions() {
     let run = run_clean("image-headers", "m310-header-detection");
     verify_against_oracle(&run);
 }
+
+#[test]
+fn pdf_type1_subset_covers_sizes_forms_leaders_and_late_glyphs() {
+    let run = run_clean("m312-font-subset", "m312-font-subset");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-subset");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "subset descriptors differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let programs = fact_lines(&facts, "program ");
+    assert_eq!(programs.len(), 2, "expected cmr10 + ecrm1000:\n{facts}");
+    // Genuine subsetting: the EC program is much smaller than the full
+    // sfrm1000.pfb (136,966 bytes of eexec data alone) and every program is
+    // subset-tagged by the name object.
+    assert!(
+        programs
+            .iter()
+            .all(|line| fact_field(line, "bytes").parse::<usize>().unwrap() < 20_000),
+        "fonts were not subsetted:\n{facts}"
+    );
+    assert!(
+        fact_lines(&facts, "descriptor ")
+            .iter()
+            .all(|line| fact_field(line, "charset") == "1"),
+        "subsetted descriptors must carry /CharSet:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_type1_map_whole_embedding_keeps_full_program_without_subset_tag() {
+    let run = run_clean("m312-font-wholeembed", "m312-font-wholeembed");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    let program = fact_lines(&facts, "program ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+    assert_eq!(fact_field(descriptor, "name"), "CMR10", "{facts}");
+    assert_eq!(fact_field(program, "name"), "CMR10", "{facts}");
+    assert_eq!(
+        fact_field(program, "bytes"),
+        "35187",
+        "<< must embed the whole clear+encrypted PFB program:\n{facts}"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        !regex_subset_tag_present(&text),
+        "whole embedding must not receive a fake subset tag:\n{text}"
+    );
+    assert!(
+        text.contains("/CharSet") == false,
+        "whole embedding must not claim a /CharSet:\n{text}"
+    );
+}
+
+fn regex_subset_tag_present(pdf: &str) -> bool {
+    // A subset BaseFont/FontName is exactly six uppercase letters before '+'.
+    let mut bytes = pdf.as_bytes();
+    while let Some(pos) = bytes.windows(2).position(|w| w[1] == b'+') {
+        let start = pos.saturating_sub(5);
+        if pos >= 6
+            && bytes[start..pos + 1]
+                .iter()
+                .take(6)
+                .all(|b| b.is_ascii_uppercase())
+        {
+            return true;
+        }
+        bytes = &bytes[pos + 1..];
+    }
+    false
+}
+
+#[test]
+fn pdf_omitcharset_keeps_genuine_subset_program_without_charset() {
+    let run = run_clean("m312-font-omitcharset", "m312-font-omitcharset");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-omitcharset");
+    let descriptor = fact_lines(&facts, "descriptor ")[0];
+    assert_eq!(fact_field(descriptor, "charset"), "0", "{facts}");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "omit-charset subset program differs from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        regex_subset_tag_present(&text),
+        "the subset tag must remain when /CharSet is omitted:\n{text}"
+    );
+}

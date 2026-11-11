@@ -655,7 +655,7 @@ fn rewrite_private(
         len_iv,
     );
     subsetter.run(top_level, all_glyphs)?;
-    *charset = subsetter.charset.clone();
+    charset.extend(subsetter.charset.iter().cloned());
     warnings.extend(subsetter.warnings.iter().cloned());
 
     if let Some(section) = &subrs {
@@ -683,7 +683,11 @@ fn rewrite_private(
                 out.extend_from_slice(format!("dup {index} {}", return_data.len()).as_bytes());
                 out.extend_from_slice(&pair.0);
                 out.extend_from_slice(&return_data);
-                out.extend_from_slice(&pair.1);
+                // The source prints ` %s` for the second token on the same
+                // logical line (the first `t1_putline` has no newline yet).
+                let suffix = pair.1.iter().skip_while(|&&b| b == b' ');
+                out.push(b' ');
+                out.extend(suffix.copied());
                 out.push(b'\n');
             }
         }
@@ -1052,4 +1056,167 @@ fn append_return(entry: &mut CsEntry) -> Result<(), String> {
     plain.push(11);
     entry.data = encrypt(&plain, CHARSTRING_SEED);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encrypt_charstring(plain: &[u8], len_iv: usize) -> Vec<u8> {
+        let mut data = vec![0u8; len_iv];
+        data.extend_from_slice(plain);
+        encrypt(&data, CHARSTRING_SEED)
+    }
+
+    fn synthetic_program() -> Vec<u8> {
+        let mut clear = b"%!PS-AdobeFont-1.0: Test\n/FontName /Test def\n/FontType 1 def\n/FontBBox {0 0 1000 1000} readonly def\n/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 65 /A put\ndup 66 /B put\ndup 67 /C put\nreadonly def\ncurrentfile eexec\n".to_vec();
+        let subr0 = encrypt_charstring(&[140, 10, 11], 0); // 1 callsubr return
+        let subr1 = encrypt_charstring(&[11], 0);
+        let subr2 = encrypt_charstring(&[11], 0);
+        let subr3 = encrypt_charstring(&[11], 0);
+        let subr4 = encrypt_charstring(&[11], 0);
+        let subr5 = encrypt_charstring(&[11], 0);
+        let glyph_a = encrypt_charstring(&[139, 139, 139, 205, 206, 12, 6, 14], 0); // seac B C
+        let glyph_b = encrypt_charstring(&[139, 10, 14], 0); // 0 callsubr endchar
+        let glyph_c = encrypt_charstring(&[11], 0);
+        let glyph_notdef = encrypt_charstring(&[11], 0);
+        let mut private = b"dup\n/Private 8 dict dup begin\n/lenIV 0 def\n/Subrs 6 array\n".to_vec();
+        for (index, data) in [&subr0, &subr1, &subr2, &subr3, &subr4, &subr5]
+            .into_iter()
+            .enumerate()
+        {
+            private.extend_from_slice(format!("dup {index} {} RD ", data.len()).as_bytes());
+            private.extend_from_slice(data);
+            private.extend_from_slice(b" NP\n");
+        }
+        private.extend_from_slice(b"ND\n/CharStrings 4 dict dup begin\n");
+        for (name, data) in [
+            ("A", &glyph_a),
+            ("B", &glyph_b),
+            ("C", &glyph_c),
+            (".notdef", &glyph_notdef),
+        ] {
+            private.extend_from_slice(format!("/{name} {} RD ", data.len()).as_bytes());
+            private.extend_from_slice(data);
+            private.extend_from_slice(b" ND\n");
+        }
+        private.extend_from_slice(
+            b"end end\nreadonly put\nput\ndup/FontName get exch definefont pop\n mark currentfile closefile\n",
+        );
+        let mut padded = vec![0u8; 4];
+        padded.extend_from_slice(&private);
+        let encrypted = encrypt(&padded, EEXEC_SEED);
+        clear.extend_from_slice(&encrypted);
+        clear
+    }
+
+    fn used(names: &[&[u8]]) -> BTreeSet<Vec<u8>> {
+        names.iter().map(|name| name.to_vec()).collect()
+    }
+
+    #[test]
+    fn subset_follows_subrs_and_seac_and_rewrites_dictionaries() {
+        let program = synthetic_program();
+        let len1 = find(&program, b"currentfile eexec").unwrap() + b"currentfile eexec\n".len();
+        let mut builtin: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        builtin[65] = Some(b"A".to_vec());
+        builtin[66] = Some(b"B".to_vec());
+        builtin[67] = Some(b"C".to_vec());
+        let top = used(&[b"A"]);
+        let mut tags = HashSet::new();
+        let tag = make_subset_tag(&top, b"Test", &mut tags);
+        let output = subset_program(
+            &program,
+            len1 as u32,
+            (program.len() - len1) as u32,
+            &builtin,
+            false,
+            &top,
+            false,
+            &tag,
+        )
+        .unwrap();
+
+        assert_eq!(tag, "UYACKR", "pinned make_subset_tag vector");
+        assert_eq!(
+            output.charset,
+            used(&[b"A", b"B", b"C"]),
+            "seac base/accent glyphs join /CharSet"
+        );
+        let clear_end = output.len1 as usize;
+        let clear = &output.program[..clear_end];
+        assert!(
+            clear.windows(tag.len() + 1 + b"Test".len())
+                .any(|window| window == format!("{tag}+Test").as_bytes()),
+            "program /FontName is tagged"
+        );
+        assert!(
+            clear
+                .windows(b"dup 65 /A put".len())
+                .any(|window| window == b"dup 65 /A put"),
+            "used program /Encoding names the used glyph"
+        );
+        assert!(
+            !clear
+                .windows(b"dup 66 /B put".len())
+                .any(|window| window == b"dup 66 /B put"),
+            "unused encoding names are dropped from the program"
+        );
+
+        let mut padded = decrypt(&output.program[clear_end..], EEXEC_SEED);
+        padded.drain(..4);
+        let private = String::from_utf8_lossy(&padded);
+        assert!(private.contains("/Subrs 4 array"), "{private}");
+        assert!(private.contains("/CharStrings 4 dict dup begin"), "{private}");
+        assert!(private.contains("\n/A "), "{private}");
+        assert!(private.contains("\n/B "), "{private}");
+        assert!(private.contains("\n/C "), "{private}");
+        assert!(private.contains("\n/.notdef "), "{private}");
+    }
+
+    #[test]
+    fn subset_tag_matches_pinned_md5_formula() {
+        let mut tags = HashSet::new();
+        assert_eq!(
+            make_subset_tag(&used(&[b"B", b"A"]), b"Test", &mut tags),
+            "FQWHBQ"
+        );
+        // A repeated glyph set collides; the counter advances.
+        assert_ne!(
+            make_subset_tag(&used(&[b"A", b"B"]), b"Test", &mut tags),
+            "FQWHBQ"
+        );
+    }
+
+    #[test]
+    fn whole_glyph_mode_marks_every_charstring_but_keeps_charset_top_level() {
+        let program = synthetic_program();
+        let len1 = find(&program, b"currentfile eexec").unwrap() + b"currentfile eexec\n".len();
+        let mut builtin: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        builtin[65] = Some(b"A".to_vec());
+        let top = used(&[b"A"]);
+        let mut tags = HashSet::new();
+        let tag = make_subset_tag(&top, b"Test", &mut tags);
+        let output = subset_program(
+            &program,
+            len1 as u32,
+            (program.len() - len1) as u32,
+            &builtin,
+            false,
+            &top,
+            true,
+            &tag,
+        )
+        .unwrap();
+        let mut padded = decrypt(&output.program[output.len1 as usize..], EEXEC_SEED);
+        padded.drain(..4);
+        let private = String::from_utf8_lossy(&padded);
+        assert!(private.contains("/Subrs 6 array"), "{private}");
+        assert!(private.contains("/CharStrings 4 dict dup begin"), "{private}");
+        assert_eq!(
+            output.charset,
+            used(&[b"A"]),
+            "all_glyphs does not add charstrings to the CharSet name set"
+        );
+    }
 }
