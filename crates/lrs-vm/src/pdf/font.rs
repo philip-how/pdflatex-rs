@@ -891,7 +891,7 @@ impl FontCache {
             return Ok(cached.clone());
         }
         self.ensure_default_loaded();
-        let entry = self.map.lookup_replacement(base_font);
+        let entry = self.map.replacement_entry(base_font).cloned();
         let available = entry.as_ref().and_then(|entry| entry.font_file.as_deref());
         let face = match entry {
             Some(entry)
@@ -901,7 +901,11 @@ impl FontCache {
                 if let Some(reason) = &entry.unsupported {
                     return Err(FontError::new(reason.clone()));
                 }
-                Some(Rc::new(load_face(&entry)?))
+                let face = Rc::new(load_face(&entry)?);
+                // An unavailable replacement copies the source font and must
+                // remain mutable; pin only a successfully selected program.
+                self.map.lookup_replacement(base_font);
+                Some(face)
             }
             _ => None,
         };
