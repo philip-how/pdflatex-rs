@@ -1,0 +1,11 @@
+% M3.11 same distinct-program / same-FontName case with the native bold text
+% before the imported page.  The runtime descriptor/program cache must be
+% independent of native/import ordering and still keep the two files apart.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\font\b=cmbx10 at 10pt
+\shipout\hbox{\b Native bold\pdfrefximage\pdflastximage}
+\end

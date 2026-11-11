@@ -1,0 +1,16 @@
+% M3.11 two independent source PDFs with the same CMR10 BaseFont plus a
+% native bold face.  Both imported dictionaries are replaced by cmr10.pfb and
+% legitimately share the source descriptor/program, but each keeps its own
+% source Widths and ToUnicode.  The native boldalias.pfb face has the same
+% /FontName /CMR10 and must stay separate.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=400bp \pdfpageheight=120bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\setbox0=\hbox{\pdfrefximage\pdflastximage}
+\pdfximage page 1 {pdf-text.pdf}
+\setbox2=\hbox{\pdfrefximage\pdflastximage}
+\font\b=cmbx10 at 10pt
+\shipout\hbox{\box0 \box2 \b Native bold}
+\end

@@ -432,6 +432,7 @@ dependencies = [
  "bincode",
  "flate2",
  "libc",
+ "lopdf",
  "lrs-kpse",
  "serde",
 ]

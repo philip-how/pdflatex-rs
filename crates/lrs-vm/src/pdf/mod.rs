@@ -1,6 +1,6 @@
 //! Runtime PDF state for `lrs-vm`: pages, font resources and configured
 //! output.  Object numbers and raw `\pdfobj` definitions live in the
-//! serialized `State.pdf_objects` table (schema 26); committed page bodies,
+//! serialized `State.pdf_objects` table (schema 27); committed page bodies,
 //! font faces and emitted bytes remain runtime-only.
 
 pub mod color;
@@ -8,10 +8,13 @@ pub mod content;
 pub mod font;
 pub mod graphics;
 pub mod image;
+pub mod import;
 pub mod link;
 pub mod meta;
 pub mod object;
 mod shipout;
+mod source_encoding;
+pub mod sourcefont;
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -40,11 +43,7 @@ pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str)
 
 /// Form XObject streams write their dictionary fields (`/Type`, `/Subtype`,
 /// `/BBox`, ...) before `pdf_begin_stream`'s `/Length`/`/Filter`.
-pub(crate) fn stream_body_with_header(
-    payload: &[u8],
-    filter: &str,
-    header: &[u8],
-) -> Vec<u8> {
+pub(crate) fn stream_body_with_header(payload: &[u8], filter: &str, header: &[u8]) -> Vec<u8> {
     let mut body = b"<<\n".to_vec();
     body.extend_from_slice(header);
     body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
@@ -219,7 +218,9 @@ impl PdfDocument {
     /// marks, so link actions that allocate forward page/destination objects
     /// see the same object-number sequence.
     pub(crate) fn ensure_pages(&mut self, objects: &mut ObjectStore, total_pages: i32) {
-        if self.current_pages.is_none() || (total_pages % 6 == 1 && self.pages_created_for != Some(total_pages)) {
+        if self.current_pages.is_none()
+            || (total_pages % 6 == 1 && self.pages_created_for != Some(total_pages))
+        {
             let pages = objects.reserve(PdfObjectKind::Pages);
             self.pages_objects.push(pages);
             self.current_pages = Some(pages);
@@ -373,9 +374,7 @@ impl PdfDocument {
         if !fonts.is_empty() {
             resources.extend_from_slice(b"\n/Font <<");
             for (resource, object) in fonts {
-                resources.extend_from_slice(
-                    format!(" /F{resource} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /F{resource} {} 0 R", object.0).as_bytes());
             }
             resources.extend_from_slice(b" >>");
         }
@@ -384,14 +383,10 @@ impl PdfDocument {
             for (info, object) in xforms {
                 // `<Generate XObject resources>` (`pdftex.web:19345`):
                 // `/Fm<obj_info> <object> 0 R`.
-                resources.extend_from_slice(
-                    format!(" /Fm{info} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /Fm{info} {} 0 R", object.0).as_bytes());
             }
             for (info, object) in images {
-                resources.extend_from_slice(
-                    format!(" /Im{info} {} 0 R", object.0).as_bytes(),
-                );
+                resources.extend_from_slice(format!(" /Im{info} {} 0 R", object.0).as_bytes());
             }
             resources.extend_from_slice(b" >>");
         }
@@ -422,6 +417,7 @@ impl PdfDocument {
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
+        font_cache: &mut font::FontCache,
     ) {
         let compress = self.config.compress_level;
         for index in 0..self.fonts.len() {
@@ -434,6 +430,8 @@ impl PdfDocument {
                 tfm_name,
                 enc_file,
                 ps_name,
+                program_key,
+                descriptor_key,
                 bbox,
                 italic,
                 info,
@@ -450,21 +448,47 @@ impl PdfDocument {
                 tfm_name = font.face.tfm_name.clone();
                 enc_file = font.face.enc_file.clone();
                 ps_name = font.face.ps_name.clone();
+                program_key = font.face.program_key.clone();
+                descriptor_key = font.face.descriptor_key.clone();
                 bbox = font.face.bbox;
                 italic = font.face.italic_angle;
                 info = font.info.clone();
                 used = font.used.clone();
                 font_object = font.object;
             }
-            let (payload, filter) = compress_bytes(&program, compress);
-            let fontfile = Self::add_stream_body(
-                objects,
-                &payload,
-                filter,
-                &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
-            );
-            let descriptor =
-                Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
+            // Source `fd_tree` is global and keyed by the map font file plus
+            // slant/extend, not by the PostScript name: an imported-PDF
+            // replacement descriptor/program for the same source file is
+            // shared with a native TFM font, while a different file with an
+            // equal FontName keeps its own descriptor and program.
+            let descriptor = if let Some(shared) = font_cache.shared_font_objects(&descriptor_key) {
+                shared.descriptor
+            } else {
+                let fontfile = if let Some(fontfile) = font_cache.program_object(&program_key) {
+                    fontfile
+                } else {
+                    let (payload, filter) = compress_bytes(&program, compress);
+                    let fontfile = Self::add_stream_body(
+                        objects,
+                        &payload,
+                        filter,
+                        &format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n"),
+                    );
+                    font_cache.insert_program_object(program_key.clone(), fontfile);
+                    fontfile
+                };
+                let descriptor =
+                    Self::write_descriptor(objects, &ps_name, bbox, italic, &info, fontfile);
+                font_cache.insert_shared_font_objects(
+                    descriptor_key.clone(),
+                    font::SharedFontObjects {
+                        font_file: fontfile,
+                        descriptor,
+                        name: None,
+                    },
+                );
+                descriptor
+            };
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = Self::write_widths(objects, &info, first, last);
             let encoding = if enc_file.is_some() {
@@ -618,8 +642,9 @@ impl PdfDocument {
         map: &crate::tounicode::GlyphToUnicode,
         pages_attr: Option<&[u8]>,
         metadata: crate::pdf::meta::PdfMetaRender,
+        font_cache: &mut font::FontCache,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(objects, gentounicode, map);
+        self.write_font_objects(objects, gentounicode, map, font_cache);
         let root = self.build_pages_tree(objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline
@@ -636,8 +661,7 @@ impl PdfDocument {
         // `<Output the catalog object@>` (`pdftex.web:20307-20324`).  Raw
         // catalog token bytes are spliced verbatim; duplicate keys are the
         // caller's responsibility, exactly as the source documents.
-        let mut catalog_body =
-            format!("<< /Type /Catalog\n/Pages {} 0 R\n", root.0).into_bytes();
+        let mut catalog_body = format!("<< /Type /Catalog\n/Pages {} 0 R\n", root.0).into_bytes();
         if let Some(outlines) = outlines {
             catalog_body.extend_from_slice(format!("/Outlines {} 0 R\n", outlines.0).as_bytes());
         }
@@ -662,10 +686,8 @@ impl PdfDocument {
         let info = if metadata.omit_info {
             None
         } else {
-            let body = crate::pdf::meta::info_body(
-                &metadata,
-                crate::pdfutil::PDFTEX_BANNER.as_bytes(),
-            );
+            let body =
+                crate::pdf::meta::info_body(&metadata, crate::pdfutil::PDFTEX_BANNER.as_bytes());
             Some(objects.add(PdfObjectKind::Other, body))
         };
 
@@ -1013,7 +1035,11 @@ mod tests {
             attr: None,
             file: false,
             data: crate::ids::TokenList::new(
-                b"<< /Raw 1 >>".iter().copied().map(crate::token::Token::other).collect(),
+                b"<< /Raw 1 >>"
+                    .iter()
+                    .copied()
+                    .map(crate::token::Token::other)
+                    .collect(),
             ),
         });
         assert_eq!(raw.number(), 1);
@@ -1046,7 +1072,11 @@ mod tests {
             attr: None,
             file: false,
             data: crate::ids::TokenList::new(
-                b"<< /Next 2 >>".iter().copied().map(crate::token::Token::other).collect(),
+                b"<< /Next 2 >>"
+                    .iter()
+                    .copied()
+                    .map(crate::token::Token::other)
+                    .collect(),
             ),
         });
         assert_eq!(next.number(), 6);

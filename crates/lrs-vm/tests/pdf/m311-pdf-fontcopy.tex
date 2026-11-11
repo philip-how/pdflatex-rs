@@ -1,0 +1,11 @@
+% M3.11 \pdfinclusioncopyfonts=1 control: the source CMR10 program,
+% descriptor and encoding are copied verbatim even with a local map.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfinclusioncopyfonts=1
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\message{IMAGE=\the\pdflastximage LASTOBJ=\the\pdflastobj}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

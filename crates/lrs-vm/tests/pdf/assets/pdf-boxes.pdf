@@ -1,0 +1,41 @@
+%PDF-1.6
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] /CropBox [-10 -10 120 90] /Contents 7 0 R >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] /CropBox [-10 10 50 90] /Contents 7 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [-20 -30 180 70] /CropBox [10 10 60 40] /TrimBox [0 0 70 50] /ArtBox [-100 -100 50 50] /Contents 7 0 R >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 80] /TrimBox [10 10 90 70] /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 29 >>
+stream
+q 1 0 0 rg 10 10 40 30 re f Q
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000139 00000 n 
+0000000251 00000 n 
+0000000361 00000 n 
+0000000521 00000 n 
+0000000630 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+709
+%%EOF

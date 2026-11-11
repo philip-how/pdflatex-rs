@@ -1,0 +1,10 @@
+% M3.11 default pdfinclusioncopyfonts=0: an embedded CMR10 source is
+% replaced by the local map's CMBX10 program and epdf_write_enc encoding.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\message{IMAGE=\the\pdflastximage LASTOBJ=\the\pdflastobj}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

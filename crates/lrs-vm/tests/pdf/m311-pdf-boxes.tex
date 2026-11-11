@@ -1,0 +1,19 @@
+% M3.11 effective Poppler page boxes: CropBox intersects/clamps to MediaBox,
+% Bleed/Trim/Art default to CropBox, and selected boxes are clipped.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=320bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{%
+  \hbox{\pdfximage page 1 cropbox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 2 cropbox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 3 trimbox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}}
+\shipout\vbox{%
+  \hbox{\pdfximage page 3 artbox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 4 mediabox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}%
+  \vskip 5bp
+  \hbox{\pdfximage page 4 trimbox {pdf-boxes.pdf}\pdfrefximage\pdflastximage}}
+\end

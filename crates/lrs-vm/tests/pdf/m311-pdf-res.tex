@@ -1,0 +1,12 @@
+% M3.11 PDF natural size and explicit width/height/depth overrides.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\def\m#1{\setbox0=\hbox{\pdfrefximage#1}\message{SIZE=\the\wd0 x\the\ht0 +\the\dp0}\box0\kern2bp}
+\shipout\vbox{%
+\hbox{\pdfximage width 30bp page 2 {pdf-rotations.pdf}\m{\pdflastximage}}%
+\hbox{\pdfximage height 20bp depth 5bp page 3 {pdf-rotations.pdf}\m{\pdflastximage}}%
+\hbox{\pdfximage width 30bp depth 2bp page 1 {pdf-rotations.pdf}\m{\pdflastximage}}%
+\hbox{\pdfximage width 24bp height 12bp depth 3bp page 4 {pdf-rotations.pdf}\m{\pdflastximage}}}
+\end

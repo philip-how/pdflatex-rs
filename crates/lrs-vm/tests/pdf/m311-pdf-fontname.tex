@@ -1,0 +1,12 @@
+% M3.11 distinct Type 1 programs with the same /FontName /CMR10: the
+% imported CMR10 replacement and the native cmbx10 TFM face must keep
+% separate descriptor/program objects (fd_tree is keyed by font file, not by
+% the PostScript name) and paint their own outlines.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\immediate\pdfximage{pdf-fontsource.pdf}
+\font\b=cmbx10 at 10pt
+\shipout\hbox{\pdfrefximage\pdflastximage\b Native bold}
+\end

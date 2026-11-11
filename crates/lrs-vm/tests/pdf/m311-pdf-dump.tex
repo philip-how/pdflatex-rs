@@ -1,0 +1,8 @@
+% M3.11 direct-run counterpart for the schema-27 PDF image dump/load gate.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfximage page 1 mediabox {pdf-inherited.pdf}
+\shipout\vbox{\hbox{\pdfrefximage\pdflastximage}}
+\end

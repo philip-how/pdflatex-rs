@@ -18,6 +18,20 @@ entries are later explicit boundaries.
     resolves the PFB through `Format::Type1`, parses the program's builtin
     encoding or the map's `.enc` through `Format::Enc`, and caches the face.
     Runtime only; rebuilt after format load.
+  - Shared emitted objects use explicit source-identity keys rather than the
+    PostScript name: `FontProgramKey` is the exact `<fontfile` map token
+    (`ff_tree`/`comp_ff_entry`), and `FontDescriptorKey` adds slant/extend
+    (`fd_tree`/`comp_fd_entry`). A descriptor/program may therefore be shared
+    by an embedded-PDF replacement and a native TFM face that select the same
+    map file, while two distinct files with the same `/FontName` stay
+    isolated. Native font dictionaries remain keyed by exact TFM name
+    (`fo_tree`); imported replacement dictionaries stay per source font
+    reference and keep source Widths/Encoding/ToUnicode.
+  - PDF replacement selection ports `ps_tree`: the first map line per
+    `(ps_name, slant, extend)` with an included Type 1 font file owns the
+    link; duplicate TFM lines do not add a PostScript link; the selected
+    program file is checked at lookup and a missing first program makes the
+    source font copy instead of falling through to a later same-name alias.
   - `parse_font_map`, `parse_enc_file`, `parse_builtin_encoding`: map lines,
     `.enc` array and `dup <code> /name put` forms, Type 1
     `[ /name ... ]` and `dup` encodings, `StandardEncoding`.
@@ -153,6 +167,34 @@ pinned-pdfTeX fixture in `tests/pdf/`:
 
 All four compare page media, decompressed streams and 144 dpi rasters, and
 the font fixtures compare identity/Widths/Differences/CMap bytes.
+
+## Shared identity correction (2026-11-10)
+
+An ordinary-PDF re-review found two valid-input wrong-glyph cases in the
+shared font caches. Both are fixed and pinned with live pdfTeX oracles in
+`tests/pdf_shipout.rs`:
+
+- Duplicate PostScript map names selected from `entries.values()` in
+  HashMap order. `FontMap::replacement_entry` now reads the source-populated
+  first-link `ps_tree` index; duplicate TFM lines add no PostScript link, a
+  missing first program copies the source font, and reversing the map order
+  reverses the selected program. `m311-pdf-fontdup` runs six ordinary
+  processes with stable object numbers and the real cmr10.pfb program;
+  `m311-pdf-fontdup2` covers order reversal and `m311-pdf-fontmiss` covers
+  the unavailable-first-program copy control.
+- Descriptor/program objects were keyed only by the actual PostScript name,
+  so a native `cmbx10` face whose program carried `/FontName /CMR10` reused
+  the imported CMR10 descriptor/program and painted regular outlines.
+  `fd_tree`/`ff_tree` keys now use the exact map font file (plus
+  slant/extend), so `m311-pdf-fontname` / `m311-pdf-fontnameswap` keep distinct
+  same-name descriptors/FontFiles in both native/import orders with the bold
+  raster intact. `m311-pdf-fontmulti` proves two source documents legitimately
+  share one cmr10.pfb descriptor/program while keeping their own Widths,
+  Encoding and ToUnicode; `m311-fontfileshare` keeps native TFM dictionaries
+  and Widths separate while sharing one descriptor/program.
+
+The caches remain runtime-only; schema 27 and its persistent font IDs are
+unchanged.
 
 ## Scope boundaries / debts
 
