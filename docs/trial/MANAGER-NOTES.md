@@ -11,17 +11,16 @@ Profiling completed: feature t3/profile-latex-slowdown7b445e8, code c00c99b.
 Per-word language tracking rescanned entire paragraphs (128,860,307 node visits).
 Source-backed SemanticNest::clang removes the scan: 860.198ms -> 204.616ms,
 4.20x faster; still1.60x pdfTeX. All55pages retain strict output parity.
-Integrated candidate t3/integrate-measured-optimization bd837a2 is pushed,
-unmerged. Current-main schema27 baseline859.105ms ->205.454/205.840ms,
-reference127.3–127.9ms; full suite387passed/206PDF/308gates and retained
-format/package checks green. Source delta includes structural recover_clang;
-its post-unboxing snapshot inference boundary needs the focused review.
-Next ONE SolHIGH review covers language lifecycle/snapshot/integration only,
-not another broad PDF audit or full-suite duplication. Then reorganization.
-User additionally authorizes making lrs-vm the repository focus and moving
-the old pipeline under legacy/. Queue this AFTER current performance
-integration; do not move paths underneath the running delegate.
-Next pricing pause2026-11-12T00:55:00.000Z verified at12:06UTC enabled,
+Optimization bd837a2 passed scoped SolHIGH review c938dc56; merge now.
+Current-main schema27 baseline859.105ms ->205.454/205.840ms, reference
+127.3–127.9ms; full suite387passed/206PDF/308gates and retained format/
+package checks green. Source crates/scripts must equal reviewed candidate.
+Review evidence /tmp/clang-review-1t1l59it; no verified blockers. Live cache
+is source-exact; structural snapshot inference may differ after copy/unbox,
+ordinary format loads clear semantic nest; no incremental continuation claim.
+User-authorized next task: native-first repo layout, old pipeline legacy/.
+DeepSeek implements relocation/build/docs checks; no engine semantic changes.
+Next pricing pause2026-11-12T00:55:00.000Z verified at12:58UTC enabled,
 bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
 
 ## Operating lessons
@@ -112,24 +111,20 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    InObj lifetime/reset fixed while global descriptors/programs share.
    Existing observable query differences documented, no full-parity claim.
    Crates/scripts merge tree exactly equals tested candidate; no duplicate
-   full tests/review. No further feature delegate until performance findings.
+   full tests/review. Native-first repository reorganization is next.
 2. **Genuine format/package evidence:** retained schema27
    /tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt11325003bytes,
    5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicxPDFpages+
    xcolor/hyperref/nativeimages/form articles match scoped PDF/font/aux gates.
    Source-invalid freed-object typed recovery and remaining profile gaps
    remain explicit; no whole-M1/PDF parity, dump-statistics tail differs.
-3. **Performance integration complete, review next:** bd837a21006fd76df9f028988f5415e8d2ae9d64
-   on t3/integrate-measured-optimization; code b2d479c, base1cf2921.
-   Main206PDF/308gates/retainedschema27/realpackage checks pass; all55pages
-   match reference and baseline, aux exact. Current-source long859.105ms
-   ->205.454/205.840ms, reference127.3–127.9ms. Full suite387passed.
-   Four sourcefiles +121/-12; cached clang and recover_clang on structural
-   restore. serde(skip) keeps ordinary format bytes compatible; explicit
-   copied/unboxed whatsit snapshot boundary must be assessed in focused
-   review. Report/raw in PERFORMANCE-PROFILE-2026-11-11.md and
-   profiling-2026-11-11/current-integration/ on candidate. Do not merge before
-   one SolHIGH review. No new performance campaign or broad conformance audit.
+3. **Performance correction reviewed and merged:** bd837a2, focused SolHIGH
+   GO c938dc56, /tmp/clang-review-1t1l59it. Five existing language traces,
+   three independent crosscases, four language tests,15snapshot tests and
+   retainedformat load passed; benchmark not redundantly repeated. Source
+   cache follows TeX lifecycle; incremental continuation remains out of scope.
+   Integrated measurements~205ms vs~859msbefore/~127.5msreference. Report
+   PERFORMANCE-PROFILE-2026-11-11.md/raw current-integration evidence merged.
 4. **Benchmark complete:** PERFORMANCE-2026-11-11.md + committedraw/harness.
    Reviewed enginefe45ab1/schema26, i5-1135G7 CPU3 warmcachepairedprocess,
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,

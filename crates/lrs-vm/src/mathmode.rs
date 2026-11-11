@@ -471,6 +471,7 @@ impl Vm {
             0
         };
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
+        self.cur_list.clang = lang;
         self.scan_optional_space();
         // §1173: `if nest_ptr=1 then build_page`.
         if self.nest.len() == 1 {

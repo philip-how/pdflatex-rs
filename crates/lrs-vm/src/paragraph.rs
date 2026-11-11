@@ -106,6 +106,7 @@ impl Vm {
         let lang = if (0..=255).contains(&language) { language } else { 0 };
         // tex.web `@'100` and `@'200000` are octal 64 and 65536.
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
+        self.cur_list.clang = lang;
         if indented {
             let indent = self.eqtb.dimen_par(PAR_INDENT_CODE);
             let b = self.nodes.alloc(Node::HList(BoxNode::empty(indent)));
@@ -207,17 +208,7 @@ impl Vm {
         }
         let language = self.eqtb.int_par(LANGUAGE_CODE);
         let language = if (0..=255).contains(&language) { language } else { 0 };
-        let mut clang = self.cur_list.prev_graf % 65_536;
-        let mut p = self.cur_list.head;
-        while let Some(id) = p {
-            if let Some(Node::Whatsit(crate::nodes::Whatsit::Language { number, .. })) =
-                self.nodes.get(id)
-            {
-                clang = *number;
-            }
-            p = self.nodes.link(id);
-        }
-        if language != clang {
+        if language != self.cur_list.clang {
             let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
             let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
             let w = self
@@ -228,6 +219,7 @@ impl Vm {
                     right_hyphen_min: right,
                 }));
             self.tail_append(w);
+            self.cur_list.clang = language;
         }
     }
 
@@ -1077,6 +1069,7 @@ impl Vm {
         } else {
             value
         };
+        self.cur_list.clang = language;
         let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
         let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
         if let Some(Node::Whatsit(crate::nodes::Whatsit::Language {
@@ -3510,4 +3503,44 @@ pub fn register(r: &mut Registry) {
     r.primitive("/", ITAL_CORR, 0);
     r.primitive("char", CHAR_NUM, 0);
     r.primitive("noboundary", NO_BOUNDARY, 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::nodes::Whatsit;
+
+    #[test]
+    fn copied_language_whatsits_do_not_change_cached_clang() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 1);
+        vm.new_graf(false);
+        assert_eq!(vm.cur_list.clang, 1);
+
+        // `\unhbox`/`\copy` splice a box list into the paragraph without
+        // updating pdftex.web's `clang` (`aux.hh.rh`).
+        let w = vm.nodes.alloc(Node::Whatsit(Whatsit::Language {
+            number: 2,
+            left_hyphen_min: 1,
+            right_hyphen_min: 1,
+        }));
+        vm.tail_append(w);
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 2);
+        vm.fix_language_if_needed();
+
+        let mut language_whatsits = 0;
+        let mut p = vm.cur_list.head;
+        while let Some(id) = p {
+            if let Some(Node::Whatsit(Whatsit::Language { number, .. })) = vm.nodes.get(id) {
+                assert_eq!(*number, 2);
+                language_whatsits += 1;
+            }
+            p = vm.nodes.link(id);
+        }
+        // The copied whatsit is not `clang`: fix_language sees 1 <> 2 and
+        // appends its own language-2 whatsit, matching the source.
+        assert_eq!(language_whatsits, 2);
+        assert_eq!(vm.cur_list.clang, 2);
+    }
 }

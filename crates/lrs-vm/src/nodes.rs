@@ -1618,6 +1618,13 @@ pub struct SemanticNest {
     pub prev_depth: i32,
     pub space_factor: i32,
     pub prev_graf: i32,
+    /// `clang` (`pdftex.web` §1054, `aux.hh.rh`): the hyphenation language
+    /// currently active in this horizontal list.  Runtime-only word-list
+    /// state; the format loader discards `cur_list`/`nest`, so keeping it
+    /// out of the serialized representation preserves the schema-27 format
+    /// bytes and the retained format.
+    #[serde(skip)]
+    pub clang: i32,
     pub mode_line: i32,
     /// `aux` in math mode: the fraction noad waiting for its denominator.
     pub incompleat_noad: Option<NodeId>,
@@ -1634,6 +1641,7 @@ impl SemanticNest {
             prev_depth: IGNORE_DEPTH,
             space_factor: 1000,
             prev_graf: 0,
+            clang: 0,
             mode_line: 0,
             incompleat_noad: None,
             math_target: None,
@@ -1647,6 +1655,31 @@ impl Default for SemanticNest {
     }
 }
 
+impl SemanticNest {
+    /// Reconstruct the runtime-only `clang` cache after the serialized format
+    /// representation has crossed a snapshot boundary.
+    ///
+    /// `clang` is `#[serde(skip)]` so schema-27 format bytes and the retained
+    /// format stay valid; ordinary format loads discard `nest`/`cur_list`
+    /// immediately afterwards.  A structural capture/restore keeps them, so
+    /// recover the same value the pre-cache implementation inferred on its
+    /// next call: `prev_graf`'s low language bits overridden by the last
+    /// language whatsit in this level's list.  A copied or unboxed language
+    /// whatsit is therefore followed only after a snapshot, exactly as before
+    /// this cache existed; live execution keeps the source-exact `clang`.
+    pub(crate) fn recover_clang(&mut self, nodes: &NodeArena) {
+        let mut clang = self.prev_graf % 65_536;
+        let mut p = self.head;
+        while let Some(id) = p {
+            if let Some(Node::Whatsit(Whatsit::Language { number, .. })) = nodes.get(id) {
+                clang = *number;
+            }
+            p = nodes.link(id);
+        }
+        self.clang = clang;
+    }
+}
+
 impl Vm {
     // ---------------------------------------------------------------
     // The semantic nest (§211-219).
@@ -1654,12 +1687,17 @@ impl Vm {
 
     /// §217: `push_nest`.
     pub fn push_nest(&mut self) {
+        // tex.web §217 changes head/tail but leaves `aux` alone, so the new
+        // semantic level inherits the enclosing `clang`; `pop_nest` restores
+        // the saved level's value with the rest of the record.
+        let clang = self.cur_list.clang;
         let old = std::mem::replace(&mut self.cur_list, SemanticNest::new());
         self.nest.push(old);
         self.cur_list.mode = if self.mode == MMODE { MMODE } else { VMODE };
         self.cur_list.prev_depth = IGNORE_DEPTH;
         self.cur_list.space_factor = 1000;
         self.cur_list.prev_graf = 0;
+        self.cur_list.clang = clang;
         self.cur_list.mode_line = self.current_line();
         self.mode = self.cur_list.mode;
     }

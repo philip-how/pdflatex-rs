@@ -1,0 +1,39 @@
+Current-main integration evidence, 2026-11-11
+
+Branch: t3/integrate-measured-optimization
+Main base: 1cf2921752638bf1b5a4d911fa5b7beca0798f3e
+Profile source: 7b445e85a153a4d3f2fe2d84e8d200e96a201931
+Merge commit: 5f75ccd9f00a1ea76a14104ce9f637e66f384bff
+Code/tests: 8c0843afe1a5cc2c09b187996868feb00e1f371b
+Format-comment follow-up: b2d479c24cfc53d554c7c6eaa5dfedfa8b5f0486
+
+Baseline binary (built from 1cf2921, release -j1):
+  path: /home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm
+  bytes: 3819224
+  sha256: f931433ead6c6dc300f1582cf934be112c10b3bccd95f0e18e3278d78b9578ac
+
+Candidate binary (built from b2d479c source, release -j1):
+  path: target/release/lrs-vm
+  bytes: 3817360
+  sha256: 52d2d4dedbfbd7b08494435a60a001d8194df63ff75acf5812c7c9b75019d3c4
+
+Retained schema-27 format (unchanged):
+  path: /tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt
+  bytes: 11325003
+  sha256: 0ed47e3515ce53ae777051a7ae01743cbf3f2465d586921ff0efc99804a56d4f
+
+Source delta against 1cf2921 (crates + scripts):
+  mathmode.rs  +1/-0
+  nodes.rs    +38/-0
+  paragraph.rs +44/-11
+  snapshot.rs +38/-1
+  total: 4 files, +121/-12
+  diff sha256: 016fbb17207e164ece2621a2741475b3f909fdab3cff8410ad9b66587c226b08
+
+Toolchain: cargo/rustc 1.99.1; release opt-level 3, thin LTO,
+codegen-units 1, panic abort, strip. Machine: i5-1135G7, 6.6 GiB RAM,
+Ubuntu 25.10, kernel 6.17.0-41-generic; CPU 3 pinned, powersave governor,
+warm page cache, no competing builds during measurement.
+
+Harness unchanged: docs/trial/benchmark-2026-11-11/bench.py and verify.py.
+PDF checks: scripts/pdf-verify.py and scripts/pdf-fonts.py.

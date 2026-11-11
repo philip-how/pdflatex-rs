@@ -1,0 +1,1 @@
+pdf-verify: 55 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/lrs-prof/bench-baseline/runs/long/lrs/r06/long.pdf
