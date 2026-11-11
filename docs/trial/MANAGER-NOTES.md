@@ -19,10 +19,13 @@ User reaffirmed autonomous continuation after manager mistakenly stopped at
 a completed reorganization checkpoint. Do not treat a checkpoint as a user
 pause: handle completed results and launch the next justified authorized
 slice, unless pricing/budget/user pause or required input blocks it.
-Next DeepSeek implementation: genuine Type1 font subsetting (M3 requirement),
-retaining correct program/descriptor identity, glyph coverage and output.
-Authorship cleanup remains deferred/preparation only; no history rewrite.
-Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at22:27UTC,
+Active DeepSeek Type1 task7e9c8ce1-f9ae-4820-98ca-e6a7163d6115: genuine
+subsetting, correct descriptor/program identity, glyph coverage and output.
+User reminded parallel agents are authorized when useful. Parallel second
+task prepares reversible GitHub attribution cleanup in OFFLINE snapshot only,
+with immutable backup/mapping/verification; no live rewrite or remote update.
+No competing build track or extraGPT review just for metadata preparation.
+Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:04UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
 
 ## Operating lessons
@@ -168,7 +171,8 @@ ancestor commits authored/committed Philip <philip@localhost>. Repo future
 identity is already Philip Howard <161447541+philip-how@users.noreply.github.com>.
 Keep that identity in future delegate commits; preserve unrelated authors.
 Do not rewrite live branches/worktrees while implementation/profiling is active.
-At a quiet checkpoint prepare a reversible metadata-only cleanup: backup full
+Parallel preparation authorized; live source work continues untouched.
+Prepare a reversible metadata-only cleanup in a separate offline snapshot: backup full
 refs/bundle, exact author+committer mapping, old/new SHA map and verification
 that trees/messages/timestamps/merge topology remain unchanged. Explain changed
 commit IDs and coordinated force-push requirements with concrete reviewable
