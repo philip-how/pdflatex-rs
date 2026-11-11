@@ -3504,3 +3504,43 @@ pub fn register(r: &mut Registry) {
     r.primitive("char", CHAR_NUM, 0);
     r.primitive("noboundary", NO_BOUNDARY, 0);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::nodes::Whatsit;
+
+    #[test]
+    fn copied_language_whatsits_do_not_change_cached_clang() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 1);
+        vm.new_graf(false);
+        assert_eq!(vm.cur_list.clang, 1);
+
+        // `\unhbox`/`\copy` splice a box list into the paragraph without
+        // updating pdftex.web's `clang` (`aux.hh.rh`).
+        let w = vm.nodes.alloc(Node::Whatsit(Whatsit::Language {
+            number: 2,
+            left_hyphen_min: 1,
+            right_hyphen_min: 1,
+        }));
+        vm.tail_append(w);
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 2);
+        vm.fix_language_if_needed();
+
+        let mut language_whatsits = 0;
+        let mut p = vm.cur_list.head;
+        while let Some(id) = p {
+            if let Some(Node::Whatsit(Whatsit::Language { number, .. })) = vm.nodes.get(id) {
+                assert_eq!(*number, 2);
+                language_whatsits += 1;
+            }
+            p = vm.nodes.link(id);
+        }
+        // The copied whatsit is not `clang`: fix_language sees 1 <> 2 and
+        // appends its own language-2 whatsit, matching the source.
+        assert_eq!(language_whatsits, 2);
+        assert_eq!(vm.cur_list.clang, 2);
+    }
+}

@@ -502,10 +502,17 @@ impl FormatState {
     }
 
     /// Rebuild the live state, sharing one `Rc` per table entry.
-    pub(crate) fn restore(self) -> Result<State, String> {
+    pub(crate) fn restore(mut self) -> Result<State, String> {
         let resolver = TokenResolver::new(self.token_lists);
         let eqtb = crate::eqtb::Eqtb::restore_format(self.eqtb, &resolver)?;
         let nodes = crate::nodes::NodeArena::restore_format(self.nodes, &resolver)?;
+        // `clang` is runtime-only and serde-skipped to keep format bytes
+        // stable; reconstruct it for structural snapshots.  Ordinary format
+        // loads scrub `cur_list`/`nest` immediately after this returns.
+        self.cur_list.recover_clang(&nodes);
+        for level in &mut self.nest {
+            level.recover_clang(&nodes);
+        }
         let pdf_objects = crate::pdf::object::ObjectStore::from_table(self.pdf_objects, &resolver)?;
         // Source `undumpimagemeta` reopens every image file after restoring
         // its dumped metadata; missing/replaced files are typed load errors.
@@ -730,6 +737,36 @@ mod tests {
                 .get(0)
                 .ptr_eq(&state.eqtb.toks_regs.get(1))
         );
+    }
+
+    #[test]
+    fn paragraph_language_cache_is_recovered_across_a_structural_snapshot() {
+        use crate::eqtb::LANGUAGE_CODE;
+        use crate::nodes::{Node, Whatsit};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 3);
+        vm.new_graf(false);
+        assert_eq!(vm.cur_list.clang, 3);
+        assert_eq!(vm.cur_list.prev_graf % 65_536, 3);
+
+        // A saved hmode level recovers from its `prev_graf` bits, while a
+        // nested restricted level recovers from its own language whatsit.
+        vm.push_nest();
+        vm.mode = -crate::cmd::HMODE;
+        vm.cur_list.mode = vm.mode;
+        let w = vm.nodes.alloc(Node::Whatsit(Whatsit::Language {
+            number: 4,
+            left_hyphen_min: 1,
+            right_hyphen_min: 1,
+        }));
+        vm.tail_append(w);
+        vm.cur_list.clang = 4;
+
+        let format = FormatState::capture(vm.state);
+        let state = format.restore().unwrap();
+        assert_eq!(state.nest.last().unwrap().clang, 3);
+        assert_eq!(state.cur_list.clang, 4);
     }
 
     #[test]

@@ -1654,6 +1654,31 @@ impl Default for SemanticNest {
     }
 }
 
+impl SemanticNest {
+    /// Reconstruct the runtime-only `clang` cache after the serialized format
+    /// representation has crossed a snapshot boundary.
+    ///
+    /// `clang` is `#[serde(skip)]` so schema-27 format bytes and the retained
+    /// format stay valid; ordinary format loads discard `nest`/`cur_list`
+    /// immediately afterwards.  A structural capture/restore keeps them, so
+    /// recover the same value the pre-cache implementation inferred on its
+    /// next call: `prev_graf`'s low language bits overridden by the last
+    /// language whatsit in this level's list.  A copied or unboxed language
+    /// whatsit is therefore followed only after a snapshot, exactly as before
+    /// this cache existed; live execution keeps the source-exact `clang`.
+    pub(crate) fn recover_clang(&mut self, nodes: &NodeArena) {
+        let mut clang = self.prev_graf % 65_536;
+        let mut p = self.head;
+        while let Some(id) = p {
+            if let Some(Node::Whatsit(Whatsit::Language { number, .. })) = nodes.get(id) {
+                clang = *number;
+            }
+            p = nodes.link(id);
+        }
+        self.clang = clang;
+    }
+}
+
 impl Vm {
     // ---------------------------------------------------------------
     // The semantic nest (§211-219).
