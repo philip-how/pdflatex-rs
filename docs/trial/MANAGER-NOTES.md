@@ -27,9 +27,9 @@ PDF/raster/font gates pass. Full final-source suite398passed/0failed/10ignored,
 Schema27 unchanged. Other scoped review checks passed; /tmp/type1-scoped-review.
 Next coherent M3 gap: runtime pdfmapfile/pdfmapline source map updates and
 font-cache timing; DeepSeek implementation, one batched HIGH review afterward.
-User reminded parallel agents are authorized when useful. Parallel second
-DeepSeek task3a837178-3134-483b-8219-39344e501b7f prepares reversible GitHub attribution cleanup in OFFLINE snapshot only,
-with immutable backup/mapping/verification; no live rewrite or remote update.
+User reminded parallel agents are authorized when useful. Parallel attribution preparation3a837178 completed899b189, now merged
+docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
+Runtime mapfile/mapline taskb9d7df7d-e0d3-4635-9522-bf91df7720fb is active.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:04UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
@@ -179,11 +179,18 @@ identity is already Philip Howard <161447541+philip-how@users.noreply.github.com
 Keep that identity in future delegate commits; preserve unrelated authors.
 Do not rewrite live branches/worktrees while implementation/profiling is active.
 Parallel preparation authorized; live source work continues untouched.
-Prepare a reversible metadata-only cleanup in a separate offline snapshot: backup full
-refs/bundle, exact author+committer mapping, old/new SHA map and verification
-that trees/messages/timestamps/merge topology remain unchanged. Explain changed
-commit IDs and coordinated force-push requirements with concrete reviewable
-result before publishing rewritten history. No rewrite/force-push performed.
+Prepared docs/trial/author-attribution/ from899b189 (tools + report only).
+Frozen2026-11-11T23:10:38Z snapshot under
+/home/philip/.cache/latex-rs-author-attribution/snapshot-20261111T231038Z,
+362MiB complete bundle SHAeececcb2cfede9de8137fb4f9381bd233ff6333f71a449528ef649f38e1b15a9.
+Offline rehearsal346exact identity edits/913changedcommitIDs,72merges;
+trees/rawmessages/dates/unchangedidentities/mappedparents verifiedzeroerrors,
+repeat deterministic. Proposed refs master+tex-engine-trial; tagv0.1.0 optional,
+other oldheads/T3checkpoints untouched. Frozen trial486a4df is already stale.
+Do not publish it. At quiet implementation checkpoint take freshsnapshot,
+repeat verification, explain affected currentrefs/force-with-lease/rollback
+and request final publication approval. No live rewrite/force-push performed.
+No need broad GPT review of metadata preparation.
 
 ## Known debts
 
