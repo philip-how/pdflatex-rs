@@ -213,6 +213,16 @@ errors and still passes the PDF and font gates; the retained older format
 is not reused because it predates the new primitive meanings.  No full
 article/PDF parity is claimed beyond this smoke.
 
+Formats built before `t3/runtime-font-map-updates` do not define
+`\pdfmapfile`/`\pdfmapline`, so they cannot exercise runtime maps.  The
+final gate rebuilt the real schema-27 format at the feature head
+(`11,325,103` bytes, dump-statistics tail difference only) and compiled a
+genuine article whose first line is
+`\pdfmapline{=cmr10 CMBX10 <cmbx10.pfb}`.  Page count/media, normalized
+streams, 144 dpi raster, font identity/Widths/Encoding/ToUnicode and the
+byte-identical CMBX10/CMTI10 programs match pinned pdfLaTeX.
+
+
 ## Focused corrections (2026-11-09)
 
 Four HIGH-review findings were fixed before the M3.3 work, each with a live
