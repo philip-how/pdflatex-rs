@@ -506,7 +506,10 @@ impl Vm {
             }
             // §340: if an alignment entry has just ended, insert the
             // \<v_j> template and retry the delimiter token.
-            if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
+            if self.cur_cmd <= CAR_RET
+                && self.cur_cmd >= TAB_MARK
+                && self.align_state == 0
+            {
                 self.insert_v_template();
                 if self.done {
                     return;

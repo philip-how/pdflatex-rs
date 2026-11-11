@@ -11,15 +11,15 @@
 //! Page building for a top-level display is M2e; `\accent` in text mode is
 //! a separate slice and remains undefined rather than a stub.
 
-use crate::Vm;
 use crate::arith;
 use crate::cmd::*;
 use crate::eqtb::*;
-use crate::fonts::{CharInfo, EXT_TAG, Exten, LIG_TAG, LIST_TAG};
+use crate::fonts::{CharInfo, Exten, EXT_TAG, LIG_TAG, LIST_TAG};
 use crate::ids::{CsId, FontId, NodeId};
 use crate::nodes::*;
 use crate::registry::Registry;
 use crate::token::*;
+use crate::Vm;
 
 /// §1150: a math code at or above this value is an active character.
 const ACTIVE_MATH_CODE: i32 = 0x8000;
@@ -66,7 +66,11 @@ impl MathCtx {
 
 /// §107: `half`, TeX's rounding convention for signed odd integers.
 fn half(x: i32) -> i32 {
-    if x & 1 != 0 { (x + 1) / 2 } else { x / 2 }
+    if x & 1 != 0 {
+        (x + 1) / 2
+    } else {
+        x / 2
+    }
 }
 
 /// §680: style for a subscript or a superscript.
@@ -152,7 +156,8 @@ impl Vm {
         self.mode = MMODE;
         self.cur_list.mode = MMODE;
         self.eqtb.assign_int_par(CUR_FAM_CODE, -1, false);
-        self.eqtb.assign_dimen_par(PRE_DISPLAY_SIZE_CODE, w, false);
+        self.eqtb
+            .assign_dimen_par(PRE_DISPLAY_SIZE_CODE, w, false);
         self.eqtb.assign_dimen_par(DISPLAY_WIDTH_CODE, l, false);
         self.eqtb.assign_dimen_par(DISPLAY_INDENT_CODE, s, false);
         let every = self.eqtb.toks_par(EVERY_DISPLAY_LOC);
@@ -180,9 +185,7 @@ impl Vm {
         while let Some(id) = p {
             let next = self.nodes.link(id);
             let (d, visible) = match self.nodes.get(id).cloned() {
-                Some(Node::Char { font, character }) => {
-                    (self.font(font).char_width(character), true)
-                }
+                Some(Node::Char { font, character }) => (self.font(font).char_width(character), true),
                 Some(Node::HList(b)) | Some(Node::VList(b)) => (b.width, true),
                 Some(Node::Rule { width, .. }) => (width, true),
                 Some(Node::Ligature {
@@ -191,9 +194,15 @@ impl Vm {
                 Some(Node::Kern { width, .. }) | Some(Node::Math { width, .. }) => (width, false),
                 Some(Node::Glue { spec, subtype, .. }) => {
                     let mut stretch = false;
-                    if sign == STRETCHING && order == spec.stretch_order && spec.stretch != 0 {
+                    if sign == STRETCHING
+                        && order == spec.stretch_order
+                        && spec.stretch != 0
+                    {
                         stretch = true;
-                    } else if sign == SHRINKING && order == spec.shrink_order && spec.shrink != 0 {
+                    } else if sign == SHRINKING
+                        && order == spec.shrink_order
+                        && spec.shrink != 0
+                    {
                         stretch = true;
                     }
                     if stretch {
@@ -227,7 +236,9 @@ impl Vm {
             None => {
                 let indent = self.eqtb.dimen_par(HANG_INDENT_CODE);
                 let after = self.eqtb.int_par(HANG_AFTER_CODE);
-                if indent != 0 && (((after >= 0) && (pg + 2 > after)) || (pg + 1 < -after)) {
+                if indent != 0
+                    && (((after >= 0) && (pg + 2 > after)) || (pg + 1 < -after))
+                {
                     let l = hsize - indent.abs();
                     let s = if indent > 0 { indent } else { 0 };
                     (l, s)
@@ -337,7 +348,10 @@ impl Vm {
         if w + q > z {
             let shrink = self.list_total_shrink(inner);
             if e != 0
-                && (w - shrink[0] + q <= z || shrink[1] != 0 || shrink[2] != 0 || shrink[3] != 0)
+                && (w - shrink[0] + q <= z
+                    || shrink[1] != 0
+                    || shrink[2] != 0
+                    || shrink[3] != 0)
             {
                 self.nodes.free_node(b);
                 b = self.hpack(inner, z - q, PackMode::Exactly);
@@ -371,19 +385,22 @@ impl Vm {
         let (g1, g2) = if d + s <= pre_size || l {
             (ABOVE_DISPLAY_SKIP_CODE, BELOW_DISPLAY_SKIP_CODE)
         } else {
-            (ABOVE_DISPLAY_SHORT_SKIP_CODE, BELOW_DISPLAY_SHORT_SKIP_CODE)
+            (
+                ABOVE_DISPLAY_SHORT_SKIP_CODE,
+                BELOW_DISPLAY_SHORT_SKIP_CODE,
+            )
         };
         let pre_pen = self.eqtb.int_par(PRE_DISPLAY_PENALTY_CODE);
-        let pen = self.nodes.alloc(Node::Penalty { penalty: pre_pen });
+        let pen = self.nodes.alloc(Node::Penalty {
+            penalty: pre_pen,
+        });
         self.tail_append(pen);
         let mut g2 = g2;
         if l && e == 0 {
             if let Some(num) = a {
                 self.set_shift(num, s);
                 self.append_to_vlist(num);
-                let inf = self.nodes.alloc(Node::Penalty {
-                    penalty: INF_PENALTY,
-                });
+                let inf = self.nodes.alloc(Node::Penalty { penalty: INF_PENALTY });
                 self.tail_append(inf);
             }
         } else {
@@ -410,9 +427,7 @@ impl Vm {
         self.set_shift(b, s + d);
         self.append_to_vlist(b);
         if let (Some(num), true, false) = (a, e == 0, l) {
-            let inf = self.nodes.alloc(Node::Penalty {
-                penalty: INF_PENALTY,
-            });
+            let inf = self.nodes.alloc(Node::Penalty { penalty: INF_PENALTY });
             self.tail_append(inf);
             let shift = s + z - box_width(self, num);
             self.set_shift(num, shift);
@@ -423,7 +438,9 @@ impl Vm {
             self.append_list(Some(head));
         }
         let post_pen = self.eqtb.int_par(POST_DISPLAY_PENALTY_CODE);
-        let pen = self.nodes.alloc(Node::Penalty { penalty: post_pen });
+        let pen = self.nodes.alloc(Node::Penalty {
+            penalty: post_pen,
+        });
         self.tail_append(pen);
         if g2 > 0 {
             let glue = self.new_param_glue(g2);
@@ -471,6 +488,7 @@ impl Vm {
         }
         total
     }
+
 
     // §1136: push_math.
     pub(crate) fn push_math(&mut self, group: u8) {
@@ -1610,11 +1628,7 @@ impl Vm {
         let mut delta = if h < x_height { h } else { x_height };
         let has_scripts =
             !self.field_empty(q, NoadField::Sup) || !self.field_empty(q, NoadField::Sub);
-        if has_scripts
-            && matches!(
-                self.field_value(q, NoadField::Nucleus),
-                MathField::MathChar { .. }
-            )
+        if has_scripts && matches!(self.field_value(q, NoadField::Nucleus), MathField::MathChar { .. })
         {
             // §680: swap the subscript and superscript into box x.
             self.nodes.flush_node_list(Some(x));
@@ -1630,7 +1644,11 @@ impl Vm {
             }
             self.set_field(q, NoadField::Sup, MathField::Empty);
             self.set_field(q, NoadField::Sub, MathField::Empty);
-            self.set_field(q, NoadField::Nucleus, MathField::SubMlist(Some(scripted)));
+            self.set_field(
+                q,
+                NoadField::Nucleus,
+                MathField::SubMlist(Some(scripted)),
+            );
             x = self.clean_box(MathField::SubMlist(Some(scripted)), ctx.style);
             delta += box_height(self, x) - h;
             h = box_height(self, x);
@@ -1829,8 +1847,9 @@ impl Vm {
             } else {
                 3 * drt
             };
-            delta =
-                half(clr - ((shift_up - box_depth(self, x)) - (box_height(self, z) - shift_down)));
+            delta = half(
+                clr - ((shift_up - box_depth(self, x)) - (box_height(self, z) - shift_down)),
+            );
             if delta > 0 {
                 shift_up += delta;
                 shift_down += delta;
@@ -1842,8 +1861,10 @@ impl Vm {
                 thickness
             };
             delta = half(thickness);
-            let delta1 = clr - ((shift_up - box_depth(self, x)) - (axis + delta));
-            let delta2 = clr - ((axis - delta) - (box_height(self, z) - shift_down));
+            let delta1 =
+                clr - ((shift_up - box_depth(self, x)) - (axis + delta));
+            let delta2 =
+                clr - ((axis - delta) - (box_height(self, z) - shift_down));
             if delta1 > 0 {
                 shift_up += delta1;
             }
@@ -1863,10 +1884,16 @@ impl Vm {
             self.nodes.set_link(x, Some(p));
         } else {
             let rule = self.fraction_rule(thickness);
-            let p = self.new_kern((axis - delta) - (box_height(self, z) - shift_down), NORMAL);
+            let p = self.new_kern(
+                (axis - delta) - (box_height(self, z) - shift_down),
+                NORMAL,
+            );
             self.nodes.set_link(rule, Some(p));
             self.nodes.set_link(p, Some(z));
-            let p = self.new_kern((shift_up - box_depth(self, x)) - (axis + delta), NORMAL);
+            let p = self.new_kern(
+                (shift_up - box_depth(self, x)) - (axis + delta),
+                NORMAL,
+            );
             self.nodes.set_link(p, Some(rule));
             self.nodes.set_link(x, Some(p));
         }

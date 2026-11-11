@@ -217,10 +217,7 @@ impl GraphicsState {
 /// accepted: decimals, exponents, hexadecimal floats, infinity and NaN.
 pub fn parse_matrix(data: &[u8]) -> Option<(f64, f64, f64, f64)> {
     // sscanf sees a C string; the caller still emits the original bytes.
-    let data = &data[..data
-        .iter()
-        .position(|&byte| byte == 0)
-        .unwrap_or(data.len())];
+    let data = &data[..data.iter().position(|&byte| byte == 0).unwrap_or(data.len())];
     let mut i = 0usize;
     let mut values = [0.0f64; 4];
     for value in &mut values {
@@ -256,10 +253,7 @@ fn parse_double(data: &[u8], start: usize) -> Option<(f64, usize)> {
         i += 1;
     }
     let rest = &data[i..];
-    let lower = rest
-        .iter()
-        .map(|b| b.to_ascii_lowercase())
-        .collect::<Vec<_>>();
+    let lower = rest.iter().map(|b| b.to_ascii_lowercase()).collect::<Vec<_>>();
     if lower.starts_with(b"infinity") {
         return Some((sign * f64::INFINITY, i + 8));
     }
@@ -369,9 +363,7 @@ fn parse_hex(data: &[u8], start: usize) -> Option<(f64, usize)> {
         let exp_start = i;
         let mut exponent = 0i32;
         while i < data.len() && data[i].is_ascii_digit() {
-            exponent = exponent
-                .saturating_mul(10)
-                .saturating_add((data[i] - b'0') as i32);
+            exponent = exponent.saturating_mul(10).saturating_add((data[i] - b'0') as i32);
             i += 1;
         }
         if i == exp_start {

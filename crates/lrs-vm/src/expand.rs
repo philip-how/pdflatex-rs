@@ -5,7 +5,9 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{ABSORBING, INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm};
+use crate::{
+    ABSORBING, INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm,
+};
 
 // `convert` command codes (`etex.ch` §27.468, `pdftex.web` §50).
 pub const ETEX_REVISION_CODE: i32 = 5;
@@ -175,13 +177,7 @@ impl Vm {
         TokenList::new(
             bytes
                 .iter()
-                .map(|&b| {
-                    if b == b' ' {
-                        Token::space()
-                    } else {
-                        Token::other(b)
-                    }
-                })
+                .map(|&b| if b == b' ' { Token::space() } else { Token::other(b) })
                 .collect(),
         )
     }

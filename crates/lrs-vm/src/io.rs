@@ -125,9 +125,10 @@ impl Vm {
                 }
                 if let Err(e) = self.write_raw_object_immediate(id) {
                     match &e {
-                        ShipoutError::PdfError { primitive, message } => {
-                            self.pdf_error_scan(primitive, message)
-                        }
+                        ShipoutError::PdfError {
+                            primitive,
+                            message,
+                        } => self.pdf_error_scan(primitive, message),
                         _ => self.report_pdf_error(&e),
                     }
                 }
@@ -141,9 +142,10 @@ impl Vm {
                 let id = self.state.pdf_objects.last_xform();
                 if let Err(e) = self.write_form_object_immediate(id) {
                     match &e {
-                        ShipoutError::PdfError { primitive, message } => {
-                            self.pdf_error_scan(primitive, message)
-                        }
+                        ShipoutError::PdfError {
+                            primitive,
+                            message,
+                        } => self.pdf_error_scan(primitive, message),
                         _ => self.report_pdf_error(&e),
                     }
                 }

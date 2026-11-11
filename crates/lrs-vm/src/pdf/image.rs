@@ -162,11 +162,7 @@ impl ImageStore {
         (
             ImageStore,
             Vec<Vec<u8>>,
-            Vec<(
-                Vec<u8>,
-                Option<std::path::PathBuf>,
-                crate::pdf::import::SourceDocument,
-            )>,
+            Vec<(Vec<u8>, Option<std::path::PathBuf>, crate::pdf::import::SourceDocument)>,
         ),
         ImageError,
     > {

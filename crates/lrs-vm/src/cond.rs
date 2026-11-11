@@ -584,7 +584,10 @@ impl Vm {
                 // pdftex.web §28 compares the whole primitive meaning, not
                 // just the numeric index: `\countdef\tolerance=1` is not
                 // `\tolerance`, even though both carry chr 1.
-                self.cur_cmd == cmd && self.ifx_payload().equiv(&Payload::for_command(cmd, value))
+                self.cur_cmd == cmd
+                    && self
+                        .ifx_payload()
+                        .equiv(&Payload::for_command(cmd, value))
             }
             None => false,
         }
@@ -809,6 +812,7 @@ impl Vm {
             self.history = WARNING_ISSUED;
         }
     }
+
 }
 
 pub fn expand_if(vm: &mut Vm) {
@@ -880,3 +884,5 @@ pub fn current_if_branch(vm: &Vm) -> i32 {
         _ => 0,
     }
 }
+
+

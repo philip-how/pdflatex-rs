@@ -89,15 +89,8 @@ fn main() {
                     println!("{pad}Cover(id={id:?}, journal={journal:?})")
                 }
                 Block::TableOfContents => println!("{pad}TOC"),
-                Block::Bibliography {
-                    entries,
-                    itemsep,
-                    ragged,
-                } => {
-                    println!(
-                        "{pad}Bibliography({} entries, itemsep={itemsep:?}, ragged={ragged})",
-                        entries.len()
-                    );
+                Block::Bibliography { entries, itemsep, ragged } => {
+                    println!("{pad}Bibliography({} entries, itemsep={itemsep:?}, ragged={ragged})", entries.len());
                     for e in entries.iter().take(6) {
                         println!(
                             "{pad}  key={} label={:?} body={} blocks",

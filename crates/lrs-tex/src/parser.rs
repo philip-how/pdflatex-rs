@@ -618,12 +618,11 @@ impl Parser {
                         style.underline = underline;
                         consumed.push(next);
                     }
-                    let begins_block = consumed
-                        .iter()
-                        .any(|t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"))
-                        || self.ex.peek_non_space().is_some_and(
-                            |t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"),
-                        );
+                    let begins_block = consumed.iter().any(|t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"))
+                        || self
+                            .ex
+                            .peek_non_space()
+                            .is_some_and(|t| matches!(&t.kind, TokenKind::Control(n) if &**n == "begin"));
                     if begins_block {
                         self.default_style = style;
                         let (inner, _) = self.parse_blocks(Term::Group);
@@ -2305,15 +2304,12 @@ impl Parser {
                 true
             }
             "theoremstyle" => {
-                let name = self
-                    .ex
-                    .read_group()
-                    .map(|g| tokens_to_text(&g))
-                    .unwrap_or_default();
+                let name = self.ex.read_group().map(|g| tokens_to_text(&g)).unwrap_or_default();
                 self.ex.set_theorem_style(&name);
                 true
             }
-            "thispagestyle" | "pagestyle" | "biboptions" | "swapnumbers" | "nipsfinalcopy*" => {
+            "thispagestyle" | "pagestyle" | "biboptions" | "swapnumbers"
+            | "nipsfinalcopy*" => {
                 let _ = self.ex.read_group();
                 true
             }

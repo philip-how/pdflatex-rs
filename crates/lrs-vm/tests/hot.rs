@@ -8,12 +8,12 @@
 
 use std::time::Instant;
 
-use lrs_vm::Vm;
 use lrs_vm::cmd::BATCH_MODE;
 use lrs_vm::cmd::{CALL, RELAX, STOP};
 use lrs_vm::eqtb::{Meaning, Payload};
 use lrs_vm::ids::{CsId, TokenList};
 use lrs_vm::token::Token;
+use lrs_vm::Vm;
 
 const N: usize = 1_000_000;
 

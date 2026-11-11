@@ -1298,119 +1298,23 @@ impl FontBook {
             }};
         }
         // Times / Nimbus Roman.
-        add_alt!(
-            times_serif,
-            (false, false),
-            Family::Serif,
-            false,
-            false,
-            10,
-            "Times Roman",
-            SERIF_REGULAR,
-            "ptmr7t",
-            "utmr8a.pfb",
-            "utmr8a.afm",
-            MetricsFamily::Regular
-        );
-        add_alt!(
-            times_serif,
-            (true, false),
-            Family::Serif,
-            true,
-            false,
-            10,
-            "Times Bold",
-            SERIF_BOLD,
-            "ptmb7t",
-            "utmb8a.pfb",
-            "utmb8a.afm",
-            MetricsFamily::Bold
-        );
-        add_alt!(
-            times_serif,
-            (false, true),
-            Family::Serif,
-            false,
-            true,
-            10,
-            "Times Italic",
-            SERIF_REGULAR,
-            "ptmri7t",
-            "utmri8a.pfb",
-            "utmri8a.afm",
-            MetricsFamily::Italic
-        );
-        add_alt!(
-            times_serif,
-            (true, true),
-            Family::Serif,
-            true,
-            true,
-            10,
-            "Times Bold Italic",
-            SERIF_BOLD,
-            "ptmbi7t",
-            "utmbi8a.pfb",
-            "utmbi8a.afm",
-            MetricsFamily::BoldItalic
-        );
+        add_alt!(times_serif, (false, false), Family::Serif, false, false, 10,
+            "Times Roman", SERIF_REGULAR, "ptmr7t", "utmr8a.pfb", "utmr8a.afm", MetricsFamily::Regular);
+        add_alt!(times_serif, (true, false), Family::Serif, true, false, 10,
+            "Times Bold", SERIF_BOLD, "ptmb7t", "utmb8a.pfb", "utmb8a.afm", MetricsFamily::Bold);
+        add_alt!(times_serif, (false, true), Family::Serif, false, true, 10,
+            "Times Italic", SERIF_REGULAR, "ptmri7t", "utmri8a.pfb", "utmri8a.afm", MetricsFamily::Italic);
+        add_alt!(times_serif, (true, true), Family::Serif, true, true, 10,
+            "Times Bold Italic", SERIF_BOLD, "ptmbi7t", "utmbi8a.pfb", "utmbi8a.afm", MetricsFamily::BoldItalic);
         // Nimbus Sans.
-        add_alt!(
-            times_sans,
-            (false, false),
-            Family::Sans,
-            false,
-            false,
-            10,
-            "Nimbus Sans",
-            SANS_REGULAR,
-            "phvr8t",
-            "uhvr8a.pfb",
-            "uhvr8a.afm",
-            MetricsFamily::Sans
-        );
-        add_alt!(
-            times_sans,
-            (true, false),
-            Family::Sans,
-            true,
-            false,
-            10,
-            "Nimbus Sans Bold",
-            SANS_BOLD,
-            "phvb8t",
-            "uhvb8a.pfb",
-            "uhvb8a.afm",
-            MetricsFamily::SansBold
-        );
-        add_alt!(
-            times_sans,
-            (false, true),
-            Family::Sans,
-            false,
-            true,
-            10,
-            "Nimbus Sans Oblique",
-            SANS_REGULAR,
-            "phvro8t",
-            "uhvro8a.pfb",
-            "uhvro8a.afm",
-            MetricsFamily::SansOblique
-        );
-        add_alt!(
-            times_sans,
-            (true, true),
-            Family::Sans,
-            true,
-            true,
-            10,
-            "Nimbus Sans Bold Oblique",
-            SANS_BOLD,
-            "phvbo8t",
-            "uhvbo8a.pfb",
-            "uhvbo8a.afm",
-            MetricsFamily::SansBold
-        );
+        add_alt!(times_sans, (false, false), Family::Sans, false, false, 10,
+            "Nimbus Sans", SANS_REGULAR, "phvr8t", "uhvr8a.pfb", "uhvr8a.afm", MetricsFamily::Sans);
+        add_alt!(times_sans, (true, false), Family::Sans, true, false, 10,
+            "Nimbus Sans Bold", SANS_BOLD, "phvb8t", "uhvb8a.pfb", "uhvb8a.afm", MetricsFamily::SansBold);
+        add_alt!(times_sans, (false, true), Family::Sans, false, true, 10,
+            "Nimbus Sans Oblique", SANS_REGULAR, "phvro8t", "uhvro8a.pfb", "uhvro8a.afm", MetricsFamily::SansOblique);
+        add_alt!(times_sans, (true, true), Family::Sans, true, true, 10,
+            "Nimbus Sans Bold Oblique", SANS_BOLD, "phvbo8t", "uhvbo8a.pfb", "uhvbo8a.afm", MetricsFamily::SansBold);
         let times_mono = push!("Nimbus Mono", MONO_REGULAR);
         fonts[times_mono.0 as usize].type1 = Some(Type1Source {
             pfb: include_bytes!("../../../assets/fonts/type1/ucrr8a.pfb"),
@@ -1420,202 +1324,28 @@ impl FontBook {
         // Computer Modern.
         macro_rules! cm_face {
             ($bold:expr, $italic:expr, $design:literal, $name:literal, $tfm:literal, $pfb:literal, $afm:literal, $metrics:expr) => {
-                add_alt!(
-                    cm_sized,
-                    (Family::Serif, $bold, $italic, $design),
-                    Family::Serif,
-                    $bold,
-                    $italic,
-                    $design,
-                    $name,
-                    SERIF_REGULAR,
-                    $tfm,
-                    $pfb,
-                    $afm,
-                    $metrics
-                );
+                add_alt!(cm_sized, (Family::Serif, $bold, $italic, $design), Family::Serif, $bold, $italic, $design,
+                    $name, SERIF_REGULAR, $tfm, $pfb, $afm, $metrics);
             };
         }
-        cm_face!(
-            false,
-            false,
-            5,
-            "CM Roman 5",
-            "cmr5",
-            "cmr5.pfb",
-            "cmr5.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            6,
-            "CM Roman 6",
-            "cmr6",
-            "cmr6.pfb",
-            "cmr6.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            7,
-            "CM Roman 7",
-            "cmr7",
-            "cmr7.pfb",
-            "cmr7.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            8,
-            "CM Roman 8",
-            "cmr8",
-            "cmr8.pfb",
-            "cmr8.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            9,
-            "CM Roman 9",
-            "cmr9",
-            "cmr9.pfb",
-            "cmr9.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            10,
-            "CM Roman 10",
-            "cmr10",
-            "cmr10.pfb",
-            "cmr10.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            12,
-            "CM Roman 12",
-            "cmr12",
-            "cmr12.pfb",
-            "cmr12.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            false,
-            false,
-            17,
-            "CM Roman 17",
-            "cmr17",
-            "cmr17.pfb",
-            "cmr17.afm",
-            MetricsFamily::Regular
-        );
-        cm_face!(
-            true,
-            false,
-            7,
-            "CM Bold 7",
-            "cmbx7",
-            "cmbx7.pfb",
-            "cmbx7.afm",
-            MetricsFamily::Bold
-        );
-        cm_face!(
-            true,
-            false,
-            8,
-            "CM Bold 8",
-            "cmbx8",
-            "cmbx8.pfb",
-            "cmbx8.afm",
-            MetricsFamily::Bold
-        );
-        cm_face!(
-            true,
-            false,
-            9,
-            "CM Bold 9",
-            "cmbx9",
-            "cmbx9.pfb",
-            "cmbx9.afm",
-            MetricsFamily::Bold
-        );
-        cm_face!(
-            true,
-            false,
-            10,
-            "CM Bold 10",
-            "cmbx10",
-            "cmbx10.pfb",
-            "cmbx10.afm",
-            MetricsFamily::Bold
-        );
-        cm_face!(
-            true,
-            false,
-            12,
-            "CM Bold 12",
-            "cmbx12",
-            "cmbx12.pfb",
-            "cmbx12.afm",
-            MetricsFamily::Bold
-        );
-        cm_face!(
-            false,
-            true,
-            7,
-            "CM Italic 7",
-            "cmti7",
-            "cmti7.pfb",
-            "cmti7.afm",
-            MetricsFamily::Italic
-        );
-        cm_face!(
-            false,
-            true,
-            8,
-            "CM Italic 8",
-            "cmti8",
-            "cmti8.pfb",
-            "cmti8.afm",
-            MetricsFamily::Italic
-        );
-        cm_face!(
-            false,
-            true,
-            9,
-            "CM Italic 9",
-            "cmti9",
-            "cmti9.pfb",
-            "cmti9.afm",
-            MetricsFamily::Italic
-        );
-        cm_face!(
-            false,
-            true,
-            10,
-            "CM Italic 10",
-            "cmti10",
-            "cmti10.pfb",
-            "cmti10.afm",
-            MetricsFamily::Italic
-        );
-        cm_face!(
-            false,
-            true,
-            12,
-            "CM Italic 12",
-            "cmti12",
-            "cmti12.pfb",
-            "cmti12.afm",
-            MetricsFamily::Italic
-        );
+        cm_face!(false, false, 5, "CM Roman 5", "cmr5", "cmr5.pfb", "cmr5.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 6, "CM Roman 6", "cmr6", "cmr6.pfb", "cmr6.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 7, "CM Roman 7", "cmr7", "cmr7.pfb", "cmr7.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 8, "CM Roman 8", "cmr8", "cmr8.pfb", "cmr8.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 9, "CM Roman 9", "cmr9", "cmr9.pfb", "cmr9.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 10, "CM Roman 10", "cmr10", "cmr10.pfb", "cmr10.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 12, "CM Roman 12", "cmr12", "cmr12.pfb", "cmr12.afm", MetricsFamily::Regular);
+        cm_face!(false, false, 17, "CM Roman 17", "cmr17", "cmr17.pfb", "cmr17.afm", MetricsFamily::Regular);
+        cm_face!(true, false, 7, "CM Bold 7", "cmbx7", "cmbx7.pfb", "cmbx7.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 8, "CM Bold 8", "cmbx8", "cmbx8.pfb", "cmbx8.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 9, "CM Bold 9", "cmbx9", "cmbx9.pfb", "cmbx9.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 10, "CM Bold 10", "cmbx10", "cmbx10.pfb", "cmbx10.afm", MetricsFamily::Bold);
+        cm_face!(true, false, 12, "CM Bold 12", "cmbx12", "cmbx12.pfb", "cmbx12.afm", MetricsFamily::Bold);
+        cm_face!(false, true, 7, "CM Italic 7", "cmti7", "cmti7.pfb", "cmti7.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 8, "CM Italic 8", "cmti8", "cmti8.pfb", "cmti8.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 9, "CM Italic 9", "cmti9", "cmti9.pfb", "cmti9.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 10, "CM Italic 10", "cmti10", "cmti10.pfb", "cmti10.afm", MetricsFamily::Italic);
+        cm_face!(false, true, 12, "CM Italic 12", "cmti12", "cmti12.pfb", "cmti12.afm", MetricsFamily::Italic);
         // CM Slanted (\sl) is a distinct face from CM Italic (\it); it is
         // not part of the sized map but is used for running heads.
         let cm_slanted = {
@@ -2193,62 +1923,13 @@ impl FontBook {
             }};
         }
         let mut cm_math_italic: HashMap<u16, FontId> = HashMap::new();
-        add_cm_math_face!(
-            cm_math_italic,
-            5,
-            "cmmi5.pfb",
-            "cmmi5.afm",
-            "cmmi5",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            6,
-            "cmmi6.pfb",
-            "cmmi6.afm",
-            "cmmi6",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            7,
-            "cmmi7.pfb",
-            "cmmi7.afm",
-            "cmmi7",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            8,
-            "cmmi8.pfb",
-            "cmmi8.afm",
-            "cmmi8",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            9,
-            "cmmi9.pfb",
-            "cmmi9.afm",
-            "cmmi9",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            10,
-            "cmmi10.pfb",
-            "cmmi10.afm",
-            "cmmi10",
-            &crate::math_enc::MATHIT
-        );
-        add_cm_math_face!(
-            cm_math_italic,
-            12,
-            "cmmi12.pfb",
-            "cmmi12.afm",
-            "cmmi12",
-            &crate::math_enc::MATHIT
-        );
+        add_cm_math_face!(cm_math_italic, 5, "cmmi5.pfb", "cmmi5.afm", "cmmi5", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 6, "cmmi6.pfb", "cmmi6.afm", "cmmi6", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 7, "cmmi7.pfb", "cmmi7.afm", "cmmi7", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 8, "cmmi8.pfb", "cmmi8.afm", "cmmi8", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 9, "cmmi9.pfb", "cmmi9.afm", "cmmi9", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 10, "cmmi10.pfb", "cmmi10.afm", "cmmi10", &crate::math_enc::MATHIT);
+        add_cm_math_face!(cm_math_italic, 12, "cmmi12.pfb", "cmmi12.afm", "cmmi12", &crate::math_enc::MATHIT);
         let mut cm_bold_italic: HashMap<u16, FontId> = HashMap::new();
         macro_rules! add_cm_bold_italic {
             ($design:literal, $pfb:literal, $afm:literal, $tfm:literal) => {{
@@ -2274,54 +1955,12 @@ impl FontBook {
         add_cm_bold_italic!(9, "cmmib9.pfb", "cmmib9.afm", "cmmib9");
         add_cm_bold_italic!(10, "cmmib10.pfb", "cmmib10.afm", "cmmib10");
         let mut cm_math_symbols: HashMap<u16, FontId> = HashMap::new();
-        add_cm_math_face!(
-            cm_math_symbols,
-            5,
-            "cmsy5.pfb",
-            "cmsy5.afm",
-            "cmsy5",
-            &crate::math_enc::MATHSY
-        );
-        add_cm_math_face!(
-            cm_math_symbols,
-            6,
-            "cmsy6.pfb",
-            "cmsy6.afm",
-            "cmsy6",
-            &crate::math_enc::MATHSY
-        );
-        add_cm_math_face!(
-            cm_math_symbols,
-            7,
-            "cmsy7.pfb",
-            "cmsy7.afm",
-            "cmsy7",
-            &crate::math_enc::MATHSY
-        );
-        add_cm_math_face!(
-            cm_math_symbols,
-            8,
-            "cmsy8.pfb",
-            "cmsy8.afm",
-            "cmsy8",
-            &crate::math_enc::MATHSY
-        );
-        add_cm_math_face!(
-            cm_math_symbols,
-            9,
-            "cmsy9.pfb",
-            "cmsy9.afm",
-            "cmsy9",
-            &crate::math_enc::MATHSY
-        );
-        add_cm_math_face!(
-            cm_math_symbols,
-            10,
-            "cmsy10.pfb",
-            "cmsy10.afm",
-            "cmsy10",
-            &crate::math_enc::MATHSY
-        );
+        add_cm_math_face!(cm_math_symbols, 5, "cmsy5.pfb", "cmsy5.afm", "cmsy5", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 6, "cmsy6.pfb", "cmsy6.afm", "cmsy6", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 7, "cmsy7.pfb", "cmsy7.afm", "cmsy7", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 8, "cmsy8.pfb", "cmsy8.afm", "cmsy8", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 9, "cmsy9.pfb", "cmsy9.afm", "cmsy9", &crate::math_enc::MATHSY);
+        add_cm_math_face!(cm_math_symbols, 10, "cmsy10.pfb", "cmsy10.afm", "cmsy10", &crate::math_enc::MATHSY);
         let mut cm_math_extension = None;
         {
             let data = FontData::load("CM Math", MATH).expect("bundled math font must parse");
@@ -2525,12 +2164,8 @@ impl FontBook {
                         return *id;
                     }
                     // Nearest available CM design for an unlisted size.
-                    if let Some(id) = self
-                        .sized
-                        .keys()
-                        .filter(|(f, b, i, _)| {
-                            *f == key.family && *b == key.bold && *i == key.italic
-                        })
+                    if let Some(id) = self.sized.keys()
+                        .filter(|(f, b, i, _)| *f == key.family && *b == key.bold && *i == key.italic)
                         .min_by_key(|(_, _, _, d)| (*d as i32 - design as i32).abs())
                         .and_then(|k| self.cm_sized.get(k).copied())
                     {
@@ -2817,7 +2452,11 @@ impl FontBook {
     /// Latin and Greek use the TeX math italic family; digits and punctuation
     /// use the roman text font; other symbols try the symbols, extension and
     /// blackboard fonts.
-    pub fn math_bold_text_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
+    pub fn math_bold_text_run(
+        &self,
+        ch: char,
+        size: f64,
+    ) -> Option<(FontId, Rc<ShapedRun>)> {
         let font = self.text_font_sized(
             TextKey {
                 family: crate::text::Family::Serif,
@@ -2831,7 +2470,11 @@ impl FontBook {
             .next()
     }
 
-    pub fn math_bold_italic_run(&self, ch: char, size: f64) -> Option<(FontId, Rc<ShapedRun>)> {
+    pub fn math_bold_italic_run(
+        &self,
+        ch: char,
+        size: f64,
+    ) -> Option<(FontId, Rc<ShapedRun>)> {
         let design = if size < 5.5 {
             5
         } else if size < 6.5 {
@@ -3155,9 +2798,7 @@ impl FontBook {
                 source: String,
             },
             /// A kern with no glyph (LaTeX's `\textellipsis` spacing).
-            Kern {
-                advance_sp: i64,
-            },
+            Kern { advance_sp: i64 },
             /// An OT1 `\accent` construction: two glyphs that occupy the
             /// width of the base character.  `overlay` is LaTeX's `\ooalign`
             /// form for accents below a tall base (base first, no rise).
@@ -3196,7 +2837,8 @@ impl FontBook {
                             let x_height = tfm.param_scaled(4, size_sp);
                             let acc_w = tfm.width_scaled(acc_code, size_sp);
                             let base_w = tfm.width_scaled(base_code, size_sp);
-                            let mut skew_sp = ((base_w - acc_w) as f64 / 2.0).round() as i64;
+                            let mut skew_sp =
+                                ((base_w - acc_w) as f64 / 2.0).round() as i64;
                             let mut raise_sp = base_h - x_height;
                             let mut overlay = false;
                             if below && base_h != x_height {
@@ -3211,7 +2853,8 @@ impl FontBook {
                                 // the difference between "!" and the x-height.
                                 let exclam_h = tfm.height_scaled(b'!' as u8, size_sp);
                                 skew_sp = 0;
-                                raise_sp = ((exclam_h - x_height) as f64 * 0.67).round() as i64;
+                                raise_sp = ((exclam_h - x_height) as f64 * 0.67).round()
+                                    as i64;
                             }
                             atoms.push(Atom::Accented {
                                 acc_code,
@@ -3244,19 +2887,24 @@ impl FontBook {
         while i + 1 < atoms.len() && steps < 10_000 {
             steps += 1;
             let ligature = match (&atoms[i], &atoms[i + 1]) {
-                (Atom::Normal { code: left, .. }, Atom::Normal { code: right, .. }) => {
-                    tfm.ligature(*left, *right)
-                }
+                (
+                    Atom::Normal { code: left, .. },
+                    Atom::Normal { code: right, .. },
+                ) => tfm.ligature(*left, *right),
                 _ => None,
             };
             if let Some(lig) = ligature {
                 let source = match (&atoms[i], &atoms[i + 1]) {
-                    (Atom::Normal { source: a, .. }, Atom::Normal { source: b, .. }) => {
-                        format!("{a}{b}")
-                    }
+                    (
+                        Atom::Normal { source: a, .. },
+                        Atom::Normal { source: b, .. },
+                    ) => format!("{a}{b}"),
                     _ => unreachable!(),
                 };
-                atoms[i] = Atom::Normal { code: lig, source };
+                atoms[i] = Atom::Normal {
+                    code: lig,
+                    source,
+                };
                 atoms.remove(i + 1);
             } else {
                 i += 1;
@@ -3327,10 +2975,9 @@ impl FontBook {
                     let acc_gid = data.glyph_index(acc_ch)?;
                     let base_gid = data.glyph_index(base_ch)?;
                     let base_sp = tfm.width_scaled(*base_code, size_sp);
-                    data.tfm_widths.borrow_mut().insert(
-                        acc_gid,
-                        tfm.width_scaled(*acc_code, size_sp) as f32 / 65536.0 / size as f32,
-                    );
+                    data.tfm_widths
+                        .borrow_mut()
+                        .insert(acc_gid, tfm.width_scaled(*acc_code, size_sp) as f32 / 65536.0 / size as f32);
                     data.tfm_widths
                         .borrow_mut()
                         .insert(base_gid, base_sp as f32 / 65536.0 / size as f32);
@@ -3386,11 +3033,7 @@ impl FontBook {
                     let base_d = tfm.depth_scaled(*base_code, size_sp) as f64 / 65536.0;
                     let acc_h = tfm.height_scaled(*acc_code, size_sp) as f64 / 65536.0;
                     let acc_d = tfm.depth_scaled(*acc_code, size_sp) as f64 / 65536.0;
-                    height = height.max(if *overlay {
-                        base_h
-                    } else {
-                        base_h.max(acc_h + raise)
-                    });
+                    height = height.max(if *overlay { base_h } else { base_h.max(acc_h + raise) });
                     depth = depth.max(base_d.max(acc_d - raise));
                 }
             }
@@ -3429,10 +3072,7 @@ impl FontBook {
         if let Some(tfm) = self.tfm_for_font(font, size) {
             if let Some(run) = self.shape_tfm(font, size, tfm, text) {
                 if std::env::var("LRS_DEBUG_SHAPE").is_ok() && text.contains("Rotated") {
-                    eprintln!(
-                        "shape_tfm {text:?} w={} h={} d={}",
-                        run.width, run.height, run.depth
-                    );
+                    eprintln!("shape_tfm {text:?} w={} h={} d={}", run.width, run.height, run.depth);
                 }
                 return run;
             }

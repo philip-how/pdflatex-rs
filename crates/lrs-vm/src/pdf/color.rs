@@ -295,10 +295,7 @@ mod tests {
         assert!(stacks.start_page().is_empty());
         stacks.set(0, Vec::new());
         assert_eq!(stacks.current(0).1, Some(Vec::new()));
-        assert!(
-            stacks.start_page().is_empty(),
-            "empty content emits nothing"
-        );
+        assert!(stacks.start_page().is_empty(), "empty content emits nothing");
     }
 
     #[test]

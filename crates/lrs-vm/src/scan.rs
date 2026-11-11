@@ -6,7 +6,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::BACKED_UP;
 use crate::token::*;
-use crate::{ABSORBING, DEFINING, Vm};
+use crate::{Vm, ABSORBING, DEFINING};
 
 pub const INFINITY: i32 = 0x7FFF_FFFF;
 
@@ -1698,8 +1698,8 @@ pub fn register(_r: &mut crate::registry::Registry) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Vm;
     use crate::cmd::BATCH_MODE;
+    use crate::Vm;
 
     fn vm_with_input(tokens: Vec<Token>) -> Vm {
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
