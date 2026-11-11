@@ -154,9 +154,10 @@ new schema or source-ownership change was needed.
 * The retained schema-26 format loads; all positive runs exit 0 with zero
   `!` log lines.
 * Full test suite: `cargo -j1 test -p lrs-vm -p lrs-kpse` green —
-  **179/179 PDF tests**, 139 snapshot tests, and the gated trace suite
-  **308/309** (same gate list; `format_reload_equivalence` passes).  Log:
-  `raw/test-full-summary.txt`.
+  **179/179 PDF tests**, 139 snapshot tests, and **308 gated trace tests**
+  pass (the runner prints 308/309 because it also counts the non-gated
+  `12-paragraphs-latex-format.tex`; there is no gated failure).
+  `format_reload_equivalence` passes.  Log: `raw/test-full-summary.txt`.
 * `verify.py` on the candidate: hello/long/gx page count, MediaBox, extracted
   text, fonts, ToUnicode CMaps, normalized decompressed streams and 144 dpi
   rasters all pass; the gx two-pass `.aux`/`.out` and final PDF are equal.
