@@ -1358,7 +1358,10 @@ impl Vm {
             }
         };
         for warning in self.pdf_font_cache.take_warnings() {
-            self.pdftex_warn(warning.as_bytes());
+            match warning.file {
+                Some(file) => self.pdftex_warn_file(file.as_bytes(), warning.message.as_bytes()),
+                None => self.pdftex_warn(warning.message.as_bytes()),
+            }
         }
         result
     }

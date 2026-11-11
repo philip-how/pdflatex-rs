@@ -1,0 +1,26 @@
+% M3.13 runtime \pdfmapline: block the default map, delete and replace an
+% unused entry, pin an entry at first use, suppress a duplicate warning and
+% warn for a missing map file.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapline{}
+\pdfmapline{+cmbx10 CMR10 <cmr10.pfb}
+\pdfmapline{-cmbx10}
+\pdfmapline{+cmbx10 CMR10 <cmr10.pfb}
+\pdfmapline{=cmbx10 CMBX10 <cmbx10.pfb}
+\font\bold=cmbx10
+\font\regular=cmr10
+\shipout\hbox{\bold ABC}
+\pdfmapline{+cmr10 CMR10 <cmr10.pfb}
+\shipout\hbox{\regular xyz}
+\pdfmapline{=cmr10 CMBX10 <cmbx10.pfb}
+\pdfmapline{-cmr10}
+\pdfmapline{+cmr10 CMR10 <cmr10.pfb}
+\pdfsuppresswarningdupmap=1
+\pdfmapline{+cmr10 CMR10 <cmbx10.pfb}
+\font\regularsmall=cmr10 at 11pt
+\shipout\hbox{\regularsmall qrs}
+\pdfmapfile{+no-such-map-file.map}
+\end
