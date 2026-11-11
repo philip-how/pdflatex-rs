@@ -125,6 +125,10 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    Integrate into latest main, verify state/mode/snapshot lifecycle and all
    existing206PDF/308trace gates, rerun paired release benchmarks and55page
    strict outputs. Then ONE focused SolHIGH review; no duplicate broad audit.
+   **Ready:** branch t3/integrate-measured-optimization b2d479c, schema27
+   retained format, 387passed/206PDF/308gates, 859.1->205.5ms (1.61x pdfTeX),
+   all55page parity; evidence profiling-2026-11-11/current-integration/.
+   Awaiting ONE focused SolHIGH review; not merged to trial.
 4. **Benchmark complete:** PERFORMANCE-2026-11-11.md + committedraw/harness.
    Reviewed enginefe45ab1/schema26, i5-1135G7 CPU3 warmcachepairedprocess,
    7–15samples/two consistent runs: ratioslrs/pdfTeX startup1.11,csname1.65,

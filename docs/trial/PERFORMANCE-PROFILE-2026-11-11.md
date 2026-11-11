@@ -205,3 +205,144 @@ The script builds an isolated uninstrumented release binary and a profile
 binary, runs the committed `bench.py long` harness, samples three fresh
 processes and symbolizes the stacks.  Override `LRS_FMT` or
 `LRS_PROFILE_SCRATCH` to use another format or scratch directory.
+
+# Current-main integration, 2026-11-11
+
+This section is additive.  The baseline and profile sections above are
+preserved as measured on the schema-26 candidate; this integration was
+measured on the current schema-27 main with the retained format.
+
+## Revision and binaries
+
+| Item | Value |
+|---|---|
+| Main base | `origin/tex-engine-trial` = `1cf2921752638bf1b5a4d911fa5b7beca0798f3e` (docs-only advance after `efc7b33`) |
+| Profile source | `7b445e85a153a4d3f2fe2d84e8d200e96a201931` |
+| Merge | `5f75ccd9f00a1ea76a14104ce9f637e66f384bff` (main + profile branch, no conflicts) |
+| Code/tests | `8c0843afe1a5cc2c09b187996868feb00e1f371b` |
+| Format-comment follow-up | `b2d479c24cfc53d554c7c6eaa5dfedfa8b5f0486` (code identical to `8c0843a`) |
+| Source delta vs main | 4 files, +121/−12; `crates/lrs-vm/src/{mathmode,nodes,paragraph,snapshot}.rs`; diff sha256 `016fbb17207e164ece2621a2741475b3f909fdab3cff8410ad9b66587c226b08` |
+| Baseline binary | 3,819,224 B, sha256 `f931433ead6c6dc300f1582cf934be112c10b3bccd95f0e18e3278d78b9578ac` (built from `1cf2921`) |
+| Candidate binary | 3,817,360 B, sha256 `52d2d4dedbfbd7b08494435a60a001d8194df63ff75acf5812c7c9b75019d3c4` (built from `b2d479c`) |
+| Retained format | schema 27 `/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt`, 11,325,003 B, sha256 `0ed47e3515ce53ae777051a7ae01743cbf3f2465d586921ff0efc99804a56d4f` |
+| Toolchain | cargo/rustc 1.99.1; `cargo build --release -p lrs-vm -j 1`; opt-level 3, thin LTO, codegen-units 1, panic abort, strip |
+| Machine | i5-1135G7, 6.6 GiB RAM, Ubuntu 25.10, kernel 6.17.0-41-generic; CPU 3 pinned, `powersave`, warm page cache; no competing builds; load1 0.5–1.3 |
+
+The candidate is an explicit feature branch.  Nothing here was merged into
+`tex-engine-trial` or any other branch.
+
+## Benchmark
+
+Harness unchanged (`docs/trial/benchmark-2026-11-11/bench.py`): alternating
+paired fresh processes on CPU 3, warm cache, n=7 for the 55-page case,
+n=9–15 for controls.  Candidate was replicated twice after the final binary
+was built.  Timings are medians (MAD).
+
+| Case | current-main baseline | candidate run 1 | candidate run 2 | pdfTeX (candidate runs) | candidate ratio |
+|---|---:|---:|---:|---:|---:|
+| startup + format load | 45.329 (0.192) | 45.507 (0.249) | 45.731 (0.298) | 40.638 / 40.847 | 1.12 |
+| macro `\csname` (1M) | 525.331 (6.800) | 531.896 (6.115) | 525.738 (2.298) | 324.477 / 325.381 | 1.62–1.64 |
+| macro `\ifx` (1M) | 488.316 (14.811) | 469.861 (2.618) | 469.185 (1.320) | 319.137 / 320.512 | 1.46–1.47 |
+| hello article (1 page) | 68.685 (0.429) | 68.683 (0.386) | 68.497 (0.274) | 58.863 / 58.893 | 1.16–1.17 |
+| long article (55 pages) | **859.105** (7.373) | **205.454** (1.045) | **205.840** (0.352) | 127.292 / 127.917 | **1.614 / 1.609** |
+| xcolor+graphicx+hyperref | 210.605 (1.252) | 214.286 (0.807) | 212.944 (0.459) | 150.961 / 151.012 | 1.410–1.419 |
+
+Long case against the same-run pdfTeX: paired ratios 1.615 and 1.611.
+A matched baseline long rerun (`852.723 (4.070)` ms, n=7, same session)
+gives 852.723 → 205.454/205.840, a **4.15×/4.14×** speedup.  Against the
+original baseline run the speedup is **4.18×**; the removed time is
+653.7 ms of 859.1 ms (**76.1 %**).  Candidate RSS remains 46,924–46,968 kB
+vs 27,492–27,516 kB for pdfTeX; the 55-page PDF is exactly 204,613 B,
+unchanged from the current-main baseline.
+
+Controls show no systematic regression.  `gx` is the only case with visible
+movement: the two candidate runs are 1.7 %/1.1 % above the first baseline
+run, but a matched baseline rerun measured 212.536 ms, so the candidate
+delta is 0.2–0.8 %, inside the same binary's run spread.  No control
+changed output, log errors or page count.  Raw data:
+`current-integration/raw-{baseline,final3,final4}*.json`,
+`samples-*.csv`, and the matched `raw-baseline4-long-1cf2921.json`.
+
+## Source-lifecycle verification
+
+The cache was checked against the canonical source
+`/home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web` rather
+than accepted from the profile commit:
+
+| Source point | `pdftex.web` | This branch |
+|---|---|---|
+| `clang` is `aux.hh.rh` in hmode | 4932–4934, 4983 | `SemanticNest::clang` |
+| `new_graf` initializes `clang:=cur_lang` | 29930–29938 | `paragraph.rs::new_graf` (normalized `\language`, same `prev_graf` low bits) |
+| `resume_after_display` initializes `clang:=cur_lang` | 31412–31420 | `mathmode.rs::resume_after_display` |
+| `fix_language` compares/appends then updates `clang` | 36240–36252 | `paragraph.rs::fix_language_if_needed` |
+| `\setlanguage` appends a whatsit and updates `clang` | 36255–36263 | `paragraph.rs::set_language` (same `<=0`/`>255` → 0) |
+| `push_nest` saves the record and leaves `aux` alone | 5027–5038 (§217) | `nodes.rs::push_nest` copies `clang` into the new level |
+| `pop_nest` restores the whole record | 5043–5045 | `nodes.rs::pop_nest` restores the saved level |
+
+This covers unrestricted paragraphs, restricted `\hbox`/`\vbox` levels
+(`fix_language` is skipped when `mode <= 0`, matching the source's
+`mode>0`; `\setlanguage` still updates that level and `pop_nest` restores
+the enclosing one), math/display (`fix_language` is not entered; display
+resume reinitializes), and paragraph end/line break (`pop_nest` restores
+the enclosing level).  Copying/unboxing in `nodes.rs::unpackage` splices
+nodes without touching `clang`, as in the source; a focused regression test
+now records that a copied language whatsit is not `clang` and does not
+suppress the next `fix_language` append.  Tracing and hyphenation see the
+same language whatsits in the same order; the language trace gates and the
+full 55-page output are unchanged.
+
+## Snapshot and format boundary
+
+`SemanticNest::clang` is `#[serde(skip)]`.  Normal schema-27 format loading
+goes through `dump.rs::load_format` → `FormatState::restore` →
+`scrub_loaded_state`, which discards `nest` and resets `cur_list`; the
+retained 11.3 MB schema-27 format loads unchanged (the startup control ran
+15 times, exit 0, zero `!` lines; baseline and candidate use the same
+format).  No schema bump was needed and the format bytes are unchanged.
+
+Structural snapshots (`FormatState::capture`/`restore`, used by the format
+tests) keep `cur_list`/`nest`, so `restore` now reconstructs `clang` from
+`prev_graf`'s low language bits and the last language whatsit in each
+level's list, exactly the inference the pre-cache implementation made.
+A unit test round-trips a current and a saved level.  Explicit boundary:
+if a structural snapshot is taken *after* a box copy/unbox has introduced
+a language whatsit, reconstruction uses the last whatsit (pre-cache
+inference) rather than the live source-exact cached value; that path is
+only the in-process snapshot representation, never the ordinary format
+load path.  This is documented on the field and in `recover_clang`.
+
+## Correctness and test results at final head (`b2d479c`)
+
+* `cargo test -j1 -p lrs-vm -p lrs-kpse`: **387 passed, 0 failed, 10
+  ignored** — including **206/206 PDF tests**, 145 unit tests, and both
+  trace tests.  The trace runner reports **308/309 passing**; 308 are the
+  committed gated tests and all 308 pass.  `format_reload_equivalence`
+  (every gated trace under INITEX vs loaded format) passes.  Log:
+  `current-integration/full-tests-b2d479c.log`.
+* New focused unit tests: copied/unboxed language whatsits do not mutate
+  cached `clang`; `clang` is recovered across a structural snapshot.
+* Retained-format gates run explicitly and pass: glyph map 5617 entries
+  (5404 numeric, 213 raw, 0 undefined; 953 tfm keys), real graphicx
+  article, and real graphicx PDF-page import article.
+  `current-integration/real-*.log`.
+* PDF parity at the final candidate binary: all 55 pages match pinned
+  pdfTeX on page count, MediaBox, decompressed streams, 144 dpi rasters,
+  text, fonts and ToUnicode/CMaps; the same PDF matches the current-main
+  baseline.  `hello` and `gx` pass the same gates, and the gx two-pass
+  `.aux`/`.out`/PDF comparison is equal.  `long.aux` is byte-identical to
+  both pdfTeX and the baseline.  Logs:
+  `current-integration/verification-final3.json`,
+  `pdf-verify-long-vs-{pdftex,baseline}.txt`.
+* All benchmark runs: exit 0, zero `!` lines; macro controls report
+  1,000,000 iterations in both engines.
+
+## Residual notes
+
+* The only source-level cost introduced is the four-byte nest-record
+  growth (`SemanticNest` 52 → 56 B) from `clang`; no unrelated
+  optimisation was added.
+* The remaining gap is still 1.61× pdfTeX.  No further profiling campaign
+  or optimisation is claimed here; the original distributed profile
+  remains the relevant follow-up.
+* Raw files and the reproduction script are under
+  `docs/trial/profiling-2026-11-11/current-integration/`.

@@ -1,0 +1,1303 @@
+{
+  "meta": {
+    "tag": "baseline3",
+    "started_utc": "2026-11-11T12:34:29Z",
+    "source_sha": "1cf2921752638bf1b5a4d911fa5b7beca0798f3e",
+    "branch": "master",
+    "lrs_binary": "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+    "lrs_binary_sha256": "f931433ead6c6dc300f1582cf934be112c10b3bccd95f0e18e3278d78b9578ac",
+    "lrs_binary_bytes": 3819224,
+    "lrs_format": "/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+    "lrs_format_sha256": "0ed47e3515ce53ae777051a7ae01743cbf3f2465d586921ff0efc99804a56d4f",
+    "lrs_format_bytes": 11325003,
+    "pdftex_binary": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+    "pdftex_resolved": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+    "pdftex_binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+    "pdftex_version": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+    "pdftex_format": "/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+    "pdftex_format_sha256": "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946",
+    "pdftex_format_bytes": 2314253,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "profile": "release: opt-level=3, thin LTO, codegen-units=1, panic=abort, strip",
+    "build_command": "cargo build --release -p lrs-vm -j 1",
+    "build_log": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/logs/build.log",
+    "cpu_affinity": 3,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpus": 8,
+    "kernel": "6.17.0-41-generic",
+    "machine": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           39 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  8\nOn-line CPU(s) list:                     0-7\nVendor ID:                               GenuineIntel\nModel name:                              11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz\nCPU family:                              6\nModel:                                   140\nThread(s) per core:                      2\nCore(s) per socket:                      4\nSocket(s):                               1\nStepping:                                1\nCPU(s) scaling MHz:                      47%\nCPU max MHz:                             4200.0000\nCPU min MHz:                             400.0000\nBogoMIPS:                                4838.40\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb cat_l2 cdp_l2 ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb intel_pt avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid movdiri movdir64b fsrm avx512_vp2intersect md_clear ibt flush_l1d arch_capabilities\nVirtualization:                          VT-x\nL1d cache:                               192 KiB (4 instances)\nL1i cache:                               128 KiB (4 instances)\nL2 cache:                                5 MiB (4 instances)\nL3 cache:                                8 MiB (1 instance)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-7\nVulnerability Gather data sampling:      Vulnerable\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Mitigation; Aligned branch/return thunks\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS SW sequence; BHI SW loop, KVM SW loop\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+    "mem_total_kb": 6882092,
+    "swap_total_kb": 4194300,
+    "interaction": "batchmode",
+    "shell_escape": "not enabled",
+    "cwd_policy": "fresh directory and identical fixtures per sample",
+    "cache_policy": "warm filesystem cache; no cache dropping",
+    "seed": 20261111,
+    "finished_utc": "2026-11-11T12:34:33Z"
+  },
+  "cases": {
+    "gx": {
+      "config": {
+        "fixture": "gx-article.tex",
+        "assets": [
+          "gx-assets"
+        ],
+        "job": "gx-article",
+        "reps": 9,
+        "warmups": 2,
+        "timeout_s": 120,
+        "note": "one-pass xcolor+graphicx+hyperref PNG/JPEG article"
+      },
+      "samples": [
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r00",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 210465367,
+          "cpu_s": 0.20993699999999998,
+          "user_s": 0.189943,
+          "sys_s": 0.019993999999999998,
+          "maxrss_kb": 46872,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 421,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4134,
+              "4": 400,
+              "5": 2677,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r00",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 150449303,
+          "cpu_s": 0.149957,
+          "user_s": 0.137961,
+          "sys_s": 0.011996,
+          "maxrss_kb": 28448,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 613,
+              "4": 400,
+              "5": 4173,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r01",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 151391293,
+          "cpu_s": 0.150932,
+          "user_s": 0.137938,
+          "sys_s": 0.012993999999999999,
+          "maxrss_kb": 28440,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 400,
+              "5": 4046,
+              "6": 400,
+              "7": 3902
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2194,
+              "2": 400,
+              "3": 4156,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4142
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r01",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212735143,
+          "cpu_s": 0.212247,
+          "user_s": 0.19422599999999998,
+          "sys_s": 0.018021,
+          "maxrss_kb": 47064,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2194,
+              "2": 400,
+              "3": 1462,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 2303
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4144,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4200
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r02",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212536470,
+          "cpu_s": 0.21203799999999998,
+          "user_s": 0.196036,
+          "sys_s": 0.016002,
+          "maxrss_kb": 46960,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 758,
+              "4": 400,
+              "5": 4168,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4133,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r02",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 151066819,
+          "cpu_s": 0.15053599999999998,
+          "user_s": 0.13358899999999999,
+          "sys_s": 0.016947,
+          "maxrss_kb": 28424,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.50",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 3510
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4197
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r03",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 150301892,
+          "cpu_s": 0.14983,
+          "user_s": 0.134847,
+          "sys_s": 0.014983,
+          "maxrss_kb": 28444,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1106,
+              "4": 400,
+              "5": 4142,
+              "6": 400,
+              "7": 4197
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r03",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 220755740,
+          "cpu_s": 0.21149099999999998,
+          "user_s": 0.198461,
+          "sys_s": 0.01303,
+          "maxrss_kb": 46964,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1725,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 3825
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 649,
+              "2": 400,
+              "3": 4200,
+              "4": 3134,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r04",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 213376290,
+          "cpu_s": 0.212902,
+          "user_s": 0.191912,
+          "sys_s": 0.020989999999999998,
+          "maxrss_kb": 46980,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 4200,
+              "2": 400,
+              "3": 695,
+              "4": 3134,
+              "5": 4125,
+              "6": 400,
+              "7": 3212
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 3351,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r04",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 150492826,
+          "cpu_s": 0.149984,
+          "user_s": 0.138986,
+          "sys_s": 0.010997999999999999,
+          "maxrss_kb": 28432,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 543,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1047,
+              "1": 400,
+              "2": 400,
+              "3": 4092,
+              "4": 400,
+              "5": 1747,
+              "6": 400,
+              "7": 4200
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r05",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 150012559,
+          "cpu_s": 0.149534,
+          "user_s": 0.141506,
+          "sys_s": 0.008028,
+          "maxrss_kb": 28424,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1047,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 400,
+              "5": 4053,
+              "6": 400,
+              "7": 2032
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4153,
+              "4": 400,
+              "5": 2290,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r05",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 211110087,
+          "cpu_s": 0.210551,
+          "user_s": 0.19342499999999999,
+          "sys_s": 0.017126,
+          "maxrss_kb": 46972,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 739,
+              "4": 400,
+              "5": 4170,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4112,
+              "4": 400,
+              "5": 1333,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r06",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 214730634,
+          "cpu_s": 0.214249,
+          "user_s": 0.198231,
+          "sys_s": 0.016018,
+          "maxrss_kb": 46960,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1785,
+              "4": 400,
+              "5": 4173,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 626,
+              "1": 400,
+              "2": 400,
+              "3": 3951,
+              "4": 400,
+              "5": 3098,
+              "6": 400,
+              "7": 962
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r06",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 152831032,
+          "cpu_s": 0.15227899999999997,
+          "user_s": 0.14232699999999998,
+          "sys_s": 0.009951999999999999,
+          "maxrss_kb": 28320,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 916,
+              "1": 400,
+              "2": 950,
+              "3": 3600,
+              "4": 400,
+              "5": 4165,
+              "6": 400,
+              "7": 3954
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4070,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 7,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r07",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 152068031,
+          "cpu_s": 0.15154299999999998,
+          "user_s": 0.140504,
+          "sys_s": 0.011039,
+          "maxrss_kb": 28352,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2981,
+              "1": 400,
+              "2": 904,
+              "3": 2102,
+              "4": 400,
+              "5": 4076,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4024,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4210
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 7,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r07",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 210853089,
+          "cpu_s": 0.210278,
+          "user_s": 0.198263,
+          "sys_s": 0.012015,
+          "maxrss_kb": 46964,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 676,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4140,
+              "4": 400,
+              "5": 2244,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "lrs",
+          "rep": 8,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/lrs-perf-integration-20261111/baseline-bin/lrs-vm",
+            "-interaction=batchmode",
+            "-fmt=/tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/lrs/r08",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 211999447,
+          "cpu_s": 0.211426,
+          "user_s": 0.198462,
+          "sys_s": 0.012964,
+          "maxrss_kb": 46968,
+          "pdf_bytes": 71990,
+          "log_bytes": 12580,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1177,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 4132,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4008,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "pdftex",
+          "rep": 8,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/lrs-perf-integration-20261111/bench-baseline3/runs/replication-baseline3/gx/pdftex/r08",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 150123608,
+          "cpu_s": 0.14964299999999997,
+          "user_s": 0.14066499999999998,
+          "sys_s": 0.008978,
+          "maxrss_kb": 28344,
+          "pdf_bytes": 29778,
+          "log_bytes": 13154,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "load_before": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1018,
+              "4": 400,
+              "5": 4200,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.54",
+              "0.76",
+              "0.62"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "lrs": {
+            "wall_ms": {
+              "n": 9,
+              "median": 212.53647,
+              "mean": 213.17358522222221,
+              "min": 210.465367,
+              "max": 220.75574,
+              "stdev": 3.1406305640871643,
+              "mad": 1.4263830000000155
+            },
+            "cpu_ms": {
+              "n": 9,
+              "median": 211.49099999999999,
+              "mean": 211.67988888888888,
+              "min": 209.93699999999998,
+              "max": 214.249,
+              "stdev": 1.365706268240401,
+              "mad": 0.9399999999999977
+            },
+            "rss_kb": {
+              "n": 9,
+              "median": 46964.0,
+              "mean": 46967.11111111111,
+              "min": 46872.0,
+              "max": 47064.0,
+              "stdev": 48.40569296179026,
+              "mad": 4.0
+            },
+            "pdf_bytes": {
+              "n": 9,
+              "median": 71990.0,
+              "mean": 71990.0,
+              "min": 71990.0,
+              "max": 71990.0,
+              "stdev": 0.0,
+              "mad": 0.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "samples": 9
+          },
+          "pdftex": {
+            "wall_ms": {
+              "n": 9,
+              "median": 150.492826,
+              "mean": 150.9708181111111,
+              "min": 150.012559,
+              "max": 152.831032,
+              "stdev": 0.9639910040255062,
+              "mad": 0.4802669999999978
+            },
+            "cpu_ms": {
+              "n": 9,
+              "median": 149.984,
+              "mean": 150.47088888888888,
+              "min": 149.534,
+              "max": 152.27899999999997,
+              "stdev": 0.9427746873517034,
+              "mad": 0.45000000000001705
+            },
+            "rss_kb": {
+              "n": 9,
+              "median": 28424.0,
+              "mean": 28403.11111111111,
+              "min": 28320.0,
+              "max": 28448.0,
+              "stdev": 49.710271686152666,
+              "mad": 20.0
+            },
+            "pdf_bytes": {
+              "n": 9,
+              "median": 29778.0,
+              "mean": 29778.0,
+              "min": 29778.0,
+              "max": 29778.0,
+              "stdev": 0.0,
+              "mad": 0.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "samples": 9
+          }
+        },
+        "paired_ratios": {
+          "n": 9,
+          "median": 1.4069037225176495,
+          "min": 1.386570784230119,
+          "max": 1.4687489096943636
+        },
+        "ratio_of_medians": 1.4122697782284983
+      }
+    }
+  }
+}
