@@ -19,10 +19,14 @@ User reaffirmed autonomous continuation after manager mistakenly stopped at
 a completed reorganization checkpoint. Do not treat a checkpoint as a user
 pause: handle completed results and launch the next justified authorized
 slice, unless pricing/budget/user pause or required input blocks it.
-Active DeepSeek Type1 task7e9c8ce1-f9ae-4820-98ca-e6a7163d6115: genuine
-subsetting, correct descriptor/program identity, glyph coverage and output.
+Type1 implementation7e9c8ce1 completed: t3/subset-type1-fonts3f58dd3,
+schema27 unchanged. Unmerged pending ONE batched SolHIGH review of map
+policy/CharStrings closure/sharednative-imported identity/program emission.
+Full tests149lib/211PDF/308gates green; retainedrealarticle passes. Evidence
+M3-TYPE1-SUBSET.md;55pages168619B vs204613Bbefore/154372Bsource,
+all55page strict output matches; testedsubsetfont programs byte-exact.
 User reminded parallel agents are authorized when useful. Parallel second
-task prepares reversible GitHub attribution cleanup in OFFLINE snapshot only,
+DeepSeek task3a837178-3134-483b-8219-39344e501b7f prepares reversible GitHub attribution cleanup in OFFLINE snapshot only,
 with immutable backup/mapping/verification; no live rewrite or remote update.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:04UTC,
