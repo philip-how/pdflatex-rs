@@ -288,11 +288,7 @@ impl FontMap {
                 if add_ps {
                     let slot = match new_slot {
                         Some(slot) => slot,
-                        None => {
-                            let slot = self.slot(entry.clone());
-                            new_slot = Some(slot);
-                            slot
-                        }
+                        None => self.slot(entry.clone()),
                     };
                     self.slots[slot].ps_link = true;
                     self.ps_entries.insert(key, slot);
@@ -513,6 +509,9 @@ pub struct FontCache {
     /// process-global collision table).
     used_tags: HashSet<String>,
     warnings: Vec<FontWarning>,
+    /// Default-map read events deferred until the VM can print them at the
+    /// first face/replacement lookup.
+    map_events: Vec<MapEvent>,
 }
 
 #[derive(Clone, Debug)]
@@ -655,11 +654,11 @@ impl FontCache {
     fn ensure_default_loaded(&mut self) {
         let mut events = Vec::new();
         self.ensure_default_loaded_events(&mut events);
-        for event in events {
-            if let MapEvent::Warning { file, message } = event {
-                self.warnings.push(FontWarning { file, message });
-            }
-        }
+        self.map_events.extend(events);
+    }
+
+    pub(crate) fn take_map_events(&mut self) -> Vec<MapEvent> {
+        std::mem::take(&mut self.map_events)
     }
 
     fn ensure_default_loaded_events(&mut self, events: &mut Vec<MapEvent>) {
@@ -1208,12 +1207,6 @@ impl<'a> MapCursor<'a> {
         }
     }
 
-    fn skip_spaces(&mut self) {
-        while self.peek() == Some(b' ') {
-            self.pos += 1;
-        }
-    }
-
     fn skip_whitespace(&mut self) {
         while self
             .peek()
@@ -1266,12 +1259,6 @@ impl<'a> MapCursor<'a> {
             return None;
         }
         rest[..end].parse().ok().map(|value| (value, end))
-    }
-
-    fn skip_until_quote(&mut self) {
-        while !matches!(self.peek(), None | Some(b'"')) {
-            self.pos += 1;
-        }
     }
 }
 

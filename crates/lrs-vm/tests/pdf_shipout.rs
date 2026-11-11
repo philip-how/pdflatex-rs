@@ -310,6 +310,23 @@ fn descriptor_profile(facts: &str) -> Vec<String> {
         .collect()
 }
 
+/// Compare every emitted program and descriptor identity/metrics profile to
+/// the pinned pdfTeX oracle without relying on destination object numbers.
+fn assert_font_objects_match_oracle(run: &FixtureRun, name: &str) {
+    let facts = font_object_facts(run);
+    let oracle = oracle_font_object_facts(name);
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "font programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "font descriptors differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+}
+
 fn font_object_facts_path(path: &std::path::Path) -> String {
     let out = Command::new("python3")
         .args([
@@ -5810,6 +5827,7 @@ fn runtime_map_lines_block_replace_delete_pin_and_warn_like_pdftex() {
     let run = run_clean("m313-map-lines", "m313-map-lines");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-lines");
     let facts = font_object_facts(&run);
     let descriptors = fact_lines(&facts, "descriptor ");
     let programs = fact_lines(&facts, "program ");
@@ -5850,6 +5868,7 @@ fn empty_pdfmapline_blocks_the_default_map_before_first_use() {
     let run = run_clean("m313-map-block", "m313-map-block");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-block");
     let facts = font_object_facts(&run);
     assert_eq!(fact_lines(&facts, "descriptor ").len(), 1, "{facts}");
     assert!(
@@ -5868,6 +5887,7 @@ fn imported_replacement_pins_the_map_entry_after_first_use() {
     let run = run_clean("m313-map-import", "m313-map-import");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-import");
     let facts = font_object_facts(&run);
     assert_eq!(fact_lines(&facts, "descriptor ").len(), 1, "{facts}");
     assert!(
@@ -5889,6 +5909,7 @@ fn imported_replacement_uses_a_replaced_unused_map_entry() {
     let run = run_clean("m313-map-import-replace", "m313-map-import-replace");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-import-replace");
     let facts = font_object_facts(&run);
     assert!(
         facts.contains("name=CMBX10") && !facts.contains("name=CMR10"),
@@ -5902,6 +5923,7 @@ fn mapfile_duplicate_order_and_replace_match_pdftex() {
     let run = run_clean("m313-map-file", "m313-map-file");
     verify_against_oracle(&run);
     verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-file");
     let facts = font_object_facts(&run);
     assert!(
         facts.contains("name=CMBX10") && !facts.contains("name=CMR10"),
@@ -5926,6 +5948,22 @@ fn runtime_map_delete_before_first_use_removes_the_entry() {
     assert!(
         run.log.contains("font cmr10 is not in pdftex.map"),
         "the deleted entry must not resolve:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn empty_pdfmapfile_blocks_the_default_map_before_first_use() {
+    let run = run_inline(
+        "m313-mapfile-block",
+        "\\pdfmapfile{}\n\\font\\regular=cmr10\n\\shipout\\hbox{\\regular A}",
+        false,
+    );
+    assert!(!run.success, "{}", run.log);
+    assert!(
+        run.log.contains("font cmr10 is not in pdftex.map"),
+        "a bare empty \\pdfmapfile must suppress the default map:\n{}",
         run.log
     );
     assert!(!run.pdf().exists());

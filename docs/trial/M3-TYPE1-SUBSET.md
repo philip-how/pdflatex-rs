@@ -153,7 +153,7 @@ program.
 - PFA subsetting (hex eexec) is not implemented and fails visibly; pinned CM/EC
   fonts are PFB.  Synthetic Type 1 fonts (`dup/Subrs` layouts) remain
   unsupported and fail visibly rather than being rewritten incorrectly.
-- `\pdfmapfile`/`\pdfmapline` runtime maps, VF/TTF/PK, synthesized fonts,
+- VF/TTF/PK, synthesized fonts,
   slant/extend and non-embedded fonts remain explicit boundaries.
 - No byte-identical whole-PDF claim: object numbers, xref streams and
   compression still legitimately differ.

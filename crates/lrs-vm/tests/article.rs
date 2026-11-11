@@ -370,6 +370,7 @@ fn real_pdflatex_graphicx_pdf_pages_article_matches_gates() {
     }
     let pdf = dir.join("article.pdf");
     run_checker("pdf-verify.py", &pdf, Path::new(&oracle));
+    run_checker("pdf-fonts.py", &pdf, Path::new(&oracle));
     assert!(dir.join("article.aux").is_file(), "article wrote no aux");
     let _ = fs::remove_dir_all(&dir);
 }

@@ -7,7 +7,7 @@ through `lrs-kpse`, a pure-Rust kpathsea-compatible resolver.  It builds a
 genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
 without calling a TeX engine.
 
-> **Status:** active trial engine.  Current scoped evidence is 206 PDF tests,
+> **Status:** active trial engine.  Current scoped evidence is 218 PDF tests,
 > 308 gated trace tests and a reloaded format; schema 27.  This is not a
 > full-parity or edge-case-complete claim.  See the
 > [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
@@ -85,8 +85,8 @@ expected logs/PDFs.  They are test tooling, never a production fallback.
 cargo test -j1 -p lrs-vm -p lrs-kpse
 ```
 
-On the reviewed base this is **387 passed, 0 failed, 10 ignored** across the
-native crates: 206/206 PDF tests, 145 unit tests and the trace runner's
+On the reviewed base this is **409 passed, 0 failed, 10 ignored** across the
+native crates: 218/218 PDF tests, 155 unit tests and the trace runner's
 **308/308 gated traces** (the runner prints 308/309 because it also counts a
 non-gated page-output trace).  `format_reload_equivalence` runs every gated trace
 under INITEX and under the loaded format.  The ignored `article` tests are

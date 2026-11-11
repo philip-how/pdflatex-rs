@@ -1694,21 +1694,7 @@ impl Vm {
             .pdf_font_cache
             .map_operation(file, &argument, suppress);
         for event in events {
-            match event {
-                crate::pdf::font::MapEvent::BeginFile(name) => {
-                    self.print_char(b'{' as i32);
-                    for &byte in name.as_bytes() {
-                        self.print_char(byte as i32);
-                    }
-                }
-                crate::pdf::font::MapEvent::EndFile => {
-                    self.print_char(b'}' as i32);
-                }
-                crate::pdf::font::MapEvent::Warning { file, message } => match file {
-                    Some(file) => self.pdftex_warn_file(file.as_bytes(), message.as_bytes()),
-                    None => self.pdftex_warn(message.as_bytes()),
-                },
-            }
+            self.print_map_event(event);
         }
     }
 
@@ -1955,6 +1941,19 @@ mod tests {
         vm.cur_cmd = EXTENSION;
         vm.cur_chr = PDF_GLYPH_TO_UNICODE_CODE;
         assert!(vm.do_pdf_extension(PDF_GLYPH_TO_UNICODE_CODE));
+    }
+
+    #[test]
+    fn map_primitives_register_the_source_extension_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for (name, cmd, chr) in [
+            (b"pdfmapfile".as_slice(), EXTENSION, PDF_MAP_FILE_CODE),
+            (b"pdfmapline".as_slice(), EXTENSION, PDF_MAP_LINE_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!((PDF_MAP_FILE_CODE, PDF_MAP_LINE_CODE), (29, 30));
     }
 
     #[test]

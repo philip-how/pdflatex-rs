@@ -525,6 +525,9 @@ impl Vm {
                 page_group,
             )
             .map_err(ShipoutError::Io)?;
+        // Imported Type 1 replacement performs its map lookup while writing
+        // the source-page Form; emit any deferred map diagnostics now.
+        self.flush_pdf_font_warnings();
         self.shipout_postlude(tracing);
         Ok(ShipoutOutcome::Shipped { page })
     }
@@ -538,13 +541,12 @@ impl Vm {
         code: u8,
     ) -> Result<(u32, i32, PdfObjId), ShipoutError> {
         let info = self.font(font).clone();
-        let face =
-            self.pdf_font_cache
-                .face(font, &info)
-                .map_err(|e| ShipoutError::MissingFontFace {
-                    font,
-                    name: e.0.clone(),
-                })?;
+        let face_result = self.pdf_font_cache.face(font, &info);
+        self.flush_pdf_font_warnings();
+        let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
+            font,
+            name: e.0.clone(),
+        })?;
         let canonical = self
             .pdf_doc
             .as_ref()

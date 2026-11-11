@@ -550,6 +550,8 @@ fn actual_real_format_map_and_primitives() {
         b"unkern",
         b"unpenalty",
         b"tex_unskip:D",
+        b"pdfmapfile",
+        b"pdfmapline",
     ] {
         let cs = vm.eqtb.id_lookup(name);
         eprintln!(
@@ -567,6 +569,8 @@ fn actual_real_format_map_and_primitives() {
         b"unkern",
         b"unpenalty",
         b"tex_unskip:D",
+        b"pdfmapfile",
+        b"pdfmapline",
     ] {
         let cs = vm.eqtb.id_lookup(name);
         assert!(
