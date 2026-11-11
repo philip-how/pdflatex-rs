@@ -20,6 +20,11 @@ is source-exact; structural snapshot inference may differ after copy/unbox,
 ordinary format loads clear semantic nest; no incremental continuation claim.
 User-authorized next task: native-first repo layout, old pipeline legacy/.
 DeepSeek implements relocation/build/docs checks; no engine semantic changes.
+Completed on `t3/promote-lrs-vm-layout` (see Queue item 5); default members
+`lrs-vm`+`lrs-kpse`, legacy five crates/assets/examples/bench/docs under
+`legacy/`, one buildable workspace; root README rewritten.  Final head checks:
+387/0/10 native, 46/0 legacy, real format-loaded article PDF gates; the
+format-build log still differs only at the known dump-statistics tail.
 Next pricing pause2026-11-12T00:55:00.000Z verified at12:58UTC enabled,
 bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
 
@@ -132,26 +137,23 @@ bound to this manager thread, task75b3d8e5. Include hard stop in each brief.
    startup45.41msvs40.76ms; media/allpagecontentstreams/144dpi rasters/fonts/
    CMap/aux match. RSS~46.6vs25–28MB. New isolated profile candidate improves long case4.2x, pending integration
    and review. Output fullType1fonts larger.
-5. **User-authorized repository reorganization (after performance work):**
-   Make crates/lrs-vm + crates/lrs-kpse the primary workspace/default build.
-   Move old lrs-tex/layout/pdf/engine/cli together under legacy/crates/;
-   preserve package names, buildability and source. Keep one workspace unless
-   evidence warrants otherwise; default-members should select native crates.
-   Root README must describe native engine, genuine format/build/package
-   workflow, scoped parity, GPL-vs-legacy licensing, current measured
-   performance and honest limitations. Archive old README/benchmark claims
-   with legacy rather than presenting old incremental results as native.
-   Classify old bench/examples/docs/assets/scripts by actual consumers;
-   relocate only legacy-only material, retain shared assets and native oracle
-   harnesses. Fix Cargo paths, include_str!/assets paths, scripts, links and
-   workflow references; leave Actions disabled. Preserve historical raw
-   reports as historical evidence with clear labels. No engine semantic
-   changes, crate renaming or history rewrite as part of this task.
-   Verify native full checks + legacy cargo build/tests and path-sensitive
-   smoke commands; report root/default workspace targets and moved paths.
-   User request supersedes the older PLAN instruction against refactoring
-   the old pipeline ONLY for this organizational relocation. Implementation
-   via DeepSeek, batched focused review if substantive risks remain.
+5. **User-authorized repository reorganization (complete):** branch
+   `t3/promote-lrs-vm-layout`, feature commit `0cc3fa2` (plus a docs update
+   commit at handoff).  `crates/lrs-vm` + `crates/lrs-kpse` are primary and
+   workspace default-members.  The old five crates moved together to
+   `legacy/crates/` with their package names and source unchanged; legacy-only
+   assets, examples, historical bench/docs/tools/smoke moved under `legacy/`.
+   Shared `bench/texbench`, native scripts and native oracle data stayed at the
+   root.  Root README describes the native engine, real format build/load,
+   scoped parity, measured ~205 vs ~127.5 ms long case and GPL/native vs
+   MIT/Apache-legacy licensing; old README/benchmark claims are labelled
+   historical in `legacy/README.md`.  Validation at head: default release
+   build native; `cargo test -j1 -p lrs-vm -p lrs-kpse` 387 passed/0 failed/
+   10 ignored (206 PDF, 145 unit, 308/308 gated traces, format reload);
+   legacy explicit packages 46/0 and old CLI hello + five-example smoke green;
+   real format-loaded article passes PDF stream/raster and font/ToUnicode gates.
+   Known inherited format-log difference remains only the dump-statistics tail
+   (first normalized diff line ~1399), documented, not caused by relocation.
 6. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
    except user explicitly prioritized this performance investigation now.

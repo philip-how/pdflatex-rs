@@ -9,8 +9,9 @@ without calling a TeX engine.
 
 > **Status:** active trial engine.  Current scoped evidence is 206 PDF tests,
 > 308 gated trace tests and a reloaded format; schema 27.  This is not a
-> full-parity or edge-case-complete claim.  See
-> [`docs/trial/PLAN.md`](docs/trial/PLAN.md) for direction and
+> full-parity or edge-case-complete claim.  See the
+> [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
+> for direction, and
 > [`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)
 > for the latest measured report.
 
@@ -67,6 +68,12 @@ reproduce the format build against pdfTeX's log:
 ```sh
 scripts/vm-latex-fmt.sh none
 ```
+
+The script prints the first normalized log difference and exits non-zero on a
+difference.  The current known difference is the dump-statistics tail
+(`Beginning to dump`/memory totals), not the executed format source; see the
+milestone reports.  This is an existing engine/format limitation, not a
+relocation artifact.
 
 `scripts/vm-oracle.sh`, `scripts/pdf-oracle.sh` and the `bench/texbench`
 harness are the oracle side: they invoke pinned pdfTeX/pdflatex to create
