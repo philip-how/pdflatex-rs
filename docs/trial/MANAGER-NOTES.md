@@ -130,6 +130,20 @@ in every paid brief, recheck UTC before launch; no peak-provider bypass.
    except user explicitly prioritized this performance investigation now.
    No PRs/Actions; local checks. Managerbrief/DeepSeekengineering/batchedGPT.
 
+## Deferred authorship cleanup (user requested)
+
+User wants old commits linked to their GitHub account instead of plain Philip;
+allowed waiting until current work settles. Read-only inventory found346shared
+ancestor commits authored/committed Philip <philip@localhost>. Repo future
+identity is already Philip Howard <161447541+philip-how@users.noreply.github.com>.
+Keep that identity in future delegate commits; preserve unrelated authors.
+Do not rewrite live branches/worktrees while implementation/profiling is active.
+At a quiet checkpoint prepare a reversible metadata-only cleanup: backup full
+refs/bundle, exact author+committer mapping, old/new SHA map and verification
+that trees/messages/timestamps/merge topology remain unchanged. Explain changed
+commit IDs and coordinated force-push requirements with concrete reviewable
+result before publishing rewritten history. No rewrite/force-push performed.
+
 ## Known debts
 
 - Hot-path allocation (macro args cloned, back_input allocates). Fresh release
