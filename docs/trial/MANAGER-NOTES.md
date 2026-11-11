@@ -14,8 +14,10 @@ Preserved UNMERGED feature origin/t3/fix-font-cache-identity,
 GREEN (203 PDF tests,308gates). Source-keyed descriptor/program caches and
 PS first-link selection corrected. Evidence:
 /tmp/opencode/fix-fontcache-final-head-tests.log and
-/tmp/opencode/fix-fontcache-evidence/. Pending independent re-review before
-any merge. Pricing task75b3d8e5 re-enabled with ONE-TIME resume at
+/tmp/opencode/fix-fontcache-evidence/. Focused re-review completed NO-MERGE: wrong-face fixes pass; one source
+resource-map release/reset mismatch remains after normal schema27 reload.
+Evidence /tmp/pdf-rereview-8628/REVIEW.md; implementation waits until10:00UTC.
+No duplicate broad review; preserve exact dictionary/resource identity checks. Pricing task75b3d8e5 re-enabled with ONE-TIME resume at
 2026-11-11T10:00:00.000Z in this thread; verified enabled/bound/nextRunAt.
 At that wake recheck UTC and schedule next pause before paidlaunch,
 normally2026-11-12T00:55:00.000Z. Budget policy remains batching and
@@ -121,18 +123,18 @@ DeepSeek engineering with explicit Sol-high review.
    aux+PDF/raster/fonts match /tmp/opencode/gx. Older TikZ forms/metadata/
    link/active~ package proofs remain scoped evidence, not broad parity.
    Dump-statistics tail still differs; no whole-M1/PDF-parity claim.
-3. **PDF import candidate NOT merged:** origin/t3/pdf-import-font-replacement
-   58088f5 + narrow first-entry PS-index lookup fix (see feature HEAD).
-   Schema27/199PDFtests, reportedfullsuiteGREEN. Original filter/rotation/
-   pagebox/defaultreplacement repros pass re-review; new P1s found in shared
-   font identity: unordered TFM map iteration (now uses existing ps_entries
-   first-link index) and PS-name-only descriptor/program cache over-sharing
-   distinct source-valid programs. Evidence /tmp/pdf-rereview-58088/REVIEW.md.
-   DeepSeek must repair cache keys throughout import/native-font integration
-   using source descriptor/fontfile identity, retain legitimate sharing and
-   pin duplicate-map and same-name different-program raster proofs. One
-   focused batched re-review before merge. Hardstop BEFORE
-   2026-11-10T00:55:00.000Z; scheduled pause verified enabled.
+3. **PDF import candidate NOT merged:** origin/t3/fix-font-cache-identity
+   8628d0c, schema27/203PDFtests/308gates, reportedfullsuiteGREEN. Focused
+   review /tmp/pdf-rereview-8628/REVIEW.md passes both wrong-face fixes and
+   source cache key contracts. RemainingP2: after ordinary format reload,
+   SourceDocument/InObj map retention over-shares imported dictionaries,
+   Widths/Encoding/ToUnicode where source release clears that per-document
+   identity map. Descriptor/program sharing must remain intact. Source
+   pdftoepdf.cc1105–1126 free_in_obj_list; do NOT clear on every inclusion,
+   reset-open/reset-released controls legitimately share. Minimal actual
+   format reproducer /tmp/pdf-rereview-8628/reset-minimal/ with structural
+   identities.json. Raster/font semantics pass, structural parity does not.
+   Paid implementation waits for10:00UTC resume; no merge or new review yet.
 4. Later: threads/structure destinations, output object streams, general
    specials, font formats/maps/subsetting, microtype and broad conformance.
    PLAN.md governs order. No PRs/Actions; local checks only. Manager brief,
