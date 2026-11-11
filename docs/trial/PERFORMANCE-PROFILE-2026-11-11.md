@@ -311,7 +311,10 @@ inference) rather than the live source-exact cached value; that path is
 only the in-process snapshot representation, never the ordinary format
 load path.  This is documented on the field and in `recover_clang`.
 
-## Correctness and test results at final head (`b2d479c`)
+## Correctness and test results
+
+Code head `b2d479c`; the later report/evidence commit `d156331` is docs-only
+and was also rerun green (387 passed, 0 failed).
 
 * `cargo test -j1 -p lrs-vm -p lrs-kpse`: **387 passed, 0 failed, 10
   ignored** — including **206/206 PDF tests**, 145 unit tests, and both
