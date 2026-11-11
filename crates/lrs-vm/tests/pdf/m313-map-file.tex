@@ -1,12 +1,12 @@
 % M3.13 \pdfmapfile reads by kpathsea, keeps the first duplicate line in +mode,
-% and =second.map replaces the unused TFM entry before its first use.
+% and =second replaces the unused TFM entry before its first use.
 \input prelude
 \pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
 \pdfpagewidth=150bp \pdfpageheight=80bp
 \pdfhorigin=5bp \pdfvorigin=5bp
 \pdfmapline{}
-\def\firstitem{+first.map}
-\def\seconditem{=second.map}
+\def\firstitem{+first}
+\def\seconditem{=second}
 \let\mymapfile=\pdfmapfile
 \mymapfile{\firstitem}
 \immediate\pdfmapfile{\seconditem}

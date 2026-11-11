@@ -341,11 +341,10 @@ impl FontMap {
             });
             return false;
         };
-        let display = if name == "pdftex.map" {
-            path.to_string_lossy().into_owned()
-        } else {
-            name.to_string()
-        };
+        // `fm_read_info` leaves `cur_file_name` pointing at the opened
+        // path, including a kpathsea-added `.map` suffix.
+        let path_text = path.to_string_lossy();
+        let display = path_text.strip_prefix("./").unwrap_or(&path_text).to_string();
         events.push(MapEvent::BeginFile(display.clone()));
         let mut changed = false;
         for raw in normalized_map_file_lines(&data) {
