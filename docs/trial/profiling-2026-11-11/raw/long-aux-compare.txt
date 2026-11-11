@@ -1,0 +1,11 @@
+long.aux byte comparison (candidate c00c99b vs pdfTeX and vs baseline 0e3faf3)
+e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645  /home/philip/.cache/lrs-prof/bench-candidate/runs/long/lrs/r06/long.aux
+e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645  /home/philip/.cache/lrs-prof/bench-candidate/runs/long/pdftex/r06/long.aux
+e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645  /home/philip/.cache/lrs-prof/bench-baseline/runs/long/lrs/r06/long.aux
+candidate aux == pdfTeX aux
+candidate aux == baseline aux
+
+whole-file PDF bytes differ as expected (IDs/dates/object order); size is identical:
+204613 /home/philip/.cache/lrs-prof/bench-candidate/runs/long/lrs/r06/long.pdf
+204613 /home/philip/.cache/lrs-prof/bench-baseline/runs/long/lrs/r06/long.pdf
+154372 /home/philip/.cache/lrs-prof/bench-candidate/runs/long/pdftex/r06/long.pdf
