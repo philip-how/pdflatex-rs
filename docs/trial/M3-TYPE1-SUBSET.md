@@ -157,3 +157,13 @@ program.
   slant/extend and non-embedded fonts remain explicit boundaries.
 - No byte-identical whole-PDF claim: object numbers, xref streams and
   compression still legitimately differ.
+
+## Reviewed Subrs index correction
+
+The focused review found that the initial parser used file order for Subrs.
+`cs_store` instead stores each definition at its explicit `dup` index in the
+array declared by `/Subrs N array`. The corrected parser retains those indices,
+keeps uninitialized slots invalid and uses the same indices for marking and
+emission. Regression tests cover reversed definitions and sparse arrays.
+The live reordered-CMR10 reproduction is retained under
+`/tmp/type1-scoped-review/reordered/`; validation results follow below.

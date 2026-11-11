@@ -407,7 +407,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 struct CsEntry {
     name: Vec<u8>,
     /// Two-byte token plus surrounding spaces, e.g. ` RD `.
@@ -468,7 +468,19 @@ fn parse_cs_section(
         ));
     }
 
-    let mut entries = Vec::new();
+    // cs_store indexes subr_tab by the declared array index, not file order.
+    // Uninitialized array slots remain invalid (t1_read_subrs).
+    let mut entries = if key == b"/Subrs" {
+        let count = header[key.len()..]
+            .split(|b| b.is_ascii_whitespace())
+            .find(|part| !part.is_empty())
+            .and_then(|part| std::str::from_utf8(part).ok())
+            .and_then(|part| part.parse::<usize>().ok())
+            .ok_or_else(|| "invalid Type 1 Subrs array size".to_string())?;
+        vec![CsEntry::default(); count]
+    } else {
+        Vec::new()
+    };
     let mut pos = newline;
     loop {
         let line_end = data[pos..]
@@ -485,8 +497,15 @@ fn parse_cs_section(
         if !entry_ok {
             break;
         }
-        let (entry, next) = parse_cs_entry(data, pos)?;
-        entries.push(entry);
+        let (index, entry, next) = parse_cs_entry(data, pos)?;
+        if let Some(index) = index {
+            let slot = entries
+                .get_mut(index)
+                .ok_or_else(|| format!("Subrs entry index out of range ({index})"))?;
+            *slot = entry;
+        } else {
+            entries.push(entry);
+        }
         pos = next;
     }
     Ok(CsSection {
@@ -508,7 +527,7 @@ fn newline_after(data: &[u8], pos: usize) -> usize {
         .unwrap_or(data.len())
 }
 
-fn parse_cs_entry(data: &[u8], start: usize) -> Result<(CsEntry, usize), String> {
+fn parse_cs_entry(data: &[u8], start: usize) -> Result<(Option<usize>, CsEntry, usize), String> {
     let mut pos = start;
     if data.get(pos) != Some(&b'/') && !data[pos..].starts_with(b"dup ") {
         return Err("invalid CharString entry".into());
@@ -518,14 +537,20 @@ fn parse_cs_entry(data: &[u8], start: usize) -> Result<(CsEntry, usize), String>
         while pos < data.len() && data[pos].is_ascii_whitespace() {
             pos += 1;
         }
+        let index_start = pos;
         while pos < data.len() && data[pos].is_ascii_digit() {
             pos += 1;
         }
+        let index = std::str::from_utf8(&data[index_start..pos])
+            .ok()
+            .and_then(|digits| digits.parse::<usize>().ok())
+            .ok_or_else(|| "invalid Subrs entry index".to_string())?;
         while pos < data.len() && data[pos] == b' ' {
             pos += 1;
         }
         let name = b"<subr>".to_vec();
-        parse_entry_rest(data, pos, name)
+        let (entry, next) = parse_entry_rest(data, pos, name)?;
+        Ok((Some(index), entry, next))
     } else {
         pos += 1;
         let name_start = pos;
@@ -533,7 +558,8 @@ fn parse_cs_entry(data: &[u8], start: usize) -> Result<(CsEntry, usize), String>
             pos += 1;
         }
         let name = data[name_start..pos].to_vec();
-        parse_entry_rest(data, pos, name)
+        let (entry, next) = parse_entry_rest(data, pos, name)?;
+        Ok((None, entry, next))
     }
 }
 
@@ -666,7 +692,8 @@ fn rewrite_private(
             .map(|index| index as i32)
             .unwrap_or(-1);
         let pair = subr_entries
-            .first()
+            .iter()
+            .find(|entry| entry.valid)
             .map(|entry| (entry.token_prefix.clone(), entry.token_suffix.clone()))
             .ok_or_else(|| "Type 1 /Subrs dictionary is empty".to_string())?;
         let count = (subr_max + 1) as usize;
@@ -1080,7 +1107,8 @@ mod tests {
         let glyph_b = encrypt_charstring(&[139, 10, 14], 0); // 0 callsubr endchar
         let glyph_c = encrypt_charstring(&[11], 0);
         let glyph_notdef = encrypt_charstring(&[11], 0);
-        let mut private = b"dup\n/Private 8 dict dup begin\n/lenIV 0 def\n/Subrs 6 array\n".to_vec();
+        let mut private =
+            b"dup\n/Private 8 dict dup begin\n/lenIV 0 def\n/Subrs 6 array\n".to_vec();
         for (index, data) in [&subr0, &subr1, &subr2, &subr3, &subr4, &subr5]
             .into_iter()
             .enumerate()
@@ -1146,7 +1174,8 @@ mod tests {
         let clear_end = output.len1 as usize;
         let clear = &output.program[..clear_end];
         assert!(
-            clear.windows(tag.len() + 1 + b"Test".len())
+            clear
+                .windows(tag.len() + 1 + b"Test".len())
                 .any(|window| window == format!("{tag}+Test").as_bytes()),
             "program /FontName is tagged"
         );
@@ -1167,11 +1196,63 @@ mod tests {
         padded.drain(..4);
         let private = String::from_utf8_lossy(&padded);
         assert!(private.contains("/Subrs 4 array"), "{private}");
-        assert!(private.contains("/CharStrings 4 dict dup begin"), "{private}");
+        assert!(
+            private.contains("/CharStrings 4 dict dup begin"),
+            "{private}"
+        );
         assert!(private.contains("\n/A "), "{private}");
         assert!(private.contains("\n/B "), "{private}");
         assert!(private.contains("\n/C "), "{private}");
         assert!(private.contains("\n/.notdef "), "{private}");
+    }
+
+    #[test]
+    fn reordered_subrs_emit_the_same_subset() {
+        let program = synthetic_program();
+        let len1 = find(&program, b"currentfile eexec").unwrap() + b"currentfile eexec\n".len();
+        let private = decrypt(&program[len1..], EEXEC_SEED)[4..].to_vec();
+        let section = parse_cs_section(&private, b"/Subrs", true).unwrap();
+        let start = newline_after(&private, section.start);
+        let mut pos = start;
+        let mut records = Vec::new();
+        while pos < section.after_entries {
+            let (_, _, next) = parse_cs_entry(&private, pos).unwrap();
+            records.push(&private[pos..next]);
+            pos = next;
+        }
+        let mut reordered = private[..start].to_vec();
+        for record in records.into_iter().rev() {
+            reordered.extend_from_slice(record);
+        }
+        reordered.extend_from_slice(&private[section.after_entries..]);
+        let subset = |bytes: &[u8]| {
+            rewrite_private(
+                bytes,
+                &used(&[b"A"]),
+                false,
+                &mut BTreeSet::new(),
+                &mut Vec::new(),
+            )
+            .unwrap()
+        };
+        assert_eq!(subset(&private), subset(&reordered));
+    }
+
+    #[test]
+    fn sparse_subrs_keep_declared_array_indices() {
+        let data = encrypt_charstring(&[11], 0);
+        let mut private = b"/Subrs 8 array\n".to_vec();
+        private.extend_from_slice(format!("dup 7 {} RD ", data.len()).as_bytes());
+        private.extend_from_slice(&data);
+        private.extend_from_slice(b" NP\nND\n");
+        let section = parse_cs_section(&private, b"/Subrs", true).unwrap();
+        assert_eq!(section.entries.len(), 8);
+        assert!(section.entries[..7].iter().all(|entry| !entry.valid));
+        assert!(section.entries[7].valid);
+        let mut subsetter = Subsetter::new(section.entries, Vec::new(), 0);
+        subsetter.mark_subr(7).unwrap();
+        assert!(subsetter.subrs[7].used);
+        assert!(subsetter.subrs[..7].iter().all(|entry| !entry.used));
     }
 
     #[test]
@@ -1212,7 +1293,10 @@ mod tests {
         padded.drain(..4);
         let private = String::from_utf8_lossy(&padded);
         assert!(private.contains("/Subrs 6 array"), "{private}");
-        assert!(private.contains("/CharStrings 4 dict dup begin"), "{private}");
+        assert!(
+            private.contains("/CharStrings 4 dict dup begin"),
+            "{private}"
+        );
         assert_eq!(
             output.charset,
             used(&[b"A"]),
