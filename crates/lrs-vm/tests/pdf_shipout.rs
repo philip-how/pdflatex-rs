@@ -341,6 +341,104 @@ for xref, base, desc, widths, encoding, tounicode in fonts:
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
+/// Imported/native font dictionary identity as actually referenced by each
+/// page.  `-1` means the key is absent (a native TFM font can omit /Encoding
+/// and /ToUnicode).  This captures the source resource map independently of
+/// raster/text gates, which cannot see over-shared destination objects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PageFontIdentity {
+    page: usize,
+    font: u32,
+    descriptor: u32,
+    program: u32,
+    widths: u32,
+    encoding: u32,
+    tounicode: i64,
+}
+
+fn page_font_identities(run: &FixtureRun) -> Vec<PageFontIdentity> {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import re, sys, fitz
+doc = fitz.open(sys.argv[1])
+for page_no, page in enumerate(doc, 1):
+    seen = set()
+    for xref, _ext, _kind, _base, _resource, _enc in page.get_fonts():
+        if xref in seen:
+            continue
+        seen.add(xref)
+        body = doc.xref_object(xref)
+        desc = re.search(r"/FontDescriptor (\d+) 0 R", body)
+        desc_id = int(desc.group(1)) if desc else -1
+        ff_id = -1
+        if desc_id > 0:
+            ff = re.search(r"/FontFile\d?\s+(\d+)\s+0\s+R", doc.xref_object(desc_id))
+            if ff:
+                ff_id = int(ff.group(1))
+        widths = re.search(r"/Widths (\d+) 0 R", body)
+        encoding = re.search(r"/Encoding (\d+) 0 R", body)
+        cmap = re.search(r"/ToUnicode (\d+) 0 R", body)
+        print(
+            page_no,
+            xref,
+            desc_id,
+            ff_id,
+            int(widths.group(1)) if widths else -1,
+            int(encoding.group(1)) if encoding else -1,
+            int(cmap.group(1)) if cmap else -1,
+        )
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("run page font identity reader");
+    assert!(
+        out.status.success(),
+        "page font identity read failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|line| {
+            let fields: Vec<i64> = line
+                .split_whitespace()
+                .map(|field| field.parse().expect("font identity integer"))
+                .collect();
+            assert_eq!(fields.len(), 7, "bad font identity line {line:?}");
+            PageFontIdentity {
+                page: fields[0] as usize,
+                font: fields[1] as u32,
+                descriptor: fields[2] as u32,
+                program: fields[3] as u32,
+                widths: fields[4] as u32,
+                encoding: fields[5] as u32,
+                tounicode: fields[6],
+            }
+        })
+        .collect()
+}
+
+fn page_identities<'a>(
+    identities: &'a [PageFontIdentity],
+    page: usize,
+) -> Vec<&'a PageFontIdentity> {
+    identities
+        .iter()
+        .filter(|identity| identity.page == page)
+        .collect()
+}
+
+fn same_source_identity(a: &PageFontIdentity, b: &PageFontIdentity) -> bool {
+    a.font == b.font
+        && a.descriptor == b.descriptor
+        && a.program == b.program
+        && a.widths == b.widths
+        && a.encoding == b.encoding
+        && a.tounicode == b.tounicode
+}
+
 fn fact_field<'a>(line: &'a str, key: &str) -> &'a str {
     let prefix = format!("{key}=");
     line.split_whitespace()
@@ -6178,6 +6276,227 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
         String::from_utf8_lossy(&verify.stdout),
         String::from_utf8_lossy(&verify.stderr)
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pdf_import_ini_open_and_released_cycles_keep_source_objects() {
+    // reset-open: both reads happen before either Form is written.
+    let open = run_inline(
+        "pdf-lifetime-open",
+        "\\pdfminorversion=7 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0\
+         \\pdfpagewidth=200bp \\pdfpageheight=120bp \\pdfhorigin=5bp \\pdfvorigin=5bp\
+         \\pdfximage page 1 {pdf-text.pdf}\\edef\\one{\\the\\pdflastximage}\
+         \\pdfximage page 2 {pdf-text.pdf}\\edef\\two{\\the\\pdflastximage}\
+         \\shipout\\hbox{\\pdfrefximage\\one}\
+         \\shipout\\hbox{\\pdfrefximage\\two}",
+        false,
+    );
+    assert!(
+        open.success && !open.log.lines().any(|line| line.starts_with('!')),
+        "reset-open control failed:\n{}",
+        open.log
+    );
+    let ids = page_font_identities(&open);
+    assert_eq!(ids.len(), 2, "unexpected fonts: {ids:?}");
+    assert!(
+        same_source_identity(&ids[0], &ids[1]),
+        "reset-open shared identity lost: {ids:?}"
+    );
+
+    // reset-released: each Form is written before the next read.  In INI
+    // mode `deleteimage` returns before `epdf_delete`, so the map survives
+    // across both cycles in both engines.
+    let released = run_inline(
+        "pdf-lifetime-released",
+        "\\pdfminorversion=7 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0\
+         \\pdfpagewidth=200bp \\pdfpageheight=120bp \\pdfhorigin=5bp \\pdfvorigin=5bp\
+         \\pdfximage page 1 {pdf-text.pdf}\\edef\\one{\\the\\pdflastximage}\
+         \\shipout\\hbox{\\pdfrefximage\\one}\
+         \\pdfximage page 2 {pdf-text.pdf}\\edef\\two{\\the\\pdflastximage}\
+         \\shipout\\hbox{\\pdfrefximage\\two}",
+        false,
+    );
+    assert!(
+        released.success && !released.log.lines().any(|line| line.starts_with('!')),
+        "reset-released control failed:\n{}",
+        released.log
+    );
+    let ids = page_font_identities(&released);
+    assert_eq!(ids.len(), 2, "unexpected fonts: {ids:?}");
+    assert!(
+        same_source_identity(&ids[0], &ids[1]),
+        "reset-released shared identity lost: {ids:?}"
+    );
+}
+
+#[test]
+fn pdf_import_lifetime_direct_run_shares_one_source_identity() {
+    let run = run_clean("m311-pdf-lifetime", "m311-pdf-lifetime");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let ids = page_font_identities(&run);
+    // Page 1 paints the fontsource image and the native face, page 2 both
+    // images and the native face, page 3 reuses the page-1 pdf-text Form
+    // plus a new page-2 Form.  INI mode keeps the map, so the two pdf-text
+    // Forms share one dictionary/Widths/Encoding/CMap.
+    let descriptors: std::collections::BTreeSet<u32> =
+        ids.iter().map(|identity| identity.descriptor).collect();
+    let programs: std::collections::BTreeSet<u32> =
+        ids.iter().map(|identity| identity.program).collect();
+    assert_eq!(descriptors.len(), 1, "descriptor not shared: {ids:?}");
+    assert_eq!(programs.len(), 1, "program not shared: {ids:?}");
+    let native: Vec<_> = ids
+        .iter()
+        .filter(|identity| identity.encoding == u32::MAX)
+        .collect();
+    assert_eq!(native.len(), 3, "missing native faces: {ids:?}");
+    let page3 = page_identities(&ids, 3);
+    assert_eq!(page3.len(), 2, "page 3 fonts: {ids:?}");
+    let pdf_text: Vec<_> = page3
+        .iter()
+        .filter(|identity| identity.encoding != u32::MAX)
+        .collect();
+    assert_eq!(pdf_text.len(), 1, "page 3 over-shares: {ids:?}");
+    let p1 = page_identities(&ids, 2)
+        .into_iter()
+        .find(|identity| identity.tounicode >= 0)
+        .expect("page 1 pdf-text font");
+    assert_eq!(
+        pdf_text[0].font, p1.font,
+        "INI run must share the source InObj identity: {ids:?}"
+    );
+}
+
+#[test]
+fn pdf_import_loaded_cycle_releases_the_source_object_map() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-lifetime-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::copy(
+        pdf_dir().join("m311-pdf-lifetime.d/pdftex.map"),
+        dir.join("pdftex.map"),
+    )
+    .unwrap();
+    // The build mirrors reset-minimal: one boxed source inclusion before the
+    // dump; the loaded run writes it, then uses pdf-text.pdf page 1, then
+    // page 2 alongside that already written page-1 Form.
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfminorversion=7 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=500bp \\pdfpageheight=250bp \\pdfhorigin=5bp \\pdfvorigin=5bp
+\\pdfximage{pdf-fontsource.pdf}\\edef\\first{\\the\\pdflastximage}
+\\setbox0=\\hbox{\\pdfrefximage\\first}
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "lifetime format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("build.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    fs::write(
+        dir.join("m311-pdf-lifetime.tex"),
+        "\\font\\b=cmbx10 at 11pt
+\\shipout\\hbox{\\box0\\b N}
+\\pdfximage page 1 {pdf-text.pdf}\\edef\\second{\\the\\pdflastximage}
+\\shipout\\hbox{\\pdfrefximage\\first\\pdfrefximage\\second\\b N}
+\\pdfximage page 2 {pdf-text.pdf}
+\\shipout\\hbox{\\pdfrefximage\\second\\pdfrefximage\\pdflastximage\\b N}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args([
+            "-fmt=build",
+            "-interaction=nonstopmode",
+            "m311-pdf-lifetime.tex",
+        ])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&loaded.stderr).into_owned();
+    let log = fs::read_to_string(dir.join("m311-pdf-lifetime.log")).unwrap_or_default();
+    let run = FixtureRun {
+        dir: dir.clone(),
+        name: "m311-pdf-lifetime".into(),
+        log: format!("{stderr}\n{log}"),
+        stderr,
+        success: loaded.status.success(),
+    };
+    assert!(
+        run.success && !run.log.lines().any(|line| line.starts_with('!')),
+        "loaded lifetime fixture failed:\n{}",
+        run.log
+    );
+    // Rendering, MediaBoxes, page streams and font/CMap semantics still match
+    // the direct INI oracle; only the source resource identity graph resets.
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let ids = page_font_identities(&run);
+    let descriptors: std::collections::BTreeSet<u32> =
+        ids.iter().map(|identity| identity.descriptor).collect();
+    let programs: std::collections::BTreeSet<u32> =
+        ids.iter().map(|identity| identity.program).collect();
+    assert_eq!(descriptors.len(), 1, "descriptor not shared: {ids:?}");
+    assert_eq!(programs.len(), 1, "program not shared: {ids:?}");
+    assert_eq!(page_identities(&ids, 1).len(), 2, "{ids:?}");
+    assert_eq!(page_identities(&ids, 2).len(), 3, "{ids:?}");
+    assert_eq!(page_identities(&ids, 3).len(), 3, "{ids:?}");
+    let fontsource = page_identities(&ids, 1)
+        .into_iter()
+        .find(|identity| identity.encoding != u32::MAX)
+        .expect("fontsource font")
+        .clone();
+    let p2 = page_identities(&ids, 2);
+    let first_text = p2
+        .iter()
+        .find(|identity| identity.tounicode >= 0)
+        .expect("page-1 pdf-text font");
+    let old_text = page_identities(&ids, 3)
+        .into_iter()
+        .find(|identity| identity.font == first_text.font)
+        .expect("reused page-1 form font");
+    let new_text = page_identities(&ids, 3)
+        .into_iter()
+        .find(|identity| identity.font != first_text.font && identity.encoding != u32::MAX)
+        .expect("new page-2 form font");
+    assert_eq!(
+        old_text.font, first_text.font,
+        "the already written page-1 Form must keep its dictionary: {ids:?}"
+    );
+    assert_ne!(
+        new_text.font, first_text.font,
+        "the later inclusion must use a fresh source dictionary: {ids:?}"
+    );
+    assert_ne!(new_text.widths, first_text.widths, "{ids:?}");
+    assert_ne!(new_text.encoding, first_text.encoding, "{ids:?}");
+    assert_ne!(new_text.tounicode, first_text.tounicode, "{ids:?}");
+    assert_ne!(fontsource.font, first_text.font, "{ids:?}");
+    // Descriptor/program sharing is global and must survive every cycle.
+    for identity in &ids {
+        assert_eq!(identity.descriptor, first_text.descriptor, "{ids:?}");
+        assert_eq!(identity.program, first_text.program, "{ids:?}");
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 

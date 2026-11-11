@@ -1016,7 +1016,14 @@ mod tests {
 
         // skip_byte=128 is the STOP flag, not a relocation; 129..255
         // relocate to 256*op_byte+remainder within `lig_kern`.
-        assert_eq!(LigKern { skip_byte: 128, ..base }.restart_index(), None);
+        assert_eq!(
+            LigKern {
+                skip_byte: 128,
+                ..base
+            }
+            .restart_index(),
+            None
+        );
         assert_eq!(
             LigKern {
                 skip_byte: 129,

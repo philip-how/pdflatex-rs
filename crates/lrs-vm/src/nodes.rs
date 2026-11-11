@@ -1394,13 +1394,9 @@ impl NodeArena {
     /// Every live slot, including nodes not currently reachable from a box
     /// register.  Used by load-time validation of persisted PDF references.
     pub(crate) fn live_nodes(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-        self.slots
-            .iter()
-            .enumerate()
-            .filter_map(|(index, slot)| {
-                slot.as_ref()
-                    .map(|slot| (NodeId(index as u32), &slot.node))
-            })
+        self.slots.iter().enumerate().filter_map(|(index, slot)| {
+            slot.as_ref().map(|slot| (NodeId(index as u32), &slot.node))
+        })
     }
 
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
@@ -2516,7 +2512,8 @@ impl Vm {
                     height,
                     depth,
                     ..
-                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                })))
+                | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
@@ -2690,7 +2687,8 @@ impl Vm {
                     height,
                     depth,
                     ..
-                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                })))
+                | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
@@ -4541,28 +4539,28 @@ mod tests {
         // pdftex.web stores pdfrefxform's width/height/depth in mem[p+1..p+3],
         // which are exactly the words TeX box packing reads.
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
-        let node = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::RefXform {
+        let node = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                 object: crate::pdf::PdfObjId(1),
                 width: 100,
                 height: 200,
                 depth: 30,
-            },
-        )));
+            })));
         let hbox = vm.hpack(Some(node), 0, PackMode::Additional);
         let Node::HList(h) = vm.nodes.get(hbox).unwrap() else {
             panic!("hbox");
         };
         assert_eq!((h.width, h.height, h.depth), (100, 200, 30));
 
-        let vnode = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::RefXform {
+        let vnode = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                 object: crate::pdf::PdfObjId(1),
                 width: 100,
                 height: 200,
                 depth: 30,
-            },
-        )));
+            })));
         let vbox = vm.vpack(Some(vnode), 0, PackMode::Additional, MAX_DIMEN);
         let Node::VList(v) = vm.nodes.get(vbox).unwrap() else {
             panic!("vbox");

@@ -311,13 +311,7 @@ pub fn write_pdf_cached(
         .headings
         .iter()
         .find(|h| h.page > 0 && h.page as usize <= page_ids.len() && !h.number.is_empty())
-        .map(|h| {
-            (
-                page_ids[h.page as usize - 1],
-                to_bp(h.x),
-                to_bp(h.y),
-            )
-        });
+        .map(|h| (page_ids[h.page as usize - 1], to_bp(h.x), to_bp(h.y)));
     let mut catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R");
     if let Some(outline_id) = outlines {
         catalog.push_str(&format!(
@@ -878,9 +872,7 @@ fn write_type1_font(
             80.0,
         ),
     };
-    let known = if options.zero_lm_roman10_descriptor
-        && info.afm.font_name == "LMRoman10-Regular"
-    {
+    let known = if options.zero_lm_roman10_descriptor && info.afm.font_name == "LMRoman10-Regular" {
         Some((0.0, 0.0, 0.0, 69.0, 431.0))
     } else {
         pdftex_known_type1_vertical(&info.afm.font_name)
@@ -888,8 +880,11 @@ fn write_type1_font(
     let (ascent, descent, cap_height, stem_v, x_height) = if let Some(v) = known {
         (v.0, v.1, v.2, v.3, Some(v.4))
     } else {
-        let (a, d, c) = type1_tfm_vertical(fonts, font_id, data, size)
-            .unwrap_or((face_ascent, face_descent, face_cap));
+        let (a, d, c) = type1_tfm_vertical(fonts, font_id, data, size).unwrap_or((
+            face_ascent,
+            face_descent,
+            face_cap,
+        ));
         (a, d, c, stem_v, None)
     };
     let tagged_name = format!(
@@ -1057,7 +1052,10 @@ fn rewrite_top_level_font_metrics(doc: &mut lopdf::Document, page_id: lopdf::Obj
     }
     for fid in font_ids {
         let (subtype, descriptor) = match doc.get_dictionary(fid) {
-            Ok(d) => (d.get(b"Subtype").ok().cloned(), d.get(b"FontDescriptor").ok().cloned()),
+            Ok(d) => (
+                d.get(b"Subtype").ok().cloned(),
+                d.get(b"FontDescriptor").ok().cloned(),
+            ),
             Err(_) => continue,
         };
         if !matches!(subtype, Some(Object::Name(n)) if n == b"Type1") {
@@ -1069,12 +1067,16 @@ fn rewrite_top_level_font_metrics(doc: &mut lopdf::Document, page_id: lopdf::Obj
         let Some(desc) = doc.objects.get_mut(&did) else {
             continue;
         };
-        let Object::Dictionary(desc) = desc else { continue };
+        let Object::Dictionary(desc) = desc else {
+            continue;
+        };
         let bbox = match desc.get(b"FontBBox") {
             Ok(Object::Array(a)) if a.len() == 4 => Some((a[1].clone(), a[3].clone())),
             _ => None,
         };
-        let Some((descent, ascent)) = bbox else { continue };
+        let Some((descent, ascent)) = bbox else {
+            continue;
+        };
         desc.set("Ascent", ascent.clone());
         desc.set("CapHeight", ascent);
         desc.set("Descent", descent);
@@ -1110,12 +1112,16 @@ fn builtin_encoding(doc: &lopdf::Document, font: &lopdf::Dictionary) -> Option<S
         rest = &rest[pos + 4..];
         let mut it = rest.splitn(3, ' ');
         let Some(num) = it.next() else { break };
-        let Ok(code) = num.parse::<i64>() else { continue };
+        let Ok(code) = num.parse::<i64>() else {
+            continue;
+        };
         if !(0..=255).contains(&code) {
             continue;
         }
         let Some(glyph) = it.next() else { break };
-        let Some(glyph) = glyph.strip_prefix('/') else { continue };
+        let Some(glyph) = glyph.strip_prefix('/') else {
+            continue;
+        };
         let glyph: String = glyph
             .chars()
             .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '_')
@@ -1168,8 +1174,13 @@ fn import_pdf_page(
     }
     let mut map: HashMap<ObjectId, u32> = HashMap::new();
     let mut cache: HashMap<String, u32> = HashMap::new();
-    let resources =
-        serialize_pdf_object(&Object::Dictionary(resources), &doc, store, &mut map, &mut cache)?;
+    let resources = serialize_pdf_object(
+        &Object::Dictionary(resources),
+        &doc,
+        store,
+        &mut map,
+        &mut cache,
+    )?;
     let resources = intern_resources(resources, store, &mut cache);
     let content = doc.get_page_content(page_id).ok()?;
     let content = strip_optional_content(&content);
@@ -1849,8 +1860,7 @@ fn page_content(
             flush_hex(&mut tj, &mut hex);
             if scaled {
                 let origin = text.origin_sp.map(|(x, _)| x).unwrap_or(0);
-                let page = origin
-                    + (group.hscale * delta_sp as f64).round() as i64;
+                let page = origin + (group.hscale * delta_sp as f64).round() as i64;
                 text.pen_sp = Some((page, gy_sp));
             } else {
                 text.pen_sp = Some((start_sp + delta_sp, gy_sp));
@@ -2300,7 +2310,12 @@ fn hyperref_name(level: u8, number: &str) -> Option<String> {
     };
     if number.is_empty() {
         None
-    } else if level == 2 && number.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+    } else if level == 2
+        && number
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_uppercase())
+    {
         Some(format!("appendix.{number}"))
     } else {
         Some(format!("{kind}.{number}"))
@@ -2308,11 +2323,7 @@ fn hyperref_name(level: u8, number: &str) -> Option<String> {
 }
 
 /// Find a named anchor item in the laid-out pages.
-fn layout_anchor(
-    layout: &LayoutResult,
-    page_ids: &[u32],
-    key: &str,
-) -> Option<(u32, f64, f64)> {
+fn layout_anchor(layout: &LayoutResult, page_ids: &[u32], key: &str) -> Option<(u32, f64, f64)> {
     for (i, page) in layout.pages.iter().enumerate() {
         for item in page.items.iter() {
             if let Item::Anchor { x, y, key: k } = item {
@@ -2352,22 +2363,22 @@ fn write_destinations(
         to_bp(first_x_hint(layout)),
         to_bp(layout.media_height - 87.27),
     ));
-    let (doc_page, doc_x, doc_y) =
-        layout_anchor(layout, page_ids, "__doc_start").unwrap_or(first);
+    let (doc_page, doc_x, doc_y) = layout_anchor(layout, page_ids, "__doc_start").unwrap_or(first);
     // A hyperref \includepdf-only wrapper places its page anchors at the
     // paper's text margins, one point above-left of the included page.
     // Article's default \topmargin is 17pt on A4 and 16pt on letter.
-    let bare_topmargin = if layout.page_height > 800.0 { 17.0 } else { 16.0 };
+    let bare_topmargin = if layout.page_height > 800.0 {
+        17.0
+    } else {
+        16.0
+    };
     // pdfTeX places these anchors one big point inside the text margins.
     let bp = lrs_layout::geom::TEX_PT_PER_BP;
     let bare_page_y = layout.page_height - (72.27 + bare_topmargin) + bp;
     let (doc_x, doc_y) = if pure_pages {
         // \headheight + \headsep (12 + 25) above the text block, plus one
         // big point for the page anchor itself.
-        (
-            to_bp(layout.margin_left),
-            to_bp(bare_page_y - 37.0 - bp),
-        )
+        (to_bp(layout.margin_left), to_bp(bare_page_y - 37.0 - bp))
     } else {
         (doc_x, doc_y)
     };
@@ -2388,17 +2399,13 @@ fn write_destinations(
     let page_y = if pure_pages {
         to_bp(bare_page_y)
     } else {
-        to_bp(
-            layout.media_height - (72.27 + layout.page_topmargin) + 1.00375,
-        )
+        to_bp(layout.media_height - (72.27 + layout.page_topmargin) + 1.00375)
     };
     let page_x_even = if pure_pages {
         // article's a4paper option uses \evensidemargin = \oddsidemargin + 1pt;
         // the engine does not parse the class option, so infer it from the
         // paper height when the shift is unset.
-        let shift = if layout.even_margin_shift.abs() < 1e-6
-            && layout.page_height > 800.0
-        {
+        let shift = if layout.even_margin_shift.abs() < 1e-6 && layout.page_height > 800.0 {
             1.0
         } else {
             layout.even_margin_shift
@@ -2476,7 +2483,9 @@ fn write_destinations(
         ));
     }
     for (i, page) in layout.pages.iter().enumerate() {
-        let Some(page_id) = page_ids.get(i) else { continue };
+        let Some(page_id) = page_ids.get(i) else {
+            continue;
+        };
         for item in page.items.iter() {
             if let Item::Anchor { x, y, key } = item {
                 if std::env::var("LRS_DEBUG_ANCHORS").is_ok() {
@@ -2723,8 +2732,7 @@ fn write_outlines(
     let first = ids[roots[0]];
     let last = ids[*roots.last().unwrap()];
     let count = roots.len();
-    let root =
-        format!("<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>");
+    let root = format!("<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {count} >>");
     store.set(root_id, root.into_bytes());
     Some(root_id)
 }

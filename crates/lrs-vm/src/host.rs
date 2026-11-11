@@ -207,7 +207,10 @@ impl Host {
 
     /// `FORCE_SOURCE_DATE` from the environment (`texmfmp.c`).
     pub fn force_source_date() -> bool {
-        matches!(std::env::var("FORCE_SOURCE_DATE").ok().as_deref(), Some("1"))
+        matches!(
+            std::env::var("FORCE_SOURCE_DATE").ok().as_deref(),
+            Some("1")
+        )
     }
 
     /// The warning belongs to each interpreter date-initialization site,
@@ -595,9 +598,7 @@ mod tests {
         let error = StartupError::InvalidSourceDateEpoch {
             value: b"1\0ignored".to_vec(),
         };
-        assert!(error
-            .diagnostic()
-            .ends_with(b"$SOURCE_DATE_EPOCH: 1.\n"));
+        assert!(error.diagnostic().ends_with(b"$SOURCE_DATE_EPOCH: 1.\n"));
     }
 
     #[test]

@@ -103,7 +103,11 @@ impl Vm {
         self.hyph.set_cur_lang(language);
         let l = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE)) as i32;
         let r = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE)) as i32;
-        let lang = if (0..=255).contains(&language) { language } else { 0 };
+        let lang = if (0..=255).contains(&language) {
+            language
+        } else {
+            0
+        };
         // tex.web `@'100` and `@'200000` are octal 64 and 65536.
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
         if indented {
@@ -206,7 +210,11 @@ impl Vm {
             return;
         }
         let language = self.eqtb.int_par(LANGUAGE_CODE);
-        let language = if (0..=255).contains(&language) { language } else { 0 };
+        let language = if (0..=255).contains(&language) {
+            language
+        } else {
+            0
+        };
         let mut clang = self.cur_list.prev_graf % 65_536;
         let mut p = self.cur_list.head;
         while let Some(id) = p {
@@ -999,7 +1007,9 @@ impl Vm {
         };
         let x = self.font_param(accent_font, 5).unwrap_or(0);
         let s = self.font_param(accent_font, 1).unwrap_or(0) as f64 / 65536.0;
-        let a = self.font(accent_font).char_width((accent_code & 0xFF) as u8);
+        let a = self
+            .font(accent_font)
+            .char_width((accent_code & 0xFF) as u8);
         // Intervening assignments may change the current font, so the base
         // character is created after they have run.
         self.do_assignments();
@@ -1034,8 +1044,7 @@ impl Vm {
                 }
                 p = boxed;
             }
-            let delta = (((w - a) as f64) / 2.0 + (h as f64) * t - (x as f64) * s).round()
-                as i32;
+            let delta = (((w - a) as f64) / 2.0 + (h as f64) * t - (x as f64) * s).round() as i32;
             let r = self.nodes.alloc(Node::Kern {
                 width: delta,
                 subtype: crate::nodes::ACC_KERN,
@@ -1062,21 +1071,17 @@ impl Vm {
             self.report_illegal_case();
             return;
         }
-        let w = self.nodes.alloc(Node::Whatsit(
-            crate::nodes::Whatsit::Language {
+        let w = self
+            .nodes
+            .alloc(Node::Whatsit(crate::nodes::Whatsit::Language {
                 number: 0,
                 left_hyphen_min: 1,
                 right_hyphen_min: 1,
-            },
-        ));
+            }));
         self.tail_append(w);
         self.scan_int();
         let value = self.cur_val.int();
-        let language = if value <= 0 || value > 255 {
-            0
-        } else {
-            value
-        };
+        let language = if value <= 0 || value > 255 { 0 } else { value };
         let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
         let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
         if let Some(Node::Whatsit(crate::nodes::Whatsit::Language {

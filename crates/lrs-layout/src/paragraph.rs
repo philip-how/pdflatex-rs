@@ -156,10 +156,7 @@ fn math_relation_segments(expr: &[MathNode]) -> Vec<&[MathNode]> {
     let mut out = Vec::new();
     let mut start = 0;
     for (i, node) in expr.iter().enumerate() {
-        if relation(node)
-            && i + 1 < expr.len()
-            && !matches!(expr[i + 1], MathNode::Space(_))
-        {
+        if relation(node) && i + 1 < expr.len() && !matches!(expr[i + 1], MathNode::Space(_)) {
             out.push(&expr[start..=i]);
             start = i + 1;
         }
@@ -320,7 +317,13 @@ impl<'a> ParagraphLayouter<'a> {
                 }
                 Inline::Space(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let width = resolve_length(len, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let width = resolve_length(
+                        len,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
                     nodes.push(Node::Glue {
                         width,
                         stretch: 0.0,
@@ -334,14 +337,38 @@ impl<'a> ParagraphLayouter<'a> {
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::Glue {
-                        width: resolve_length(width, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
-                        stretch: resolve_length(stretch, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
-                        shrink: resolve_length(shrink, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height),
+                        width: resolve_length(
+                            width,
+                            cfg.base_size,
+                            cfg.width,
+                            cfg.text_width,
+                            cfg.text_height,
+                        ),
+                        stretch: resolve_length(
+                            stretch,
+                            cfg.base_size,
+                            cfg.width,
+                            cfg.text_width,
+                            cfg.text_height,
+                        ),
+                        shrink: resolve_length(
+                            shrink,
+                            cfg.base_size,
+                            cfg.width,
+                            cfg.text_width,
+                            cfg.text_height,
+                        ),
                     });
                 }
                 Inline::Kern(len) => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let width = resolve_length(len, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let width = resolve_length(
+                        len,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
                     nodes.push(Node::Box(HBox {
                         hb: HB::from_items(width, 0.0, 0.0, Vec::new()),
                         footnotes: Vec::new(),
@@ -381,7 +408,13 @@ impl<'a> ParagraphLayouter<'a> {
                 Inline::LineBreak { extra } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     nodes.push(Node::ForcedBreak);
-                    let width = resolve_length(extra, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let width = resolve_length(
+                        extra,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
                     if width > 0.0 {
                         nodes.push(Node::Glue {
                             width,
@@ -401,9 +434,27 @@ impl<'a> ParagraphLayouter<'a> {
                     depth,
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
-                    let w = resolve_length(width, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
-                    let h = resolve_length(height, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
-                    let d = resolve_length(depth, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height);
+                    let w = resolve_length(
+                        width,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
+                    let h = resolve_length(
+                        height,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
+                    let d = resolve_length(
+                        depth,
+                        cfg.base_size,
+                        cfg.width,
+                        cfg.text_width,
+                        cfg.text_height,
+                    );
                     let hb = HB::from_items(
                         w,
                         h,
@@ -432,12 +483,24 @@ impl<'a> ParagraphLayouter<'a> {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     if let Some(entry) = self.images.get_spec(path, *page, *trim) {
                         let (nw, nh) = entry.data.natural_size_pt();
-                        let mut w = width
-                            .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
-                        let mut h = height
-                            .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
+                        let mut w = width.as_ref().map(|l| {
+                            resolve_length(
+                                l,
+                                cfg.base_size,
+                                cfg.width,
+                                cfg.text_width,
+                                cfg.text_height,
+                            )
+                        });
+                        let mut h = height.as_ref().map(|l| {
+                            resolve_length(
+                                l,
+                                cfg.base_size,
+                                cfg.width,
+                                cfg.text_width,
+                                cfg.text_height,
+                            )
+                        });
                         let sc = *scale as f64 / 1000.0;
                         match (w, h) {
                             (Some(w0), Some(h0)) => {
@@ -485,12 +548,28 @@ impl<'a> ParagraphLayouter<'a> {
                     } else {
                         let w = width
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height))
+                            .map(|l| {
+                                resolve_length(
+                                    l,
+                                    cfg.base_size,
+                                    cfg.width,
+                                    cfg.text_width,
+                                    cfg.text_height,
+                                )
+                            })
                             .unwrap_or(cfg.base_size * 12.0)
                             .max(1.0);
                         let h = height
                             .as_ref()
-                            .map(|l| resolve_length(l, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height))
+                            .map(|l| {
+                                resolve_length(
+                                    l,
+                                    cfg.base_size,
+                                    cfg.width,
+                                    cfg.text_width,
+                                    cfg.text_height,
+                                )
+                            })
                             .unwrap_or(w / 1.5)
                             .max(1.0);
                         let hb = self.image_placeholder(w, h, path, cfg.base_size);
@@ -584,9 +663,7 @@ impl<'a> ParagraphLayouter<'a> {
                                     } else {
                                         piece.push(c);
                                         if let Some(next) = sfcode(c, cfg.frenchspacing) {
-                                            space_factor = if c == '.'
-                                                && cfg.bib_period_sf
-                                            {
+                                            space_factor = if c == '.' && cfg.bib_period_sf {
                                                 1000
                                             } else {
                                                 adjust_space_factor(space_factor, next)
@@ -686,12 +763,12 @@ impl<'a> ParagraphLayouter<'a> {
                 } => {
                     self.flush_word(&mut word, &mut nodes, cfg);
                     let mut hb = self.inline_hbox(children, cfg.base_size);
-                    let target_w = width
-                        .as_ref()
-                        .map(|w| resolve_length(w, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
-                    let target_h = height
-                        .as_ref()
-                        .map(|h| resolve_length(h, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height));
+                    let target_w = width.as_ref().map(|w| {
+                        resolve_length(w, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height)
+                    });
+                    let target_h = height.as_ref().map(|h| {
+                        resolve_length(h, cfg.base_size, cfg.width, cfg.text_width, cfg.text_height)
+                    });
                     let scale = if let Some(f) = factor {
                         *f as f64 / 1000.0
                     } else if let Some(w) = target_w {
@@ -889,8 +966,19 @@ impl<'a> ParagraphLayouter<'a> {
             .trim_end_matches(|c: char| {
                 matches!(
                     c,
-                    '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\'' | '"'
-                        | '\u{2019}' | '\u{201d}' | '\u{00bb}'
+                    '.' | ','
+                        | ';'
+                        | ':'
+                        | '!'
+                        | '?'
+                        | ')'
+                        | ']'
+                        | '}'
+                        | '\''
+                        | '"'
+                        | '\u{2019}'
+                        | '\u{201d}'
+                        | '\u{00bb}'
                 )
             })
             .len();
@@ -1052,7 +1140,8 @@ impl<'a> ParagraphLayouter<'a> {
                     glyphs,
                     color: style.color,
                     link: None,
-                hscale: 1.0, }],
+                    hscale: 1.0,
+                }],
             ));
         }
         hb
@@ -1135,7 +1224,8 @@ impl<'a> ParagraphLayouter<'a> {
                     glyphs,
                     color,
                     link: link.clone(),
-                hscale: 1.0, }],
+                    hscale: 1.0,
+                }],
             ));
         }
         hb
@@ -1338,7 +1428,8 @@ impl<'a> ParagraphLayouter<'a> {
             }],
             color: 0,
             link: None,
-        hscale: 1.0, });
+            hscale: 1.0,
+        });
     }
 
     /// LaTeX's \@getlinechar: LINE10's bank of slope glyphs.
@@ -1568,10 +1659,7 @@ impl<'a> ParagraphLayouter<'a> {
             // LaTeX pops the color stack when the colorbox ends; pdfTeX
             // writes the pushed and restored colours inside the text object,
             // which pymupdf exposes as a span boundary.
-            items.push(Item::TextBreak {
-                tint,
-                restore: 0,
-            });
+            items.push(Item::TextBreak { tint, restore: 0 });
         }
         HB::from_items(width, height, depth, items)
     }
@@ -1691,7 +1779,11 @@ impl<'a> ParagraphLayouter<'a> {
                         *f as f64 / 1000.0
                     } else if let Some(w) = width {
                         let w = resolve_length(&w, size, 345.0, 345.0, 550.0);
-                        if inner.width > 0.0 { w / inner.width } else { 1.0 }
+                        if inner.width > 0.0 {
+                            w / inner.width
+                        } else {
+                            1.0
+                        }
                     } else if let Some(h) = height {
                         let h = resolve_length(&h, size, 345.0, 345.0, 550.0);
                         let ext = inner.height + inner.depth;
@@ -1940,10 +2032,7 @@ impl<'a> ParagraphLayouter<'a> {
                         continue;
                     }
                     if (!*allow_hyphen || cfg.ragged_right)
-                        && matches!(
-                            nodes.get(bp),
-                            Some(Node::Penalty { flagged: true, .. })
-                        )
+                        && matches!(nodes.get(bp), Some(Node::Penalty { flagged: true, .. }))
                     {
                         continue;
                     }
@@ -1959,12 +2048,7 @@ impl<'a> ParagraphLayouter<'a> {
                         shrink += extra;
                     }
                     let line_first = star == 0 && first_chunk;
-                    let target = cfg.width
-                        - if line_first {
-                            cfg.indent
-                        } else {
-                            cfg.hang
-                        };
+                    let target = cfg.width - if line_first { cfg.indent } else { cfg.hang };
                     let mut extra_hyphen = 0.0;
                     let mut hyp_penalty = 0.0;
                     let mut flagged = false;
@@ -2111,10 +2195,7 @@ impl<'a> ParagraphLayouter<'a> {
                 // for a breakpoint; ties are won by the later candidate.
                 for c in candidates {
                     let key = (c.pos, c.fitness);
-                    if let Some(existing) = states
-                        .iter()
-                        .position(|s| (s.pos, s.fitness) == key)
-                    {
+                    if let Some(existing) = states.iter().position(|s| (s.pos, s.fitness) == key) {
                         if c.demerits <= states[existing].demerits {
                             states[existing] = c;
                         }
@@ -2253,9 +2334,9 @@ impl<'a> ParagraphLayouter<'a> {
         // produce identical annotation order.
         let mut order: Vec<(String, (usize, usize))> = seen.into_iter().collect();
         order.sort_by(|a, b| {
-            let la = occurrences[a.1 .0].get(&a.0).map(|o| o.0).unwrap_or(0.0);
-            let lb = occurrences[b.1 .0].get(&b.0).map(|o| o.0).unwrap_or(0.0);
-            (a.1 .0, la.to_bits(), &a.0).cmp(&(b.1 .0, lb.to_bits(), &b.0))
+            let la = occurrences[a.1.0].get(&a.0).map(|o| o.0).unwrap_or(0.0);
+            let lb = occurrences[b.1.0].get(&b.0).map(|o| o.0).unwrap_or(0.0);
+            (a.1.0, la.to_bits(), &a.0).cmp(&(b.1.0, lb.to_bits(), &b.0))
         });
         for (url, (first, last)) in order {
             for li in first..=last {
@@ -2284,59 +2365,59 @@ impl<'a> ParagraphLayouter<'a> {
         }
     }
 
-/// Apply a justified line's glue set to the top-level math spacing inside
-/// a box.  TeX's spacing glues are ordinary glue nodes in the paragraph
-/// line, so they stretch and shrink along with the interword spaces.
-fn glue_set_math(hb: &mut HB, ratio: f64) {
-    if hb.glue_slots.is_empty() {
-        return;
-    }
-    let mut cum = 0.0;
-    let mut deltas: Vec<(f64, f64)> = Vec::with_capacity(hb.glue_slots.len());
-    for (x0, st, sh) in &hb.glue_slots {
-        let amount = if ratio >= 0.0 { *st } else { *sh };
-        cum += (ratio * (amount * 65536.0).round()).round() / 65536.0;
-        deltas.push((*x0, cum));
-    }
-    let total = cum;
-    for item in &mut hb.items {
-        let x = match item {
-            Item::GlyphRun { x, .. }
-            | Item::Rule { x, .. }
-            | Item::Image { x, .. }
-            | Item::Circle { x, .. }
-            | Item::Rotated { x, .. }
-            | Item::Anchor { x, .. } => *x,
-            Item::Line { x1, .. } | Item::LinkBox { x1, .. } => *x1,
-            Item::TextBreak { .. } => continue,
-        };
-        let mut shift = 0.0;
-        for (x0, d) in &deltas {
-            if x >= *x0 - 1e-9 {
-                shift = *d;
-            } else {
-                break;
+    /// Apply a justified line's glue set to the top-level math spacing inside
+    /// a box.  TeX's spacing glues are ordinary glue nodes in the paragraph
+    /// line, so they stretch and shrink along with the interword spaces.
+    fn glue_set_math(hb: &mut HB, ratio: f64) {
+        if hb.glue_slots.is_empty() {
+            return;
+        }
+        let mut cum = 0.0;
+        let mut deltas: Vec<(f64, f64)> = Vec::with_capacity(hb.glue_slots.len());
+        for (x0, st, sh) in &hb.glue_slots {
+            let amount = if ratio >= 0.0 { *st } else { *sh };
+            cum += (ratio * (amount * 65536.0).round()).round() / 65536.0;
+            deltas.push((*x0, cum));
+        }
+        let total = cum;
+        for item in &mut hb.items {
+            let x = match item {
+                Item::GlyphRun { x, .. }
+                | Item::Rule { x, .. }
+                | Item::Image { x, .. }
+                | Item::Circle { x, .. }
+                | Item::Rotated { x, .. }
+                | Item::Anchor { x, .. } => *x,
+                Item::Line { x1, .. } | Item::LinkBox { x1, .. } => *x1,
+                Item::TextBreak { .. } => continue,
+            };
+            let mut shift = 0.0;
+            for (x0, d) in &deltas {
+                if x >= *x0 - 1e-9 {
+                    shift = *d;
+                } else {
+                    break;
+                }
+            }
+            if shift == 0.0 {
+                continue;
+            }
+            match item {
+                Item::GlyphRun { x, .. }
+                | Item::Rule { x, .. }
+                | Item::Image { x, .. }
+                | Item::Circle { x, .. }
+                | Item::Rotated { x, .. }
+                | Item::Anchor { x, .. } => *x += shift,
+                Item::Line { x1, x2, .. } | Item::LinkBox { x1, x2, .. } => {
+                    *x1 += shift;
+                    *x2 += shift;
+                }
+                Item::TextBreak { .. } => {}
             }
         }
-        if shift == 0.0 {
-            continue;
-        }
-        match item {
-            Item::GlyphRun { x, .. }
-            | Item::Rule { x, .. }
-            | Item::Image { x, .. }
-            | Item::Circle { x, .. }
-            | Item::Rotated { x, .. }
-            | Item::Anchor { x, .. } => *x += shift,
-            Item::Line { x1, x2, .. } | Item::LinkBox { x1, x2, .. } => {
-                *x1 += shift;
-                *x2 += shift;
-            }
-            Item::TextBreak { .. } => {}
-        }
+        hb.width += total;
     }
-    hb.width += total;
-}
 
     /// Whether a box's width may participate in pdfTeX-style font
     /// expansion.  Only runs from non-math, non-monospace text faces are
@@ -2464,12 +2545,7 @@ fn glue_set_math(hb: &mut HB, ratio: f64) {
             natural += sp(h.hb.width);
         }
         let first_line = start == 0 && first_chunk;
-        let target_with_indent = cfg.width
-            - if first_line {
-                cfg.indent
-            } else {
-                cfg.hang
-            };
+        let target_with_indent = cfg.width - if first_line { cfg.indent } else { cfg.hang };
         // A centered line that starts with glue (e.g. \hspace before an
         // oversized image) breaks at that glue in TeX: the leading glue and
         // the paragraph indent are discarded and the remaining material is

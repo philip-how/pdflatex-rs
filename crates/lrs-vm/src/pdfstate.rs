@@ -13,9 +13,8 @@ pub const EL_GORDO: i32 = i32::MAX;
 
 const UNITY: i32 = 1 << 16;
 const SPEC_LOG: [i32; 29] = [
-    0, 93032640, 38612034, 17922280, 8662214, 4261238, 2113709, 1052693, 525315, 262400,
-    131136, 65552, 32772, 16385, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1,
-    1,
+    0, 93032640, 38612034, 17922280, 8662214, 4261238, 2113709, 1052693, 525315, 262400, 131136,
+    65552, 32772, 16385, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 1,
 ];
 
 fn two_to_the(k: i32) -> i32 {
@@ -59,11 +58,7 @@ fn make_frac(p: i32, q: i32) -> i32 {
     if careful + p >= 0 {
         f += 1;
     }
-    if negative {
-        -(f + n)
-    } else {
-        f + n
-    }
+    if negative { -(f + n) } else { f + n }
 }
 
 /// `take_frac` (§8): `round(q*f/2^28)`.
@@ -116,11 +111,7 @@ fn take_frac(q: i32, f: i32) -> i32 {
     if careful.wrapping_add(p) > 0 {
         n = EL_GORDO - p;
     }
-    if negative {
-        -(n + p)
-    } else {
-        n + p
-    }
+    if negative { -(n + p) } else { n + p }
 }
 
 /// `m_log` (§8).
@@ -357,8 +348,7 @@ impl PdfState {
             ((s - 1 - self.timer_secs) * 65536)
                 + (((m + 1_000_000 - self.timer_micros) / 100) * 65536) / 10000
         } else {
-            ((s - self.timer_secs) * 65536)
-                + (((m - self.timer_micros) / 100) * 65536) / 10000
+            ((s - self.timer_secs) * 65536) + (((m - self.timer_micros) / 100) * 65536) / 10000
         };
         v.clamp(0, i32::MAX as i64) as i32
     }

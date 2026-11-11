@@ -1154,19 +1154,22 @@ fn resolve_inline_vec(
                 };
                 // Numeric natbib citations are one unbreakable unit; the
                 // author-year classes already match with ordinary spacing.
-                out.push(if numeric_cites
-                    && matches!(
-                        kind,
-                        RefKind::Cite
-                            | RefKind::CiteParen
-                            | RefKind::CiteText
-                            | RefKind::CiteAuthor
-                            | RefKind::CiteYear
-                    ) {
-                    Inline::HBox(vec![text_inline])
-                } else {
-                    text_inline
-                });
+                out.push(
+                    if numeric_cites
+                        && matches!(
+                            kind,
+                            RefKind::Cite
+                                | RefKind::CiteParen
+                                | RefKind::CiteText
+                                | RefKind::CiteAuthor
+                                | RefKind::CiteYear
+                        )
+                    {
+                        Inline::HBox(vec![text_inline])
+                    } else {
+                        text_inline
+                    },
+                );
                 continue;
             }
             Inline::Link { children, .. } => {
@@ -2008,10 +2011,7 @@ fn inject_local_definitions(source: &str, base: &Path, depth: usize) -> String {
 /// file.  Direct assignments carry a leading dimension; the symbolic
 /// `\belowdisplayskip \abovedisplayskip` form is ignored.
 fn apply_display_skips(cfg: &mut LayoutConfig, source: &str) {
-    for (key, field) in [
-        ("\\abovedisplayskip", 0u8),
-        ("\\belowdisplayskip", 1u8),
-    ] {
+    for (key, field) in [("\\abovedisplayskip", 0u8), ("\\belowdisplayskip", 1u8)] {
         let mut rest = source;
         while let Some(pos) = rest.find(key) {
             let after = &rest[pos + key.len()..];
@@ -2593,9 +2593,7 @@ fn apply_section_styles(cfg: &mut LayoutConfig, source: &str) {
         }
         for (which, raw) in skips.iter().enumerate() {
             let before = which == 0;
-            let signed = |s: &str| {
-                parse_dimension_prefix(s.trim(), cfg.base_size).map(f64::abs)
-            };
+            let signed = |s: &str| parse_dimension_prefix(s.trim(), cfg.base_size).map(f64::abs);
             if let Some(v) = signed(raw) {
                 if before {
                     cfg.heading_before[level] = Some(v);

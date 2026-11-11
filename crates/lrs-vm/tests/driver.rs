@@ -187,12 +187,7 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
     .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
-        .args([
-            "-ini",
-            "-etex",
-            "-interaction=nonstopmode",
-            "undefined.tex",
-        ])
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "undefined.tex"])
         .output()
         .expect("run lrs-vm");
     let log = format!(

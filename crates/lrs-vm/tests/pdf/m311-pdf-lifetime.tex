@@ -1,0 +1,16 @@
+% M3.11 source document lifetime: two source files, repeated page
+% selections and a native face sharing the replacement program.  Direct
+% INI run: the source deleteimage returns before epdf_delete, so every
+% inclusion of pdf-text.pdf keeps one copied Font/Widths/Encoding/CMap
+% identity.  The loaded companion in pdf_shipout.rs is the release boundary.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=500bp \pdfpageheight=250bp \pdfhorigin=5bp \pdfvorigin=5bp
+\font\b=cmbx10 at 11pt
+\pdfximage{pdf-fontsource.pdf}\edef\first{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\first\b N}
+\pdfximage page 1 {pdf-text.pdf}\edef\second{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\first\pdfrefximage\second\b N}
+\pdfximage page 2 {pdf-text.pdf}
+\shipout\hbox{\pdfrefximage\second\pdfrefximage\pdflastximage\b N}
+\end

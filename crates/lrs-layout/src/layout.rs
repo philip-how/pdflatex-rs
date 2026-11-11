@@ -897,8 +897,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         }
                         // A \vspace between paragraphs is itself the
                         // separation: TeX does not also add \parskip.
-                        let after_vspace = block_index > 0
-                            && matches!(blocks[block_index - 1], Block::VSpace(_));
+                        let after_vspace =
+                            block_index > 0 && matches!(blocks[block_index - 1], Block::VSpace(_));
                         out.push(VNode::Glue {
                             height: if after_vspace {
                                 glue
@@ -1066,11 +1066,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     // the heading's own \baselineskip (the size declaration
                     // changes \baselineskip before the heading box is added).
                     if self.cfg.heading_interline
-                        && let (Some(idx), Some(depth), Some(first)) = (
-                            heading_tail_glue,
-                            heading_prev_depth,
-                            layout.lines.first(),
-                        )
+                        && let (Some(idx), Some(depth), Some(first)) =
+                            (heading_tail_glue, heading_prev_depth, layout.lines.first())
                     {
                         let mut leading = self.cfg.heading_leading.unwrap_or_else(|| {
                             crate::paragraph::latex_leading(size, self.cfg.base_size)
@@ -1153,9 +1150,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     // centered display starts.
                     let short_display = !after_display
                         && d.rows.len() == 1
-                        && prev_line_width.is_some_and(|w| {
-                            w + 2.0 * self.cfg.base_size <= display_start + 0.01
-                        });
+                        && prev_line_width
+                            .is_some_and(|w| w + 2.0 * self.cfg.base_size <= display_start + 0.01);
                     prev_line_width = None;
                     let default_above = if self.cfg.base_size >= 11.5 {
                         12.0
@@ -1238,9 +1234,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             // display together; our greedy builder would
                             // strand the first row, so the rows are one
                             // unbreakable group.
-                            let base = (self.cfg.baselineskip
-                                - prev_row_depth
-                                - row.height)
+                            let base = (self.cfg.baselineskip - prev_row_depth - row.height)
                                 .max(self.cfg.lineskip)
                                 .max(0.0);
                             out.push(VNode::Glue {
@@ -1301,10 +1295,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                 Block::Abstract(inner) => {
                     prev_para_depth = None;
                     if self.meta.class == "elsarticle" {
-                        let heading_size = self
-                            .cfg
-                            .abstract_heading_size
-                            .unwrap_or(self.cfg.base_size);
+                        let heading_size =
+                            self.cfg.abstract_heading_size.unwrap_or(self.cfg.base_size);
                         let mut style = TextStyle::default().with_size(heading_size);
                         style.bold = true;
                         let mut cfg = self.par_cfg(width);
@@ -1390,9 +1382,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                         // \item[] and no first-line indent.  A custom plain
                         // italic abstract (CVPR) keeps \parindent, so its
                         // first line is indented like the reference.
-                        if !(self.cfg.abstract_italic
-                            && self.cfg.abstract_inset == Some(0.0))
-                        {
+                        if !(self.cfg.abstract_italic && self.cfg.abstract_inset == Some(0.0)) {
                             self.cfg.par_indent = 0.0;
                         }
                         if let Some(v) = self.cfg.abstract_par_indent {
@@ -1448,8 +1438,11 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             height: if self.cfg.abstract_inset.unwrap_or(0.0) >= 30.0 {
                                 // NIPS's quote environment adds a list topsep
                                 // below the centered heading.
-                                (if self.cfg.author_tabular { 18.660 } else { 19.2 })
-                                    + self.cfg.abstract_body_gap_extra
+                                (if self.cfg.author_tabular {
+                                    18.660
+                                } else {
+                                    19.2
+                                }) + self.cfg.abstract_body_gap_extra
                             } else {
                                 9.0 + self.cfg.abstract_body_gap_extra
                             },
@@ -1513,10 +1506,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                     self.cfg.par_indent = saved_indent;
                     if self.cfg.aligned_para_context {
                         if let Some(depth) = prev_para_depth {
-                            if let Some(idx) = inner.iter().position(|n| matches!(n, VNode::Box(_))) {
+                            if let Some(idx) = inner.iter().position(|n| matches!(n, VNode::Box(_)))
+                            {
                                 if let VNode::Box(b) = &inner[idx] {
-                                    let glue =
-                                        (self.cfg.baselineskip - depth - b.height).max(0.0);
+                                    let glue = (self.cfg.baselineskip - depth - b.height).max(0.0);
                                     let after_heading = block_index > 0
                                         && matches!(blocks[block_index - 1], Block::Heading(_));
                                     inner.insert(
@@ -2551,8 +2544,7 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             }],
                         );
                         vb.x = x;
-                        vb.content_hash =
-                            lrs_tex::hash(&(width.to_bits(), thickness.to_bits()));
+                        vb.content_hash = lrs_tex::hash(&(width.to_bits(), thickness.to_bits()));
                         VNode::Box(vb)
                     };
                     let mut content_nodes = Vec::new();
@@ -2657,7 +2649,12 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             } else {
                                 11.0
                             };
-                            if let VNode::Glue { height, stretch, shrink } = &mut content_nodes[gi] {
+                            if let VNode::Glue {
+                                height,
+                                stretch,
+                                shrink,
+                            } = &mut content_nodes[gi]
+                            {
                                 *height = (advance - a_depth - b_height).max(0.0);
                                 *stretch = 0.0;
                                 *shrink = 0.0;
@@ -2882,8 +2879,8 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             // decimals (see pdfpages.sty \AM@xscale).
                             let dw = w.floor().max(1.0);
                             let dh = h.floor().max(1.0);
-                            let mut scale = (self.cfg.page_width / dw)
-                                .min(self.cfg.page_height / dh);
+                            let mut scale =
+                                (self.cfg.page_width / dw).min(self.cfg.page_height / dh);
                             scale = (scale * 100000.0).floor() / 100000.0;
                             let bp = crate::geom::TEX_PT_PER_BP;
                             let raw_w = w / (65781.598 / 65536.0);
@@ -2894,13 +2891,10 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
                             // rounded to scaled points; the PDF matrix uses
                             // the five-decimal printed value.
                             let scale_sp = (scale * 65536.0).round() / 65536.0;
-                            let x_bp = (((self.cfg.page_width - w * scale_sp) * 0.5)
-                                / bp
-                                * 1000.0)
+                            let x_bp = (((self.cfg.page_width - w * scale_sp) * 0.5) / bp * 1000.0)
                                 .round()
                                 / 1000.0;
-                            let y_bp = (((self.cfg.page_height - h * scale_sp) * 0.5)
-                                / bp
+                            let y_bp = (((self.cfg.page_height - h * scale_sp) * 0.5) / bp
                                 * 1000.0)
                                 .round()
                                 / 1000.0;
@@ -3007,34 +3001,34 @@ impl<'a, 'c> DocumentLayouter<'a, 'c> {
         out
     }
 
-/// Give author-name commas TeX's two interword spaces, and the first name
-/// an extra space for NIPS's source line break.
-fn normalize_author_spaces(text: &str, first: bool) -> String {
-    let mut out = String::with_capacity(text.len() + 8);
-    let chars: Vec<char> = text.chars().collect();
-    let mut i = 0;
-    let mut first_comma = true;
-    while i < chars.len() {
-        out.push(chars[i]);
-        if chars[i] == ',' {
-            let mut j = i + 1;
-            while j < chars.len() && chars[j] == ' ' {
-                j += 1;
-            }
-            if j < chars.len() && j > i + 1 {
-                let want = if first && first_comma { 3 } else { 2 };
-                for _ in 0..want {
-                    out.push(' ');
+    /// Give author-name commas TeX's two interword spaces, and the first name
+    /// an extra space for NIPS's source line break.
+    fn normalize_author_spaces(text: &str, first: bool) -> String {
+        let mut out = String::with_capacity(text.len() + 8);
+        let chars: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        let mut first_comma = true;
+        while i < chars.len() {
+            out.push(chars[i]);
+            if chars[i] == ',' {
+                let mut j = i + 1;
+                while j < chars.len() && chars[j] == ' ' {
+                    j += 1;
                 }
-                first_comma = false;
-                i = j;
-                continue;
+                if j < chars.len() && j > i + 1 {
+                    let want = if first && first_comma { 3 } else { 2 };
+                    for _ in 0..want {
+                        out.push(' ');
+                    }
+                    first_comma = false;
+                    i = j;
+                    continue;
+                }
             }
+            i += 1;
         }
-        i += 1;
+        out
     }
-    out
-}
 
     fn author_grid(&mut self, author: &[Inline], width: Pt, size: Pt) -> VBox {
         let leading = self.cfg.author_leading.unwrap_or(size * 1.2);
@@ -3229,10 +3223,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             font_expansion: self.cfg.font_expansion,
             align: Align::Justify,
             base_size: self.cfg.base_size,
-            baselineskip: self
-                .cfg
-                .paragraph_leading
-                .unwrap_or(self.cfg.baselineskip),
+            baselineskip: self.cfg.paragraph_leading.unwrap_or(self.cfg.baselineskip),
             lineskip: self.cfg.lineskip,
             lineskiplimit: self.cfg.lineskiplimit,
             tolerance: self.cfg.paragraph_tolerance,
@@ -4285,7 +4276,8 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                 glyphs,
                 color: 0,
                 link: None,
-            hscale: 1.0, }],
+                hscale: 1.0,
+            }],
         )
     }
 
@@ -4329,7 +4321,8 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                     glyphs,
                     color: style.color,
                     link: None,
-                hscale: 1.0, }],
+                    hscale: 1.0,
+                }],
             ));
         }
         hb
@@ -4419,10 +4412,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
             cfg.base_size = note_size;
             cfg.baselineskip = self.cfg.footnote_leading;
             let layout = self.par.layout(&body_inlines, &cfg);
-            let marker_raise = self
-                .cfg
-                .footnote_marker_raise
-                .unwrap_or(note_size * 0.352);
+            let marker_raise = self.cfg.footnote_marker_raise.unwrap_or(note_size * 0.352);
             let line_height = layout.lines.first().map(|l| l.height).unwrap_or(0.0);
             let height = if self.cfg.footnote_marker_raise.is_some() {
                 line_height + self.cfg.footnote_height_extra
@@ -5005,8 +4995,10 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                                 break;
                             }
                             height += *h;
-                            let nobreak_after =
-                                matches!(material.get(i + 1), Some(VNode::Penalty { value: 10000 }));
+                            let nobreak_after = matches!(
+                                material.get(i + 1),
+                                Some(VNode::Penalty { value: 10000 })
+                            );
                             if !nobreak_after {
                                 last_break = Some((i, false));
                             }
@@ -5677,7 +5669,12 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
         float_page: bool,
     ) -> Vec<Item> {
         if std::env::var("LRS_DEBUG_TOP").is_ok() {
-            eprintln!("TOP page {} top_offset {:.4} nodes {}", number, top_offset, nodes.len());
+            eprintln!(
+                "TOP page {} top_offset {:.4} nodes {}",
+                number,
+                top_offset,
+                nodes.len()
+            );
         }
         let mut items = Vec::new();
         let mut cursor = 0.0;
@@ -5726,9 +5723,7 @@ fn normalize_author_spaces(text: &str, first: bool) -> String {
                         last_depth = b.depth;
                     }
                     VNode::Glue {
-                        height,
-                        stretch: s,
-                        ..
+                        height, stretch: s, ..
                     } => {
                         content += *height;
                         stretch += *s;
@@ -6412,7 +6407,8 @@ fn scale_vbox(vb: &mut VBox, factor: f64) {
         for item in items {
             match item {
                 Item::GlyphRun {
-                    size, x, y, glyphs, .. } => {
+                    size, x, y, glyphs, ..
+                } => {
                     *size *= factor;
                     *x *= factor;
                     *y *= factor;

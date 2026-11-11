@@ -531,11 +531,7 @@ pub struct SourceEntry {
 }
 
 impl SourceEntry {
-    pub fn open(
-        source: SourceDocument,
-        path: Option<PathBuf>,
-        occurrences: i32,
-    ) -> SourceEntry {
+    pub fn open(source: SourceDocument, path: Option<PathBuf>, occurrences: i32) -> SourceEntry {
         SourceEntry {
             source,
             occurrences,
@@ -619,9 +615,7 @@ impl SourceCache {
         }
     }
 
-    pub fn from_loaded(
-        loaded: Vec<(Vec<u8>, Option<PathBuf>, SourceDocument)>,
-    ) -> SourceCache {
+    pub fn from_loaded(loaded: Vec<(Vec<u8>, Option<PathBuf>, SourceDocument)>) -> SourceCache {
         let mut cache = SourceCache::default();
         for (name, path, source) in loaded {
             cache.find_add_opened(name, path, source);

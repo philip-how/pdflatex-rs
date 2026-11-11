@@ -303,8 +303,7 @@ impl<'a> MathParser<'a> {
                     }
                     if self.peek().is_some_and(|t| t.is_char('[')) {
                         if let Some(group) = self.take_bracket() {
-                            self.pending_row_skip =
-                                Some(parse_length_tokens(&group, false));
+                            self.pending_row_skip = Some(parse_length_tokens(&group, false));
                         }
                     }
                     return (nodes, StopReason::Row);
@@ -534,7 +533,11 @@ impl<'a> MathParser<'a> {
             let mut alphabet = None;
             loop {
                 self.skip_spaces();
-                let Some(Token { kind: TokenKind::Control(name), .. }) = self.peek() else {
+                let Some(Token {
+                    kind: TokenKind::Control(name),
+                    ..
+                }) = self.peek()
+                else {
                     break;
                 };
                 let Some(a) = declaration_alphabet(name) else {
@@ -567,7 +570,11 @@ impl<'a> MathParser<'a> {
                     let mut alphabet = None;
                     loop {
                         self.skip_spaces();
-                        let Some(Token { kind: TokenKind::Control(name), .. }) = self.peek() else {
+                        let Some(Token {
+                            kind: TokenKind::Control(name),
+                            ..
+                        }) = self.peek()
+                        else {
                             break;
                         };
                         let Some(a) = declaration_alphabet(name) else {

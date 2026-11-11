@@ -376,12 +376,8 @@ impl Expander {
                     if let Some(cname) = t.control_name() {
                         if let Some(counter) = cname.strip_prefix("c@") {
                             let v = *self.counters.values.get(counter).unwrap_or(&0);
-                            let text = format_counter(
-                                &name[1..],
-                                v,
-                                &self.counters.values,
-                                counter,
-                            );
+                            let text =
+                                format_counter(&name[1..], v, &self.counters.values, counter);
                             self.push_text(&text, line);
                         }
                     }
@@ -1665,22 +1661,23 @@ impl Expander {
         while i < tokens.len() {
             let t = &tokens[i];
             if let Some(cmd) = t.control_name() {
-                if matches!(cmd, "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol") {
+                if matches!(
+                    cmd,
+                    "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol"
+                ) {
                     if let Some((group, next)) = token_group(tokens, i + 1) {
                         let counter = tokens_to_string(&group).trim().to_string();
                         let v = *self.counters.values.get(&counter).unwrap_or(&0);
-                        out.push_str(&format_counter(
-                            cmd,
-                            v,
-                            &self.counters.values,
-                            &counter,
-                        ));
+                        out.push_str(&format_counter(cmd, v, &self.counters.values, &counter));
                         i = next;
                         continue;
                     }
                 }
                 if let Some(kind) = cmd.strip_prefix('@') {
-                    if matches!(kind, "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol") {
+                    if matches!(
+                        kind,
+                        "arabic" | "roman" | "Roman" | "alph" | "Alph" | "fnsymbol"
+                    ) {
                         if let Some(cname) = tokens.get(i + 1).and_then(|t| t.control_name()) {
                             if let Some(counter) = cname.strip_prefix("c@") {
                                 let v = *self.counters.values.get(counter).unwrap_or(&0);

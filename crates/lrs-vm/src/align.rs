@@ -18,7 +18,7 @@ use crate::ids::*;
 use crate::nodes::*;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{LexState, Vm, ALIGNING, NORMAL, V_TEMPLATE};
+use crate::{ALIGNING, LexState, NORMAL, V_TEMPLATE, Vm};
 
 /// §768: `max_quarterword`.
 const MAX_QUARTERWORD: u16 = 255;
