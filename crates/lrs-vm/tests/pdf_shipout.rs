@@ -7248,3 +7248,23 @@ fn pdf_import_without_source_charset_uses_whole_glyph_closure() {
         "embed_whole_font must mark all CharStrings:\n{facts}"
     );
 }
+
+#[test]
+fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
+    let run = run_clean("m312-font-math", "m312-font-math");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-math");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "cmmi10/cmsy10 subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "math font descriptors/CharSet differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(fact_lines(&facts, "program ").len(), 2, "{facts}");
+}

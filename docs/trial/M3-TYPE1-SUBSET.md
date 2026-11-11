@@ -107,6 +107,9 @@ Fixtures added under `crates/lrs-vm/tests/pdf/` with committed pinned-pdfTeX
   Descriptor `/CharSet` bytes and tags also match.
 - `m312-font-wholeembed` — `<<cmr10.pfb` embeds 35,187 program bytes, no tag,
   no `/CharSet`, and matches the oracle content stream/raster.
+- `m312-font-math` — cmmi10 at 10 pt and cmsy10 at 7 pt: both subset
+  programs and `/CharSet` lists are byte-identical to the oracle, covering a
+  non-CM Roman/math Type 1 pair.
 - `m312-font-omitcharset` — `\pdfomitcharset=1` keeps the real 9,981-byte
   subset (`DHGDVJ+CMR10`) but omits `/CharSet`.
 - `m312-font-importwhole` — an imported PDF whose source font has no
@@ -134,7 +137,7 @@ byte-identical to the oracle: 10,842 bytes, tag `KJJYRX+CMR10`, sha256 prefix
 (`KTJYBK+CMR10` 17,492 B and `IIYXAD+CMBX12` 10,088 B), so the remaining
 9.2% file-size gap is object/stream overhead, not font-program policy.
 
-Verification: `cargo test -j1 -p lrs-vm` — 149 unit tests, 210 PDF tests, all
+Verification: `cargo test -j1 -p lrs-vm` — 149 unit tests, 211 PDF tests, all
 green; the 308-case trace gate and schema-27 format reload are in the same run.
 Focused unit vectors cover the pinned tag formula, Subr closure, unused-Subr
 replacement and seac `/CharSet` closure on a synthetic encrypted Type 1

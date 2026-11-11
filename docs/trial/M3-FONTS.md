@@ -124,6 +124,7 @@ decompressed streams, 144 dpi raster, and the semantic font gate.
 - `m312-font-subset` — cmr10 and EC `ecrm1000` at two sizes, a Form, a
   leader and a late-page glyph: both programs, tags and `/CharSet` bytes are
   byte-identical to pinned pdfTeX (`M3-TYPE1-SUBSET.md`).
+- `m312-font-math` — cmmi10/cmsy10 programs and `/CharSet` bytes match.
 - `m312-font-wholeembed` — `<<cmr10.pfb` keeps the full 35,187-byte program
   with no tag or `/CharSet`; `m312-font-omitcharset` keeps the real subset
   tag/program but omits `/CharSet`; `m312-font-importwhole` proves an imported
