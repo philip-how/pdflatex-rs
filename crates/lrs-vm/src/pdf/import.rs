@@ -494,7 +494,6 @@ pub struct SourceFileStat {
     dev: u64,
     ino: u64,
     mtime: i64,
-    mtime_nsec: i64,
     size: u64,
 }
 
@@ -505,7 +504,6 @@ fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
         dev: meta.dev(),
         ino: meta.ino(),
         mtime: meta.mtime(),
-        mtime_nsec: meta.mtime_nsec(),
         size: meta.len(),
     })
 }
@@ -539,6 +537,13 @@ impl SourceEntry {
             released_stat: None,
             released: false,
         }
+    }
+
+    /// `find_add_document` clears the source global `releasedDocument` before
+    /// reuse; the record itself is open again and has no release stat.
+    fn mark_open(&mut self) {
+        self.released = false;
+        self.released_stat = None;
     }
 }
 
@@ -584,6 +589,7 @@ impl SourceCache {
             std::collections::hash_map::Entry::Occupied(mut occupied) => {
                 let entry = occupied.get_mut();
                 entry.occurrences = entry.occurrences.saturating_add(1);
+                entry.mark_open();
                 Ok(occupied.into_mut())
             }
             std::collections::hash_map::Entry::Vacant(vacant) => {
@@ -607,6 +613,7 @@ impl SourceCache {
             std::collections::hash_map::Entry::Occupied(mut occupied) => {
                 let entry = occupied.get_mut();
                 entry.occurrences = entry.occurrences.saturating_add(1);
+                entry.mark_open();
                 occupied.into_mut()
             }
             std::collections::hash_map::Entry::Vacant(vacant) => {
@@ -625,11 +632,19 @@ impl SourceCache {
 
     /// Remove an entry for writing.  The caller decrements `occurrences`
     /// exactly where `write_epdf` does and hands it back to [`finish_write`].
+    pub fn entry(&self, name: &[u8]) -> Option<&SourceEntry> {
+        self.entries.get(name)
+    }
+
     pub fn take(&mut self, name: &[u8]) -> Option<SourceEntry> {
         if self.released.as_deref() == Some(name) {
             self.released = None;
         }
-        self.entries.remove(name)
+        let mut entry = self.entries.remove(name);
+        if let Some(entry) = entry.as_mut() {
+            entry.mark_open();
+        }
+        entry
     }
 
     /// `delete_image`/`epdf_delete` after `write_epdf`.  In INI mode the
@@ -639,6 +654,7 @@ impl SourceCache {
     /// the parsed document as the reusable released record.
     pub fn finish_write(&mut self, name: Vec<u8>, mut entry: SourceEntry, ini: bool) {
         if ini {
+            entry.mark_open();
             self.entries.insert(name, entry);
             return;
         }
@@ -659,6 +675,8 @@ impl SourceCache {
                 // than retaining an unusable released record.
                 return;
             }
+        } else {
+            entry.mark_open();
         }
         self.entries.insert(name, entry);
     }
@@ -1588,4 +1606,116 @@ pub fn copy_direct_dictionary(
     dict: &Dictionary,
 ) -> Result<Vec<u8>, ImportError> {
     copy_object(doc, objects, map, queue, &Object::Dictionary(dict.clone()))
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use super::*;
+
+    const PDF_TEXT: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-text.pdf");
+    const PDF_FONTSOURCE: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-fontsource.pdf");
+
+    fn temp_path(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("lrs-source-cache-{}-{tag}.pdf", std::process::id()))
+    }
+
+    fn seed_map(entry: &mut SourceEntry) {
+        entry.source.map.insert((1, 0), PdfObjId(90));
+        entry.source.queue.push((PdfObjId(90), (1, 0)));
+        entry.source.written.insert(PdfObjId(90));
+    }
+
+    fn assert_map_empty(entry: &SourceEntry) {
+        assert!(entry.source.map.is_empty());
+        assert!(entry.source.queue.is_empty());
+        assert!(entry.source.written.is_empty());
+    }
+
+    #[test]
+    fn source_cache_keeps_map_for_open_writes_and_releases_on_last_one() {
+        let path = temp_path("open");
+        std::fs::write(&path, PDF_TEXT).unwrap();
+        let name = b"./open.pdf".to_vec();
+        let mut cache = SourceCache::default();
+        {
+            let first = cache
+                .find_add(name.clone(), Some(path.clone()), PDF_TEXT)
+                .unwrap();
+            assert_eq!(first.occurrences, 0);
+            seed_map(first);
+        }
+        let second = cache
+            .find_add(name.clone(), Some(path.clone()), PDF_TEXT)
+            .unwrap();
+        assert_eq!(second.occurrences, 1);
+
+        // First Form write of a two-inclusion cycle leaves occ = 0.
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences -= 1;
+        cache.finish_write(name.clone(), entry, false);
+        let entry = cache.entry(&name).unwrap();
+        assert_eq!(entry.occurrences, 0);
+        assert!(!entry.released);
+        assert!(!entry.source.map.is_empty(), "map released too early");
+
+        // Second write reaches -1 and frees the copied-object identity map.
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences -= 1;
+        cache.finish_write(name.clone(), entry, false);
+        let entry = cache.entry(&name).unwrap();
+        assert!(entry.released);
+        assert_eq!(entry.occurrences, -1);
+        assert_map_empty(entry);
+        assert!(entry.source.doc.version.contains("1.5"));
+
+        // The retained parsed document is reused when the stat is unchanged;
+        // reuse clears `releasedDocument` and the map is already empty.
+        let entry = cache
+            .find_add(name.clone(), Some(path.clone()), PDF_TEXT)
+            .unwrap();
+        assert_eq!(entry.occurrences, 0);
+        assert!(!entry.released);
+        assert_map_empty(entry);
+        assert!(entry.source.doc.version.contains("1.5"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn source_cache_ini_never_releases_and_stat_change_reopens() {
+        let path = temp_path("ini");
+        std::fs::write(&path, PDF_TEXT).unwrap();
+        let name = b"./ini.pdf".to_vec();
+        let mut cache = SourceCache::default();
+        {
+            let entry = cache
+                .find_add(name.clone(), Some(path.clone()), PDF_TEXT)
+                .unwrap();
+            seed_map(entry);
+        }
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences -= 1;
+        cache.finish_write(name.clone(), entry, true);
+        assert!(
+            !cache.entry(&name).unwrap().source.map.is_empty(),
+            "INI mode released the map"
+        );
+
+        // Ordinary run: release, then change the file before the next read.
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences = -1;
+        cache.finish_write(name.clone(), entry, false);
+        std::fs::write(&path, PDF_FONTSOURCE).unwrap();
+        let entry = cache
+            .find_add(name.clone(), Some(path.clone()), PDF_FONTSOURCE)
+            .unwrap();
+        assert_eq!(entry.occurrences, 0);
+        assert!(!entry.released);
+        assert_map_empty(entry);
+        assert!(
+            entry.source.doc.version.contains("1.4"),
+            "changed source file was not reopened: {}",
+            entry.source.doc.version
+        );
+        let _ = std::fs::remove_file(&path);
+    }
 }
