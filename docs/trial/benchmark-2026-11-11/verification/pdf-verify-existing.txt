@@ -1,0 +1,4 @@
+hello exit 0 pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /tmp/latex-rs-benchmark-20261111/runs/hello/pdftex/r09/hello.pdf
+long exit 0 pdf-verify: 55 page(s), media, normalized streams and 144 dpi rasters match /tmp/latex-rs-benchmark-20261111/runs/long/pdftex/r06/long.pdf
+gx exit 0 pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /tmp/latex-rs-benchmark-20261111/runs/gx/pdftex/r08/gx-article.pdf
+ALL_PASS

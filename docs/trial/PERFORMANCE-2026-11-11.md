@@ -71,10 +71,14 @@ long-document result is stable to <0.01 in ratio; micro workloads to about
   subset prefixes, and byte-identical decoded `ToUnicode` CMaps.
 * Normalised decompressed page content streams are **identical** on every page
   of all three PDF cases.  This is the plan's target-level stream comparison.
+  The repository's existing `scripts/pdf-verify.py` independently passes all
+  three pairs (`ALL_PASS`): page count, MediaBox, normalised streams and 144 dpi
+  rasters over **all 55** long-document pages, not only samples.
 * 144 dpi RGB rasters from the same PyMuPDF renderer are byte-identical (0
   changed samples) for `hello`, `gx`, and long-document pages 1, 14, 28, 41,
-  55.  The long document produced 454 hyphenated line ends (e.g. `interna-`,
-  `uncharacter-`, `counterrevolution-`) in both engines; text and layout match.
+  55 (the existing verifier covers every page).  The long document produced 454
+  hyphenated line ends (e.g. `interna-`, `uncharacter-`,
+  `counterrevolution-`) in both engines; text and layout match.
 * Auxiliary files match byte-for-byte.  The `gx` two-pass build (run separately,
   not part of the timings above) produced equal `.aux`/`.out` and an equal final
   PDF; both pass-2 logs are clean.  The one-pass timed build carries the same
@@ -118,7 +122,7 @@ Committed alongside this report in `docs/trial/benchmark-2026-11-11/`:
 * `raw/raw.json`, `raw/raw-run2.json`, `raw/samples*.csv` – every per-run wall,
   CPU, RSS, size, exit, load and frequency sample plus configuration metadata.
 * `verification/verification-run1.json`, `verification-run2.json`,
-  `verification/format-probe-lines.txt`.
+  `verification/pdf-verify-existing.txt`, `verification/format-probe-lines.txt`.
 
 Run from the repository root after building `lrs-vm --release`:
 
