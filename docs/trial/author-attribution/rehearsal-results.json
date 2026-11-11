@@ -1,0 +1,141 @@
+{
+  "status": "rehearsal-only-not-published",
+  "generated_utc": "2026-11-11T23:14:21Z",
+  "snapshot": {
+    "utc": "2026-11-11T23:10:38Z",
+    "dir": "/home/philip/.cache/latex-rs-author-attribution/snapshot-20261111T231038Z",
+    "bundle": "repo-all.bundle",
+    "bundle_sha256": "eececcb2cfede9de8137fb4f9381bd233ff6333f71a449528ef649f38e1b15a9",
+    "refs_manifest_sha256": "feeaa602abc73b810bfd87bd11524dad211fedc7476bad254fa1214c61b326ee",
+    "live_refs_stable_during_snapshot": true,
+    "config_user_name": "Philip Howard",
+    "config_user_email": "161447541+philip-how@users.noreply.github.com",
+    "refs_total": 837,
+    "refs_by_namespace": {
+      "heads": 157,
+      "remotes": 92,
+      "t3_checkpoints": 587,
+      "tags": 1
+    },
+    "frozen_tips": {
+      "refs/heads/master": "73345a05680e4d737fde4e3abdbe963b4cbc49fc",
+      "refs/heads/tex-engine-trial": "486a4df433af229d5abbb64ba65dda3d25b0cf35",
+      "refs/tags/v0.1.0": "94dee92ed42084d6463ff9908a21468ccabff60b",
+      "refs/remotes/origin/master": "73345a05680e4d737fde4e3abdbe963b4cbc49fc",
+      "refs/remotes/origin/tex-engine-trial": "486a4df433af229d5abbb64ba65dda3d25b0cf35"
+    }
+  },
+  "inventory": {
+    "total_commits_all_refs": 1517,
+    "matching_author_and_committer_all_refs": 354,
+    "matching_commits_master": 346,
+    "matching_commits_tex_engine_trial": 346,
+    "matching_commits_outside_master_trial": 8,
+    "commits_descendant_of_matching_all_refs": 1516,
+    "signed_commits": 0,
+    "commits_with_encoding_header": 0,
+    "tag_v0_1_0": {
+      "tip": "94dee92ed42084d6463ff9908a21468ccabff60b",
+      "type": "commit",
+      "annotated": false,
+      "matching_commits": 21
+    },
+    "optional_heads_with_unique_matching_commits": {
+      "refs/heads/math-symbol-type1-faces": {
+        "tip": "afcfab58bd2dbcf1223e0aa8b4cef490d8c4f45b",
+        "unique_matching": 1
+      },
+      "refs/heads/micro-shape-only": {
+        "tip": "169680f467ebeee4f1d6651e12d0484b3e818954",
+        "unique_matching": 1
+      },
+      "refs/heads/microtest": {
+        "tip": "5c16e614db8b23f5df76df5af6cbf2bddd7e8fbb",
+        "unique_matching": 1
+      },
+      "refs/heads/microtype-expansion-render": {
+        "tip": "348584ecc104d5b232e13177e6a984b1bc04a798",
+        "unique_matching": 1
+      },
+      "refs/heads/microtype-fixed": {
+        "tip": "e5dc1ecf1552d0ff7f6a766be4a2b6c4a052a85d",
+        "unique_matching": 1
+      },
+      "refs/heads/shape-tm": {
+        "tip": "e1670ff8ae534f2e3bd894cc9e5c440ef511b1dc",
+        "unique_matching": 1
+      },
+      "refs/heads/title-blocks": {
+        "tip": "d3f7c87d0e3ade6df92bfdd45d1021f56398024f",
+        "unique_matching": 2
+      }
+    }
+  },
+  "rewrite": {
+    "workdir": "/home/philip/.cache/latex-rs-author-attribution/rehearsal-20261111T231038Z",
+    "scope_refs": [
+      "refs/heads/master",
+      "refs/heads/tex-engine-trial",
+      "refs/tags/v0.1.0"
+    ],
+    "commits_reachable": 913,
+    "sha_changed": 913,
+    "sha_unchanged": 0,
+    "author_identity_changes": 346,
+    "committer_identity_changes": 346,
+    "identity_unchanged_descendants": 567,
+    "merge_commits": 72,
+    "old_tips": {
+      "refs/heads/master": "73345a05680e4d737fde4e3abdbe963b4cbc49fc",
+      "refs/heads/tex-engine-trial": "486a4df433af229d5abbb64ba65dda3d25b0cf35",
+      "refs/tags/v0.1.0": "94dee92ed42084d6463ff9908a21468ccabff60b"
+    },
+    "new_tips": {
+      "refs/heads/master": "fbdf1bc310a02734f47e23cb18239f39ea508413",
+      "refs/heads/tex-engine-trial": "f0446bf0dc4a748cc13a5cf147dc9ad0006ffa67",
+      "refs/tags/v0.1.0": "7ef78692edbf1ea75d53e4ed8f923c126bdfd2ed"
+    },
+    "commit_map_sha256": "ed474799f4fe0b26f65f2d4d49dfab956caaf333a8ff7e02e857d1e349881947",
+    "verification_json_sha256": "439dbede01664d0cb4361dc6678afe666d00d59cda769501d9f8dd80cd28d775",
+    "refs_changed_in_offline_repo": 3,
+    "refs_unchanged_in_offline_repo": 834
+  },
+  "verification": {
+    "tree_mismatch": 0,
+    "message_mismatch": 0,
+    "timestamp_tz_mismatch": 0,
+    "unexpected_identity_change": 0,
+    "identity_not_rewritten": 0,
+    "header_mismatch": 0,
+    "parent_mismatch": 0,
+    "tip_mismatch": 0,
+    "new_master_ancestor_of_new_trial": true,
+    "old_master_ancestor_of_old_trial": true,
+    "old_new_master_tree_equal": true,
+    "old_new_trial_tree_equal": true,
+    "commit_counts_equal": {
+      "master": [351, 351],
+      "tex_engine_trial": [913, 913]
+    },
+    "merge_counts_equal": {
+      "tex_engine_trial": [72, 72]
+    },
+    "git_fsck_clean": true,
+    "signature_note": "No signed commits or annotated/signed tags were detected; nothing was stripped or re-signed."
+  },
+  "publication": {
+    "performed": false,
+    "recommended_refs": [
+      "refs/heads/master",
+      "refs/heads/tex-engine-trial"
+    ],
+    "optional_ref": "refs/tags/v0.1.0",
+    "not_rewritten": [
+      "155 other local heads (150 without unique matching commits)",
+      "587 refs/t3 checkpoint refs",
+      "refs/remotes/* (update origin master/trial after push; leave local-origin)",
+      "all other tags/branches"
+    ],
+    "warning": "Rehearsal SHAs are tied to the frozen snapshot. Re-run snapshot.sh and rehearse.sh immediately before publication; do not force-push stale new tips."
+  }
+}

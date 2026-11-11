@@ -23,9 +23,11 @@ git -C "$repo" rev-parse HEAD > "$dest/head.sha.txt"
 git -C "$repo" config --get user.name > "$dest/config-user-name.txt" || true
 git -C "$repo" config --get user.email > "$dest/config-user-email.txt" || true
 
-git -C "$repo" bundle create "$dest/repo-all.bundle" --all
+git -C "$repo" bundle create "$dest/repo-all.bundle" \
+    --branches --tags --remotes --glob='refs/t3/*'
 git -C "$repo" bundle verify "$dest/repo-all.bundle" > "$dest/bundle-verify.txt" 2>&1
 git -C "$repo" bundle list-heads "$dest/repo-all.bundle" > "$dest/refs.manifest"
+git -C "$repo" worktree list --porcelain > "$dest/worktrees.manifest"
 
 # Detect ref movement during the freeze. The bundle manifest is authoritative.
 git -C "$repo" for-each-ref --format='%(refname) %(objectname) %(objecttype)' \
@@ -42,7 +44,9 @@ fi
 (
     cd "$dest"
     sha256sum repo-all.bundle refs.manifest head.sha.txt head.ref.txt \
-        config-user-name.txt config-user-email.txt > SHA256SUMS
+        config-user-name.txt config-user-email.txt snapshot-utc.txt \
+        worktrees.manifest live-refs-before.manifest live-refs-after.manifest \
+        live-refs-drift.txt > SHA256SUMS
 )
 chmod a-w "$dest"/*
 printf 'snapshot=%s\nutc=%s\nrefs=%s\n' \

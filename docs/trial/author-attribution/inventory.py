@@ -66,9 +66,9 @@ def main():
             key = line.split(b" ", 1)[0]
             headers[key.decode(errors="replace")] += 1
             if key == b"author":
-                vals["author"] = line[7:]
+                vals["author"] = line[7:].rsplit(b" ", 2)[0]
             elif key == b"committer":
-                vals["committer"] = line[10:]
+                vals["committer"] = line[10:].rsplit(b" ", 2)[0]
             elif key == b"parent":
                 parents.setdefault(sha, []).append(line.split(b" ", 1)[1].decode())
             if key in (b"gpgsig", b"mergetag"):
@@ -91,7 +91,7 @@ def main():
         s = reach(name)
         per_ref[name] = {"tip": sha, "type": typ, "commits": len(s),
                          "matching": len(s & matching),
-                         "matching_outside_master_trial": len(s & matching - shared)}
+                         "matching_outside_master_trial": len(s & (matching - shared))}
     children = collections.defaultdict(list)
     for sha, ps in parents.items():
         for p in ps:
