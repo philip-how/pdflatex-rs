@@ -1,0 +1,10 @@
+\count0=0
+\def\a{A}
+\def\b{A}
+\def\bench{%
+  \ifx\a\b\else\errmessage{ifx mismatch}\fi
+  \advance\count0 by 1
+  \ifnum\count0<1000000 \expandafter\bench\fi}
+\bench
+\message{IFX-COUNT=\the\count0}
+\csname @@end\endcsname
