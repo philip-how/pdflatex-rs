@@ -24,6 +24,19 @@ Next two independent probe blockers: genuine special whatsit semantics and
 pdfmatch/pdflastmatch regex primitives needed bymicrotype. DeepSeekimplements,
 batchreviewaftercoherentcompletion; nofont-expansion/protrusionclaim merely
 becausemicrotypecanload. HARDSTOP05:55Z verified04:56UTC.
+Regex taskae9bb77a completedeb1567357237afc1d5dfe6d3bed811b9ac17796e,
+ t3/implement-pdfmatch-primitives. Worker pushedlocal-origin; manager also
+pushedexactfeature toGitHuborigin afterverifyingnoexistingremotehead.
+Unmerged/HOLD for batchwithspeciald58336b7-7468-4a32-b00a-014ece831638,
+whichisstillrunning; no polling/duplicatereview. RegexhostPOSIX RAIIbinding,
+bytecaptures/offsets/sourceerrors, runtimecapture reset, schema27unchanged.
+Full429passed/0failed/12ignored,164lib/228PDF/314gates,14format;
+/tmp/opencode/pdfmatch-full-suite-final.log. Freshmeaningformat
+/tmp/opencode/pdfmatch-fmt/pdflatex.lfmt11325203B. Liveprimitive trace exact.
+Microtype nowloads butfails lpcode/rpcode atbegin-document; noPDF/noparity.
+Nextgenuinecoregapassign_font_int +protrusion/expansion mustbesource-backed,
+notdummyassignmentstofakepackagecompatibility. ReviewnewFFI/platform/locale
+contract alongsidespecial ownership/schema; no broadoldsubsystemaudit.
 
 Current integrated engine sourcefa84b7f: schema27/228PDF/313gates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
