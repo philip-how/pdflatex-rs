@@ -30,9 +30,9 @@ on byte-identical sources in separate directories, with the same pass count
 `scripts/pdf-verify.py` and `scripts/pdf-fonts.py` compare final PDFs.
 `.aux`/`.toc`/`.out` are byte-compared when present.  Logs were bounded
 (largest pass-1 family log total 63 KB; failures stop naturally, no re-run
-cascade).  Six extra `diag-*` sources isolate primitive meanings, direct
-`\overline` rendering, plain/HFil-in-hbox moves, and the large-move text
-flush threshold; `MANIFEST.tsv` lists all 21 cases.
+cascade).  Seven extra `diag-*` sources isolate primitive meanings, direct
+`\overline` rendering, plain kernel `eqnarray`, plain/HFil-in-hbox moves, and
+the large-move text flush threshold; `MANIFEST.tsv` lists all 22 cases.
 
 ## Readiness matrix
 
@@ -69,7 +69,9 @@ acceptance.
    number.  First stream difference:
    native `283.753 692.181 Td [(a)]... [(d)-333(=)-334(e-f.)]...`
    vs reference `283.86 685.207 Td [(a)]...` with two aligned rows and
-   `(1)`/`(2)`.
+   `(1)`/`(2)`.  Plain LaTeX `eqnarray` reproduces the same failure with no
+   package loaded (`diag-eqnarray`, first token `to` vs `a`; reference has
+   two aligned rows).
 2. **Every amsmath/amsthm/beamer load raises a LaTeX error.**  At
    `amsmath.sty:397 \@saveprimitive\overline\@@overline`:
    `! LaTeX Error: Unable to properly define \@@overline; primitive \overline no longer primitive.`
@@ -121,9 +123,10 @@ the full math-comp range rather than a catch-all).
 
 1. **Display-math alignment builder (`\halign` inside display math).**
    Common amsmath `align`/`gather`; wrong PDF and nonzero exit.  Minimal
-   repro: `cases/min-align.tex` (7 content lines).  Source pointer: amsmath
-   `\align@` / `\halign` path; engine reports the explicit unimplemented
-   display-math alignment milestone guard.
+   repro: `cases/diag-eqnarray.tex` (6 lines, plain LaTeX, no amsmath) or
+   `cases/min-align.tex` (7 content lines).  Source pointer: `\halign` in
+   display math (amsmath `\align@` and kernel `eqnarray` both reach it);
+   engine reports the explicit unimplemented display-math alignment guard.
 2. **Fix `MATH_COMP` primitive-meaning printing for `\overline`.**  This is
    the cause of the LaTeX error and exit 1 in every amsmath/amsthm/beamer
    probe; PDFs otherwise pass.  Minimal repro: `cases/min-amsmath.tex`

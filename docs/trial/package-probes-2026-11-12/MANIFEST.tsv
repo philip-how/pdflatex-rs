@@ -20,3 +20,4 @@ diag-hbox	minimal hbox-to hfill	1	e0a9e0afbcd5855a2272bfb2f7231cbd68d0271bfb9c65
 diag-hfil	minimal hfil at 10cm	1	f7e0e55dd3827d8febeed72ca5b574dee69720ad6ba39d532d17f50373ecfe18	0	1	0	1	PASS	PASS	aux match	13cm-class move matches
 diag-move	large hfil moves 13/15/18cm	1	4cd361f7e712575fda75ab90fe5651fa52a0d0da63afd1945887fdcd9fe01044	0	1	0	1	FAIL p0 stream (raster pass)	PASS	aux match	flush threshold between 13cm and 15cm
 diag-hfill	minimal paragraph hfill	1	7b118dc73cd032c67d87ee1d490c7082369fcac8059ffe2c76e477c432fcd57c	0	1	0	1	PASS	PASS	aux match	plain paragraph hfill matches
+diag-eqnarray	plain LaTeX eqnarray alignment	1	e24908bf969a401530060a01d5db01a3ab85f49bb9083a8bd32983c57c1c395f	0	1	1	1	FAIL p0 stream+raster	PASS	aux match	display-math alignment fails without amsmath
