@@ -1,0 +1,14 @@
+% M3.11 imported replacement first, then a native TFM face that selects the
+% same program file with a different (valid) map encoding.  The source
+% imported font keeps its own Widths/Encoding/ToUnicode; the native face
+% keeps its own TFM Widths and 8a.enc Differences, while fd_tree/ff_tree
+% share one descriptor/program.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfximage page 1 {pdf-text.pdf}
+\setbox0=\hbox{\pdfrefximage\pdflastximage}
+\font\b=cmbx10 at 10pt
+\shipout\hbox{\box0 \b Native}
+\end

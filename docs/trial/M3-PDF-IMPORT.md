@@ -213,6 +213,15 @@ followed by `/Differences`. Type 1C is replaced by the map's Type 1 program,
 as source `REPLACE_TYPE1C`. The local fixture map is ordinary `pdftex.map`
 configuration; no package is patched and no `\pdfmapline` is required.
 
+The replacement loader does not resolve the map entry's native `.enc` token.
+Pinned `lookup_fontmap`/`epdf_create_fontdescriptor` validate the program
+only; the imported encoding comes from the source font and the program's
+builtin `/Encoding` is used for subsetting. A missing native `.enc` therefore
+must not break an imported replacement, while a native TFM face using the
+same map entry must still fail visibly. See
+`docs/trial/M3-IMPORTED-FONT-ENCODING.md` for the source contract and gates.
+
+
 This port full-embeds the map program (no subset tag, `/CharSet` or
 re-encrypted CharStrings). That is the permitted full-embedding difference:
 the selected face, source glyph names, source widths, ToUnicode and rendered
