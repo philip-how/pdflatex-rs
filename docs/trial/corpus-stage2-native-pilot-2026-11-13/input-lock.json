@@ -1,0 +1,1148 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-12T23:05:00Z",
+ "purpose": "Stage-2 native differential pilot input lock: retained reviewed runtime, immutable reference schedule and pristine pinned sources.",
+ "trial_head": "5f945e5124c210d6c396640600217c1c6692a3ec",
+ "branch": "t3/stage2-native-pilot",
+ "source_runtime_diff_proof": "git diff c8e214e..5f945e5 -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty",
+ "engine": {
+  "binary": "/home/philip/.cache/latex-rs-build-tmp/pdf-infodict-target/release/lrs-vm",
+  "binary_sha256": "76fd59affe5dec18b4ab9b869dedb52084391b18dee8f3604c866353cc09a01a",
+  "binary_bytes": 4029680,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "format_bytes": 11326128,
+  "argv": [
+   "<binary>",
+   "<format>",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "note": "retained release; no build, no format rebuild, no sibling binary"
+ },
+ "reference": {
+  "protocol": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), -no-shell-escape, convergence 2-4 passes",
+  "cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13",
+  "source_lock_sha256": "1ebae35c7f3a2e2d017c6c58636afbfddf446f784ff34064267b6034f8c34e14",
+  "reference_results_sha256": "f691c42e360f584e3638fe7df965496bd4e50f54690a52227758661b50218d88",
+  "reference_inventory_sha256": "392b2c0a1d428b5b932a83439d4ebe83610ba5e9275e95db87cce2f994fb4d48",
+  "commands_sh_sha256": "588d55d41f8e0270422999d8327fb7875c90c9abf145d65f6954ade1d47feeda",
+  "reused": "pass counts, every-pass aux hashes, external bbl outputs, PDF hashes and logs; no reference rerun"
+ },
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp",
+  "shell_escape": "off"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14517",
+   "main": "main.tex",
+   "class": "amsart",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14517",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14517.source",
+   "archive_sha256": "aea97e702cf04db4be2149c8928eae9d1608de8bccfe4637b02067597b5c654f",
+   "archive_bytes": 915325,
+   "source_tree_sha256": "fd7389372f8ca3c10a56b3f6cc7271776a8efc2be9e4c603f93449c649d051fe",
+   "prepared_tree_sha256": "fd7389372f8ca3c10a56b3f6cc7271776a8efc2be9e4c603f93449c649d051fe",
+   "passes": 3,
+   "pages": 80,
+   "reference_pdf_sha256": "00f4aa3909e86300ee64a297a2df5932cfe8157faa1d026fa40bc152899eaee9",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "08823944afbc62f5c90c8ddab81685867c2f767eed6782969671261d07a68067",
+      "main.out": "6ee6581a6675f585b3ea1b6c0bbf29d1f4b97490f8c48850cb5276d19790d3df"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+      "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+      "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+    "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+   },
+   "external_commands": [],
+   "external_outputs": [],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems"
+   ],
+   "dependencies": [
+    "aliascnt",
+    "amsart",
+    "amsfonts",
+    "amssymb",
+    "amsthm",
+    "array",
+    "booktabs",
+    "cleveref",
+    "enumitem",
+    "fontenc",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "lmodern",
+    "longtable",
+    "mathrsfs",
+    "mathtools",
+    "microtype",
+    "needspace",
+    "pdflscape",
+    "placeins",
+    "tabularx",
+    "tikz",
+    "xcolor"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14465",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14465",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14465.source",
+   "archive_sha256": "c295d49c5910bedd0ae9f7e9d562ff86c30b8733b94fa13cfade5c2f797f7d92",
+   "archive_bytes": 84298,
+   "source_tree_sha256": "6b93d3cd8a5711e7166261d415ab07673209c80c23f03da2a713058cf5e3c358",
+   "prepared_tree_sha256": "6b93d3cd8a5711e7166261d415ab07673209c80c23f03da2a713058cf5e3c358",
+   "passes": 3,
+   "pages": 19,
+   "reference_pdf_sha256": "7738561c33cd384d1666e3edf5812b5d8cfc15ca5a64d17344fde29e8c5e6904",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "1bb83344781c4034a41fc8bb25d345c0da59e17d839009bffc8e41e0cae8b9c6",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+    "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+    "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+   },
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    }
+   ],
+   "features": [
+    "bibliography",
+    "hyperlinks",
+    "theorems"
+   ],
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "booktabs",
+    "caption",
+    "doi",
+    "enumitem",
+    "float",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "natbib",
+    "needspace"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14469",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14469",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14469.source",
+   "archive_sha256": "f10ea09e50ab9033046d75893853c2f316bfbccf93613df52df58169d05fae58",
+   "archive_bytes": 1286304,
+   "source_tree_sha256": "22bec1a24a690e1b7287cb9d2b79f312bbcf26ef0db1b1203488a051d81076b6",
+   "prepared_tree_sha256": "22bec1a24a690e1b7287cb9d2b79f312bbcf26ef0db1b1203488a051d81076b6",
+   "passes": 2,
+   "pages": 27,
+   "reference_pdf_sha256": "6ac5fa015bd540732d606b35685f73d4246284efca6f37f5a4139bede8b7339d",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+      "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+      "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+    "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+    "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+   },
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+     }
+    }
+   ],
+   "features": [
+    "figures",
+    "bibliography",
+    "math"
+   ],
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "article",
+    "booktabs",
+    "cvpr",
+    "graphicx",
+    "hyperref",
+    "makecell",
+    "multirow",
+    "placeins",
+    "threeparttable",
+    "times",
+    "xcolor"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14480",
+   "main": "Pterodactyl_1020Group.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14480",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14480.source",
+   "archive_sha256": "83a7b499cc08ea1667928a0c510df0e7e3762ed676fece17148da86a296333e6",
+   "archive_bytes": 673043,
+   "source_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+   "prepared_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+   "passes": 4,
+   "pages": 6,
+   "reference_pdf_sha256": "c08be1a029d49d6aa22f63a3130ef86b205891d0c8cb3858ee831048c37c144f",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "b08b3808638cc803192f8161403a89766bb238d63c67bee134ffe0bae7b28842",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "3138fcfa50c1189e85b1836c26549da5fa8a8f68c67a7b09b5a30e506ce78373",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "Pterodactyl_1020Group"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    }
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "hyperlinks"
+   ],
+   "dependencies": [
+    "acl",
+    "adjustbox",
+    "algorithm2e",
+    "article",
+    "enumitem",
+    "fontenc",
+    "graphicx",
+    "inconsolata",
+    "inputenc",
+    "latexsym",
+    "microtype",
+    "stfloats",
+    "times"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14043",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14043",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14043.source",
+   "archive_sha256": "744ec9fbca75053b8efcd211978e2b50e9893214a06e80402baa1ac2c6309e02",
+   "archive_bytes": 673145,
+   "source_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+   "prepared_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+   "passes": 3,
+   "pages": 5,
+   "reference_pdf_sha256": "7bd91105eddfd5539bc3197acd4281011a2343d472a28d64b83fe82fd8f81736",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "7312d6bd0165d7df9e3991e461618cbe92bd2bb767605403fbce6dac51f96891",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "d5b6a76f995bffad88ac5cdfd4e7bcc31e7f1c097b8b9046477d887e3a08f3ab"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    }
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "colors"
+   ],
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "article",
+    "booktabs",
+    "comment",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inconsolata",
+    "inputenc",
+    "makecell",
+    "microtype",
+    "multirow",
+    "orcidlink",
+    "spconf",
+    "tabularx",
+    "url",
+    "xcolor"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14464",
+   "main": "main-2.tex",
+   "class": "amsart",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14464",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14464.source",
+   "archive_sha256": "48c176813a3ec71366abfafef11cee756d3a290b9e8d89b5f8d67bf58684a80b",
+   "archive_bytes": 14662,
+   "source_tree_sha256": "1101c4801db31e217725699b07fd768ef7c6e5068fbecb53cee7516510725f72",
+   "prepared_tree_sha256": "1101c4801db31e217725699b07fd768ef7c6e5068fbecb53cee7516510725f72",
+   "passes": 2,
+   "pages": 14,
+   "reference_pdf_sha256": "19a24fbceeddcf092d6308aa80692f3c7166807befea2e1a732402fa67601fbc",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+      "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+      "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+    "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+   },
+   "external_commands": [],
+   "external_outputs": [],
+   "features": [
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems",
+    "colors"
+   ],
+   "dependencies": [
+    "amsart",
+    "amscd",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "bm",
+    "booktabs",
+    "color",
+    "colortbl",
+    "draftwatermark",
+    "fix-cm",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "makecell",
+    "microtype",
+    "verbatim"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14333",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14333",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14333.source",
+   "archive_sha256": "722a6a7b70d3d63c200c3ecb252fd36affd902a3f97f15b26cc3f057db333600",
+   "archive_bytes": 130631,
+   "source_tree_sha256": "30265836159a40c9127c8370b4bc390a8a47d559c0181f1e8a0cd449d592db4f",
+   "prepared_tree_sha256": "30265836159a40c9127c8370b4bc390a8a47d559c0181f1e8a0cd449d592db4f",
+   "passes": 4,
+   "pages": 23,
+   "reference_pdf_sha256": "f096f0820424d6a18398786d1ba6c16bcfc570509303eae3b6517461de5d2e85",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "84e6bdf7e6b9ce3d2a35689c9d09d6a2e71310b8f1642bf5883d03d98e8a36fc",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "014642d36e5982ca01a7f570e19d16b401f72b387ed37c60ac4a4930d589e1d3",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+    "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+    "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    }
+   ],
+   "features": [
+    "bibliography",
+    "theorems"
+   ],
+   "dependencies": [
+    "PRIMEarxiv",
+    "amsmath",
+    "article",
+    "booktabs",
+    "capt-of",
+    "fancyhdr",
+    "float",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "longtable",
+    "microtype",
+    "natbib",
+    "tabularx",
+    "url",
+    "xspace",
+    "xurl"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14123",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14123",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14123.source",
+   "archive_sha256": "e27d9303b7021d6e1af227da7f66531f4e74a79784e4132489615c656068d252",
+   "archive_bytes": 23648,
+   "source_tree_sha256": "c65e4dc6b2f3cf617c2afcde085c2c213bf8bd2bacab92ce02a48616525a4268",
+   "prepared_tree_sha256": "c65e4dc6b2f3cf617c2afcde085c2c213bf8bd2bacab92ce02a48616525a4268",
+   "passes": 3,
+   "pages": 24,
+   "reference_pdf_sha256": "4cb6b39eea0033d100c4c0fef749c7eddde6da7a0786bf2cd3bdb9f26f75f7c2",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "b7afd5b8538dc2af897c3d29180a5d1041e294db75c30869c7905c22f3defacd",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+    "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+    "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+   },
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    }
+   ],
+   "features": [
+    "bibliography",
+    "math",
+    "theorems"
+   ],
+   "dependencies": [
+    "amssymb",
+    "amsthm",
+    "article",
+    "mathrsfs",
+    "mathtools"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14248",
+   "main": "sp_star_20261110.tex",
+   "class": "amsart",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14248",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14248.source",
+   "archive_sha256": "a0ec8822c32c74fd464a8e51fd46d709aad4bb023662a4b9325c51187579e073",
+   "archive_bytes": 37785,
+   "source_tree_sha256": "e3cc838871688281fd4911f511a035d0d81e063839e060ef72fe642221c52349",
+   "prepared_tree_sha256": "e3cc838871688281fd4911f511a035d0d81e063839e060ef72fe642221c52349",
+   "passes": 2,
+   "pages": 30,
+   "reference_pdf_sha256": "57733468f1e92caf08ed84f2614e9c545ca0b7f2c84653fed3271ed080493de7",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+      "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+      "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+    "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+   },
+   "external_commands": [],
+   "external_outputs": [],
+   "features": [
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems"
+   ],
+   "dependencies": [
+    "amsart",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "array",
+    "booktabs",
+    "enumitem",
+    "geometry",
+    "hyperref"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14483",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14483",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14483.source",
+   "archive_sha256": "e7becee75fe5f4cb8aedd29aaea61e4a5ee941e6962559355db202946f057785",
+   "archive_bytes": 166705,
+   "source_tree_sha256": "e2b2d32088f3b698b8ac9e1157c868d101643a79bc875f534fbdda9e13454b4c",
+   "prepared_tree_sha256": "e2b2d32088f3b698b8ac9e1157c868d101643a79bc875f534fbdda9e13454b4c",
+   "passes": 4,
+   "pages": 10,
+   "reference_pdf_sha256": "7419a9c9fd3625f4bf8d8208828b8b29fced89f0dfdae76a1fcd25c5378aaea6",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "3241c3b7669e0ebaa3ff9dd1421027b80127001e053c3b04fead2b41bc174d6e",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "451617ec46138cb8ebaddbec684f0d3f8428026321a0636c4c09401fa09db526",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+    "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+    "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    }
+   ],
+   "features": [
+    "figures",
+    "bibliography"
+   ],
+   "dependencies": [
+    "amsfonts",
+    "article",
+    "booktabs",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "microtype",
+    "neurips_2026",
+    "nicefrac",
+    "url",
+    "xcolor"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14125",
+   "main": "main_siegel.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14125",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14125.source",
+   "archive_sha256": "79c7d1684b414da09a36788964268e136627eacb1df3c0ec0e4b25bc165c94b0",
+   "archive_bytes": 33431,
+   "source_tree_sha256": "46000cda705c390724a1380eb89532324a682c1393317e75d4d9a4e79052b7a5",
+   "prepared_tree_sha256": "46000cda705c390724a1380eb89532324a682c1393317e75d4d9a4e79052b7a5",
+   "passes": 4,
+   "pages": 26,
+   "reference_pdf_sha256": "4a12527efbff95f6553f45abc3c843411d4d73a049038fccdd46343efbe8dfd1",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main_siegel.aux": "218b6c593eea57855f5fa1574e7c6d05a98b1f34e7f1fd22ad08dd637410e2f6",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "68b37c4535e544dc0fca07cc902c1a1589c51545952aa972b32433314500e39c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main_siegel.aux": "69cc5a05ba60cca7c7ee328550b5da3562826e007dc001cf33c9326f5c3e5ea9",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+    "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+    "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main_siegel"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    }
+   ],
+   "features": [
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems",
+    "colors"
+   ],
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "booktabs",
+    "enumitem",
+    "fontenc",
+    "geometry",
+    "hyperref",
+    "lmodern",
+    "mathrsfs",
+    "mathtools",
+    "microtype",
+    "xcolor"
+   ]
+  },
+  {
+   "id": "arxiv-2611.14515",
+   "main": "main.tex",
+   "class": "article",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14515",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14515.source",
+   "archive_sha256": "1a39e6b5c29954edc300438350cc454029ced3c700222cb75e11db7b59b8cf70",
+   "archive_bytes": 257373,
+   "source_tree_sha256": "48e1dbade6d1025a2bb4947827f8f1ceafd968c72265929137f2408f87ea7fb6",
+   "prepared_tree_sha256": "48e1dbade6d1025a2bb4947827f8f1ceafd968c72265929137f2408f87ea7fb6",
+   "passes": 4,
+   "pages": 25,
+   "reference_pdf_sha256": "692e80f2653983d6f56802cc9ae5ac4c5d8edb3736efdc357743f3a229a0642b",
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "9f6a023e458e76f54fdb58ee22823d4cb9fc36bf7af89d223ef979f501ed6ed4",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "9c20e3dbe40ec6f0f1eb8c31225b8d5fcdadaa2e9f40cba12fda0b2cff69b928",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    }
+   ],
+   "reference_auxiliary_sha256": {
+    "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+    "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+    "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+   },
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    }
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "theorems",
+    "algorithms",
+    "colors"
+   ],
+   "dependencies": [
+    "algorithm",
+    "algpseudocode",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "arxiv",
+    "bm",
+    "booktabs",
+    "capt-of",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "makecell",
+    "multirow",
+    "natbib",
+    "pifont",
+    "times",
+    "url",
+    "xcolor"
+   ]
+  }
+ ],
+ "counts": {
+  "cases": 12,
+  "reference_passes": 38,
+  "reference_pages": 289
+ }
+}
