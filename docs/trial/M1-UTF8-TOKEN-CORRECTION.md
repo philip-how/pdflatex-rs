@@ -100,7 +100,10 @@ epoch (`SOURCE_DATE_EPOCH=946684800`), two reference passes:
 
 - No claim of all-Unicode or arbitrary encoding support.  The covered input
   is ordinary UTF-8 source under the pinned LaTeX `inputenc`/`utf8.def`;
-  invalid UTF-8 sequences remain handled as LaTeX errors.
+  invalid UTF-8 sequences remain handled as LaTeX errors.  Case-shifting
+  raw multibyte characters (for example `\lowercase{Täckström}`) is a
+  LaTeX/inputenc-level invalid-sequence error in both engines, not a
+  supported Unicode case mapping.
 - No source rewriting, font glyph substitution, host Unicode preprocessing
   or production TeX subprocess.
 - The schema-32 footer only records pdfTeX's preloaded-string printability;
