@@ -107,6 +107,10 @@ has no such control sequence, as with any newly added primitive).
 reload).  Log: `/tmp/opencode/lrs-expand-full-final3.log`.  Default
 microtype evidence: [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md).
 
+The fresh format also passes the retained map gate: 5,617 glyph-map entries
+(5,404 numeric, 213 raw, 953 TFM keys) and both `\pdffontexpand` and the
+expanded-font API load from it.
+
 ## Limits (documented, not silently approximated)
 
 - No VF-local expansion, PK bitmap scaling, TrueType expansion, font
