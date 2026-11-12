@@ -5,15 +5,16 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-**Pricing pause active since2026-11-12T00:55:07Z.** Enumerated all active
-project threads including children: only this manager was running, no paid
-DeepSeek child to cancel and no taskIds requiring recovery. Applicable font,
-probe and attribution worktrees were clean; no WIP checkpoint needed.
-No engineering/provider/free-tier bypass during this pause.
-ONE-TIME resume2026-11-12T04:00:00.000Z verified enabled and bound to this
-manager thread, task scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
-On resume actual UTC must be rechecked; BEFORE paid launch schedule/verify
-nextpause2026-11-12T05:55:00.000Z (or actual nextfutureboundary if delayed).
+**Allowed resume verified2026-11-12T04:00:11Z.** User budget pause lifted;
+pricing window open until hardstop2026-11-12T05:55:00.000Z. Scheduled task
+75b3d8e5-e3ff-45ee-bf56-ee5278c612be updated ONE-TIME pause05:55Z,
+returned enabled/bound to this manager and exact nextRunAt verified BEFORE
+paid launch. Atpause enumerate paidchildren/taskIds, task_cancel, preserve
+WIP yourself; then ONE-TIME resume10:00Z. Never provider/free-tier bypass.
+Next two independent implementation tracks: display-math alignment (core)
+and source-backed wide horizontal PDF text positioning (content output).
+Use separate preparedcheckouts; additive tests/merge latesttrial beforehandoff.
+Batch independent review after coherent integration ratherthan broadrepeats.
 
 Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
@@ -65,13 +66,12 @@ Verifieddebugbuild + new13-math-primitive-meaning live vm-diff PASS,
 Realcase04amsthm nowexit0 withsamePDF/media/streams/144dpiraster/fonts/CMap
 asoracle, /tmp/lrs-overline-meaning-proof. Prior225PDF/full419pass checkpoint
 stillrecorded; no fullsuite rerun for two-lineprintingmapping correction.
-No paidDeepSeek taskactive; no newlargeimplementation inremaining5minutes.
-At04:00allowedresumeFIRSTverifyUTC andschedule05:55pause, then start
-alignmenttaskfrommergedproberepros. Otherprobeissues special/pdfmatch and
+Display alignment implementation launching at04:00allowedresume, hardstop05:55Z.
+Parallel wide-move PDF investigation/fix uses independent content.rs scope. Otherprobeissues special/pdfmatch and
 widehorizontalTJ/Td remainqueued; notallPDFmatchesarecleanexitpasses.
 Attribution publishing stillrequires freshsnapshot+approval; livehistoryuntouched.
 No competing build track or extraGPT review just for metadata preparation.
-Next resume2026-11-12T04:00:00.000Z enabled/bound verified at00:55UTC;
+Next pause2026-11-12T05:55:00.000Z enabled/bound verified at04:00UTC;
 task75b3d8e5. Recheck actual UTC and next pause before any paid launch.
 
 ## Operating lessons
@@ -93,8 +93,8 @@ task75b3d8e5. Recheck actual UTC and next pause before any paid launch.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Paused2026-11-12T00:55:07Z:** no active paid child, clean worktrees.
-  Next ONE-TIME resume verified enabled/bound:2026-11-12T04:00:00.000Z,
+  **Resumed2026-11-12T04:00:11Z:** allowedwindowverified.
+  Next ONE-TIME pause verified enabled/bound:2026-11-12T05:55:00.000Z,
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
   Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
