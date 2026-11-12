@@ -1,0 +1,10 @@
+% M3.13 a map argument is a source byte string: 0xE9 is a valid Unix
+% filename byte and the format's .map suffix must be tried without UTF-8
+% replacement or collision with a different byte name.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapfile{caf^^e9}
+\font\f=cmr10 \shipout\hbox{\f A}
+\end

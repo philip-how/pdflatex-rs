@@ -222,6 +222,18 @@ impl Format {
         config::compile_default(self.spec().vars[0])
     }
 
+    /// Format suffixes in source search order.  Used by byte-preserving
+    /// local lookup, which cannot route non-UTF-8 names through
+    /// [`Kpse::find`]'s lossy string variants.
+    pub fn suffixes(self) -> &'static [&'static str] {
+        self.spec().suffixes
+    }
+
+    /// Whether a name is only searched with a format suffix.
+    pub fn search_only_with_suffix(self) -> bool {
+        self.spec().search_only_with_suffix
+    }
+
     /// Candidate filename spellings in search order.
     pub(crate) fn variants(self, name: &str, try_std_extension_first: bool) -> Vec<String> {
         let spec = self.spec();

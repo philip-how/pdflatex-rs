@@ -500,9 +500,10 @@ pub struct FontMapEntry {
 Resolution order: (1) `ReEncodeFont <enc <pfb` applies the `.enc` to the Type1
 `/Encoding`; (2) bare `<pfb` uses the program's built-in `/Encoding` (cmr10's
 clear array) or `/StandardEncoding` when declared (sfrm1000); (3)
-`\pdfmapfile`/`\pdfmapline` runtime additions are later, but the default map is
-loaded before the first Type1 face; (4) missing map/font/encoding is fatal
-`MissingFontFace`; never fall back to T1 names/AFM advances/another face.
+the default map is loaded lazily before the first Type1 face, and runtime
+`\pdfmapfile`/`\pdfmapline` updates the same database with `+`/`=`/`-`,
+default-blocking and first-use pinning (`M3-FONTS.md`); (4) missing
+map/font/encoding is fatal `MissingFontFace`; never fall back to T1 names/AFM advances/another face.
 
 `Encoding` is a 256-entry typed table (`name: Option<Vec<u8>>`,
 `glyphs: [Option<Vec<u8>>; 256]`).  Parse both `.enc` forms in TeX Live:
@@ -617,7 +618,7 @@ approved as-is**.
   Do **not** claim `\pdfliteral`, `\special`, `\pdfdest`, `\pdfstartlink`,
   `\pdfendlink`, `\pdfannot`, `\pdfxform`, `\pdfximage`, `\pdfrefximage`,
   `\pdfobj`, `\pdfrefobj`, `\pdfcolorstack`, `\pdfsetmatrix`, `\pdfsavepos`,
-  `\pdfcatalog`, `\pdfinfo`, `\pdfmapfile` or the other ~100 backend primitives.
+  `\pdfcatalog`, `\pdfinfo` or the other ~100 backend primitives.
   Leave undefined primitives undefined; update `PRIMITIVES.md` only when real.
 
 ## 10. Milestones and gates
@@ -709,8 +710,8 @@ slice/S5 and deferred-write suppression; TrueType/VF/PK/other formats,
 expansion/protrusion output, subsetting; object streams and byte/object-number
 parity; images/forms/links/destinations/annotations/colour stacks/specials/
 `\pdfliteral`/metadata/outlines/hyperref; draft mode, raw page attrs/resources,
-runtime map additions, remaining backend primitives; full corpus/gate acceptance
-and any complete pdfTeX font/PDF parity claim.
+remaining backend primitives; full corpus/gate acceptance and any complete
+pdfTeX font/PDF parity claim.
 
 ## 12. Smoke sources, probes, and oracle commands
 

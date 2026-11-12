@@ -1,0 +1,10 @@
+% M3.13 program and encoding fields are exact source bytes, not UTF-8.
+% 0xE9 is an ordinary Unix filename byte; lossy String cache keys would
+% merge distinct raw names.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapfile{caf^^e9.map}
+\font\f=cmr10 \shipout\hbox{\f A}
+\end

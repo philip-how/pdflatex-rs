@@ -1,0 +1,9 @@
+% M3.13 a missing 0xFF raw name must not fall through to the distinct
+% 0xE9 map file merely because both lossy-render as U+FFFD.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapfile{caf^^ff}
+\font\f=cmr10 \shipout\hbox{\f A}
+\end

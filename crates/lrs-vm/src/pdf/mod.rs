@@ -465,7 +465,7 @@ impl PdfDocument {
             let tounicode = if gentounicode && !map.is_empty() {
                 let cmap =
                     font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
-                let (payload, filter) = compress_bytes(cmap.as_bytes(), compress);
+                let (payload, filter) = compress_bytes(&cmap, compress);
                 Some(Self::add_stream_body(objects, &payload, filter, ""))
             } else {
                 None

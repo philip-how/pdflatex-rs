@@ -362,17 +362,30 @@ impl Host {
         #[cfg(unix)]
         {
             use std::os::unix::ffi::OsStrExt;
-            let p = Path::new(std::ffi::OsStr::from_bytes(name));
-            if readable_input(p) {
-                let display = local_display(&p.to_string_lossy());
-                return Some((p.to_path_buf(), display));
+            // Keep configured search-path precedence for representable names.
+            // Local suffix probing is only the byte-name fallback below.
+            if let Ok(text) = std::str::from_utf8(name) {
+                return Self::find_file(text, format);
             }
-            let found = kpse()?.find(name, format)?;
-            if !readable_input(&found) {
-                return None;
+            let exact = Path::new(std::ffi::OsStr::from_bytes(name));
+            if readable_input(exact) {
+                let display = local_display(&exact.to_string_lossy());
+                return Some((exact.to_path_buf(), display));
             }
-            let display = local_display(&found.to_string_lossy());
-            Some((found, display))
+            // Try the format's suffix spellings without decoding the name.
+            // `Kpse::find` takes a lossy `String` view; using it for a
+            // non-UTF-8 name can collide two distinct raw names (U+FFFD) and
+            // select the wrong existing file.  A byte name that is not found
+            // here is outside the current resolver's byte-search profile;
+            // fail rather than select another file through lossy decoding.
+            for variant in byte_name_variants(name, format) {
+                let path = Path::new(std::ffi::OsStr::from_bytes(&variant));
+                if readable_input(path) {
+                    let display = local_display(&path.to_string_lossy());
+                    return Some((path.to_path_buf(), display));
+                }
+            }
+            None
         }
         #[cfg(not(unix))]
         {
@@ -438,6 +451,29 @@ impl Host {
 
 /// `a_make_name_string`/`pack_file_name` display convention: a relative
 /// path found in the current directory is shown as `./name`.
+#[cfg(unix)]
+fn byte_name_variants(name: &[u8], format: lrs_kpse::Format) -> Vec<Vec<u8>> {
+    let suffixes = format.suffixes();
+    if suffixes
+        .iter()
+        .any(|suffix| name.ends_with(suffix.as_bytes()))
+    {
+        return Vec::new();
+    }
+    let mut out: Vec<Vec<u8>> = suffixes
+        .iter()
+        .map(|suffix| {
+            let mut variant = name.to_vec();
+            variant.extend_from_slice(suffix.as_bytes());
+            variant
+        })
+        .collect();
+    if !format.search_only_with_suffix() {
+        out.push(name.to_vec());
+    }
+    out
+}
+
 fn local_display(name: &str) -> String {
     if name.starts_with('/') || name.starts_with("../") || name.starts_with("..\\") {
         return name.to_string();

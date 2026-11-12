@@ -29,20 +29,22 @@ Next coherent M3 gap: runtime pdfmapfile/pdfmapline source map updates and
 font-cache timing; DeepSeek implementation, one batched HIGH review afterward.
 User reminded parallel agents are authorized when useful. Parallel attribution preparation3a837178 completed899b189, now merged
 docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
-Runtime mapfile/mapline candidate47ecca8 NO-GO in scoped SolHIGH34430fcf:
-missing replacement program pinned too early; mapfile byte filenames lossy.
-Repair cb0c76dc00f0bfc8a6320d089d891e423839236d on
- t3/font-map-byte-plumbing includes manager pin guard8fdfffa and byte-native
-map argument/PFB/enc/programidentity plumbing + Host/localextensionlookup.
-Unmerged pending ONE focused SolHIGH recheck. Full417passed/0failed/10ignored,
-158lib/223PDF/308gates; /tmp/lrs-byte-full-head-cb0c76d.log.
-Allretainedreviewrepros and rawbytecollision gates pass; evidence
-/tmp/lrs-map-byte-proof/SUMMARY.md. Freshschema27format fromoriginalmaptask
-/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt remainsvalid; loadedarticle
-andglyphmapgates pass. NonUTF8 kpathsea-search-only files remainunsupported,
-local/relative/absolute bytepaths work; TFM/PSString/nonUnix boundaries explicit.
-No active paid DeepSeek implementation; focusedrecheck launching. If it
-finishes in blockedwindow/buffer, hold engineering/merge until allowedresume.
+Runtime mapfile/mapline+byteplumbing881a90b merged. Scoped HIGH reviews
+34430fcf/7024c0c6 found earlypin/lossyfilenames then search-order regression.
+Earlypin andbyteidentity repaired cb0c76d, independently checked. Manager
+small Host ordering fix881a90b delegates ASCII/UTF8 to existingresolver and
+reserves byte-local suffix fallback for nonUTF8. Two new processregressions
+and retained ASCII/UTF8map+pdfobj repros match source PDF/font/payload gates.
+Full final-source suite419passed/0failed/10ignored:158lib/225PDF/308gates,
+formatreload; /tmp/lrs-map-order-full.log. Rootmerge source must equal881a90b.
+Schema27 unchanged; newgenuineformatwithmapprimitives
+/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B. Prioractualmap+
+article/import gates pass. NonUTF8local/relative/absolutefiles supported;
+search-path-only rawbyte names remainexplicitresolverlimit. No broadparityclaim.
+Next useful work: bounded package/class differential smoke probes to find
+actual remaining blockers before choosing another largefeature. No extra
+implementation from arbitraryprimitive counts. Attribution publishing still
+requires freshsnapshot+approval, prep already merged andlivehistoryuntouched.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
@@ -135,7 +137,7 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
    InObj lifetime/reset fixed while global descriptors/programs share.
    Existing observable query differences documented, no full-parity claim.
    Crates/scripts merge tree exactly equals tested candidate; no duplicate
-   full tests/review. Native-first repository reorganization is now complete.
+   full tests/review. Native-first repository reorganization and runtime font-map support are complete.
 2. **Genuine format/package evidence:** retained schema27
    /tmp/lrs-vm-latex-fmt.9BYfst/ours/pdflatex.lfmt11325003bytes,
    5617glyphmap(5404Numeric,213Raw,953tfmkeys). Real graphicxPDFpages+
@@ -176,7 +178,7 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
 6. **Type1 subsetting complete:** ae4f7e6, policy/closure/identity review
    plus manager explicit-index fix verified. Defaultsubset programs exact in
    testedfonts,55page168619Bvs204613Bbefore, source154372B, unchangedrendering.
-   Next runtime mapfile/mapline primitives and source cache timing. No claims
+   Runtime mapfile/mapline primitives and source cache timing now implemented. No claims
    of PFA/VF/TTF support, descriptor-metric exactness or whole-PDF identity.
 7. Later: threads/structure destinations, outputobjectstreams, generalspecials,
    fontformats/maps/subsetting,microtype,broadconformance. PLAN governs order
