@@ -1050,10 +1050,12 @@ impl Vm {
                 }
             }
             ASSIGN_FONT_DIMEN => self.print_esc("fontdimen"),
-            ASSIGN_FONT_INT => self.print_esc(if chr_code == 0 {
-                "hyphenchar"
-            } else {
-                "skewchar"
+            ASSIGN_FONT_INT => self.print_esc(match chr_code {
+                0 => "hyphenchar",
+                1 => "skewchar",
+                2 => "lpcode",
+                3 => "rpcode",
+                _ => "efcode",
             }),
             SET_AUX => self.print_esc(if chr_code == 0 {
                 "spacefactor"

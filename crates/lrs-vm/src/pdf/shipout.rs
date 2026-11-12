@@ -893,6 +893,11 @@ impl Vm {
                 Node::Kern { width, .. } => {
                     cursor.h += width as i64;
                 }
+                Node::MarginKern { width, .. } => {
+                    // pdftex.web:14712: margin kernels advance `cur_h` and
+                    // paint no character.
+                    cursor.h += width as i64;
+                }
                 Node::Math { subtype, width } => {
                     if subtype > 1 {
                         return Err(ShipoutError::UnsupportedNode {
@@ -1117,6 +1122,7 @@ impl Vm {
                 | Node::Mark { .. }
                 | Node::Adjust(_)
                 | Node::Disc { .. }
+                | Node::MarginKern { .. }
                 | Node::Penalty { .. } => {}
                 Node::Unset(_)
                 | Node::Noad(_)
@@ -3848,6 +3854,7 @@ fn node_name(nodes: &crate::nodes::NodeArena, id: NodeId) -> &'static str {
         Some(Node::Choice { .. }) => "choice",
         Some(Node::Glue { .. }) => "glue",
         Some(Node::Kern { .. }) => "kern",
+        Some(Node::MarginKern { .. }) => "margin kern",
         Some(Node::Penalty { .. }) => "penalty",
         Some(Node::Unset(_)) => "unset",
         Some(Node::Span { .. }) => "span",

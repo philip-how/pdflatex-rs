@@ -1579,8 +1579,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        28,
-        "combined format must use schema 28"
+        29,
+        "combined format must use schema 29"
     );
 
     let direct = Command::new(bin)
@@ -1718,7 +1718,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 28, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 29, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1759,8 +1759,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        28,
-        "combined format must use schema 28"
+        29,
+        "combined format must use schema 29"
     );
 
     let direct = Command::new(bin)
@@ -1861,8 +1861,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        28,
-        "object table requires schema 28"
+        29,
+        "object table requires schema 29"
     );
 
     let direct = Command::new(bin)
@@ -1978,8 +1978,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        28,
-        "raw object token lists require schema 28"
+        29,
+        "raw object token lists require schema 29"
     );
 
     let direct = Command::new(bin)
@@ -3558,8 +3558,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        28,
-        "link/annotation whatsits require schema 28"
+        29,
+        "link/annotation whatsits require schema 29"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -7544,6 +7544,36 @@ fn image_in_vlist_advances_height_depth_and_matches_source() {
 fn image_headers_override_initial_filename_extensions() {
     let run = run_clean("image-headers", "m310-header-detection");
     verify_against_oracle(&run);
+}
+
+#[test]
+fn pdf_protrusion_levels_match_source_and_level_two_changes_breaks() {
+    let run = run_clean("m313-protrusion-levels", "m313-protrusion-levels");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let off = page_stream(&run, 0);
+    let level1 = page_stream(&run, 1);
+    let level2 = page_stream(&run, 2);
+    assert_ne!(off, level1, "level 1 must add marginal kerns");
+    assert_ne!(
+        level1, level2,
+        "level 2 total_pw must change the line break, not only painting"
+    );
+    // The two levels break after a different word pair: level 1's second
+    // line ends at `epsilon.`, level 2's at `zeta,`.
+    assert!(level1.contains("delta,)-1272(epsilon.)"), "{level1}");
+    assert!(level2.contains("delta,)-222(epsilon.)-222(zeta,)"), "{level2}");
+}
+
+#[test]
+fn pdf_protrusion_edges_match_source_for_fonts_sizes_and_line_shapes() {
+    let run = run_clean("m313-protrusion-edges", "m313-protrusion-edges");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let streams: Vec<String> = (0..6).map(|page| page_stream(&run, page)).collect();
+    assert!(streams.iter().all(|stream| stream.contains("BT") && stream.contains("TJ")));
+    assert_ne!(streams[0], streams[1]);
+    assert_ne!(streams[2], streams[3]);
 }
 
 #[test]

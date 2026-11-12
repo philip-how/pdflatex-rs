@@ -132,6 +132,14 @@ legacy pipeline and are not comparable.
   glyph/subr/seac closure, subset tags and `/CharSet`); the measured 55-page
   article is 168,619 B vs pdfTeX 154,372 B, down from 204,613 B with full
   embedding.  `<<` whole embedding remains available.
+- pdfTeX character protrusion for `\lpcode`/`\rpcode`/`\efcode` is
+  implemented through both `\pdfprotrudechars=1` edge kerns and the level-2
+  `total_pw` line-break term.  `\efcode` storage/readback is real, but font
+  expansion (`\pdffontexpand`, `\pdfadjustspacing`, expanded-font aliases)
+  is not implemented; microtype with expansion left enabled is therefore
+  outside the claimed scope.  Per-font code bindings are runtime-only and a
+  loaded format starts at the pdfTeX getter defaults (0/0/1000), matching a
+  genuine dump/load oracle.
 - Undefined primitives stay undefined rather than silently stubbed.  TRIP,
   broad corpus coverage and every package/edge case are not claimed complete.
   Whole-file PDF bytes are not a gate (object order, IDs, dates and

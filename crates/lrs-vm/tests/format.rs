@@ -77,8 +77,58 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 28);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 29);
     assert!(bytes.len() > 1000);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn font_code_assignments_ignore_groups_but_a_format_load_starts_unbound() {
+    // Pinned pdfTeX oracle: assignments survive `{...}`/`\begingroup`, but a
+    // format load does not restore the per-font base bindings, so the public
+    // getters read 0/0/1000 even though pdf_mem contents are dumped.
+    let dir = temp_dir("font-codes-reset");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\
+         \\font\\probe=cmr10\n\
+         \\lpcode\\probe65=321 \\rpcode\\probe65=654 \\efcode\\probe65=567\n\
+         {\\lpcode\\probe66=11}\\begingroup\\rpcode\\probe66=12\\endgroup\n\
+         \\message{BEFORE=\\the\\lpcode\\probe65/\\the\\rpcode\\probe65/\\the\\efcode\\probe65}\n\
+         \\message{GROUP=\\the\\lpcode\\probe66/\\the\\rpcode\\probe66}\n\
+         \\dump\n",
+    )
+    .expect("format source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    let log = fs::read_to_string(dir.join("fmtbuild.log")).expect("build log");
+    assert!(log.contains("BEFORE=321/654/567"), "{log}");
+    assert!(log.contains("GROUP=11/12"), "{log}");
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\message{AFTER=\\the\\lpcode\\probe65/\\the\\rpcode\\probe65/\\the\\efcode\\probe65}\n\
+         \\lpcode\\probe65=9\\message{SET=\\the\\lpcode\\probe65}\n\
+         \\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success(), "format load failed");
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(log.contains("AFTER=0/0/1000"), "{log}");
+    assert!(log.contains("SET=9"), "{log}");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -417,7 +467,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 28"),
+        stderr.contains("has format version 2, expected 29"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -425,12 +475,11 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 28 adds the serialized special-whatsit late flag; schema 27 added
-    // PDF-page image metadata and rotation/origin fields.
-    // Every earlier header must be rejected rather than misread under the
-    // new field layout.
+    // Schema 29 adds the serialized MarginKern node; schema 28 added the
+    // special-whatsit late flag.  Every earlier header must be rejected
+    // rather than misread under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=27 {
+    for version in 0u32..=28 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -449,7 +498,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 28")),
+            stderr.contains(&format!("has format version {version}, expected 29")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

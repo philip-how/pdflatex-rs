@@ -1,0 +1,16 @@
+\input prelude
+\showboxdepth=100 \showboxbreadth=200
+\font\p=cmr10 at 10pt
+\lpcode\p`\.=1000 \rpcode\p`\.=1000
+\pdfprotrudechars=2
+\hsize=4cm \parindent=0pt
+\setbox0=\vbox{\p .Test.\par\setbox2=\lastbox}
+\showbox2
+\setbox1=\copy2
+\showbox1
+\setbox1=\hbox{\unhcopy2}
+\showbox1
+\setbox2=\lastbox
+\setbox1=\hbox{\unhbox2}
+\showbox1
+\end

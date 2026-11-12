@@ -805,17 +805,33 @@ impl Vm {
     }
     /// §1208-1280 handler for `ASSIGN_FONT_INT`.
     fn assign_assign_font_int(&mut self, _a: i32, _global: bool) {
-        // §1279: \hyphenchar / \skewchar.
+        // §1279: \hyphenchar, \skewchar, and pdfTeX's lp/rp/ef codes.
+        // `pdf_font_lp_base` etc. are C arrays, not eqtb: assignments ignore
+        // grouping and `\global`, exactly as in the source.
         let which = self.cur_chr;
         self.scan_font_ident();
-        let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
+        let fi = self.cur_val.font().unwrap_or(FontId::NULL);
+        if which < 2 {
+            self.scan_optional_equals();
+            self.scan_int();
+            let value = self.cur_val.int();
+            if which == 0 {
+                self.fonts[fi.0 as usize].hyphen_char = value;
+            } else {
+                self.fonts[fi.0 as usize].skew_char = value;
+            }
+            return;
+        }
+        self.scan_char_num();
+        let c = self.cur_val.int().clamp(0, 255) as u8;
         self.scan_optional_equals();
         self.scan_int();
         let value = self.cur_val.int();
-        if which == 0 {
-            self.fonts[fi].hyphen_char = value;
-        } else {
-            self.fonts[fi].skew_char = value;
+        match which {
+            2 => self.font_codes.set_lp(fi, c, value),
+            3 => self.font_codes.set_rp(fi, c, value),
+            4 => self.font_codes.set_ef(fi, c, value),
+            _ => {}
         }
     }
     /// §1208-1280 handler for `SET_BOX`; etex.ch §49.1241 scans an extended

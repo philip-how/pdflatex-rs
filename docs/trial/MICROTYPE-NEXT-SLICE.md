@@ -37,3 +37,16 @@ claim default microtype parity from the level-1 subset.
 ## Unknowns / next boundary
 
 Canonical WEB lacks the `get_*` macro bodies and base allocation; behaviour above is from the matching `pdftex.h` and setters. Level-2 line breaking (`total_pw`) and `\pdfcopyfont` alias/default semantics are deliberately out of this slice, as is all efcode/expansion consumption. Paid engineer should verify the oracle probes before coding.
+
+## Implementation update (2026-11-12)
+
+The paid slice verified and implemented level 1 **and** level 2; the exact
+contract and evidence are in `M2B-PROTRUSION.md`.  One correction to the
+report's format assumption: pinned pdfTeX dumps `pdf_mem` code contents but
+not the per-font `pdf_font_*_base` bindings.  A genuine dump/load oracle
+(`/tmp/lrs-fontcode-dump-oracle-5yo8pm47`) reads `321/654/567` before dump
+and `0/0/1000` after load, so code storage is runtime-only here and
+`load_format` clears it.  Schema 29 is for the new `MarginKern` node, not
+font-code persistence.  `\pdfcopyfont` and the expansion consumer remain
+explicitly unimplemented.
+

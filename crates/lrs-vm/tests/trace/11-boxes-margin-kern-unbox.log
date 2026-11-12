@@ -1,0 +1,57 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-margin-kern-unbox.tex
+(./11-boxes-margin-kern-unbox.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 7--7
+[]\p .Test.
+
+\hbox(6.83331+0.0)x113.81102
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p T
+.\kern-0.83334
+.\p e
+.\p s
+.\p t
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box2=void
+
+! OK.
+l.8 \showbox2
+             
+
+> \box1=void
+
+! OK.
+l.10 \showbox1
+              
+
+> \box1=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.12 \showbox1
+              
+
+! You can't use `\lastbox' in vertical mode.
+l.13 \setbox2=\lastbox
+                      
+Sorry...I usually can't take things from the current page.
+This \lastbox will therefore be void.
+
+> \box1=
+\hbox(0.0+0.0)x0.0
+
+! OK.
+l.15 \showbox1
+              
+
+ )
+No pages of output.

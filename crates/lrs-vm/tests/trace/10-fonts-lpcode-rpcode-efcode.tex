@@ -1,0 +1,29 @@
+\input prelude
+\font\probe=cmr10 at 10pt
+\font\alias=cmr10 at 10pt
+\font\other=cmr10 at 12pt
+\showthe\lpcode\probe65
+\showthe\rpcode\probe65
+\showthe\efcode\probe65
+\showthe\lpcode\probe90
+\showthe\rpcode\probe90
+\showthe\efcode\probe90
+\lpcode\probe65=1234 \rpcode\probe65=-2000 \efcode\probe65=-5 \efcode\probe66=2000
+\showthe\lpcode\probe65
+\showthe\rpcode\probe65
+\showthe\efcode\probe65
+\showthe\efcode\probe66
+{\lpcode\probe65=321}\showthe\lpcode\probe65
+\begingroup\rpcode\probe65=8\endgroup\showthe\rpcode\probe65
+\showthe\lpcode\alias65
+\lpcode\alias66=77 \showthe\lpcode\probe66
+\showthe\lpcode\other65
+\lpcode\probe65=-1001 \showthe\lpcode\probe65
+\lpcode\probe65=1001 \showthe\lpcode\probe65
+\efcode\probe65=1001 \showthe\efcode\probe65
+\efcode\probe65=-1 \showthe\efcode\probe65
+\lpcode\nullfont65=9 \showthe\lpcode\nullfont65
+\show\lpcode
+\show\rpcode
+\show\efcode
+\end

@@ -1,0 +1,13 @@
+\input prelude
+\showboxdepth=100 \showboxbreadth=200
+\font\p=cmr10 at 10pt
+\lpcode\p`.=1000 \rpcode\p`.=1000 \lpcode\p`,=1000 \rpcode\p`,=1000
+\pretolerance=-1 \tolerance=100 \emergencystretch=0pt
+\hsize=60pt \parindent=0pt
+\pdfprotrudechars=1
+\setbox0=\vbox{\p alpha. beta, gamma. delta, epsilon. zeta, eta. theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\showbox0
+\pdfprotrudechars=2
+\setbox0=\vbox{\p alpha. beta, gamma. delta, epsilon. zeta, eta. theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\showbox0
+\end

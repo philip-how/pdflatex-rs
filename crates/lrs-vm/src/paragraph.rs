@@ -1217,6 +1217,11 @@ struct LineBreaker<'a> {
     final_pass: bool,
     no_shrink_error_yet: bool,
     cur_p: Option<NodeId>,
+    /// The node preceding `cur_p` in the paragraph list, as pdfTeX's global
+    /// `prev_p` is used by `total_pw` (`pdftex.web:24665`).
+    prev_p: Option<NodeId>,
+    last_leftmost_char: Option<(FontId, u8)>,
+    last_rightmost_char: Option<(FontId, u8)>,
 
     easy_line: i32,
     last_special_line: i32,
@@ -1287,6 +1292,9 @@ impl<'a> LineBreaker<'a> {
             final_pass: false,
             no_shrink_error_yet: true,
             cur_p: None,
+            prev_p: None,
+            last_leftmost_char: None,
+            last_rightmost_char: None,
             easy_line: 0,
             last_special_line: 0,
             first_width: 0,
@@ -1345,7 +1353,7 @@ impl<'a> LineBreaker<'a> {
             }
             self.create_initial_active();
             let mut cur_p = self.vm.nodes.link(self.temp_head);
-            let mut prev_p = cur_p;
+            self.prev_p = cur_p;
             let mut auto_breaking = true;
             while let Some(p) = cur_p {
                 if self.entry_link(0) == 0 {
@@ -1355,7 +1363,7 @@ impl<'a> LineBreaker<'a> {
                 let node = self.vm.nodes.get(p).cloned();
                 match node {
                     Some(Node::Char { .. }) => {
-                        prev_p = Some(p);
+                        self.prev_p = Some(p);
                         let mut q = Some(p);
                         while let Some(c) = q {
                             let Some(Node::Char { font, character }) = self.vm.nodes.get(c) else {
@@ -1386,7 +1394,7 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Whatsit(_)) => {}
                     Some(Node::Glue { .. }) => {
                         if auto_breaking {
-                            let legal = match prev_p.and_then(|q| self.vm.nodes.get(q)) {
+                            let legal = match self.prev_p.and_then(|q| self.vm.nodes.get(q)) {
                                 Some(Node::Char { .. }) => true,
                                 Some(n) => Self::precedes_break(n),
                                 None => false,
@@ -1458,7 +1466,7 @@ impl<'a> LineBreaker<'a> {
                             r -= 1;
                         }
                         let _ = post_break;
-                        prev_p = Some(p);
+                        self.prev_p = Some(p);
                         cur_p = s;
                         continue;
                     }
@@ -1485,7 +1493,7 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Mark { .. }) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
                     _ => {}
                 }
-                prev_p = Some(p);
+                self.prev_p = Some(p);
                 cur_p = self.vm.nodes.link(p);
             }
 
@@ -1879,7 +1887,10 @@ impl<'a> LineBreaker<'a> {
                 }
                 self.compute_new_line_width(l, &mut old_l, &mut line_width);
             }
-            let shortfall = line_width - self.cur_active_width[0];
+            let mut shortfall = line_width - self.cur_active_width[0];
+            if self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 1 {
+                shortfall += self.total_pw(r, self.cur_p);
+            }
             let (b, fit_class) = self.badness_and_fitness(shortfall);
             let mut artificial_demerits = false;
             let node_r_stays_active;
@@ -1927,8 +1938,248 @@ impl<'a> LineBreaker<'a> {
         }
     }
 
-    fn badness_and_fitness(&self, shortfall: i32) -> (i32, u8) {
-        if shortfall > 0 {
+    // ----- character protrusion edge finders (pdftex.web §... ) -----
+
+    /// `prev_rightmost(s,e)` (`pdftex.web:34368`): the node whose link is
+    /// `e`, searching from `s`.  A null start or a list that does not reach
+    /// `e` yields null.
+    fn prev_rightmost(&self, start: Option<NodeId>, end: Option<NodeId>) -> Option<NodeId> {
+        let mut p = start?;
+        loop {
+            let next = self.vm.nodes.link(p)?;
+            if Some(next) == end {
+                return Some(p);
+            }
+            p = next;
+        }
+    }
+
+    /// `cp_skipable` (`pdftex.web:24532`): nodes ignored at a margin.
+    fn cp_skipable(&self, id: Option<NodeId>) -> bool {
+        let Some(node) = id.and_then(|id| self.vm.nodes.get(id)) else {
+            return false;
+        };
+        match node {
+            Node::Ins { .. } | Node::Mark { .. } | Node::Adjust(_) | Node::Penalty { .. } => true,
+            Node::Whatsit(w) => !matches!(
+                w,
+                crate::nodes::Whatsit::Pdf(
+                    crate::nodes::PdfWhatsit::RefXimage { .. }
+                        | crate::nodes::PdfWhatsit::RefXform { .. }
+                )
+            ),
+            Node::Disc {
+                pre_break,
+                post_break,
+                replace_count,
+            } => pre_break.is_none() && post_break.is_none() && *replace_count == 0,
+            Node::Math { width, .. } => *width == 0,
+            Node::Kern { width, subtype } => {
+                *width == 0
+                    || *subtype == crate::nodes::NORMAL
+                    || *subtype == crate::nodes::AUTO_KERN
+            }
+            Node::Glue { spec, .. } => spec.shared_zero,
+            Node::HList(b) => {
+                b.width == 0
+                    && b.height == 0
+                    && b.depth == 0
+                    && b.list.is_none()
+            }
+            _ => false,
+        }
+    }
+
+    /// `find_protchar_left` (`pdftex.web:24591`): the first non-skippable
+    /// node from the line head, descending into hlists.
+    fn find_protchar_left(&self, start: Option<NodeId>, discardables: bool) -> Option<NodeId> {
+        let mut l = start?;
+        let empty_hlist = matches!(
+            self.vm.nodes.get(l),
+            Some(Node::HList(b))
+                if b.width == 0 && b.height == 0 && b.depth == 0 && b.list.is_none()
+        );
+        if self.vm.nodes.link(l).is_some()
+            && empty_hlist
+        {
+            l = self.vm.nodes.link(l)?;
+        } else if discardables {
+            while let Some(next) = self.vm.nodes.link(l) {
+                let Some(node) = self.vm.nodes.get(l) else {
+                    break;
+                };
+                if matches!(node, Node::Char { .. }) || Self::non_discardable(node) {
+                    break;
+                }
+                l = next;
+            }
+        }
+        let mut stack: Vec<NodeId> = Vec::new();
+        let mut run = true;
+        loop {
+            let t = l;
+            while run {
+                let Some(Node::HList(b)) = self.vm.nodes.get(l) else {
+                    break;
+                };
+                let Some(inner) = b.list else { break };
+                stack.push(l);
+                l = inner;
+            }
+            while run && self.cp_skipable(Some(l)) {
+                while self.vm.nodes.link(l).is_none() && !stack.is_empty() {
+                    l = stack.pop().expect("protchar stack level");
+                }
+                if let Some(next) = self.vm.nodes.link(l) {
+                    l = next;
+                } else if stack.is_empty() {
+                    run = false;
+                }
+            }
+            if t == l {
+                break;
+            }
+        }
+        Some(l)
+    }
+
+    /// `find_protchar_right` (`pdftex.web:24612`): the last non-skippable
+    /// node at the line tail, descending into hlists.
+    fn find_protchar_right(&self, start: Option<NodeId>, r: Option<NodeId>) -> Option<NodeId> {
+        let mut l = start;
+        let mut r = r?;
+        let mut stack: Vec<Option<NodeId>> = Vec::new();
+        let mut run = true;
+        loop {
+            let t = r;
+            while run {
+                let Some(Node::HList(b)) = self.vm.nodes.get(r) else {
+                    break;
+                };
+                let Some(inner) = b.list else { break };
+                stack.push(l);
+                stack.push(Some(r));
+                l = Some(inner);
+                r = inner;
+                while let Some(next) = self.vm.nodes.link(r) {
+                    r = next;
+                }
+            }
+            while run && self.cp_skipable(Some(r)) {
+                while Some(r) == l && !stack.is_empty() {
+                    r = stack.pop().flatten().expect("protchar right pop");
+                    l = stack.pop().expect("protchar left pop");
+                }
+                if Some(r) != l {
+                    let Some(previous) = self.prev_rightmost(l, Some(r)) else {
+                        run = false;
+                        continue;
+                    };
+                    r = previous;
+                } else if stack.is_empty() {
+                    run = false;
+                }
+            }
+            if t == r {
+                break;
+            }
+        }
+        Some(r)
+    }
+
+    /// `total_pw` (`pdftex.web:24664`): protrusion at both edges of the line
+    /// from active node `q` to the current breakpoint `p`.  Used only when
+    /// `\pdfprotrudechars>1`.
+    fn total_pw(&mut self, q: usize, p: Option<NodeId>) -> i32 {
+        let mut l = match self.break_node(q) {
+            Some(passive) => self.passives[passive].cur_break,
+            None => self.vm.nodes.link(self.temp_head),
+        };
+        let base = self.prev_rightmost(self.prev_p, p);
+        let r = if let Some(pid) = p {
+            match self.vm.nodes.get(pid) {
+                Some(Node::Disc { pre_break, .. }) if pre_break.is_some() => {
+                    let mut last = pre_break.expect("non-empty pre-break");
+                    while let Some(next) = self.vm.nodes.link(last) {
+                        last = next;
+                    }
+                    Some(last)
+                }
+                _ => self.find_protchar_right(l, base),
+            }
+        } else {
+            self.find_protchar_right(l, base)
+        };
+        let mut skip_left_finder = false;
+        if let Some(lid) = l {
+            if let Some(Node::Disc {
+                post_break,
+                replace_count,
+                ..
+            }) = self.vm.nodes.get(lid).cloned()
+            {
+                if let Some(post) = post_break {
+                    l = Some(post);
+                    skip_left_finder = true;
+                } else {
+                    let mut at = self.vm.nodes.link(lid);
+                    for _ in 0..replace_count {
+                        at = at.and_then(|id| self.vm.nodes.link(id));
+                    }
+                    l = at;
+                }
+            }
+        }
+        if !skip_left_finder {
+            l = self.find_protchar_left(l, true);
+        }
+        let left = self.char_pw(l, crate::nodes::MarginSide::Left);
+        let right = self.char_pw(r, crate::nodes::MarginSide::Right);
+        left + right
+    }
+
+    /// `char_pw` (`pdftex.web:20866`): `round_xn_over_d(quad(font), code,
+    /// 1000)` for a character or ligature at one margin.  The character
+    /// identity is recorded for a following `new_margin_kern`.
+    fn char_pw(&mut self, p: Option<NodeId>, side: crate::nodes::MarginSide) -> i32 {
+        use crate::nodes::MarginSide;
+        if side == MarginSide::Left {
+            self.last_leftmost_char = None;
+        } else {
+            self.last_rightmost_char = None;
+        }
+        let Some(id) = p else { return 0 };
+        let (font, character) = match self.vm.nodes.get(id) {
+            Some(Node::Char { font, character }) => (*font, *character),
+            Some(Node::Ligature {
+                font, character, ..
+            }) => (*font, *character),
+            _ => return 0,
+        };
+        let code = match side {
+            MarginSide::Left => {
+                self.last_leftmost_char = Some((font, character));
+                self.vm.font_codes.lp(font, character)
+            }
+            MarginSide::Right => {
+                self.last_rightmost_char = Some((font, character));
+                self.vm.font_codes.rp(font, character)
+            }
+        };
+        if code == 0 {
+            return 0;
+        }
+        let quad = self
+            .vm
+            .font(font)
+            .params
+            .get(5)
+            .copied()
+            .unwrap_or(0);
+        crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
+    }
+
+    fn badness_and_fitness(&self, shortfall: i32) -> (i32, u8) {        if shortfall > 0 {
             if self.cur_active_width[2] != 0
                 || self.cur_active_width[3] != 0
                 || self.cur_active_width[4] != 0
@@ -2312,6 +2563,37 @@ impl<'a> LineBreaker<'a> {
             q = Some(t);
         }
         let mut q = q.unwrap();
+        // pdftex.web:25908-25927: insert the right margin kern before the
+        // rightskip is attached, using the actual non-skippable edge node.
+        if self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 0 {
+            let (prot, ptmp) = if disc_break
+                && (matches!(self.vm.nodes.get(q), Some(Node::Char { .. }))
+                    || !matches!(self.vm.nodes.get(q), Some(Node::Disc { .. })))
+            {
+                (Some(q), Some(q))
+            } else {
+                let first = self.vm.nodes.link(self.temp_head);
+                let ptmp = self.prev_rightmost(first, Some(q));
+                (self.find_protchar_right(first, ptmp), ptmp)
+            };
+            let w = self.char_pw(prot, crate::nodes::MarginSide::Right);
+            if w != 0 {
+                if let (Some(ptmp), Some((font, character))) = (ptmp, self.last_rightmost_char) {
+                    let k = self.vm.nodes.alloc(Node::MarginKern {
+                        width: -w,
+                        font,
+                        character,
+                        side: crate::nodes::MarginSide::Right,
+                    });
+                    let next = self.vm.nodes.link(ptmp);
+                    self.vm.nodes.set_link(k, next);
+                    self.vm.nodes.set_link(ptmp, Some(k));
+                    if ptmp == q {
+                        q = k;
+                    }
+                }
+            }
+        }
         // §868: a break at glue has already become \rightskip; otherwise
         // append a fresh \rightskip after q.
         if add_rightskip {
@@ -2332,6 +2614,24 @@ impl<'a> LineBreaker<'a> {
         self.vm.nodes.set_link(q, None);
         let mut line = self.vm.nodes.link(self.temp_head);
         self.vm.nodes.set_link(self.temp_head, rest);
+        // pdftex.web:25988-25998: the left margin kern goes before any
+        // leftskip glue and owns the actual edge character.
+        if self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 0 {
+            let prot = self.find_protchar_left(line, false);
+            let w = self.char_pw(prot, crate::nodes::MarginSide::Left);
+            if w != 0 {
+                if let Some((font, character)) = self.last_leftmost_char {
+                    let k = self.vm.nodes.alloc(Node::MarginKern {
+                        width: -w,
+                        font,
+                        character,
+                        side: crate::nodes::MarginSide::Left,
+                    });
+                    self.vm.nodes.set_link(k, line);
+                    line = Some(k);
+                }
+            }
+        }
         let left = self.vm.eqtb.glue_par(LEFT_SKIP_CODE);
         if left != GlueSpec::default() {
             let ls = self.vm.nodes.alloc(Node::Glue {

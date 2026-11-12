@@ -1,0 +1,123 @@
+# M2b character protrusion (pdfTeX `lpcode`/`rpcode`/`efcode`)
+
+Status: implemented and gated on `t3/microtype-protrusion-linebreaking`.
+This is the real character-protrusion slice, including both
+`\pdfprotrudechars=1` (edge kerns) and `>1` (`total_pw` in the line-break
+badness).  Font **expansion** is still a separate contract: `\efcode` has
+exact assignment/readback/printing semantics, but nothing consumes it yet,
+and no microtype parity is claimed beyond protrusion with
+`expansion=false`.
+
+Canonical source: `.spec/pdftex.web` SHA
+`a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
+(matching `/tmp/opencode/m3src`), oracle pdfTeX
+3.141592653-2.6-1.40.29.
+
+## Assignment and readback contract
+
+- Primitives `\lpcode`, `\rpcode` and `\efcode` are
+  `assign_font_int` codes 2/3/4 (`pdftex.web:3783-3785`,
+  `32312-32316`).  Parsing is `scan_font_ident`, `scan_char_num`,
+  `scan_optional_equals`, `scan_int` (`32284-32306`).
+- Setter clamps (`pdftex.web:15443-15451`, `17274-17292`): lp/rp
+  `[-1000,1000]`, ef `[0,1000]`.  Unset getters are lp/rp 0 and ef 1000
+  (`pdftex.h:33-40`).
+- The tables are C arrays, not eqtb: assignments ignore grouping and
+  `\global`.  A second `\font` declaration with the same file and size is
+  the same internal font and shares codes; a declaration at another size
+  is a new font with defaults.  `\nullfont` accepts and returns codes like
+  any other font.  `\pdfcopyfont` is not implemented, so no copy-font
+  claim is made; a future copy target must start unbound, as
+  `copy_font_info` does not copy the bases.
+- Storage is `FontCodeStore` in `crates/lrs-vm/src/fonts.rs`: typed
+  256-entry lp/rp/ef tables behind a `FontCodeId` handle, with
+  `bindings: Vec<Option<FontCodeId>>` keyed by `FontId`.  The handle
+  indirection keeps pdfTeX's expanded-font aliasing feasible
+  (`copy_expand_params`, `pdftex.web:17469-17481`), but expansion is not
+  implemented.
+
+### Format behavior (verified, not assumed)
+
+Pinned INITEX dump/load, `/tmp/lrs-fontcode-dump-oracle-5yo8pm47`:
+before `\dump` the codes are `321/654/567`; after loading the same
+format and re-declaring the same font they read `0/0/1000`, both
+processes exit 0.  Source explanation: `pdf_mem` blocks are dumped
+(`pdftex.web:33227-33243`), but the per-font `pdf_font_lp_base` /
+`rp_base` / `ef_base` C arrays are absent from the format.  The public
+getters therefore observe their unset defaults.
+
+`FontCodeStore` is runtime-only (outside `State`) and `load_format`
+clears every binding.  An ordinary public format load resets the codes
+even though the raw tables existed before the dump.  Within one process,
+assignments remain global across `{...}` and `\begingroup`, as the
+source arrays do.  The format regression in `tests/format.rs` proves
+both halves.  Schema 29 is still required for the `MarginKern` node
+layout, not for font-code persistence.
+
+## Protrusion contract
+
+- `char_pw` (`pdftex.web:20866-20896`) uses `round_xn_over_d(quad(font),
+  code, 1000)`, where `quad` is fontdimen 6 (not simply the font size;
+  internally this is `params[5]` in the Rust one-based-to-zero-based
+  mapping).  Non-positive codes return zero.  A ligature node contributes
+  its ligature character/font.
+- `Node::MarginKern { width, font, character, side }` is the typed
+  equivalent of pdfTeX `margin_kern_node` (`pdftex.web:3772-3778`).
+  The node owns the edge character identity; no pointer to a live glyph
+  is stored.  For a positive code the inserted width is negative.
+- `find_protchar_left`/`find_protchar_right` (`24591-24658`) and
+  `cp_skipable` (`24532`) are ported, including hlist descent,
+  discretionary pre/post lists, empty hlists, zero-width math, glue
+  `zero_glue` identity, normal/zero/auto kerns, and image/form whatsits.
+- Level 1: `justify_line` inserts the right margin kern before
+  `\rightskip` (`25908-25927`) and the left margin kern before
+  `\leftskip` (`25988-25998`).  `hpack` adds the kern width
+  (`20979-20999`), and shipout advances `cur_h` without painting a glyph
+  (`14712`).  `\showbox` prints `\kern<width> (left margin)` or
+  `(right margin)` (`4302-4310`).
+- Level 2: `try_break` adds `total_pw(r, cur_p)` to `shortfall` when
+  `\pdfprotrudechars>1` (`25196-25218`).  `total_pw` (`24664-24710`)
+  handles the actual line edges for both discretionary branches and the
+  paragraph's first/previous-break ends.  This changes break fitness and
+  can select a different break pattern, not just PDF glyph positions.
+- `\unhbox`/`\unhcopy` remove top-level margin kerns from the unboxed
+  list (`30178-30186`); copying a box register preserves them.
+  Copy/flush are otherwise the normal typed-node paths.
+- Level `<=0` is the off control.  No paragraph rescans per word are
+  added: level 2 uses the same active/passive line-break walk plus one
+  bounded edge search per candidate break.
+
+## Evidence
+
+- Trace oracles (`pdftex -ini -etex`, normalized):
+  `10-fonts-lpcode-rpcode-efcode`, `11-boxes-margin-kern`,
+  `11-boxes-margin-kern-unbox`, `11-boxes-margin-kern-level2`.
+  They cover defaults, clamps, group persistence, aliases/new sizes,
+  nullfont, readback/`\show`, level 0/1/2 showbox, negative codes,
+  different sizes, ligature, nested hbox, math adjacency,
+  leftskip/rightskip, hangindent, parshape, last line, copy/unbox
+  ownership, and a level-1 vs level-2 break difference.
+- PDF oracles `m313-protrusion-levels` (3 pages: levels 0/1/2 with the
+  same paragraph; page 2 vs page 3 break after different words) and
+  `m313-protrusion-edges` (6 pages: mixed fonts/sizes, negative codes,
+  ligature, discretionary, nested hbox, math adjacency, skips,
+  hangindent, parshape, negative margin kerns).  Both pass page count,
+  media, normalized streams, 144 dpi rasters and font checks against
+  committed pdfTeX PDFs.
+- Fresh schema-29 format load resets code bindings to `0/0/1000` and
+  the new `MarginKern` node round-trips through the serialized DTO.
+
+## Limits
+
+- No `\pdffontexpand`, expansion-metric substitution, `\pdfadjustspacing`
+  width adjustment, expansion `Tm` scaling or expanded-font alias
+  binding is implemented.  `\efcode` is storage/query only; packages see
+  the real assignment but no expansion result.
+- No `\pdfcopyfont`; the source copy-default semantics are documented but
+  not exercised as a feature.
+- Microtype's default configuration enables expansion; a package PDF
+  with expansion left on can still differ for that real missing feature.
+  `expansion=false` protrusion is the supported scope.
+- Protrusion inside leaders/forms follows the normal margin-node handling
+  only when those boxes actually contain one; no separate leader
+  protrusion feature is claimed.

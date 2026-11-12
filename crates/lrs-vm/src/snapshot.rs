@@ -702,7 +702,7 @@ impl FormatState {
 mod tests {
     use super::*;
     use crate::Vm;
-    use crate::ids::TokenList;
+    use crate::ids::{FontId, TokenList};
 
     #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
@@ -814,6 +814,44 @@ mod tests {
         };
         assert!(late_tokens.ptr_eq(early_tokens));
         assert_eq!(late_tokens.as_slice(), &[Token::letter(b's')][..]);
+    }
+
+    #[test]
+    fn margin_kern_node_keeps_owned_character_identity_across_a_snapshot() {
+        use crate::nodes::{BoxNode, MarginSide, Node};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let kern = vm.nodes.alloc(Node::MarginKern {
+            width: -655_361,
+            font: FontId::NULL,
+            character: b'.',
+            side: MarginSide::Left,
+        });
+        let boxed = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(kern),
+            ..BoxNode::empty(0)
+        }));
+        vm.eqtb.assign_box_reg(7, Some(boxed), true);
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        let Some(Node::HList(boxed)) = state.nodes.get(state.eqtb.box_regs.get(7).unwrap()) else {
+            panic!("margin-kern box did not survive");
+        };
+        let Some(Node::MarginKern {
+            width,
+            font,
+            character,
+            side,
+        }) = boxed.list.and_then(|id| state.nodes.get(id))
+        else {
+            panic!("margin-kern node did not survive");
+        };
+        assert_eq!(*width, -655_361);
+        assert_eq!(*font, FontId::NULL);
+        assert_eq!(*character, b'.');
+        assert_eq!(*side, MarginSide::Left);
     }
 
     #[test]

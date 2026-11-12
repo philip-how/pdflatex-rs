@@ -1,0 +1,43 @@
+% pdfTeX marginal-kern edges: left/right, negative codes, different fonts
+% and sizes, ligature, discretionary/hyphenated, nested box, math-adjacent,
+% leftskip/rightskip, parshape/hangindent and last-line protrusion.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=360bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\showboxdepth=0 \showboxbreadth=0
+\font\p=cmr10 at 10pt
+\font\q=cmr10 at 7pt
+\font\tenrm=cmr10 \font\sevenrm=cmr7 \font\fiverm=cmr5
+\font\tenmi=cmmi10 \font\sevenmi=cmmi7 \font\fivemi=cmmi5
+\font\tensy=cmsy10 \font\sevensy=cmsy7 \font\fivesy=cmsy5
+\font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\tenmi \scriptfont1=\sevenmi \scriptscriptfont1=\fivemi
+\textfont2=\tensy \scriptfont2=\sevensy \scriptscriptfont2=\fivesy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\lpcode\p`\.=1000 \rpcode\p`\.=1000
+\lpcode\p`\,=1000 \rpcode\p`\,=1000
+\rpcode\p12=1000
+\lpcode\q`\.=1000 \rpcode\q`\.=1000
+\pdfprotrudechars=2
+\hsize=120pt \parindent=0pt
+\pretolerance=-1 \tolerance=100 \emergencystretch=0pt
+\setbox0=\vbox{\p .Left and right. \q small. \p Negative, codes, and a ligature fi.\par}
+\shipout\box0
+\setbox0=\vbox{\p ab\discretionary{cd.}{}{ef} gh ij. nested \hbox{\p Edge.} math $x$ adjacent.\par}
+\shipout\box0
+\leftskip=8pt \rightskip=6pt \hangindent=18pt \hangafter=1
+\setbox0=\vbox{\p .Skipped hanging last line. one two three four five six seven eight nine ten.\par}
+\shipout\box0
+\leftskip=0pt \rightskip=0pt \hangindent=0pt \hangafter=0
+\parshape 2 0pt 120pt 12pt 96pt
+\setbox0=\vbox{\p .Shape one two three four five six seven eight nine ten eleven twelve.\par}
+\shipout\box0
+\parshape 0
+\setbox0=\vbox{\p Test \hbox{\p Nested.} and math $x$.\par}
+\shipout\box0
+\lpcode\p`.=-500 \rpcode\p`.=-500
+\setbox0=\vbox{\p .Negative.\par}
+\shipout\box0
+\end

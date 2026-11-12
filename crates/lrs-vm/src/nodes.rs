@@ -44,6 +44,7 @@ pub const SHIP_OUT_CHR: i32 = A_LEADERS as i32 - 1;
 // §284: kern subtypes.
 pub const EXPLICIT: u8 = 1;
 pub const ACC_KERN: u8 = 2;
+pub const AUTO_KERN: u8 = 3;
 // §284: glue sign.
 pub const STRETCHING: u8 = 1;
 pub const SHRINKING: u8 = 2;
@@ -70,6 +71,15 @@ impl PackMode {
             PackMode::Additional
         }
     }
+}
+
+/// pdfTeX's `left_side`/`right_side` subtype of a margin-kern node
+/// (`pdftex.web:3777-3778`).  The node itself owns the character identity
+/// (font and code), not a pointer to the visible character.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MarginSide {
+    Left,
+    Right,
 }
 
 /// A box's common fields (`tex.web` §133-134, §140).
@@ -1018,6 +1028,15 @@ pub enum Node {
         width: i32,
         subtype: u8,
     },
+    /// pdfTeX `margin_kern_node` (`pdftex.web:3772`): a negative kern whose
+    /// width is owned by the line's edge character.  It advances the PDF
+    /// cursor but never paints a glyph.
+    MarginKern {
+        width: i32,
+        font: FontId,
+        character: u8,
+        side: MarginSide,
+    },
     Penalty {
         penalty: i32,
     },
@@ -1091,6 +1110,12 @@ pub(crate) enum FormatNode {
     Kern {
         width: i32,
         subtype: u8,
+    },
+    MarginKern {
+        width: i32,
+        font: FontId,
+        character: u8,
+        side: MarginSide,
     },
     Penalty {
         penalty: i32,
@@ -1182,6 +1207,17 @@ impl Node {
                 leader,
             },
             Node::Kern { width, subtype } => FormatNode::Kern { width, subtype },
+            Node::MarginKern {
+                width,
+                font,
+                character,
+                side,
+            } => FormatNode::MarginKern {
+                width,
+                font,
+                character,
+                side,
+            },
             Node::Penalty { penalty } => FormatNode::Penalty { penalty },
             Node::Unset(u) => FormatNode::Unset(u.capture_format(capture)),
             Node::Span { width, span } => FormatNode::Span { width, span },
@@ -1270,6 +1306,17 @@ impl Node {
                 leader,
             },
             FormatNode::Kern { width, subtype } => Node::Kern { width, subtype },
+            FormatNode::MarginKern {
+                width,
+                font,
+                character,
+                side,
+            } => Node::MarginKern {
+                width,
+                font,
+                character,
+                side,
+            },
             FormatNode::Penalty { penalty } => Node::Penalty { penalty },
             FormatNode::Unset(u) => Node::Unset(UnsetNode::restore_format(u, resolver)?),
             FormatNode::Span { width, span } => Node::Span { width, span },
@@ -2147,14 +2194,41 @@ impl Vm {
             Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
             _ => None,
         };
+        // pdftex.web:30178-30186: margin kerns belong to the line that was
+        // broken; they are removed from the top level of unboxed material
+        // in both the copy and the emptying form.
         if copy {
             let copied = self.nodes.copy_node_list(list);
+            let copied = self.strip_margin_kerns(copied);
             self.append_list(copied);
         } else {
             self.eqtb.void_box_reg(n);
             self.nodes.free_node(p);
+            let list = self.strip_margin_kerns(list);
             self.append_list(list);
         }
+    }
+
+    /// Remove top-level `margin_kern_node`s from an unboxed list
+    /// (`pdftex.web:30181`).  Nested boxes keep their own ownership.
+    fn strip_margin_kerns(&mut self, list: Option<NodeId>) -> Option<NodeId> {
+        let mut head = list;
+        let mut prev: Option<NodeId> = None;
+        let mut p = list;
+        while let Some(id) = p {
+            let next = self.nodes.link(id);
+            if matches!(self.nodes.get(id), Some(Node::MarginKern { .. })) {
+                match prev {
+                    Some(q) => self.nodes.set_link(q, next),
+                    None => head = next,
+                }
+                self.nodes.free_node(id);
+            } else {
+                prev = Some(id);
+            }
+            p = next;
+        }
+        head
     }
 
     /// Append a whole linked list to the current list (used by `\unbox`).
@@ -2559,6 +2633,7 @@ impl Vm {
                     }
                 }
                 Some(Node::Kern { width, .. }) => x += width,
+                Some(Node::MarginKern { width, .. }) => x += width,
                 Some(Node::Math { width, .. }) => x += width,
                 Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     width,
@@ -3826,6 +3901,15 @@ impl Vm {
                         }
                     }
                 }
+            }
+            Node::MarginKern { width, side, .. } => {
+                // pdftex.web:4302-4310: `\kern<width> (left|right margin)`.
+                self.print_esc("kern");
+                self.print_scaled(width);
+                self.print_str(match side {
+                    MarginSide::Left => " (left margin)",
+                    MarginSide::Right => " (right margin)",
+                });
             }
             Node::Kern { width, subtype } => {
                 if subtype != MU_GLUE {
