@@ -75,7 +75,9 @@ rule, protected-macro rule, or case-shift path changed.
   the exact UTF-8 bytes.
 - Existing `format` and `trace` suites pass, including
   `format_reload_equivalence`, the active-tab `^^I` diagnostic and the
-  multi-byte control-sequence traces.
+  multi-byte control-sequence traces.  Final `cargo test -j1 -p lrs-vm
+  -p lrs-kpse`: 482 passed, 0 failed, 17 ignored; all 335 gated traces pass.
+  The extra ignored test is the real-format UTF-8 write regression above.
 - External probe `/home/philip/.cache/latex-rs-build-tmp/utf8probe/`
   compares raw and escaped forms, T1 and OT1, macros, aliases, groups,
   `\edef`, `\noexpand`, uppercase, and `\write` byte identity against
