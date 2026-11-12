@@ -43,7 +43,8 @@ Reference and candidate both have 20 ExtGState soft masks on every page (the
 resources are pooled).  Matching each candidate mask to the reference mask by
 the SHA-256 of its decoded `/SMask /G` stream plus BBox gives a 1:1 mapping:
 no candidate mask is extra, unused, or missing, and no reference mask is
-dropped.  The only difference is the key name.
+dropped.  All 20 masks in each file are invoked at least once in the page
+content.  The only difference is the key name.
 
 For all 31 pages, after replacing each `/pgfsmask<number>` token by its
 semantic mask identity, the normalized content streams are identical.  The
