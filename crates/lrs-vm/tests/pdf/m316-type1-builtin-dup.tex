@@ -1,0 +1,29 @@
+% M3.16 physical Type 1 builtin encodings.  None of these map lines names
+% an `.enc`, so the effective encoding and subset rewrite must come from the
+% program.  cmr10 uses the spaced `dup 0 /Gamma put` spelling; txfonts' txsy
+% uses the adjacent `dup 0/Gamma put` spelling that the source scans with
+% `sscanf(p, "dup %i%255s put")`.  Existing unit tests cover StandardEncoding
+% and array forms; these installed programs are the ordinary regression.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfgentounicode=1
+\pdfglyphtounicode{A}{0041}
+\pdfglyphtounicode{B}{0042}
+\pdfglyphtounicode{minus}{2212}
+\pdfglyphtounicode{periodcentered}{00B7}
+\pdfglyphtounicode{multiply}{00D7}
+\pdfglyphtounicode{asteriskmath}{2217}
+\pdfglyphtounicode{lessequal}{2264}
+\pdfglyphtounicode{similar}{223C}
+\pdfglyphtounicode{arrowdbldown}{21D3}
+\pdfglyphtounicode{Rfractur}{211D}
+\pdfglyphtounicode{latticetop}{22A4}
+\pdfglyphtounicode{intersection}{22C2}
+\pdfglyphtounicode{club}{2663}
+\pdfpagewidth=240bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\serif=cmr10 at 10pt
+\font\sym=txsy at 10pt
+\shipout\hbox{\serif AB\sym\char0\char1\char2\char3\char20\char24\char43\char60\char62\char92\char124}
+\end
+

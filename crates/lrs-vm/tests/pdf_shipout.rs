@@ -8180,6 +8180,41 @@ fn pdf_fonts_sharing_one_encoding_file_share_the_source_encoding_object() {
 }
 
 #[test]
+fn pdf_physical_type1_builtin_dup_encodings_match_pdftex() {
+    // Ordinary installed Type 1 programs with no map `.enc`: cmr10 spells
+    // its builtin vector with spaces, txfonts' txsy with the adjacent
+    // `dup 0/Gamma put` form the source parses via `sscanf`.  The subset
+    // program keeps each program's own encoding names, and neither font
+    // dictionary gains a map `/Encoding` object.
+    let run = run_clean("m316-type1-builtin-dup", "m316-type1-builtin-dup");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m316-type1-builtin-dup");
+    let facts = font_object_facts(&run);
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(fonts.len(), 2, "{facts}");
+    assert!(
+        fonts
+            .iter()
+            .all(|font| fact_field(font, "encoding") == "-1"),
+        "builtin-encoded fonts must not gain a map /Encoding object:\n{facts}"
+    );
+    let pdf = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        pdf.contains("dup 65 /A"),
+        "cmr10's spaced builtin names must reach the subset program:\n{pdf}"
+    );
+    assert!(
+        pdf.contains("dup 60 /Rfractur") && pdf.contains("dup 43 /arrowdbldown"),
+        "txsy's adjacent /code/name tokens must reach the subset program:\n{pdf}"
+    );
+    assert!(
+        pdf.contains("<00> <2212>") && pdf.contains("<3C> <211D>"),
+        "builtin code/name pairs must drive ToUnicode:\n{pdf}"
+    );
+}
+
+#[test]
 fn pdf_installed_virtual_font_chains_and_composites_match_pdftex() {
     // Real installed VFs: ptmr7t/ptmr8t -> ptmr8r and phvr8t -> phvr8r.
     // Covers different sizes, an accented T1 composite string and the
