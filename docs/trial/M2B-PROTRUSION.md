@@ -108,6 +108,14 @@ layout, not for font-code persistence.
   committed pdfTeX PDFs.
 - Fresh schema-29 format load resets code bindings to `0/0/1000` and
   the new `MarginKern` node round-trips through the serialized DTO.
+- Package gate: the existing `case09-microtype` source with the single
+  legitimate option `\usepackage[expansion=false]{microtype}` compiled
+  against a fresh genuine schema-29 format.  Both pdflatex and `lrs-vm`
+  exit 0 with no TeX errors; page count, media, normalized streams, 144 dpi
+  raster, font/ToUnicode and `.aux` bytes match.  The default
+  `case09-microtype` still exits 1 at `\pdffontexpand` (undefined), which
+  is the real expansion gap, not a stub; protrusion must not be claimed as
+  whole-microtype parity.
 
 ## Limits
 
