@@ -118,6 +118,9 @@ migration is needed because no new persistent meaning exists.
   graph and xref types match.
 - `tests/pdf/m318-objstm-level3.tex`: level 3 moves Info into the final
   ObjStm (`/N 10`), compared with the pinned oracle.
+- `tests/pdf/m321-objstm-level1.tex`: level 1 keeps Info standalone while
+  the same page/raw/form graph is compressed; xref types and ObjStm header
+  match the pinned oracle.
 - `tests/pdf/m319-objcompress-version-warning.tex`: PDF 1.4 + level 2 emits
   the source warning and writes the conventional xref.
 - `tests/pdf/m320-objstm-font.tex`: real cmr10 page.  Widths and
@@ -134,8 +137,8 @@ migration is needed because no new persistent meaning exists.
   separate control.
 
 Final local verification at this head:
-`cargo test -j1 -p lrs-vm -p lrs-kpse` = 505 passed, 0 failed, 19 ignored;
-log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final2-2026-11-12.log`.
+`cargo test -j1 -p lrs-vm -p lrs-kpse` = 506 passed, 0 failed, 19 ignored;
+log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final3-2026-11-12.log`.
 The existing schema-32 format
 `/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt`
 (SHA-256 `32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d`)

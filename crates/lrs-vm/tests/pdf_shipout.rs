@@ -1658,6 +1658,74 @@ print("font object-stream numbers match")
 }
 
 #[test]
+fn object_stream_level_one_keeps_info_standalone() {
+    let run = run_ok("objstm1", "m321-objstm-level1");
+    verify_against_oracle(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+def facts(path):
+    pdf = pikepdf.open(path)
+    xref = None
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/XRef':
+            xref = obj
+    width = [int(v) for v in xref.W]
+    data = xref.read_bytes()
+    row = sum(width)
+    entries = []
+    for k in range(0, len(data), row):
+        chunk = data[k:k + row]
+        off = 0
+        vals = []
+        for w in width:
+            vals.append(int.from_bytes(chunk[off:off + w], 'big'))
+            off += w
+        entries.append(tuple(vals))
+    streams = []
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/ObjStm':
+            streams.append((i, int(obj.N), int(obj.First),
+                            obj.read_bytes().split(b'\n', 1)[0]))
+    return entries, streams, pdf.trailer.Info.objgen
+eo, so, io = facts(sys.argv[1])
+er, sr, ir = facts(sys.argv[2])
+assert so == sr
+assert io == ir
+assert len(eo) == len(er)
+for index, (a, b) in enumerate(zip(eo, er)):
+    assert a[0] == b[0], (index, a, b)
+    if a[0] == 0:
+        assert a[1] == b[1], (index, a, b)
+    elif a[0] == 2:
+        assert (a[1], a[2]) == (b[1], b[2]), (index, a, b)
+    else:
+        assert a[2] == b[2], (index, a, b)
+assert eo[16][0] == 1, eo[16]
+print("level-1 Info is standalone")
+"#,
+            run.pdf().to_str().unwrap(),
+            pdf_dir()
+                .join("oracle")
+                .join("m321-objstm-level1.pdf")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .expect("inspect level-1 object stream");
+    assert!(
+        out.status.success(),
+        "level-1 object-stream check failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn configured_decimal_precision_is_applied() {
     let run = run_ok("precision", "precision-zero");
     verify_against_oracle(&run);
