@@ -9,7 +9,10 @@ next.  Keep it short; replace, don't append history.
 threads includingchildren: onlymanager, no paidDeepSeek child, no active
 paidtaskIds to recover/cancel. Special/regex/integration/alignment/PDF/main
 worktrees checkedclean; no unverifiedWIP to preserve. Allworkpushed.
-No engineering/provider/free-tier bypass duringpause.
+User clarification2026-11-12T06:49Z: paidGo remains paused, but explicitly
+FREE opencode/deepseek-v4.1-flash-free MAY run smallboundedjobs duringpause.
+Dailyfreequota is small; no largetasks orautomaticpaidfallback onlimits.
+This supersedes the older blanket no-free-during-pause instruction.
 ONE-TIME resume2026-11-12T10:00:00.000Z verified enabled/boundmanager,
 reusedscheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be. AtresumeFIRST
 actualUTC, thenBEFOREpaidlaunchschedule/verify nextfuturepause normally
@@ -123,8 +126,10 @@ task75b3d8e5. ActualUTC and nextpause must be verified before paidlaunch.
   during [01:00, 04:00) or [06:00, 10:00). Check UTC before every launch
   or resume. Stop active paid delegates five minutes before each window
   with `task_cancel`; preserve uncommitted WIP in their worktrees and resume
-  only after the window ends. Pause implementation instead of switching
-  providers or using the free tier to bypass the pause. Keep the next pricing
+  only after the window ends. User clarification2026-11-12: small bounded
+  jobs MAY use opencode/deepseek-v4.1-flash-free during paid pricing pauses;
+  free quota is limited, so no large work or automatic paid fallback. Other
+  providers remain unauthorized as pricing bypasses. Keep the next pricing
   boundary scheduled in this manager thread using explicit UTC timestamps;
   recheck the time on delivery (a delayed wake may land in another window).
   Maintain ONE-TIME alternating events: weekday 00:55Z pause -> 04:00Z
@@ -141,7 +146,9 @@ task75b3d8e5. ActualUTC and nextpause must be verified before paidlaunch.
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
   Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
-  code.  `opencode/deepseek-v4.1-flash-free` for small jobs (daily limit).
+  code. `opencode/deepseek-v4.1-flash-free` for small bounded jobs (daily
+  limit), explicitly permitted during paid pricing pauses. Cap scope and
+  stop on quota failure; never silently substitute paid Go or another model.
   **Budget policy (2026-11-09, clarified): retain GPT independent reviews;
   DeepSeek can miss defects. Reduce cost by batching coherent implementation
   changes into fewer substantive reviews, with focused rechecks of unresolved
