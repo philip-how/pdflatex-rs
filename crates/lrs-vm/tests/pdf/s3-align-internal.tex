@@ -1,0 +1,25 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=240pt \pdfpageheight=230pt
+\pdfhorigin=10pt \pdfvorigin=12pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\setbox0=\vbox{\hsize=175pt \parindent=0pt \parshape 2 0pt 145pt 12pt 160pt
+  \noindent Before the internal display.
+  $$\halign spread 4pt{\tabskip=1pt a#&\tabskip=3pt &b#\cr
+    x&y&z&w\cr \noalign{\kern3pt} p&q&r&s\cr}$$
+  After the internal display the paragraph resumes with the second
+  parshape pair and wraps in the shorter measure for a second line.\par}
+\shipout\box0
+\setbox0=\vbox{\hsize=175pt \parindent=0pt
+  \noindent Before nested.
+  $$\halign{\hfil$\displaystyle{#}$\hfil\cr
+    \vbox{\hsize=60pt\halign{a#&\tabskip=2pt &b#\cr x&y&z&w\cr}}\cr
+    \omit nested\cr}$$
+  \noindent After nested.\par}
+\shipout\box0
+\end

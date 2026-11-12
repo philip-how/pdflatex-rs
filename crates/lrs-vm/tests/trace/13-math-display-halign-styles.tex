@@ -1,0 +1,21 @@
+\input prelude
+\showboxdepth=10 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\setbox0=\vbox{\hsize=130pt \parindent=0pt
+  $$\halign{\hfil$##$&\hfil$\displaystyle{##}$\hfil\cr
+    \textstyle a+b&\displaystyle c+d\cr
+    \scriptstyle e&\scriptscriptstyle f\cr}$$
+  \noindent after}
+\showbox0
+\setbox0=\vbox{\hsize=140pt \parindent=0pt
+  \noindent$$\halign{\hfil$\displaystyle{##}$\hfil\cr
+    \vbox{\hsize=60pt\halign{a#&b#\cr x&y&z&w\cr}}\cr
+    \omit nested\cr}$$
+  \noindent after}
+\showbox0
+\end

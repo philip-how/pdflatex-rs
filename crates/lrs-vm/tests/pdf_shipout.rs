@@ -904,6 +904,32 @@ fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
 }
 
 #[test]
+fn display_halign_page_builder_skip_span_and_aftermath_match_pdftex() {
+    let run = run_clean("s3align", "s3-align-display");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-align-display.pdf (3 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn internal_display_halign_parshape_periodic_nested_match_pdftex() {
+    let run = run_clean("s3alignin", "s3-align-internal");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-align-internal.pdf (2 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
     let run = run_clean("s3vtop", "s3-vtop-glue");
     verify_against_oracle(&run);

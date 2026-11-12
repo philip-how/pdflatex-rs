@@ -414,6 +414,8 @@ impl Vm {
                 MMODE => self.math_ac(),
                 _ => self.illegal_case(),
             },
+            // tex.web §1040: `any_mode(mac_param): report_illegal_case`.
+            MAC_PARAM => self.report_illegal_case(),
             MARK => self.make_mark(),
             INSERT => self.begin_insert_or_adjust(),
             VADJUST => match self.mode.abs() {

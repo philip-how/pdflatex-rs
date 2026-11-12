@@ -1,0 +1,15 @@
+\input prelude
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\hsize=100pt
+\setbox0=\vbox{\noindent$$x+\halign{a#&b#\cr p&q\cr}$$}
+\showbox0
+\setbox0=\vbox{\noindent$$\halign{a#&b#\cr p&q\cr} trailing\par}
+\showbox0
+\setbox0=\vbox{\noindent$$\halign{a#&b#\cr p&q}$$}
+\showbox0
+\end

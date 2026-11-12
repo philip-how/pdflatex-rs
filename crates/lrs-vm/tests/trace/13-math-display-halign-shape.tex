@@ -1,0 +1,23 @@
+\input prelude
+\showboxdepth=10 \showboxbreadth=100
+\showlists
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\setbox0=\vbox{\hsize=120pt \parindent=0pt \hangindent=8pt \hangafter=0
+  \noindent Before.
+  $$\halign{\hfil$\displaystyle{##}$&\hfil$\displaystyle{##}$\hfil\cr
+    a&=b\cr d&=e\cr}$$
+  After display keeps the hanging indent and paragraph state; more text
+  follows here to make a second line of the resumed paragraph.\par}
+\showbox0
+\setbox0=\vbox{\hsize=120pt \parindent=0pt
+  \parshape 2 0pt 90pt 10pt 110pt
+  \noindent Before.
+  $$\halign{\hfil$\displaystyle{##}$\cr a+b\cr c+d\cr}$$
+  After.\par}
+\showbox0
+\showlists
+\end
