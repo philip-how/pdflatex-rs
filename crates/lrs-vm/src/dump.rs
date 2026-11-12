@@ -240,6 +240,11 @@ impl Vm {
         // and font IDs restored above remain.
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
+        // `pdf_font_type` and the `vf_*` arrays are C globals that
+        // `store_fmt_file` does not dump (`pdftex.web:17215`, `17985`).
+        // The local physical fonts they created are ordinary dumped
+        // `font_info` records; only the virtual mapping is dropped.
+        self.pdf_vf.reset();
         // pdftex.web:33088-33243 dumps font_info and pdf_mem but not the
         // `pdf_font_lp_base`/`rp_base`/`ef_base` C arrays.  A loaded format
         // therefore sees the getter defaults 0/0/1000; runtime assignments

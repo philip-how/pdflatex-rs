@@ -16,6 +16,7 @@ mod shipout;
 mod source_encoding;
 pub mod sourcefont;
 pub mod type1subset;
+pub mod vf;
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;

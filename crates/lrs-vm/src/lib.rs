@@ -377,6 +377,10 @@ pub struct Vm {
     /// not part of `FontInfo` serialization and `load_fmt_file` starts them
     /// empty (`pdftex.web:33088-33108`).
     pub(crate) font_expand: crate::font_expand::FontExpandStore,
+    /// `pdf_font_type` and the `vf_*` arrays (`pdftex.web:17215`,
+    /// `17985-17989`).  C globals that `store_fmt_file` does not dump, so a
+    /// loaded format starts with every font `new` and no decoded packets.
+    pub(crate) pdf_vf: crate::pdf::vf::VfStore,
     /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
     /// lazily initialized, and reset by format load.
     pub(crate) pdf_color: crate::pdf::color::ColorStacks,
@@ -631,6 +635,7 @@ impl Vm {
             scan_toks_head: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
+            pdf_vf: crate::pdf::vf::VfStore::default(),
             font_codes: crate::fonts::FontCodeStore::default(),
             font_expand: crate::font_expand::FontExpandStore::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
