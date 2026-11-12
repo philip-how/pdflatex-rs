@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T23:17:50Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T23:36:56Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -17,8 +17,7 @@ fallback or another provider as bypass. User budget pause remains lifted.
 Current checkpoint: pilot docs merge 6be0699 (engine merge 4575410), 498 passed,
 0 failed, 18 ignored, 338 gated traces; reader review is GO and merged.
 Active paid task cancellation IDs (recovered from delegation records):
-- Object-stream output:
-  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71
+Object-stream task9cf65f0f completed25ae926, feature unmerged; review next.
 Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
 Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
 - Microtype bibliography/caption first-root correction:
@@ -26,6 +25,15 @@ Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
 Do not poll or duplicate these tasks; completion wakes this manager.
 Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
 Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
+
+Output ObjStm candidate t3/pdf-object-stream-output at25ae926593a13ef46daecf1e165d33ac3f9d7d14
+is pushed/clean; main4d44d8d ancestor. Source/runtime only, schema32 retained.
+Supplied full507/0/19, actual default31-pageBeamer gate+target+aux pass;
+source query IDs/masks match. Attention/DCGAN/DenseNet controls pass. New
+xref type0/1/2 and levels1/2/3, chunk100, allocation ordering tests supplied.
+One old deliberate conventional-xref boundary assertion replaced; level0
+fixtures retained. Await ONE focused batched SolHIGH before merge. No root
+suite repeat or source edits on receipt. Line-break task3f81e64f independent.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
 38 reference passes, 5 reference-unavailable, 3 XeLaTeX excluded. Total 33
