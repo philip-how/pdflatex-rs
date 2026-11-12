@@ -1,0 +1,36 @@
+\input prelude
+\showboxdepth=8 \showboxbreadth=200
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\delcode`\(="028300 \delcode`\)="029301 \delcode`\|="26A30C
+\def\vert{\delimiter"26A30C }
+\def\frac#1#2{{#1\over#2}}
+% tex.web §680: an op_noad with limits is translated by make_op into a
+% vlist and goes straight to check_dimensions, so its height/depth must
+% size a following \left/\right extensible delimiter.
+\setbox0=\hbox{$\displaystyle\left\vert\mathop{X}\limits_a^b\right\vert$}
+\message{display limits: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\displaystyle\left\vert\mathop{X}_a^b\right\vert$}
+\message{display default limits: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\left\vert\mathop{X}_a^b\right\vert$}
+\message{text default scripts: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\displaystyle\left\vert\mathop{X}\nolimits_a^b\right\vert$}
+\message{display nolimits: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\displaystyle\left(\frac{\mathop{X}\limits_a^b}{\mathop{Y}\limits_c^d}\right)$}
+\message{nested limits and fractions: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\displaystyle\left\vert\mathop{X}\limits_{\frac{a}{b}}^{\frac{c}{d}}\right\vert$}
+\message{fraction limits: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\setbox0=\hbox{$\displaystyle\left\vert\mathop{Z}\right\vert$}
+\message{ordinary op: ht=\the\ht0, dp=\the\dp0, wd=\the\wd0}
+\showbox0
+\end

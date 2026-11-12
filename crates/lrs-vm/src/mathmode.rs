@@ -2655,6 +2655,11 @@ impl Vm {
                                     _ => NOAD_NORMAL,
                                 };
                                 if subtype == NOAD_LIMITS {
+                                    // §680: `make_op` already built the
+                                    // displayed-limits hlist; the WEB goes
+                                    // straight to `check_dimensions` so the
+                                    // limits contribute to `max_h`/`max_d`.
+                                    self.check_dimensions(id, &mut max_h, &mut max_d);
                                     done_with_noad = true;
                                 } else {
                                     self.convert_nucleus_and_scripts(id, ctx, Some(delta));

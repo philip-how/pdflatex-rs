@@ -1019,6 +1019,25 @@ fn math_mode_rules_inline_display_and_restricted_halign_match_pdftex() {
     );
 }
 
+/// `tex.web` §680: `make_op` translates an op_noad with limits into a vlist
+/// and jumps straight to `check_dimensions`.  Its height/depth must therefore
+/// contribute to the first-pass `max_h`/`max_d` that size the following
+/// `\left`/`\right` extensible delimiter.  The fixture also keeps the default
+/// display limits, text side scripts, explicit `\nolimits`, and nested
+/// limits/fractions paths in the same PDF gate.
+#[test]
+fn operator_limits_size_extensible_delimiters_like_pdftex() {
+    let run = run_clean("s3oplimits", "s3-op-limits-dimensions");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-op-limits-dimensions.pdf (1 page,"),
+        "{}",
+        run.log
+    );
+}
+
 #[test]
 fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
     let run = run_clean("s3vtop", "s3-vtop-glue");
