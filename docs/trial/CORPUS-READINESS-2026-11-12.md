@@ -9,9 +9,9 @@ read-only evidence: it is **not** an acceptance of the 100-document milestone.
 
 | Item | Value |
 | --- | --- |
-| `HEAD` | `cc821dcc88c4649f55e9eb245502308a5b0f2240` (merge: verified Type1 expansion with persistent font parameters and spacing caches) |
-| merged trial parent | `c68e411629d84e31a8e52f93312426670aeaeb3d` (`HEAD^2`) |
-| `origin/tex-engine-trial` | `cc821dcc88c4649f55e9eb245502308a5b0f2240` (equal to `HEAD`; no merge needed) |
+| runtime source commit | `cc821dcc88c4649f55e9eb245502308a5b0f2240` (merge: verified Type1 expansion with persistent font parameters and spacing caches) |
+| merged trial parent | `c68e411629d84e31a8e52f93312426670aeaeb3d` (`cc821dc^2`) |
+| `origin/tex-engine-trial` | `cc821dcc88c4649f55e9eb245502308a5b0f2240` (ancestor of the report branch; no merge needed) |
 | `lrs-vm` binary | `target/release/lrs-vm`, 4,003,432 bytes, SHA-256 `fab67bf10ded0b23f16d568d986b4dbae4f772fd5829747b9c6313b3e9e8c7f6` |
 | format | `pdflatex.lfmt`, 11,325,970 bytes, SHA-256 `5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769` (supplied fresh schema-31 real format; not rebuilt) |
 | reference | pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), TinyTeX at `~/.TinyTeX` |
@@ -44,6 +44,12 @@ openout_any=p
 Raster gate: 144 dpi. Per-process timeout: 120 s. Reference and candidate
 receive identical external BibTeX/makeindex output and exactly the
 reference's pass count. No `--prepared`, no `lmodern` injection.
+
+Tool availability: `biber` and `synctex` are not installed on this host, but
+no selected case uses a `.bcf` or needs SyncTeX; all references compiled
+with BibTeX only. `groff.enc` is also absent (`kpsewhich groff.enc` exits
+1); the pinned reference does not need it for `adam`'s `pdfpages` import,
+but the candidate does (see blocker 4).
 
 ## Campaign command and raw evidence
 
@@ -192,7 +198,10 @@ Once the `ptmr8t` VF blocker is fixed, `attention` still reports
 `Missing number, treated as zero` with `<to be read again> \leftmarginkern`
 at `ms.tex:121/127`. This is a separate `\leftmarginkern`/microtype
 interaction and should be re-measured after the VF fix rather than patched
-blindly now.
+blindly now. `\leftmarginkern`/`\rightmarginkern` are pdfTeX convert
+primitives (`pdftex.web:10822-10823`, scanner at `11371`) and have no
+implementation in `crates/lrs-vm/src`; microtype's PDFTeX driver uses them
+in `microtype-pdftex.def:135,167`.
 
 ### Ranked priority for the next implementation slice
 
