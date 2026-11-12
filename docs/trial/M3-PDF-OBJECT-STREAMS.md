@@ -141,7 +141,7 @@ migration is needed because no new persistent meaning exists.
 
 Final local verification at this head:
 `cargo test -j1 -p lrs-vm -p lrs-kpse` = 507 passed, 0 failed, 19 ignored;
-log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final5-2026-11-12.log`.
+log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final6-2026-11-12.log`.
 The existing schema-32 format
 `/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt`
 (SHA-256 `32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d`)
