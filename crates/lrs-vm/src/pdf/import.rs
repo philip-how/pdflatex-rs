@@ -1673,6 +1673,47 @@ mod lifecycle_tests {
     }
 
     #[test]
+    fn released_source_keeps_the_latest_xref_selected_info_dict() {
+        let path = temp_path("infodict");
+        std::fs::write(&path, PDF_INFODICT).unwrap();
+        let name = b"./infodict.pdf".to_vec();
+        let mut cache = SourceCache::default();
+        {
+            let entry = cache
+                .find_add(name.clone(), Some(path.clone()), PDF_INFODICT)
+                .unwrap();
+            seed_map(entry);
+        }
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences = -1;
+        cache.finish_write(name.clone(), entry, false);
+        let entry = cache
+            .find_add(name.clone(), Some(path.clone()), PDF_INFODICT)
+            .unwrap();
+        assert!(!entry.released);
+        assert_map_empty(entry);
+        let info_ref = entry
+            .source
+            .doc
+            .trailer
+            .get(b"Info")
+            .unwrap()
+            .as_reference()
+            .unwrap();
+        let info = entry.source.doc.get_dictionary(info_ref).unwrap();
+        assert_eq!(
+            entry
+                .source
+                .resolve(info.get(b"ModDate").unwrap())
+                .unwrap()
+                .as_str()
+                .unwrap(),
+            b"D:20020202000000Z"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn source_cache_keeps_map_for_open_writes_and_releases_on_last_one() {
         let path = temp_path("open");
         std::fs::write(&path, PDF_TEXT).unwrap();
