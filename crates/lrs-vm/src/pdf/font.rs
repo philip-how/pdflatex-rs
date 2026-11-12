@@ -2901,6 +2901,21 @@ mod tests {
         );
         assert!(events.is_empty(), "{events:?}");
 
+        // A failed probe also leaves a later delete permitted.
+        let mut probe_delete = parse_map(b"cmr10 CMR10 <missing.pfb\n");
+        assert!(probe_delete.replacement_entry("CMR10").is_some());
+        let mut events = Vec::new();
+        let deletion = parse_one("cmr10 CMR10 <missing.pfb").unwrap();
+        assert!(probe_delete.do_entry(
+            deletion,
+            MapMode::Delete,
+            false,
+            None,
+            &mut events
+        ));
+        assert!(probe_delete.get("cmr10").is_none());
+        assert!(events.is_empty(), "{events:?}");
+
         // A successfully selected replacement is pinned exactly like
         // `fmlookup`: later = and - are refused with the source warning.
         let mut selected = parse_map(b"cmr10 CMR10 <cmr10.pfb\n");
@@ -2923,6 +2938,15 @@ mod tests {
             selected.get("cmr10").unwrap().font_file.as_deref(),
             Some(b"cmr10.pfb".as_slice())
         );
+        let mut events = Vec::new();
+        let deletion = parse_one("cmr10 CMR10 <cmr10.pfb").unwrap();
+        assert!(!selected.do_entry(deletion, MapMode::Delete, false, None, &mut events));
+        assert!(matches!(
+            &events[0],
+            MapEvent::Warning { message, .. }
+                if message.contains("has been used, replace/delete not allowed")
+        ));
+        assert!(selected.get("cmr10").is_some());
     }
 
     #[test]
