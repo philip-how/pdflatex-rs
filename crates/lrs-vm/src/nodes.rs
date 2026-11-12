@@ -350,6 +350,9 @@ pub enum Whatsit {
         stream: i32,
     },
     Special {
+        /// `\special shipout`: expand the stored tokens only at shipout
+        /// (`pdftex.web:34106-34110`, `latespecial_node`).
+        late: bool,
         tokens: TokenList,
     },
     Language {
@@ -874,6 +877,12 @@ pub(crate) enum FormatWhatsit {
         stream: i32,
     },
     Special {
+        /// Schema 28 adds this field.  `#[serde(default)]` keeps the serde
+        /// DTO readable, but it is not a bincode layout migration: a typed
+        /// special whatsit may exist through the Rust API even when the old
+        /// CLI format lacked the primitive, so format load rejects 0..=27.
+        #[serde(default)]
+        late: bool,
         tokens: TokenRef,
     },
     Language {
@@ -898,7 +907,8 @@ impl Whatsit {
                 tokens: capture.intern(&tokens),
             },
             Whatsit::Close { stream } => FormatWhatsit::Close { stream },
-            Whatsit::Special { tokens } => FormatWhatsit::Special {
+            Whatsit::Special { late, tokens } => FormatWhatsit::Special {
+                late,
                 tokens: capture.intern(&tokens),
             },
             Whatsit::Language {
@@ -927,7 +937,8 @@ impl Whatsit {
                 tokens: resolver.resolve(tokens)?,
             },
             FormatWhatsit::Close { stream } => Whatsit::Close { stream },
-            FormatWhatsit::Special { tokens } => Whatsit::Special {
+            FormatWhatsit::Special { late, tokens } => Whatsit::Special {
+                late,
                 tokens: resolver.resolve(tokens)?,
             },
             FormatWhatsit::Language {
@@ -3877,8 +3888,11 @@ impl Vm {
                 self.print_esc("closeout");
                 self.print_write_stream(*stream);
             }
-            Whatsit::Special { tokens } => {
+            Whatsit::Special { late, tokens } => {
                 self.print_esc("special");
+                if *late {
+                    self.print_str(" shipout");
+                }
                 let list = tokens.as_slice().to_vec();
                 self.print_char(b'{' as i32);
                 self.show_token_list(&list, 0, None, self.error_line);

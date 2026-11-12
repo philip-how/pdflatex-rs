@@ -1,0 +1,152 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**16-special-whatsit.tex
+(./16-special-whatsit.tex (./prelude.tex)
+> \special=\special.
+l.3 \show\special
+                 
+
+SPECIAL MEANING: \special
+> \box0=
+\hbox(0.0+0.0)x0.0
+.\special{hello}
+
+
+! OK.
+l.7 \showbox0
+             
+
+> \box1=
+\hbox(0.0+0.0)x0.0
+.\special shipout{\x }
+
+! OK.
+l.9 \showbox1
+             
+
+> \box2=
+\hbox(0.0+0.0)x0.0
+.\special{hello17}
+
+! OK.
+l.12 \showbox2
+              
+
+> \box3=
+\hbox(0.0+0.0)x0.0
+.\special shipout{\x \the \count 0}
+
+! OK.
+l.14 \showbox3
+              
+
+> \box4=
+\hbox(0.0+0.0)x0.0
+.\special{}
+
+! OK.
+l.16 \showbox4
+              
+
+> \box5=
+\hbox(0.0+0.0)x0.0
+.\special{PDF: x}
+
+! OK.
+l.18 \showbox5
+              
+
+> \box6=
+\hbox(0.0+0.0)x0.0
+.\special{SRC: src stuff}
+
+! OK.
+l.20 \showbox6
+              
+
+> \box7=
+\hbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\special{hello}
+
+! OK.
+l.22 \showbox7
+              
+
+> \box8=
+\hbox(0.0+0.0)x0.0
+.\special{hello}
+
+! OK.
+l.24 \showbox8
+              
+
+> \box0=void
+
+! OK.
+l.25 \showbox0
+              
+
+> \box9=
+\hbox(0.0+0.0)x0.0
+.\special{hello}
+
+! OK.
+l.28 \showbox9
+              
+
+> \box10=
+\hbox(0.0+0.0)x0.0
+.\special shipout{}
+
+! OK.
+l.30 \showbox10
+               
+
+> \box11=
+\hbox(0.0+0.0)x0.0
+.\special shipout{PDF: y}
+
+! OK.
+l.32 \showbox11
+               
+
+
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+l.33 \showlists
+               
+
+> \box12=
+\vbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\special{hello}
+
+! OK.
+l.35 \showbox12
+               
+
+
+### restricted horizontal mode entered at line 36
+\special{hello}
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+l.36 \setbox13=\hbox{a\special{hello}b\showlists
+                                                }
+
+> \box13=
+\hbox(0.0+0.0)x0.0
+.\special{hello}
+
+! OK.
+l.37 \showbox13
+               
+
+ )
+No pages of output.

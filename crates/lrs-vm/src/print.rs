@@ -1194,6 +1194,8 @@ impl Vm {
                 24 => "pdffilesize",
                 25 => "pdfmdfivesum",
                 26 => "pdffiledump",
+                27 => "pdfmatch",
+                28 => "pdflastmatch",
                 29 => "pdfuniformdeviate",
                 30 => "pdfnormaldeviate",
                 _ => "jobname",

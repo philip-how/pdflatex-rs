@@ -59,9 +59,14 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 27 adds PDF-page image metadata (`page_box`/`selected_page`), page
 // rotation and page-box origin/extent fields to the persistent image table;
 // the opened PDF document, its source-object map and copied output objects
-// stay runtime-only and are rebuilt from the file.  Every 0..=26 header is
-// rejected.
-const VERSION: u32 = 27;
+// stay runtime-only and are rebuilt from the file.  Schema 28 adds the
+// serialized `FormatWhatsit::Special` `late` flag.  A typed special whatsit
+// can exist through the Rust API (and be encoded) even though old CLI formats
+// never defined `\special`; `#[serde(default)]` is not a bincode layout
+// migration, so every shared 0..=27 header is rejected.  The regex runtime
+// capture state remains outside the format and its new meaning entries are
+// written only into fresh schema-28 formats.  Every 0..=27 header is rejected.
+const VERSION: u32 = 28;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -207,6 +212,10 @@ impl Vm {
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
+        // `\pdfmatch`'s statics (`sub_match_count`, `pmatch`, `match_string`,
+        // `last_match_succeeded`) are C globals not written by
+        // `store_fmt_file`; a loaded format starts with the startup values.
+        self.pdf_regex = crate::pdfregex::MatchState::default();
         self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
         self.pdf_marks = crate::pdf::link::PdfMarks::default();
         // `pdf_info_toks`, catalog/names/trailer token lists and the outline
@@ -380,6 +389,11 @@ mod tests {
     #[test]
     fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
         let mut source = Vm::new(BATCH_MODE, false).expect("test startup environment");
+        assert_eq!(
+            source.pdf_regex.match_strings(b"(a)", b"a", -1, false).0,
+            b"1"
+        );
+        assert_eq!(source.pdf_regex.getmatch(1), b"0->a");
         source.pdf.glyph_to_unicode.define(b"tfm:cmr10/A", b"0041");
         source
             .eqtb
@@ -445,6 +459,11 @@ mod tests {
             vm.pdf_color.used(),
             1,
             "color stacks are pdfTeX C globals and must reset on format load"
+        );
+        assert_eq!(
+            vm.pdf_regex.getmatch(0),
+            b"-1->",
+            "\\pdfmatch capture statics are C globals not dumped in a format"
         );
         assert!(
             vm.pdf_meta.info_toks.is_none()

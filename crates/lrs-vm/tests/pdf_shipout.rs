@@ -1579,8 +1579,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        27,
-        "combined format must use schema 27"
+        28,
+        "combined format must use schema 28"
     );
 
     let direct = Command::new(bin)
@@ -1718,7 +1718,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 27, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 28, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1759,8 +1759,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        27,
-        "combined format must use schema 27"
+        28,
+        "combined format must use schema 28"
     );
 
     let direct = Command::new(bin)
@@ -1861,8 +1861,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        27,
-        "object table requires schema 27"
+        28,
+        "object table requires schema 28"
     );
 
     let direct = Command::new(bin)
@@ -1978,8 +1978,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        27,
-        "raw object token lists require schema 27"
+        28,
+        "raw object token lists require schema 28"
     );
 
     let direct = Command::new(bin)
@@ -2442,6 +2442,77 @@ fn late_pdfliteral_expands_at_shipout_and_preserves_raw_bytes() {
         raw.contains("\u{80}\u{81}"),
         "raw literal bytes changed: {raw:?}"
     );
+}
+
+#[test]
+fn special_scans_filters_and_expands_at_the_source_times() {
+    let run = run_clean("m34-special", "m34-special");
+    verify_against_oracle(&run);
+    let stream = page_stream(&run, 0);
+    // box0 froze the ordinary payload at construction; box1 froze a PDF
+    // payload at construction; box2 (`shipout`) expanded a later redefinition
+    // during shipout.  The trailing `shipout` payload is expanded there too.
+    assert!(stream.contains("0 1 0 rg"), "{stream}");
+    assert!(stream.contains("0 0 1 rg"), "{stream}");
+    assert!(stream.contains("1 0 0 1 10 20 cm"), "{stream}");
+    // Ordinary specials warn once at shipout with the source's formatting;
+    // empty and SRC: payloads stay silent, and an unshipped `\immediate`
+    // special is not constructed/executed early.
+    assert_eq!(
+        run.log.matches("Non-PDF special ignored!").count(),
+        2,
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log
+            .contains("<special> ordinary at construction")
+            && run.log.contains("<special> ordinary shipped"),
+        "{}",
+        run.log
+    );
+    assert!(
+        !run.log.contains("ordinary immediate unused") && !run.log.contains("silent source"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn specials_keep_list_order_inside_forms_and_leader_replicas() {
+    let run = run_clean("m34-special-fl", "m34-special-form-leader");
+    verify_against_oracle(&run);
+    let first = page_stream(&run, 0);
+    assert!(first.contains("/Fm1 Do"), "{first}");
+    // The Form stream carries the special at the node position after X.
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys
+doc = fitz.open(sys.argv[1])
+for xref in range(1, doc.xref_length()):
+    try:
+        stream = doc.xref_stream(xref) or b""
+    except Exception:
+        continue
+    if b"0.2 0.3 0.4 rg" in stream:
+        print(stream.decode("latin1"))
+        break
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("read form stream");
+    let form = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        form.find("[(X)]TJ").unwrap_or(usize::MAX)
+            < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
+        "{form}"
+    );
+    // A leader replica runs every special; all replicas keep source order.
+    let second = page_stream(&run, 1);
+    assert_eq!(second.matches("0.7 0 0 rg").count(), 52, "{second}");
 }
 
 #[test]
@@ -3487,8 +3558,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        27,
-        "link/annotation whatsits require schema 27"
+        28,
+        "link/annotation whatsits require schema 28"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -5056,7 +5127,7 @@ fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -5129,7 +5200,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -6590,7 +6661,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
@@ -6841,7 +6912,7 @@ fn pdf_import_loaded_cycle_releases_the_source_object_map() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     fs::write(
         dir.join("m311-pdf-lifetime.tex"),
         "\\font\\b=cmbx10 at 11pt
@@ -7098,7 +7169,7 @@ fn pdf_version_error_levels_match_source_warning_error_and_silence() {
 }
 
 #[test]
-fn pdf_page_table_survives_schema27_dump_load_before_writing() {
+fn pdf_page_table_survives_schema28_dump_load_before_writing() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-page-fmt-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -7134,7 +7205,7 @@ fn pdf_page_table_survives_schema27_dump_load_before_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -7182,7 +7253,7 @@ fn pdf_page_table_survives_schema27_dump_load_before_writing() {
 }
 
 #[test]
-fn pdf_font_replacement_policy_is_rechecked_after_schema27_load() {
+fn pdf_font_replacement_policy_is_rechecked_after_schema28_load() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-font-fmt-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -7225,7 +7296,7 @@ fn pdf_font_replacement_policy_is_rechecked_after_schema27_load() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 28);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}

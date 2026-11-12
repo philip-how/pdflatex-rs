@@ -273,7 +273,7 @@ encoding/Widths/CMap and 144 dpi raster level.
   Annotations inside source pages, threads, structure destinations and
   general `\special` are not imported.
 
-## Persistence and schema 27
+## Persistence and schema 28
 
 `ImageEntry` now persists the source PDF `page_box` and `selected_page`
 (`dumpimagemeta` fields), plus rotation and `orig_x`/`orig_y` as bounded typed
@@ -285,8 +285,11 @@ current major/minor/error-level parameters and refreshes width/height/pages/
 origins; version warnings are emitted with the source file prefix, and
 `\pdfinclusionerrorlevel=1` makes reload fail typed. `img_group_ref` is
 restored from the dumped value, including a positive page-group object number
-after writing. Schema 27 rejects every header `0..=26` with
-`has format version N, expected 27`; the DTOs remain exhaustive.
+after writing. Schema 28 rejects every header `0..=27` with
+`has format version N, expected 28`; the DTOs remain exhaustive.  Schema 28
+adds the serialized special-whatsit `late` flag; a typed `Special` node can
+exist through the Rust API even when an old CLI format never defined
+`\special`, and `#[serde(default)]` is not a bincode layout migration.
 
 The runtime `PdfDocument` records, parsed documents/bodies, `InObj` maps,
 pending queues, written flags, `occurences`, release stats, descriptor/
@@ -298,8 +301,10 @@ code; the file is reopened at load and replacement is resolved at the next
 write.  `ImageStore::from_table` registers exactly one read per dumped PDF
 row (the `undumpimagemeta` `read_pdf_info` calls), so `SourceCache` starts
 with the source occurrence counts and empty maps, not a guessed count from
-the image table.  No serialized layout or meaning changed, so schema 27 stays
-current and no format rebuild is required.  The replacement gate builds a
+the image table.  The combined special/regex candidate changes the
+serialized layout (special `late`) and bumps the format to schema 28, so a
+fresh genuine format is required; the retained schema-27 format is rejected
+with the clean expected-28 diagnostic.  The replacement gate builds a
 format after `\pdfximage` with the fixed value 0, changes the parameter to 1
 before `\dump`, reloads, and proves the reloaded write copies the source face
 while `LAST=1/P=0/D=0`; its page/raster matches the direct `copyfonts=1`

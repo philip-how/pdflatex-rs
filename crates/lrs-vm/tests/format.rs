@@ -77,7 +77,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 27);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 28);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -110,6 +110,56 @@ fn reload_restores_state_and_prints_preloaded_banner() {
     assert!(log.contains("Hello"));
     assert!(log.contains("COUNT=42"), "restored count differs:\n{log}");
     assert!(log.contains("cmr10"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn format_load_keeps_pdfmatch_alias_and_resets_capture_state() {
+    let dir = temp_dir("pdfmatch-reload");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\\let\\mymatch\\pdfmatch\n\\let\\mylast\\pdflastmatch\n\\dump\n",
+    )
+    .expect("format source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\message{MEANING=\\meaning\\mymatch}\n\
+         \\message{FRESH=\\mylast0}\n\
+         \\message{MATCH=\\mymatch{(a)(b)}{xaby}}\n\
+         \\message{ONE=\\mylast1}\n\
+         \\message{TWO=\\mylast2}\n\
+         \\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("MEANING=\\pdfmatch"),
+        "aliased primitive meaning was not restored:\n{log}"
+    );
+    assert!(
+        log.contains("FRESH=-1->"),
+        "capture statics must be fresh after format load:\n{log}"
+    );
+    assert!(log.contains("MATCH=1"), "aliased \\pdfmatch failed:\n{log}");
+    assert!(log.contains("ONE=1->a"), "group 1 capture differs:\n{log}");
+    assert!(log.contains("TWO=2->b"), "group 2 capture differs:\n{log}");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -367,7 +417,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 27"),
+        stderr.contains("has format version 2, expected 28"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -375,11 +425,12 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 27 adds PDF-page image metadata and rotation/origin fields.
+    // Schema 28 adds the serialized special-whatsit late flag; schema 27 added
+    // PDF-page image metadata and rotation/origin fields.
     // Every earlier header must be rejected rather than misread under the
     // new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=26 {
+    for version in 0u32..=27 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -398,7 +449,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 27")),
+            stderr.contains(&format!("has format version {version}, expected 28")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

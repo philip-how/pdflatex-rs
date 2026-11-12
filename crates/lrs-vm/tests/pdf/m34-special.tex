@@ -1,0 +1,16 @@
+% M3.x: \special scanner, construction/shipout expansion, and PDF filtering.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\def\x{ordinary at construction}
+\setbox0=\hbox{\special{\x}}
+\def\x{PDF: 0 1 0 rg}
+\setbox1=\hbox{\special{\x}}
+\def\x{PDF: 0 0 1 rg}
+\setbox2=\hbox{\special shipout{\x}}
+\setbox3=\hbox{\immediate\special{ordinary immediate unused}}
+\shipout\hbox{\tenrm A\box0 B\box1 C\box2 D%
+  \special{ordinary shipped}\special{SRC: silent source}\special{}%
+  \special shipout{PDF: 1 0 0 1 10 20 cm}E}
+\end

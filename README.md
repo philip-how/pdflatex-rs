@@ -7,9 +7,10 @@ through `lrs-kpse`, a pure-Rust kpathsea-compatible resolver.  It builds a
 genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
 without calling a TeX engine.
 
-> **Status:** active trial engine.  Current scoped evidence is 219 PDF tests,
-> 308 gated trace tests and a reloaded format; schema 27.  This is not a
-> full-parity or edge-case-complete claim.  See the
+> **Status:** active trial engine.  Current combined candidate: 432 tests
+> passed (230 PDF, 315 gated traces, 12 ignored) and a reloaded genuine
+> format; schema 28.  This is not a full-parity or edge-case-complete
+> claim.  See the
 > [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
 > for direction, and
 > [`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)

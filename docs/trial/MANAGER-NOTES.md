@@ -36,27 +36,26 @@ ManagerfoundpersistentFormatWhatsit::Special gainslatebool: defaultserdefield
 isNOTbincode-layoutmigration. CombinedintegrationMUST usefreshschema28,
 reject0..27, freshgenuineformatwithbothnewprimitives. Do notpreserveshared27
 justbecauseordinaryoldCLIformatscannotcontainSpecial; oldtypednodeexists.
-Combinedcandidate9657acf5cb17bdfb795c9a23ca4d995f911ee02e on
- t3/integrate-tracks-layout-fix, testedcode8bf8fa6, allparentancestors.
-FreshSCHEMA28 fixeslate-fieldlayout, rejects0..27 inclactualretained27.
+Combinedspecial/regex9657acf5 passed scopedSolHIGHc44ef039, nofunctional
+blockers. Managermerges testedsource8bf8fa6 unchanged, schema28. Review
+/tmp/opencode/review-special-regex-5zbs3nkh:10tests,freshtraces andindependent
+capture/backref/late-specialcase+PDFgatespass. Headerstatus504/50 wasstale;
+correctedbyautomatedstatus-rowrecount505/49,total554. Fullrendererattempt
+couldnotlocateworkerbinary; no claimofruntimeCLIregenerationinthismerge.
 Full432passed/0failed/12ignored,230PDF/165lib/14format/315gates;
-/tmp/opencode/combined-full-suite-final.log. Fresh genuinecombinedformat
+/tmp/opencode/combined-full-suite-final.log. Fresh combinedschema28format
 /tmp/opencode/lrs-vm-latex-fmt.rcND9r/ours/pdflatex.lfmt11325247B,
 SHAb448c7aaed485f79c8ff8e518abda1551fd64d4e63a4176764575cc49cd0287d.
-Aliascapture-resetderivativepasses; combinedcopies/forms/leaders/deferredwrite
-caseexactlogs+aux/PDFfontgates, realtables/memoir cleanexit+strictgates.
-Evidence /tmp/opencode/combined-crosscase andINTEGRATION-SPECIAL-REGEX doc.
-ONEbatchedSolHIGHreview launching05:48, candidateUNMERGEDuntilGO.
-No activepaidDeepSeek task; allworkerworktreesreportedclean+pushed. Ifreview
-arrivesduringpricingpause recordresult, holdsourcechanges/mergeuntil10:00.
-Do not poll/duplicate/restart reviewer orusealternateproviderforimplementation.
-RegexhostglibcPOSIX boundary explicit, no crosslibc/localeparityclaim.
+Schemas0..27 rejected; actualold27rejected. Realcase05/case11 cleanexit+
+strictPDF/font/aux/tocgates, runtimecapturesreset. No activepaidDeepSeektask.
+No newlargeworknow:05:55pause,10:00resume. Nextprioritysource-backedfont
+integercode/protrusion/expansionplanning; no dummyassignment/packageclaims.
 Microtype nowloads butfails lpcode/rpcode atbegin-document; noPDF/noparity.
 Nextgenuinecoregapassign_font_int +protrusion/expansion mustbesource-backed,
 notdummyassignmentstofakepackagecompatibility. ReviewnewFFI/platform/locale
 contract alongsidespecial ownership/schema; no broadoldsubsystemaudit.
 
-Current integrated engine sourcefa84b7f: schema27/228PDF/313gates.
+Current integrated engine source9657acf5: schema28/230PDF/315gates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
 Cached-language optimization merged673584b after SolHIGH GO c938dc56;
 long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.
