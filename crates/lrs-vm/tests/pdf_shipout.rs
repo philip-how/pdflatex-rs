@@ -1649,8 +1649,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "combined format must use schema 31"
+        32,
+        "combined format must use schema 32"
     );
 
     let direct = Command::new(bin)
@@ -1788,7 +1788,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 31, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 32, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1829,8 +1829,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "combined format must use schema 31"
+        32,
+        "combined format must use schema 32"
     );
 
     let direct = Command::new(bin)
@@ -1931,8 +1931,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "object table requires schema 31"
+        32,
+        "object table requires schema 32"
     );
 
     let direct = Command::new(bin)
@@ -2048,8 +2048,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "raw object token lists require schema 31"
+        32,
+        "raw object token lists require schema 32"
     );
 
     let direct = Command::new(bin)
@@ -3626,8 +3626,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "link/annotation whatsits require schema 31"
+        32,
+        "link/annotation whatsits require schema 32"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -5194,7 +5194,7 @@ fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -5267,7 +5267,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -5749,6 +5749,50 @@ assert cmaps(ours) == cmaps(oracle), "imported ToUnicode CMaps differ"
         "imported text/CMap gate failed:\n{}\n{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn pdf_copied_real_precision_matches_pinned_pdftex() {
+    let run = run_clean("m311-pdf-real-precision", "m311-pdf-real-precision");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    // Pinned `convertNumToPDF` (pdftoepdf.cc:551-598) adds 0.5e-6 and floors
+    // six digits.  These values cover the source-lexeme boundary, sign,
+    // near-zero, integer carry and trailing-zero paths through the copied
+    // object graph; the committed oracle is real pdfTeX output.
+    for expected in [
+        "/CA 0.019608",
+        "/CA 0.019607",
+        "/CA -0.019608",
+        "/CA 0.000001",
+        "/CA 2",
+        "/CA 1.999999",
+        "/CA 0.12",
+        "/CA 0.123457",
+        "/CA 0.5",
+        "/CA 1",
+        "/CA 42",
+        "/ca 0.019608",
+        "/ca 0.019607",
+        "/ca -0.019608",
+    ] {
+        assert!(
+            text.contains(expected),
+            "copied real {expected:?} missing:\n{text}"
+        );
+    }
+    assert_eq!(
+        text.matches("/CA 0.019608").count(),
+        1,
+        "source 0.0196075 lost its sixth-digit rounding:\n{text}"
+    );
+    assert_eq!(
+        text.matches("/CA 0.019607").count(),
+        1,
+        "source 0.019607499 crossed the source epsilon boundary:\n{text}"
     );
 }
 
@@ -6873,7 +6917,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
@@ -7124,7 +7168,7 @@ fn pdf_import_loaded_cycle_releases_the_source_object_map() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("m311-pdf-lifetime.tex"),
         "\\font\\b=cmbx10 at 11pt
@@ -7417,7 +7461,7 @@ fn pdf_page_table_survives_schema28_dump_load_before_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -7508,7 +7552,7 @@ fn pdf_font_replacement_policy_is_rechecked_after_schema28_load() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}

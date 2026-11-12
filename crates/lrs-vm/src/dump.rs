@@ -17,6 +17,15 @@ use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 const MAGIC: &[u8; 8] = b"LRSFMT01";
+/// Schema 32 appends one footer to the unchanged bincode payload: pdfTeX
+/// bakes the build-time TCX printable set into the preloaded single-byte
+/// strings of the format's string pool (`tex.web` §258, §1297); a loaded
+/// format therefore keeps printing bytes 128--255 verbatim even when the
+/// runtime process has no `-translate-file`.  The footer stores that
+/// 256-bit set so loader diagnostics, `\show` and `\write` use the format's
+/// bytes.  Schema 31 formats have no footer and retain TeX's ASCII default.
+const PRINTABLE_MAGIC: &[u8; 8] = b"LRSPRNT1";
+const PRINTABLE_FOOTER_LEN: usize = 8 + 32;
 // Schema 19: `\pdfsave`/`\pdfrestore`/`\pdfsetmatrix` whatsits.  Schemas 13
 // added the transient `BoxContext::Leader` variant and `GlueSpec.shared_zero`
 // identity marker; 14 added pdfTeX's persistent `\pdfglyphtounicode` map in
@@ -83,8 +92,10 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // observable after load (a base-font `\fontdimen` write need not disturb an
 // expanded alias's spacing), so they are not derivable state and must be
 // serialized: every 0..=30 header is rejected, including an actual
-// schema-30 format.
-const VERSION: u32 = 31;
+// schema-30 format.  Schema 31 is the final layout without the printable
+// footer; schema 32 appends it after the unchanged bincode payload, so a
+// genuine schema-31 format still loads with TeX's ASCII-only default.
+const VERSION: u32 = 32;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -153,10 +164,18 @@ impl Vm {
             self.fatal_error(&format!("*** (cannot serialize format: {e})"));
             return;
         }
-        let mut out = Vec::with_capacity(12 + bytes.len());
+        let mut out = Vec::with_capacity(12 + bytes.len() + PRINTABLE_FOOTER_LEN);
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&VERSION.to_le_bytes());
         out.extend_from_slice(&bytes);
+        out.extend_from_slice(PRINTABLE_MAGIC);
+        let mut printable = [0u8; 32];
+        for (byte, entry) in self.host.xprn.iter().enumerate() {
+            if *entry {
+                printable[byte / 8] |= 1 << (byte % 8);
+            }
+        }
+        out.extend_from_slice(&printable);
         if let Err(e) = self.host.write_binary(&name, &out) {
             self.print_err("I can't write on file `");
             self.print_str(&name);
@@ -204,14 +223,31 @@ impl Vm {
             return Err(format!("{} is not an lrs-vm format", path.display()));
         }
         let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
-        if version != VERSION {
+        if version != VERSION && version != 31 {
             return Err(format!(
-                "{} has format version {version}, expected {VERSION}",
+                "{} has format version {version}, expected 31 or {VERSION}",
                 path.display()
             ));
         }
-        let format: FormatState = bincode::deserialize(&data[12..])
+        let mut cursor = std::io::Cursor::new(&data[12..]);
+        let format: FormatState = bincode::deserialize_from(&mut cursor)
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+        let printable = if version >= 32 {
+            let footer = &data[12 + cursor.position() as usize..];
+            if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
+                return Err(format!(
+                    "bad format data in {}: missing schema-32 printable table",
+                    path.display()
+                ));
+            }
+            let mut table = [false; 256];
+            for byte in 0..256 {
+                table[byte] = footer[8 + byte / 8] & (1 << (byte % 8)) != 0;
+            }
+            Some(table)
+        } else {
+            None
+        };
         let mut state = format
             .restore()
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
@@ -222,6 +258,12 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
+        if let Some(table) = printable {
+            // A schema-31 format has no stored table and keeps the host's
+            // default (ASCII diagnostics), exactly as a pdfTeX pool built
+            // without a TCX would.
+            self.host.xprn = table;
+        }
         // `fix_date_and_time` runs after format selection (pdftex.web:33602).
         // These eqtb values come from this process's startup clock, even
         // when the format was dumped with different explicit date values.
@@ -468,6 +510,18 @@ mod tests {
     use super::*;
     use crate::cmd::BATCH_MODE;
 
+    /// A schema-32 payload needs the printable footer; these focused tests
+    /// only exercise state validation, so use INITEX's ASCII default.
+    fn with_ascii_printable(mut data: Vec<u8>) -> Vec<u8> {
+        let mut bits = [0u8; 32];
+        for byte in 32..=126 {
+            bits[byte / 8] |= 1 << (byte % 8);
+        }
+        data.extend_from_slice(PRINTABLE_MAGIC);
+        data.extend_from_slice(&bits);
+        data
+    }
+
     #[test]
     fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
         let mut source = Vm::new(BATCH_MODE, false).expect("test startup environment");
@@ -487,7 +541,7 @@ mod tests {
         let mut data = MAGIC.to_vec();
         data.extend_from_slice(&VERSION.to_le_bytes());
         data.extend_from_slice(&bytes);
-        std::fs::write(&path, data).unwrap();
+        std::fs::write(&path, with_ascii_printable(data)).unwrap();
 
         let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
         vm.pdf_doc = Some(crate::pdf::PdfDocument::new(
@@ -598,7 +652,7 @@ mod tests {
         let mut data = MAGIC.to_vec();
         data.extend_from_slice(&VERSION.to_le_bytes());
         data.extend_from_slice(&bytes);
-        std::fs::write(&path, data).unwrap();
+        std::fs::write(&path, with_ascii_printable(data)).unwrap();
 
         let mut loader = Vm::new(BATCH_MODE, false).expect("test startup environment");
         let error = loader.load_format(&path.to_string_lossy()).unwrap_err();

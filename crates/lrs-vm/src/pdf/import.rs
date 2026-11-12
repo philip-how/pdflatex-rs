@@ -718,7 +718,7 @@ fn clip_box(mut bbox: [f64; 4], outer: [f64; 4]) -> [f64; 4] {
 fn object_number(obj: &Object) -> Option<f64> {
     match obj {
         Object::Integer(v) => Some(*v as f64),
-        Object::Real(v) => Some(*v as f64),
+        Object::Real(v) => Some(*v),
         _ => None,
     }
 }
@@ -900,7 +900,7 @@ fn copy_object_into(
             out.extend_from_slice(if *value { b"true" } else { b"false" });
         }
         Object::Integer(value) => out.extend_from_slice(value.to_string().as_bytes()),
-        Object::Real(value) => copy_real(*value as f64, out),
+        Object::Real(value) => copy_real(*value, out),
         Object::Name(name) => copy_name(name, out),
         Object::String(bytes, _) => copy_string(bytes, out),
         Object::Array(array) => {
@@ -1578,6 +1578,39 @@ pub fn copy_direct_dictionary(
     dict: &Dictionary,
 ) -> Result<Vec<u8>, ImportError> {
     copy_object(doc, objects, map, queue, &Object::Dictionary(dict.clone()))
+}
+
+#[cfg(test)]
+mod real_format_tests {
+    use super::copy_real;
+
+    #[test]
+    fn copy_real_matches_pinned_convert_num_to_pdf() {
+        // Values cross the source `epsilon = 0.5e-6` boundary, negative sign,
+        // near-zero, integer carry and trailing-zero trimming.  The end-to-end
+        // parser/formatter proof is the pinned pdfTeX oracle fixture
+        // `m311-pdf-real-precision`.
+        for (value, expected) in [
+            (0.0196075, "0.019608"),
+            (0.019607499, "0.019607"),
+            (-0.0196075, "-0.019608"),
+            (0.0000004, "0"),
+            (0.0000005, "0.000001"),
+            (1.9999996, "2"),
+            (1.9999994, "1.999999"),
+            (0.123456789, "0.123457"),
+            (0.5, "0.5"),
+            (-0.0, "0"),
+            (1.0000004, "1"),
+            (1.0000006, "1.000001"),
+            (0.1200004, "0.12"),
+            (42.0, "42"),
+        ] {
+            let mut out = Vec::new();
+            copy_real(value, &mut out);
+            assert_eq!(String::from_utf8(out).unwrap(), expected, "{value:?}");
+        }
+    }
 }
 
 #[cfg(test)]
