@@ -168,6 +168,21 @@ impl Vm {
             Some(info) => (info.step, info.auto_expand),
             None => (0, false),
         };
+        if auto_expand && k != f {
+            // `auto_expand_font` points these bases at the base font's
+            // `font_info` words; the dump preserves that sharing through the
+            // base indices even though `pdf_font_blink` is runtime-only.  A
+            // reused dumped variant must therefore re-sync the shared tables
+            // with the current base values.
+            let base = self.fonts[f.0 as usize].clone();
+            let target = &mut self.fonts[k.0 as usize];
+            target.heights = base.heights;
+            target.depths = base.depths;
+            target.lig_kern = base.lig_kern;
+            target.exten = base.exten;
+            target.params = base.params;
+            target.char_info = base.char_info;
+        }
         let info = self.font_expand.entry(k);
         info.expand_ratio = e;
         info.step = step;
@@ -815,6 +830,18 @@ mod tests {
         vm.set_font_param(expanded.0 as usize, 5, 54321);
         assert_eq!(vm.font(base).params[5], 54321);
         assert_eq!(vm.font(expanded).params[5], 54321);
+
+        // A dumped/reloaded variant loses the runtime blink but keeps the
+        // shared font_info bases in the source.  Reusing it through
+        // copy_expand_params must resync those shared tables, not keep a
+        // stale clone.
+        vm.fonts[expanded.0 as usize].params[5] = 1;
+        vm.copy_expand_params(expanded, base, 20);
+        assert_eq!(vm.font(expanded).params[5], 54321);
+        assert_eq!(vm.font(expanded).heights, vm.font(base).heights);
+        // Widths/italics/kern are the three separately allocated scaled
+        // tables and must stay scaled, not be resynced.
+        assert_ne!(vm.font(expanded).widths, vm.font(base).widths);
     }
 
     #[test]

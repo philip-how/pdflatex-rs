@@ -4104,10 +4104,9 @@ fn explicit_info_dates_and_trapped_suppress_defaults_without_cleanup() {
         "{:?}",
         String::from_utf8_lossy(&info)
     );
-    assert!(
-        info.windows(b"/Trapped /True".len())
-            .any(|w| w == b"/Trapped /True")
-    );
+    assert!(info
+        .windows(b"/Trapped /True".len())
+        .any(|w| w == b"/Trapped /True"));
     assert_eq!(
         info.windows(b"/CreationDate".len())
             .filter(|w| *w == b"/CreationDate")
@@ -5474,9 +5473,7 @@ fn native_png_image_objects_and_decoded_pixels_match_pinned_pdftex() {
     assert!(
         contains_bytes(
             &pdf,
-            &[
-                255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90
-            ]
+            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90]
         ),
         "decoded RGB samples are not the mechanically generated pixels"
     );
@@ -7708,7 +7705,10 @@ fn manual_expansion_uses_real_expanded_tfms_and_keeps_identity_matrix() {
     verify_fonts(&run);
     for page in 0..2 {
         let stream = page_stream(&run, page);
-        assert!(!stream.contains(" Tm"), "unexpected synthesized scaling: {stream}");
+        assert!(
+            !stream.contains(" Tm"),
+            "unexpected synthesized scaling: {stream}"
+        );
     }
     // Successful load is the evidence that the real base+e TFMs were used:
     // a missing expanded TFM reports the ordinary font-load error.
@@ -7777,11 +7777,9 @@ fn pdf_protrusion_edges_match_source_for_fonts_sizes_and_line_shapes() {
     verify_against_oracle(&run);
     verify_fonts(&run);
     let streams: Vec<String> = (0..6).map(|page| page_stream(&run, page)).collect();
-    assert!(
-        streams
-            .iter()
-            .all(|stream| stream.contains("BT") && stream.contains("TJ"))
-    );
+    assert!(streams
+        .iter()
+        .all(|stream| stream.contains("BT") && stream.contains("TJ")));
     assert_ne!(streams[0], streams[1]);
     assert_ne!(streams[2], streams[3]);
 }

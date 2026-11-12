@@ -26,8 +26,10 @@ slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
 - `auto_expand_font` (`17411-17463`) allocates a new internal font and scales
   only the width, italic and kern tables by `round_xn_over_d(value,
   1000+e, 1000)`; height, depth, lig-kern, extensible, parameter and
-  character-info relationships stay shared.  `words` charges only
-  `nw+ni+nk`, matching `fmem_ptr`.  The `font_max`/`font_mem_size` checks
+  character-info relationships stay shared.  `\fontdimen` changes on the
+  base propagate to its automatic variants (the source's shared
+  `param_base`), and a dumped/reloaded variant re-syncs those shared tables
+  when it is reused.  `words` charges only `nw+ni+nk`, matching `fmem_ptr`.  The `font_max`/`font_mem_size` checks
   keep the source's stricter `>=` test for automatic expansion and the
   pinned 9000/8000000 configuration.
 - `load_expand_font` (`17522`) prefers an already loaded or real TFM named
@@ -84,6 +86,8 @@ has no such control sequence, as with any newly added primitive).
   - `m314-expand-edges`: ligatures, explicit and automatic kerns,
     discretionaries, math adjacency, nested boxes, mixed sizes, a form whose
     stream carries `Tm`, and leaders.
+  - `m314-expand-manual`: real (non-synthesized) expanded TFMs are loaded
+    from the fixture and keep the identity text matrix.
 - Trace oracles (`pdftex -ini -etex`, normalized): `14-font-expand-scan`
   (primitive printing, grouped declaration, limit rounding, code readback,
   level 1/2 box dumps) and the fatal/re-declaration cases
@@ -96,14 +100,23 @@ has no such control sequence, as with any newly added primitive).
 - Unit tests cover half-away-from-zero metric rounding, step quantization,
   the source split in word accounting, and lp/rp/ef aliasing.
 
+## Final check
+
+`cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 448 passed,
+0 failed, 12 ignored (239 PDF, 170 lib/unit, 329 gated traces plus format
+reload).  Log: `/tmp/opencode/lrs-expand-full-final.log`.  Default
+microtype evidence: [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md).
+
 ## Limits (documented, not silently approximated)
 
 - No VF-local expansion, PK bitmap scaling, TrueType expansion, font
   transforms/letterspacing, or `\pdfcopyfont`.  Microtype's
   `letterspacing`/`\pdfcopyfont` paths remain outside the claim.
-- Manually expanded real TFMs are supported by the same lookup rules, but
-  the committed package/PDF evidence exercises the automatic `autoexpand`
-  path.  Missing expanded TFMs report the ordinary font-load error.
+- Manually expanded real TFMs are supported by the same lookup rules and
+  gated by `m314-expand-manual` (real `cmr10+20`/`cmr10-20` TFMs and the
+  identity text matrix; a missing expanded TFM would report the ordinary
+  font-load error).  Missing expanded TFMs report the
+  ordinary font-load error.
 - The short-display/box-dump expansion annotation is implemented for
   diagnostics; exact byte identity of every exotic dump statistic remains
   outside the parity claim.
