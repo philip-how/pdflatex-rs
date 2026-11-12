@@ -1,0 +1,1165 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-12T22:47:11Z",
+ "reference": {
+  "engine": "pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), no shell escape",
+  "binary": "/home/philip/.TinyTeX/bin/x86_64-linux/pdflatex",
+  "binary_realpath": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "version": [
+   "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+   "kpathsea version 6.4.2",
+   "Copyright 2026 Han The Thanh (pdfTeX) et al."
+  ],
+  "kpathsea_version": "6.4.2",
+  "texlive": "TeX Live 2026; tlmgr revision 80687 (2026-10-18 13:24:31 +0200)",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment_effective": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "environment_note": "texbench.build.environment() sets these for every engine/tool invocation; the report process environment is not used.",
+  "tools": {
+   "bibtex": [
+    "BibTeX 0.99e (TeX Live 2026)",
+    "kpathsea version 6.4.2"
+   ],
+   "makeindex": [
+    "makeindex (TeX Live 2026); usage: makeindex [-ilqrcgLT] ..."
+   ],
+   "epstopdf": [
+    "epstopdf ($Id: epstopdf.pl 71777 2024-07-11 21:24:57Z karl $) 2.36",
+    "Copyright 2009-2024 Karl Berry et al."
+   ],
+   "ghostscript": [
+    "10.05.0"
+   ],
+   "biber": [
+    "not installed; biber-driven sources are reference-unavailable"
+   ]
+  },
+  "python": "Python 3.13.7",
+  "pymupdf": "1.26.7",
+  "harness_head": "38ee84253bc32d6e37cb6c47a728d28b64df3c79",
+  "harness_tree": "bench/texbench unchanged at the stage-2 branch head; runner/build/prepare public API only",
+  "generated_utc": "2026-11-12T22:49:32Z",
+  "pilot_pass_artifacts": "reference-results.json carries per-case pass/aux hashes, external-tool commands and external output hashes; raw pass logs/aux/PDFs are under reference-work/<id>/work/"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14517",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "fd7389372f8ca3c10a56b3f6cc7271776a8efc2be9e4c603f93449c649d051fe"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 80,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517/work/main.pdf",
+   "pdf_sha256": "00f4aa3909e86300ee64a297a2df5932cfe8157faa1d026fa40bc152899eaee9",
+   "auxiliary_sha256": {
+    "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+    "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "08823944afbc62f5c90c8ddab81685867c2f767eed6782969671261d07a68067",
+      "main.out": "6ee6581a6675f585b3ea1b6c0bbf29d1f4b97490f8c48850cb5276d19790d3df"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+      "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+      "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [],
+   "warnings": [
+    "Package aliascnt Warning: The package is obsolete. Check the documentation. on input line 62.",
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517/work/engine-pass-3.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14465",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "6b93d3cd8a5711e7166261d415ab07673209c80c23f03da2a713058cf5e3c358"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 19,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14465/work/main.pdf",
+   "pdf_sha256": "7738561c33cd384d1666e3edf5812b5d8cfc15ca5a64d17344fde29e8c5e6904",
+   "auxiliary_sha256": {
+    "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+    "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+    "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "1bb83344781c4034a41fc8bb25d345c0da59e17d839009bffc8e41e0cae8b9c6",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+      "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 1365) in paragraph at lines 9--15"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14465/work/engine-pass-3.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14469",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "22bec1a24a690e1b7287cb9d2b79f312bbcf26ef0db1b1203488a051d81076b6"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 27,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14469/work/main.pdf",
+   "pdf_sha256": "6ac5fa015bd540732d606b35685f73d4246284efca6f37f5a4139bede8b7339d",
+   "auxiliary_sha256": {
+    "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+    "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+    "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+      "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+      "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <3.75> not available",
+    "LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.75> not available",
+    "LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.75> not available",
+    "LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <3.75> not available",
+    "LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <3.75> not available",
+    "LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <7.5> not available",
+    "LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <3.75> not available",
+    "LaTeX Font Warning: Size substitutions with differences"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14469/work/engine-pass-2.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14480",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74"
+   },
+   "passes": 4,
+   "converged": true,
+   "pages": 6,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480/work/Pterodactyl_1020Group.pdf",
+   "pdf_sha256": "c08be1a029d49d6aa22f63a3130ef86b205891d0c8cb3858ee831048c37c144f",
+   "auxiliary_sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "b08b3808638cc803192f8161403a89766bb238d63c67bee134ffe0bae7b28842",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "3138fcfa50c1189e85b1836c26549da5fa8a8f68c67a7b09b5a30e506ce78373",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+      "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "Pterodactyl_1020Group"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 4492) in paragraph at lines 59--60",
+    "Underfull \\hbox (badness 2221) in paragraph at lines 88--89",
+    "Underfull \\hbox (badness 2478) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 1242) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 2057) in paragraph at lines 97--98",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+    "Overfull \\hbox (7.83319pt too wide) in paragraph at lines 145--160",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Underfull \\hbox (badness 1454) in paragraph at lines 10--13",
+    "Underfull \\hbox (badness 1406) in paragraph at lines 30--33",
+    "Overfull \\hbox (0.88588pt too wide) in paragraph at lines 30--33"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480/work/engine-pass-4.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14043",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 5,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043/work/main.pdf",
+   "pdf_sha256": "7bd91105eddfd5539bc3197acd4281011a2343d472a28d64b83fe82fd8f81736",
+   "auxiliary_sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "7312d6bd0165d7df9e3991e461618cbe92bd2bb767605403fbce6dac51f96891",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "d5b6a76f995bffad88ac5cdfd4e7bcc31e7f1c097b8b9046477d887e3a08f3ab"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+      "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 2772) in paragraph at lines 79--82",
+    "Underfull \\hbox (badness 1184) in paragraph at lines 99--102",
+    "Overfull \\hbox (1.02324pt too wide) in paragraph at lines 119--122"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043/work/engine-pass-3.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14486",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "8c383bb4382dbc13b9a43ad7f6ce9cea1da31658bd393e95fac51cd5d8c31100"
+   },
+   "reason": "missing_babel_french_language",
+   "error_excerpt": "Command exited 1: pdflatex\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494: Package babel Error: Unknown option 'french'.\nl.4494 \\bbl@tempb\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!\n/tex/generic/bitset/bitset.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def (/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/fr/babel-french.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/errbabel.def)\n\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494: Package babel Error: Unknown option 'french'.\n(babel)                Suggested actions:\n(babel)                * Make sure you haven\u2019t misspelled it\n(babel)                * Check in the babel manual that it's supported\n(babel)                * If supported and it's a language, you may\n(babel)                  need in some distributions a separate\n(babel)                  installation\n(babel)                * If installed, check there isn\u2019t an old\n(babel)                  version of the required files in your system\n(babel)                * If it's an unsupported language, create it with\n(babel)                  \\babelprovide (see the manual).\n\nSee the babel package documentation for explanation.\nType  H <return>  for immediate help.\n ...                                              \n                                                  \nl.4494 \\bbl@tempb\n                 \n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on SmallGapsPaper.log.\n",
+   "reason_detail": "Package babel Error: Unknown option 'french' (babel-french locale not installed); fatal, no PDF."
+  },
+  {
+   "id": "arxiv-2611.14440",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "71a41681e7553ea272f1650d49196d8abcf1e82892f5a5f6b96451c48ea8cf38"
+   },
+   "reason": "bibliography_style_conflict",
+   "error_excerpt": "Command exited 1: pdflatex\n./main.aux:252: Package natbib Error: Bibliography not compatible with author-year citations.\nl.252 ...and\\NAT@force@numbers{}\\NAT@force@numbers\n./main.aux:252:  ==> Fatal error occurred, no output PDF file produced!\n undefined on input line 606.\n\n\nPackage natbib Warning: Citation `yeshwanth2023scannetpp' on page 23 undefined on input line 606.\n\n\nPackage natbib Warning: Citation `shotton2013scene' on page 23 undefined on input line 606.\n\n\nPackage natbib Warning: Citation `wan2025wan' on page 23 undefined on input line 606.\n\n) [23] [24] (./checklist.tex\n\nLaTeX Warning: Reference `sec:experiments' on page 25 undefined on input line 16.\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd)\n\nLaTeX Warning: Reference `sec:conclusion' on page 25 undefined on input line 28.\n\n[25]\n\nLaTeX Warning: Reference `app:implementation' on page 26 undefined on input line 58.\n\n[26]\n\nLaTeX Warning: Reference `sec:experiments' on page 27 undefined on input line 95.\n\n\nLaTeX Warning: Reference `app:implementation' on page 27 undefined on input line 95.\n\n[27]\n\nLaTeX Warning: Reference `app:implementation' on page 28 undefined on input line 123.\n\n[28] [29]\n\nLaTeX Warning: Reference `app:assets_licenses' on page 30 undefined on input line 173.\n\n[30])\n\nPackage natbib Warning: There were undefined citations.\n\n[31] (./main.aux\n\nPackage natbib Warning: Citation(s) may have changed.\n(natbib)                Rerun to get citations correct.\n\n\n./main.aux:252: Package natbib Error: Bibliography not compatible with author-year citations.\n(natbib)                Press <return> to continue in numerical citation style.\n\nSee the natbib package documentation for explanation.\nType  H <return>  for immediate help.\n ...                                              \n                                                  \nl.252 ...and\\NAT@force@numbers{}\\NAT@force@numbers\n                                                  \n./main.aux:252:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "reason_detail": "Package natbib Error: Bibliography not compatible with author-year citations on the final pass; fatal, no PDF."
+  },
+  {
+   "id": "arxiv-2611.14003",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "70b22b57d0339e40d8d3e88e754b38bdabdc7661651d9365ae8a325f878b86f1"
+   },
+   "reason": "missing_bibtex_style",
+   "error_excerpt": "Command exited 2: bibtex\nThis is BibTeX, Version 0.99e (TeX Live 2026)\nThe top-level auxiliary file: root.aux\nI couldn't open style file IEEEtran.bst\n---line 124 of file root.aux\n : \\bibstyle{IEEEtran\n :                   }\nI'm skipping whatever remains of this command\nI found no style file---while reading file root.aux\n(There were 2 error messages)\n",
+   "reason_detail": "BibTeX: I couldn't open style file IEEEtran.bst; no bibliography, no PDF."
+  },
+  {
+   "id": "arxiv-2611.14464",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "1101c4801db31e217725699b07fd768ef7c6e5068fbecb53cee7516510725f72"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 14,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14464/work/main-2.pdf",
+   "pdf_sha256": "19a24fbceeddcf092d6308aa80692f3c7166807befea2e1a732402fa67601fbc",
+   "auxiliary_sha256": {
+    "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+    "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+      "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+      "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Overfull \\vbox (2.83968pt too high) has occurred while \\output is active []",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Underfull \\hbox (badness 1102) in paragraph at lines 1044--1044"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14464/work/engine-pass-2.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14011",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "7e0aa0c4dfa90f27bc385d3f25f3d835d7f2e771897617ac5c263058b4d74971"
+   },
+   "reason": "missing_package_bbm",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `bbm.sty' not found.\n./main.tex:63: Emergency stop.\nl.63 \\usepackage\n./main.tex:63:  ==> Fatal error occurred, no output PDF file produced!\n.TinyTeX/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/home/philip/.TinyTeX/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/home/philip/.TinyTeX/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathbbol.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mathtools.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/calc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mhsetup.sty))\n\n! LaTeX Error: File `bbm.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:63: Emergency stop.\n<read *> \n         \nl.63 \\usepackage\n                {siunitx}^^M\n./main.tex:63:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF."
+  },
+  {
+   "id": "arxiv-2611.14333",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "30265836159a40c9127c8370b4bc390a8a47d559c0181f1e8a0cd449d592db4f"
+   },
+   "passes": 4,
+   "converged": true,
+   "pages": 23,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14333/work/main.pdf",
+   "pdf_sha256": "f096f0820424d6a18398786d1ba6c16bcfc570509303eae3b6517461de5d2e85",
+   "auxiliary_sha256": {
+    "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+    "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+    "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "84e6bdf7e6b9ce3d2a35689c9d09d6a2e71310b8f1642bf5883d03d98e8a36fc",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "014642d36e5982ca01a7f570e19d16b401f72b387ed37c60ac4a4930d589e1d3",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+      "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14333/work/engine-pass-4.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14123",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "c65e4dc6b2f3cf617c2afcde085c2c213bf8bd2bacab92ce02a48616525a4268"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 24,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14123/work/main.pdf",
+   "pdf_sha256": "4cb6b39eea0033d100c4c0fef749c7eddde6da7a0786bf2cd3bdb9f26f75f7c2",
+   "auxiliary_sha256": {
+    "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+    "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+    "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "b7afd5b8538dc2af897c3d29180a5d1041e294db75c30869c7905c22f3defacd",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+      "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+     }
+    }
+   ],
+   "warnings": [
+    "Overfull \\hbox (5.44516pt too wide) in paragraph at lines 292--294",
+    "Overfull \\hbox (3.11148pt too wide) in paragraph at lines 303--306",
+    "Overfull \\hbox (4.40337pt too wide) in paragraph at lines 308--310",
+    "Overfull \\hbox (8.41727pt too wide) in paragraph at lines 395--396",
+    "Overfull \\hbox (2.77841pt too wide) in paragraph at lines 395--396",
+    "Overfull \\hbox (3.91331pt too wide) in paragraph at lines 615--616",
+    "Overfull \\hbox (0.84554pt too wide) in paragraph at lines 644--645"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14123/work/engine-pass-3.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14248",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "e3cc838871688281fd4911f511a035d0d81e063839e060ef72fe642221c52349"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 30,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14248/work/sp_star_20261110.pdf",
+   "pdf_sha256": "57733468f1e92caf08ed84f2614e9c545ca0b7f2c84653fed3271ed080493de7",
+   "auxiliary_sha256": {
+    "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+    "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+      "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+      "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [],
+   "warnings": [
+    "Class amsart Warning: Abstract should precede \\maketitle in AMS document classes; reported on input line 29."
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14248/work/engine-pass-2.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.13485",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "bfc13af33f716c4e75b7d02273c5b87d530ac051b4d4d64fd08043596fdd82de"
+   },
+   "reason": "missing_package_bbm",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `bbm.sty' not found.\n./definition.tex:18: Emergency stop.\nl.18 \\usepackage\n./definition.tex:18:  ==> Fatal error occurred, no output PDF file produced!\nuniquecounter.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mdframed/mdframed.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/zref/zref-abspage.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/zref/zref-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/auxhook/auxhook.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/needspace/needspace.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mdframed/md-frame-0.mdf)) (./definition.tex (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/longtable.sty)\n\n! LaTeX Error: File `bbm.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./definition.tex:18: Emergency stop.\n<read *> \n         \nl.18 \\usepackage\n                {amsbsy}^^M\n./definition.tex:18:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF."
+  },
+  {
+   "id": "arxiv-2611.14483",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "e2b2d32088f3b698b8ac9e1157c868d101643a79bc875f534fbdda9e13454b4c"
+   },
+   "passes": 4,
+   "converged": true,
+   "pages": 10,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14483/work/main.pdf",
+   "pdf_sha256": "7419a9c9fd3625f4bf8d8208828b8b29fced89f0dfdae76a1fcd25c5378aaea6",
+   "auxiliary_sha256": {
+    "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+    "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+    "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "3241c3b7669e0ebaa3ff9dd1421027b80127001e053c3b04fead2b41bc174d6e",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "451617ec46138cb8ebaddbec684f0d3f8428026321a0636c4c09401fa09db526",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+      "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\vbox (badness 3078) has occurred while \\output is active []",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Underfull \\vbox (badness 1189) has occurred while \\output is active []"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14483/work/engine-pass-4.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14125",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "46000cda705c390724a1380eb89532324a682c1393317e75d4d9a4e79052b7a5"
+   },
+   "passes": 4,
+   "converged": true,
+   "pages": 26,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14125/work/main_siegel.pdf",
+   "pdf_sha256": "4a12527efbff95f6553f45abc3c843411d4d73a049038fccdd46343efbe8dfd1",
+   "auxiliary_sha256": {
+    "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+    "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+    "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main_siegel.aux": "218b6c593eea57855f5fa1574e7c6d05a98b1f34e7f1fd22ad08dd637410e2f6",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "68b37c4535e544dc0fca07cc902c1a1589c51545952aa972b32433314500e39c"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main_siegel.aux": "69cc5a05ba60cca7c7ee328550b5da3562826e007dc001cf33c9326f5c3e5ea9",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+      "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main_siegel"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14125/work/engine-pass-4.txt",
+   "reason": null,
+   "error_excerpt": null
+  },
+  {
+   "id": "arxiv-2611.14515",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "48e1dbade6d1025a2bb4947827f8f1ceafd968c72265929137f2408f87ea7fb6"
+   },
+   "passes": 4,
+   "converged": true,
+   "pages": 25,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14515/work/main.pdf",
+   "pdf_sha256": "692e80f2653983d6f56802cc9ae5ac4c5d8edb3736efdc357743f3a229a0642b",
+   "auxiliary_sha256": {
+    "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+    "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+    "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "main.aux": "9f6a023e458e76f54fdb58ee22823d4cb9fc36bf7af89d223ef979f501ed6ed4",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "main.aux": "9c20e3dbe40ec6f0f1eb8c31225b8d5fcdadaa2e9f40cba12fda0b2cff69b928",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    },
+    {
+     "pass": 4,
+     "sha256": {
+      "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+      "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 2,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 3,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    },
+    {
+     "pass": 4,
+     "files": {
+      "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+     }
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Overfull \\vbox (1.88577pt too high) has occurred while \\output is active []"
+   ],
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14515/work/engine-pass-4.txt",
+   "reason": null,
+   "error_excerpt": null
+  }
+ ]
+}
