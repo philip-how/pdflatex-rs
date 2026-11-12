@@ -1344,6 +1344,10 @@ impl<'a> LineBreaker<'a> {
         self.vm.pack_begin_line = mode_line;
         self.append_par_fill();
         self.init_line_widths();
+        // tex.web §816 <Get ready to start>: the background is computed once
+        // per paragraph, before the pass loop.  The emergency pass adds its
+        // stretch to this array and later passes must keep it.
+        self.init_background();
         // pdftex.web `<Get ready to start>`: these are initialized once per
         // line_break, not per pass.
         if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1 {
@@ -1708,10 +1712,10 @@ impl<'a> LineBreaker<'a> {
         };
     }
 
-    fn create_initial_active(&mut self) {
-        // §818: the starting active node needs no passive node.  Each pass
-        // re-arms the infinite-shrinkage warning.
-        self.no_shrink_error_yet = true;
+    fn init_background(&mut self) {
+        // tex.web §816 `<Get ready to start>` / §817 `check_shrinkage`:
+        // `\leftskip`/`\rightskip` background is measured once per paragraph,
+        // before the pass loop, so the emergency pass can add to it.
         let mut background = [0i32; 8];
         let mut left = self.vm.eqtb.glue_par(LEFT_SKIP_CODE);
         let mut right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
@@ -1750,7 +1754,13 @@ impl<'a> LineBreaker<'a> {
         background[6] = 0;
         background[7] = 0;
         self.background = background;
-        self.active_width = background;
+    }
+
+    fn create_initial_active(&mut self) {
+        // §818: the starting active node needs no passive node.  Each pass
+        // re-arms the infinite-shrinkage warning.
+        self.no_shrink_error_yet = true;
+        self.active_width = self.background;
 
         self.entries.truncate(1);
         self.entries[0] = Entry::Active {

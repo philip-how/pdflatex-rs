@@ -1,0 +1,18 @@
+\input prelude
+% §817/§818: the \leftskip/\rightskip background is measured once per
+% paragraph, before the pass loop.  The emergency pass adds its stretch to
+% that background, and the next pass must not rewrite it.
+\font\tenrm=cmr10 \tenrm
+\hsize=100pt \parindent=0pt
+\pretolerance=-1 \tolerance=9999 \emergencystretch=30pt
+\showboxdepth=2 \showboxbreadth=20
+\tracingparagraphs=1
+\setbox0=\vbox{\noindent aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll\par}
+\tracingparagraphs=0
+\showbox0
+% Neighbour branch: an ordinary paragraph whose first pass succeeds must
+% keep the normal (unmodified) background.
+\hsize=215pt \emergencystretch=0pt \pretolerance=10000 \tolerance=10000
+\setbox0=\vbox{\noindent aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll\par}
+\showbox0
+\end
