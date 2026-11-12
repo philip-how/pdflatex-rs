@@ -1,0 +1,15 @@
+% M3.13 an imported replacement whose program is unavailable copies the
+% source font and must not pin the map entry.  A later valid = replacement
+% is therefore accepted and used by a fresh source-document inclusion.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=150bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfmapline{}
+\pdfmapline{+cmr10 CMR10 <missing.pfb}
+\immediate\pdfximage{source.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\pdfmapline{=cmr10 CMR10 <cmbx10.pfb}
+\immediate\pdfximage{source2.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

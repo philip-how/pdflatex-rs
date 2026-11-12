@@ -5883,6 +5883,29 @@ fn empty_pdfmapline_blocks_the_default_map_before_first_use() {
 }
 
 #[test]
+fn failed_imported_replacement_does_not_pin_the_map_entry() {
+    let run = run_clean(
+        "m313-map-import-missing",
+        "m313-map-import-missing",
+    );
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-import-missing");
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    assert_eq!(descriptors.len(), 2, "{facts}");
+    assert!(
+        facts.contains("name=CMR10") && facts.contains("name=CMBX10"),
+        "page 2 must select the later valid replacement, not copy CMR10 again:\n{facts}"
+    );
+    assert!(
+        !run.log.contains("has been used, replace/delete not allowed"),
+        "an unavailable replacement must not pin the unused map entry:\n{}",
+        run.log
+    );
+}
+
+#[test]
 fn imported_replacement_pins_the_map_entry_after_first_use() {
     let run = run_clean("m313-map-import", "m313-map-import");
     verify_against_oracle(&run);
@@ -5916,6 +5939,48 @@ fn imported_replacement_uses_a_replaced_unused_map_entry() {
         "the pre-import replacement must select the bold program:\n{facts}"
     );
     assert!(!run.log.contains("has been used"), "{}", run.log);
+}
+
+#[test]
+fn mapfile_argument_and_suffix_keep_raw_filename_bytes() {
+    let run = run_clean("m313-map-bytefile", "m313-map-bytefile");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-bytefile");
+    let facts = font_object_facts(&run);
+    assert!(
+        facts.contains("name=CMR10") && !run.log.contains("cannot open font map file"),
+        "the 0xE9 map argument must resolve byte-exactly through the .map suffix:\n{facts}\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn missing_raw_byte_map_name_does_not_collide_with_another() {
+    let run = run_fixture("m313-map-bytecollision", "m313-map-bytecollision");
+    assert!(!run.success, "the 0xFF name must not resolve:\n{}", run.log);
+    assert!(
+        run.log.contains("cannot open font map file")
+            && run.log.contains("font cmr10 is not in pdftex.map"),
+        "a missing raw byte name must fail, not select the 0xE9 file:\n{}",
+        run.log
+    );
+    assert!(!run.pdf().exists());
+}
+
+#[test]
+fn mapfile_program_and_encoding_fields_keep_raw_bytes() {
+    let run = run_clean("m313-map-byteprogram", "m313-map-byteprogram");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m313-map-byteprogram");
+    assert!(
+        !run.log.contains("cannot open font map file")
+            && !run.log.contains("Type 1 font file not found")
+            && !run.log.contains("encoding file not found"),
+        "the raw-byte map, PFB and .enc names must all resolve exactly:\n{}",
+        run.log
+    );
 }
 
 #[test]
