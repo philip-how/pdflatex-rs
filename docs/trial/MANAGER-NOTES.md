@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T15:51:11Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T16:05:42Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -83,9 +83,21 @@ andp17/20delimiter failures closed. Source extracts+newtraces/PDForacles pass.
 Rootdate00df138 independentlyvalidatedlayout+ricci strict2/2gate+target+aux;
 /home/philip/Developer/latex-rs-artifacts/array-rules-2026-11-12/date-cases/.
 
-Next integratefont16822db+math3303aac overlatesttrial, retainallparentassets,
-verifycombinedfinalsuite+retainedformat+selectedrealpapers, then ONE scoped
-SolHIGH review coveringnewVF/sourceencoding+smallarray/hyph/mathdelta.
+Integrationb1cee42f completed6ed607609c6e2d3226a787d2ae60c6de0f16b345,
+t3/integrate-engine-tracks, UNMERGED pending ONE batched SolHIGH review.
+Testedsource97f1a6d; finalheadonlyadds75linedocsrecord. Bothfont16822db and
+math3303aac ancestors; sourcefilesbyteidentical torespectiveparent. Only
+pdf_shipout.rs testadditions conflicted, resolvedadditively; no newenginefix.
+Final477passed0failed16ignored,180lib250PDF24format332gates, exactunion.
+Evidence /tmp/opencode/integration-engine-tracks-2026-11-13/ andversioned
+INTEGRATION-2026-11-13.md. Retained31realmap/runtimeformatgates pass.
+FivepagecombinedTimesVF+quotedhyph+oplimits+mathvrulecrosscase strictgate/
+target/font/aux pass. ActualAdam15p/GAN9p/Shor28p strictgate+target+EVERYPASSaux
+pass; layout+ricci strict2/2pass. Nobroadcorpus/benchmarkcampaign repeated.
+Next batchedHIGHreview newVF parser/executor/sourceencodingunion/importpolicy
+plus narrowarray/hyph/opdimension lifecycle, sourceexactintegers/IDs/reset.
+Do notrerunwhole477suite orpaper campaign; targetedindependentoracles suffice.
+No activepaidDeepSeekchildren; reviewnext, noimplementationstubs/bypass.
 No full100-document/corpus/benchmarkclaim; existing13case campaign isbounded.
 After reviewedmerge fixgenuine remainingcorpusblockers (attention margin-kern
 queries, resnet alignment, higgs physicalEncodingvariant, bert differences).
