@@ -18,6 +18,11 @@ Present: `FontInfo` (`crates/lrs-vm/src/fonts.rs:93-140`, no lp/rp/ef fields); `
 
 ## Proposed single first slice (protrusion only)
 
+Manager note: this is a staged research proposal, not an approved complete
+microtype contract. Default level-2 behavior requires the additional line-break
+consumer described below. Verify source/probes before implementing; do not
+claim default microtype parity from the level-1 subset.
+
 1. Add `lp_codes/rp_codes/ef_codes: [i16;256]`-style fields (or sparse map) to `FontInfo`, defaults 0/0/1000; register three primitives; extend scan/readback and print; clamp exactly.
 2. Add a margin-kern node (or Kern subtype) carrying `font`, `character`, `side`; include it in hpack width and node copy/free/format/shipout paths.
 3. At `justify_line` line assembly, after leftskip/rightskip placement and before hpack, for `pdfprotrudechars>0` find the actual edge char with source-faithful skip/disc/box descent, compute `round_xn_over_d(quad(font), code, 1000)`, and insert the negative kern.
