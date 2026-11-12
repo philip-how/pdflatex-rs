@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T21:25:27Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T21:42:48Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -116,11 +116,27 @@ unattempted, no stubshipout/relabelledPASSING. Applicablecorelogandbackend
 checks needexplicitprotocolscope/profiledifferences, notblanketnormalization.
 NoDVI/backendfeaturetasklaunched; corpusbreadthremainspriority. Readinessis
 notconformancecertification anddoesnotestablishnativeTeXcore failure.
-Corpusinventory+pilot taska8e75ce2-0ae6-4b00-88be-d67a43eff81d stillactive;
-do notpoll/duplicate; completionwakesmanager. Hardstop00:55Z unchanged,
-nextpreparationresultdoesnotneednewgenuineformat/full493rerun.
-Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
-No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
+Corpusexpansiona8e75ce2 completed4340da27c1886c460e5146d495a5d1685e282441,
+report/manifests mergedDOCSONLY.100arXivmetadata(20pinned+80metadataonly)+3CTAN;
+23hashpinnedsources,13newreference-readypilots(10arxiv+3CTAN),10reference-
+unavailablemissingassets/packages/knownconflictsrecordednotnativefailures.
+Newpilot11/13gate+targetpass,12/13target,13/13EVERYPASSaux;184pages32passes.
+Together8oldrealpapers+13newready=21realreference-readydocs, not100complete.
+Original5smokesremainseparate, no generated/duplicatepadding.
+WorkerbinaryprovenancecaveatwasHASHALGORITHMMIXUP: manageractualsha256is
+1be3215aa5cc47af5e6c15e9cc11c4362ad5d33b7e66c2b15b4f388269f657e6 exactly
+reviewedcheckpoint; reportedaca3f66...isSHA1ofSAMEfile. Correctedreport,
+no uncertainbinary/stalecodeissue. FormatSHA32e813...same. Raw
+/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/.
+Next2independentboundedsource/reprofixes: BeamerDarmstadttransparencyresource
+lifecycle/pgfsmasknumbering vsunusedExtGState; DenseNetincludedPDFInfoDict
+ModDatecopiedasCreationDate. Bothsmallrepros retainedandmustbeconfirmedat
+sourceobjects/primitiveobservables, notharnesssuppression/namecalibration.
+Genericcopyinghasnodate-keybranch, sodon'tassumeactualrootbeforetrace.
+Noengine/harnesschangesinpilot; engineremainsf1be957reviewed493/338gates,
+nextfeaturesunmergeduntilonebatchedHIGH. Hardstop00:55Z stillenabled/bound,
+noactivepaidchildrenatcheckpoint; nexttwofixtracks. NoTRIPacceptanceclaim,
+no full493rerun/formatrebuildneededforthereportmerge.
 
 ## Operating lessons
 
