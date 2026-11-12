@@ -32,8 +32,12 @@ pub const FROZEN_RELAX: usize = FROZEN_CONTROL_SEQUENCE + 7;
 pub const END_WRITE: usize = FROZEN_CONTROL_SEQUENCE + 8;
 pub const FROZEN_DONT_EXPAND: usize = FROZEN_CONTROL_SEQUENCE + 9;
 /// §220/§1254: `font_id_base + f` is the frozen identifier of font `f`;
-/// `\nullfont` is font 0's identifier.  The 256 slots match `font_base..
-/// undefined_control_sequence` in tex.web.
+/// `\nullfont` is font 0's identifier.  The first 256 font ids use the
+/// permanent slots between `font_id_base` and `frozen_primitive`.  TeX
+/// reserves `font_max+1` identifiers after the hash region; this engine's
+/// hash table grows without a fixed ceiling, so ids beyond these 256 slots
+/// are given frozen slots appended to the cs table (and deliberately kept
+/// out of its hash), never addresses inside the interned-name region.
 pub const FONT_ID_BASE: usize = FROZEN_CONTROL_SEQUENCE + 10;
 pub const FROZEN_NULL_FONT: usize = FONT_ID_BASE;
 pub const FONT_ID_SLOTS: usize = 256;
@@ -1133,6 +1137,24 @@ impl CsTable {
         self.names[index] = Some(name.to_vec());
     }
 
+    /// Append a frozen slot outside the hash table.  Used for font ids
+    /// beyond the permanent `font_id_base..frozen_primitive` range; the
+    /// slot is stable for the life of the state and later interned names
+    /// are allocated after it.
+    fn alloc_slot(&mut self, name: &[u8]) -> CsId {
+        let cs = CsId(self.names.len() as u32);
+        self.names.push(Some(name.to_vec()));
+        cs
+    }
+
+    /// True when `cs` was interned as a user-visible name in `\hash`.
+    fn is_interned(&self, cs: CsId) -> bool {
+        match self.name(cs) {
+            Some(name) => self.hash.get(name) == Some(&cs),
+            None => false,
+        }
+    }
+
     /// Look up an already-interned name without inserting it.
     fn lookup(&self, name: &[u8]) -> Option<CsId> {
         if name.len() == 1 {
@@ -1272,6 +1294,16 @@ impl<T: Clone> RegFile<T> {
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
+    /// Frozen identifiers for font ids at or above [`FONT_ID_SLOTS`].
+    ///
+    /// The low ids have permanent eqtb addresses (`font_id_base + f`), as
+    /// in §220.  Higher ids cannot: this engine interns multiletter names
+    /// dynamically instead of imposing tex.web's fixed `hash_size`, so
+    /// `font_id_base + f` would fall inside the name region.  Such slots
+    /// are allocated at the end of the cs table, outside its hash, and
+    /// mapped here.  The mapping is derived from that invariant after a
+    /// format load; it is not part of the `.lfmt` layout.
+    font_id_cs: BTreeMap<u32, CsId>,
     /// Names passed to `Registry::primitive`/`Vm::primitive`, in byte order.
     /// Kept as plain data so `lrs-vm --list-primitives` reports exactly what
     /// the engine registered (undefined names and frozen ids do not count).
@@ -1361,6 +1393,7 @@ impl Eqtb {
         let Eqtb {
             cs,
             meanings,
+            font_id_cs: _,
             primitive_names,
             primitives,
             save_stack,
@@ -1488,9 +1521,10 @@ impl Eqtb {
             .map(|r| resolver.resolve(r))
             .collect::<Result<Vec<_>, _>>()?;
         let toks_regs = toks_regs.restore_format(resolver)?;
-        Ok(Eqtb {
+        let mut eqtb = Eqtb {
             cs,
             meanings,
+            font_id_cs: BTreeMap::new(),
             primitive_names,
             primitives,
             save_stack,
@@ -1519,7 +1553,9 @@ impl Eqtb {
             box_regs,
             par_shape,
             par_shape_level,
-        })
+        };
+        eqtb.rebuild_font_id_cs();
+        Ok(eqtb)
     }
 }
 
@@ -1528,6 +1564,7 @@ impl Eqtb {
         let mut eqtb = Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
+            font_id_cs: BTreeMap::new(),
             primitive_names: BTreeSet::new(),
             primitives: HashMap::new(),
             save_stack: Vec::new(),
@@ -1644,19 +1681,62 @@ impl Eqtb {
         self.cs.name(cs)
     }
 
+    /// The frozen identifier token for font `f` (§1254).
+    ///
+    /// Fonts 0..255 keep the permanent address `font_id_base + f`.
+    /// Higher ids get a slot appended to the cs table, outside its hash,
+    /// so the identifier can never alias an interned control sequence.
+    pub fn font_identifier_cs(&mut self, font: FontId) -> CsId {
+        let f = font.0;
+        if (f as usize) < FONT_ID_SLOTS {
+            return CsId((FONT_ID_BASE + f as usize) as u32);
+        }
+        if let Some(&cs) = self.font_id_cs.get(&f) {
+            return cs;
+        }
+        let cs = self.cs.alloc_slot(format!("FONT{f}").as_bytes());
+        if cs.0 as usize >= self.meanings.len() {
+            self.meanings.resize(cs.0 as usize + 1, Meaning::undefined());
+        }
+        self.meanings[cs.0 as usize] = Meaning {
+            cmd: cmd::SET_FONT,
+            payload: Payload::Font(font),
+            level: Level::ONE,
+        };
+        self.font_id_cs.insert(f, cs);
+        cs
+    }
+
     /// §1254/§1257: `eqtb[font_id_base+f]:=eqtb[u]; font_id_text(f):=t`.
     /// `\the<font>` yields this frozen identifier, not the user's name.
     pub fn define_font_identifier(&mut self, font: FontId, id_text: &str) {
-        let index = FONT_ID_BASE + font.0 as usize;
-        if index >= self.meanings.len() {
-            self.meanings.resize(index + 1, Meaning::undefined());
-        }
+        let index = self.font_identifier_cs(font).0 as usize;
         self.meanings[index] = Meaning {
             cmd: cmd::SET_FONT,
             payload: Payload::Font(font),
             level: Level::ONE,
         };
         self.cs.set_name(index, id_text.as_bytes());
+    }
+
+    /// Restore the high-font-id mapping from the cs table.  Frozen slots
+    /// are the `SET_FONT` entries outside the hash; user-visible names are
+    /// always interned there (§220 keeps the two regions disjoint).
+    fn rebuild_font_id_cs(&mut self) {
+        self.font_id_cs.clear();
+        for index in HASH_BASE..self.cs.names.len() {
+            let cs = CsId(index as u32);
+            if self.cs.is_interned(cs) {
+                continue;
+            }
+            if let Some(meaning) = self.meanings.get(index) {
+                if meaning.cmd == cmd::SET_FONT {
+                    if let Payload::Font(font) = meaning.payload {
+                        self.font_id_cs.insert(font.0, cs);
+                    }
+                }
+            }
+        }
     }
 
     /// Look up a name without creating a control sequence.
@@ -2177,5 +2257,50 @@ impl Eqtb {
         self.cur_group = group;
         self.cur_level = next;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TokenList;
+
+    #[test]
+    fn high_font_identifiers_never_alias_interned_names() {
+        let mut eqtb = Eqtb::new();
+        let user = eqtb.id_lookup(b"user.control.sequence");
+        let user_meaning = Meaning::new(cmd::CALL, Payload::Macro(TokenList::default()));
+        eqtb.assign_meaning(user, user_meaning.clone(), true);
+
+        let mut high_slots = Vec::new();
+        for f in 0..300u32 {
+            let font = FontId(f);
+            let cs = eqtb.font_identifier_cs(font);
+            eqtb.define_font_identifier(font, &format!("name{f}"));
+            // Reinstalling a font with a new user identifier must not move
+            // its frozen identifier token.
+            eqtb.define_font_identifier(font, &format!("again{f}"));
+            assert_eq!(eqtb.font_identifier_cs(font), cs);
+            if f < FONT_ID_SLOTS as u32 {
+                assert_eq!(cs.0 as usize, FONT_ID_BASE + f as usize);
+            } else {
+                assert!(!eqtb.cs.is_interned(cs));
+                assert_eq!(eqtb.meaning(cs).cmd, cmd::SET_FONT);
+                assert_eq!(eqtb.meaning(cs).payload.font(), Some(font));
+                high_slots.push((f, cs));
+            }
+        }
+
+        // Loading high-numbered fonts must leave earlier control sequences
+        // byte-identical (§220's font identifiers follow the name region).
+        assert_eq!(eqtb.meaning(user).cmd, user_meaning.cmd);
+        assert_eq!(eqtb.meaning(user).payload, user_meaning.payload);
+
+        // The format dump does not serialize the mapping; it is recovered
+        // from the unnamed-by-hash SET_FONT slots in the cs table.
+        eqtb.rebuild_font_id_cs();
+        for (f, cs) in high_slots {
+            assert_eq!(eqtb.font_identifier_cs(FontId(f)), cs);
+        }
     }
 }
