@@ -33,8 +33,15 @@ Report /tmp/type1-scoped-review/REVIEW.md. copy_expand_params overwrites
 preloadedrealTFMparams andrebindingreusedautofont; set_font_param infers
 aliasfromruntimeblink whichresetsonload, losingpersistentparam_base sharing.
 Repairtask e129bc1e completed0a305c04fbb40c79d4f024b0c6f5d384468a577b
-on t3/persist-font-parameter-identity, pushedorigin/clean. Unmergedpending
-ONEfocusedSolHIGHparameter/schema recheck. TypedFontParamTableId+Statepool
+on t3/persist-font-parameter-identity, pushedorigin/clean. Unmerged: focusedHIGH455eb60c confirmedoriginalidentitybugsFIXED butfound
+oneP2per-fontinterwordgluecache missing. /tmp/param-review-crosscase/REVIEW.md.
+Sharedpoolreadcannotbypassfont_glue[f]; onlyfontnamedbywritingfontdimen2..4
+invalidatesitscache, otheraliasesretaincachedspacingdespitesharednewvalues.
+Sourcefont_gluecopiesonnewautoFontandpersistsindumps (verifyexactsource).
+NarrowDeepSeekrepair introducescorrectper-fontcache/invalidation/serialization,
+schema31reservednewpersistentfield, rejects0..30 andfreshgenuineformat.
+No sourcechangesmerged; prior240PDF455suitepass baselineonly. Afterrepair
+onefocusedcache/schema recheck, notalloldexpansionmath/PDFreaudit. TypedFontParamTableId+Statepool
 persistsactualtableidentity; FontInfo param_count separatelypreservessource
 bounds. OnlynewautoExpandshare, realTFMfresh, reuseneverreparents. Runtime
 cfg/codesstillreset. Schema30reject0..29inclactual29, typedinvalidhandle/count
