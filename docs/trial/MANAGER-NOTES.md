@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T22:32:59Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T22:39:12Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -166,7 +166,15 @@ Inheritedfree-entry/tombstoneupstreambehaviorremainsoutsidefix, notrepaired
 orcertifiedbythisscope. No date-key/harness/exemption changes. Source/vendor
 mergedtreeexactc8e214e; finaltestuniononlyaddsexistingmainBeamerfixture.
 Rootfull log /home/philip/.cache/latex-rs-build-tmp/metadata-beamer-union-full.log.
-NorepeatedDenseNetcorpus/legacycampaign ornewGPTaudit.
+NorepeatedDenseNetcorpus/legacycampaign ornewGPTaudit. Merged4575410,
+full498/0/18/gates338 onactualunion, no sourceconflicts/oldtestdrop.
+NextparallelREFERENCE-ONLYstage2corpusintake: existingstage1candidateinventory
+80metadata-only entries, pinandcompileadditionalnonduplicaterealPDFLaTeXdocs,
+no nativeengine/harness/testsourcechanges. Aimnext10-20readycaseprovenance,
+actualsourceavailability/status not100inventorypadding. Do notrerunexisting
+21readyrealcasesorslowobjectstreamwork withanotherRustbuild. Beamerbackend
+9cf65f0f remainsactive; nextcodecompletionreviewseparate. Bothhardstop00:55Z,
+sourceintakestop/checkpointby00:40Z. Notes/task updatedforpricingpause.
 Objectstreamoutput9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71 active from8053562;
 sourcecontract/runtimeoutputallocationwork, do notpoll/duplicate. Itmustpull
 latesttrialaftermetadatareadermerge. Hardstop00:55Z+checkpoint5minrequired;
