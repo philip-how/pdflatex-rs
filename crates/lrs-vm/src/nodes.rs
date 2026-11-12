@@ -59,6 +59,12 @@ pub const PAGE_BOX_THERE: u8 = 2;
 pub enum PackMode {
     Exactly,
     Additional,
+    /// pdfTeX `cal_expand_ratio` (`pdftex.web:20652`): first pass that
+    /// computes the line's font-expansion ratio.
+    CalExpandRatio,
+    /// pdfTeX `subst_ex_font` (`pdftex.web:20654`): re-pack with the
+    /// expanded fonts selected by the just-computed ratio.
+    SubstExFont,
 }
 
 impl PackMode {
@@ -2558,6 +2564,16 @@ impl Vm {
     /// result or moved to the adjustment list) and returns the new hlist.
     /// `w` is in scaled points; `last_badness` is left as TeX leaves it.
     pub fn hpack(&mut self, list: Option<NodeId>, w: i32, m: PackMode) -> NodeId {
+        self.hpack_with_ratio(list, w, m, 0)
+    }
+
+    fn hpack_with_ratio(
+        &mut self,
+        list: Option<NodeId>,
+        w: i32,
+        m: PackMode,
+        font_expand_ratio_in: i32,
+    ) -> NodeId {
         self.last_badness = 0;
         let mut total_stretch = [0i32; 4];
         let mut total_shrink = [0i32; 4];
@@ -2565,6 +2581,12 @@ impl Vm {
         let mut head = list;
         let mut prev: Option<NodeId> = None;
         let mut p = list;
+        // pdfTeX `font_stretch`/`font_shrink`/`font_expand_ratio`/
+        // `prev_char_p` (`pdftex.web:20924-20931`).
+        let mut font_stretch = 0i32;
+        let mut font_shrink = 0i32;
+        let mut font_expand_ratio = font_expand_ratio_in;
+        let mut prev_char_p: Option<NodeId> = None;
         while let Some(id) = p {
             let next = self.nodes.link(id);
             let node = self.nodes.get(id).cloned();
@@ -2592,6 +2614,19 @@ impl Vm {
             }
             match node {
                 Some(Node::Char { font, character }) => {
+                    if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont) {
+                        prev_char_p = Some(id);
+                        if m == PackMode::CalExpandRatio {
+                            font_stretch += self.char_stretch(font, character);
+                            font_shrink += self.char_shrink(font, character);
+                        } else {
+                            self.do_subst_font(id, font_expand_ratio);
+                        }
+                    }
+                    let (font, character) = match self.nodes.get(id) {
+                        Some(Node::Char { font, character }) => (*font, *character),
+                        _ => (font, character),
+                    };
                     x += self.font(font).char_width(character);
                     h = h.max(self.font(font).char_height(character));
                     d = d.max(self.font(font).char_depth(character));
@@ -2632,8 +2667,87 @@ impl Vm {
                         }
                     }
                 }
-                Some(Node::Kern { width, .. }) => x += width,
-                Some(Node::MarginKern { width, .. }) => x += width,
+                Some(Node::Kern { width, subtype }) => {
+                    if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont)
+                        && subtype == NORMAL
+                    {
+                        if m == PackMode::CalExpandRatio {
+                            font_stretch += self.kern_stretch(prev_char_p, id);
+                            font_shrink += self.kern_shrink(prev_char_p, id);
+                        } else if font_expand_ratio != 0 {
+                            let k = if font_expand_ratio > 0 {
+                                self.kern_stretch(prev_char_p, id)
+                            } else {
+                                self.kern_shrink(prev_char_p, id)
+                            };
+                            if k != 0 {
+                                if let Some(next) = next {
+                                    let left = match prev_char_p.and_then(|p| self.nodes.get(p)) {
+                                        Some(Node::Char { font, character }) => {
+                                            Some((*font, *character))
+                                        }
+                                        Some(Node::Ligature { font, character, .. }) => {
+                                            Some((*font, *character))
+                                        }
+                                        _ => None,
+                                    };
+                                    let right = match self.nodes.get(next) {
+                                        Some(Node::Char { character, .. }) => Some(*character),
+                                        Some(Node::Ligature { character, .. }) => Some(*character),
+                                        _ => None,
+                                    };
+                                    if let (Some((font, lc)), Some(rc)) = (left, right) {
+                                        let new_width = self.font(font).get_kern(lc, rc);
+                                        if let Some(Node::Kern { width, .. }) =
+                                            self.nodes.get_mut(id)
+                                        {
+                                            *width = new_width;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let width = match self.nodes.get(id) {
+                        Some(Node::Kern { width, .. }) => *width,
+                        _ => width,
+                    };
+                    x += width;
+                }
+                Some(Node::MarginKern {
+                    width,
+                    font,
+                    character,
+                    side,
+                }) => {
+                    match m {
+                        PackMode::CalExpandRatio => {
+                            let stretch_font = self.subst_font_for(font, character, 1000);
+                            if stretch_font != font {
+                                font_stretch += -width
+                                    - self.font_char_pw(stretch_font, character, side);
+                            }
+                            let shrink_font = self.subst_font_for(font, character, -1000);
+                            if shrink_font != font {
+                                font_shrink += -width
+                                    - self.font_char_pw(shrink_font, character, side);
+                            }
+                            x += width;
+                        }
+                        PackMode::SubstExFont => {
+                            let new_font = self.subst_font_for(font, character, font_expand_ratio);
+                            let new_width = -self.font_char_pw(new_font, character, side);
+                            if let Some(Node::MarginKern { width, font, .. }) =
+                                self.nodes.get_mut(id)
+                            {
+                                *font = new_font;
+                                *width = new_width;
+                            }
+                            x += new_width;
+                        }
+                        _ => x += width,
+                    }
+                }
                 Some(Node::Math { width, .. }) => x += width,
                 Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     width,
@@ -2655,14 +2769,57 @@ impl Vm {
                 Some(Node::Ligature {
                     font, character, ..
                 }) => {
+                    if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont) {
+                        prev_char_p = Some(id);
+                        if m == PackMode::CalExpandRatio {
+                            font_stretch += self.char_stretch(font, character);
+                            font_shrink += self.char_shrink(font, character);
+                        } else {
+                            self.do_subst_font(id, font_expand_ratio);
+                        }
+                    }
+                    let (font, character) = match self.nodes.get(id) {
+                        Some(Node::Ligature { font, character, .. }) => (*font, *character),
+                        _ => (font, character),
+                    };
                     x += self.font(font).char_width(character);
                     h = h.max(self.font(font).char_height(character));
                     d = d.max(self.font(font).char_depth(character));
+                }
+                Some(Node::Disc { .. }) => {
+                    if m == PackMode::SubstExFont {
+                        self.do_subst_font(id, font_expand_ratio);
+                    }
                 }
                 _ => {}
             }
             prev = Some(id);
             p = next;
+        }
+        if m == PackMode::CalExpandRatio {
+            // `pdftex.web:21151-21170` and `21218-21237`: when the line's
+            // excess is handled by normal-order glue, the whole excess is
+            // assigned to font expansion and the line is re-packed with the
+            // substituted fonts.  If no ratio results, the ordinary pack
+            // below (including diagnostics) is the source's fallthrough.
+            let excess = w - x;
+            let ratio = if excess > 0
+                && Self::stretch_order(&total_stretch) == NORMAL
+                && font_stretch > 0
+            {
+                crate::pdf::content::divide_scaled(excess, font_stretch, 3).0
+            } else if excess < 0
+                && Self::stretch_order(&total_shrink) == NORMAL
+                && font_shrink > 0
+            {
+                crate::pdf::content::divide_scaled(excess, font_shrink, 3).0
+            } else {
+                0
+            };
+            if ratio != 0 {
+                let ratio = ratio.clamp(-1000, 1000);
+                return self.hpack_with_ratio(list, w, PackMode::SubstExFont, ratio);
+            }
         }
         let mut b = BoxNode::empty(0);
         b.height = h;

@@ -1184,7 +1184,7 @@ enum Entry {
     },
     Delta {
         link: usize,
-        width: [i32; 6],
+        width: [i32; 8],
     },
     Free,
 }
@@ -1206,11 +1206,23 @@ struct LineBreaker<'a> {
     printed_node: Option<NodeId>,
     pass_number: i32,
 
-    active_width: [i32; 6],
-    cur_active_width: [i32; 6],
-    background: [i32; 6],
-    break_width: [i32; 6],
+    /// pdfTeX `active_width[1..8]`; the last two entries are the total
+    /// font stretch/shrink (`pdftex.web:24372-24378`).
+    active_width: [i32; 8],
+    cur_active_width: [i32; 8],
+    background: [i32; 8],
+    break_width: [i32; 8],
     disc_width: i32,
+    disc_font_stretch: i32,
+    disc_font_shrink: i32,
+    /// `max_stretch_ratio`/`max_shrink_ratio`/`cur_font_step`
+    /// (`pdftex.web:20543-20546`).  Initialized once per `line_break`, not
+    /// per pass.
+    max_stretch_ratio: i32,
+    max_shrink_ratio: i32,
+    cur_font_step: i32,
+    /// `prev_char_p`: predecessor used by `kern_stretch`/`kern_shrink`.
+    prev_char_p: Option<NodeId>,
 
     threshold: i32,
     second_pass: bool,
@@ -1282,11 +1294,17 @@ impl<'a> LineBreaker<'a> {
             passive: None,
             printed_node: Some(temp_head),
             pass_number: 0,
-            active_width: [0; 6],
-            cur_active_width: [0; 6],
-            background: [0; 6],
-            break_width: [0; 6],
+            active_width: [0; 8],
+            cur_active_width: [0; 8],
+            background: [0; 8],
+            break_width: [0; 8],
             disc_width: 0,
+            disc_font_stretch: 0,
+            disc_font_shrink: 0,
+            max_stretch_ratio: -1,
+            max_shrink_ratio: -1,
+            cur_font_step: -1,
+            prev_char_p: None,
             threshold: 0,
             second_pass: false,
             final_pass: false,
@@ -1323,6 +1341,13 @@ impl<'a> LineBreaker<'a> {
         self.vm.pack_begin_line = mode_line;
         self.append_par_fill();
         self.init_line_widths();
+        // pdftex.web `<Get ready to start>`: these are initialized once per
+        // line_break, not per pass.
+        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1 {
+            self.max_stretch_ratio = -1;
+            self.max_shrink_ratio = -1;
+            self.cur_font_step = -1;
+        }
 
         self.threshold = self.vm.eqtb.int_par(PRETOLERANCE_CODE);
         if self.threshold >= 0 {
@@ -1366,11 +1391,20 @@ impl<'a> LineBreaker<'a> {
                         self.prev_p = Some(p);
                         let mut q = Some(p);
                         while let Some(c) = q {
-                            let Some(Node::Char { font, character }) = self.vm.nodes.get(c) else {
+                            let Some(Node::Char { font, character }) =
+                                self.vm.nodes.get(c).cloned()
+                            else {
                                 break;
                             };
-                            let w = self.vm.font(*font).char_width(*character);
+                            let w = self.vm.font(font).char_width(character);
                             self.active_width[0] += w;
+                            if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
+                                && self.check_expand_pars(font)
+                            {
+                                self.prev_char_p = Some(c);
+                                self.active_width[6] += self.vm.char_stretch(font, character);
+                                self.active_width[7] += self.vm.char_shrink(font, character);
+                            }
                             q = self.vm.nodes.link(c);
                         }
                         cur_p = q;
@@ -1430,37 +1464,76 @@ impl<'a> LineBreaker<'a> {
                             }
                         }
                         self.active_width[0] += width;
+                        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
+                            && subtype == crate::nodes::NORMAL
+                        {
+                            self.active_width[6] +=
+                                self.vm.kern_stretch(self.prev_char_p, p);
+                            self.active_width[7] +=
+                                self.vm.kern_shrink(self.prev_char_p, p);
+                        }
                     }
                     Some(Node::Ligature {
                         font, character, ..
                     }) => {
                         self.active_width[0] += self.vm.font(font).char_width(character);
+                        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
+                            && self.check_expand_pars(font)
+                        {
+                            self.prev_char_p = Some(p);
+                            self.active_width[6] += self.vm.char_stretch(font, character);
+                            self.active_width[7] += self.vm.char_shrink(font, character);
+                        }
                     }
                     Some(Node::Disc {
                         replace_count,
                         pre_break,
                         post_break,
                     }) => {
+                        let level2 = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
                         let mut disc_width = 0;
+                        let mut disc_stretch = 0;
+                        let mut disc_shrink = 0;
                         if let Some(first) = pre_break {
                             let mut s = Some(first);
                             while let Some(id) = s {
-                                disc_width += self.node_width(id);
+                                self.accumulate_node(
+                                    id,
+                                    &mut disc_width,
+                                    &mut disc_stretch,
+                                    &mut disc_shrink,
+                                    level2,
+                                    1,
+                                );
                                 s = self.vm.nodes.link(id);
                             }
                             self.disc_width = disc_width;
+                            self.disc_font_stretch = disc_stretch;
+                            self.disc_font_shrink = disc_shrink;
                             self.active_width[0] += disc_width;
+                            self.active_width[6] += disc_stretch;
+                            self.active_width[7] += disc_shrink;
                             self.try_break(self.vm.eqtb.int_par(HYPHEN_PENALTY_CODE), true);
                             self.active_width[0] -= disc_width;
+                            self.active_width[6] -= disc_stretch;
+                            self.active_width[7] -= disc_shrink;
                         } else {
                             self.disc_width = 0;
+                            self.disc_font_stretch = 0;
+                            self.disc_font_shrink = 0;
                             self.try_break(self.vm.eqtb.int_par(EX_HYPHEN_PENALTY_CODE), true);
                         }
                         let mut r = replace_count;
                         let mut s = self.vm.nodes.link(p);
                         while r > 0 {
                             if let Some(id) = s {
-                                self.active_width[0] += self.node_width(id);
+                                let mut w = 0;
+                                let mut st = 0;
+                                let mut sh = 0;
+                                self.accumulate_node(id, &mut w, &mut st, &mut sh, level2, 1);
+                                self.active_width[0] += w;
+                                self.active_width[6] += st;
+                                self.active_width[7] += sh;
                                 s = self.vm.nodes.link(id);
                             }
                             r -= 1;
@@ -1626,7 +1699,7 @@ impl<'a> LineBreaker<'a> {
         // §818: the starting active node needs no passive node.  Each pass
         // re-arms the infinite-shrinkage warning.
         self.no_shrink_error_yet = true;
-        let mut background = [0i32; 6];
+        let mut background = [0i32; 8];
         let mut left = self.vm.eqtb.glue_par(LEFT_SKIP_CODE);
         let mut right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
         for spec in [&mut left, &mut right] {
@@ -1661,6 +1734,8 @@ impl<'a> LineBreaker<'a> {
         background[1 + left.stretch_order as usize] += left.stretch;
         background[1 + right.stretch_order as usize] += right.stretch;
         background[5] = left.shrink + right.shrink;
+        background[6] = 0;
+        background[7] = 0;
         self.background = background;
         self.active_width = background;
 
@@ -1697,6 +1772,9 @@ impl<'a> LineBreaker<'a> {
         self.best_line = 0;
         self.actual_looseness = 0;
         self.fewest_demerits = AWFUL_BAD;
+        self.prev_char_p = None;
+        self.disc_font_stretch = 0;
+        self.disc_font_shrink = 0;
     }
 
     fn clean_entries(&mut self) {
@@ -1794,6 +1872,107 @@ impl<'a> LineBreaker<'a> {
         }
     }
 
+    /// `check_expand_pars` (`pdftex.web:20662`): paragraph-wide step and
+    /// limit agreement.  `max_stretch_ratio`/`max_shrink_ratio`/
+    /// `cur_font_step` are initialized once by `run`.
+    fn check_expand_pars(&mut self, font: FontId) -> bool {
+        let info = match self.vm.font_expand.get(font) {
+            Some(info) => info.clone(),
+            None => return false,
+        };
+        if info.step == 0 || (info.stretch.is_none() && info.shrink.is_none()) {
+            return false;
+        }
+        if self.cur_font_step < 0 {
+            self.cur_font_step = info.step;
+        } else if self.cur_font_step != info.step {
+            self.vm.pdf_error_scan(
+                "font expansion",
+                "using fonts with different step of expansion in one paragraph is not allowed",
+            );
+            return false;
+        }
+        if let Some(k) = info.stretch {
+            let ratio = self
+                .vm
+                .font_expand
+                .get(k)
+                .map(|k| k.expand_ratio)
+                .unwrap_or(0);
+            if self.max_stretch_ratio < 0 {
+                self.max_stretch_ratio = ratio;
+            } else if self.max_stretch_ratio != ratio {
+                self.vm.pdf_error_scan(
+                    "font expansion",
+                    "using fonts with different limit of expansion in one paragraph is not allowed",
+                );
+                return false;
+            }
+        }
+        if let Some(k) = info.shrink {
+            let ratio = -self
+                .vm
+                .font_expand
+                .get(k)
+                .map(|k| k.expand_ratio)
+                .unwrap_or(0);
+            if self.max_shrink_ratio < 0 {
+                self.max_shrink_ratio = ratio;
+            } else if self.max_shrink_ratio != ratio {
+                self.vm.pdf_error_scan(
+                    "font expansion",
+                    "using fonts with different limit of expansion in one paragraph is not allowed",
+                );
+                return false;
+            }
+        }
+        true
+    }
+
+    /// `@<Add the width of node |s| to |disc_width|@>` and its subtract
+    /// variants (`pdftex.web:24950-25020`, `25554-25695`).  Characters and
+    /// ligatures contribute their expansion-width difference; normal kerns
+    /// contribute the implicit-kern stretch through `prev_char_p`.
+    fn accumulate_node(
+        &mut self,
+        id: NodeId,
+        width: &mut i32,
+        stretch: &mut i32,
+        shrink: &mut i32,
+        level2: bool,
+        sign: i32,
+    ) {
+        let node = self.vm.nodes.get(id).cloned();
+        match node {
+            Some(Node::Char { font, character }) => {
+                *width += sign * self.vm.font(font).char_width(character);
+                if level2 && self.check_expand_pars(font) {
+                    self.prev_char_p = Some(id);
+                    *stretch += sign * self.vm.char_stretch(font, character);
+                    *shrink += sign * self.vm.char_shrink(font, character);
+                }
+            }
+            Some(Node::Ligature {
+                font, character, ..
+            }) => {
+                *width += sign * self.vm.font(font).char_width(character);
+                if level2 && self.check_expand_pars(font) {
+                    self.prev_char_p = Some(id);
+                    *stretch += sign * self.vm.char_stretch(font, character);
+                    *shrink += sign * self.vm.char_shrink(font, character);
+                }
+            }
+            Some(Node::Kern { width: kw, subtype }) => {
+                *width += sign * kw;
+                if level2 && subtype == crate::nodes::NORMAL {
+                    *stretch += sign * self.vm.kern_stretch(self.prev_char_p, id);
+                    *shrink += sign * self.vm.kern_shrink(self.prev_char_p, id);
+                }
+            }
+            _ => *width += sign * self.node_width(id),
+        }
+    }
+
     fn check_shrinkage(&mut self, id: NodeId) {
         let Some(Node::Glue { spec, .. }) = self.vm.nodes.get(id) else {
             return;
@@ -1864,7 +2043,7 @@ impl<'a> LineBreaker<'a> {
         loop {
             let r = self.entry_link(prev_r);
             if matches!(self.entries.get(r), Some(Entry::Delta { .. })) {
-                for k in 0..6 {
+                for k in 0..8 {
                     self.cur_active_width[k] += self.delta_width(r, k);
                 }
                 prev_prev_r = prev_r;
@@ -1888,8 +2067,35 @@ impl<'a> LineBreaker<'a> {
                 self.compute_new_line_width(l, &mut old_l, &mut line_width);
             }
             let mut shortfall = line_width - self.cur_active_width[0];
-            if self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 1 {
+            let protrude = self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE);
+            if protrude > 1 {
                 shortfall += self.total_pw(r, self.cur_p);
+            }
+            if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1 && shortfall != 0 {
+                let mut margin_kern_stretch = 0;
+                let mut margin_kern_shrink = 0;
+                if protrude > 1 {
+                    (margin_kern_stretch, margin_kern_shrink) =
+                        self.margin_kern_variations();
+                }
+                let total_font_stretch =
+                    self.cur_active_width[6] + margin_kern_stretch;
+                let total_font_shrink = self.cur_active_width[7] + margin_kern_shrink;
+                if shortfall > 0 && total_font_stretch > 0 {
+                    let max = self.max_stretch_ratio / self.cur_font_step;
+                    if total_font_stretch > shortfall {
+                        shortfall = (total_font_stretch / max) / 2;
+                    } else {
+                        shortfall -= total_font_stretch;
+                    }
+                } else if shortfall < 0 && total_font_shrink > 0 {
+                    let max = self.max_shrink_ratio / self.cur_font_step;
+                    if total_font_shrink > -shortfall {
+                        shortfall = -((total_font_shrink / max) / 2);
+                    } else {
+                        shortfall += total_font_shrink;
+                    }
+                }
             }
             let (b, fit_class) = self.badness_and_fitness(shortfall);
             let mut artificial_demerits = false;
@@ -2136,6 +2342,38 @@ impl<'a> LineBreaker<'a> {
         left + right
     }
 
+    /// `@<Calculate variations of marginal kerns@>` (`pdftex.web:20619`).
+    /// The source uses `left_pw` for both stored edge characters; keep that
+    /// asymmetry because it feeds level-2 badness.
+    fn margin_kern_variations(&mut self) -> (i32, i32) {
+        let mut stretch = 0;
+        let mut shrink = 0;
+        for (font, character) in [self.last_leftmost_char, self.last_rightmost_char]
+            .into_iter()
+            .flatten()
+        {
+            let expanded = self.vm.subst_font_for(font, character, 1000);
+            if expanded != font {
+                stretch += self
+                    .vm
+                    .font_char_pw(font, character, crate::nodes::MarginSide::Left)
+                    - self
+                        .vm
+                        .font_char_pw(expanded, character, crate::nodes::MarginSide::Left);
+            }
+            let shrunk = self.vm.subst_font_for(font, character, -1000);
+            if shrunk != font {
+                shrink += self
+                    .vm
+                    .font_char_pw(shrunk, character, crate::nodes::MarginSide::Left)
+                    - self
+                        .vm
+                        .font_char_pw(font, character, crate::nodes::MarginSide::Left);
+            }
+        }
+        (stretch, shrink)
+    }
+
     /// `char_pw` (`pdftex.web:20866`): `round_xn_over_d(quad(font), code,
     /// 1000)` for a character or ligature at one margin.  The character
     /// identity is recorded for a following `new_margin_kern`.
@@ -2279,7 +2517,7 @@ impl<'a> LineBreaker<'a> {
         }
         // Insert a delta node to prepare for breaks at cur_p.
         if matches!(self.entries.get(*prev_r), Some(Entry::Delta { .. })) {
-            for k in 0..6 {
+            for k in 0..8 {
                 if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
                     width[k] = width[k] - self.cur_active_width[k] + self.break_width[k];
                 }
@@ -2290,9 +2528,9 @@ impl<'a> LineBreaker<'a> {
             let q = self.entries.len();
             self.entries.push(Entry::Delta {
                 link: r,
-                width: [0; 6],
+                width: [0; 8],
             });
-            for k in 0..6 {
+            for k in 0..8 {
                 if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(q) {
                     width[k] = self.break_width[k] - self.cur_active_width[k];
                 }
@@ -2342,9 +2580,9 @@ impl<'a> LineBreaker<'a> {
             let q = self.entries.len();
             self.entries.push(Entry::Delta {
                 link: r,
-                width: [0; 6],
+                width: [0; 8],
             });
-            for k in 0..6 {
+            for k in 0..8 {
                 if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(q) {
                     width[k] = self.cur_active_width[k] - self.break_width[k];
                 }
@@ -2366,21 +2604,30 @@ impl<'a> LineBreaker<'a> {
                     ..
                 }) = self.vm.nodes.get(cur).cloned()
                 {
+                    let level2 = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
+                    let mut width = self.break_width[0];
+                    let mut stretch = self.break_width[6];
+                    let mut shrink = self.break_width[7];
                     let mut v = cur;
                     let mut t = replace_count;
                     while t > 0 {
                         if let Some(n) = self.vm.nodes.link(v) {
                             v = n;
                         }
-                        self.break_width[0] -= self.node_width(v);
+                        self.accumulate_node(v, &mut width, &mut stretch, &mut shrink, level2, -1);
                         t -= 1;
                     }
                     let mut p = post_break;
                     while let Some(n) = p {
-                        self.break_width[0] += self.node_width(n);
+                        self.accumulate_node(n, &mut width, &mut stretch, &mut shrink, level2, 1);
                         p = self.vm.nodes.link(n);
                     }
-                    self.break_width[0] += self.disc_width;
+                    width += self.disc_width;
+                    stretch += self.disc_font_stretch;
+                    shrink += self.disc_font_shrink;
+                    self.break_width[0] = width;
+                    self.break_width[6] = stretch;
+                    self.break_width[7] = shrink;
                     s = if post_break.is_none() {
                         self.vm.nodes.link(v)
                     } else {
@@ -2420,7 +2667,7 @@ impl<'a> LineBreaker<'a> {
         if *prev_r == 0 {
             let r2 = self.entry_link(0);
             if matches!(self.entries.get(r2), Some(Entry::Delta { .. })) {
-                for k in 0..6 {
+                for k in 0..8 {
                     self.active_width[k] += self.delta_width(r2, k);
                 }
                 self.cur_active_width = self.active_width;
@@ -2430,17 +2677,17 @@ impl<'a> LineBreaker<'a> {
         } else if matches!(self.entries.get(*prev_r), Some(Entry::Delta { .. })) {
             let r2 = self.entry_link(*prev_r);
             if r2 == 0 {
-                for k in 0..6 {
+                for k in 0..8 {
                     self.cur_active_width[k] -= self.delta_width(*prev_r, k);
                 }
                 self.set_entry_link(*prev_prev_r, 0);
                 self.entries[*prev_r] = Entry::Free;
                 *prev_r = *prev_prev_r;
             } else if matches!(self.entries.get(r2), Some(Entry::Delta { .. })) {
-                for k in 0..6 {
+                for k in 0..8 {
                     self.cur_active_width[k] += self.delta_width(r2, k);
                 }
-                for k in 0..6 {
+                for k in 0..8 {
                     let combined = self.delta_width(*prev_r, k) + self.delta_width(r2, k);
                     if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
                         width[k] = combined;
@@ -2657,7 +2904,14 @@ impl<'a> LineBreaker<'a> {
         self.vm.adjust_active = true;
         self.vm.adjust_head = None;
         self.vm.adjust_tail = None;
-        let just_box = self.vm.hpack(line, cur_width, PackMode::Exactly);
+        // `pdftex.web:26044`: level 1 expands after the break, level 2 has
+        // already shaped the break with the font stretch/shrink widths.
+        let pack_mode = if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 0 {
+            PackMode::CalExpandRatio
+        } else {
+            PackMode::Exactly
+        };
+        let just_box = self.vm.hpack(line, cur_width, pack_mode);
         self.vm.adjust_active = false;
         if let Some(Node::HList(b)) = self.vm.nodes.get_mut(just_box) {
             b.shift = cur_indent;

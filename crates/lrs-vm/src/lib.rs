@@ -17,6 +17,7 @@ pub mod eqtb;
 pub mod error;
 pub mod expand;
 pub mod expr;
+pub mod font_expand;
 pub mod fonts;
 pub mod host;
 pub mod hyph;
@@ -365,6 +366,11 @@ pub struct Vm {
     /// dumped.  Kept outside `State` for the same observable behaviour and
     /// so expanded-font aliasing can share one typed table later.
     pub(crate) font_codes: crate::fonts::FontCodeStore,
+    /// pdfTeX `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/
+    /// `expand_ratio`/`auto_expand` C arrays.  Like the code bases they are
+    /// not part of `FontInfo` serialization and `load_fmt_file` starts them
+    /// empty (`pdftex.web:33088-33108`).
+    pub(crate) font_expand: crate::font_expand::FontExpandStore,
     /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
     /// lazily initialized, and reset by format load.
     pub(crate) pdf_color: crate::pdf::color::ColorStacks,
@@ -615,6 +621,7 @@ impl Vm {
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             font_codes: crate::fonts::FontCodeStore::default(),
+            font_expand: crate::font_expand::FontExpandStore::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_regex: crate::pdfregex::MatchState::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),

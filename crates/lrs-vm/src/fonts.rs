@@ -91,6 +91,36 @@ impl FontCodeStore {
         self.bindings.clear();
     }
 
+    /// `init_font_base` for an unbound font: lazily allocate the 0/0/1000
+    /// defaults.  `copy_expand_params` calls this on the base font before
+    /// aliasing an expanded font.
+    pub fn ensure(&mut self, font: FontId) -> FontCodeId {
+        let index = font.0 as usize;
+        if self.bindings.len() <= index {
+            self.bindings.resize(index + 1, None);
+        }
+        match self.bindings[index] {
+            Some(id) => id,
+            None => {
+                let id = FontCodeId(self.tables.len() as u32);
+                self.tables.push(FontCodeTable::default());
+                self.bindings[index] = Some(id);
+                id
+            }
+        }
+    }
+
+    /// Bind `font` to an already allocated table (`copy_expand_params`'s
+    /// `pdf_font_ef_base[k] := pdf_font_ef_base[f]`).  Any previous binding
+    /// is replaced exactly like the source's raw index assignment.
+    pub fn bind(&mut self, font: FontId, id: FontCodeId) {
+        let index = font.0 as usize;
+        if self.bindings.len() <= index {
+            self.bindings.resize(index + 1, None);
+        }
+        self.bindings[index] = Some(id);
+    }
+
     fn bound(&self, font: FontId) -> Option<&FontCodeTable> {
         let id = (*self.bindings.get(font.0 as usize)?)?;
         self.tables.get(id.0 as usize)
@@ -132,6 +162,10 @@ pub const NO_TAG: u8 = 0;
 pub const LIG_TAG: u8 = 1;
 pub const LIST_TAG: u8 = 2;
 pub const EXT_TAG: u8 = 3;
+/// `kern_flag`/`stop_flag` (`tex.web` §571): a kern instruction has
+/// `op_byte>=kern_flag`; `skip_byte>=stop_flag` ends the scan.
+const KERN_FLAG: u8 = 128;
+const STOP_FLAG: u8 = 128;
 
 /// One `char_info_word` (§571): three table indices and the tag/remainder.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -311,6 +345,43 @@ impl FontInfo {
             self.italics[self.char_info(c).italic_index as usize]
         } else {
             0
+        }
+    }
+
+    /// pdfTeX `get_kern` (`pdftex.web:20726`): the explicit kern between two
+    /// characters in this font's ligature/kern program, or zero when the
+    /// program has no matching kern step.  Ligature instructions are not
+    /// returned; only `op_byte>=kern_flag` steps count.
+    pub fn get_kern(&self, left: u8, right: u8) -> i32 {
+        let info = self.char_info(left);
+        if info.tag != LIG_TAG {
+            return 0;
+        }
+        let mut k = info.remainder as usize;
+        let Some(first) = self.lig_kern.get(k) else {
+            return 0;
+        };
+        if first.skip_byte > STOP_FLAG {
+            k = 256 * first.op_byte as usize + first.remainder as usize;
+        }
+        loop {
+            let Some(inst) = self.lig_kern.get(k) else {
+                return 0;
+            };
+            if inst.next_char == right && inst.skip_byte <= STOP_FLAG && inst.op_byte >= KERN_FLAG {
+                return inst
+                    .kern_index()
+                    .and_then(|index| self.kern.get(index))
+                    .copied()
+                    .unwrap_or(0);
+            }
+            if inst.skip_byte == 0 {
+                k += 1;
+            } else if inst.skip_byte >= STOP_FLAG {
+                return 0;
+            } else {
+                k += inst.skip_byte as usize + 1;
+            }
         }
     }
 }
@@ -833,7 +904,14 @@ impl crate::Vm {
         }
     }
 
-    fn report_font_error(&mut self, u: CsId, nom: &str, aire: &str, s: i32, err: TfmError) {
+    pub(crate) fn report_font_error(
+        &mut self,
+        u: CsId,
+        nom: &str,
+        aire: &str,
+        s: i32,
+        err: TfmError,
+    ) {
         self.start_font_error_message(u, nom, aire, s);
         self.print_str(err.message());
         self.help(&[
@@ -846,7 +924,7 @@ impl crate::Vm {
         self.error();
     }
 
-    fn report_font_no_room(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
+    pub(crate) fn report_font_no_room(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
         self.start_font_error_message(u, nom, aire, s);
         self.print_str(" not loaded: Not enough room left");
         self.help(&[

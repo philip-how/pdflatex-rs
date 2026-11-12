@@ -220,6 +220,12 @@ impl Vm {
         // therefore sees the getter defaults 0/0/1000; runtime assignments
         // are not restored by the public format-load path.
         self.font_codes.reset();
+        // `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/
+        // `expand_ratio`/`auto_expand` are likewise C arrays that
+        // `store_fmt_file` does not dump.  Expanded `font_info` metrics may
+        // survive in `State::fonts`, but their expansion configuration and
+        // code aliasing start fresh.
+        self.font_expand.reset();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
         // `\pdfmatch`'s statics (`sub_match_count`, `pmatch`, `match_string`,
         // `last_match_succeeded`) are C globals not written by
