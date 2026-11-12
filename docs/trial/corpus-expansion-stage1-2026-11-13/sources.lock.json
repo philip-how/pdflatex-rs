@@ -1,0 +1,916 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-11-12T21:40:00Z",
+  "items": [
+    {
+      "id": "arxiv-1301.3781",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1301.3781v3",
+      "revision": "1301.3781v3",
+      "archive_sha256": "8faa2579a086b62256f58eefdfce0284f213f3f67c153e21273f0846752089f1",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1301.3781-1301.3781v3.source",
+      "filetree_sha256": "8b4ea1f8ecf72ebd004c9394afcc8ec093faeee00f2f3bc21da383ff9478fc09",
+      "main_tex": "efficient-v22.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips12submit_e",
+        "times",
+        "url",
+        "epsfig"
+      ],
+      "features": [
+        "word embeddings",
+        "tables",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "missing_bib_database",
+        "error_excerpt": "Command exited 2: bibtex\nThis is BibTeX, Version 0.99e (TeX Live 2026)\nThe top-level auxiliary file: efficient-v22.aux\nI couldn't open database file strings.bib\n---line 81 of file efficient-v22.aux\n : \\bibdata{strings\n :                 ,refs}\nI'm skipping whatever remains of this command\nI found no database files---while reading file efficient-v22.aux\nI found no \\bibstyle command---while reading "
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1301.3781"
+    },
+    {
+      "id": "arxiv-1207.0580",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1207.0580v1",
+      "revision": "1207.0580v1",
+      "archive_sha256": "a70aa2487a0736f49d951d991598bb5c36866a9f2350754e6dd011ad3add8efe",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1207.0580-1207.0580v1.source",
+      "filetree_sha256": "6bd66fac50c3d6dbfb084accab5ac7d144ff30d73a4de2da1f75680efc156e0d",
+      "main_tex": "dropout.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "scicite",
+        "times",
+        "subfig",
+        "epsfig",
+        "amsmath",
+        "hyperref"
+      ],
+      "features": [
+        "dropout",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 18,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1207.0580"
+    },
+    {
+      "id": "arxiv-1502.03167",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1502.03167v3",
+      "revision": "1502.03167v3",
+      "archive_sha256": "85cef6b37735cb1e60654d3090149c6253fb6d4fe9598c3166e0797001007249",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1502.03167-1502.03167v3.source",
+      "filetree_sha256": "a75e990a005397010a4fba113b4bcc05b2cd33353256de058189b1b5709cf353",
+      "main_tex": "arx.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "times",
+        "graphicx",
+        "epstopdf",
+        "subfigure",
+        "natbib",
+        "algorithm",
+        "algorithmic",
+        "hyperref",
+        "framed",
+        "amsmath",
+        "array",
+        "stackengine",
+        "geometry"
+      ],
+      "features": [
+        "batch normalization",
+        "math",
+        "figures",
+        "tables"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "source_package_definition_conflict",
+        "error_excerpt": "Command exited 1: pdflatex\n./arx.tex:12: LaTeX Error: Command \\theHalgorithm already defined.\nl.12 ...ommand{\\theHalgorithm}{\\arabic{algorithm}}\n./arx.tex:12:  ==> Fatal error occurred, no output PDF file produced!\natex/algorithms/algorithmic.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty) (/home/philip/."
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1502.03167"
+    },
+    {
+      "id": "arxiv-1312.6114",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1312.6114v11",
+      "revision": "1312.6114v11",
+      "archive_sha256": "aade6b4c1f34dfc8216241c52e1c5463db1c31377aa735d53cc3413d2e27de53",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1312.6114-1312.6114v11.source",
+      "filetree_sha256": "c55e8844f53c547d740efcbf63f0e92d420036df07547c38fee3ceb7309283ec",
+      "main_tex": "iclr14_sva.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips13submit_e",
+        "times",
+        "hyperref",
+        "url",
+        "verbatim",
+        "graphicx",
+        "caption",
+        "subcaption",
+        "algorithm",
+        "algpseudocode",
+        "amsthm",
+        "amsmath",
+        "amsfonts",
+        "amssymb",
+        "tikz"
+      ],
+      "features": [
+        "variational inference",
+        "math",
+        "figures",
+        "tables"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 14,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1312.6114"
+    },
+    {
+      "id": "arxiv-1405.5397",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1405.5397v2",
+      "revision": "1405.5397v2",
+      "archive_sha256": "2e915984b1b7906106cc61b50970766a2b328881fa253cc41255eca4e1973171",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1405.5397-1405.5397v2.source",
+      "filetree_sha256": "07eaf3001c9777f19bca0b752dcaf9577bca0b64f671cfcf6b21723a581bcfdb",
+      "main_tex": "bijection_2nd_submission.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "amssymb",
+        "amsfonts",
+        "amsmath",
+        "amsthm",
+        "graphicx",
+        "subfigure",
+        "psfrag"
+      ],
+      "features": [
+        "word vectors",
+        "math",
+        "figures",
+        "EPS"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "eps_requires_conversion_without_shell_escape",
+        "error_excerpt": "Command exited 1: pdflatex\n./bijection_2nd_submission.tex:1386: Package pdftex.def Error: File `block-eps-converted-to.pdf' not found: using draft setting.\nl.1386 \\includegraphics[scale=.6]{block.eps}\n./bijection_2nd_submission.tex:1386:  ==> Fatal error occurred, no output PDF file produced!\n on page 19 undefined on input line 1214.\n\n[19]\n\nLaTeX Warning: Citation `LLbook' on page 20 undefined on "
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1405.5397"
+    },
+    {
+      "id": "arxiv-1511.06434",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1511.06434v2",
+      "revision": "1511.06434v2",
+      "archive_sha256": "665d6627844a360afd5b2a5ec3279c8db0620ce3bf2812a8ae897ab967d3edbb",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1511.06434-1511.06434v2.source",
+      "filetree_sha256": "5e49685936ebaab6c8e1b585e3efbdd73165d456e0ef621832490197eea972f9",
+      "main_tex": "iclr2016_conference.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "iclr2016_conference",
+        "times",
+        "hyperref",
+        "url",
+        "graphicx"
+      ],
+      "features": [
+        "generative models",
+        "images",
+        "math",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 16,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1511.06434"
+    },
+    {
+      "id": "arxiv-1409.3215",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1409.3215v3",
+      "revision": "1409.3215v3",
+      "archive_sha256": "217509f4dfc4903aebbfdbb825db7ada30a904891b11f58a2181902074c35c35",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1409.3215-1409.3215v3.source",
+      "filetree_sha256": "981dd668339178524a584410e875276baab8ed5b5db370aacf21c414ddb14dec",
+      "main_tex": "nips2014.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips14submit_e",
+        "times",
+        "graphicx",
+        "url",
+        "amsmath",
+        "amssymb",
+        "bibhacks"
+      ],
+      "features": [
+        "sequence-to-sequence",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "eps_requires_conversion_without_shell_escape",
+        "error_excerpt": "Command exited 1: pdflatex\n./introduction.tex:85: Package pdftex.def Error: File `Diagram1-eps-converted-to.pdf' not found: using draft setting.\nl.85 ...raphics[width=0.9\\textwidth]{Diagram1.eps}\n./introduction.tex:85:  ==> Fatal error occurred, no output PDF file produced!\ntation `le12' on page 1 undefined on input line 6.\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/phil"
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1409.3215"
+    },
+    {
+      "id": "arxiv-1312.5602",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1312.5602v1",
+      "revision": "1312.5602v1",
+      "archive_sha256": "7ce6843305a9dc7a49725a8baac045436138c6780cb9d7982216b470a4045541",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1312.5602-1312.5602v1.source",
+      "filetree_sha256": "0f87320e04ae09e84c0e5e4c3e2bae788c4d3076b371f5761ee0758fa150674f",
+      "main_tex": "deepqnet.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips13submit_e",
+        "times",
+        "hyperref",
+        "url",
+        "amsfonts",
+        "amsmath",
+        "algorithm",
+        "algorithmicx",
+        "algpseudocode",
+        "graphicx"
+      ],
+      "features": [
+        "reinforcement learning",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 9,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1312.5602"
+    },
+    {
+      "id": "arxiv-1406.1078",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1406.1078v3",
+      "revision": "1406.1078v3",
+      "archive_sha256": "4d88616f2e5afff9908ea04702138449fedd5ae4a5f76572c9928b91e16fd1be",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1406.1078-1406.1078v3.source",
+      "filetree_sha256": "c74a635bb5656c44eeeacfa40d8bb5fe74d784c49eeddd7d5bd08adce8332fb6",
+      "main_tex": "arxiv.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "inputenc",
+        "acl2014",
+        "times",
+        "url",
+        "latexsym",
+        "etoolbox",
+        "graphicx",
+        "hyperref",
+        "amsmath",
+        "amssymb",
+        "subfigure",
+        "color",
+        "caption",
+        "multirow",
+        "comment",
+        "pdflscape"
+      ],
+      "features": [
+        "recurrent networks",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "source_package_definition_conflict",
+        "error_excerpt": "Command exited 1: pdflatex\n./etoolbox.sty:1657: LaTeX Error: Command \\AtBeginEnvironment already defined.\nl.1657   \\csgappto{@begin@#1@hook}}\n./etoolbox.sty:1657:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./arxiv.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09"
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1406.1078"
+    },
+    {
+      "id": "arxiv-1409.0473",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1409.0473v7",
+      "revision": "1409.0473v7",
+      "archive_sha256": "49b62416adc363792c8680202c01608c7608514465cb3330665b70c4be6bb032",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1409.0473-1409.0473v7.source",
+      "filetree_sha256": "8cbe819d6a344b58268f043601b18107b983832f426b1d7027c268c87dc331c4",
+      "main_tex": "search.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "iclr2015",
+        "times",
+        "amsmath",
+        "amsthm",
+        "amssymb",
+        "graphicx",
+        "xspace",
+        "tabularx",
+        "url",
+        "natbib",
+        "wrapfig",
+        "inputenc",
+        "ulem"
+      ],
+      "features": [
+        "attention",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 15,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1409.0473"
+    },
+    {
+      "id": "arxiv-1607.06450",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1607.06450v1",
+      "revision": "1607.06450v1",
+      "archive_sha256": "92caacef47fb7bb66ac9ff17ac8fa8c8143b2094716f0376e50018135a223ecc",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1607.06450-1607.06450v1.source",
+      "filetree_sha256": "b62e2f9bea6694c1e3e99eadc7938dacaaafa2ca488a75ac1dd67a7dcd2aa266",
+      "main_tex": "ln_paper_arxiv.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips_2016",
+        "hyperref",
+        "url",
+        "textcomp",
+        "floatrow",
+        "graphicx",
+        "amsmath",
+        "amsfonts",
+        "todonotes",
+        "subfigure",
+        "epstopdf",
+        "tabulary",
+        "multirow",
+        "color",
+        "booktabs",
+        "wrapfig",
+        "bm"
+      ],
+      "features": [
+        "layer normalization",
+        "math",
+        "figures"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "missing_bib_database",
+        "error_excerpt": "Command exited 2: bibtex\nThis is BibTeX, Version 0.99e (TeX Live 2026)\nThe top-level auxiliary file: ln_paper_arxiv.aux\nThe style file: unsrtnat.bst\nI couldn't open database file ln_biblio.bib\n---line 119 of file ln_paper_arxiv.aux\n : \\bibdata{ln_biblio\n :                   }\nI'm skipping whatever remains of this command\nI found no database files---while reading file ln_paper_arxiv.aux\nWarning--I "
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1607.06450"
+    },
+    {
+      "id": "arxiv-1707.06347",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1707.06347v2",
+      "revision": "1707.06347v2",
+      "archive_sha256": "3fb4d9e6d1225b1514cda067f928232cd43abbc89399cbb4e4d32eeec9f691cc",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1707.06347-1707.06347v2.source",
+      "filetree_sha256": "a91fcfc06044d2344af0c4779f62a5376ad5e9679d97018f4541b6be87637438",
+      "main_tex": "ppo-arxiv.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "hyperref",
+        "pdfpages"
+      ],
+      "features": [
+        "policy optimization",
+        "math",
+        "tables",
+        "figures"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 12,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1707.06347"
+    },
+    {
+      "id": "arxiv-1801.06146",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1801.06146v5",
+      "revision": "1801.06146v5",
+      "archive_sha256": "16ca110820b1c2f70d4823ab59c02ae307d4e44b6b09885f845ebaa6942d9e7c",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1801.06146-1801.06146v5.source",
+      "filetree_sha256": "97ea16ae35eab2ac9ea0633785e89876121a378945e5c548168298212ce79302",
+      "main_tex": "pre-training.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "acl2018",
+        "times",
+        "latexsym",
+        "bm",
+        "amsmath",
+        "amsfonts",
+        "amssymb",
+        "subcaption",
+        "mathtools",
+        "inputenc",
+        "booktabs",
+        "multirow",
+        "graphicx",
+        "url",
+        "todonotes"
+      ],
+      "features": [
+        "language model",
+        "tables",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 12,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1801.06146"
+    },
+    {
+      "id": "arxiv-1907.11692",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1907.11692v1",
+      "revision": "1907.11692v1",
+      "archive_sha256": "19276655e3f87038c8557c0c86b033e40bb5615db92faaf9d28b7d6f652406a6",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1907.11692-1907.11692v1.source",
+      "filetree_sha256": "f47d7aca24ada5e2436416795ae9756ac26d5932ab0ca677db5a2906e6d3ef9b",
+      "main_tex": "main.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "acl2019",
+        "times",
+        "latexsym",
+        "xcolor",
+        "graphicx",
+        "amsmath",
+        "siunitx",
+        "booktabs",
+        "multirow",
+        "arydshln",
+        "enumitem"
+      ],
+      "features": [
+        "language model",
+        "tables",
+        "figures"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "package_patch_failure",
+        "error_excerpt": "Command exited 1: pdflatex\n./acl2019.sty:455: patch failed.\nl.455 ...x}{}{\\errmessage{\\noexpand patch failed}}\n./acl2019.sty:455:  ==> Fatal error occurred, no output PDF file produced!\nhome/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty))"
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1907.11692"
+    },
+    {
+      "id": "arxiv-2006.11239",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/2006.11239v2",
+      "revision": "2006.11239v2",
+      "archive_sha256": "40dbbe8959899521aa1fdd761ff04ad3dcbb6c09e8d5aa32893838a1a5c277e5",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/2006.11239-2006.11239v2.source",
+      "filetree_sha256": "fc1a50f08bccf13e85a8776d1a168ac7fdf1916e766edf5c68840e8dc9c98c41",
+      "main_tex": "main.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "neurips_2020",
+        "inputenc",
+        "fontenc",
+        "hyperref",
+        "url",
+        "booktabs",
+        "mathtools",
+        "amssymb",
+        "amsfonts",
+        "nicefrac",
+        "microtype",
+        "pgfplots",
+        "pgfplotstable",
+        "array",
+        "colortbl",
+        "xcolor",
+        "algorithm",
+        "algorithmicx",
+        "algpseudocode",
+        "cleveref",
+        "caption",
+        "graphbox",
+        "placeins",
+        "wrapfig",
+        "subcaption",
+        "etoolbox"
+      ],
+      "features": [
+        "diffusion",
+        "math",
+        "images",
+        "tables"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 25,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/2006.11239"
+    },
+    {
+      "id": "arxiv-1310.4546",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1310.4546v1",
+      "revision": "1310.4546v1",
+      "archive_sha256": "768eb68255f13721cc0ff0187d96e21b41173fec18534cf68a811ccc5e1ca8d6",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1310.4546-1310.4546v1.source",
+      "filetree_sha256": "7f959f5c76f1a1a9d53dd7540299e67e534300de7c9fecaee9d97ba5cdaba301",
+      "main_tex": "phrase_rep_6.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips13submit_e",
+        "times",
+        "url",
+        "amsmath",
+        "amsfonts",
+        "graphicx"
+      ],
+      "features": [
+        "word vectors",
+        "math",
+        "figures",
+        "bibliography"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "missing_package_or_class",
+        "error_excerpt": "Command exited 1: pdflatex\n./phrase_rep_6.tex:139: LaTeX Error: File `skip' not found.\nl.139 ...ncludegraphics[width=.5\\textwidth]{skip}}\n./phrase_rep_6.tex:139:  ==> Fatal error occurred, no output PDF file produced!\nX Warning: Citation `Schwenk' on page 1 undefined on input line 72.\n\n\nLaTeX Warning: Citation `mikolov4' on page 1 undefined on input line 72.\n\n\nLaTeX Warning: Citation `collobert' o"
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1310.4546"
+    },
+    {
+      "id": "arxiv-1507.06228",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1507.06228v2",
+      "revision": "1507.06228v2",
+      "archive_sha256": "c40445f0eb3123ef81e6c8ae28edd1da8e3917592f95504b9f5f7fa60c19d963",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1507.06228-1507.06228v2.source",
+      "filetree_sha256": "dbc0ec016a312ecb2ef0da49a982adc223bbef9b8c2b77ddcb16867f43ee39e3",
+      "main_tex": "main.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "nips15submit_e",
+        "times",
+        "graphicx",
+        "subfigure",
+        "amsmath",
+        "amsfonts",
+        "enumitem",
+        "nth",
+        "rotating",
+        "hyperref",
+        "babel"
+      ],
+      "features": [
+        "highway networks",
+        "math",
+        "figures"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "missing_package_or_class",
+        "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `nth.sty' not found.\n./main.tex:12: Emergency stop.\nl.12 \\usepackage\n./main.tex:12:  ==> Fatal error occurred, no output PDF file produced!\n/eso-pic.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/hom"
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1507.06228"
+    },
+    {
+      "id": "arxiv-1608.06993",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1608.06993v5",
+      "revision": "1608.06993v5",
+      "archive_sha256": "30a8856364739894ef9ff7abe163c3e19c061f6ed4869c0b1738daf54b9f97e0",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1608.06993-1608.06993v5.source",
+      "filetree_sha256": "abc0bd7f557b07174395eb16baa3f4602d13c88f1bdad833689f652a0ea9f504",
+      "main_tex": "main.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "cvpr",
+        "times",
+        "epsfig",
+        "graphicx",
+        "amsmath",
+        "amssymb",
+        "wrapfig",
+        "multirow",
+        "fontenc",
+        "caption",
+        "hyperref"
+      ],
+      "features": [
+        "dense CNN",
+        "tables",
+        "figures",
+        "math"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 9,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1608.06993"
+    },
+    {
+      "id": "arxiv-1704.04861",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1704.04861v1",
+      "revision": "1704.04861v1",
+      "archive_sha256": "8a5ad2de3e2bf13e05587db6e7db727e2f7f5903b3b798bbee2abaa6e4f3a93d",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1704.04861-1704.04861v1.source",
+      "filetree_sha256": "e46a84ff4b3bb887ae1c2d7c9c356813778d5c39921fb20a845a156a340c60f3",
+      "main_tex": "main.tex",
+      "class": "article",
+      "dependencies": [
+        "article",
+        "cvpr",
+        "times",
+        "epsfig",
+        "graphicx",
+        "amsmath",
+        "amssymb",
+        "color",
+        "subfigure",
+        "multirow",
+        "hyperref"
+      ],
+      "features": [
+        "mobile CNN",
+        "tables",
+        "figures",
+        "math"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 3,
+        "pages": 9,
+        "reason": null,
+        "error_excerpt": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1704.04861"
+    },
+    {
+      "id": "arxiv-1505.04597",
+      "kind": "arxiv",
+      "orig_url": "https://arxiv.org/abs/1505.04597v1",
+      "revision": "1505.04597v1",
+      "archive_sha256": "76e78335cc07e67b6dcd0852057f2efe0775cad662fd85581d251d76384cb55d",
+      "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/downloads/1505.04597-1505.04597v1.source",
+      "filetree_sha256": "b65eeaa91796494dc138944189877f76d0c23cfd23b2da8465d7131ffb12be3c",
+      "main_tex": "paper459.tex",
+      "class": "llncs",
+      "dependencies": [
+        "llncs",
+        "graphicx",
+        "dsfont",
+        "exscale",
+        "amsmath",
+        "amssymb",
+        "color",
+        "hyperref",
+        "hypcap",
+        "booktabs",
+        "makeidx"
+      ],
+      "features": [
+        "segmentation",
+        "math",
+        "figures",
+        "LLNCS"
+      ],
+      "license": "arxiv-nonexclusive-distrib-1.0",
+      "status": "reference_error",
+      "reference": {
+        "status": "reference_error",
+        "passes": null,
+        "pages": null,
+        "reason": "missing_package_or_class",
+        "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `llncs.cls' not found.\n./paper459.tex:2: Emergency stop.\nl.2 ^^M\n./paper459.tex:2:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./paper459.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n\n! LaTeX Error: File `llncs."
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/sources/1505.04597"
+    },
+    {
+      "id": "ctan-beamer-conference-talk",
+      "kind": "ctan-example",
+      "orig_url": "https://mirrors.ctan.org/macros/latex/contrib/beamer/doc/examples/a-conference-talk/beamerexample-conference-talk.tex",
+      "revision": "beamer 3.78, TL revision 80053",
+      "archive_sha256": null,
+      "archive_path": null,
+      "filetree_sha256": "858a5607467a926ce619965d9db966fd640316f00a6b588562972fedc0899fa2",
+      "main_tex": "beamerexample-conference-talk.tex",
+      "class": "beamer",
+      "dependencies": [
+        "beamer",
+        "tikz",
+        "babel",
+        "inputenc",
+        "fontenc"
+      ],
+      "features": [
+        "beamer",
+        "Darmstadt theme",
+        "overlays",
+        "color",
+        "blocks"
+      ],
+      "license": "LPPL-1.3c-or-GPL-2.0",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 31,
+        "reason": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/ctan/beamer/beamerexample-conference-talk.tex"
+    },
+    {
+      "id": "ctan-koma-book-remarkbox",
+      "kind": "ctan-example",
+      "orig_url": "https://mirrors.ctan.org/macros/latex/contrib/koma-script/doc/book-remarkbox-nopatch-en.tex",
+      "revision": "koma-script 3.49.2, TL revision 80700",
+      "archive_sha256": null,
+      "archive_path": null,
+      "filetree_sha256": "2e8ebb6789061aee7da442558fcc9d36712bec7a77a685a50b9c40ed87f466d8",
+      "main_tex": "book-remarkbox-nopatch-en.tex",
+      "class": "book",
+      "dependencies": [
+        "book",
+        "tocbasic",
+        "mwe"
+      ],
+      "features": [
+        "book class",
+        "KOMA tocbasic",
+        "floats",
+        "TOC/LOF"
+      ],
+      "license": "LPPL-1.3c",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 10,
+        "reason": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/ctan/koma/book-remarkbox-nopatch-en.tex"
+    },
+    {
+      "id": "ctan-elsarticle-template-num",
+      "kind": "ctan-example",
+      "orig_url": "https://mirrors.ctan.org/macros/latex/contrib/elsarticle/elsarticle-template-num.tex",
+      "revision": "elsarticle 3.5, TL revision 77318",
+      "archive_sha256": null,
+      "archive_path": null,
+      "filetree_sha256": "3b02f9b8c80972bda933f281de3c96bb5147969fcebeb23fd8468ff28e33e15d",
+      "main_tex": "elsarticle-template-num.tex",
+      "class": "elsarticle",
+      "dependencies": [
+        "elsarticle",
+        "graphicx",
+        "natbib",
+        "amsmath"
+      ],
+      "features": [
+        "elsarticle class",
+        "math",
+        "table",
+        "image",
+        "references"
+      ],
+      "license": "LPPL-1.3-or-later",
+      "status": "reference_compiled",
+      "reference": {
+        "status": "reference_compiled",
+        "passes": 2,
+        "pages": 4,
+        "reason": null
+      },
+      "cache_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/ctan/elsarticle/elsarticle-template-num.tex"
+    }
+  ]
+}
