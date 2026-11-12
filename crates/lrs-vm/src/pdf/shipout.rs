@@ -65,10 +65,6 @@ pub enum ShipoutError {
         node: &'static str,
         at: NodeId,
     },
-    UnsupportedSpecial {
-        at: NodeId,
-        bytes: Vec<u8>,
-    },
     MissingFontFace {
         font: FontId,
         name: String,
@@ -111,9 +107,6 @@ impl ShipoutError {
             }
             ShipoutError::UnsupportedWhatsit { node, at } => {
                 format!("unsupported shipout whatsit {node} at {}", at.0)
-            }
-            ShipoutError::UnsupportedSpecial { at, .. } => {
-                format!("unsupported \\special at {}", at.0)
             }
             ShipoutError::MissingFontFace { font, name } => {
                 format!("missing font face for font {} ({name})", font.0)
