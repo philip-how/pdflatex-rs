@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fancyhdr,multicol}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Left header}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{Footer}
+\setlength{\headheight}{14pt}
+\begin{document}
+\section{Layout}
+\begin{multicols}{2}
+First column text with enough words to wrap and demonstrate balanced
+columns in the multicol package environment. Second sentence continues
+the paragraph for a realistic line-breaking workload.
+\columnbreak
+Second column text, also long enough to require several lines of
+typesetting so that balancing can be observed in the output.
+\end{multicols}
+More text after the columns.
+\end{document}

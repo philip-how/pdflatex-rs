@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage{array,longtable,tabularx,booktabs,multirow}
+\begin{document}
+\section{Tables}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r}
+\toprule
+Item & Value\\
+\midrule
+Alpha & 1\\
+Beta & 2\\
+\bottomrule
+\end{tabularx}
+\begin{longtable}{lcr}
+\caption{A long table}\label{tab:long}\\
+\toprule
+Left & Center & Right\\
+\midrule
+\endfirsthead
+\toprule
+Left & Center & Right\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+one & two & three\\
+four & five & six\\
+seven & eight & nine\\
+\end{longtable}
+\begin{tabular}{|c|c|}
+\hline
+\multirow{2}{*}{A} & B\\
+\cline{2-2}
+ & C\\
+\hline
+\end{tabular}
+\end{document}

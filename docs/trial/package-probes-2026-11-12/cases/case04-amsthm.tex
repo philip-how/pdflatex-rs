@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\begin{document}
+\section{Statements}
+\begin{definition}
+A number is even when divisible by two.
+\end{definition}
+\begin{theorem}\label{thm:main}
+For all integers $n$, $n^2+n$ is even.
+\end{theorem}
+\begin{proof}
+If $n$ is even, so is $n^2+n$; otherwise both terms are odd.
+\end{proof}
+\begin{lemma}
+The sum of two even numbers is even.
+\end{lemma}
+\begin{proof}
+Write them as $2a$ and $2b$; the sum is $2(a+b)$.
+\end{proof}
+\end{document}

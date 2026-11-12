@@ -1,0 +1,19 @@
+\documentclass[11pt]{book}
+\usepackage{amsmath}
+\begin{document}
+\frontmatter
+\tableofcontents
+\chapter{Preface}
+A short preface with \emph{emphasis} and a reference to Chapter~\ref{ch:first}.
+\mainmatter
+\chapter{First}\label{ch:first}
+\section{One}
+Text with inline $a^2+b^2=c^2$ and a displayed equation.
+\begin{equation}
+E = mc^2 \label{eq:emc}
+\end{equation}
+See Equation~\ref{eq:emc}.
+\chapter{Second}
+\section{Two}
+More text for page building.
+\end{document}
