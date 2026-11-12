@@ -61,7 +61,7 @@ layout, not for font-code persistence.
 - `char_pw` (`pdftex.web:20866-20896`) uses `round_xn_over_d(quad(font),
   code, 1000)`, where `quad` is fontdimen 6 (not simply the font size;
   internally this is `params[5]` in the Rust one-based-to-zero-based
-  mapping).  Non-positive codes return zero.  A ligature node contributes
+  mapping).  Zero codes return zero; negative codes retain their sign.  A ligature node contributes
   its ligature character/font.
 - `Node::MarginKern { width, font, character, side }` is the typed
   equivalent of pdfTeX `margin_kern_node` (`pdftex.web:3772-3778`).
@@ -132,3 +132,14 @@ layout, not for font-code persistence.
 - Protrusion inside leaders/forms follows the normal margin-node handling
   only when those boxes actually contain one; no separate leader
   protrusion feature is claimed.
+
+## Focused review correction: final right edge
+
+The scoped review found one `prev_rightmost` termination defect. The corrected
+implementation compares the next link with the requested endpoint before
+unwrapping it, so a null endpoint returns the actual tail (WEB:34368).
+`m313-protrusion-last-line` preserves the clean 60pt, level-2 reviewer repro:
+right-margin protrusion at the final break now matches the pinned PDF oracle.
+All three focused protrusion PDF tests pass, including both earlier oracles.
+Review evidence: `/tmp/microtype-review-n27a_6q6/`; corrected targeted log:
+`/tmp/lrs-protrusion-last-line-targeted.log`.

@@ -7547,6 +7547,13 @@ fn image_headers_override_initial_filename_extensions() {
 }
 
 #[test]
+fn pdf_protrusion_final_break_keeps_the_rightmost_character() {
+    let run = run_clean("m313-protrusion-last-line", "m313-protrusion-last-line");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
 fn pdf_protrusion_levels_match_source_and_level_two_changes_breaks() {
     let run = run_clean("m313-protrusion-levels", "m313-protrusion-levels");
     verify_against_oracle(&run);

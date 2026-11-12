@@ -1946,11 +1946,11 @@ impl<'a> LineBreaker<'a> {
     fn prev_rightmost(&self, start: Option<NodeId>, end: Option<NodeId>) -> Option<NodeId> {
         let mut p = start?;
         loop {
-            let next = self.vm.nodes.link(p)?;
-            if Some(next) == end {
+            let next = self.vm.nodes.link(p);
+            if next == end {
                 return Some(p);
             }
-            p = next;
+            p = next?;
         }
     }
 
