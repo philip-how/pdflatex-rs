@@ -7,8 +7,9 @@ batch, and runs a small native-vs-pdfLaTeX pilot.  It does not claim the
 
 ## Scope and provenance
 
-- Branch head: `52493a0` (`t3/expand-real-document-corpus`), descendant of the
-  reviewed trial; engine runtime source is unchanged from `f1be957`/`170eddf`
+- Branch head: pilot ran at `52493a0` (`t3/expand-real-document-corpus`);
+  the final branch head merges the latest docs-only `origin/tex-engine-trial`
+  checkpoint.  Engine runtime source is unchanged from `f1be957`/`170eddf`
   (`git diff f1be957..HEAD -- crates Cargo.toml Cargo.lock vendor scripts` is
   empty).  No engine, harness, Cargo, vendor, normalizer, golden or PLAN edits.
 - Reference: pinned `pdflatex` 3.141592653-2.6-1.40.29 (TeX Live 2026),
