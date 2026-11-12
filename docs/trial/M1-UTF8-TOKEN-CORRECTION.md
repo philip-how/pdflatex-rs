@@ -47,7 +47,9 @@ rule, protected-macro rule, or case-shift path changed.
   typesets raw UTF-8 correctly.  The retained schema-31 format
   `lrs-vm-latex-fmt.Ei1oCt/ours/pdflatex.lfmt` (SHA
   `5ab957250d8199b9fb55aa614110a432915c941957b52cab80d32543ea3ec058`)
-  remains loadable.
+  remains loadable; the raw/escaped probe still passes gate/target 1/1 with
+  it.  Only its `\write` high-byte spelling remains ASCII (`^^xx`), since
+  schema 31 has no printable footer.
 - A fresh genuine schema-32 format was built with the pinned
   `pdflatex.ini` recipe (`KEEP=1 scripts/vm-latex-fmt.sh none`).  Schema 32
   appends one footer to the unchanged bincode payload: the 256-bit
