@@ -26,6 +26,21 @@ for item in lock["items"]:
     print(f"{item['id']}: archive sha256 ok")
 PY
 
+# 2b. Verify all 23 pinned source trees/files (including reference-unavailable ones).
+python3 - "$HERE/sources.lock.json" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+lock_path = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(lock_path.parents[3] / "bench/texbench"))
+from texbench.corpus import tree_digest
+lock = json.loads(lock_path.read_text())
+for item in lock["items"]:
+    path = Path(item["cache_path"])
+    got = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else tree_digest(path)
+    assert got == item["filetree_sha256"], (item["id"], got)
+print(f"verified all {len(lock['items'])} pinned source trees/files")
+PY
+
 # 3. Replay one small pilot case through the existing public texbench runner.
 #    Use a fresh output directory; reruns must preserve earlier evidence.
 python3 "$HERE/run_pilot.py" \
