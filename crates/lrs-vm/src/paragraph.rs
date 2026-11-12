@@ -1757,9 +1757,7 @@ impl<'a> LineBreaker<'a> {
     }
 
     fn create_initial_active(&mut self) {
-        // §818: the starting active node needs no passive node.  Each pass
-        // re-arms the infinite-shrinkage warning.
-        self.no_shrink_error_yet = true;
+        // §818: the starting active node needs no passive node.
         self.active_width = self.background;
 
         self.entries.truncate(1);
