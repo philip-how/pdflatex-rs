@@ -85,6 +85,9 @@ pub struct PdfConfig {
     pub output_mode: i32,
     pub decimal_digits: u32,
     pub compress_level: i32,
+    /// `fixed_pdf_objcompresslevel`: 0..=3, already downgraded to 0 when the
+    /// fixed PDF version is below 1.5 (`pdftex.web:15489-15500`).
+    pub objcompress_level: i32,
     pub major_version: i32,
     pub minor_version: i32,
     pub mag: i32,
@@ -211,6 +214,10 @@ impl PdfDocument {
         let page = objects.get_or_create_page(page_number);
         objects.mark_defined(page);
         let stream = objects.reserve(PdfObjectKind::Other);
+        // `<Start stream of page/form contents>` writes the content object at
+        // the beginning of shipout; record that output point now, even though
+        // the bytes are only complete after traversal.
+        objects.begin_object(stream, 0);
         PageBuild {
             resources,
             page,
@@ -310,6 +317,11 @@ impl PdfDocument {
         let (payload, filter) = compress_bytes(&content, self.config.compress_level);
         objects.put(build.stream, stream_body(&payload, filter, ""));
 
+        // `pdf_begin_dict(pdf_last_page, 1)` happens before
+        // `<Generate parent pages object>` allocates a Pages object
+        // (`pdftex.web:19388-19408`).  Shipout normally begins this write
+        // already; direct callers get the same allocation point here.
+        objects.begin_object(build.page, 1);
         // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
         // object is created when `total_pages mod 6 = 1`.  `ensure_pages` is
         // normally called before pending marks; this fallback keeps direct
@@ -363,9 +375,9 @@ impl PdfDocument {
         // Source order is Page object, pending marks, then the resources
         // dictionary (`pdftex.web:19217-19222`), which matters for the
         // pathological `useobjnum` case that targets one of those objects.
-        objects.put(build.page, body);
+        objects.put_level(build.page, body, 1);
         for (object, mark_body) in mark_bodies {
-            objects.put(*object, mark_body.clone());
+            objects.put_level(*object, mark_body.clone(), 1);
         }
 
         // `pdf_print_toks_ln` (`pdftex.web:18729-18745`) splices the raw
@@ -412,7 +424,7 @@ impl PdfDocument {
             resources.extend_from_slice(b" /ImageI");
         }
         resources.extend_from_slice(b" ]\n>>");
-        objects.put(build.resources, resources);
+        objects.put_level(build.resources, resources, 1);
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
@@ -513,7 +525,7 @@ impl PdfDocument {
                 dict.push_str(&format!("\n/ToUnicode {} 0 R", tounicode.0));
             }
             dict.push_str(" >>");
-            objects.put(font_object, dict.into_bytes());
+            objects.put_level(font_object, dict.into_bytes(), 1);
         }
         Ok(())
     }
@@ -547,7 +559,7 @@ impl PdfDocument {
             }
         }
         out.push(']');
-        objects.add(PdfObjectKind::Other, out.into_bytes())
+        objects.add_level(PdfObjectKind::Other, out.into_bytes(), 1)
     }
 
     fn write_encoding(
@@ -577,7 +589,7 @@ impl PdfDocument {
             previous = code as i32;
         }
         out.extend_from_slice(b" ] >>");
-        objects.add(PdfObjectKind::Other, out)
+        objects.add_level(PdfObjectKind::Other, out, 1)
     }
 
     /// Fill the page tree, outlines, name tree, catalog and Info dictionary,
@@ -630,7 +642,7 @@ impl PdfDocument {
                 .extend_from_slice(format!("/OpenAction {} 0 R\n", openaction.0).as_bytes());
         }
         catalog_body.extend_from_slice(b">>");
-        let catalog = objects.add(PdfObjectKind::Other, catalog_body);
+        let catalog = objects.add_level(PdfObjectKind::Other, catalog_body, 1);
 
         // `pdf_print_info` is the last candidate before the xref/object stream
         // (`pdftex.web:19978`).  It allocates the final ordinary object.
@@ -639,9 +651,10 @@ impl PdfDocument {
         } else {
             let body =
                 crate::pdf::meta::info_body(&metadata, crate::pdfutil::PDFTEX_BANNER.as_bytes());
-            Some(objects.add(PdfObjectKind::Other, body))
+            Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
+        objects.set_stream_compress_level(self.config.compress_level);
         let bytes = objects.finish(
             catalog,
             info,
@@ -672,7 +685,7 @@ impl PdfDocument {
             )
             .as_bytes(),
         );
-        objects.put(root, root_body);
+        objects.put_level(root, root_body, 1);
 
         for entry in &outline.entries {
             let mut body = b"<<\n".to_vec();
@@ -702,7 +715,7 @@ impl PdfDocument {
                 }
             }
             body.extend_from_slice(b">>");
-            objects.put(entry.object, body);
+            objects.put_level(entry.object, body, 1);
         }
         root
     }
@@ -775,7 +788,7 @@ impl PdfDocument {
             body.push(b' ');
             crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].0);
             body.extend_from_slice(b" ]\n>>");
-            objects.put(id, body);
+            objects.put_level(id, body, 1);
             level.push(NameNode {
                 id,
                 first: chunk[0].0.clone(),
@@ -795,7 +808,7 @@ impl PdfDocument {
                 body.push(b' ');
                 crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].last);
                 body.extend_from_slice(b" ]\n>>");
-                objects.put(id, body);
+                objects.put_level(id, body, 1);
                 next.push(NameNode {
                     id,
                     first: chunk[0].first.clone(),
@@ -816,7 +829,7 @@ impl PdfDocument {
             }
         }
         dict.extend_from_slice(b">>");
-        Some(objects.add(PdfObjectKind::Other, dict))
+        Some(objects.add_level(PdfObjectKind::Other, dict, 1))
     }
 
     fn build_pages_tree(
@@ -926,7 +939,7 @@ impl PdfDocument {
                 }
             }
             body.extend_from_slice(b">>");
-            objects.put(id, body);
+            objects.put_level(id, body, 1);
             Ok(())
         }
 
@@ -945,6 +958,7 @@ mod tests {
             output_mode: 1,
             decimal_digits: 3,
             compress_level: 0,
+            objcompress_level: 0,
             major_version: 1,
             minor_version: 4,
             mag: 1000,

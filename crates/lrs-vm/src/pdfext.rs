@@ -1305,7 +1305,7 @@ impl Vm {
             .reserve(crate::pdf::PdfObjectKind::Other);
         match self.write_action(action) {
             Ok(body) => {
-                self.state.pdf_objects.put(object, body);
+                self.state.pdf_objects.put_level(object, body, 1);
                 Some(object)
             }
             Err(crate::pdf::ShipoutError::PdfError { primitive, message }) => {
@@ -1435,7 +1435,9 @@ impl Vm {
         let mut title_body = Vec::new();
         crate::pdf::meta::push_pdf_string(&mut title_body, &title_bytes);
         title_body.push(b'\n');
-        self.state.pdf_objects.put(title_object, title_body);
+        self.state
+            .pdf_objects
+            .put_level(title_object, title_body, 1);
 
         self.pdf_meta.outlines.insert(
             object,

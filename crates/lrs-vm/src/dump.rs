@@ -579,6 +579,7 @@ mod tests {
                 output_mode: 1,
                 decimal_digits: 3,
                 compress_level: 0,
+                objcompress_level: 0,
                 major_version: 1,
                 minor_version: 4,
                 mag: 1000,

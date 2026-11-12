@@ -209,6 +209,31 @@ struct ObjectEntry {
     scheduled: bool,
     body: Option<Vec<u8>>,
     used: bool,
+    /// `obj_os_idx`/`obj_offset` after `pdf_os_prepare_obj`: this object was
+    /// written into an object stream (runtime-only, like the source's
+    /// `pdf_os_*` globals; `undump` resets `obj_offset` to -1).
+    os: Option<ObjStreamMembership>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ObjStreamMembership {
+    container: PdfObjId,
+    /// Zero-based `/N` index (`obj_os_idx`).
+    index: u32,
+}
+
+/// One buffered `/ObjStm` object (`pdf_os_buf` plus `pdf_os_objnum`).
+struct ObjStreamBuild {
+    object: PdfObjId,
+    members: Vec<PdfObjId>,
+}
+
+/// Output order of `pdf_write_obj`/`pdf_os_write_objstream` calls.  Bodies are
+/// kept in the slots; this log only records when an object or a completed
+/// object-stream container was written.
+enum PdfWriteRecord {
+    Object(PdfObjId),
+    ObjectStream(PdfObjId),
 }
 
 /// A document-owned object table.  Bodies are conventional object payloads;
@@ -223,6 +248,22 @@ pub struct ObjectStore {
     /// this table.  Entries are appended only when a named destination object
     /// is first created by `get_obj(..., byname)`.
     dest_names: Vec<(Vec<u8>, PdfObjId)>,
+    /// `fixed_pdf_objcompresslevel` (`pdftex.web:15489`; runtime-only).
+    object_stream_level: i32,
+    /// `pdf_os_enable` (`pdftex.web:15494`; runtime-only).
+    object_streams_enabled: bool,
+    /// Live `pdf_compress_level` used by an object-stream container and its
+    /// optional `% <n> 0 obj` debugging lines.  Runtime-only.
+    stream_compress_level: i32,
+    /// `pdf_os_cur_objnum`/`pdf_os_objnum`/`pdf_os_objoff`: the object stream
+    /// currently being filled.  Never serialized; a format reload starts with
+    /// an empty buffer while reserved container slots remain in `slots`.
+    active_stream: Option<ObjStreamBuild>,
+    /// Completed object streams in creation order, with their exact member
+    /// order.  The container body is rendered at final serialization because
+    /// a page object can be begun before its body is available.
+    completed_streams: Vec<(PdfObjId, Vec<PdfObjId>)>,
+    write_log: Vec<PdfWriteRecord>,
 }
 
 impl Default for ObjectStore {
@@ -240,6 +281,12 @@ impl ObjectStore {
             xform_count: 0,
             last_xform: 0,
             dest_names: Vec::new(),
+            object_stream_level: 0,
+            object_streams_enabled: false,
+            stream_compress_level: 0,
+            active_stream: None,
+            completed_streams: Vec::new(),
+            write_log: Vec::new(),
         }
     }
 
@@ -299,6 +346,7 @@ impl ObjectStore {
                 scheduled: true,
                 body: None,
                 used: false,
+                os: None,
             });
         }
         Ok(ObjectStore {
@@ -308,6 +356,12 @@ impl ObjectStore {
             xform_count: table.xform_count,
             last_xform: table.last_xform,
             dest_names: Vec::new(),
+            object_stream_level: 0,
+            object_streams_enabled: false,
+            stream_compress_level: 0,
+            active_stream: None,
+            completed_streams: Vec::new(),
+            write_log: Vec::new(),
         })
     }
 
@@ -380,8 +434,154 @@ impl ObjectStore {
             scheduled: false,
             body: None,
             used: false,
+            os: None,
         });
         PdfObjId(self.slots.len() as u32)
+    }
+
+    /// Freeze the source `fixed_pdf_objcompresslevel`/`pdf_os_enable` values
+    /// (`check_pdfversion`, `pdftex.web:15489-15500`).  Runtime-only: a format
+    /// reload reconfigures from the live parameters at its first output.
+    pub fn configure_object_streams(&mut self, level: i32, compress_level: i32) {
+        self.object_stream_level = level.clamp(0, 3);
+        self.object_streams_enabled = self.object_stream_level > 0;
+        self.stream_compress_level = compress_level;
+    }
+
+    pub fn object_stream_level(&self) -> i32 {
+        self.object_stream_level
+    }
+
+    pub fn object_streams_enabled(&self) -> bool {
+        self.object_streams_enabled
+    }
+
+    pub fn set_stream_compress_level(&mut self, level: i32) {
+        self.stream_compress_level = level;
+    }
+
+    /// `pdf_begin_obj`/`pdf_begin_dict` (`pdftex.web:16904-16951`): claim the
+    /// source write point before the body is available.  The page object uses
+    /// this to allocate its object-stream container before
+    /// `<Generate parent pages object>` allocates the Pages object.
+    pub fn begin_object(&mut self, id: PdfObjId, os_level: i32) {
+        let index = id.0 as usize - 1;
+        if index >= self.slots.len() || self.slots[index].used || self.slots[index].os.is_some() {
+            return;
+        }
+        self.record_write(id, os_level, None);
+    }
+
+    /// `pdf_write_obj`/`pdf_end_obj`: write an object body at the source point,
+    /// either standalone (`obj_os_idx = -1`) or into the current `/ObjStm`.
+    pub fn put_level(&mut self, id: PdfObjId, body: Vec<u8>, os_level: i32) {
+        let index = id.0 as usize - 1;
+        assert!(
+            index < self.slots.len() && id.0 > 0,
+            "invalid PDF object id"
+        );
+        if self.slots[index].used || self.slots[index].os.is_some() {
+            self.slots[index].body = Some(body);
+            return;
+        }
+        self.record_write(id, os_level, Some(body));
+    }
+
+    fn record_write(&mut self, id: PdfObjId, os_level: i32, body: Option<Vec<u8>>) {
+        let index = id.0 as usize - 1;
+        let compressed = self.object_streams_enabled
+            && os_level > 0
+            && self.object_stream_level >= os_level;
+        if compressed {
+            if self.active_stream.is_none() {
+                let container = self.reserve(PdfObjectKind::Other);
+                self.active_stream = Some(ObjStreamBuild {
+                    object: container,
+                    members: Vec::new(),
+                });
+            }
+            let stream = self.active_stream.as_mut().expect("created above");
+            let member_index = stream.members.len() as u32;
+            stream.members.push(id);
+            self.slots[index].os = Some(ObjStreamMembership {
+                container: stream.object,
+                index: member_index,
+            });
+            self.slots[index].used = true;
+            self.slots[index].body = body;
+            if stream.members.len() == 100 {
+                self.flush_object_stream();
+            }
+        } else {
+            self.slots[index].used = true;
+            self.slots[index].body = body;
+            self.write_log.push(PdfWriteRecord::Object(id));
+        }
+    }
+
+    /// `pdf_os_write_objstream` (`pdftex.web:16975-17022`): close the current
+    /// container.  The body is rendered in `finish`, after every deferred page
+    /// object body has arrived.
+    pub fn flush_object_stream(&mut self) {
+        let Some(mut stream) = self.active_stream.take() else {
+            return;
+        };
+        stream.members.shrink_to_fit();
+        let container = stream.object;
+        let index = container.0 as usize - 1;
+        self.slots[index].used = true;
+        self.completed_streams.push((container, stream.members));
+        self.write_log.push(PdfWriteRecord::ObjectStream(container));
+    }
+
+    /// Render one source `/ObjStm` dictionary and its object-number/offset
+    /// table.  Called only at final serialization, when all member bodies are
+    /// final.
+    fn object_stream_body(&self, container: PdfObjId, members: &[PdfObjId]) -> Result<Vec<u8>, String> {
+        let mut parts = Vec::with_capacity(members.len());
+        let mut offsets = Vec::with_capacity(members.len());
+        let mut payload = Vec::new();
+        for (index, member) in members.iter().enumerate() {
+            let slot = &self.slots[member.0 as usize - 1];
+            let body = slot.body.as_ref().ok_or_else(|| {
+                format!(
+                    "PDF object {} in object stream {} was never filled",
+                    member.0, container.0
+                )
+            })?;
+            offsets.push(payload.len());
+            if self.stream_compress_level == 0 {
+                payload.extend_from_slice(format!("% {} 0 obj\n", member.0).as_bytes());
+            }
+            payload.extend_from_slice(body);
+            if !body.ends_with(b"\n") {
+                payload.push(b'\n');
+            }
+            parts.push(*member);
+            debug_assert_eq!(index + 1, parts.len());
+        }
+        let mut header = Vec::new();
+        for (index, (member, offset)) in parts.iter().zip(offsets.iter()).enumerate() {
+            header.extend_from_slice(format!("{} {}", member.0, offset).as_bytes());
+            if index % 10 == 9 {
+                header.push(b'\n');
+            } else {
+                header.push(b' ');
+            }
+        }
+        if header.is_empty() {
+            return Ok(Vec::new());
+        }
+        *header.last_mut().expect("non-empty") = b'\n';
+        let first = header.len();
+        let mut data = header;
+        data.extend_from_slice(&payload);
+        let (compressed, filter) = crate::pdf::compress_bytes(&data, self.stream_compress_level);
+        Ok(crate::pdf::stream_body_with_header(
+            &compressed,
+            filter,
+            format!("/Type /ObjStm\n/N {}\n/First {}\n", members.len(), first).as_bytes(),
+        ))
     }
 
     /// `\pdfobj reserveobjnum`: reserve a raw object number and count it.
@@ -1025,14 +1225,20 @@ impl ObjectStore {
         if id <= 0 {
             return false;
         }
-        let Some(slot) = self.slots.get_mut(id as usize - 1) else {
+        let Some(slot) = self.slots.get(id as usize - 1) else {
             return false;
         };
         if slot.kind != PdfObjectKind::Raw || slot.used {
             return false;
         }
-        slot.body = Some(body);
-        slot.used = true;
+        // `pdf_write_obj` (`pdftex.web:19451`): a stream object uses
+        // `pdf_begin_dict(n, 0)`; a plain object uses `pdf_begin_obj(n, 1)`.
+        let level = if slot.raw.as_ref().is_some_and(|def| def.stream) {
+            0
+        } else {
+            1
+        };
+        self.put_level(PdfObjId(id as u32), body, level);
         // The rendered body is runtime-only; the expanded definition stays
         // in the persistent table.  pdfTeX's `delete_toks` frees the token
         // list after rendering, after which a later reference in a reloaded
@@ -1043,16 +1249,10 @@ impl ObjectStore {
         true
     }
 
-    /// Fill a runtime object.  This is the only path that marks a non-raw
-    /// object in-use; a referenced raw object must use `mark_raw_written`.
+    /// Fill a standalone runtime object (`obj_os_idx = -1`).  This is the
+    /// stream-object path (page/form content, images, font programs, CMaps).
     pub fn put(&mut self, id: PdfObjId, body: Vec<u8>) {
-        let index = id.0 as usize;
-        assert!(
-            index > 0 && index <= self.slots.len(),
-            "invalid PDF object id"
-        );
-        self.slots[index - 1].body = Some(body);
-        self.slots[index - 1].used = true;
+        self.put_level(id, body, 0);
     }
 
     pub fn add(&mut self, kind: PdfObjectKind, body: Vec<u8>) -> PdfObjId {
@@ -1061,17 +1261,47 @@ impl ObjectStore {
         id
     }
 
+    pub fn add_level(&mut self, kind: PdfObjectKind, body: Vec<u8>, level: i32) -> PdfObjId {
+        let id = self.reserve(kind);
+        self.put_level(id, body, level);
+        id
+    }
+
     #[cfg(test)]
     pub fn bodies(&self) -> impl Iterator<Item = &Vec<u8>> {
         self.slots.iter().filter_map(|slot| slot.body.as_ref())
     }
 
-    /// Serialize the header, every in-use object, the conventional `xref`
-    /// table and the trailer.  Allocated-but-unwritten slots become free
-    /// entries (pdfTeX's `is_obj_written` test).  `catalog` must be filled.
-    /// `info`, custom trailer token bytes and the final `/ID` bytes follow
-    /// `<Output the trailer>` (`pdftex.web:20475-20496`).
+    /// Serialize the header, every in-use object and either the source
+    /// conventional xref table or the `pdf_os_enable` xref stream.  `catalog`
+    /// must be filled.  `info`, custom trailer token bytes and the final `/ID`
+    /// bytes follow `<Output the trailer>` (`pdftex.web:20475-20496`).
     pub fn finish(
+        &mut self,
+        catalog: PdfObjId,
+        info: Option<PdfObjId>,
+        trailer_toks: Option<&[u8]>,
+        trailer_id: Option<&[u8]>,
+        major: i32,
+        minor: i32,
+    ) -> Result<Vec<u8>, String> {
+        if self.object_streams_enabled {
+            self.finish_object_streams(
+                catalog,
+                info,
+                trailer_toks,
+                trailer_id,
+                major,
+                minor,
+            )
+        } else {
+            self.finish_conventional(catalog, info, trailer_toks, trailer_id, major, minor)
+        }
+    }
+
+    /// `<Output the |obj_tab|>` (`pdftex.web:20409-20425`).  The zero-object
+    /// behavior is unchanged from every earlier conventional slice.
+    fn finish_conventional(
         &self,
         catalog: PdfObjId,
         info: Option<PdfObjId>,
@@ -1161,6 +1391,185 @@ impl ObjectStore {
             out.extend_from_slice(b">]\n");
         }
         out.extend_from_slice(format!(" >>\nstartxref\n{}\n%%EOF\n", xref_offset).as_bytes());
+        Ok(out)
+    }
+
+    /// `<Output the cross-reference stream dictionary@>` and `<Output the
+    /// trailer@>` when `pdf_os_enable` is true (`pdftex.web:20427-20498`).
+    /// Objects are emitted in source write order, not object-number order, so
+    /// `/ObjStm` containers occupy exactly the file position of
+    /// `pdf_os_write_objstream`.
+    fn finish_object_streams(
+        &mut self,
+        catalog: PdfObjId,
+        info: Option<PdfObjId>,
+        trailer_toks: Option<&[u8]>,
+        trailer_id: Option<&[u8]>,
+        major: i32,
+        minor: i32,
+    ) -> Result<Vec<u8>, String> {
+        // `<Finish the PDF file>` flushes the final buffered object stream
+        // before allocating the xref stream object.
+        self.flush_object_stream();
+
+        for (index, slot) in self.slots.iter().enumerate() {
+            if slot.used
+                && slot.body.is_none()
+                && slot.os.is_none()
+                && !self
+                    .completed_streams
+                    .iter()
+                    .any(|(container, _)| container.0 as usize == index + 1)
+            {
+                return Err(format!(
+                    "PDF object {} was marked used but never filled",
+                    index + 1
+                ));
+            }
+        }
+
+        let mut out = Vec::with_capacity(
+            512 + self
+                .slots
+                .iter()
+                .filter_map(|s| s.body.as_ref())
+                .map(Vec::len)
+                .sum::<usize>(),
+        );
+        out.extend_from_slice(format!("%PDF-{major}.{minor}\n").as_bytes());
+        out.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
+
+        let mut container_bodies = Vec::with_capacity(self.completed_streams.len());
+        for (container, members) in &self.completed_streams {
+            container_bodies.push((*container, self.object_stream_body(*container, members)?));
+        }
+
+        let mut offsets = vec![0usize; self.slots.len() + 1];
+        for record in &self.write_log {
+            let (id, body_override) = match record {
+                PdfWriteRecord::Object(id) => (*id, None),
+                PdfWriteRecord::ObjectStream(id) => (
+                    *id,
+                    Some(
+                        container_bodies
+                            .iter()
+                            .find(|(container, _)| container == id)
+                            .map(|(_, body)| body.clone())
+                            .ok_or_else(|| {
+                                format!("object stream {} has no rendered body", id.0)
+                            })?,
+                    ),
+                ),
+            };
+            let number = id.0 as usize;
+            let body = match body_override {
+                Some(body) => body,
+                None => self.slots[number - 1]
+                    .body
+                    .as_ref()
+                    .ok_or_else(|| format!("PDF object {number} was never filled"))?
+                    .clone(),
+            };
+            offsets[number] = out.len();
+            out.extend_from_slice(format!("{number} 0 obj\n").as_bytes());
+            out.extend_from_slice(&body);
+            if !body.is_empty() && !body.ends_with(b"\n") {
+                out.push(b'\n');
+            }
+            out.extend_from_slice(b"endobj\n");
+        }
+
+        // The xref object is allocated after the final object-stream flush,
+        // so it is the last system object (`pdf_new_dict(..., 0)`).
+        let xref = self.reserve(PdfObjectKind::Other);
+        let xref_number = xref.0 as usize;
+        offsets.push(0);
+        let xref_offset = out.len();
+        offsets[xref_number] = xref_offset;
+        self.slots[xref_number - 1].used = true;
+
+        let width = if xref_offset / 256 > 16_777_215 {
+            5
+        } else if xref_offset > 16_777_215 {
+            4
+        } else if xref_offset > 65_535 {
+            3
+        } else {
+            2
+        };
+
+        // `<Build a linked list of free objects>`: 1..sys_obj_ptr, ascending
+        // chain; object 0 links to the first free object.
+        let mut free_next = vec![0usize; self.slots.len() + 1];
+        let mut first_free = 0usize;
+        for number in (1..=self.slots.len()).rev() {
+            if !self.slots[number - 1].used {
+                free_next[number] = first_free;
+                first_free = number;
+            }
+        }
+        free_next[0] = first_free;
+
+        let entry_width = 1 + width + 1;
+        let mut payload = Vec::with_capacity((self.slots.len() + 1) * entry_width);
+        for number in 0..=self.slots.len() {
+            let mut push = |kind: u8, field2: usize, field3: u8, payload: &mut Vec<u8>| {
+                payload.push(kind);
+                for shift in (0..width).rev() {
+                    payload.push(((field2 >> (8 * shift)) & 0xff) as u8);
+                }
+                payload.push(field3);
+            };
+            if number == 0 {
+                push(0, free_next[0], 255, &mut payload);
+            } else if number == xref_number {
+                push(1, xref_offset, 0, &mut payload);
+            } else if !self.slots[number - 1].used {
+                push(0, free_next[number], 255, &mut payload);
+            } else if let Some(os) = self.slots[number - 1].os {
+                push(2, os.container.0 as usize, os.index as u8, &mut payload);
+            } else {
+                push(1, offsets[number], 0, &mut payload);
+            }
+        }
+        let (compressed, filter) = crate::pdf::compress_bytes(&payload, self.stream_compress_level);
+        let size = self.slots.len() + 1;
+        let mut body = format!(
+            "<<\n/Type /XRef\n/Index [0 {size}]\n/Size {size}\n/W [1 {width} 1]\n/Root {} 0 R\n",
+            catalog.0
+        )
+        .into_bytes();
+        if let Some(info) = info {
+            body.extend_from_slice(format!("/Info {} 0 R\n", info.0).as_bytes());
+        }
+        if let Some(toks) = trailer_toks {
+            if !toks.is_empty() {
+                body.extend_from_slice(toks);
+                body.push(b'\n');
+            }
+        }
+        if let Some(id) = trailer_id {
+            body.extend_from_slice(b"/ID [<");
+            body.extend_from_slice(id);
+            body.extend_from_slice(b"> <");
+            body.extend_from_slice(id);
+            body.extend_from_slice(b">]\n");
+        }
+        body.extend_from_slice(format!("/Length {}\n", compressed.len()).as_bytes());
+        if !filter.is_empty() {
+            body.extend_from_slice(filter.as_bytes());
+            body.push(b'\n');
+        }
+        body.extend_from_slice(b">>\nstream\n");
+        body.extend_from_slice(&compressed);
+        body.extend_from_slice(b"\nendstream");
+        let final_body = body;
+        out.extend_from_slice(format!("{xref_number} 0 obj\n").as_bytes());
+        out.extend_from_slice(&final_body);
+        out.extend_from_slice(b"\nendobj\n");
+        out.extend_from_slice(
+            format!("startxref\n{}\n%%EOF\n", offsets[xref_number]).as_bytes(),
+        );
         Ok(out)
     }
 }

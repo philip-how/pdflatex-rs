@@ -1284,19 +1284,114 @@ fn nondefault_magnification_is_applied_not_ignored() {
 }
 
 #[test]
-fn conventional_xref_is_used_even_when_object_streams_are_requested() {
+fn object_streams_use_source_objstm_and_xref_stream() {
+    // Supersedes the earlier conventional-xref boundary assertion: at a
+    // nonzero \pdfobjcompresslevel with PDF >= 1.5 pinned pdfTeX writes
+    // /ObjStm containers and an /XRef stream.  This fixture now accepts the
+    // genuine source structure instead of the old documented deviation.
     let run = run_ok("objcompress", "objcompress");
     verify_against_oracle(&run);
     let bytes = fs::read(run.pdf()).expect("read PDF");
     assert!(
-        bytes.windows(b"/ObjStm".len()).all(|w| w != b"/ObjStm"),
-        "first slice must not pretend to emit object streams"
+        bytes.windows(b"/ObjStm".len()).any(|w| w == b"/ObjStm"),
+        "nonzero \\pdfobjcompresslevel must write a real /ObjStm"
     );
     assert!(
-        bytes
-            .windows(b"/Type /XRef".len())
-            .all(|w| w != b"/Type /XRef"),
-        "first slice must use the conventional xref table"
+        bytes.windows(b"/Type /XRef".len()).any(|w| w == b"/Type /XRef"),
+        "nonzero \\pdfobjcompresslevel must write an /XRef stream"
+    );
+    assert!(
+        bytes.windows(6).all(|w| w != b"\nxref\n"),
+        "object-stream output must not also write a conventional xref table"
+    );
+
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+ours = pikepdf.open(sys.argv[1])
+oracle = pikepdf.open(sys.argv[2])
+def entries(pdf):
+    # Locate the xref stream via the trailer /Size.
+    size = int(pdf.trailer.Size)
+    xref = None
+    for i in range(1, size + 1):
+        try:
+            obj = pdf.get_object((i, 0))
+        except Exception:
+            continue
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/XRef':
+            xref = obj
+            break
+    assert xref is not None
+    data = xref.read_bytes()
+    width = [int(v) for v in xref.W]
+    row = sum(width)
+    out = []
+    for k in range(0, len(data), row):
+        chunk = data[k:k + row]
+        off = 0
+        vals = []
+        for w in width:
+            vals.append(int.from_bytes(chunk[off:off + w], 'big'))
+            off += w
+        out.append(tuple(vals))
+    return xref, out
+xr_o, eo = entries(ours)
+xr_r, er = entries(oracle)
+assert len(eo) == len(er), (len(eo), len(er))
+for index, (a, b) in enumerate(zip(eo, er)):
+    assert a[0] == b[0], (index, a, b)
+    if a[0] == 0:
+        assert a[1] == b[1], (index, a, b)
+    elif a[0] == 2:
+        assert (a[1], a[2]) == (b[1], b[2]), (index, a, b)
+    else:
+        assert a[2] == b[2], (index, a, b)
+assert int(xr_o.Size) == int(xr_r.Size)
+assert [int(v) for v in xr_o.W] == [int(v) for v in xr_r.W]
+assert [int(v) for v in xr_o.Index] == [int(v) for v in xr_r.Index]
+# Every reachable object has the same number and type; compressed objects are
+# resolved through the /ObjStm containers by pikepdf.
+def graph(pdf):
+    out = {}
+    for i in range(1, int(pdf.trailer.Size)):
+        try:
+            obj = pdf.get_object((i, 0))
+        except Exception:
+            continue
+        if obj is None:
+            continue
+        if isinstance(obj, pikepdf.Stream):
+            typ = str(obj.get('/Type', ''))
+            extra = b''
+            if typ == '/ObjStm':
+                extra = obj.read_bytes().split(b'\n', 1)[0]
+            elif typ != '/XRef':
+                extra = obj.read_bytes()
+            out[i] = (typ, int(obj.get('/N', 0)), int(obj.get('/First', 0)), extra)
+        else:
+            out[i] = (str(obj.get('/Type', '')), 0, 0, b'')
+    return out
+go, gr = graph(ours), graph(oracle)
+assert go == gr, "resolved object graph differs"
+print("objstm/xref graph matches", len(eo), "xref entries")
+"#,
+            run.pdf().to_str().unwrap(),
+            pdf_dir()
+                .join("oracle")
+                .join("objcompress.pdf")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .expect("inspect object streams");
+    assert!(
+        out.status.success(),
+        "object-stream structure check failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
     );
 }
 
