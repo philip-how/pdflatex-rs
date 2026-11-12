@@ -9,6 +9,12 @@
 pub const ONE_BP: i32 = 65_782; // 65781.76 rounded, pdftex.web §one_bp
 pub const ONE_HUNDRED_BP: i32 = 6_578_176;
 
+/// `pdftex.web` §16291 compares `abs(s)` against `@'100000`.  WEB integer
+/// constants starting with `@'` are octal (`tex.web`, "An integer number can
+/// be preceded ... an octal constant"), so the TJ flush threshold is 32768
+/// thousandths of an em, not decimal 100000.
+const TJ_FLUSH_THRESHOLD: i32 = 0o100_000;
+
 const BILLION: f64 = 1_000_000_000.0;
 
 /// `divide_scaled` (`pdftex.web:15825`).  Returns `(result, scaled_out)`;
@@ -414,9 +420,10 @@ impl ContentBuilder {
         let mut must_set_text_pos =
             started_text || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64;
         if !must_set_text_pos {
-            // pdfTeX's `abs(s) >= 100000` threshold: reset rather than emit
-            // an absurd TJ adjustment.
-            must_set_text_pos = s.unsigned_abs() >= 100_000;
+            // A TJ adjustment at or above the source threshold is replaced
+            // by an explicit `Td` reset; pdfTeX computes `s` in thousandths
+            // of the current font's em.
+            must_set_text_pos = s.unsigned_abs() >= TJ_FLUSH_THRESHOLD as u32;
         }
         let mut s = s;
         if must_set_text_pos {
@@ -621,5 +628,70 @@ mod tests {
         // Even n is exact in both directions.
         assert_eq!(trunc_half_sub(10, 4), 8);
         assert_eq!(trunc_half_add(-10, 4), -8);
+    }
+
+    /// One `A` glyph followed by a same-baseline move of `diff` sp, with
+    /// cmr10's 0.75 em `A` advance at `size_sp`.
+    fn threshold_after_glyph(diff: i32, size_sp: i32) -> String {
+        let width = i32::try_from(491_520i64 * size_sp as i64 / 655_360).unwrap();
+        let mut b = ContentBuilder::new(3, 6_553_600);
+        b.begin_string(0, 6_553_600, 1, size_sp).unwrap();
+        b.print_char(b'A');
+        b.advance_char_width(width);
+        b.begin_string(width as i64 + diff as i64, 6_553_600, 1, size_sp)
+            .unwrap();
+        b.print_char(b'B');
+        b.end_text();
+        String::from_utf8(b.into_bytes()).unwrap()
+    }
+
+    #[test]
+    fn tj_to_td_threshold_is_the_octal_source_constant() {
+        // 32768 thousandths of a 10pt em is 21474836.48sp, so 21474836sp
+        // rounds up to the flush threshold and 21474180sp stays just below.
+        let flush = threshold_after_glyph(21_474_836, 655_360);
+        assert!(flush.contains(" Td [(B)]TJ"), "{flush}");
+        assert_eq!(flush.matches(" Td").count(), 2, "{flush}");
+
+        let near = threshold_after_glyph(21_474_180, 655_360);
+        assert!(near.contains("[(A)-32767(B)]TJ"), "{near}");
+        assert_eq!(near.matches(" Td").count(), 1, "{near}");
+
+        let negative = threshold_after_glyph(-21_474_836, 655_360);
+        assert_eq!(negative.matches(" Td").count(), 2, "{negative}");
+
+        let negative_near = threshold_after_glyph(-21_474_180, 655_360);
+        assert!(
+            negative_near.contains("[(A)32767(B)]TJ"),
+            "{negative_near}"
+        );
+        assert_eq!(negative_near.matches(" Td").count(), 1, "{negative_near}");
+
+        // At 20pt the same sp move is only 16384 units, so it stays in TJ.
+        let twenty = threshold_after_glyph(21_474_836, 1_310_720);
+        assert!(twenty.contains("[(A)-16384(B)]TJ"), "{twenty}");
+        assert_eq!(twenty.matches(" Td").count(), 1, "{twenty}");
+    }
+
+    #[test]
+    fn tj_threshold_is_independent_of_output_precision() {
+        // `\\pdfdecimaldigits` (0..=4) changes how the Td operands and TJ
+        // adjustments are printed, never the font-relative flush decision.
+        for digits in 0..=4 {
+            let mut b = ContentBuilder::new(digits, 6_553_600);
+            b.begin_string(0, 6_553_600, 1, 655_360).unwrap();
+            b.print_char(b'A');
+            b.advance_char_width(491_520);
+            b.begin_string(491_520 + 21_474_836, 6_553_600, 1, 655_360)
+                .unwrap();
+            b.print_char(b'B');
+            b.end_text();
+            let text = String::from_utf8(b.into_bytes()).unwrap();
+            assert_eq!(
+                text.matches(" Td").count(),
+                2,
+                "digits={digits}: {text}"
+            );
+        }
     }
 }

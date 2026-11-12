@@ -1,0 +1,26 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=600pt \pdfpageheight=300pt
+\pdfhorigin=20pt \pdfvorigin=20pt \pdfcompresslevel=0
+\font\a=cmr10 at 10pt
+\font\b=cmr10 at 20pt
+% pdftex.web §16291 flushes a TJ array to Td when
+% abs(divide_scaled(move, pdf_font_size, 3)) >= @'100000, i.e. 32768
+% thousandths of an em (the source constant is octal).  At 10pt one
+% thousandth of an em is 655.36sp, so 21474836sp rounds to exactly 32768
+% and 21474180sp stays one below it.  The first two lines bracket that
+% boundary, the next two repeat it with a negative return move, and the
+% 20pt line proves the division uses the current font size.
+\shipout\vbox{\baselineskip=26pt
+  \hbox{\a AB\kern21474836sp CD}%             s=32768: Td
+  \hbox{\a AB\kern21474180sp CD}%             s=32767: TJ
+  \hbox{\a AB\kern21474836sp CD\kern-21474836sp EF}% positive+negative Td
+  \hbox{\a AB\kern21474180sp CD\kern-21474180sp EF}% positive+negative TJ
+  \hbox{\b AB\kern21474836sp CD}%             20pt: s=16384: TJ
+  \hbox to 13cm{\a Left text\hfil 1}%         s=32642: TJ (observed control)
+  \hbox to 15cm{\a Left text\hfil 1}%         s=38332: Td (observed failure)
+  \hbox{\a office\kern21474836sp X}%          ligature advance then Td
+  \hbox{\a A\raise2pt\hbox{\a BC}\kern21474836sp D}% nested shift then Td
+  \hbox{\a A\vrule width5pt height3pt depth0pt\kern21474836sp B}% rule
+  \hbox{\a A\pdfliteral{q}\kern21474836sp B\pdfliteral{Q}}% literal origin
+}
+\end
