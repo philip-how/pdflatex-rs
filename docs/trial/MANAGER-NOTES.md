@@ -1,11 +1,22 @@
-# Manager notes (handoff, 2026-11-11)
+# Manager notes (handoff, 2026-11-12)
 
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-User resumed2026-11-11. Reviewed native source is schema27/206PDF/308gates.
+**Pricing pause active since2026-11-12T00:55:07Z.** Enumerated all active
+project threads including children: only this manager was running, no paid
+DeepSeek child to cancel and no taskIds requiring recovery. Applicable font,
+probe and attribution worktrees were clean; no WIP checkpoint needed.
+No engineering/provider/free-tier bypass during this pause.
+ONE-TIME resume2026-11-12T04:00:00.000Z verified enabled and bound to this
+manager thread, task scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
+On resume actual UTC must be rechecked; BEFORE paid launch schedule/verify
+nextpause2026-11-12T05:55:00.000Z (or actual nextfutureboundary if delayed).
+
+Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
+User budget pause was lifted2026-11-11; this pause is pricing-only.
 Cached-language optimization merged673584b after SolHIGH GO c938dc56;
 long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.
 Native-first reorganization13624b5 merged; native source/Cargo.lock unchanged,
@@ -25,8 +36,7 @@ sparse tests; reordered CMR10 now byte-exact with source/control (SHA6e63d0b3),
 PDF/raster/font gates pass. Full final-source suite398passed/0failed/10ignored,
 151unit/211PDF/308gates + formatreload; /tmp/type1-subr-index-full.log.
 Schema27 unchanged. Other scoped review checks passed; /tmp/type1-scoped-review.
-Next coherent M3 gap: runtime pdfmapfile/pdfmapline source map updates and
-font-cache timing; DeepSeek implementation, one batched HIGH review afterward.
+Runtime font-map work below is complete; display alignment is next.
 User reminded parallel agents are authorized when useful. Parallel attribution preparation3a837178 completed899b189, now merged
 docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
 Runtime mapfile/mapline+byteplumbing881a90b merged. Scoped HIGH reviews
@@ -61,8 +71,8 @@ alignmenttaskfrommergedproberepros. Otherprobeissues special/pdfmatch and
 widehorizontalTJ/Td remainqueued; notallPDFmatchesarecleanexitpasses.
 Attribution publishing stillrequires freshsnapshot+approval; livehistoryuntouched.
 No competing build track or extraGPT review just for metadata preparation.
-Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
-task75b3d8e5; recheck UTC/schedule before each paid launch.
+Next resume2026-11-12T04:00:00.000Z enabled/bound verified at00:55UTC;
+task75b3d8e5. Recheck actual UTC and next pause before any paid launch.
 
 ## Operating lessons
 
@@ -83,8 +93,8 @@ task75b3d8e5; recheck UTC/schedule before each paid launch.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Resumed2026-11-11T10:00:12Z:** allowed UTC window verified.
-  Next ONE-TIME pause verified enabled/bound:2026-11-12T00:55:00.000Z,
+  **Paused2026-11-12T00:55:07Z:** no active paid child, clean worktrees.
+  Next ONE-TIME resume verified enabled/bound:2026-11-12T04:00:00.000Z,
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
   Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
