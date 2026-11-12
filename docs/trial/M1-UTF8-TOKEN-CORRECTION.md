@@ -112,3 +112,13 @@ epoch (`SOURCE_DATE_EPOCH=946684800`), two reference passes:
   or production TeX subprocess.
 - The schema-32 footer only records pdfTeX's preloaded-string printability;
   it does not add a primitive or change the meaning of existing ones.
+
+## Legacy printability reset correction
+
+The integrated review found that schema31 inherited mutable host printability
+from runtime TCX or a previous schema32 load. The loader now explicitly resets
+legacy31 to ASCII, independently of both, while restoring the schema32 frozen
+table as before. A unit tests TCX-like host settings and32-to31 reload history;
+four CLI probes confirm31 writes ASCII `^^xx` with or without runtime TCX,
+while32 writes its stored UTF-8 bytes with or without TCX. This is the declared
+legacy compatibility rule, not an inferred bincode migration.

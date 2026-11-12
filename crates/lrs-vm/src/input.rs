@@ -651,12 +651,6 @@ impl Vm {
     // §323: begin_token_list.
     pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
         self.push_input();
-        if t == U_TEMPLATE {
-            // §768: remember any brace debt that belongs to the enclosing
-            // macro/parameter list, so the template end can keep it apart
-            // from the cell-entry sentinel.
-            self.u_template_debt = self.align_state.saturating_sub(1_000_000).max(0);
-        }
         let param_ptr = self.param_stack.len();
         let idx = self.input_stack.len() - 1;
         let level = &mut self.input_stack[idx];
@@ -688,11 +682,7 @@ impl Vm {
             // template ends; an unbalanced template is an interwoven
             // preamble.
             if self.align_state > 500_000 {
-                // §768: drop the cell-entry sentinel, but retain only the
-                // brace debt present when the template started.  Braces
-                // opened while the template itself ran are discarded, as
-                // in the source.
-                self.align_state = self.u_template_debt;
+                self.align_state = 0;
             } else {
                 self.fatal_error("(interwoven alignment preambles are not allowed)");
             }
@@ -794,6 +784,25 @@ impl Vm {
         } else {
             Token::char(self.cur_cmd, self.cur_chr as u8)
         };
+    }
+
+    /// e-TeX `get_x_or_protected` (pdftex.web:38763-38775).
+    /// Alignment lookahead must leave protected macros for the cell body.
+    pub(crate) fn get_x_or_protected(&mut self) {
+        loop {
+            self.get_token();
+            if self.cur_cmd <= MAX_COMMAND
+                || (self.cur_cmd >= CALL
+                    && self.cur_cmd < END_TEMPLATE
+                    && self.eqtb.meaning(self.cur_cs).payload.is_protected())
+            {
+                return;
+            }
+            self.expand();
+            if self.done {
+                return;
+            }
+        }
     }
 
     pub fn get_x_token(&mut self) {
@@ -1140,31 +1149,16 @@ mod tests {
     }
 
     #[test]
-    fn u_template_end_keeps_only_entry_brace_debt() {
+    fn u_template_end_restores_canonical_zero() {
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
-
-        // Ordinary cell: the 1,000,000 sentinel becomes 0.
-        vm.align_state = 1_000_000;
-        vm.begin_token_list(u_template(b'a'), U_TEMPLATE);
-        vm.end_token_list();
-        assert_eq!(vm.align_state, 0);
-
-        // The empty-cell row end starts the next template from inside an
-        // enclosing macro/parameter list whose `{` is still open.  TeX's
-        // unconditional zero would later let its `}` decrement to -1.
-        vm.align_state = 1_000_001;
-        vm.begin_token_list(u_template(b'b'), U_TEMPLATE);
-        vm.end_token_list();
-        assert_eq!(vm.align_state, 1);
-
-        // Braces opened while the template itself ran are not cell-entry
-        // debt and are discarded as in tex.web §768.
-        vm.align_state = 1_000_001;
-        vm.begin_token_list(u_template(b'c'), U_TEMPLATE);
-        vm.align_state = 1_000_002;
-        vm.end_token_list();
-        assert_eq!(vm.align_state, 1);
+        for entry in [1_000_000, 1_000_001, 1_000_002] {
+            vm.align_state = entry;
+            vm.begin_token_list(u_template(b'a'), U_TEMPLATE);
+            vm.end_token_list();
+            assert_eq!(vm.align_state, 0);
+        }
     }
+
 }
 
 pub fn register(r: &mut Registry) {

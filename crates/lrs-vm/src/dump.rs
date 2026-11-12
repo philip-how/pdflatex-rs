@@ -255,16 +255,13 @@ impl Vm {
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);
-        self.u_template_debt = 0;
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
-        if let Some(table) = printable {
-            // A schema-31 format has no stored table and keeps the host's
-            // default (ASCII diagnostics), exactly as a pdfTeX pool built
-            // without a TCX would.
-            self.host.xprn = table;
-        }
+        // A legacy format has no frozen printable pool table. Establish its
+        // explicit ASCII fallback independently of runtime TCX or prior loads.
+        self.host.xprn = printable
+            .unwrap_or_else(|| std::array::from_fn(|i| (32..=126).contains(&i)));
         // `fix_date_and_time` runs after format selection (pdftex.web:33602).
         // These eqtb values come from this process's startup clock, even
         // when the format was dumped with different explicit date values.
@@ -521,6 +518,37 @@ mod tests {
         data.extend_from_slice(PRINTABLE_MAGIC);
         data.extend_from_slice(&bits);
         data
+    }
+
+    #[test]
+    fn legacy_format_printability_is_independent_of_tcx_and_prior_loads() {
+        let source = Vm::new(BATCH_MODE, true).expect("startup");
+        let payload = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let mut legacy = MAGIC.to_vec();
+        legacy.extend_from_slice(&31u32.to_le_bytes());
+        legacy.extend_from_slice(&payload);
+        let mut fresh = MAGIC.to_vec();
+        fresh.extend_from_slice(&32u32.to_le_bytes());
+        fresh.extend_from_slice(&payload);
+        fresh = with_ascii_printable(fresh);
+        let bits = fresh.len() - 32;
+        fresh[bits + 195 / 8] |= 1 << (195 % 8);
+        let dir = std::env::temp_dir().join(format!("lrs-printable-load-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("legacy.lfmt");
+        let new = dir.join("fresh.lfmt");
+        std::fs::write(&old, legacy).unwrap();
+        std::fs::write(&new, fresh).unwrap();
+        let mut vm = Vm::new(BATCH_MODE, true).expect("startup");
+        vm.host.xprn.fill(true); // Runtime TCX must not supply a missing pool.
+        vm.load_format(old.to_str().unwrap()).unwrap();
+        assert!(!vm.host.xprn[195]);
+        assert!(vm.host.xprn[32] && vm.host.xprn[126]);
+        vm.load_format(new.to_str().unwrap()).unwrap();
+        assert!(vm.host.xprn[195]);
+        vm.load_format(old.to_str().unwrap()).unwrap();
+        assert!(!vm.host.xprn[195]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

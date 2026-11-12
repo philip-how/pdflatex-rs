@@ -361,13 +361,6 @@ pub struct Vm {
     /// Tokens collected by the innermost `scan_toks` for `runaway`
     /// diagnostics (not saved; `tex.web` §311/§473).
     pub(crate) scan_toks_head: Vec<Token>,
-    /// Brace debt above the 1,000,000 alignment sentinel at the most recent
-    /// `<u_j>` template start.  A trailing `\\` in an empty cell can start
-    /// the next template from inside an enclosing macro/parameter list whose
-    /// brace is still open; `tex.web` §768 discards that debt when the
-    /// template ends, which later turns the matching `}` into `-1`.
-    /// Runtime only; an alignment cannot span a format dump.
-    pub(crate) u_template_debt: i32,
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
@@ -640,7 +633,6 @@ impl Vm {
             eqno: Vec::new(),
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
-            u_template_debt: 0,
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_vf: crate::pdf::vf::VfStore::default(),
