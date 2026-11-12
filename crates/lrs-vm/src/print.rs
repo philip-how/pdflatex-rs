@@ -235,6 +235,10 @@ impl Vm {
             // print_cs and sprint_cs deliberately differ for this sentinel.
             self.print_esc("IMPOSSIBLE.");
         } else if pi < SINGLE_BASE {
+            // tex.web §262 prints the active character through `print`,
+            // i.e. through the preloaded single-byte string.  That string
+            // is verbatim for the format's printable set (128--255 in a
+            // cp227 pdflatex format) and `^^xx` otherwise.
             self.print_byte((pi - ACTIVE_BASE) as i32);
         } else if pi < NULL_CS {
             let c = (pi - SINGLE_BASE) as u8;
@@ -262,6 +266,7 @@ impl Vm {
         if pi < ACTIVE_BASE {
             self.print_str("???");
         } else if pi < SINGLE_BASE {
+            // tex.web §262: `print(p-active_base)` for sprint_cs too.
             self.print_byte((pi - ACTIVE_BASE) as i32);
         } else if pi < NULL_CS {
             self.print_esc_char((pi - SINGLE_BASE) as u8);
