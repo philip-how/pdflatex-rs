@@ -1,13 +1,16 @@
 # M2d alignment slice: `\halign`, `\valign` and unset boxes
 
-Status: the first coherent alignment slice is implemented on
-`t3/m2d-alignment-primitives`, based on the reviewed schema-8
-paragraph/math integration tree (`8bd2bd0`).  The three existing ungated
-`14-*` corpus traces and nine new focused oracle traces match pdfTeX
-3.141592653-2.6-1.40.29 live (`scripts/vm-diff.sh`); `cargo test -p lrs-vm
--p lrs-kpse` is green and `tests/trace/PASSING` is **233** (221 baseline
-traces plus the 12 alignment traces).  This is **not** a claim that M2d or
-M2 are complete; the outstanding areas are listed below.
+Status: restricted alignments and displayed-math alignments are
+implemented in `crates/lrs-vm/src/align.rs`; the §768 display entry/finish
+integration uses the existing display-math builder.  Four focused display
+traces (`13-math-display-halign-*`) match pdfTeX
+3.141592653-2.6-1.40.29 live (`scripts/vm-diff.sh`), the plain PDF
+fixtures `s3-align-display`/`s3-align-internal` match committed pdfTeX
+oracles at the stream/raster/font gates, and unmodified LaTeX `eqnarray`
+and amsmath `align`/`gather`/`cases`/`matrix` probes match live pdfLaTeX.
+`tests/trace/PASSING` is **313** and `tests/pdf_shipout.rs` has **227**
+tests.  This is **not** a claim that M2d or M2 are complete; the
+outstanding areas are listed below.
 
 ## API
 
@@ -57,9 +60,17 @@ preamble, cur_align, cur_span, cur_loop, cur_head, cur_tail
 
 - `\halign`/`\valign` primitives in the modes where TeX allows them:
   vertical/horizontal alignment entry, `hmode+halign` through
-  `head_for_vmode`, horizontal `\valign` through a new paragraph, and
-  math-mode rejection.  Displayed-math alignment is explicitly reported
-  as unimplemented (see gaps), not silently faked.
+  `head_for_vmode`, horizontal `\valign` through a new paragraph,
+  displayed-math `\halign` (privileged mode plus `math_shift_group`), and
+  TeX's inline-math/math-`\valign` recovery paths.
+- Displayed-math alignment (§768 `init_align` display entry and
+  `<Finish an alignment in a display>`): the improper-`\halign` check
+  with `flush_math`, `-vmode` alignment mode with the enclosing vertical
+  level's `prev_depth`, `display_indent` row shifts, `dlist` row
+  subtypes, `do_assignments` after the final `\cr`, `$$` close and
+  missing-`$$` recovery, `above/belowdisplayskip` plus pre/post-display
+  penalties around the finished rows, `prev_depth` restoration, and
+  `resume_after_display`/`build_page` integration.
 - Preamble scanning through `get_preamble_token`: `#` recognition,
   spaces removed from the beginning of the \<u_j> template, `\span`
   tokens skipped/expanded once, `\tabskip` assignment recognised and
@@ -146,6 +157,23 @@ All logs are generated live with `pdftex -ini -etex` and normalized by
   `\noalign` (also fixes the missing-unit `prevdepth` display bug).
 - `14-align-errors` — extra alignment tab, missing `#` in a preamble,
   missing `\cr` at the closing brace, misplaced `\noalign`/`\omit`/`\cr`.
+- `13-math-display-halign-basic` — display `\halign to\displaywidth`,
+  tabskip, `\noalign{\kern}`, span-free rows and a `spread` alignment.
+- `13-math-display-halign-shape` — display indent from `\hangindent` and
+  `\parshape`, resumed paragraph and `\showlists`.
+- `13-math-display-halign-styles` — `\textstyle`/`\scriptstyle` cells and
+  a nested `\halign` inside a `\vbox` cell.
+- `13-math-display-halign-errors` — improper `\halign` inside `$$`
+  (`flush_math`), missing `$$` (`do_assignments` recovery) and missing
+  `\cr` at the alignment's closing brace.
+- `s3-align-display` / `s3-align-internal` — committed PDF/raster/font
+  oracles for external and internal displays, spans, `\noalign` rules,
+  parshape, periodic preamble, nested alignment, post-display paragraph
+  and page/output.
+- `tests/display_align.rs` (ignored, real format) — unmodified LaTeX
+  `eqnarray` and amsmath `align`/`gather`/`cases`/`matrix` against live
+  pdfLaTeX oracles; requires `LRS_REAL_FORMAT` and the corresponding
+  oracle environment variables.
 
 `scripts/vm-diff.sh` passes for every trace above.  The trace suite runs
 each gated trace twice (INITEX and reloaded format) in
@@ -153,20 +181,24 @@ each gated trace twice (INITEX and reloaded format) in
 
 ## Remaining gaps (not claimed)
 
-- Alignment in displayed math (`$$...\halign...$$`, `\eqalign`): the
-  display-math builder is the documented M2c gap, so `init_align`
-  reports “alignment inside display math (display math builder)” and
-  leaves the input untouched.  Inline math `\halign` takes TeX's illegal
-  case, and math `\valign` takes the missing-`$` path.
-- Page building: `fin_align` does not call `build_page` (M2e); the
-  completed alignment stays on the current vertical list.  Consequently
-  `\output`, insertions, marks and page breaking around alignments are
-  not exercised.
-- `\vadjust`/`\mark`/`\insert` nodes are still absent (M2e); the
-  adjustment transfer path is exercised only by hpack's existing unit
-  tests, not by an alignment oracle case.
-- `\leaders`/`\cleaders`/`\xleaders` in cells are M2a/M2e; hpack accounts
-  for their dimensions only.
+- Inline math `\halign` takes TeX's illegal case; math `\valign` takes
+  the missing-`$` path. Displayed `\halign` is implemented above.
+- Page building around ordinary (non-display) alignments is wired through
+  `fin_align`'s `build_page` call; the display path deliberately defers
+  to `resume_after_display`.  The new PDF fixtures exercise `\output`,
+  page breaks after a display and a resumed paragraph, but inserts,
+  marks and `\vadjust` inside alignment cells are not specifically
+  oracle-gated here.  The tested page-builder slice is not a whole-page-parity
+  claim.
+- pdfTeX's `LR_box` display prototype (pre-display direction only) is not
+  represented; under the tested default pre-display direction the box is
+  only flushed in the source, so the left-to-right displays are
+  unaffected.  Right-to-left display direction remains unimplemented.
+- `\vadjust`/`\mark`/`\insert` nodes are implemented by M2e, but their
+  alignment-cell interactions need dedicated alignment oracle coverage.
+- Leader construction and PDF rendering are implemented by the shared
+  packing/shipout paths; dedicated alignment-cell rendering coverage remains
+  a separate check.
 - pdfTeX `\pdfadjustspacing`/`\pdfprotrudechars` expansion/protrusion is
   M2b and is not applied inside alignment cells.
 - Deep error recovery after interwoven alignments: the fatal
@@ -177,9 +209,15 @@ each gated trace twice (INITEX and reloaded format) in
   explicit internal guards instead of TeX's undefined/impossible paths;
   those recoveries are not oracle-gated.
 - The `\span`-in-preamble expansion path is ported from
-  `get_preamble_token`, but no separate oracle trace exercises it yet.
-- The full format build still stops at `fontmath.ltx:410 \mathaccent`
-  (M2c accent gap); alignment does not change the M1 acceptance status.
+  `get_preamble_token`; the real amsmath probes exercise its
+  `\span\align@preamble` use but no plain isolated preamble-`\span`
+  trace is claimed.
+- The `13-math-display-halign-errors` recovery is bounded to the three
+  source diagnostics named above.  Arbitrary unbalanced-brace or
+  interwoven-template nests still take explicit internal guards, and the
+  null-`\textfont` error-context path is not a display-alignment claim.
+- The genuine format builds and reloads; its known dump-statistics log tail
+  still differs from pdfTeX. Alignment does not establish whole-M1 acceptance.
 
 ## Sol-high review corrections
 

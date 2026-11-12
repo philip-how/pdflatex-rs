@@ -11,31 +11,21 @@ pricing window open until hardstop2026-11-12T05:55:00.000Z. Scheduled task
 returned enabled/bound to this manager and exact nextRunAt verified BEFORE
 paid launch. Atpause enumerate paidchildren/taskIds, task_cancel, preserve
 WIP yourself; then ONE-TIME resume10:00Z. Never provider/free-tier bypass.
-Display-alignment taskb0d14192 completedc23107e9457d8782f646ce4f9355a9f60e41cd42
-on t3/display-math-alignment, schema27 unchanged. Full421passed/0failed/
-12ignored,158lib/227PDF/313gates; /tmp/opencode/alignwork/full-suite-final2.log.
-Kernel eqnarray+amsmath align/gather/cases/matrix andbook/beamerprobes now
-exit0/noerrors/media/streams/raster/fonts/CMap/auxmatch. Nativeprobe evidence
-/tmp/opencode/alignwork/evidence/HANDOFF.txt; defaultdirectionprofileonly,
-LR_boxprototype notrepresented. No GPTreviewyet; integrationnext.
-Independent PDFmovement taske6b01d95 completed4a6281f17180ede25dc0c933b4dd9f8812daf697
-on t3/pdf-text-position-correction; unmerged, HOLD for batchedreview with
-alignment. Sourceoneconstantfix: WEB octal@'100000=32768 notdecimal100000;
-rootspotcheckedcanonicalsource. Fourchangedfiles,+154/-3 including tests.
-Reportedfull422passed/0failed/10ignored,160lib/226PDF/309gates. Bothcase06
-and5pagecase10KOMA nowexit0/allstrictPDF-font-aux-tocgates pass. Evidence
-/tmp/opencode/pdf-text-position-evidence, /tmp/opencode/pdf-text-final-full.log.
-Combinedintegration fa84b7fd111a5b0a261595317fcf35d7e3ee48ca on
- t3/integrate-display-math-pdf-text, codehead8761494, baseb7abc45.
-Exactalignmentc23107e andPDF4a6281f ancestors; no manualcodefixes, fixtures
-unchanged/additiveunion228PDF/313gates/160lib. Full424passed/0failed/12ignored,
-/tmp/opencode/integration-display-pdf-20261112/full-suite.log. Retainedmap
-and2ignoredrealdisplayprobespass;7livecasesinclcombined5pageKOMA+AMS+
-wideoutputdocument exit0/noerrors andstrictPDF/font/aux/tocgatespass.
-Schema27unchanged. No activeDeepSeekimplementation. ONEbatchedSolHIGH
-review launching now; candidateunmergeduntilreview. No fullsuite duplication.
+Combinedalignment/PDFcandidate fa84b7f passed scoped SolHIGH556980d5,
+no consequentialblockers. Rootmergesource equals tested8761494/fa84b7f;
+onlydocs obsoleteunimplementedclaim corrected. Reviewrecord
+/tmp/opencode/review-display-pdf-fa84b7f/REVIEW.txt:2units,3PDF,7livetraces,
+fresh3newPDForacles and2mixedcustomcases pass, no fullsuite duplication.
+Fullcombined424passed/0failed/12ignored,160lib/228PDF/313gates;
+/tmp/opencode/integration-display-pdf-20261112/full-suite.log. Schema27,
+retainedformat unchanged. All7combinedpackageprobescleanexit+strictgates.
+Remaining nondefaultdirection/LR_box, expansion anddeeprecoverylimits explicit.
+Next two independent probe blockers: genuine special whatsit semantics and
+pdfmatch/pdflastmatch regex primitives needed bymicrotype. DeepSeekimplements,
+batchreviewaftercoherentcompletion; nofont-expansion/protrusionclaim merely
+becausemicrotypecanload. HARDSTOP05:55Z verified04:56UTC.
 
-Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
+Current integrated engine sourcefa84b7f: schema27/228PDF/313gates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
 Cached-language optimization merged673584b after SolHIGH GO c938dc56;
 long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.

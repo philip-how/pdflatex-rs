@@ -162,24 +162,45 @@ impl Vm {
     // -----------------------------------------------------------------
 
     pub(crate) fn init_align(&mut self) {
-        // Displayed-math alignments need the display-math builder, which is
-        // the documented M2c gap.  Do not fake a display box or a silent
-        // no-op: report the concrete unimplemented feature and leave the
-        // input state untouched.
-        if self.mode == MMODE {
-            self.unimplemented("alignment inside display math (display math builder)");
-            return;
-        }
         let entry_mode = self.mode;
+        let display = entry_mode == MMODE;
         let save_cs = self.cur_cs;
-        let entry_prev_depth = self.cur_list.prev_depth;
+        let entry_prev_depth = if display {
+            // §768: `prev_depth:=nest[nest_ptr-2].aux_field.sc` — the
+            // enclosing vertical level, not the display-math level.
+            self.nest
+                .last()
+                .map(|n| n.prev_depth)
+                .unwrap_or(IGNORE_DEPTH)
+        } else {
+            self.cur_list.prev_depth
+        };
         let entry_space_factor = self.cur_list.space_factor;
+        // §768: `Check for improper alignment in displayed math`.
+        if display
+            && (self.cur_list.head.is_some() || self.cur_list.incompleat_noad.is_some())
+        {
+            self.print_err("Improper ");
+            self.print_esc("halign");
+            self.print_str(" inside $$'s");
+            self.help(&[
+                "Displays can use special alignments (like \\eqalignno)",
+                "only if nothing but the alignment itself is between $$'s.",
+                "So I've deleted the formulas that preceded this alignment.",
+            ]);
+            self.error();
+            self.flush_math();
+        }
         self.push_alignment();
         self.align_state = -1_000_000;
         self.push_nest();
-        // §768: only an outer (positive) mode is negated; internal vertical
-        // or horizontal mode already has the restricted sign.
-        let target = if entry_mode > 0 {
+        // §768: displayed math always becomes restricted vertical mode
+        // (-vmode); only an outer (positive) mode is otherwise negated.
+        // Internal vertical or horizontal mode already has the restricted
+        // sign.
+        let target = if display {
+            -VMODE
+        } else if entry_mode > 0 {
             -entry_mode
         } else {
             entry_mode
@@ -807,7 +828,8 @@ impl Vm {
         self.unsave();
         let (spec_code, spec_val) = self.box_specs.pop().unwrap_or((1, 0));
         let mode = PackMode::from_spec_code(spec_code);
-        let o = if self.nest.last().map(|n| n.mode) == Some(MMODE) {
+        let display = self.nest.last().map(|n| n.mode) == Some(MMODE);
+        let o = if display {
             self.eqtb.dimen_par(DISPLAY_INDENT_CODE)
         } else {
             0
@@ -848,7 +870,7 @@ impl Vm {
         };
         self.pack_begin_line = 0;
 
-        self.set_alignment_glue(prototype, o, horizontal);
+        self.set_alignment_glue(prototype, o, horizontal, display);
 
         self.nodes.flush_node_list(Some(prototype));
         self.pop_alignment();
@@ -857,6 +879,11 @@ impl Vm {
         let space_factor = self.cur_list.space_factor;
         let list = self.take_current_list();
         self.pop_nest();
+        if self.mode == MMODE {
+            // §768 `<Finish an alignment in a display>`.
+            self.finish_alignment_in_display(list, prev_depth);
+            return;
+        }
         if self.mode.abs() == VMODE {
             self.cur_list.prev_depth = prev_depth;
         } else if self.mode.abs() == HMODE {
@@ -868,6 +895,44 @@ impl Vm {
         if self.mode == VMODE {
             self.build_page();
         }
+    }
+
+    /// §768 `<Finish an alignment in a display>`.  Called after the
+    /// alignment nest has been popped, with the enclosing display-math level
+    /// current and `list` (TeX's `p`..`q`) its finished rows.
+    fn finish_alignment_in_display(&mut self, list: Option<NodeId>, aux_prev_depth: i32) {
+        self.do_assignments();
+        if self.done {
+            return;
+        }
+        if self.cur_cmd != MATH_SHIFT {
+            self.print_err("Missing $$ inserted");
+            self.help(&[
+                "Displays can use special alignments (like \\eqalignno)",
+                "only if nothing but the alignment itself is between $$'s.",
+            ]);
+            self.back_error();
+        } else {
+            self.check_another_dollar();
+        }
+        // pdftex.web: `flush_node_list(LR_box)` destroys the display's
+        // prototype box.  That prototype only exists for pdfTeX's
+        // pre-display-direction machinery; this engine has no LR box, so
+        // there is nothing to flush.
+        self.pop_nest();
+        let pre_pen = self.eqtb.int_par(PRE_DISPLAY_PENALTY_CODE);
+        let pen = self.nodes.alloc(Node::Penalty { penalty: pre_pen });
+        self.tail_append(pen);
+        let glue = self.new_param_glue(ABOVE_DISPLAY_SKIP_CODE);
+        self.tail_append(glue);
+        self.append_list(list);
+        let post_pen = self.eqtb.int_par(POST_DISPLAY_PENALTY_CODE);
+        let pen = self.nodes.alloc(Node::Penalty { penalty: post_pen });
+        self.tail_append(pen);
+        let glue = self.new_param_glue(BELOW_DISPLAY_SKIP_CODE);
+        self.tail_append(glue);
+        self.cur_list.prev_depth = aux_prev_depth;
+        self.resume_after_display();
     }
 
     /// §768: dismantle the preamble: destroy templates, resolve spanned
@@ -1013,7 +1078,13 @@ impl Vm {
 
     /// §768: `<Package the preamble list...>` then `<Set the glue in all
     /// the unset boxes of the current list>`.
-    fn set_alignment_glue(&mut self, prototype: NodeId, o: i32, horizontal: bool) {
+    fn set_alignment_glue(
+        &mut self,
+        prototype: NodeId,
+        o: i32,
+        horizontal: bool,
+        display: bool,
+    ) {
         let Some((
             proto_width,
             proto_height,
@@ -1056,6 +1127,7 @@ impl Vm {
                         proto_sign,
                         proto_order,
                         proto_set,
+                        display,
                     );
                 }
                 Some(Node::Rule {
@@ -1122,6 +1194,7 @@ impl Vm {
         proto_sign: u8,
         proto_order: u8,
         proto_set: f64,
+        display: bool,
     ) {
         let Some((width, height, depth, list, _sign, _order)) = (match self.nodes.get(row) {
             Some(Node::Unset(u)) => Some((
@@ -1177,7 +1250,9 @@ impl Vm {
                 glue_set: proto_set,
                 glue_sign: proto_sign,
                 glue_order: proto_order,
-                subtype: 0,
+                // tex.web §768: `if nest[nest_ptr-1].mode_field=mmode then
+                // set_box_lr(q)(dlist)` for rows of a displayed alignment.
+                subtype: if display { DLIST } else { 0 },
             };
             self.nodes.replace_node(row, Node::HList(b));
         } else {

@@ -880,6 +880,59 @@ fn line_broken_paragraph_baselines_match_pdftex() {
     );
 }
 
+/// `pdftex.web` §16291 flushes a TJ array to an explicit `Td` when
+/// `abs(s) >= @'100000`; `@'` is octal, so the boundary is 32768
+/// thousandths of an em.  This fixture brackets it at 10pt, repeats it with
+/// a negative return move, proves the divisor is the current font size at
+/// 20pt, and resumes text after ligatures, a nested shifted box, a rule and
+/// a `\pdfliteral` origin change.
+#[test]
+fn wide_horizontal_moves_flush_tj_at_the_octal_threshold() {
+    let run = run_clean("m3tj", "m3-tj-threshold");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_one_page_summary(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.contains("[(AB)]TJ 340.985 0 Td [(CD)]TJ"),
+        "threshold move did not flush with Td:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(AB)-32767(CD)]TJ"),
+        "sub-threshold move must stay a TJ kern:\n{stream}"
+    );
+    assert!(
+        stream.contains("-311.65 0 Td [(EF)]TJ"),
+        "negative threshold move did not flush with a negative Td:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(AB)-32767(CD)32767(EF)]TJ"),
+        "sub-threshold negative move must stay a TJ kern:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(AB)-16384(CD)]TJ"),
+        "20pt text must divide the same move by its own font size:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(Left)-333(text)-32642(1)]TJ"),
+        "the 13cm control must stay a TJ kern:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(Left)-333(text)]TJ 420.216 0 Td [(1)]TJ"),
+        "the observed 15cm case must now flush with Td:\n{stream}"
+    );
+    for resumed in [
+        "[(o\\016ce)]TJ", // office ligature, then a Td flush
+        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ", // nested shifted box, then Td
+        "/F1 9.9626 Tf 358.834 39.02 Td [(B)]TJ", // rule interrupt/resume
+    ] {
+        assert!(
+            stream.contains(resumed),
+            "missing text-state resume {resumed:?}:\n{stream}"
+        );
+    }
+}
+
 #[test]
 fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
     let run = run_clean("s3math", "s3-math-pages");
@@ -900,6 +953,32 @@ fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
     assert!(
         stream.contains("/F2"),
         "cmmi math font was not painted:\n{stream}"
+    );
+}
+
+#[test]
+fn display_halign_page_builder_skip_span_and_aftermath_match_pdftex() {
+    let run = run_clean("s3align", "s3-align-display");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-align-display.pdf (3 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn internal_display_halign_parshape_periodic_nested_match_pdftex() {
+    let run = run_clean("s3alignin", "s3-align-internal");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-align-internal.pdf (2 pages,"),
+        "{}",
+        run.log
     );
 }
 

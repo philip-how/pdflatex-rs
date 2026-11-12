@@ -307,3 +307,7 @@
 16-pdf-glyphtounicode-long-warning
 28-remove-item
 13-math-primitive-meaning
+13-math-display-halign-basic
+13-math-display-halign-shape
+13-math-display-halign-styles
+13-math-display-halign-errors
