@@ -72,6 +72,12 @@ the source tree hash).
   `algpseudocode`, `hyperref`, `graphicx`, `microtype` and `natbib`.
 - Source archives total **32,608,630 bytes**; largest archive **17,548,287
   bytes**.  Full cache including prepared/evidence trees is **153 MB**.
+- This batch's ready classes are `article`/`amsart`; the recent-metadata
+  sample was chosen before source inspection, so class breadth is narrower
+  than its subject/dependency breadth.  The stage-1 book, beamer and
+  elsarticle additions remain part of the 33-document total.  A later batch
+  should add more classes if the inventory supports them; no new CTAN
+  example was added here.
 
 ## Reference protocol and exact provenance
 
