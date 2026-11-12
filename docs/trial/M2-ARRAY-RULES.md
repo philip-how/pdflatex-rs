@@ -111,14 +111,14 @@ retained format above.
 - Candidate error count: **0** in every pass (previously the first array
   error at `main.tex:473`).  Final `main.aux` SHA-256 matches the reference
   (`3fb89421...`), so the paper's reference/label data converges.
-- Strict gate still **fails** (0/1), target differs on pages **2, 3, 17, 20**.
-  Pass 1 `.aux` differs only because `\newlabel{logintegral1}` lands on
-  page 21 instead of 22 (`first_different_byte=2852`); passes 2–3 converge.
-- Page 3's only content difference is the three lines carried over from
-  page 2; the rest of page 3 and pages 4–16/18–19 match, including the
-  array displays at `main.tex:471` and `:998/:1009`.  This is evidence the
-  array/rule/row path itself is no longer the blocker, not a whole-paper
-  raster claim.
+- Strict gate still **fails** (0/1), target differs on pages **2, 3, 17, 20**;
+  the other 24/28 page content streams are token-identical.  Pass 1 `.aux`
+  differs only because `\newlabel{logintegral1}` lands on page 21 instead of
+  22 (`first_different_byte=2852`); passes 2–3 converge.
+- Page 3's only content difference is the paragraph tail carried over from
+  page 2; the target-identical pages include the array displays at
+  `main.tex:471` and `:998/:1009`.  This is evidence the array/rule/row path
+  itself is no longer the blocker, not a whole-paper raster claim.
 
 ### Smallest remaining blockers (independent of array/rules)
 
