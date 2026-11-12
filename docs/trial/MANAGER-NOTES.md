@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T19:44:10Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T20:31:55Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -70,7 +70,21 @@ oncurrentmergedsource, traceboxdimensions/glue/penalties/sourceactivebreaks;
 no calibration/forcebreak/source edits. Higgsfloatdrift deferred untilshared
 paragraphinput/rootunderstood. OneDeepSeek engineeringtracknext, no busywork
 paralleltrack. ActualAttentioncandidatecontrolafternewcorefix desirable.
-No activepaidchildnow; hardstop2026-11-13T00:55Z remainsenabled/bound.
+Paragraph taske7dd4fc0 completed bf700393c3db6e3de284e02f578be6860613f393,
+t3/fix-paragraph-linebreaking, UNMERGED pendingbatchHIGH. WorkerhandofffullSHA
+hadatypo; gitrev-parse+remoteverifiedtheexact40hexabove. Sourcebackground
+left/rightskip measuredoncebeforepasses, notrebuiltbycreate_initial_active;
+emergencystretch additionnowpersistsintofinalpass. Full491/0/17,337gates,
+new12-paragraphs-emergency-backgroundtrace/normalneighbour liveoraclepass.
+ActualResNet12pagesgate+target+EVERYPASSauxpass; BERTpages1-15 nowexact,
+page16fig5PGFpictureoriginstillx98.599sourcevs87.414candidate (11.185bp),
+rotatedylabelrelative2.65bp. Attention15pagecontrolstrictpass. Newminimal
+/home/philip/Developer/latex-rs-artifacts/linebreak-emergency-2026-11-13/
+residual/{bert-fig-min,steps_ablation_fig}.tex. Nextnarrowplotbox/transform
+sourcefirstdivergenceinvestigation+fix onparagraphcandidate; sourcecoordinates/
+boxgeometryproof, no calibration/name-basedcenteringfix. OnebatchHIGHafter
+coherentparagraph+plotfix. Higgsfloatdriftdeferred, no newparalleldependency.
+Noactivepaidchildatthischeckpoint; nextplottrackhardstop00:55Z verified.
 Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
 No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 
