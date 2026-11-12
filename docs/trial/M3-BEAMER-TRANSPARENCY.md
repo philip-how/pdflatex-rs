@@ -138,6 +138,20 @@ suite is green (`full-vm-kpse.log` in the evidence directory above).
   is a harness representational choice.  It is recorded here rather than
   changed.
 
+## Verification at this head
+
+- `cargo test -j1 -p lrs-vm -p lrs-kpse`: 494 passed, 0 failed, 18 ignored
+  (the ignored count includes the real-format Beamer test and the existing
+  real-format article tests).  Logs: `full-vm-kpse-final.log`.
+- `cargo test -j1 -p lrs-vm --test pdf_shipout
+  pgf_transparency_mask_lifecycle_uses_source_form_object_number`: 1 passed.
+  Log: `m316-test.log`.
+- `LRS_REAL_FORMAT=... cargo test -j1 -p lrs-vm --test beamer -- --ignored`:
+  1 passed.  Log: `beamer-test-final.log`.
+- The new 2-page Beamer oracle also passes the existing harness gate, target,
+  visual and structure checks (2/2 target pages identical) and its aux matches
+  exactly; this is a new compression-neutral fixture, not a pilot case.
+
 ## Reproduction evidence
 
 Pinned candidate:
