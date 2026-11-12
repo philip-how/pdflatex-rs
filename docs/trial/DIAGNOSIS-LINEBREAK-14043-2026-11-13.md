@@ -166,6 +166,16 @@ plus exact line set, then rerun this retained minimal case and the real
 2611.14043 case; only if the same generic correction also fixes 2611.14333
 caption and 2611.14480 bibliography should it be described as shared.
 
+## Red oracle
+
+`crates/lrs-vm/tests/linebreak_14043.rs` contains an ignored real-format
+oracle.  It embeds the committed minimal source, requires
+`LRS_REAL_FORMAT` and `LRS_LINEBREAK_14043_SPCONF`, and asserts the
+reference first-pass break after `for` (`b=88`) and the absence of the
+candidate's hyphenating-pass header.  On the retained baseline it is red at
+exactly that assertion (0 passed, 1 failed); it is ignored in normal runs
+and is not a claimed fix.
+
 ## Limits
 
 - No fix, no red-green engine test, no retained full suite, no real 14043
