@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T21:42:48Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T22:21:54Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -133,8 +133,26 @@ lifecycle/pgfsmasknumbering vsunusedExtGState; DenseNetincludedPDFInfoDict
 ModDatecopiedasCreationDate. Bothsmallrepros retainedandmustbeconfirmedat
 sourceobjects/primitiveobservables, notharnesssuppression/namecalibration.
 Genericcopyinghasnodate-keybranch, sodon'tassumeactualrootbeforetrace.
-Noengine/harnesschangesinpilot; engineremainsf1be957reviewed493/338gates,
-nextfeaturesunmergeduntilonebatchedHIGH. Hardstop00:55Z stillenabled/bound,
+Noengine/harnesschangesinpilot; engineremainsf1be957reviewed493/338gates.
+Beamer84d70572 completed5fedb0ac08b6df935fa3881de47ef1029bada7b0,
+t3/beamer-transparency-lifecycle; tests/docsONLYmerged, noenginechange.
+No transparencylifecyclebug:31/31rasters/payloadsemanticmasks identical;
+masknameoffsets1..10 exactlyreferenceObjStmcontainercountbeloweachobject.
+PGFusespdflastxform OBJECTNUMBERforpgfsmaskkey, whereasnativewritesnoObjStm.
+Diagnosticcompression0referencecontrol matchesallnames/streams/gate; itis
+NOTcountedasactualpilotacceptance. ActualdefaultBeamerstillgate/targetfalse,
+notfixedbystrippingaliases/resources. Sourceprimitivequery difference19vs18
+matchescontainerallocationgap. Nextgenuineobjectstreambackendclosesdeclared
+pdfobjcompressleveldeviation; don'tmodifyharnesstohidequery/name differences.
+Newcompression0PGFmasklifecycle+ignored2pBeamerfixturesallpass; full494/0/18,
+338gates suppliedc47db76code, headlaterdocsonly. NoextrabroadGPTreviewneeded
+fortest/docmerge. Raw/home/philip/.cache/latex-rs-build-tmp/
+beamer-transparency-2026-11-12/; M3-BEAMER-TRANSPARENCY.md sourceproof.
+DenseNetInfoDict taskbf2e2122-e14d-4717-91cd-541b30c9e21a stillactive; do not
+poll/duplicate. NextobjectstreamtrackownsPDFwriter/output-scheduling; source
+import/datecopytrackseparateuntilgenuineoverlapreported. Checkpoint5min,
+hardstop00:55Z cancelsremainingpaidworkpreservingunverifiedWIP; nolatepaid
+checkpointlaunch. NeedonebatchedHIGHoncecoherentimplementationverified. Hardstop00:55Z stillenabled/bound,
 noactivepaidchildrenatcheckpoint; nexttwofixtracks. NoTRIPacceptanceclaim,
 no full493rerun/formatrebuildneededforthereportmerge.
 

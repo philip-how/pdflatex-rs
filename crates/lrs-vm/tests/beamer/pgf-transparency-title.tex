@@ -1,0 +1,50 @@
+% Real Beamer/PGF title-page transparency lifecycle.
+%
+% This is the official CTAN beamer example's title page plus a declared PGF
+% fading used twice on the second page.  The \pdfobjcompresslevel=0 line is
+% before \documentclass so the pinned pdfTeX oracle and lrs-vm agree on
+% object numbers; the pilot case uses pdfTeX's default object streams, where
+% PGF's \pgfsmask<object-number> resource names are compression-dependent
+% aliases (see docs/trial/M3-BEAMER-TRANSPARENCY.md).  This fixture pins the
+% source contract itself: mask name = last form object number, one install
+% per fading, reuse on later pages, nested forms, and the DeviceGray
+% transparency group.
+\pdfobjcompresslevel=0
+\documentclass{beamer}
+\usepackage{tikz}
+\usetheme{Darmstadt}
+\title[Block Partitioning]{On the Complexity of SNP Block Partitioning}
+\author[Gramm, Hartman]{Jens~Gramm \and Tzvika~Hartman}
+\institute[T\"ubingen]{Universit\"at T\"ubingen, Germany}
+\date[WABI 2006]{Workshop on Algorithms in Bioinformatics, 2006}
+
+\makeatletter
+\let\pgf@sys@orig@install@mask\pgf@sys@pdf@install@mask
+\def\pgf@sys@pdf@install@mask#1{%
+  \typeout{BEAMER-MASK-INSTALL name=#1 before=\the\pdflastxform}%
+  \pgf@sys@orig@install@mask{#1}%
+  \typeout{BEAMER-MASK-INSTALL name=#1 after=\the\pdflastxform}%
+}
+\makeatother
+
+\pgfdeclarefading{myfade}{%
+  \tikz\shade[left color=white,right color=black] (0,0) rectangle (2cm,1cm);}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\begin{frame}
+  \begin{pgfpicture}
+    \pgfsetfading{myfade}{\pgftransformshift{\pgfpoint{0cm}{0cm}}}
+    \pgfsetfillcolor{red}
+    \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+    \pgfusepath{fill}
+  \end{pgfpicture}
+  \par Reuse:
+  \begin{pgfpicture}
+    \pgfsetfading{myfade}{\pgftransformshift{\pgfpoint{0cm}{0cm}}}
+    \pgfsetfillcolor{blue}
+    \pgfpathrectangle{\pgfpointorigin}{\pgfpoint{2cm}{1cm}}
+    \pgfusepath{fill}
+  \end{pgfpicture}
+\end{frame}
+\end{document}
