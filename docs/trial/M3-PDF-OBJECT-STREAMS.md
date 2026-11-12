@@ -139,22 +139,25 @@ schema-32 format:
   true (2 passes, zero differences);
 - reference SHA-256 `75b3ad6f181941f51caae88227cc603a1c57d0c3ae5678ba64ca48461bfa571b`
   (unchanged pinned reference);
-- candidate SHA-256 `7d80193b3d553ae8878279410301e972e303f87ba54aae13d02a2d6c230a9bd7`;
-- evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-beamer-pilot-2026-11-12/`.
+- candidate SHA-256 `d632fce486db01ed07f421a07af4555e1b877cdbcaf29e27915bf434761c5967`;
+- evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-beamer-pilot-final-2026-11-12/`.
 
 The 2-page real Beamer fixture with `\pdfobjcompresslevel=0` remains the
 compression-neutral lifecycle control; it is not the default pilot
-acceptance.  A second local (uncommitted) run of that fixture at level 2
-matched pinned pdfTeX query IDs `22/23/34/35/67`, stream target and rasters.
+acceptance.  Its separate default-compression variant
+(`pgf-transparency-title-default.tex`, PDF 1.7, level 2) is a committed
+oracle test: query IDs `22/23/34/35/67`, mask names `/pgfsmask23`,
+`/pgfsmask35`, `/pgfsmask67`, fonts, rasters and aux match pinned pdfTeX.
 
 Default-compression controls on the existing stage-1 sources:
 
-- `1511.06434` (DCGAN): 16 pages, gate true, target true, every-pass aux.
-- `1608.06993` (DenseNet/ResNet): 9 pages, target true, aux true; gate false
-  only on the known separate `PTEX.InfoDict/ModDate` import-date mismatch, not
-  on streams, resources or object IDs.
+- `1511.06434` (DCGAN): 16 pages, gate true, target true, every-pass aux,
+  16/16 target pages identical.
+- `1608.06993` (DenseNet/ResNet): 9 pages, gate true, target true, every-pass
+  aux, 9/9 target pages identical (after merging the latest trial's
+  separate InfoDict-copy fix).
 
-Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-controls-2026-11-12/`.
+Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-controls-final-2026-11-12/`.
 
 ## Limits
 
