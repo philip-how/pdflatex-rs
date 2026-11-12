@@ -1,0 +1,30 @@
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\baselineskip=12pt
+\font\x=cmr10 at 10pt \pdffontexpand\x 20 20 5 autoexpand
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\parindent=0pt \parfillskip=0pt
+\setbox0=\hbox{\x abc}\shipout\box0
+\hsize=80pt \pdfadjustspacing=2
+\setbox0=\vbox{\x abc def ghi jkl mno pqr\par}\shipout\box0
+\hsize=30pt
+\setbox0=\vbox{\x abc\par}\shipout\box0
+\hsize=10pt
+\setbox0=\vbox{\x abc\par}\shipout\box0
+\font\z=cmr10 at 10pt
+\efcode\z`A=0
+\pdffontexpand\z 40 40 10 autoexpand
+\efcode\z`V=500
+\hsize=40pt \pdfadjustspacing=1
+\setbox0=\vbox{\z AVAVA AVAVA AVAVA AVAVA\par}\shipout\box0
+\font\w=cmr10 at 10pt \pdffontexpand\w 40 40 10 autoexpand
+\hsize=60pt \pdfadjustspacing=1
+\setbox0=\vbox{\w AVATAR AVATAR AVATAR\par}\shipout\box0
+\font\q=cmr10 at 11pt \pdffontexpand\q 5000 5000 500 autoexpand
+\hsize=40pt \pdfadjustspacing=1
+\setbox0=\vbox{\q abc\par}\shipout\box0
+\hsize=5pt
+\setbox0=\vbox{\q abc\par}\shipout\box0
+\end

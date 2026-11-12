@@ -91,6 +91,36 @@ impl FontCodeStore {
         self.bindings.clear();
     }
 
+    /// `init_font_base` for an unbound font: lazily allocate the 0/0/1000
+    /// defaults.  `copy_expand_params` calls this on the base font before
+    /// aliasing an expanded font.
+    pub fn ensure(&mut self, font: FontId) -> FontCodeId {
+        let index = font.0 as usize;
+        if self.bindings.len() <= index {
+            self.bindings.resize(index + 1, None);
+        }
+        match self.bindings[index] {
+            Some(id) => id,
+            None => {
+                let id = FontCodeId(self.tables.len() as u32);
+                self.tables.push(FontCodeTable::default());
+                self.bindings[index] = Some(id);
+                id
+            }
+        }
+    }
+
+    /// Bind `font` to an already allocated table (`copy_expand_params`'s
+    /// `pdf_font_ef_base[k] := pdf_font_ef_base[f]`).  Any previous binding
+    /// is replaced exactly like the source's raw index assignment.
+    pub fn bind(&mut self, font: FontId, id: FontCodeId) {
+        let index = font.0 as usize;
+        if self.bindings.len() <= index {
+            self.bindings.resize(index + 1, None);
+        }
+        self.bindings[index] = Some(id);
+    }
+
     fn bound(&self, font: FontId) -> Option<&FontCodeTable> {
         let id = (*self.bindings.get(font.0 as usize)?)?;
         self.tables.get(id.0 as usize)
@@ -122,16 +152,23 @@ fn fix_int(value: i32, min: i32, max: i32) -> i16 {
 /// `non_char`: a character code that cannot match a real character (§575).
 pub const NON_CHAR: u16 = 256;
 
-/// `font_max` (§406) and `font_mem_size` (§406), as in pdfTeX 1.40.29.
-/// The null font occupies slot 0.
-pub const FONT_MAX: usize = 75;
-pub const FONT_MEM_SIZE: usize = 20_000;
+/// `font_max`/`font_mem_size` (§406) from the pinned pdfTeX 1.40.29
+/// configuration (`$TEXMFDIST/web2c/texmf.cnf`: 9000 and 8000000 words).
+/// The null font occupies slot 0.  Automatic expansion consumes a real slot
+/// and only its new width/italic/kern words, exactly as `auto_expand_font`
+/// does (`pdftex.web:17411-17463`).
+pub const FONT_MAX: usize = 9_000;
+pub const FONT_MEM_SIZE: usize = 8_000_000;
 
 /// `no_tag` .. `ext_tag` in a character's `char_info_word` (§571).
 pub const NO_TAG: u8 = 0;
 pub const LIG_TAG: u8 = 1;
 pub const LIST_TAG: u8 = 2;
 pub const EXT_TAG: u8 = 3;
+/// `kern_flag`/`stop_flag` (`tex.web` §571): a kern instruction has
+/// `op_byte>=kern_flag`; `skip_byte>=stop_flag` ends the scan.
+const KERN_FLAG: u8 = 128;
+const STOP_FLAG: u8 = 128;
 
 /// One `char_info_word` (§571): three table indices and the tag/remainder.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -311,6 +348,43 @@ impl FontInfo {
             self.italics[self.char_info(c).italic_index as usize]
         } else {
             0
+        }
+    }
+
+    /// pdfTeX `get_kern` (`pdftex.web:20726`): the explicit kern between two
+    /// characters in this font's ligature/kern program, or zero when the
+    /// program has no matching kern step.  Ligature instructions are not
+    /// returned; only `op_byte>=kern_flag` steps count.
+    pub fn get_kern(&self, left: u8, right: u8) -> i32 {
+        let info = self.char_info(left);
+        if info.tag != LIG_TAG {
+            return 0;
+        }
+        let mut k = info.remainder as usize;
+        let Some(first) = self.lig_kern.get(k) else {
+            return 0;
+        };
+        if first.skip_byte > STOP_FLAG {
+            k = 256 * first.op_byte as usize + first.remainder as usize;
+        }
+        loop {
+            let Some(inst) = self.lig_kern.get(k) else {
+                return 0;
+            };
+            if inst.next_char == right && inst.skip_byte <= STOP_FLAG && inst.op_byte >= KERN_FLAG {
+                return inst
+                    .kern_index()
+                    .and_then(|index| self.kern.get(index))
+                    .copied()
+                    .unwrap_or(0);
+            }
+            if inst.skip_byte == 0 {
+                k += 1;
+            } else if inst.skip_byte >= STOP_FLAG {
+                return 0;
+            } else {
+                k += inst.skip_byte as usize + 1;
+            }
         }
     }
 }
@@ -773,6 +847,41 @@ impl crate::Vm {
         self.cur_val = crate::scan::ScannedValue::Font(f);
     }
 
+    /// Assign one font parameter while preserving pdfTeX's shared
+    /// `param_base` relationship for automatically expanded fonts
+    /// (`pdftex.web:17450`).  A real-TFM expansion has its own parameter
+    /// table and is intentionally not updated.
+    pub(crate) fn set_font_param(&mut self, font: usize, param: usize, value: i32) {
+        let auto = |vm: &crate::Vm, index: usize| {
+            vm.font_expand
+                .get(FontId(index as u32))
+                .map(|info| info.auto_expand && info.blink.is_some())
+                .unwrap_or(false)
+        };
+        let blink = |vm: &crate::Vm, index: usize| {
+            vm.font_expand
+                .get(FontId(index as u32))
+                .and_then(|info| info.blink)
+                .map(|f| f.0 as usize)
+        };
+        self.fonts[font].params[param] = value;
+        let expanded = auto(self, font);
+        let root = if expanded {
+            blink(self, font).unwrap_or(font)
+        } else {
+            font
+        };
+        self.fonts[root].params[param] = value;
+        for k in 0..self.fonts.len() {
+            if k == root || !auto(self, k) {
+                continue;
+            }
+            if blink(self, k) == Some(root) {
+                self.fonts[k].params[param] = value;
+            }
+        }
+    }
+
     /// `find_font_dimen` (§575): scan `n` and a font identifier.  Returns the
     /// mutable `(font, parameter)` location, or `None` after reporting the
     /// `Font x has only n fontdimen parameters` error.
@@ -833,7 +942,14 @@ impl crate::Vm {
         }
     }
 
-    fn report_font_error(&mut self, u: CsId, nom: &str, aire: &str, s: i32, err: TfmError) {
+    pub(crate) fn report_font_error(
+        &mut self,
+        u: CsId,
+        nom: &str,
+        aire: &str,
+        s: i32,
+        err: TfmError,
+    ) {
         self.start_font_error_message(u, nom, aire, s);
         self.print_str(err.message());
         self.help(&[
@@ -846,7 +962,7 @@ impl crate::Vm {
         self.error();
     }
 
-    fn report_font_no_room(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
+    pub(crate) fn report_font_no_room(&mut self, u: CsId, nom: &str, aire: &str, s: i32) {
         self.start_font_error_message(u, nom, aire, s);
         self.print_str(" not loaded: Not enough room left");
         self.help(&[
@@ -917,8 +1033,19 @@ impl crate::Vm {
         self.name_in_progress = false;
 
         // §1260: reuse an already loaded font with the same file and size.
+        // pdftex.ch modifies this block: a font whose `pdf_font_step` is
+        // nonzero (i.e. one that has been expanded) is skipped, so a later
+        // `\font` declaration always creates a fresh unexpanded font.
         let mut found: Option<FontId> = None;
         for (i, f) in self.fonts.iter().enumerate().skip(1) {
+            if self
+                .font_expand
+                .get(FontId(i as u32))
+                .map(|info| info.step != 0)
+                .unwrap_or(false)
+            {
+                continue;
+            }
             if f.name == file.name && f.area == file.area {
                 let same = if s > 0 {
                     s == f.size
@@ -985,6 +1112,48 @@ impl crate::Vm {
     pub fn print_font_id_text(&mut self, f: FontId) {
         let text = self.font(f).id_text.clone();
         self.print_esc(&text);
+    }
+
+    /// pdfTeX `print_font_identifier` (`pdftex.web:4103`): short displays and
+    /// box dumps name an expanded font by its base identifier followed by
+    /// the signed expansion ratio, unless `\pdftracingfonts` asks for the
+    /// expanded font name/size instead.
+    pub fn print_font_identifier(&mut self, f: FontId) {
+        let base = self
+            .font_expand
+            .get(f)
+            .and_then(|info| info.blink)
+            .unwrap_or(f);
+        let text = self.font(base).id_text.clone();
+        self.print_esc(&text);
+        if self.eqtb.int_par(PDF_TRACING_FONTS_CODE) > 0 {
+            self.print_str(" (");
+            let (name, size, design) = {
+                let info = self.font(f);
+                (info.name.clone(), info.size, info.design_size)
+            };
+            self.print_str(&name);
+            if size != design {
+                self.print_char(b'@' as i32);
+                self.print_scaled(size);
+                self.print_str("pt");
+            }
+            self.print_char(b')' as i32);
+        } else {
+            let ratio = self
+                .font_expand
+                .get(f)
+                .map(|info| info.expand_ratio)
+                .unwrap_or(0);
+            if ratio != 0 {
+                self.print_str(" (");
+                if ratio > 0 {
+                    self.print_char(b'+' as i32);
+                }
+                self.print_int(ratio);
+                self.print_char(b')' as i32);
+            }
+        }
     }
 }
 
@@ -1126,7 +1295,14 @@ mod tests {
 
         // skip_byte=128 is the STOP flag, not a relocation; 129..255
         // relocate to 256*op_byte+remainder within `lig_kern`.
-        assert_eq!(LigKern { skip_byte: 128, ..base }.restart_index(), None);
+        assert_eq!(
+            LigKern {
+                skip_byte: 128,
+                ..base
+            }
+            .restart_index(),
+            None
+        );
         assert_eq!(
             LigKern {
                 skip_byte: 129,

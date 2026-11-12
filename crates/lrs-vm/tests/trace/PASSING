@@ -318,3 +318,12 @@
 11-boxes-margin-kern-unbox
 11-boxes-margin-kern-level2
 11-boxes-margin-kern-hyphenation
+14-font-expand-different-auto
+14-font-expand-different-shrink
+14-font-expand-different-step
+14-font-expand-different-stretch
+14-font-expand-invalid-limits
+14-font-expand-invalid-step
+14-font-expand-null-font
+14-font-expand-paragraph-mismatch
+14-font-expand-scan

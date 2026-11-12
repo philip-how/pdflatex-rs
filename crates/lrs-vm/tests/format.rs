@@ -133,6 +133,69 @@ fn font_code_assignments_ignore_groups_but_a_format_load_starts_unbound() {
 }
 
 #[test]
+fn font_expansion_state_is_runtime_only_and_redeclare_works_after_load() {
+    let dir = temp_dir("font-expand-reset");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\
+         \\font\\probe=cmr10 at 10pt\n\
+         \\pdffontexpand\\probe 23 17 5 autoexpand\n\
+         \\efcode\\probe65=500\n\
+         \\message{BEFORE=\\the\\efcode\\probe65}\n\
+         \\dump\n",
+    )
+    .expect("format source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    let log = fs::read_to_string(dir.join("fmtbuild.log")).expect("build log");
+    assert!(log.contains("BEFORE=500"), "{log}");
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0\n\
+         \\message{AFTER=\\the\\efcode\\probe65}\n\
+         \\pdfadjustspacing=1 \\hsize=20pt \\parindent=0pt\n\
+         \\setbox0=\\vbox{\\probe ABCDEF\\par}\\shipout\\box0\n\
+         \\pdffontexpand\\probe 20 20 5 autoexpand\n\
+         \\setbox0=\\vbox{\\probe ABCDEF\\par}\\shipout\\box0\n\
+         \\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success(), "format load failed");
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(log.contains("AFTER=1000"), "{log}");
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            "import fitz,sys; d=fitz.open(sys.argv[1]); print(len(d)); print(' '.join('Tm' if ' Tm' in p.read_contents().decode('latin1') else '-' for p in d))",
+        ])
+        .arg(dir.join("use.pdf"))
+        .output()
+        .expect("read PDF streams");
+    assert!(out.status.success());
+    let pages = String::from_utf8_lossy(&out.stdout);
+    let mut lines = pages.lines();
+    assert_eq!(lines.next(), Some("2"), "{pages}");
+    // The loaded base font has no runtime expansion parameters, so page 1
+    // is unexpanded.  Redeclaring it after load creates fresh expanded fonts.
+    assert_eq!(lines.next(), Some("- Tm"), "{pages}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn reload_restores_state_and_prints_preloaded_banner() {
     let dir = temp_dir("reload");
     build_small_format(&dir);

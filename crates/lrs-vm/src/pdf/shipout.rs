@@ -527,17 +527,23 @@ impl Vm {
 
     /// Resolve a VM font to its PDF resource.  Sharing uses the exact TFM
     /// name (hence the same map identity) at any size; `/F<canonical>` is the
-    /// first VM font number that introduced the resource.
+    /// first VM font number that introduced the resource.  An automatically
+    /// expanded font shares the base font's program, `/BaseFont`, `/Widths`
+    /// and resource object (`pdftex.web:16126-16160`); only `Tm a` differs.
     fn pdf_font_for(
         &mut self,
         font: FontId,
         code: u8,
-    ) -> Result<(u32, i32, PdfObjId), ShipoutError> {
-        let info = self.font(font).clone();
-        let face_result = self.pdf_font_cache.face(font, &info);
+    ) -> Result<(u32, i32, PdfObjId, i32), ShipoutError> {
+        let mut resource_font = font;
+        while let Some(base) = self.font_expand.auto_expand_base(resource_font) {
+            resource_font = base;
+        }
+        let info = self.font(resource_font).clone();
+        let face_result = self.pdf_font_cache.face(resource_font, &info);
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
-            font,
+            font: resource_font,
             name: e.0.clone(),
         })?;
         let canonical = self
@@ -545,7 +551,7 @@ impl Vm {
             .as_ref()
             .expect("initialized")
             .canonical_font(&info.name)
-            .unwrap_or(font.0);
+            .unwrap_or(resource_font.0);
         let object = self.pdf_doc.as_mut().expect("initialized").use_font(
             &mut self.state.pdf_objects,
             canonical,
@@ -556,7 +562,9 @@ impl Vm {
             .as_mut()
             .expect("initialized")
             .mark_char(canonical, code);
-        Ok((canonical, info.size, object))
+        self.font_expand.mark_used(font);
+        let tm_a = self.font_expand.auto_expand_ratio(font);
+        Ok((canonical, self.font(font).size, object, tm_a))
     }
 
     /// `<Update the values of max_h and max_v; but if the page is too large,
@@ -804,10 +812,10 @@ impl Vm {
                 })?;
             match node {
                 Node::Char { font, character } => {
-                    let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
+                    let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
                     resources.add_font(resource, object);
                     content
-                        .begin_string(cursor.h, cursor.v, resource, size_sp)
+                        .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                     content.print_char(character);
                     let width = self.font(font).char_width(character);
@@ -819,10 +827,10 @@ impl Vm {
                 } => {
                     // Paint the ligature's own character; `list` is only the
                     // diagnostic component text and is never traversed.
-                    let (resource, size_sp, object) = self.pdf_font_for(font, character)?;
+                    let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
                     resources.add_font(resource, object);
                     content
-                        .begin_string(cursor.h, cursor.v, resource, size_sp)
+                        .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
                         .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
                     content.print_char(character);
                     let width = self.font(font).char_width(character);
@@ -2706,9 +2714,7 @@ impl Vm {
         let data = self.tokens_to_string(&expanded);
         let is_pdf = data.starts_with(b"PDF:") || data.starts_with(b"pdf:");
         if !is_pdf {
-            let silent = data.is_empty()
-                || data.starts_with(b"SRC:")
-                || data.starts_with(b"src:");
+            let silent = data.is_empty() || data.starts_with(b"SRC:") || data.starts_with(b"src:");
             if !silent {
                 self.print_nl("Non-PDF special ignored!");
                 self.print_nl("<special> ");

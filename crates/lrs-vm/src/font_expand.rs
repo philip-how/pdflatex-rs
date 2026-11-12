@@ -1,0 +1,863 @@
+//! pdfTeX automatic Type 1 font expansion (`pdftex.web` §17411-17710,
+//! §20662-20860).
+//!
+//! pdfTeX keeps the expansion configuration in C arrays outside `eqtb` and
+//! outside the dumped format (`pdftex.web:20599-20611`).  The metrics of an
+//! automatically expanded font, however, are ordinary `font_info` words and
+//! are therefore part of a format dump.  This module mirrors that split:
+//! [`FontExpandStore`] lives in `Vm` next to `font_codes` (runtime-only and
+//! cleared by `load_format`), while expanded `FontInfo` records live in
+//! `State::fonts` and are serialized exactly like any other font.
+//!
+//! `auto_expand_font` shares the base font's height/depth/lig-kern/exten/
+//! parameter data and allocates only width/italic/kern arrays.  The Rust
+//! `FontInfo` is a value type, so those shared tables are cloned by value;
+//! `words` is nevertheless charged the source allocation
+//! (`nw + ni + nk`) so `font_mem_size` accounting and the source overflow
+//! behaviour stay identical.
+
+use crate::Vm;
+use crate::eqtb::{DEFAULT_HYPHEN_CHAR_CODE, DEFAULT_SKEW_CHAR_CODE};
+use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info};
+use crate::ids::{CsId, FontId, NodeId};
+use crate::nodes::{MarginSide, Node};
+use crate::pdf::content::round_xn_over_d;
+
+/// One font's runtime expansion parameters.  The source stores these in
+/// `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/`expand_ratio`/
+/// `auto_expand`; none of them is written by `store_fmt_file`.
+#[derive(Clone, Debug, Default)]
+pub struct FontExpandInfo {
+    /// `pdf_font_blink`: base font of an expanded font.
+    pub blink: Option<FontId>,
+    /// `pdf_font_elink`: head of the base font's expanded-font list.
+    pub elink: Option<FontId>,
+    /// `pdf_font_stretch`: font expanded by the stretch limit.
+    pub stretch: Option<FontId>,
+    /// `pdf_font_shrink`: font expanded by the shrink limit.
+    pub shrink: Option<FontId>,
+    /// `pdf_font_step`: one expansion step in thousandths.
+    pub step: i32,
+    /// `pdf_font_expand_ratio`: this font's expansion amount.
+    pub expand_ratio: i32,
+    /// `pdf_font_auto_expand`.
+    pub auto_expand: bool,
+    /// `pdf_font_type <> new_font_type` for the source's "first use"
+    /// warning.  A font becomes non-new when a character is written out.
+    pub used: bool,
+}
+
+/// Runtime-only per-font expansion state, keyed by [`FontId`].
+#[derive(Default)]
+pub struct FontExpandStore {
+    entries: Vec<Option<FontExpandInfo>>,
+}
+
+impl FontExpandStore {
+    pub fn get(&self, font: FontId) -> Option<&FontExpandInfo> {
+        self.entries.get(font.0 as usize).and_then(Option::as_ref)
+    }
+
+    pub fn entry(&mut self, font: FontId) -> &mut FontExpandInfo {
+        let index = font.0 as usize;
+        if self.entries.len() <= index {
+            self.entries.resize_with(index + 1, || None);
+        }
+        self.entries[index].get_or_insert_with(FontExpandInfo::default)
+    }
+
+    /// `load_fmt_file` does not restore any of the C arrays that hold this
+    /// state (`pdftex.web:33088-33108` dumps font_info only).
+    pub fn reset(&mut self) {
+        self.entries.clear();
+    }
+
+    /// `pdf_font_type[f] <> new_font_type` after the first shipped character.
+    pub fn mark_used(&mut self, font: FontId) {
+        self.entry(font).used = true;
+    }
+
+    /// `get_font_auto_expand_ratio` (`pdftex.web:16066`).
+    pub fn auto_expand_ratio(&self, font: FontId) -> i32 {
+        match self.get(font) {
+            Some(info) if info.auto_expand => info.expand_ratio,
+            _ => 0,
+        }
+    }
+
+    /// The base font when this is an automatically expanded font.
+    pub fn auto_expand_base(&self, font: FontId) -> Option<FontId> {
+        self.get(font)
+            .filter(|info| info.auto_expand)
+            .and_then(|info| info.blink)
+    }
+}
+
+impl Vm {
+    /// `expand_font_name` (`pdftex.web:17399`): the base name with the
+    /// signed expansion amount appended (`cmr10+20`, `cmr10-20`).
+    pub(crate) fn expand_font_name(&self, font: FontId, e: i32) -> String {
+        let base = &self.font(font).name;
+        if e > 0 {
+            format!("{base}+{e}")
+        } else {
+            format!("{base}{e}")
+        }
+    }
+
+    /// `auto_expand_font` (`pdftex.web:17411`): create the expanded font
+    /// without loading a TFM.  Only width, italic and kern values are
+    /// scaled; height, depth, lig-kern, extensible and parameter data are
+    /// shared with the base font.
+    pub(crate) fn auto_expand_font(&mut self, font: FontId, e: i32) -> FontId {
+        let base = self.font(font).clone();
+        let widths: Vec<i32> = base
+            .widths
+            .iter()
+            .map(|&w| round_xn_over_d(w, 1000 + e, 1000))
+            .collect();
+        let italics: Vec<i32> = base
+            .italics
+            .iter()
+            .map(|&w| round_xn_over_d(w, 1000 + e, 1000))
+            .collect();
+        let kern: Vec<i32> = base
+            .kern
+            .iter()
+            .map(|&w| round_xn_over_d(w, 1000 + e, 1000))
+            .collect();
+        // The source allocates only these three tables in font_info
+        // (`17438-17460`); the remaining bases are shared.
+        let words = widths.len() + italics.len() + kern.len();
+        // `k:=font_ptr+1; incr(font_ptr); if font_ptr>=font_max then
+        // overflow` (`17424-17428`).  Note this is one slot stricter than
+        // `read_font_info`'s `font_ptr=font_max` test; keep the source
+        // asymmetry.
+        if self.fonts.len() >= FONT_MAX {
+            self.overflow("maximum internal font number (font_max)", FONT_MAX as i32);
+            return FontId::NULL;
+        }
+        let used: usize = self.fonts.iter().map(|f| f.words).sum();
+        // `if fmem_ptr+nw+ni+nk >= font_mem_size then overflow`
+        // (`17431-17433`).
+        if used + words >= FONT_MEM_SIZE {
+            self.overflow(
+                "number of words of font memory (font_mem_size)",
+                FONT_MEM_SIZE as i32,
+            );
+            return FontId::NULL;
+        }
+        let mut expanded = base;
+        expanded.name = self.expand_font_name(font, e);
+        expanded.widths = widths;
+        expanded.italics = italics;
+        expanded.kern = kern;
+        expanded.words = words;
+        self.fonts.push(expanded);
+        self.font_ptr()
+    }
+
+    /// `copy_expand_params` (`pdftex.web:17469`): bind the expanded font to
+    /// its base font and alias the lp/rp/ef code tables.  pdfTeX lazily
+    /// creates the base tables here with defaults 0/0/1000; the typed
+    /// `FontCodeStore` handle keeps the aliasing explicit.
+    pub(crate) fn copy_expand_params(&mut self, k: FontId, f: FontId, e: i32) {
+        let base_code = self.font_codes.ensure(f);
+        self.font_codes.bind(k, base_code);
+        let (step, auto_expand) = match self.font_expand.get(f) {
+            Some(info) => (info.step, info.auto_expand),
+            None => (0, false),
+        };
+        if auto_expand && k != f {
+            // `auto_expand_font` points these bases at the base font's
+            // `font_info` words; the dump preserves that sharing through the
+            // base indices even though `pdf_font_blink` is runtime-only.  A
+            // reused dumped variant must therefore re-sync the shared tables
+            // with the current base values.
+            let base = self.fonts[f.0 as usize].clone();
+            let target = &mut self.fonts[k.0 as usize];
+            target.heights = base.heights;
+            target.depths = base.depths;
+            target.lig_kern = base.lig_kern;
+            target.exten = base.exten;
+            target.params = base.params;
+            target.char_info = base.char_info;
+        }
+        let info = self.font_expand.entry(k);
+        info.expand_ratio = e;
+        info.step = step;
+        info.auto_expand = auto_expand;
+        info.blink = Some(f);
+        info.elink = None;
+        info.stretch = None;
+        info.shrink = None;
+        info.used = false;
+    }
+
+    /// `load_expand_font` (`pdftex.web:17522`).  A real TFM named
+    /// `base+e` wins over automatic creation; only when it is absent and
+    /// `autoexpand` was declared does the source synthesize metrics.
+    pub(crate) fn load_expand_font(&mut self, font: FontId, e: i32) -> FontId {
+        let name = self.expand_font_name(font, e);
+        let size = self.font(font).size;
+        if let Some(existing) = self
+            .fonts
+            .iter()
+            .position(|f| f.name == name && f.size == size)
+        {
+            let k = FontId(existing as u32);
+            self.copy_expand_params(k, font, e);
+            return k;
+        }
+        let auto_expand = self
+            .font_expand
+            .get(font)
+            .map(|info| info.auto_expand)
+            .unwrap_or(false);
+        if auto_expand {
+            let k = self.auto_expand_font(font, e);
+            if k != FontId::NULL {
+                self.copy_expand_params(k, font, e);
+            }
+            return k;
+        }
+        let area = self.font(font).area.clone();
+        match read_font_info(&name, &area, size) {
+            Ok(mut info) => {
+                let used: usize = self.fonts.iter().map(|f| f.words).sum();
+                if self.font_ptr().0 as usize == FONT_MAX || used + info.words > FONT_MEM_SIZE {
+                    self.report_font_no_room(CsId(null_cs()), &name, &area, size);
+                    FontId::NULL
+                } else {
+                    info.id_text = self.font(font).id_text.clone();
+                    info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+                    info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+                    self.fonts.push(info);
+                    let k = self.font_ptr();
+                    self.copy_expand_params(k, font, e);
+                    k
+                }
+            }
+            Err(err) => {
+                self.report_font_error(CsId(null_cs()), &name, &area, size, err);
+                FontId::NULL
+            }
+        }
+    }
+
+    /// `get_expand_font` (`pdftex.web:17585`): search the base font's
+    /// expanded-font list, creating and linking a new font when absent.
+    pub(crate) fn get_expand_font(&mut self, font: FontId, e: i32) -> FontId {
+        let mut k = self.font_expand.get(font).and_then(|info| info.elink);
+        while let Some(id) = k {
+            if self
+                .font_expand
+                .get(id)
+                .map(|info| info.expand_ratio)
+                .unwrap_or(0)
+                == e
+            {
+                return id;
+            }
+            k = self.font_expand.get(id).and_then(|info| info.elink);
+        }
+        let new = self.load_expand_font(font, e);
+        if new != FontId::NULL {
+            let head = self.font_expand.get(font).and_then(|info| info.elink);
+            self.font_expand.entry(new).elink = head;
+            self.font_expand.entry(font).elink = Some(new);
+        }
+        new
+    }
+
+    /// `fix_expand_value` (`pdftex.web:17556`): clamp to the declared limit
+    /// and round to the nearest multiple of the expansion step.
+    pub(crate) fn fix_expand_value(&self, font: FontId, e: i32) -> i32 {
+        if e == 0 {
+            return 0;
+        }
+        let info = self.font_expand.get(font).cloned().unwrap_or_default();
+        let (mut value, negative, max_expand) = if e < 0 {
+            (
+                -e,
+                true,
+                info.shrink
+                    .and_then(|k| self.font_expand.get(k))
+                    .map(|k| -k.expand_ratio)
+                    .unwrap_or(0),
+            )
+        } else {
+            (
+                e,
+                false,
+                info.stretch
+                    .and_then(|k| self.font_expand.get(k))
+                    .map(|k| k.expand_ratio)
+                    .unwrap_or(0),
+            )
+        };
+        if value > max_expand {
+            value = max_expand;
+        } else {
+            let step = info.step;
+            if step > 0 && value % step > 0 {
+                value = step * round_xn_over_d(value, 1, step);
+            }
+        }
+        if negative { -value } else { value }
+    }
+
+    /// `expand_font` (`pdftex.web:17605`).
+    pub(crate) fn expand_font(&mut self, font: FontId, e: i32) -> FontId {
+        if e == 0 {
+            return font;
+        }
+        let e = self.fix_expand_value(font, e);
+        if e == 0 {
+            return font;
+        }
+        if self
+            .font_expand
+            .get(font)
+            .and_then(|info| info.elink)
+            .is_none()
+        {
+            self.pdf_error_scan("font expansion", "uninitialized pdf_font_elink");
+            return font;
+        }
+        self.get_expand_font(font, e)
+    }
+
+    /// `set_expand_params` (`pdftex.web:17612`).
+    pub(crate) fn set_expand_params(
+        &mut self,
+        font: FontId,
+        auto_expand: bool,
+        stretch_limit: i32,
+        shrink_limit: i32,
+        step: i32,
+        expand_ratio: i32,
+    ) {
+        {
+            let info = self.font_expand.entry(font);
+            info.step = step;
+            info.auto_expand = auto_expand;
+        }
+        if stretch_limit > 0 {
+            let k = self.get_expand_font(font, stretch_limit);
+            if k != FontId::NULL {
+                self.font_expand.entry(font).stretch = Some(k);
+            }
+        }
+        if shrink_limit > 0 {
+            let k = self.get_expand_font(font, -shrink_limit);
+            if k != FontId::NULL {
+                self.font_expand.entry(font).shrink = Some(k);
+            }
+        }
+        if expand_ratio != 0 {
+            self.font_expand.entry(font).expand_ratio = expand_ratio;
+        }
+    }
+
+    /// `read_expand_font` (`pdftex.web:17642`): `\pdffontexpand`.
+    pub(crate) fn read_expand_font(&mut self) {
+        self.scan_font_ident();
+        let font = self.cur_val.font().unwrap_or(FontId::NULL);
+        if font == FontId::NULL {
+            self.pdf_error_scan("font expansion", "invalid font identifier");
+            return;
+        }
+        if self
+            .font_expand
+            .get(font)
+            .and_then(|info| info.blink)
+            .is_some()
+        {
+            self.pdf_error_scan(
+                "font expansion",
+                "\\pdffontexpand cannot be used this way (the base font has been expanded)",
+            );
+            return;
+        }
+        self.scan_optional_equals();
+        self.scan_int();
+        let stretch_limit = fix_int(self.cur_val.int(), 0, 1000);
+        self.scan_int();
+        let shrink_limit = fix_int(self.cur_val.int(), 0, 500);
+        self.scan_int();
+        let font_step = fix_int(self.cur_val.int(), 0, 100);
+        if font_step == 0 {
+            self.pdf_error_scan("font expansion", "invalid step");
+            return;
+        }
+        let mut stretch_limit = stretch_limit - stretch_limit % font_step;
+        if stretch_limit < 0 {
+            stretch_limit = 0;
+        }
+        let mut shrink_limit = shrink_limit - shrink_limit % font_step;
+        if shrink_limit < 0 {
+            shrink_limit = 0;
+        }
+        if stretch_limit == 0 && shrink_limit == 0 {
+            self.pdf_error_scan("font expansion", "invalid limit(s)");
+            return;
+        }
+        let auto_expand = if self.scan_keyword("autoexpand") {
+            self.scan_optional_space();
+            true
+        } else {
+            false
+        };
+
+        let info = self.font_expand.get(font).cloned().unwrap_or_default();
+        if info.expand_ratio != 0 {
+            self.pdf_error_scan(
+                "font expansion",
+                "this font has been expanded by another font so it cannot be used now",
+            );
+            return;
+        }
+        if info.step != 0 {
+            if info.step != font_step {
+                self.pdf_error_scan(
+                    "font expansion",
+                    "font has been expanded with different expansion step",
+                );
+                return;
+            }
+            let stretch_ok = match info.stretch {
+                None => stretch_limit == 0,
+                Some(k) => {
+                    self.font_expand.get(k).map(|k| k.expand_ratio).unwrap_or(0) == stretch_limit
+                }
+            };
+            if !stretch_ok {
+                self.pdf_error_scan(
+                    "font expansion",
+                    "font has been expanded with different stretch limit",
+                );
+                return;
+            }
+            let shrink_ok = match info.shrink {
+                None => shrink_limit == 0,
+                Some(k) => {
+                    self.font_expand
+                        .get(k)
+                        .map(|k| -k.expand_ratio)
+                        .unwrap_or(0)
+                        == shrink_limit
+                }
+            };
+            if !shrink_ok {
+                self.pdf_error_scan(
+                    "font expansion",
+                    "font has been expanded with different shrink limit",
+                );
+                return;
+            }
+            if info.auto_expand != auto_expand {
+                self.pdf_error_scan(
+                    "font expansion",
+                    "font has been expanded with different auto expansion value",
+                );
+                return;
+            }
+        } else {
+            if info.used {
+                self.pdf_warning_web(
+                    "font expansion",
+                    b"font should be expanded before its first use",
+                    true,
+                    true,
+                );
+            }
+            self.set_expand_params(font, auto_expand, stretch_limit, shrink_limit, font_step, 0);
+        }
+    }
+
+    /// `char_stretch` (`pdftex.web:20690`).
+    pub(crate) fn char_stretch(&self, font: FontId, character: u8) -> i32 {
+        let Some(k) = self.font_expand.get(font).and_then(|info| info.stretch) else {
+            return 0;
+        };
+        let ef = self.font_codes.ef(font, character) as i32;
+        if ef <= 0 {
+            return 0;
+        }
+        let dw = self.font(k).char_width(character) - self.font(font).char_width(character);
+        if dw > 0 {
+            round_xn_over_d(dw, ef, 1000)
+        } else {
+            0
+        }
+    }
+
+    /// `char_shrink` (`pdftex.web:20705`).
+    pub(crate) fn char_shrink(&self, font: FontId, character: u8) -> i32 {
+        let Some(k) = self.font_expand.get(font).and_then(|info| info.shrink) else {
+            return 0;
+        };
+        let ef = self.font_codes.ef(font, character) as i32;
+        if ef <= 0 {
+            return 0;
+        }
+        let dw = self.font(font).char_width(character) - self.font(k).char_width(character);
+        if dw > 0 {
+            round_xn_over_d(dw, ef, 1000)
+        } else {
+            0
+        }
+    }
+
+    fn edge_font_char(&self, id: Option<NodeId>) -> Option<(FontId, u8)> {
+        match id.and_then(|id| self.nodes.get(id)) {
+            Some(Node::Char { font, character }) => Some((*font, *character)),
+            Some(Node::Ligature {
+                font, character, ..
+            }) => Some((*font, *character)),
+            _ => None,
+        }
+    }
+
+    /// The immediate predecessor node of a kern, as pdfTeX's `prev_char_p`.
+    /// `kern_stretch` requires `link(prev_char_p)=p`; callers pass the actual
+    /// predecessor from their own scan, and the link check is repeated here
+    /// because a glue node does not clear `prev_char_p` in the source.
+    fn previous_char_of(&self, prev: Option<NodeId>, kern: NodeId) -> Option<(FontId, u8)> {
+        let prev = prev?;
+        if self.nodes.link(prev) != Some(kern) {
+            return None;
+        }
+        self.edge_font_char(Some(prev))
+    }
+
+    /// `kern_stretch` (`pdftex.web:20757`).
+    pub(crate) fn kern_stretch(&self, prev: Option<NodeId>, kern: NodeId) -> i32 {
+        let Some((font, left_char)) = self.previous_char_of(prev, kern) else {
+            return 0;
+        };
+        let Some(next) = self.nodes.link(kern) else {
+            return 0;
+        };
+        let Some((right_font, right_char)) = self.edge_font_char(Some(next)) else {
+            return 0;
+        };
+        if right_font != font {
+            return 0;
+        }
+        let Some(stretch) = self.font_expand.get(font).and_then(|i| i.stretch) else {
+            return 0;
+        };
+        let Some(width) = self.nodes.get(kern).and_then(|n| match n {
+            Node::Kern { width, .. } => Some(*width),
+            _ => None,
+        }) else {
+            return 0;
+        };
+        let d = self.font(stretch).get_kern(left_char, right_char);
+        let ef = self.font_codes.ef(font, left_char) as i32;
+        round_xn_over_d(d - width, ef, 1000)
+    }
+
+    /// `kern_shrink` (`pdftex.web:20786`).
+    pub(crate) fn kern_shrink(&self, prev: Option<NodeId>, kern: NodeId) -> i32 {
+        let Some((font, left_char)) = self.previous_char_of(prev, kern) else {
+            return 0;
+        };
+        let Some(next) = self.nodes.link(kern) else {
+            return 0;
+        };
+        let Some((right_font, right_char)) = self.edge_font_char(Some(next)) else {
+            return 0;
+        };
+        if right_font != font {
+            return 0;
+        }
+        let Some(shrink) = self.font_expand.get(font).and_then(|i| i.shrink) else {
+            return 0;
+        };
+        let Some(width) = self.nodes.get(kern).and_then(|n| match n {
+            Node::Kern { width, .. } => Some(*width),
+            _ => None,
+        }) else {
+            return 0;
+        };
+        let d = self.font(shrink).get_kern(left_char, right_char);
+        let ef = self.font_codes.ef(font, left_char) as i32;
+        round_xn_over_d(width - d, ef, 1000)
+    }
+
+    /// `do_subst_font` (`pdftex.web:20812`): replace a character/ligature
+    /// node's font by the expansion variant selected through its ef code.
+    /// Returns the character-level substitution used by the margin-kern
+    /// variation code without needing a scratch node.
+    pub(crate) fn subst_font_for(&mut self, font: FontId, character: u8, ratio: i32) -> FontId {
+        let info = self.font_expand.get(font).cloned().unwrap_or_default();
+        let ef = self.font_codes.ef(font, character) as i32;
+        if ef == 0 {
+            return font;
+        }
+        if ratio > 0 {
+            if let Some(stretch) = info.stretch {
+                let max = self
+                    .font_expand
+                    .get(stretch)
+                    .map(|k| k.expand_ratio)
+                    .unwrap_or(0);
+                let e = crate::arith::ext_xn_over_d(ratio * ef, max, 1_000_000);
+                return self.expand_font(font, e);
+            }
+        } else if ratio < 0 {
+            if let Some(shrink) = info.shrink {
+                let max = -self
+                    .font_expand
+                    .get(shrink)
+                    .map(|k| k.expand_ratio)
+                    .unwrap_or(0);
+                let e = crate::arith::ext_xn_over_d(ratio * ef, max, 1_000_000);
+                return self.expand_font(font, e);
+            }
+        }
+        font
+    }
+
+    /// `do_subst_font` (`pdftex.web:20812`).
+    pub(crate) fn do_subst_font(&mut self, node: NodeId, ratio: i32) {
+        if let Some(Node::Disc {
+            pre_break,
+            post_break,
+            ..
+        }) = self.nodes.get(node).cloned()
+        {
+            for branch in [pre_break, post_break] {
+                let mut r = branch;
+                while let Some(id) = r {
+                    if matches!(
+                        self.nodes.get(id),
+                        Some(Node::Char { .. }) | Some(Node::Ligature { .. })
+                    ) {
+                        self.do_subst_font(id, ratio);
+                    }
+                    r = self.nodes.link(id);
+                }
+            }
+            return;
+        }
+        let (font, character, is_ligature) = match self.nodes.get(node) {
+            Some(Node::Char { font, character }) => (*font, *character, false),
+            Some(Node::Ligature {
+                font, character, ..
+            }) => (*font, *character, true),
+            _ => {
+                self.pdf_error_scan("font expansion", "invalid node type");
+                return;
+            }
+        };
+        let new_font = self.subst_font_for(font, character, ratio);
+        if new_font == font {
+            return;
+        }
+        let ligature_list = if is_ligature {
+            match self.nodes.get(node) {
+                Some(Node::Ligature { list, .. }) => *list,
+                _ => None,
+            }
+        } else {
+            None
+        };
+        match self.nodes.get_mut(node) {
+            Some(Node::Char { font, .. }) => *font = new_font,
+            Some(Node::Ligature { font, .. }) => *font = new_font,
+            _ => {}
+        }
+        let mut r = ligature_list;
+        while let Some(id) = r {
+            if let Some(Node::Char { font, .. }) = self.nodes.get_mut(id) {
+                *font = new_font;
+            }
+            r = self.nodes.link(id);
+        }
+    }
+
+    /// `char_pw` (`pdftex.web:20866`) without updating the edge-character
+    /// globals.  Used by hpack's margin-kern expansion calculation.
+    pub(crate) fn font_char_pw(&self, font: FontId, character: u8, side: MarginSide) -> i32 {
+        let code = match side {
+            MarginSide::Left => self.font_codes.lp(font, character),
+            MarginSide::Right => self.font_codes.rp(font, character),
+        };
+        if code == 0 {
+            return 0;
+        }
+        let quad = self.font(font).params.get(5).copied().unwrap_or(0);
+        round_xn_over_d(quad, code as i32, 1000)
+    }
+}
+
+/// `fix_int` (`pdftex.web:15443`) for scanned font-expansion integers.
+fn fix_int(value: i32, min: i32, max: i32) -> i32 {
+    value.clamp(min, max)
+}
+
+/// The source's `null_cs` spelling for a font error without a user
+/// identifier.
+fn null_cs() -> u32 {
+    crate::eqtb::NULL_CS as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fonts::{CharInfo, Exten, FontInfo, LigKern};
+
+    fn vm_with_font() -> (Vm, FontId) {
+        let mut vm = Vm::new(0, true).expect("vm");
+        let mut info = FontInfo::null();
+        info.name = "probe".to_string();
+        info.id_text = "probe".to_string();
+        info.widths = vec![0, 100, 101, 5, -5];
+        info.heights = vec![0, 10];
+        info.depths = vec![0, 20];
+        info.italics = vec![0, 7, -7];
+        info.char_info = vec![CharInfo::default(); 256];
+        info.char_info[b'a' as usize] = CharInfo {
+            width_index: 1,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 1,
+            tag: 0,
+            remainder: 0,
+        };
+        info.char_info[b'b' as usize] = CharInfo {
+            width_index: 2,
+            height_index: 1,
+            depth_index: 0,
+            italic_index: 2,
+            tag: 0,
+            remainder: 0,
+        };
+        info.char_info[b'c' as usize] = CharInfo {
+            width_index: 3,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 1,
+            tag: 0,
+            remainder: 0,
+        };
+        info.char_info[b'd' as usize] = CharInfo {
+            width_index: 4,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 1,
+            tag: 0,
+            remainder: 0,
+        };
+        info.bc = b'a';
+        info.ec = b'd';
+        info.lig_kern = vec![LigKern::default()];
+        info.kern = vec![-7, 7];
+        info.exten = vec![Exten::default()];
+        info.params = vec![0; 7];
+        vm.fonts = vec![FontInfo::null(), info];
+        (vm, FontId(1))
+    }
+
+    #[test]
+    fn auto_expanded_metrics_scale_only_width_italic_kern() {
+        let (mut vm, base) = vm_with_font();
+        let plus = vm.auto_expand_font(base, 20);
+        assert_eq!(vm.font(plus).name, "probe+20");
+        assert_eq!(vm.font(plus).widths, vec![0, 102, 103, 5, -5]);
+        assert_eq!(vm.font(plus).italics, vec![0, 7, -7]);
+        assert_eq!(vm.font(plus).kern, vec![-7, 7]);
+        assert_eq!(vm.font(plus).heights, vm.font(base).heights);
+        assert_eq!(vm.font(plus).depths, vm.font(base).depths);
+        assert_eq!(vm.font(plus).lig_kern, vm.font(base).lig_kern);
+        assert_eq!(vm.font(plus).exten, vm.font(base).exten);
+        assert_eq!(vm.font(plus).params, vm.font(base).params);
+        assert_eq!(vm.font(plus).words, 5 + 3 + 2);
+
+        // Exactly .5 rounds away from zero in both directions.
+        let plus100 = vm.auto_expand_font(base, 100);
+        assert_eq!(vm.font(plus100).widths, vec![0, 110, 111, 6, -6]);
+        assert_eq!(vm.font(plus100).kern, vec![-8, 8]);
+        let minus = vm.auto_expand_font(base, -20);
+        assert_eq!(vm.font(minus).name, "probe-20");
+        assert_eq!(vm.font(minus).widths, vec![0, 98, 99, 5, -5]);
+
+        // Heights/depths and the allocated word count are not rescaled.
+        assert_eq!(vm.font(minus).heights, vec![0, 10]);
+        assert_eq!(vm.font(minus).depths, vec![0, 20]);
+        assert_eq!(vm.font(minus).words, 10);
+    }
+
+    #[test]
+    fn expansion_limits_floor_to_step_and_fix_expand_value_rounds() {
+        let (mut vm, base) = vm_with_font();
+        vm.font_expand.entry(base).step = 5;
+        vm.font_expand.entry(base).auto_expand = true;
+        let stretch = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(stretch, base, 20);
+        let shrink = vm.auto_expand_font(base, -15);
+        vm.copy_expand_params(shrink, base, -15);
+        vm.font_expand.entry(base).stretch = Some(stretch);
+        vm.font_expand.entry(base).shrink = Some(shrink);
+
+        assert_eq!(vm.fix_expand_value(base, 0), 0);
+        assert_eq!(vm.fix_expand_value(base, 2), 0);
+        assert_eq!(vm.fix_expand_value(base, 3), 5);
+        assert_eq!(vm.fix_expand_value(base, 7), 5);
+        assert_eq!(vm.fix_expand_value(base, 8), 10);
+        assert_eq!(vm.fix_expand_value(base, 12), 10);
+        assert_eq!(vm.fix_expand_value(base, 13), 15);
+        assert_eq!(vm.fix_expand_value(base, 20), 20);
+        assert_eq!(vm.fix_expand_value(base, 25), 20);
+        assert_eq!(vm.fix_expand_value(base, -3), -5);
+        assert_eq!(vm.fix_expand_value(base, -8), -10);
+        assert_eq!(vm.fix_expand_value(base, -15), -15);
+        assert_eq!(vm.fix_expand_value(base, -25), -15);
+    }
+
+    #[test]
+    fn automatic_expansion_shares_mutable_font_parameters() {
+        let (mut vm, base) = vm_with_font();
+        vm.font_expand.entry(base).auto_expand = true;
+        let expanded = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(expanded, base, 20);
+        vm.set_font_param(base.0 as usize, 5, 12345);
+        assert_eq!(vm.font(expanded).params[5], 12345);
+        vm.set_font_param(expanded.0 as usize, 5, 54321);
+        assert_eq!(vm.font(base).params[5], 54321);
+        assert_eq!(vm.font(expanded).params[5], 54321);
+
+        // A dumped/reloaded variant loses the runtime blink but keeps the
+        // shared font_info bases in the source.  Reusing it through
+        // copy_expand_params must resync those shared tables, not keep a
+        // stale clone.
+        vm.fonts[expanded.0 as usize].params[5] = 1;
+        vm.copy_expand_params(expanded, base, 20);
+        assert_eq!(vm.font(expanded).params[5], 54321);
+        assert_eq!(vm.font(expanded).heights, vm.font(base).heights);
+        // Widths/italics/kern are the three separately allocated scaled
+        // tables and must stay scaled, not be resynced.
+        assert_ne!(vm.font(expanded).widths, vm.font(base).widths);
+    }
+
+    #[test]
+    fn expansion_code_tables_alias_the_base_font() {
+        let (mut vm, base) = vm_with_font();
+        vm.font_expand.entry(base).step = 5;
+        vm.font_expand.entry(base).auto_expand = true;
+        vm.font_codes.set_ef(base, b'a', 321);
+        let expanded = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(expanded, base, 20);
+        assert_eq!(vm.font_codes.ef(base, b'a'), 321);
+        assert_eq!(vm.font_codes.ef(expanded, b'a'), 321);
+        vm.font_codes.set_ef(expanded, b'a', 7);
+        assert_eq!(vm.font_codes.ef(base, b'a'), 7);
+        vm.font_codes.reset();
+        assert_eq!(vm.font_codes.ef(base, b'a'), 1000);
+        assert_eq!(vm.font_codes.lp(base, b'a'), 0);
+    }
+}

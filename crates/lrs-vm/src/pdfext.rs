@@ -99,6 +99,9 @@ pub const PDF_NAMES_CODE: i32 = 26;
 pub const PDF_TRAILER_CODE: i32 = 31;
 pub const PDF_TRAILER_ID_CODE: i32 = 32;
 pub const RESET_TIMER_CODE: i32 = 33;
+/// `pdf_font_expand_code` (`pdftex.web:33796`): extension code
+/// `pdftex_first_extension_code+27`.
+pub const PDF_FONT_EXPAND_CODE: i32 = 34;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
 pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
@@ -364,9 +367,9 @@ impl Vm {
                 let pattern = self.tokens_to_string(&pattern_list);
                 let string_list = TokenList::new(self.scan_toks(false, true));
                 let text = self.tokens_to_string(&string_list);
-                let (result, warning) =
-                    self.pdf_regex
-                        .match_strings(&pattern, &text, subcount, icase);
+                let (result, warning) = self
+                    .pdf_regex
+                    .match_strings(&pattern, &text, subcount, icase);
                 if let Some(warning) = warning {
                     self.pdftex_warn(&warning);
                 }
@@ -471,6 +474,7 @@ impl Vm {
         self.clear_help();
         self.error();
         self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+        self.print_ln();
         self.history = crate::cmd::FATAL_ERROR_STOP;
         self.done = true;
         self.fatal = true;
@@ -1730,9 +1734,7 @@ impl Vm {
         let tokens = TokenList::new(self.scan_toks(false, true));
         let argument = self.tokens_to_string(&tokens);
         let suppress = self.eqtb.int_par(PDF_SUPPRESS_WARNING_DUP_MAP_CODE) > 0;
-        let events = self
-            .pdf_font_cache
-            .map_operation(file, &argument, suppress);
+        let events = self.pdf_font_cache.map_operation(file, &argument, suppress);
         for event in events {
             self.print_map_event(event);
         }
@@ -1861,6 +1863,10 @@ impl Vm {
                 self.do_pdf_map(false);
                 true
             }
+            PDF_FONT_EXPAND_CODE => {
+                self.read_expand_font();
+                true
+            }
             RESET_TIMER_CODE => {
                 self.pdf.reset_timer(crate::host::Host::now_parts());
                 true
@@ -1959,6 +1965,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfsave", EXTENSION, PDF_SAVE_NODE);
     r.primitive("pdfrestore", EXTENSION, PDF_RESTORE_NODE);
     r.primitive("pdfsavepos", EXTENSION, PDF_SAVE_POS_NODE);
+    r.primitive("pdffontexpand", EXTENSION, PDF_FONT_EXPAND_CODE);
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);
