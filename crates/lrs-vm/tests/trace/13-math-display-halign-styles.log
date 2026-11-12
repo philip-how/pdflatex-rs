@@ -1,0 +1,170 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-display-halign-styles.tex
+(./13-math-display-halign-styles.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 10--10
+[]
+
+\hbox(0.0+0.0)x130.0
+.\hbox(0.0+0.0)x0.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 12--13
+\tenrm after
+
+\hbox(6.94444+0.0)x130.0
+.\tenrm a
+.\tenrm f
+.\tenrm t
+.\tenrm e
+.\tenrm r
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(23.6111+0.0)x130.0
+.\hbox(0.0+0.0)x130.0
+..\hbox(0.0+0.0)x0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.83333)x34.66557, display
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+0.83333)x17.35535
+...\glue 0.0 plus 1.0fil
+...\mathon
+...\teni a
+...\tenrm +
+...\teni b
+...\mathoff
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+0.83333)x17.31023
+...\glue 0.0 plus 1.0fil
+...\mathon
+...\hbox(6.94444+0.83333)x17.31023
+....\teni c
+....\tenrm +
+....\teni d
+...\mathoff
+...\glue 0.0 plus 1.0fil
+..\glue(\tabskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+1.94444)x34.66557, display
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x17.35535, glue set 12.69908fil
+...\glue 0.0 plus 1.0fil
+...\mathon
+...\teni e
+...\mathoff
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+1.94444)x17.31023, glue set 5.66899fil
+...\glue 0.0 plus 1.0fil
+...\mathon
+...\hbox(6.94444+1.94444)x5.97226
+....\teni f
+....\kern1.0764
+...\mathoff
+...\glue 0.0 plus 1.0fil
+..\glue(\tabskip) 0.0
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x130.0
+..\tenrm a
+..\tenrm f
+..\tenrm t
+..\tenrm e
+..\tenrm r
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.14 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 18--19
+\tenrm after
+
+\hbox(6.94444+0.0)x140.0
+.\tenrm a
+.\tenrm f
+.\tenrm t
+.\tenrm e
+.\tenrm r
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(22.77777+0.0)x140.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\hbox(8.88889+0.0)x49.33344, display
+..\glue(\tabskip) 0.0
+..\hbox(8.88889+0.0)x49.33344
+...\glue 0.0 plus 1.0fil
+...\mathon
+...\vbox(8.88889+0.0)x49.33344
+....\hbox(6.94444+1.94444)x49.33344
+.....\glue(\tabskip) 0.0
+.....\hbox(6.94444+1.94444)x10.27782
+......\tenrm a
+......\tenrm x
+.....\glue(\tabskip) 0.0
+.....\hbox(6.94444+1.94444)x10.55559
+......\tenrm b
+......\kern-0.27779
+......\tenrm y
+.....\glue(\tabskip) 2.0
+.....\hbox(6.94444+1.94444)x10.00002
+......\tenrm b
+......\tenrm z
+.....\glue(\tabskip) 2.0
+.....\hbox(6.94444+1.94444)x12.50002
+......\tenrm b
+......\kern-0.27779
+......\tenrm w
+.....\glue(\tabskip) 2.0
+...\mathoff
+...\glue 0.0 plus 1.0fil
+..\glue(\tabskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x49.33344, display
+..\glue(\tabskip) 0.0
+..\hbox(6.94444+0.0)x49.33344
+...\tenrm n
+...\tenrm e
+...\tenrm s
+...\tenrm t
+...\tenrm e
+...\tenrm d
+..\glue(\tabskip) 0.0
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x140.0
+..\tenrm a
+..\tenrm f
+..\tenrm t
+..\tenrm e
+..\tenrm r
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.20 \showbox0
+              
+
+ )
+No pages of output.

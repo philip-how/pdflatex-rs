@@ -176,3 +176,20 @@ same retained format and unmodified `case04-amsthm.tex`, native exit status
 is now 0 and PDF media, streams, 144 dpi raster and font/CMap gates still
 match. Evidence: `/tmp/lrs-overline-meaning-proof/`. Other reported blockers
 remain open; no blanket case acceptance is inferred from this correction.
+
+## Follow-up: displayed-math alignment (2026-11-12)
+
+The engine now executes display-mode `\halign` through tex.web §768
+`init_align`/`fin_align` and `<Finish an alignment in a display>` instead of
+reporting the display builder as unimplemented.  With the retained format
+`/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt`, the minimal `eqnarray`
+and amsmath `align` sources plus `case02-report-twocol.tex` and
+`case03-amsmath.tex` now exit 0 with no TeX errors, and their final PDFs match
+live pdfLaTeX at the media, normalized stream, 144 dpi raster, font/CMap and
+aux gates (evidence under `/tmp/opencode/alignwork/`; trace/PDF oracles are
+committed in `crates/lrs-vm/tests/trace/13-math-display-halign-*` and
+`crates/lrs-vm/tests/pdf/s3-align-*`).  This does **not** close the remaining
+probe matrix: `\special`, `\pdfmatch`/microtype, and the wide horizontal
+TJ-vs-Td text-positioning difference are separate, unrelated gaps.  No
+package/document special case was added; unmodified amsmath drives the same
+engine path.
