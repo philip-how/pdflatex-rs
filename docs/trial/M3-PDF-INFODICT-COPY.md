@@ -138,6 +138,9 @@ in a temporary copy.  Raw report:
   on every pass** (0 differences), no engine errors.
 - All 9 page rasters exact at 144 dpi; glyph counts match on every page
   (`3090, 5889, 4873, 4401, 3975, 4999, 4903, 5193, 5601`).
+- All 10 copied Form `/PTEX.InfoDict` dictionaries (including the DenseNet
+  figure and the other imported PDFs) compare exactly with the reference;
+  the former page 3/6 ModDate difference is gone.
 - Candidate PDF SHA256 `660c7630...`, reference `98c6373f...`; whole-file byte
   identity remains informational only.
 - Minimal ordinary repro (`article` + `graphicx`, width 4cm, the paper's own
