@@ -8,7 +8,7 @@ genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
 without calling a TeX engine.
 
 > **Status:** active trial engine.  Current combined candidate: 436 tests
-> passed (232 PDF, 166 lib/unit, 319 gated traces, 12 ignored) and a
+> passed (232 PDF, 166 lib/unit, 320 gated traces, 12 ignored) and a
 > reloaded genuine format; schema 29.  This is not a full-parity or
 > edge-case-complete claim.  See the
 > [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
@@ -88,7 +88,7 @@ cargo test -j1 -p lrs-vm -p lrs-kpse
 
 On the reviewed base this is **436 passed, 0 failed, 12 ignored** across the
 native crates: 232/232 PDF tests, 166 unit tests and the trace runner's
-**319/319 gated traces** (the runner prints 319/320 because it also counts a
+**320/320 gated traces** (the runner prints 320/321 because it also counts a
 non-gated page-output trace).  `format_reload_equivalence` runs every gated trace
 under INITEX and under the loaded format.  The ignored `article` tests are
 explicit live-oracle checks selected with `--ignored` and a retained format.

@@ -93,7 +93,8 @@ layout, not for font-code persistence.
 
 - Trace oracles (`pdftex -ini -etex`, normalized):
   `10-fonts-lpcode-rpcode-efcode`, `11-boxes-margin-kern`,
-  `11-boxes-margin-kern-unbox`, `11-boxes-margin-kern-level2`.
+  `11-boxes-margin-kern-unbox`, `11-boxes-margin-kern-level2`,
+  `11-boxes-margin-kern-hyphenation` (INITEX patterns).
   They cover defaults, clamps, group persistence, aliases/new sizes,
   nullfont, readback/`\show`, level 0/1/2 showbox, negative codes,
   different sizes, ligature, nested hbox, math adjacency,

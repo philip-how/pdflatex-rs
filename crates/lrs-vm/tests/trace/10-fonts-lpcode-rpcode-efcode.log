@@ -83,16 +83,42 @@ l.24 \efcode\probe65=-1 \showthe\efcode\probe65
 l.25 ...de\nullfont65=9 \showthe\lpcode\nullfont65
                                                   
 
+> 7.
+l.26 \lpcode\probe0=7 \showthe\lpcode\probe0
+                                            
+
+> -7.
+l.27 \lpcode\probe255=-7 \showthe\lpcode\probe255
+                                                 
+
+! Bad character code (256).
+<to be read again> 
+                   =
+l.28 \lpcode\probe256=
+                      5 \showthe\lpcode\probe256
+A character number must be between 0 and 255.
+I changed this one to zero.
+
+! Bad character code (256).
+l.28 \lpcode\probe256=5 \showthe\lpcode\probe256
+                                                
+A character number must be between 0 and 255.
+I changed this one to zero.
+
+> 5.
+l.28 \lpcode\probe256=5 \showthe\lpcode\probe256
+                                                
+
 > \lpcode=\lpcode.
-l.26 \show\lpcode
+l.29 \show\lpcode
                  
 
 > \rpcode=\rpcode.
-l.27 \show\rpcode
+l.30 \show\rpcode
                  
 
 > \efcode=\efcode.
-l.28 \show\efcode
+l.31 \show\efcode
                  
 
  )
