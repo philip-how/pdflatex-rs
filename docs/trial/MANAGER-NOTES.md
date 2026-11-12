@@ -26,8 +26,22 @@ ordinaryformatload (321/654/567 ->0/0/1000) whilegroupsglobal. Fresh29format
 SHA5b14bbae874417e959456288978bd48b0fbff7aed12fb0a2bb274d091b0ee3bf.
 Microtype[expansion=false] cleanexit+strictPDF/font/auxgate; defaultcase09still
 undefinedpdffontexpand. No fullmicrotype/expandedfont/copyfontparityclaim.
-NextpaidimplementationautomaticType1expansion: sourcecontractalreadybelow,
-genuinecfg/metrics/linebreak/hpack/PDFTm withbasefontsharing, noPDF-onlyscale.
+AutomaticType1expansion taska878af86 completede2793e0bcb54d2def95a4af3ec405e02ca0c81ee
+on t3/automatic-type1-expansion. Workerlocal-originonly, managerpushedexact
+featuretoGitHuborigin. UNMERGED pendingONEfocusedSolHIGHreview. Testedcode
+8df74ac5ddd20eee2ecc8fb672f02cf75fd60d90, allcrates/scripts/Cargo unchanged
+vsfinaldocshead. Full448passed0failed12ignored,170lib239PDF329gates;
+/tmp/opencode/lrs-expand-full-final4.log. Newconfig/runtimeFontExpandStore,
+automaticmetrics, aliasbindings, level1/2break/hpack,PDFTm/basefontresources.
+Schema29unchangedclaim mustbereviewedforserializedmetrics/runtimealiasreset.
+Fresh29format /tmp/lrs-vm-latex-fmt.5i0lgT/ours/pdflatex.lfmt11325429B,
+SHAda4497d44648ed6cdeb3330ce4618bd98eb16b8305f012dc0d5de5316a12baae.
+Defaultunmodifiedcase09microtype exit0/noerrors/strictPDF-font-auxmatch,
+/tmp/opencode/mtcase09-final2; expansion=falsecontrolpass. No wholemicrotype/
+VF/TTF/PK/transform/tracking/copyfontclaim. Candidatefeatureformat/data source
+oldfixturespreservation andfirstuse/paramsalias/reload/ratio math needreview;
+no duplicatefullsuite/formatrebuildcampaign. NextafterGO broaderrealcorpus
+readiness andremainingfontformats/conformance, evidence-driven.
 Expansion study38bf4b1c completed499d8ae5 in4minutes, report+3oracleinputs
 merged docs/trial/FONT-EXPANSION-CONTRACT.md (noenginechanges). Manager
 verifiedconsequentialdumpclaimwithactualsource:INITEXBEFORE321/654/567,
