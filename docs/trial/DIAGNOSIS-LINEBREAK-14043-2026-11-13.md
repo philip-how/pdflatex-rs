@@ -153,14 +153,23 @@ fix (`5d8a69c`) or quoted-word/negative-divisor hyphenation work.
 
 ## Exact next step (not done here)
 
-Port `cal_margin_kern_var` literally to a scratch character node:
-allocate the scratch node, copy the edge `lig_char` char/font, call the
-node-level `do_subst_font` for +1000 and -1000, and call the same
-`char_pw` used by `total_pw`.  Then determine why the reference's
-expanded-font `left_pw` for the ligature edge differs from the candidate's
-live code-table alias: audit whether the VF/local-font expansion path
-copies `pdf_font_lp_base`/`quad` at creation versus aliasing it, preserving
-the merged persistent parameter-pool and per-font glue-cache semantics.
+The remaining ambiguity is whether the reference adds the extra `left_pw`
+through `total_pw` (`pdftex.web:24664-24706`) or through
+`cal_margin_kern_var` (`pdftex.web:20623-20644`); the two are numerically
+identical for one base `left_pw`.  The next step is to build the matching
+pdfTeX from `/tmp/opencode/m3src` with temporary prints in both procedures
+(edge node type, `character`/`font`, `get_lp_code`, `quad`, and `char_pw`
+before/after `do_subst_font`) and run this exact source.  Then implement the
+generic rule in the candidate:
+
+- port `cal_margin_kern_var` literally with a scratch character node and the
+  same node-level `do_subst_font`/`char_pw` path;
+- if the reference doubles the left `total_pw`, audit `find_protchar_left`
+  and `char_pw` for `Ligature` vs plain `Char` edges and remove the
+  candidate-only shortcut in `total_pw`;
+- preserve the merged persistent parameter-pool, per-font glue-cache and
+  font-code reset semantics while checking the VF/local-font expansion path.
+
 Gate the red case on the actual reference first-pass trace (b=88 at `for`)
 plus exact line set, then rerun this retained minimal case and the real
 2611.14043 case; only if the same generic correction also fixes 2611.14333
