@@ -983,6 +983,19 @@ fn internal_display_halign_parshape_periodic_nested_match_pdftex() {
 }
 
 #[test]
+fn math_mode_rules_inline_display_and_restricted_halign_match_pdftex() {
+    let run = run_clean("s3mathrules", "s3-math-rules");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-math-rules.pdf (1 page,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn line_text_vtop_fractional_glue_and_shifts_match_pdftex() {
     let run = run_clean("s3vtop", "s3-vtop-glue");
     verify_against_oracle(&run);

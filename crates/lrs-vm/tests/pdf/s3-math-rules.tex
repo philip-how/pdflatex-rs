@@ -1,0 +1,25 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=260pt \pdfpageheight=300pt
+\pdfhorigin=10pt \pdfvorigin=12pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\hsize=210pt \parindent=0pt \baselineskip=13pt
+\vsize=200pt
+\output={\shipout\box255 \message{[SHIPPED PAGE]}}
+\noindent Inline $a\vrule width 3pt height 2pt depth 1pt b$, default
+$\vrule$ and width-only $\vrule width 2pt$ rules.\par
+$$x\vrule width 4pt height 5pt depth 2pt y$$
+\noindent Display alignment with math-cell rules:
+$$\tabskip=3pt
+\halign{\hfil$\displaystyle{#}$\hfil&\hfil$\displaystyle{#}$\hfil\cr
+  a\vrule width 2pt height 2pt depth 1pt&b\cr
+  \noalign{\vskip2pt\hrule height0.4pt\vskip2pt}
+  c&d\vrule height 3pt depth 1pt\cr}$$
+\noindent After the alignment.\par
+\vfill\penalty-10000
+\end
