@@ -47,13 +47,19 @@ const _: () = assert!(
 
 impl RegMatch {
     fn unmatched() -> Self {
-        RegMatch { rm_so: -1, rm_eo: -1 }
+        RegMatch {
+            rm_so: -1,
+            rm_eo: -1,
+        }
     }
 }
 
 unsafe extern "C" {
-    fn regcomp(preg: *mut libc::regex_t, pattern: *const libc::c_char, cflags: libc::c_int)
-        -> libc::c_int;
+    fn regcomp(
+        preg: *mut libc::regex_t,
+        pattern: *const libc::c_char,
+        cflags: libc::c_int,
+    ) -> libc::c_int;
     fn regexec(
         preg: *const libc::regex_t,
         string: *const libc::c_char,
@@ -89,7 +95,9 @@ impl PosixRegex {
             return Err(regerror_message(ret));
         }
         // SAFETY: regcomp returned success and initialized `preg`.
-        Ok(PosixRegex { preg: unsafe { preg.assume_init() } })
+        Ok(PosixRegex {
+            preg: unsafe { preg.assume_init() },
+        })
     }
 
     /// `regexec(&preg, str, sub_match_count, pmatch, 0)`.
@@ -254,10 +262,7 @@ mod tests {
         assert_eq!(state.match_strings(b"a", b"A", -1, false).0, b"0");
         assert_eq!(state.getmatch(0), b"-1->");
         // subcount 2 means only whole match + group 1 are retained.
-        assert_eq!(
-            state.match_strings(b"(a)((b))", b"ab", 2, false).0,
-            b"1"
-        );
+        assert_eq!(state.match_strings(b"(a)((b))", b"ab", 2, false).0, b"1");
         assert_eq!(state.getmatch(1), b"0->a");
         assert_eq!(state.getmatch(2), b"-1->");
         // An optional group that did not participate.
@@ -284,7 +289,9 @@ mod tests {
         let mut state = MatchState::default();
         // 0xFF is an ordinary byte in the C locale; offsets stay byte-based.
         assert_eq!(
-            state.match_strings(b"[\xB0-\xFF]+", b"A\xE9\xFF", -1, false).0,
+            state
+                .match_strings(b"[\xB0-\xFF]+", b"A\xE9\xFF", -1, false)
+                .0,
             b"1"
         );
         assert_eq!(state.getmatch(0), b"1->\xE9\xFF");
