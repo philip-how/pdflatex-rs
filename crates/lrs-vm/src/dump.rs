@@ -207,6 +207,10 @@ impl Vm {
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
+        // `\pdfmatch`'s statics (`sub_match_count`, `pmatch`, `match_string`,
+        // `last_match_succeeded`) are C globals not written by
+        // `store_fmt_file`; a loaded format starts with the startup values.
+        self.pdf_regex = crate::pdfregex::MatchState::default();
         self.pdf_graphics = crate::pdf::graphics::GraphicsState::default();
         self.pdf_marks = crate::pdf::link::PdfMarks::default();
         // `pdf_info_toks`, catalog/names/trailer token lists and the outline

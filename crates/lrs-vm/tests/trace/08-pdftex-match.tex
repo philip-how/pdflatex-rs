@@ -1,0 +1,38 @@
+\input prelude
+\message{A=\pdfmatch{a(b+)c}{xxabbbcyy}}
+\message{A0=\pdflastmatch0}
+\message{A1=\pdflastmatch1}
+\message{A2=\pdflastmatch2}
+\message{A3=\pdflastmatch3}
+\message{B=\pdfmatch{z+}{abc}}
+\message{B0=\pdflastmatch0}
+\message{IC=\pdfmatch icase {abc}{xABCx}}
+\message{IC0=\pdflastmatch0}
+\message{SC=\pdfmatch subcount 2 {(a)(b)}{ab}}
+\message{SC0=\pdflastmatch0}
+\message{SC1=\pdflastmatch1}
+\message{SC2=\pdflastmatch2}
+\message{SCZ=\pdfmatch subcount 0 {(a)}{a}}
+\message{SCZ0=\pdflastmatch0}
+\message{EMPTY=\pdfmatch{}{abc}}
+\message{EMPTY0=\pdflastmatch0}
+\message{LONG=\pdfmatch{a|ab}{ab}}
+\message{LONG0=\pdflastmatch0}
+\message{OPT=\pdfmatch{(a)?b}{b}}
+\message{OPT1=\pdflastmatch1}
+\def\pat{a+}
+\def\str{baaac}
+\message{EX=\pdfmatch{\pat}{\str}}
+\message{EX0=\pdflastmatch0}
+{\message{GR=\pdfmatch{(g)}{g}}}
+\let\mymatch\pdfmatch
+\let\mylast\pdflastmatch
+\message{AL=\mymatch{(q)}{q}}
+\message{AL1=\mylast1}
+\edef\highpat{[\pdfunescapehex{80}-\pdfunescapehex{FF}]+}
+\message{NB=\pdfmatch{\highpat}{\pdfunescapehex{41FF42}}}
+\message{NB0=\pdfescapehex{\pdflastmatch0}}
+\message{BAD=\pdfmatch{[a-}{x}}
+\message{BAD1=\pdflastmatch0}
+\message{NEG=\pdflastmatch-1}
+\end
