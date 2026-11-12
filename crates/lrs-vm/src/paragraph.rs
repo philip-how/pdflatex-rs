@@ -1999,9 +1999,7 @@ impl<'a> LineBreaker<'a> {
             Some(Node::HList(b))
                 if b.width == 0 && b.height == 0 && b.depth == 0 && b.list.is_none()
         );
-        if self.vm.nodes.link(l).is_some()
-            && empty_hlist
-        {
+        if self.vm.nodes.link(l).is_some() && empty_hlist {
             l = self.vm.nodes.link(l)?;
         } else if discardables {
             while let Some(next) = self.vm.nodes.link(l) {
@@ -2179,7 +2177,8 @@ impl<'a> LineBreaker<'a> {
         crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
     }
 
-    fn badness_and_fitness(&self, shortfall: i32) -> (i32, u8) {        if shortfall > 0 {
+    fn badness_and_fitness(&self, shortfall: i32) -> (i32, u8) {
+        if shortfall > 0 {
             if self.cur_active_width[2] != 0
                 || self.cur_active_width[3] != 0
                 || self.cur_active_width[4] != 0
