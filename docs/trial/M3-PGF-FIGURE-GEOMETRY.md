@@ -81,9 +81,11 @@ Reports: `/home/philip/.cache/latex-rs-build-tmp/bertfig-fixed/` and
 `/home/philip/.cache/latex-rs-build-tmp/bertfig-fixed` plus
 `/tmp/opencode/bertfig/cmp2`.
 
-Full `cargo test -j1 -p lrs-vm -p lrs-kpse` at this source: 493 passed,
-0 failed, 17 ignored; 338 gated traces including the new one and format
-reload.  Log `/home/philip/.cache/latex-rs-build-tmp/bertfig-full.log`.
+Full `cargo test -j1 -p lrs-vm -p lrs-kpse` at source head `7327f05`:
+493 passed, 0 failed, 17 ignored; 338 gated traces including the new one
+and format reload.  The current head `f91a350` is a docs-only delta
+(this file) after that run.  Log
+`/home/philip/.cache/latex-rs-build-tmp/bertfig-full.log`.
 
 ## Limits
 
