@@ -1269,8 +1269,8 @@ fn copy_vf_fixture(dir: &Path) {
 }
 
 fn vf_pages() -> &'static str {
-    "\\setbox0=\\hbox{\\outer AB}\\shipout\\box0\n\
-     \\setbox0=\\hbox{\\nest AB}\\shipout\\box0\n"
+    "\\setbox0=\\hbox{\\outer ABZ}\\shipout\\box0\n\
+     \\setbox0=\\hbox{\\nest ABZ}\\shipout\\box0\n"
 }
 
 #[test]

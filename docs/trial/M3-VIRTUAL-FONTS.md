@@ -132,8 +132,35 @@ runtime state, reuse/restore ordinary font records, keep schema 31 and match
 the direct oracle PDF.
 
 Manual one-word `\usepackage{times}` and the five affected paper cases are
-reported in `CORPUS-READINESS-2026-11-12.md` follow-up evidence, not in this
-document.
+reported below, not in the older readiness matrix.
+
+### Five affected papers (same frozen harness, unmodified sources)
+
+Command: `PYTHONPATH=. python3 -m texbench run --candidate vm --suite all
+--cases attention resnet gan bert higgs --format=.../pdflatex.lfmt`.
+Raw report and per-pass logs:
+`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-2/`.
+
+| Case | Result | Remaining blocker |
+| --- | --- | --- |
+| gan | **gate + target + aux pass** | none; was a `ptmb7t` VF fatal |
+| bert | PDF written, gate/target fail | page-1 raster exact; page-2 text/spacing and named-destination positions differ; pass-1 `.aux` differs. No VF/font diagnostic. |
+| attention | candidate exits 1 | `\leftmarginkern`/`\rightmarginkern` are still undefined (microtype's PDF driver); every reported error is that converter symptom, not VF. |
+| resnet | candidate exits 1 | `Misplaced \cr`/alignment errors around `residual_v1_arxiv_release.tex:249`; sibling array/align track, not VF. |
+| higgs | candidate exits 1 | physical Type 1 program `/Encoding is not an array or dup vector` while loading a non-VF face; PK/TTF/PFA and encoding-parser scope, not VF. |
+
+So the VF slice unblocks the whole `7t` family and gives one complete paper
+gate (`gan`), but it is not a five-paper pass and makes no such claim.  The
+ranked next blockers are margin-kern primitives (attention), the already
+in-flight array/align repair (resnet and shor), the physical Type 1 encoding
+variant (higgs), then bert's remaining text/destination differences.
+
+One-word `\usepackage{times}` evidence (candidate/ref in separate frozen
+directories): both exit 0, no `!` lines; page count/media, normalized
+streams, 144 dpi raster, font identity/encoding/widths/ToUnicode and `.aux`
+all match.  Artifacts:
+`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/times-oneword/`.
+
 
 ## Limits
 
