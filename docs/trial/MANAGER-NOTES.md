@@ -32,7 +32,9 @@ Supplied full507/0/19, actual default31-pageBeamer gate+target+aux pass;
 source query IDs/masks match. Attention/DCGAN/DenseNet controls pass. New
 xref type0/1/2 and levels1/2/3, chunk100, allocation ordering tests supplied.
 One old deliberate conventional-xref boundary assertion replaced; level0
-fixtures retained. Await ONE focused batched SolHIGH before merge. No root
+fixtures retained. Focused batched SolHIGH review active:
+node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3Aa823de2d-2a72-4d29-bf18-df1cbd9ab3e0
+No merge until result, no polling/duplicate review. No root
 suite repeat or source edits on receipt. Line-break task3f81e64f independent.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
