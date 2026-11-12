@@ -32,12 +32,20 @@ featuretoGitHuborigin. UNMERGED: scopedHIGHreviewd473b907 foundtwoP2parameteride
 Report /tmp/type1-scoped-review/REVIEW.md. copy_expand_params overwrites
 preloadedrealTFMparams andrebindingreusedautofont; set_font_param infers
 aliasfromruntimeblink whichresetsonload, losingpersistentparam_base sharing.
-Jointrepairrequirespersistenttypedparamidentity (newauto shares, realTFM
-staysindependent, reusekeepsoriginalowner) independentofruntimecfg/blink.
-Thisisnotalocalguard-onlyfix; DeepSeekcoherentrepair +schema30reserved.
-Reject0..29/newgenuineformat; no lossyinference/migration fromold29.
-Retainedrepros preloaded-real,dump-alias,rebind mustallmatchsourcebefore
-focusedalias/schema recheck; priorcorealgorithm/PDFreviewchecks otherwisepass.
+Repairtask e129bc1e completed0a305c04fbb40c79d4f024b0c6f5d384468a577b
+on t3/persist-font-parameter-identity, pushedorigin/clean. Unmergedpending
+ONEfocusedSolHIGHparameter/schema recheck. TypedFontParamTableId+Statepool
+persistsactualtableidentity; FontInfo param_count separatelypreservessource
+bounds. OnlynewautoExpandshare, realTFMfresh, reuseneverreparents. Runtime
+cfg/codesstillreset. Schema30reject0..29inclactual29, typedinvalidhandle/count
+errors. Full455passed0failed12ignored,172lib240PDF329gates;
+/tmp/opencode/lrs-param-full-0a305c0.log. Sevennewtargetedregressions; all3
+retainedreviewrepros source-exact /tmp/opencode/type1-param-proof/.
+Freshgenuine30format /tmp/lrs-vm-latex-fmt.820ldl/ours/pdflatex.lfmt11325929B,
+SHA1cd9dd62b7ab5064478cbec65d6ec230b98849d1b62cead0b834cacd702d3aa1.
+Actualdefaultmicrotype+expansionfalsecontrol cleanstrictgateswithfreshformat,
+/tmp/opencode/mtcase09-schema30. Recheckallparamconsumers/schemaidentity,
+notwholeoldlinebreak/PDFmathreaudit; priorcorechecksotherwisepassed.
 Testedcode
 8df74ac5ddd20eee2ecc8fb672f02cf75fd60d90, allcrates/scripts/Cargo unchanged
 vsfinaldocshead. Full448passed0failed12ignored,170lib239PDF329gates;
