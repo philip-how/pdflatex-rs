@@ -218,12 +218,13 @@ impl Vm {
                 }
             }
             VRULE => {
+                // tex.web §1074: `vmode+vrule` backs up and starts a
+                // paragraph; `hmode+vrule,mmode+vrule` append the rule
+                // directly.  A rule is legal in a math list.
                 if self.mode.abs() == VMODE {
                     self.start_paragraph_from_token();
-                } else if self.mode.abs() == HMODE {
-                    self.append_rule();
                 } else {
-                    self.illegal_case();
+                    self.append_rule();
                 }
             }
             HRULE => match self.mode.abs() {
