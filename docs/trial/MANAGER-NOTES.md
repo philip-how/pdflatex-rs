@@ -5,18 +5,18 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-**Pricing pause active2026-11-12T05:55:12Z.** Enumerated activeproject
-threads includingchildren: onlymanager, no paidDeepSeek child, no active
-paidtaskIds to recover/cancel. Special/regex/integration/alignment/PDF/main
-worktrees checkedclean; no unverifiedWIP to preserve. Allworkpushed.
-User clarification2026-11-12T06:49Z: paidGo remains paused, but explicitly
-FREE opencode/deepseek-v4.1-flash-free MAY run smallboundedjobs duringpause.
-Dailyfreequota is small; no largetasks orautomaticpaidfallback onlimits.
-This supersedes the older blanket no-free-during-pause instruction.
-ONE-TIME resume2026-11-12T10:00:00.000Z verified enabled/boundmanager,
-reusedscheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be. AtresumeFIRST
-actualUTC, thenBEFOREpaidlaunchschedule/verify nextfuturepause normally
-2026-11-13T00:55:00.000Z. Friday10nextMonday00:55; delayedwake recalculate.
+**Paid allowed resume verified2026-11-12T10:00:12Z.** Userbudgetpause lifted;
+next hardstop2026-11-13T00:55:00.000Z, ONE-TIMEscheduled task75b3d8e5
+updatedandreturned enabled/boundmanager/exactnextRunAt verifiedBEFORElaunch.
+Atpausecancelpaidchildren(task_cancel), preserveWIPyourself, resume04:00Z.
+Friday10:00nextpauseMonday00:55. DelayedwakeactualUTC governsalways.
+Freeexceptionexplicit: opencode/deepseek-v4.1-flash-free permittedSMALLbounded
+jobsduringpaidpauses, scarcequota, no automaticpaidfallbackorotherbypass.
+Nextprimarypaidtaskgenuinefontcodes+protrusionlevels1AND2, sourceverifyfree
+reportbeforecoding; schema29 reservedfornewfonttables/margin-node layout.
+Separatebounded20minsource-study ofexpansion provides nextcontract only,
+noenginechanges orsharedschema. BatchSolHIGHaftercoherentimplementation;
+no dummyassignmentstofakepackagecompat, nofullmicrotypeclaimbeforegates.
 Currentmain1604228, reviewedengine9657acf5/code8bf8fa6 schema28.
 Freeboundedresearch22d4ab18 completed in4minutes: d327d5a6 report
  docs/trial/MICROTYPE-NEXT-SLICE.md merged; noengineedits/builds/tests.
@@ -27,8 +27,8 @@ independentreview. Paidimplementermustverifyexactsource/probesbeforecoding.
 Reportproposeslevel1firstslice; DEFAULTmicrotypeuseslevel2, requiringtotal_pw
 linebreakcostintegration, so donotclaimmicrotype/protrusionparityfromonly
 assignmenttables/level1insertion. Efcodeconsumer/expansion/copyfont remain
-separatecoherentcontracts, no stubs. At10:00consume report, source-backed
-plan canincludelevel1+2 withinmeaningfulgatedslice. Freequota staysbounded;
+separatecoherentcontracts, no stubs. At10:00reportconsumed; paidimplementationauthorizedforlevel1+2
+withinmeaningfulgatedslice. Freequota staysbounded;
 no morefreetasksautomaticallychainedjusttokeepbusy, paidresumeunchanged.
 Combinedalignment/PDFcandidate fa84b7f passed scoped SolHIGH556980d5,
 no consequentialblockers. Rootmergesource equals tested8761494/fa84b7f;
@@ -153,8 +153,8 @@ task75b3d8e5. ActualUTC and nextpause must be verified before paidlaunch.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Paused2026-11-12T05:55:12Z:** no activepaidchild, worktreesclean.
-  Next ONE-TIME resume verified enabled/bound:2026-11-12T10:00:00.000Z,
+  **Resumed2026-11-12T10:00:12Z:** paidwindowopen.
+  Next ONE-TIME pause verified enabled/bound:2026-11-13T00:55:00.000Z,
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
   Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
