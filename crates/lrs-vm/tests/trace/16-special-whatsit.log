@@ -129,5 +129,24 @@ l.33 \showlists
 l.35 \showbox12
                
 
+
+### restricted horizontal mode entered at line 36
+\special{hello}
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+l.36 \setbox13=\hbox{a\special{hello}b\showlists
+                                                }
+
+> \box13=
+\hbox(0.0+0.0)x0.0
+.\special{hello}
+
+! OK.
+l.37 \showbox13
+               
+
  )
 No pages of output.
