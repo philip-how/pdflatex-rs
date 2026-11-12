@@ -36,14 +36,21 @@ ManagerfoundpersistentFormatWhatsit::Special gainslatebool: defaultserdefield
 isNOTbincode-layoutmigration. CombinedintegrationMUST usefreshschema28,
 reject0..27, freshgenuineformatwithbothnewprimitives. Do notpreserveshared27
 justbecauseordinaryoldCLIformatscannotcontainSpecial; oldtypednodeexists.
-Integrateexactregexeb156735+specialf0aed6b withlatesttrial, additivecoverage,
-combinedsource/format/late-special-regexcrossgates. Hardstop05:55verified05:29,
-WIPcheckpointifnotready. OnebatchedSolHIGHreviewaftercoherentcandidate.
-No duplicate standalonefeature reviews. Currentbranches unmerged. RegexhostPOSIX RAIIbinding,
-bytecaptures/offsets/sourceerrors, runtimecapture reset, schema27unchanged.
-Full429passed/0failed/12ignored,164lib/228PDF/314gates,14format;
-/tmp/opencode/pdfmatch-full-suite-final.log. Freshmeaningformat
-/tmp/opencode/pdfmatch-fmt/pdflatex.lfmt11325203B. Liveprimitive trace exact.
+Combinedcandidate9657acf5cb17bdfb795c9a23ca4d995f911ee02e on
+ t3/integrate-tracks-layout-fix, testedcode8bf8fa6, allparentancestors.
+FreshSCHEMA28 fixeslate-fieldlayout, rejects0..27 inclactualretained27.
+Full432passed/0failed/12ignored,230PDF/165lib/14format/315gates;
+/tmp/opencode/combined-full-suite-final.log. Fresh genuinecombinedformat
+/tmp/opencode/lrs-vm-latex-fmt.rcND9r/ours/pdflatex.lfmt11325247B,
+SHAb448c7aaed485f79c8ff8e518abda1551fd64d4e63a4176764575cc49cd0287d.
+Aliascapture-resetderivativepasses; combinedcopies/forms/leaders/deferredwrite
+caseexactlogs+aux/PDFfontgates, realtables/memoir cleanexit+strictgates.
+Evidence /tmp/opencode/combined-crosscase andINTEGRATION-SPECIAL-REGEX doc.
+ONEbatchedSolHIGHreview launching05:48, candidateUNMERGEDuntilGO.
+No activepaidDeepSeek task; allworkerworktreesreportedclean+pushed. Ifreview
+arrivesduringpricingpause recordresult, holdsourcechanges/mergeuntil10:00.
+Do not poll/duplicate/restart reviewer orusealternateproviderforimplementation.
+RegexhostglibcPOSIX boundary explicit, no crosslibc/localeparityclaim.
 Microtype nowloads butfails lpcode/rpcode atbegin-document; noPDF/noparity.
 Nextgenuinecoregapassign_font_int +protrusion/expansion mustbesource-backed,
 notdummyassignmentstofakepackagecompatibility. ReviewnewFFI/platform/locale
