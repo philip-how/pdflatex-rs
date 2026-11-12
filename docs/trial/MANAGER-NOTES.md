@@ -31,16 +31,18 @@ User reminded parallel agents are authorized when useful. Parallel attribution p
 docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
 Runtime mapfile/mapline candidate47ecca8 NO-GO in scoped SolHIGH34430fcf:
 missing replacement program pinned too early; mapfile byte filenames lossy.
-Report /tmp/lrs-map-review-7xrjpwvp/REPORT.md. Manager small pin guard fix
-8fdfffa042e379c385dc455a4fe24dd173dc648a pushed on feature, unverified pending
-repair-task tests. DeepSeek next repairs byte-native map/path/cache plumbing
-and verifies both live review repros + regressions, then focused recheck.
-Candidate remains unmerged. No broad review repetition. Full
-suite411passed/0failed/10ignored,156lib/219PDF/308gates. New genuineformat
-/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B schema27;
-new primitive meanings require freshformat, layoutunchanged. Runtime map
-UTF8/String and missing-font diagnostic limits explicitly need review scope.
-Byte-map repair task launching, hardstop2026-11-12T00:55Z; preserve WIP if needed.
+Repair cb0c76dc00f0bfc8a6320d089d891e423839236d on
+ t3/font-map-byte-plumbing includes manager pin guard8fdfffa and byte-native
+map argument/PFB/enc/programidentity plumbing + Host/localextensionlookup.
+Unmerged pending ONE focused SolHIGH recheck. Full417passed/0failed/10ignored,
+158lib/223PDF/308gates; /tmp/lrs-byte-full-head-cb0c76d.log.
+Allretainedreviewrepros and rawbytecollision gates pass; evidence
+/tmp/lrs-map-byte-proof/SUMMARY.md. Freshschema27format fromoriginalmaptask
+/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt remainsvalid; loadedarticle
+andglyphmapgates pass. NonUTF8 kpathsea-search-only files remainunsupported,
+local/relative/absolute bytepaths work; TFM/PSString/nonUnix boundaries explicit.
+No active paid DeepSeek implementation; focusedrecheck launching. If it
+finishes in blockedwindow/buffer, hold engineering/merge until allowedresume.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
