@@ -7,6 +7,7 @@ use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::ids::*;
+use crate::nodes::{MarginSide, Node};
 use crate::registry::Registry;
 use crate::token::*;
 
@@ -37,6 +38,10 @@ pub const RANDOM_SEED_CODE: i32 = 18;
 // `convert` codes (`pdftex.web` §50).
 pub const PDFTEX_REVISION_CODE: i32 = 7;
 pub const PDFTEX_BANNER_CODE: i32 = 8;
+/// `left_margin_kern_code`/`right_margin_kern_code` (`pdftex.web:10822-10823`):
+/// `pdftex_first_expand_code + 9/10`.
+pub const LEFT_MARGIN_KERN_CODE: i32 = 16;
+pub const RIGHT_MARGIN_KERN_CODE: i32 = 17;
 /// `pdf_xform_name_code` (`pdftex.web:10819`): `pdftex_first_expand_code + 6`.
 pub const PDF_XFORM_NAME_CODE: i32 = 13;
 pub const PDF_ESCAPE_STRING_CODE: i32 = 14;
@@ -165,6 +170,59 @@ impl Vm {
         }
     }
 
+    /// A pdfTeX `new_param_glue` inserted for `\leftskip`/`\rightskip`
+    /// carries subtype `left_skip_code+1`/`right_skip_code+1`
+    /// (`pdftex.web:11375`, `:11390`, `:25999`, `:25927`).
+    fn is_skip_glue(&self, id: NodeId, skip_code: usize) -> bool {
+        matches!(
+            self.nodes.get(id),
+            Some(Node::Glue { subtype, .. }) if *subtype == skip_code as u8 + 1
+        )
+    }
+
+    /// `left_margin_kern_code`/`right_margin_kern_code` result selection
+    /// (`pdftex.web:11371-11400`).  The query is read-only: it walks the box
+    /// register's hlist but never changes links, nodes or register state.
+    fn margin_kern_query(&self, list: Option<NodeId>, side: MarginSide) -> Option<i32> {
+        let p = match side {
+            MarginSide::Left => {
+                let mut p = list;
+                while let Some(id) = p {
+                    if self.nodes.cp_skipable(Some(id))
+                        || self.is_skip_glue(id, LEFT_SKIP_CODE)
+                    {
+                        p = self.nodes.link(id);
+                    } else {
+                        break;
+                    }
+                }
+                p
+            }
+            MarginSide::Right => {
+                let q = list;
+                let mut p = self.nodes.prev_rightmost(q, None);
+                while let Some(id) = p {
+                    if self.nodes.cp_skipable(Some(id))
+                        || self.is_skip_glue(id, RIGHT_SKIP_CODE)
+                    {
+                        p = self.nodes.prev_rightmost(q, Some(id));
+                    } else {
+                        break;
+                    }
+                }
+                p
+            }
+        };
+        match p.and_then(|id| self.nodes.get(id)) {
+            Some(Node::MarginKern {
+                width,
+                side: node_side,
+                ..
+            }) if *node_side == side => Some(*width),
+            _ => None,
+        }
+    }
+
     /// Scan the argument of a `convert` command and return its result bytes
     /// (`pdftex.web` §50 `conv_toks`).
     pub(crate) fn pdf_convert_bytes(&mut self, c: i32) -> Vec<u8> {
@@ -172,6 +230,37 @@ impl Vm {
         match c {
             PDFTEX_REVISION_CODE => pdfutil::PDFTEX_REVISION.as_bytes().to_vec(),
             PDFTEX_BANNER_CODE => pdfutil::PDFTEX_BANNER.as_bytes().to_vec(),
+            LEFT_MARGIN_KERN_CODE | RIGHT_MARGIN_KERN_CODE => {
+                // `pdftex.web:11026-11030`: scan the box register and fail on
+                // a void register or a non-hlist.  Printing then walks the
+                // hlist (`:11371-11400`); `format_scaled` matches
+                // `print_scaled`, while the no-margin branch is the literal
+                // `0pt` printed by the source rather than `0.0pt`.
+                self.scan_register_num();
+                let register = self.cur_val.int() as u16;
+                let Some(box_id) = self.eqtb.box_regs.get(register) else {
+                    self.pdf_error_scan("marginkern", "a non-empty hbox expected");
+                    return Vec::new();
+                };
+                let Some(Node::HList(boxed)) = self.nodes.get(box_id) else {
+                    self.pdf_error_scan("marginkern", "a non-empty hbox expected");
+                    return Vec::new();
+                };
+                let list = boxed.list;
+                let side = if c == LEFT_MARGIN_KERN_CODE {
+                    MarginSide::Left
+                } else {
+                    MarginSide::Right
+                };
+                match self.margin_kern_query(list, side) {
+                    Some(width) => {
+                        let mut bytes = crate::print::format_scaled(width);
+                        bytes.extend_from_slice(b"pt");
+                        bytes
+                    }
+                    None => b"0pt".to_vec(),
+                }
+            }
             PDF_XFORM_NAME_CODE => {
                 // `pdf_xform_name_code` (`pdftex.web:11032`):
                 // scan_int; pdf_check_obj(obj_type_xform, cur_val), then the
@@ -1926,6 +2015,8 @@ pub fn register(r: &mut Registry) {
 
     r.primitive("pdftexrevision", CONVERT, PDFTEX_REVISION_CODE);
     r.primitive("pdftexbanner", CONVERT, PDFTEX_BANNER_CODE);
+    r.primitive("leftmarginkern", CONVERT, LEFT_MARGIN_KERN_CODE);
+    r.primitive("rightmarginkern", CONVERT, RIGHT_MARGIN_KERN_CODE);
     r.primitive("pdfxformname", CONVERT, PDF_XFORM_NAME_CODE);
     r.primitive("pdfescapestring", CONVERT, PDF_ESCAPE_STRING_CODE);
     r.primitive("pdfescapename", CONVERT, PDF_ESCAPE_NAME_CODE);
@@ -1983,6 +2074,7 @@ mod tests {
     use crate::Vm;
     use crate::cmd::{BATCH_MODE, CALL, CONVERT, EXTENSION, LAST_ITEM};
     use crate::ids::TokenList;
+    use crate::nodes::{BoxNode, NORMAL};
     use crate::tounicode::GlyphUnicodeValue;
 
     fn call(vm: &mut Vm, tokens: Vec<Token>) {
@@ -1990,6 +2082,185 @@ mod tests {
         vm.cur_cmd = EXTENSION;
         vm.cur_chr = PDF_GLYPH_TO_UNICODE_CODE;
         assert!(vm.do_pdf_extension(PDF_GLYPH_TO_UNICODE_CODE));
+    }
+
+    #[test]
+    fn margin_kern_primitives_register_the_source_convert_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for (name, code) in [
+            (b"leftmarginkern".as_slice(), LEFT_MARGIN_KERN_CODE),
+            (b"rightmarginkern".as_slice(), RIGHT_MARGIN_KERN_CODE),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((CONVERT, code)));
+        }
+        assert_eq!((LEFT_MARGIN_KERN_CODE, RIGHT_MARGIN_KERN_CODE), (16, 17));
+    }
+
+    fn margin_kern_test_box(vm: &mut Vm) -> (NodeId, NodeId, NodeId) {
+        let mut chain = Vec::new();
+        let mut alloc = |vm: &mut Vm, node| {
+            let id = vm.nodes.alloc(node);
+            chain.push(id);
+            id
+        };
+        alloc(vm, Node::Penalty { penalty: 0 });
+        alloc(
+            vm,
+            Node::Mark {
+                class: 0,
+                tokens: TokenList::new(Vec::new()),
+            },
+        );
+        alloc(vm, Node::Kern {
+            width: 0,
+            subtype: NORMAL,
+        });
+        alloc(
+            vm,
+            Node::Glue {
+                spec: GlueSpec::shared_zero(),
+                subtype: NORMAL,
+                leader: None,
+            },
+        );
+        alloc(vm, Node::HList(BoxNode::empty(0)));
+        alloc(vm, Node::Adjust(None));
+        alloc(
+            vm,
+            Node::Disc {
+                replace_count: 0,
+                pre_break: None,
+                post_break: None,
+            },
+        );
+        alloc(vm, Node::Math {
+            subtype: 0,
+            width: 0,
+        });
+        let left_skip = alloc(
+            vm,
+            Node::Glue {
+                spec: GlueSpec {
+                    width: 655360,
+                    ..GlueSpec::default()
+                },
+                subtype: LEFT_SKIP_CODE as u8 + 1,
+                leader: None,
+            },
+        );
+        let left_margin = alloc(
+            vm,
+            Node::MarginKern {
+                width: -65536,
+                font: FontId::NULL,
+                character: b'.',
+                side: MarginSide::Left,
+            },
+        );
+        let _char = alloc(
+            vm,
+            Node::Char {
+                font: FontId::NULL,
+                character: b'A',
+            },
+        );
+        let right_margin = alloc(
+            vm,
+            Node::MarginKern {
+                width: 32768,
+                font: FontId::NULL,
+                character: b',',
+                side: MarginSide::Right,
+            },
+        );
+        alloc(
+            vm,
+            Node::Glue {
+                spec: GlueSpec {
+                    width: 327680,
+                    ..GlueSpec::default()
+                },
+                subtype: RIGHT_SKIP_CODE as u8 + 1,
+                leader: None,
+            },
+        );
+        let _tail_penalty = alloc(
+            vm,
+            Node::Penalty {
+                penalty: 100,
+            },
+        );
+        for pair in chain.windows(2) {
+            vm.nodes.set_link(pair[0], Some(pair[1]));
+        }
+        // The tail penalty is after \rightskip, so the right query must skip
+        // it through prev_rightmost as well as the skip glue.
+        vm.nodes.set_link(left_skip, Some(left_margin));
+        let head = chain[0];
+        let box_id = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(head),
+            ..BoxNode::empty(0)
+        }));
+        (box_id, left_margin, right_margin)
+    }
+
+    fn query_margin(vm: &mut Vm, code: i32, register: u16) -> Vec<u8> {
+        let mut tokens: Vec<Token> = register
+            .to_string()
+            .into_bytes()
+            .into_iter()
+            .map(Token::other)
+            .collect();
+        tokens.push(Token::cs(CsId(FROZEN_RELAX as u32)));
+        vm.begin_token_list(TokenList::new(tokens), 0);
+        vm.pdf_convert_bytes(code)
+    }
+
+    #[test]
+    fn margin_kern_queries_skip_nonvisuals_and_read_signed_widths() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let (box_id, left_margin, right_margin) = margin_kern_test_box(&mut vm);
+        vm.eqtb.assign_box_reg(0, Some(box_id), true);
+        let before_links = (vm.nodes.link(left_margin), vm.nodes.link(right_margin));
+
+        assert_eq!(
+            query_margin(&mut vm, LEFT_MARGIN_KERN_CODE, 0),
+            b"-1.0pt"
+        );
+        assert_eq!(
+            query_margin(&mut vm, RIGHT_MARGIN_KERN_CODE, 0),
+            b"0.5pt"
+        );
+        // Both queries are read-only and do not consume or change the box.
+        assert_eq!(vm.eqtb.box_regs.get(0), Some(box_id));
+        assert_eq!(
+            (vm.nodes.link(left_margin), vm.nodes.link(right_margin)),
+            before_links
+        );
+
+        let empty = vm.nodes.alloc(Node::HList(BoxNode::empty(0)));
+        vm.eqtb.assign_box_reg(1, Some(empty), true);
+        assert_eq!(query_margin(&mut vm, LEFT_MARGIN_KERN_CODE, 1), b"0pt");
+        assert_eq!(query_margin(&mut vm, RIGHT_MARGIN_KERN_CODE, 1), b"0pt");
+    }
+
+    #[test]
+    fn margin_kern_queries_reject_void_and_vertical_boxes() {
+        for vertical in [false, true] {
+            let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+            if vertical {
+                let box_id = vm.nodes.alloc(Node::VList(BoxNode::empty(0)));
+                vm.eqtb.assign_box_reg(3, Some(box_id), true);
+            }
+            assert_eq!(query_margin(&mut vm, LEFT_MARGIN_KERN_CODE, 3), b"");
+            assert_eq!(vm.history, crate::cmd::FATAL_ERROR_STOP);
+            assert!(vm.fatal);
+            if vertical {
+                // The failing query leaves the vbox register intact.
+                assert!(vm.eqtb.box_regs.get(3).is_some());
+            }
+        }
     }
 
     #[test]
