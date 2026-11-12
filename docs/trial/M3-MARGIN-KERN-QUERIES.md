@@ -100,7 +100,8 @@ or injected primitive was used.
 
 Attention (`1706.03762v7`, source cache unmodified, fresh format, frozen
 epoch, two passes) now compiles with **no TeX errors** and **every pass's
-aux files match**; pages 1-11 have identical normalized content streams.
+aux files match**; pages 1-11 and 13-15 have identical normalized content
+streams, and four of the five page-1 embedded fonts are byte-identical.
 Before the patch the same source reproduced `Missing number` /
 `Illegal unit of measure` at `ms.tex:121/127` and exited 1.  Evidence:
 `/home/philip/Developer/latex-rs-artifacts/margin-kern-2026-11-13/fresh/attention/`
@@ -112,10 +113,12 @@ Page 12 still differs first at raw UTF-8 `Täckström` in `ms.tex:326`
 microtype expansion.  Minimal repro
 `.../margin-kern-2026-11-13/unicode-repro/u.tex` shows pdflatex prints
 `Oscar Täckström and Oscar Täckström.` while the candidate prints the
-escaped form correctly and the raw form as mojibake.  The earlier VF
-candidate has the same page-12 mojibake, so this is pre-existing.  It is an
-inputenc/T1 mapping blocker outside the margin-kern query root, not a
-reason to change the converters.
+escaped form correctly and the raw form as mojibake.  The extra raw
+glyphs also change the shared T1 `NimbusRomNo9L-Regu` subset, which is the
+only page-1 font-program difference.  The earlier VF candidate has the
+same page-12 mojibake, so this is pre-existing.  It is an inputenc/T1
+mapping blocker outside the margin-kern query root, not a reason to change
+the converters.
 
 Bounded reruns on the same source/format, no implementation:
 `.../margin-kern-2026-11-13/diagnostic/resnet-bert/`.
