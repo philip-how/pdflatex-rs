@@ -5,12 +5,16 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-**Allowed resume verified2026-11-12T04:00:11Z.** User budget pause lifted;
-pricing window open until hardstop2026-11-12T05:55:00.000Z. Scheduled task
-75b3d8e5-e3ff-45ee-bf56-ee5278c612be updated ONE-TIME pause05:55Z,
-returned enabled/bound to this manager and exact nextRunAt verified BEFORE
-paid launch. Atpause enumerate paidchildren/taskIds, task_cancel, preserve
-WIP yourself; then ONE-TIME resume10:00Z. Never provider/free-tier bypass.
+**Pricing pause active2026-11-12T05:55:12Z.** Enumerated activeproject
+threads includingchildren: onlymanager, no paidDeepSeek child, no active
+paidtaskIds to recover/cancel. Special/regex/integration/alignment/PDF/main
+worktrees checkedclean; no unverifiedWIP to preserve. Allworkpushed.
+No engineering/provider/free-tier bypass duringpause.
+ONE-TIME resume2026-11-12T10:00:00.000Z verified enabled/boundmanager,
+reusedscheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be. AtresumeFIRST
+actualUTC, thenBEFOREpaidlaunchschedule/verify nextfuturepause normally
+2026-11-13T00:55:00.000Z. Friday10nextMonday00:55; delayedwake recalculate.
+Currentmain1604228, reviewedengine9657acf5/code8bf8fa6 schema28.
 Combinedalignment/PDFcandidate fa84b7f passed scoped SolHIGH556980d5,
 no consequentialblockers. Rootmergesource equals tested8761494/fa84b7f;
 onlydocs obsoleteunimplementedclaim corrected. Reviewrecord
@@ -110,8 +114,8 @@ Parallel wide-move PDF investigation/fix uses independent content.rs scope. Othe
 widehorizontalTJ/Td remainqueued; notallPDFmatchesarecleanexitpasses.
 Attribution publishing stillrequires freshsnapshot+approval; livehistoryuntouched.
 No competing build track or extraGPT review just for metadata preparation.
-Next pause2026-11-12T05:55:00.000Z enabled/bound verified at04:00UTC;
-task75b3d8e5. Recheck actual UTC and next pause before any paid launch.
+Next resume2026-11-12T10:00:00.000Z enabled/bound verified05:55UTC;
+task75b3d8e5. ActualUTC and nextpause must be verified before paidlaunch.
 
 ## Operating lessons
 
@@ -132,8 +136,8 @@ task75b3d8e5. Recheck actual UTC and next pause before any paid launch.
   its hard stop in the brief. At pause enumerate active child tasks, recover
   taskIds from delegation records and cancel paid DeepSeek with task_cancel;
   checkpoint any remaining WIP yourself as unverified, not via a paid agent.
-  **Resumed2026-11-12T04:00:11Z:** allowedwindowverified.
-  Next ONE-TIME pause verified enabled/bound:2026-11-12T05:55:00.000Z,
+  **Paused2026-11-12T05:55:12Z:** no activepaidchild, worktreesclean.
+  Next ONE-TIME resume verified enabled/bound:2026-11-12T10:00:00.000Z,
   task `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`.
   Include that hard stop in every paid brief; no launch without verification.
 - Delegates: DeepSeek V4.1 Flash on `opencode-go` (variant max) writes all
