@@ -9,6 +9,12 @@
 pub const ONE_BP: i32 = 65_782; // 65781.76 rounded, pdftex.web §one_bp
 pub const ONE_HUNDRED_BP: i32 = 6_578_176;
 
+/// `pdftex.web` §16291 compares `abs(s)` against `@'100000`.  WEB integer
+/// constants starting with `@'` are octal (`tex.web`, "An integer number can
+/// be preceded ... an octal constant"), so the TJ flush threshold is 32768
+/// thousandths of an em, not decimal 100000.
+const TJ_FLUSH_THRESHOLD: i32 = 0o100_000;
+
 const BILLION: f64 = 1_000_000_000.0;
 
 /// `divide_scaled` (`pdftex.web:15825`).  Returns `(result, scaled_out)`;
@@ -414,11 +420,10 @@ impl ContentBuilder {
         let mut must_set_text_pos =
             started_text || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64;
         if !must_set_text_pos {
-            // `pdftex.web` §16291: `abs(s) >= @'100000`, and `@'` is octal,
-            // so the threshold is 32768 thousandths of an em, not 100000.
-            // At or above it pdfTeX resets the text position with `Td`
-            // instead of emitting a huge TJ adjustment.
-            must_set_text_pos = s.unsigned_abs() >= 0o100_000;
+            // A TJ adjustment at or above the source threshold is replaced
+            // by an explicit `Td` reset; pdfTeX computes `s` in thousandths
+            // of the current font's em.
+            must_set_text_pos = s.unsigned_abs() >= TJ_FLUSH_THRESHOLD as u32;
         }
         let mut s = s;
         if must_set_text_pos {
