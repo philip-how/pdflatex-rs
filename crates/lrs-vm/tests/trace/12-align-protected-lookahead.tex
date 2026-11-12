@@ -1,0 +1,11 @@
+\input prelude
+\count0=0
+\protected\def\choose{\ifnum\count0=0\message{CHOICE=A}\else\message{CHOICE=B}\fi}
+\setbox0=\vbox{\halign{\count0=1 #\cr \choose\cr}}
+\count0=0
+\def\relay{\choose}
+\setbox0=\vbox{\halign{\count0=1 #\cr \relay\cr}}
+\count0=0
+\def\ordinary{\ifnum\count0=0\message{EARLY=A}\else\message{EARLY=B}\fi}
+\setbox0=\vbox{\halign{\count0=1 #\cr \ordinary\cr}}
+\end

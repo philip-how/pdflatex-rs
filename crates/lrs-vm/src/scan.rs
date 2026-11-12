@@ -1002,7 +1002,7 @@ impl Vm {
             // identifier `font_id_base+f`, whose meaning is set_font+f even
             // if the user's name has since been redefined (§1254).
             ScannedValue::Font(f) => {
-                let cs = CsId((FONT_ID_BASE + f.0 as usize) as u32);
+                let cs = self.eqtb.font_identifier_cs(f);
                 return TokenList::new(vec![Token::cs(cs)]);
             }
             _ => {}

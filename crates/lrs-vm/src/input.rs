@@ -786,6 +786,25 @@ impl Vm {
         };
     }
 
+    /// e-TeX `get_x_or_protected` (pdftex.web:38763-38775).
+    /// Alignment lookahead must leave protected macros for the cell body.
+    pub(crate) fn get_x_or_protected(&mut self) {
+        loop {
+            self.get_token();
+            if self.cur_cmd <= MAX_COMMAND
+                || (self.cur_cmd >= CALL
+                    && self.cur_cmd < END_TEMPLATE
+                    && self.eqtb.meaning(self.cur_cs).payload.is_protected())
+            {
+                return;
+            }
+            self.expand();
+            if self.done {
+                return;
+            }
+        }
+    }
+
     pub fn get_x_token(&mut self) {
         loop {
             self.get_next();
@@ -1117,6 +1136,29 @@ pub fn expand_input(vm: &mut Vm) {
             }
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::Vm;
+
+    fn u_template(byte: u8) -> TokenList {
+        TokenList::new(vec![Token::other(byte)])
+    }
+
+    #[test]
+    fn u_template_end_restores_canonical_zero() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for entry in [1_000_000, 1_000_001, 1_000_002] {
+            vm.align_state = entry;
+            vm.begin_token_list(u_template(b'a'), U_TEMPLATE);
+            vm.end_token_list();
+            assert_eq!(vm.align_state, 0);
+        }
+    }
+
 }
 
 pub fn register(r: &mut Registry) {

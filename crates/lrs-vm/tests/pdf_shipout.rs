@@ -1649,8 +1649,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "combined format must use schema 31"
+        32,
+        "combined format must use schema 32"
     );
 
     let direct = Command::new(bin)
@@ -1788,7 +1788,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 31, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 32, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1829,8 +1829,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "combined format must use schema 31"
+        32,
+        "combined format must use schema 32"
     );
 
     let direct = Command::new(bin)
@@ -1931,8 +1931,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "object table requires schema 31"
+        32,
+        "object table requires schema 32"
     );
 
     let direct = Command::new(bin)
@@ -2048,8 +2048,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "raw object token lists require schema 31"
+        32,
+        "raw object token lists require schema 32"
     );
 
     let direct = Command::new(bin)
@@ -3626,8 +3626,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        31,
-        "link/annotation whatsits require schema 31"
+        32,
+        "link/annotation whatsits require schema 32"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -5194,7 +5194,7 @@ fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -5267,7 +5267,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -5749,6 +5749,50 @@ assert cmaps(ours) == cmaps(oracle), "imported ToUnicode CMaps differ"
         "imported text/CMap gate failed:\n{}\n{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn pdf_copied_real_precision_matches_pinned_pdftex() {
+    let run = run_clean("m311-pdf-real-precision", "m311-pdf-real-precision");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    // Pinned `convertNumToPDF` (pdftoepdf.cc:551-598) adds 0.5e-6 and floors
+    // six digits.  These values cover the source-lexeme boundary, sign,
+    // near-zero, integer carry and trailing-zero paths through the copied
+    // object graph; the committed oracle is real pdfTeX output.
+    for expected in [
+        "/CA 0.019608",
+        "/CA 0.019607",
+        "/CA -0.019608",
+        "/CA 0.000001",
+        "/CA 2",
+        "/CA 1.999999",
+        "/CA 0.12",
+        "/CA 0.123457",
+        "/CA 0.5",
+        "/CA 1",
+        "/CA 42",
+        "/ca 0.019608",
+        "/ca 0.019607",
+        "/ca -0.019608",
+    ] {
+        assert!(
+            text.contains(expected),
+            "copied real {expected:?} missing:\n{text}"
+        );
+    }
+    assert_eq!(
+        text.matches("/CA 0.019608").count(),
+        1,
+        "source 0.0196075 lost its sixth-digit rounding:\n{text}"
+    );
+    assert_eq!(
+        text.matches("/CA 0.019607").count(),
+        1,
+        "source 0.019607499 crossed the source epsilon boundary:\n{text}"
     );
 }
 
@@ -6873,7 +6917,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
@@ -7124,7 +7168,7 @@ fn pdf_import_loaded_cycle_releases_the_source_object_map() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("m311-pdf-lifetime.tex"),
         "\\font\\b=cmbx10 at 11pt
@@ -7417,7 +7461,7 @@ fn pdf_page_table_survives_schema28_dump_load_before_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -7508,7 +7552,7 @@ fn pdf_font_replacement_policy_is_rechecked_after_schema28_load() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 31);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 32);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -8180,6 +8224,41 @@ fn pdf_fonts_sharing_one_encoding_file_share_the_source_encoding_object() {
 }
 
 #[test]
+fn pdf_physical_type1_builtin_dup_encodings_match_pdftex() {
+    // Ordinary installed Type 1 programs with no map `.enc`: cmr10 spells
+    // its builtin vector with spaces, txfonts' txsy with the adjacent
+    // `dup 0/Gamma put` form the source parses via `sscanf`.  The subset
+    // program keeps each program's own encoding names, and neither font
+    // dictionary gains a map `/Encoding` object.
+    let run = run_clean("m316-type1-builtin-dup", "m316-type1-builtin-dup");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m316-type1-builtin-dup");
+    let facts = font_object_facts(&run);
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(fonts.len(), 2, "{facts}");
+    assert!(
+        fonts
+            .iter()
+            .all(|font| fact_field(font, "encoding") == "-1"),
+        "builtin-encoded fonts must not gain a map /Encoding object:\n{facts}"
+    );
+    let pdf = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        pdf.contains("dup 65 /A"),
+        "cmr10's spaced builtin names must reach the subset program:\n{pdf}"
+    );
+    assert!(
+        pdf.contains("dup 60 /Rfractur") && pdf.contains("dup 43 /arrowdbldown"),
+        "txsy's adjacent /code/name tokens must reach the subset program:\n{pdf}"
+    );
+    assert!(
+        pdf.contains("<00> <2212>") && pdf.contains("<3C> <211D>"),
+        "builtin code/name pairs must drive ToUnicode:\n{pdf}"
+    );
+}
+
+#[test]
 fn pdf_installed_virtual_font_chains_and_composites_match_pdftex() {
     // Real installed VFs: ptmr7t/ptmr8t -> ptmr8r and phvr8t -> phvr8r.
     // Covers different sizes, an accented T1 composite string and the
@@ -8241,4 +8320,49 @@ fn pdf_virtual_font_local_area_and_fontless_packets_match_pdftex() {
     let run = run_clean("m315-vflocals", "m315-vf-local-fonts");
     verify_against_oracle(&run);
     verify_fonts(&run);
+}
+
+#[test]
+fn high_font_ids_do_not_shadow_interned_names() {
+    // §220 keeps the frozen font identifiers outside the hash region.  Once
+    // a document has loaded more fonts than the permanent low slots, a
+    // font_id_base+f address would land inside the growing name region:
+    // installing the next font would silently replace a \csname meaning
+    // (NFSS's U/txsyc/m/n/4.89499 and friends).  Load past that boundary and
+    // verify an ordinary macro and the frozen \the\font round-trip survive.
+    let mut body = String::from("\\def\\foobar{STILLMACRO}\n");
+    for size in 1..=299 {
+        body.push_str(&format!("\\font\\zz=cmr10 at {size}pt\\relax\n"));
+    }
+    body.push_str(
+        r"\zz
+\message{HIGHFONT-MEANING [\meaning\foobar]}
+\message{HIGHFONT-CURRENT [\fontname\font]}
+\edef\savedident{\the\font}
+\message{HIGHFONT-FROZEN [\meaning\savedident]}
+\savedident
+\message{HIGHFONT-RESELECT [\fontname\font]}
+",
+    );
+    let run = run_inline("high-font-ids", &body, false);
+    assert!(
+        run.success,
+        "loading more than 256 fonts failed:\n{}",
+        run.log
+    );
+    assert!(
+        !run.log.contains("Missing font identifier"),
+        "high font ids corrupted a font identifier:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("HIGHFONT-MEANING [macro:->STILLMACRO]"),
+        "font installation shadowed an interned macro meaning:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("HIGHFONT-RESELECT [cmr10 at 299.0pt]"),
+        "the frozen \\the\\font identifier did not reselect its font:\n{}",
+        run.log
+    );
 }

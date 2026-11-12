@@ -14,106 +14,65 @@ from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
 
-Verified font/math integration is now merged from corrected candidate
-`d14bc8b` (tested source `2385fa1`, integration base `6ed6076`/`97f1a6d`).
-Merged crates/scripts/Cargo tree equals the tested candidate exactly.
-Schema 31 unchanged. Final full suite: 478 passed, 0 failed, 16 ignored;
-180 library, 251 PDF, 24 format tests, all 332 gated traces.
-Evidence: /home/philip/Developer/latex-rs-artifacts/vf-local-fixes-2026-11-12/.
-
-Batched Sol HIGH review c5b0d5e8 covered the complete new VF parser/packet
-interpreter, native shared encoding union, imported face policy and narrow
-array/hyphenation/math corrections. Report /tmp/latex-review-6ed6076/REPORT.md
-found two P2 valid-VF failures: area/name length order and fontless rule
-packets. Manager fixed both in2385fa1, with a new two-page pinned oracle
-covering both plus empty/absent packets. Both original repros and their
-controls independently pass cleanly against pdfTeX at media/streams/144dpi/
-fonts/CMap gates. Other scoped review checks passed, including 11 tests and
-independent packet/state and mixed math/VF comparisons. No extra GPT review
-was spawned for these small corrections. Review's fresh /tmp build ran out
-of tmpfs; final manager build/tests succeeded using a disk-backed TMPDIR.
-Keep TMPDIR=/home/philip/.cache/latex-rs-build-tmp for further builds/tests;
-/tmp is nearly full. Do not delete retained evidence to make room.
-
-New merged behavior: genuine VF packets and nested physical Type1 output,
-VF-local automatic expansion, source fe_tree shared encoding union, and
-imported replacements use source Encoding/Widths/ToUnicode without requiring
-unrelated native map.enc. Native missing map encoding still fails. Ordinary
-math vrule is legal; first-word scanning skips nonletter quote ligatures;
-operator limits contribute height/depth before extensible delimiter sizing.
-All source behavior follows pinned WEB/C, no paper-specific handling.
-
-Combined candidate papers Adam15p, GAN9p and Shor28p pass strict gate,
-normalized streams and EVERY PASS aux. Layout and Ricci also pass after
-manager date-load fix00df138. Evidence and integration record:
-/tmp/opencode/integration-engine-tracks-2026-11-13/;
-docs/trial/INTEGRATION-2026-11-13.md. No claim that all13 or100 documents pass;
-remaining four cases need fresh final-source triage. Earlier original13case
-report docs/trial/CORPUS-READINESS-2026-11-12.md is a historical baseline.
-
-Retained genuine schema31 format (still valid, no new primitive/layout):
-/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt,11325970bytes,
-SHA2565e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769.
-Map5617 (5404numeric,213raw,953tfm). Parameter-pool identities and per-font
-spacing cache persist; fontcode/expansion/VF runtime bindings reset on load.
-Default small microtype probe had passed, not every microtype option.
-Known format-log dump-statistics tail difference remains, not full M1.
-
-Two completed UNMERGED tracks need integration then ONE batched HIGH review:
-1. PDF5911884bd48f4deaffd13ea900c095283aa0252d,
-t3/preserve-pdf-real-precision: includesUTF8443bfc3/queryb8660ac. Everyjob
-startuprestoresrealLaTeXUTF8macros; genuineconvert16/17marginqueries; explicit
-schema32printablefooter/legacy31ASCIIloading. MITvendoredlopdf0.38changes
-Real/parser/accessorstof64, copy_realunchanged. Sourcealpha0.0196075 now
-correct0.019608; Attentionall15streams/rasters/EVERYPASSauxexact. Full484/0/17,
-335gates andlegacytests pass. Reviewmustverifyvendorchecksum/threechanges,
-headercompat/sourceprintpool/everyjobentryordering, notonlyPDFappearance.
-2. ResNetefa4cd70fdd80ebbd67f0d385f93e83e6c41dec0,
-t3/fix-resnet-alignment: includesUTF8443bfc3 plusNFSS80a9476/Type1grammar515f1d6.
-HighfontIDs no longeroverwritehashedCSregion (>255frozenfontslotsappended,
-mapreconstructedonload); nativeType1t1_builtin_enc supportsadjacentdup grammar.
-New u_template_debt restorespre-templatebracecountratherthanzero; source
-justificationneedsSKEPTICALHIGHreview: canonical§768doeszeroalign_state, so
-tracefirstdivergence/nestedtemplates/argumentbraces toconfirmthisisnotacase
-workaroundmaskingearlierwrongstate. Do notacceptmerelybecauseResNetcompiles.
-Full488/0/17,335gates. ActualResNet12pagesclean3passes/EVERYPASSauxmatch;
-strictPDFstilldiffp1footnotelinebreakandp11submittedhyphenation. Higgs41pages
-clean3passes butfloat/figurep14/17-23+NBSPoldformat/subset/auxdifferencesremain.
-
-Mainharnessd6eecf9 fixesfalsepositiveMuPDFimage.size (compressedstoragebytes,
-PLANexcludescompression) whilepixelhash/dimensions/transforms/colorspace/
-resources/exact144dpirastersremainstrict. NewFlate0vs9samepixelsregression
-failsoldgate/passescorrectedgate, changedpixelstillfails. Full63harnesstestsOK
-1skip. CachedAttentioncomparisonnowgate+target+visual+structurealltrue:
-/home/philip/Developer/latex-rs-artifacts/pdf-real-precision-2026-11-13/
-attention-harness-recheck/comparison.json. Includeharnesscontractchangeinreview.
-
-Fresh32formatforallnewquery/everyjob/UTF8cases:
+Current merged engine is corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
+(integration75f8474, earlierfont/math738ce55). Crates/scripts/vendor/Cargo merge
+tree equals testedcandidate. Schema32 appends printablefooter to unchanged
+payload; legacy31 loads with explicitASCII. Fresh32format:
 /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt,
 11326128B,SHA32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
-No newformatneededjustforintegration. Base mainengine remains738ce55/schema31,
-478tests/332gates untilreviewedmerge. Do notclaimallnewfeaturesalreadymain.
+Legacy31format /tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt remainsloadable,
+witholdprimitive meanings/ASCIIprintpool. No undocumentedbincodemigration.
 
-Integration26fead54 completed75f8474a56c261c401a78b7fd18118d8ba647169,
-t3/trial-core-pdf-integration, UNMERGED. Exact5911884+efa4cd7 mergedwithout
-textualconflicts over02dda58; no newfeatures/sourcefixes. Full490passed0failed
-17ignored335gates; workspace no-run passes native+legacyf64fork. HighfontID
-299fontdump/reload preservesmacroandfontreselect. Fresh32/retained31map+reset
-andrawUTF8vsASCIIlegacybehaviors verified. Fulltexbench63OK1skip. Actual
-Attention15pagesgate+target+EVERYPASSaux+allrasters exact; ResNet12pagesclean
-withp1/11linebreakgaps; Higgs41pagescleanwithfloat/figure/link/auxgaps, NBSP
-andoldfontnamespace/parsererrorsgone. RecordINTEGRATION-CORE-PDF-2026-11-13.md,
-raw /home/philip/Developer/latex-rs-artifacts/core-pdf-integration-2026-11-13/.
-Next ONEbatchedexplicitSolHIGH: everyjob/printabilityfootercompat/highfontslots/
-Type1grammar/marginhelpers/f64vendorprecision/harnesscontract andSKEPTICAL
-alignmentdebt firstdivergence proof. Do notrerunfull490suite/papercampaign;
-independenttargetedcrosscasesandretainedlogs suffice. Do notapprovealignment
-state merelybecauseResNetcompiles. NoactivepaidDeepSeekchildren; reviewnext.
-Hardstop00:55Z remainsenabled/bound, no pricingchainchange.
-BERTlayout,ResNetlinebreaks,Higgsfloatdrift remaingenuinefuturework, notgate
-passes. Alloriginal13referencecasescompile; no100docacceptanceclaim. NoPRs/
-Actions. Attributionstillofflineonly,freshsnapshot/rehearsal+approvalbefore
-historyrewrite. Do notdeleteevidence tofree/tmp; build/testTMPDIRon/home.
+BatchedSolHIGH408d0d50 reviewed75f8474. Two findings fixedby manager3bd66b5:
+- Rejected/deleted u_template_debt heuristic andrestoredcanonicalexit0.
+  Firstsource divergencewasalignmentlookahead usingget_x_token ratherthan
+  gete-TeXget_x_or_protected (WEB23644/23758/38763). Newhelperdefersprotected
+  macros untilaftercolumnprefix. Correctedprotectedordering nowCHOICE=B,
+  unprotectedcontrolstillexpandsnormally. No extra alignmentstatefield.
+- Legacy31 explicitlyresetsxprnASCII independentofruntimeTCX/prior32loads.
+  Newunit coversboth andCLI4probes confirm31ASCII/32storedUTF8withorwithoutTCX.
+Originalreport /home/philip/.cache/latex-rs-build-tmp/review-75f8474/REPORT.md;
+allotherscopes reviewedpositively: everyjoborder, highfontIDs/reload,Type1
+adjacentdupgrammar,marginqueries,exactf64vendorpatch,andharnesscontract.
+Rootresolvedsmallfindingswithsourceproof/regressions, noextraGPTaudit.
+
+Finalfull491passed0failed17ignored,336gatedtraces plusformatreload; log
+/home/philip/.cache/latex-rs-build-tmp/protected-alignment-full.log.
+18ordinaryreviewalignmentpairsrerunallclean; protectedsemanticcontrolnow
+matches, canon-template-unitentriesallzero. Newtrace12-align-protected-lookahead
+isadditive. ActualResNetcorrectedsource12pages/3passes/zeroerrors/EVERYPASSaux
+match; remainingp1footnote+p11submittedhyphenation differences unchanged.
+Evidence /home/philip/Developer/latex-rs-artifacts/core-review-corrections-2026-11-13/.
+RootPRIMITIVESrenderedusingcorrectedbinary, no newprimitiveinreviewcorrection.
+
+Newmergedfeatures includeeveryjob startup forrealLaTeXUTF8restoration;
+convert16/17readonlymarginqueries; >255frozenfontIDsoutsideinternedhash,
+reconstructedpersistentIDmap; t1_builtin_enc adjacentdup/copygrammar;
+MITvendoredlopdf0.38only3semanticfiles f64parser/Object/accessors, copy_real
+unchanged. License/checksum/narrowdiff independentlyverifiedbyreview; global
+Cargo patch/native+legacyAPIcompile/tests passed. Originalalpha0.0196075
+nowreachesCsourceformatterundamaged. ExistingVF/Type1subset/encoding/resource
+identities, parameterpool/font_gluecache/runtime reset contracts preserved.
+
+Maintexbenchfixd6eecf9 ignoresONLYMuPDFimage.size compressedstoragebytes per
+PLANcompressionexemption. Pixelhash/dimensions/transforms/colorspace/resources/
+exact144dpirastersallstillgate. Flate0vs9samepixelspositiveandone-bitpixel
+negativecontrols pass independently. Fullharness63OK1skip. No gateweakening
+or enginecompression-calibration; sourceoracles unchanged.
+
+Suppliedpre-review75f8474campaign: Attention15pagesallstreams/rasters/EVERYPASS
+aux strictpass; Higgs41pagescleanbutfloat/figure/link/auxgapsremain, NBSPand
+fontnamespace/parsererrorsclosed. Adam/GAN/Shor+layout/Ricci earlierstrict
+passes recorded. No all13/100documentparity claim orfreshperformancecampaign.
+Next priority narrow sourceparagraph/linebreak root(s) from BERTp6(SQuAD)
+andResNetp1URL/p11submitted, source-minimized beforealgorithmchanges. Recheck
+oncurrentmergedsource, traceboxdimensions/glue/penalties/sourceactivebreaks;
+no calibration/forcebreak/source edits. Higgsfloatdrift deferred untilshared
+paragraphinput/rootunderstood. OneDeepSeek engineeringtracknext, no busywork
+paralleltrack. ActualAttentioncandidatecontrolafternewcorefix desirable.
+No activepaidchildnow; hardstop2026-11-13T00:55Z remainsenabled/bound.
+Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
+No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 
 ## Operating lessons
 

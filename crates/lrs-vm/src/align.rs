@@ -399,7 +399,7 @@ impl Vm {
 
     fn get_next_nonblank(&mut self) {
         loop {
-            self.get_x_token();
+            self.get_x_or_protected();
             if self.cur_cmd != SPACER || self.done {
                 break;
             }

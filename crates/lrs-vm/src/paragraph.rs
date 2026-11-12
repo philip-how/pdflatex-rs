@@ -2160,49 +2160,16 @@ impl<'a> LineBreaker<'a> {
 
     // ----- character protrusion edge finders (pdftex.web §... ) -----
 
-    /// `prev_rightmost(s,e)` (`pdftex.web:34368`): the node whose link is
-    /// `e`, searching from `s`.  A null start or a list that does not reach
-    /// `e` yields null.
+    /// `prev_rightmost(s,e)` (`pdftex.web:34368`), shared with the margin
+    /// kern queries.
     fn prev_rightmost(&self, start: Option<NodeId>, end: Option<NodeId>) -> Option<NodeId> {
-        let mut p = start?;
-        loop {
-            let next = self.vm.nodes.link(p);
-            if next == end {
-                return Some(p);
-            }
-            p = next?;
-        }
+        self.vm.nodes.prev_rightmost(start, end)
     }
 
-    /// `cp_skipable` (`pdftex.web:24532`): nodes ignored at a margin.
+    /// `cp_skipable` (`pdftex.web:24548`), shared with the margin kern
+    /// queries.
     fn cp_skipable(&self, id: Option<NodeId>) -> bool {
-        let Some(node) = id.and_then(|id| self.vm.nodes.get(id)) else {
-            return false;
-        };
-        match node {
-            Node::Ins { .. } | Node::Mark { .. } | Node::Adjust(_) | Node::Penalty { .. } => true,
-            Node::Whatsit(w) => !matches!(
-                w,
-                crate::nodes::Whatsit::Pdf(
-                    crate::nodes::PdfWhatsit::RefXimage { .. }
-                        | crate::nodes::PdfWhatsit::RefXform { .. }
-                )
-            ),
-            Node::Disc {
-                pre_break,
-                post_break,
-                replace_count,
-            } => pre_break.is_none() && post_break.is_none() && *replace_count == 0,
-            Node::Math { width, .. } => *width == 0,
-            Node::Kern { width, subtype } => {
-                *width == 0
-                    || *subtype == crate::nodes::NORMAL
-                    || *subtype == crate::nodes::AUTO_KERN
-            }
-            Node::Glue { spec, .. } => spec.shared_zero,
-            Node::HList(b) => b.width == 0 && b.height == 0 && b.depth == 0 && b.list.is_none(),
-            _ => false,
-        }
+        self.vm.nodes.cp_skipable(id)
     }
 
     /// `find_protchar_left` (`pdftex.web:24591`): the first non-skippable

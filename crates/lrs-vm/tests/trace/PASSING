@@ -321,6 +321,9 @@
 11-boxes-margin-kern-unbox
 11-boxes-margin-kern-level2
 11-boxes-margin-kern-hyphenation
+11-boxes-margin-kern-query
+11-boxes-margin-kern-query-void
+11-boxes-margin-kern-query-vertical
 14-font-expand-different-auto
 14-font-expand-different-shrink
 14-font-expand-different-step
@@ -330,3 +333,4 @@
 14-font-expand-null-font
 14-font-expand-paragraph-mismatch
 14-font-expand-scan
+12-align-protected-lookahead
