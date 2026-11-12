@@ -25,10 +25,15 @@ rootspotcheckedcanonicalsource. Fourchangedfiles,+154/-3 including tests.
 Reportedfull422passed/0failed/10ignored,160lib/226PDF/309gates. Bothcase06
 and5pagecase10KOMA nowexit0/allstrictPDF-font-aux-tocgates pass. Evidence
 /tmp/opencode/pdf-text-position-evidence, /tmp/opencode/pdf-text-final-full.log.
-Integration DeepSeektask launching: mergeexactc23107e +4a6281f into latest
-trial in preparedfeature; preserveparentcoverage, onecombinedfinal-headfull
-checkandpackagecrosscases. ThenONEfocusedSolHIGHcorealignment+threshold
-review; no standalonebroadreaudits. Hardstop05:55Z verified04:39UTC.
+Combinedintegration fa84b7fd111a5b0a261595317fcf35d7e3ee48ca on
+ t3/integrate-display-math-pdf-text, codehead8761494, baseb7abc45.
+Exactalignmentc23107e andPDF4a6281f ancestors; no manualcodefixes, fixtures
+unchanged/additiveunion228PDF/313gates/160lib. Full424passed/0failed/12ignored,
+/tmp/opencode/integration-display-pdf-20261112/full-suite.log. Retainedmap
+and2ignoredrealdisplayprobespass;7livecasesinclcombined5pageKOMA+AMS+
+wideoutputdocument exit0/noerrors andstrictPDF/font/aux/tocgatespass.
+Schema27unchanged. No activeDeepSeekimplementation. ONEbatchedSolHIGH
+review launching now; candidateunmergeduntilreview. No fullsuite duplication.
 
 Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
