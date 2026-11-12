@@ -5753,6 +5753,50 @@ assert cmaps(ours) == cmaps(oracle), "imported ToUnicode CMaps differ"
 }
 
 #[test]
+fn pdf_copied_real_precision_matches_pinned_pdftex() {
+    let run = run_clean("m311-pdf-real-precision", "m311-pdf-real-precision");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    // Pinned `convertNumToPDF` (pdftoepdf.cc:551-598) adds 0.5e-6 and floors
+    // six digits.  These values cover the source-lexeme boundary, sign,
+    // near-zero, integer carry and trailing-zero paths through the copied
+    // object graph; the committed oracle is real pdfTeX output.
+    for expected in [
+        "/CA 0.019608",
+        "/CA 0.019607",
+        "/CA -0.019608",
+        "/CA 0.000001",
+        "/CA 2",
+        "/CA 1.999999",
+        "/CA 0.12",
+        "/CA 0.123457",
+        "/CA 0.5",
+        "/CA 1",
+        "/CA 42",
+        "/ca 0.019608",
+        "/ca 0.019607",
+        "/ca -0.019608",
+    ] {
+        assert!(
+            text.contains(expected),
+            "copied real {expected:?} missing:\n{text}"
+        );
+    }
+    assert_eq!(
+        text.matches("/CA 0.019608").count(),
+        1,
+        "source 0.0196075 lost its sixth-digit rounding:\n{text}"
+    );
+    assert_eq!(
+        text.matches("/CA 0.019607").count(),
+        1,
+        "source 0.019607499 crossed the source epsilon boundary:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
     let run = run_clean("m311-pdf-inherited", "m311-pdf-inherited");
     verify_against_oracle(&run);

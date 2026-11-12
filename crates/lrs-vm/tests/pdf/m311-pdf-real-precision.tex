@@ -1,0 +1,10 @@
+% M3.11 copied PDF real precision: every ExtGState /CA and /ca below keeps
+% the source lexeme's double value until convertNumToPDF's six-digit output.
+% The source page has no painted content; the copied resource dictionary is
+% the complete observable.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=120bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\shipout\vbox{\hbox{\pdfximage page 1 {pdf-real-precision.pdf}\pdfrefximage\pdflastximage}}
+\end

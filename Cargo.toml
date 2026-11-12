@@ -33,6 +33,13 @@ png = "0.18"
 jpeg-decoder = "0.3"
 lopdf = { version = "0.38", default-features = false }
 
+# Source PDF reals must retain the `f64` precision of poppler/xpdf and pinned
+# `pdftoepdf.cc`; upstream lopdf 0.38 parses `Object::Real` as `f32`.  This is
+# the unmodified MIT-licensed 0.38.0 crate with that single precision change.
+# Provenance and the exact semantic diff are in docs/trial/M3-PDF-REAL-PRECISION.md.
+[patch.crates-io]
+lopdf = { path = "vendor/lopdf" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"
