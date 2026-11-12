@@ -59,9 +59,14 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 27 adds PDF-page image metadata (`page_box`/`selected_page`), page
 // rotation and page-box origin/extent fields to the persistent image table;
 // the opened PDF document, its source-object map and copied output objects
-// stay runtime-only and are rebuilt from the file.  Every 0..=26 header is
-// rejected.
-const VERSION: u32 = 27;
+// stay runtime-only and are rebuilt from the file.  Schema 28 adds the
+// serialized `FormatWhatsit::Special` `late` flag.  A typed special whatsit
+// can exist through the Rust API (and be encoded) even though old CLI formats
+// never defined `\special`; `#[serde(default)]` is not a bincode layout
+// migration, so every shared 0..=27 header is rejected.  The regex runtime
+// capture state remains outside the format and its new meaning entries are
+// written only into fresh schema-28 formats.  Every 0..=27 header is rejected.
+const VERSION: u32 = 28;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";

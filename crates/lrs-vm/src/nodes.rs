@@ -877,9 +877,10 @@ pub(crate) enum FormatWhatsit {
         stream: i32,
     },
     Special {
-        /// Additive to the schema-27 variant: older formats cannot contain a
-        /// special node (the primitive was undefined), so the default is
-        /// faithful and no format-version bump is needed.
+        /// Schema 28 adds this field.  `#[serde(default)]` keeps the serde
+        /// DTO readable, but it is not a bincode layout migration: a typed
+        /// special whatsit may exist through the Rust API even when the old
+        /// CLI format lacked the primitive, so format load rejects 0..=27.
         #[serde(default)]
         late: bool,
         tokens: TokenRef,
