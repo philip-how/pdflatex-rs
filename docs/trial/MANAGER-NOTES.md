@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T23:52:58Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T23:55:51Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -32,7 +32,14 @@ Correction evidence homecache/objstm-compression-fix/; no schema rebuild.
 Actual default31-page Beamer and Attention/DCGAN/DenseNet controls passed
 at candidate; corrected smallBeamer gates rerun. No new broadcorpus claim.
 
-No active paid children at this checkpoint. Completed task references:
+Active paid follow-up, source ligature-margin rule, launched from203f703:
+node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3Afee58e10-a95e-4647-ad86-8c73d98b1073
+Budget30min, stop/checkpoint00:35Z, hardstop00:55Z verified enabled/bound.
+Resolve total_pw versus scratch-node cal_margin_kern_var with source proof;
+matching-reference instrumentation only if practical, no large build gamble.
+Implement only proved generic rule; otherwise preserve new diagnostic WIP.
+Do not poll/duplicate. At pause task_cancel full ID above if still active.
+Completed task references:
 - ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
 - Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
   02a08b0; both report merges recorded below.
