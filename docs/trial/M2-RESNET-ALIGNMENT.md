@@ -1,9 +1,9 @@
 # M2 ResNet alignment repair (2026-11-13)
 
 Status: **bounded source fix implemented; actual ResNet now exits 0 with no
-TeX errors and equal every-pass `.aux`.**  Gate/target still differ on
-pages 1 and 11 for a separate pre-existing spacing cause; not a paper
-acceptance.
+TeX errors and equal every-pass `.aux`.**  The strict paper gate still
+differs on pages 1 and 11 for a separate pre-existing spacing cause; not a
+paper acceptance.
 
 ## Inputs
 
@@ -71,20 +71,26 @@ state=1000000` and `insert_v_template state=0`.
 - `cargo test -j1 -p lrs-vm --test trace`: 2 passed, all 335 gated traces
   and format reload equivalence; no trace changed
   (`.../debt-trace-test.log`).
-- `cargo test -j1 -p lrs-vm -p lrs-kpse` at the fix head: see
-  `.../debt-full-suite.log` (union parent tests preserved).
+- `cargo test -j1 -p lrs-vm -p lrs-kpse` at the fix head: **488 passed,
+  0 failed, 17 ignored** (union 487 plus the new unit test), all 335 gated
+  traces and format reload equivalence (`.../debt-full-suite.log`).
 - texbench `--candidate vm --cases resnet`, unmodified cached source,
   frozen epoch, 30 s passes: **candidate exit 0, three passes, 0 TeX
   errors, every-pass `.aux` equal**, 12 pages
   (`.../debt-pass1/report.json`).
-- The minimal repro and the full `table*` extraction compile clean
-  (`.../min/min.tex`).
+- Minimal pair against a frozen-epoch pinned pdfLaTeX PDF:
+  **gate 1/1, target 1/1, near 1/1** (media, fonts/CMap, streams and
+  144 dpi raster; `.../min/pair-e1/report.json`).
+- The full `table*` extraction also compiles clean (`.../min/min.tex`).
 
 ## Paper status and limits
 
-- Gate/target still differ on pages 1 and 11: small text/glyph
-  displacements (`~13.7 bp` and `227 bp` text-run insertions) outside the
-  alignment path; near-raster passes.  No paper acceptance claim.
+- Gate/target still differ on pages 1 and 11.  First genuine cause is
+  line breaking, not alignment: page 1 keeps `and` plus `http:` on the
+  footnote line where the reference starts the URL on the next line, and
+  page 11 hyphenates `sub-mitted` where the reference keeps `submitted`
+  whole.  The resulting text/glyph displacements are `~13.7 bp` and
+  `227 bp`; near-raster passes.  No paper acceptance claim.
 - No float/tabular policy rewrite, package/source patches, new format
   schema or paper-specific handling.  Schema 32 and legacy 31 loading are
   unchanged.
