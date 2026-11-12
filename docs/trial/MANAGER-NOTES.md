@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T21:15:52Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T21:25:27Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -106,8 +106,19 @@ No newenginefixes/gateweakeninginpreparationtasks; firstactualfailuresreported
 forlaterprioritization. NoGPTreviewneededforread-onlyreports. No cheapcount
 paddingwithgeneratedvariants/duplicates; 5smokesseparatefromreal100target.
 M1dump-statisticslogtail andknownnonfinite-margin limitation remainunclaimed.
-Hardstop2026-11-13T00:55Z stillverifiedenabled/bound. Noactivepaidchildren
-atcheckpoint; nextpreparationtasksdonotneednewgenuineformat/full493rerun.
+TRIPaudit005f7c59 completed04fc5727c5128b6c5e6e4b9186c5a4871df59e33,
+docs/trial/TRIP-ETRIP-READINESS-2026-11-13.md +sourcehash/protocolmanifests.
+Noengine/harness/golden/normalizerchanges. CanonicalTRIPsourcesavailable,
+fontconversion/DVIinspectionoracleutilitiesandtripTFMmissing; abortednullfont
+oracleDump isNOTacceptance. CTANeTRIP2.0masters rejectpinnedrevision2.6 at
+sourceguard, notnativefailure. NativeDVIwriterabsent; canonicalDVIacceptance
+unattempted, no stubshipout/relabelledPASSING. Applicablecorelogandbackend
+checks needexplicitprotocolscope/profiledifferences, notblanketnormalization.
+NoDVI/backendfeaturetasklaunched; corpusbreadthremainspriority. Readinessis
+notconformancecertification anddoesnotestablishnativeTeXcore failure.
+Corpusinventory+pilot taska8e75ce2-0ae6-4b00-88be-d67a43eff81d stillactive;
+do notpoll/duplicate; completionwakesmanager. Hardstop00:55Z unchanged,
+nextpreparationresultdoesnotneednewgenuineformat/full493rerun.
 Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
 No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 
