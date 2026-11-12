@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T14:42:06Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T15:05:00Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -65,10 +65,22 @@ Existing metadata epoch test now deliberately dumps1901/2/3/4 and asserts
 reload1970/1/2/0; failed before fix, passed afterward. All23format tests pass
 (1envignored), /tmp/lrs-date-reload-{red,green}.log. Schema31 unchanged,
 retained genuine format remains valid; layout/ricci strict rerun still due.
-Next parallel tasks: genuine VF packet execution (fonts/PDF scope) and Shor
-array/rule semantics (align/math scope). Both DeepSeek implementations,
-checkpoint every5min, hardstop2026-11-13T00:55Z, batch SolHIGH review after
-coherent integration. Existing13case report is diagnostic, not100docacceptance.
+VF taskbbebb453-198a-463a-8080-f717a97e4d1f is active; do not poll/duplicate.
+Array task074711a0 completed e58a7161d6241c831dfac05765d2e9042de276c3,
+t3/fix-math-array-rules, UNMERGED pending batched review. Single VRULE dispatch
+fix permits math mode per WEB1074. Full460passed0failed14ignored,173lib241PDF,
+330gates; /tmp/opencode/array-rules-full-suite.log. Exact Shor array cleanexit
+and full strict gates pass, two real-format neighbour probes pass. Actual
+Shor3pass nowexit0/noerrors28pages but strictPDF differsp2/3/17/20 andpass1aux;
+not paper acceptance. Small ordinary paragraph /tmp/opencode/shor-linebreak/
+para.tex isolates missed phys- break after openingquote ligature; patterns
+agree, unquoted control matches. Next independent DeepSeek repair: source
+word-start/ligature hyphenation on top of array candidate; leave delimiters
+and unrelated font/PDF work alone. Both tracks checkpoint every5min,
+hardstop2026-11-13T00:55Z, batch SolHIGH after coherent implementation.
+Date00df138 independently verified2/2 strictgate+target+aux layout/ricci,
+/home/philip/Developer/latex-rs-artifacts/array-rules-2026-11-12/date-cases/.
+ Existing13case report is diagnostic, not100docacceptance.
 User budget pause lifted; no new pause requested. Continue autonomously from
 completed results. Attribution offline tools already merged; no publication
 without fresh snapshot/rehearsal and final user approval.
