@@ -73,8 +73,9 @@ number.
 - `begin_object` ports `pdf_begin_obj` for deferred page/form bodies; `put`
   is the standalone stream path and `put_level` selects compression.
 - `configure_object_streams` freezes `fixed_pdf_objcompresslevel` and
-  `pdf_os_enable`.  `stream_compress_level` supplies the source stream
-  compression/debug-prefix policy.
+  `pdf_os_enable`.  `stream_compress_level` supplies the live source setting. Each member
+  captures its debug-prefix policy when begun; each completed container
+  captures compression when flushed. Later assignments cannot rewrite either.
 
 Source write order is preserved: immediate raw objects at definition;
 Page content begins at page start; the Page object begins before the Parent
@@ -196,3 +197,28 @@ Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-release-head-2026-11-12/
   full-Beamer parity beyond the measured pilot is claimed.
 - The DenseNet/InfoDict import track is separate; its copied objects now use
   source levels 2/0 but are not re-certified here.
+
+## Focused review correction: live compression timing
+
+Independent HIGH review of `25ae926` found one P2: final serialization used
+one compression setting for earlier members and already-flushed containers.
+The source reads `pdf_compress_level` for each member's debug prefix
+(WEB 16904–16915), for the container at its flush (16917–17022 and
+15567–15579), and for the final xref stream (20457). The correction stores
+member prefix and container compression independently, refreshes the live
+setting at immediate/deferred writes and shipouts, and refreshes it before
+missing-destination recovery and final objects. The first page's frozen
+compression setting no longer overrides these values.
+
+Seven new `m323-objstm-*` fixtures cover 0→9 and 9→0, mixed members,
+100-member flush, post-page/final-only changes, group restoration and a
+missing destination emitted during finalization. Pinned pdfTeX oracles
+check filters, container IDs, counts, First/member offsets, debug prefixes,
+and strict page/content/raster gates. The initial six are red on the
+reviewed baseline and green on the repaired binary. No schema, old oracle,
+normalizer or compression-byte equivalence policy changed.
+
+The full final correction suite and small default-Beamer gate are pending
+at this checkpoint; the feature remains unmerged until those checks pass.
+Review: `/home/philip/.cache/latex-rs-build-tmp/objstm-codex-review-25ae926/REPORT.md`.
+Correction evidence: `/home/philip/.cache/latex-rs-build-tmp/objstm-compression-fix/`.

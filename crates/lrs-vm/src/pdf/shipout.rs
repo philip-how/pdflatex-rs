@@ -1159,6 +1159,11 @@ impl Vm {
     /// the PDF file and freeze version/output/draft, but only a shipout fixes
     /// the page-level decimal/magnification/compression settings.
     pub(crate) fn start_pdf_output(&mut self) -> Result<(), ShipoutError> {
+        // Also refresh after output has opened: fixed object-compression
+        // eligibility does not freeze the live stream-compression parameter.
+        self.state
+            .pdf_objects
+            .set_stream_compress_level(self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE));
         if self.pdf_doc.is_some() {
             return self.validate_fixed_pdf_config();
         }
@@ -1208,11 +1213,6 @@ impl Vm {
             );
             objcompress_level = 0;
         }
-        // The object-stream container and xref-stream bodies are streams and
-        // read the live `pdf_compress_level` when written.
-        self.state
-            .pdf_objects
-            .set_stream_compress_level(self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE));
         // A positive `\pdfdraftmode` forces both compression levels to zero in
         // `fix_pdf_draftmode`; draft output itself remains a later layer.
         if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
@@ -3121,6 +3121,9 @@ impl Vm {
             return Err(ShipoutError::UnresolvedRawObject(id));
         };
         let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        self.state
+            .pdf_objects
+            .set_stream_compress_level(compress_level);
         // `s := tokens_to_string(obj_obj_data(n)); delete_toks(...)`
         // (`pdftex.web:19451-19456`).  Rendering happens now, with the live
         // `\escapechar` and printer state; the definition kept tokens.

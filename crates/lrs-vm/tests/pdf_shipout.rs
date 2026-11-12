@@ -1396,6 +1396,65 @@ print("objstm/xref graph matches", len(eo), "xref entries")
 }
 
 #[test]
+fn object_stream_compression_uses_member_and_flush_time_settings() {
+    for name in [
+        "m323-objstm-member",
+        "m323-objstm-flush",
+        "m323-objstm-afterpage",
+        "m323-objstm-reverse",
+        "m323-objstm-final",
+        "m323-objstm-group",
+        "m323-objstm-missing-dest",
+    ] {
+        let run = run_ok("objstm-live", name);
+        verify_against_oracle(&run);
+        let out = Command::new("python3")
+            .args([
+                "-c",
+                r#"
+import pikepdf, re, sys
+def streams(path):
+    pdf = pikepdf.open(path)
+    result = {}
+    for obj in pdf.objects:
+        if not isinstance(obj, pikepdf.Stream):
+            continue
+        kind = str(obj.get('/Type', ''))
+        if kind not in ('/ObjStm', '/XRef'):
+            continue
+        signature = [kind, str(obj.get('/Filter', 'none'))]
+        if kind == '/ObjStm':
+            data = obj.read_bytes()
+            first = int(obj.First)
+            signature.extend([
+                int(obj.N), first, data[:first].split(),
+                re.findall(rb'^% (\d+) 0 obj$', data[first:], re.M),
+            ])
+        result[obj.objgen[0]] = signature
+    return result
+ours, oracle = streams(sys.argv[1]), streams(sys.argv[2])
+assert ours == oracle, (ours, oracle)
+print('live member/flush/xref compression matches')
+"#,
+                run.pdf().to_str().unwrap(),
+                pdf_dir()
+                    .join("oracle")
+                    .join(format!("{name}.pdf"))
+                    .to_str()
+                    .unwrap(),
+            ])
+            .output()
+            .expect("inspect live object-stream compression");
+        assert!(
+            out.status.success(),
+            "{name}: {}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+#[test]
 fn object_stream_source_ids_mixed_raw_and_form() {
     let run = run_ok("objstm", "m317-objstm");
     assert!(run.log.contains("IDS=1,2,3,5"), "raw object IDs differ:\n{}", run.log);

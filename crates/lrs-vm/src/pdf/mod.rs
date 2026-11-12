@@ -687,7 +687,6 @@ impl PdfDocument {
             Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
-        objects.set_stream_compress_level(self.config.compress_level);
         let bytes = objects.finish(
             catalog,
             info,

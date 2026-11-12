@@ -1338,6 +1338,11 @@ impl Vm {
     }
 
     fn finish_pdf_output(&mut self) -> Option<(String, usize, usize)> {
+        // Missing destinations, final objects, the last ObjStm and the xref
+        // stream use the live parameter, not the first page's frozen value.
+        self.state
+            .pdf_objects
+            .set_stream_compress_level(self.eqtb.int_par(eqtb::PDF_COMPRESS_LEVEL_CODE));
         let first_page = self.pdf_doc.as_ref().and_then(|doc| doc.first_page());
         if let Some(first_page) = first_page {
             self.fix_missing_pdf_marks(first_page);

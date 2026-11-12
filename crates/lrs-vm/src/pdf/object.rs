@@ -220,6 +220,9 @@ struct ObjStreamMembership {
     container: PdfObjId,
     /// Zero-based `/N` index (`obj_os_idx`).
     index: u32,
+    /// `pdf_begin_obj` emits its debug prefix using the live parameter,
+    /// independently of compression when the containing stream is flushed.
+    debug_prefix: bool,
 }
 
 /// One buffered `/ObjStm` object (`pdf_os_buf` plus `pdf_os_objnum`).
@@ -253,7 +256,8 @@ pub struct ObjectStore {
     /// `pdf_os_enable` (`pdftex.web:15494`; runtime-only).
     object_streams_enabled: bool,
     /// Live `pdf_compress_level` used by an object-stream container and its
-    /// optional `% <n> 0 obj` debugging lines.  Runtime-only.
+    /// optional `% <n> 0 obj` debugging lines. Each member/flush captures
+    /// its own value; final serialization must not apply it retroactively.
     stream_compress_level: i32,
     /// `pdf_os_cur_objnum`/`pdf_os_objnum`/`pdf_os_objoff`: the object stream
     /// currently being filled.  Never serialized; a format reload starts with
@@ -262,7 +266,7 @@ pub struct ObjectStore {
     /// Completed object streams in creation order, with their exact member
     /// order.  The container body is rendered at final serialization because
     /// a page object can be begun before its body is available.
-    completed_streams: Vec<(PdfObjId, Vec<PdfObjId>)>,
+    completed_streams: Vec<(PdfObjId, Vec<PdfObjId>, i32)>,
     write_log: Vec<PdfWriteRecord>,
 }
 
@@ -506,6 +510,7 @@ impl ObjectStore {
             self.slots[index].os = Some(ObjStreamMembership {
                 container: stream.object,
                 index: member_index,
+                debug_prefix: self.stream_compress_level == 0,
             });
             self.slots[index].used = true;
             self.slots[index].body = body;
@@ -530,7 +535,8 @@ impl ObjectStore {
         let container = stream.object;
         let index = container.0 as usize - 1;
         self.slots[index].used = true;
-        self.completed_streams.push((container, stream.members));
+        self.completed_streams
+            .push((container, stream.members, self.stream_compress_level));
         self.write_log.push(PdfWriteRecord::ObjectStream(container));
     }
 
@@ -541,6 +547,7 @@ impl ObjectStore {
         &self,
         container: PdfObjId,
         members: &[PdfObjId],
+        compress_level: i32,
     ) -> Result<Vec<u8>, String> {
         let mut offsets = Vec::with_capacity(members.len());
         let mut payload = Vec::new();
@@ -553,7 +560,7 @@ impl ObjectStore {
                 )
             })?;
             offsets.push(payload.len());
-            if self.stream_compress_level == 0 {
+            if slot.os.expect("object-stream member").debug_prefix {
                 payload.extend_from_slice(format!("% {} 0 obj\n", member.0).as_bytes());
             }
             payload.extend_from_slice(body);
@@ -582,7 +589,7 @@ impl ObjectStore {
         if data.len() > 5_000_000 {
             return Err("PDF object stream buffer overflow".to_string());
         }
-        let (compressed, filter) = crate::pdf::compress_bytes(&data, self.stream_compress_level);
+        let (compressed, filter) = crate::pdf::compress_bytes(&data, compress_level);
         Ok(crate::pdf::stream_body_with_header(
             &compressed,
             filter,
@@ -1430,7 +1437,7 @@ impl ObjectStore {
                 && !self
                     .completed_streams
                     .iter()
-                    .any(|(container, _)| container.0 as usize == index + 1)
+                    .any(|(container, _, _)| container.0 as usize == index + 1)
             {
                 return Err(format!(
                     "PDF object {} was marked used but never filled",
@@ -1451,8 +1458,11 @@ impl ObjectStore {
         out.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
 
         let mut container_bodies = Vec::with_capacity(self.completed_streams.len());
-        for (container, members) in &self.completed_streams {
-            container_bodies.push((*container, self.object_stream_body(*container, members)?));
+        for (container, members, compress_level) in &self.completed_streams {
+            container_bodies.push((
+                *container,
+                self.object_stream_body(*container, members, *compress_level)?,
+            ));
         }
 
         let mut offsets = vec![0usize; self.slots.len() + 1];
