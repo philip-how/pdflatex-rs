@@ -27,8 +27,19 @@ becausemicrotypecanload. HARDSTOP05:55Z verified04:56UTC.
 Regex taskae9bb77a completedeb1567357237afc1d5dfe6d3bed811b9ac17796e,
  t3/implement-pdfmatch-primitives. Worker pushedlocal-origin; manager also
 pushedexactfeature toGitHuborigin afterverifyingnoexistingremotehead.
-Unmerged/HOLD for batchwithspeciald58336b7-7468-4a32-b00a-014ece831638,
-whichisstillrunning; no polling/duplicatereview. RegexhostPOSIX RAIIbinding,
+Bothprimitive trackscomplete, integrationnext. Speciald58336b7 completed
+f0aed6b8a758287800bae70a00c3519ca89f70ab t3/tex-special-support,
+full427passed/0failed/12ignored, live16-special-whatsittrace and2PDFs,
+realcase05tables/case11memoir nowcleanexit+strictgates. Evidence
+/tmp/opencode/special-probes-final3, /tmp/opencode/special-full-tests-final2.log.
+ManagerfoundpersistentFormatWhatsit::Special gainslatebool: defaultserdefield
+isNOTbincode-layoutmigration. CombinedintegrationMUST usefreshschema28,
+reject0..27, freshgenuineformatwithbothnewprimitives. Do notpreserveshared27
+justbecauseordinaryoldCLIformatscannotcontainSpecial; oldtypednodeexists.
+Integrateexactregexeb156735+specialf0aed6b withlatesttrial, additivecoverage,
+combinedsource/format/late-special-regexcrossgates. Hardstop05:55verified05:29,
+WIPcheckpointifnotready. OnebatchedSolHIGHreviewaftercoherentcandidate.
+No duplicate standalonefeature reviews. Currentbranches unmerged. RegexhostPOSIX RAIIbinding,
 bytecaptures/offsets/sourceerrors, runtimecapture reset, schema27unchanged.
 Full429passed/0failed/12ignored,164lib/228PDF/314gates,14format;
 /tmp/opencode/pdfmatch-full-suite-final.log. Freshmeaningformat
