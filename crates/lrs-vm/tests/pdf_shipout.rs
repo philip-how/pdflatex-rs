@@ -2479,6 +2479,43 @@ fn special_scans_filters_and_expands_at_the_source_times() {
 }
 
 #[test]
+fn specials_keep_list_order_inside_forms_and_leader_replicas() {
+    let run = run_clean("m34-special-fl", "m34-special-form-leader");
+    verify_against_oracle(&run);
+    let first = page_stream(&run, 0);
+    assert!(first.contains("/Fm1 Do"), "{first}");
+    // The Form stream carries the special at the node position after X.
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import fitz, sys
+doc = fitz.open(sys.argv[1])
+for xref in range(1, doc.xref_length()):
+    try:
+        stream = doc.xref_stream(xref) or b""
+    except Exception:
+        continue
+    if b"0.2 0.3 0.4 rg" in stream:
+        print(stream.decode("latin1"))
+        break
+"#,
+        ])
+        .arg(run.pdf())
+        .output()
+        .expect("read form stream");
+    let form = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        form.find("[(X)]TJ").unwrap_or(usize::MAX)
+            < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
+        "{form}"
+    );
+    // A leader replica runs every special; all replicas keep source order.
+    let second = page_stream(&run, 1);
+    assert_eq!(second.matches("0.7 0 0 rg").count(), 52, "{second}");
+}
+
+#[test]
 fn color_stack_push_pop_current_and_cross_page_replay_match_pdftex() {
     let run = run_clean("m34-col", "m34-colorstack");
     verify_against_oracle(&run);

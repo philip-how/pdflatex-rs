@@ -120,5 +120,14 @@ prevdepth ignored
 l.33 \showlists
                
 
+> \box12=
+\vbox(0.0+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\special{hello}
+
+! OK.
+l.35 \showbox12
+               
+
  )
 No pages of output.

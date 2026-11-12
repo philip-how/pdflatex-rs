@@ -1,0 +1,11 @@
+% M3.x: \special at its list position inside a Form and leader replicas.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10
+\setbox0=\hbox{\tenrm X\special{PDF: 0.2 0.3 0.4 rg}}
+\pdfxform0
+\shipout\hbox{\tenrm A\pdfrefxform\pdflastxform B}
+\shipout\hbox to 120pt{\tenrm L%
+  \leaders\hbox{\special{PDF: 0.7 0 0 rg}\vrule width 2pt height 2pt}\hfill R}
+\end

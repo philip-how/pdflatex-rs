@@ -770,6 +770,53 @@ mod tests {
     }
 
     #[test]
+    fn special_whatsits_keep_late_and_shared_tokens_across_a_snapshot() {
+        use crate::nodes::{BoxNode, Node, Whatsit};
+
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let tokens = TokenList::new(vec![Token::letter(b's')]);
+        let late = vm.nodes.alloc(Node::Whatsit(Whatsit::Special {
+            late: true,
+            tokens: tokens.clone(),
+        }));
+        let early = vm.nodes.alloc(Node::Whatsit(Whatsit::Special {
+            late: false,
+            tokens,
+        }));
+        vm.nodes.set_link(late, Some(early));
+        let boxed = vm.nodes.alloc(Node::HList(BoxNode {
+            list: Some(late),
+            ..BoxNode::empty(0)
+        }));
+        vm.eqtb.assign_box_reg(7, Some(boxed), true);
+
+        let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
+        let format: FormatState = bincode::deserialize(&bytes).unwrap();
+        let state = format.restore().unwrap();
+        let Some(Node::HList(boxed)) =
+            state.nodes.get(state.eqtb.box_regs.get(7).unwrap())
+        else {
+            panic!("special box did not survive");
+        };
+        let Some(Node::Whatsit(Whatsit::Special {
+            late: true,
+            tokens: late_tokens,
+        })) = boxed.list.and_then(|id| state.nodes.get(id))
+        else {
+            panic!("late special did not survive");
+        };
+        let Some(Node::Whatsit(Whatsit::Special {
+            late: false,
+            tokens: early_tokens,
+        })) = state.nodes.link(boxed.list.unwrap()).and_then(|id| state.nodes.get(id))
+        else {
+            panic!("early special did not survive");
+        };
+        assert!(late_tokens.ptr_eq(early_tokens));
+        assert_eq!(late_tokens.as_slice(), &[Token::letter(b's')][..]);
+    }
+
+    #[test]
     fn leader_nodes_and_an_open_leader_context_survive_a_snapshot() {
         use crate::eqtb::GlueSpec;
         use crate::nodes::{A_LEADERS, BoxContext, BoxNode, LeaderKind, Node};
