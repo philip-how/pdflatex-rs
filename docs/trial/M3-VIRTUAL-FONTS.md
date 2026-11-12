@@ -126,6 +126,15 @@ Each fixture compares page count, media boxes, decompressed whitespace-
 normalized streams, 144 dpi RGB rasters, font identity/widths/encoding and
 ToUnicode.  Live evidence is in the final handoff log paths.
 
+Final source suite at this integration:
+`cargo test -p lrs-vm -p lrs-kpse -j1` -> **472 passed, 0 failed, 12
+ignored**, including 180 library tests, 245 PDF tests, 24 format tests and
+the unchanged 329-entry gated trace set.  Log:
+`/tmp/opencode/vf-final-suite2.log`.  Release binary SHA-256
+`9503e190b74761a46d0f457d15ce3d8e089b4dc062929d92c075b665908962de`
+against retained genuine schema-31 format SHA-256
+`5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769`.
+
 Format tests (`tests/format.rs`): dump before first VF use, and dump after a
 first shipout created local physical fonts.  Both reloads parse the VF
 runtime state, reuse/restore ordinary font records, keep schema 31 and match
@@ -139,7 +148,7 @@ reported below, not in the older readiness matrix.
 Command: `PYTHONPATH=. python3 -m texbench run --candidate vm --suite all
 --cases attention resnet gan bert higgs --format=.../pdflatex.lfmt`.
 Raw report and per-pass logs:
-`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-2/`.
+`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-final/`.
 
 | Case | Result | Remaining blocker |
 | --- | --- | --- |
