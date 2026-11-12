@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T15:27:06Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T15:29:26Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -78,8 +78,19 @@ bert text/spacing/destinationdifferences. Evidence
 /home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-final/.
 Next font track on top of VFcandidate: importedfont replacement must not
 require unrelatednative-mapenc (Adamgroff.enc); source-proven boundedfix,
-then batchVF/encodingidentity+importpolicy review. Quoted-word hyphenation
-taskbe08300d-9063-4604-9cac-74b68765f1b3 stillactive; do notpoll/duplicate.
+then batchVF/encodingidentity+importpolicy review. Importedfontpolicy repair task63e73de3-21a5-47b1-aeb7-fefe0fab0a53 isactive
+onVFcandidatebase; do notpoll/duplicate. Quoted-wordhyphenation be08300d
+completedb8e71feb99755cf7bb0e2aba20eff4464ac4b6ae,
+t3/fix-quoted-word-hyphenation (includesarraye58a716), UNMERGED. WEB894
+skipnonletterseek beforeword, mathboundarysourcepolicies. Full461passed,
+0failed16ignored,173lib242PDF331gates; /tmp/opencode/quoted-hyph-full-suite.log.
+Exactquotedparagraph/control strictpass; actualShorp2/3 nowexactraster/streams,
+26/28targetmatch; p17/20 stillfailtallmathdelimiters, pass1auxp21v22.
+Next finalmathslice beforebatchreview: OP_NOAD+NOAD_LIMITS path skips
+check_dimensions, whereasWEB22542-22544 goto check_dimensions. Bounded
+repros /home/philip/Developer/latex-rs-artifacts/quoted-hyphenation-2026-11-12/
+display-extract/{p17seq,p20b}.tex. Correctsourcepass andverifyrealpaper,
+notpaper-specificdelimitercalibration. Parameter/cache/font/VFscopeunchanged.
 Array task074711a0 completed e58a7161d6241c831dfac05765d2e9042de276c3,
 t3/fix-math-array-rules, UNMERGED pending batched review. Single VRULE dispatch
 fix permits math mode per WEB1074. Full460passed0failed14ignored,173lib241PDF,
