@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T15:29:26Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T15:51:11Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -48,64 +48,48 @@ and byte-equal aux pass; /tmp/opencode/font-glue-cache-schema31/{default,noexp}.
 Known genuine format log difference remains dump-statistics tail, not fullM1.
 No whole microtype-option/corpus/VF/TTF/PK/copyfont/tracking parity claim.
 
-Existing-corpus diagnostic7ef1ae9 complete: all13 reference cases compile;
-4/13 strict gate+target passes (text/math/graphics/bibliography),6/13 aux.
-No paper gate passes yet. Five papers blocked by virtual-font execution,
-layout+ricci by date parameters retained from format dump, shor by array
-row/rule semantics, adam by imported-font unnecessary groff.enc lookup.
-Report docs/trial/CORPUS-READINESS-2026-11-12.md; complete raw artifacts
-/home/philip/Developer/latex-rs-artifacts/corpus-readiness-2026-11-12/raw/all/.
-Prioritize genuine VF execution with physical Type1 resources; independent
-array row/rule repair may run in parallel. Date reset is a small manager
-source-backed correction. Imported font encoding policy follows afterward.
-No source fixture/normalizer changes or fake map substitutions to pass cases.
-Date-load correction: manager resets eqtb year/month/day/time from this
-process Host after format restore, matching WEB33602 fix_date_and_time.
-Existing metadata epoch test now deliberately dumps1901/2/3/4 and asserts
-reload1970/1/2/0; failed before fix, passed afterward. All23format tests pass
-(1envignored), /tmp/lrs-date-reload-{red,green}.log. Schema31 unchanged,
-retained genuine format remains valid; layout/ricci strict rerun passed below.
-VF taskbbebb453 completed34042c7602de94c15e3ececc50da808ee1781018,
-t3/implement-virtual-font-execution, UNMERGED pending scoped batchedHIGH.
-New runtimeVfStore/packet interpreter, installedTimes/Helvetica/nested/rules/
-specials/forms/leaders, genuineVF-localautomaticexpansion, native sharedenc
-union. Schema31unchanged; before/after-first-use dump/load gates pass.
-Full472passed0failed12ignored,180lib245PDF24format329gates;
-/tmp/opencode/vf-final-suite2.log. ActualTimesoneword strictallpass; fivepaper
-run onlyGANgate+target+auxPASS, notallfive. Others: attention margin-kern
-converters missing, resnet misplacedcr, higgs Type1builtinEncodingvariant,
-bert text/spacing/destinationdifferences. Evidence
-/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-final/.
-Next font track on top of VFcandidate: importedfont replacement must not
-require unrelatednative-mapenc (Adamgroff.enc); source-proven boundedfix,
-then batchVF/encodingidentity+importpolicy review. Importedfontpolicy repair task63e73de3-21a5-47b1-aeb7-fefe0fab0a53 isactive
-onVFcandidatebase; do notpoll/duplicate. Quoted-wordhyphenation be08300d
-completedb8e71feb99755cf7bb0e2aba20eff4464ac4b6ae,
-t3/fix-quoted-word-hyphenation (includesarraye58a716), UNMERGED. WEB894
-skipnonletterseek beforeword, mathboundarysourcepolicies. Full461passed,
-0failed16ignored,173lib242PDF331gates; /tmp/opencode/quoted-hyph-full-suite.log.
-Exactquotedparagraph/control strictpass; actualShorp2/3 nowexactraster/streams,
-26/28targetmatch; p17/20 stillfailtallmathdelimiters, pass1auxp21v22.
-Next finalmathslice beforebatchreview: OP_NOAD+NOAD_LIMITS path skips
-check_dimensions, whereasWEB22542-22544 goto check_dimensions. Bounded
-repros /home/philip/Developer/latex-rs-artifacts/quoted-hyphenation-2026-11-12/
-display-extract/{p17seq,p20b}.tex. Correctsourcepass andverifyrealpaper,
-notpaper-specificdelimitercalibration. Parameter/cache/font/VFscopeunchanged.
-Array task074711a0 completed e58a7161d6241c831dfac05765d2e9042de276c3,
-t3/fix-math-array-rules, UNMERGED pending batched review. Single VRULE dispatch
-fix permits math mode per WEB1074. Full460passed0failed14ignored,173lib241PDF,
-330gates; /tmp/opencode/array-rules-full-suite.log. Exact Shor array cleanexit
-and full strict gates pass, two real-format neighbour probes pass. Actual
-Shor3pass nowexit0/noerrors28pages but strictPDF differsp2/3/17/20 andpass1aux;
-not paper acceptance. Small ordinary paragraph /tmp/opencode/shor-linebreak/
-para.tex isolates missed phys- break after openingquote ligature; patterns
-agree, unquoted control matches. Next independent DeepSeek repair: source
-word-start/ligature hyphenation on top of array candidate; leave delimiters
-and unrelated font/PDF work alone. Both tracks checkpoint every5min,
-hardstop2026-11-13T00:55Z, batch SolHIGH after coherent implementation.
-Date00df138 independently verified2/2 strictgate+target+aux layout/ricci,
+Existing-corpus diagnostic7ef1ae9: all13 references compile; original main
+4/13strictgate+target,6/13aux. Actual main source still00df138 (expansion/cache
+and small runtime-date reset); following font/math source features UNMERGED
+pending integration and ONE batched SolHIGH review. No active paid children
+at this checkpoint; next DeepSeek integrates the two exact completed heads.
+
+Font track16822db916bc0749518cbbe29c8a6c0cdd8bed4d,
+t3/fix-imported-font-encoding, includes VF34042c7602de94c15e3ececc50da808ee1781018
+and latesttrialac5efbc. Typed runtimeVfStore/sourcepacketinterpreter handles
+installedTimes/Helvetica/nested/rules/specials/forms/leaders and genuine
+VF-localautomaticexpansion. Physicalfont fe_tree sharedencunion. Typed
+FaceLoadPolicy separates native-mapenc from importedreplacement sourceenc;
+Adam no longerrequires unrelatedmissinggroff.enc. Native missingencstillfatal.
+Schema31unchanged; before/after-first-use VFdump/load gates andretainedformat
+pass. Full474passed0failed12ignored,180lib247PDF24format329gates;
+/tmp/opencode/imported-font-encoding-final/full-suite.log. ActualAdam15pages
+andGAN9pages strictgate+target+PER-PASSaux allpass; raw
+/tmp/opencode/imported-font-encoding-final/{adam,gan}/. Timesoneword/form/
+VFexpansion/nested/sharedenc tests pass. Otherpaperbounds: attention margin
+convertersmissing; resnet misplacedcr; higgs builtinEncodingvariant; bert
+text/destinations. NotallfiveVFpaperspass, no fullcorpusclaim.
+
+Math track3303aace7bb2d0d622b53c9c09f72aaeb7e4a8f6,
+t3/operator-limits-dimensions, includes arraye58a716 andquotedhyphenation
+b8e71feb99755cf7bb0e2aba20eff4464ac4b6ae. VRULE legalmathmode perWEB1074;
+seekfirstwordletter skipsnonletterquotes perWEB894/897; OP_NOADlimits updates
+max_h/max_d perWEB22542-22544 withoutdoubleconversion. Allthree rootcauses
+ordinaryengineflow, no paper-specificfixes. Full462passed0failed16ignored,
+173lib243PDF332gates; /home/philip/Developer/latex-rs-artifacts/
+operator-limits-2026-11-13/tests/oplimit-full-suite.log. ActualunmodifiedShor
+28pages strictgate+target+ALL3PASSaux pass, zeroTeXerrors. Priorp2/3hyphenation
+andp17/20delimiter failures closed. Source extracts+newtraces/PDForacles pass.
+Rootdate00df138 independentlyvalidatedlayout+ricci strict2/2gate+target+aux;
 /home/philip/Developer/latex-rs-artifacts/array-rules-2026-11-12/date-cases/.
- Existing13case report is diagnostic, not100docacceptance.
+
+Next integratefont16822db+math3303aac overlatesttrial, retainallparentassets,
+verifycombinedfinalsuite+retainedformat+selectedrealpapers, then ONE scoped
+SolHIGH review coveringnewVF/sourceencoding+smallarray/hyph/mathdelta.
+No full100-document/corpus/benchmarkclaim; existing13case campaign isbounded.
+After reviewedmerge fixgenuine remainingcorpusblockers (attention margin-kern
+queries, resnet alignment, higgs physicalEncodingvariant, bert differences).
+No attribution publication withoutfreshsnapshot/rehearsal+finalapproval.
 User budget pause lifted; no new pause requested. Continue autonomously from
 completed results. Attribution offline tools already merged; no publication
 without fresh snapshot/rehearsal and final user approval.
