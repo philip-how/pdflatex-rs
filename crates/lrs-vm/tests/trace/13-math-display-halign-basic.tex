@@ -9,16 +9,18 @@
 \setbox0=\vbox{\hsize=140pt \parindent=0pt \baselineskip=12pt
   \noindent Before display.
   $$\tabskip=2pt
-  \halign to\displaywidth\bgroup
-    \hfil$\displaystyle{##}$&\hfil$\displaystyle{{}##{}}$\hfil
-      &\hfil$\displaystyle{##}$\hfil\tabskip=0pt\cr
+  \halign to\displaywidth{
+    \hfil$\displaystyle{#}$&\hfil$\displaystyle{{}#{}}$\hfil
+      &\hfil$\displaystyle{#}$\hfil\tabskip=0pt\cr
     a&=b+c&(1)\cr
     \noalign{\kern4pt}
     d&=e-f&(2)\cr
-  \egroup$$
+    \omit\span\omit\span\omit\hfil long spanned row\hfil\cr
+  }$$
   After display.\par}
 \showbox0
 \setbox0=\vbox{\hsize=100pt \parindent=0pt
-  \noindent$$\halign spread 3pt{a#&b#\cr x&y&z&w\cr p&q&r&s\cr}$$}
+  \noindent$$\halign spread 3pt{\tabskip=1pt a#&\tabskip=3pt &b#\cr
+    x&y&z&w\cr p&q&r&s\cr}$$}
 \showbox0
 \end

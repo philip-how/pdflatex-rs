@@ -7,14 +7,14 @@
 \textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
 \tenrm
 \setbox0=\vbox{\hsize=130pt \parindent=0pt
-  $$\halign{\hfil$##$&\hfil$\displaystyle{##}$\hfil\cr
+  $$\halign{\hfil$#$&\hfil$\displaystyle{#}$\hfil\cr
     \textstyle a+b&\displaystyle c+d\cr
     \scriptstyle e&\scriptscriptstyle f\cr}$$
   \noindent after}
 \showbox0
 \setbox0=\vbox{\hsize=140pt \parindent=0pt
-  \noindent$$\halign{\hfil$\displaystyle{##}$\hfil\cr
-    \vbox{\hsize=60pt\halign{a#&b#\cr x&y&z&w\cr}}\cr
+  \noindent$$\halign{\hfil$\displaystyle{#}$\hfil\cr
+    \vbox{\hsize=60pt\halign{a#&\tabskip=2pt &b#\cr x&y&z&w\cr}}\cr
     \omit nested\cr}$$
   \noindent after}
 \showbox0

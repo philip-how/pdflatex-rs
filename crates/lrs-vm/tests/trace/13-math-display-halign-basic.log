@@ -28,138 +28,46 @@ Underfull \hbox (badness 10000) in paragraph at lines 10--11
 .\glue(\parfillskip) 0.0
 .\glue(\rightskip) 0.0
 
-! Undefined control sequence.
-l.12   \halign to\displaywidth\bgroup
-                                     
-The control sequence at the end of the top line
-of your error message was never \def'ed. If you have
-misspelled it (e.g., `\hobx'), type `I' and the correct
-spelling (e.g., `I\hbox'). Otherwise just continue,
-and I'll forget about whatever was undefined.
-
-! Missing { inserted.
-<to be read again> 
-                   \hfil 
-l.13     \hfil
-              $\displaystyle{##}$&\hfil$\displaystyle{{}##{}}$\hfil
-A left brace was mandatory here, so I've put one in.
-You might want to delete and/or insert some corrections
-so that I will find a matching right brace soon.
-(If you're confused by all this, try typing `I}' now.)
-
-! Only one # is allowed per tab.
-l.13     \hfil$\displaystyle{##
-                               }$&\hfil$\displaystyle{{}##{}}$\hfil
-There should be exactly one # between &'s, when an
-\halign or \valign is being set up. In this case you had
-more than one, so I'm ignoring all but the first.
-
-! Only one # is allowed per tab.
-l.13 ...displaystyle{##}$&\hfil$\displaystyle{{}##
-                                                  {}}$\hfil
-There should be exactly one # between &'s, when an
-\halign or \valign is being set up. In this case you had
-more than one, so I'm ignoring all but the first.
-
-! Only one # is allowed per tab.
-l.14       &\hfil$\displaystyle{##
-                                  }$\hfil\tabskip=0pt\cr
-There should be exactly one # between &'s, when an
-\halign or \valign is being set up. In this case you had
-more than one, so I'm ignoring all but the first.
-
-! Undefined control sequence.
-l.18   \egroup
-              $$
-The control sequence at the end of the top line
-of your error message was never \def'ed. If you have
-misspelled it (e.g., `\hobx'), type `I' and the correct
-spelling (e.g., `I\hbox'). Otherwise just continue,
-and I'll forget about whatever was undefined.
-
-! Missing } inserted.
-<inserted text> 
-                }
-...
-l.18   \egroup$
-               $
-I've inserted something that you may have forgotten.
-(See the <inserted text> above.)
-With luck, this will get me unwedged. But if you
-really didn't forget anything, try typing `2' now; then
-my insertion and my current dilemma will both disappear.
-
-! Missing $ inserted.
-<inserted text> 
-                $
-...
-l.19   After display.\par
-                         }
-I've inserted a begin-math/end-math symbol since I think
-you left one out. Proceed, with fingers crossed.
-
-! Missing } inserted.
-<inserted text> 
-                }
-...
-l.19   After display.\par
-                         }
-I've inserted something that you may have forgotten.
-(See the <inserted text> above.)
-With luck, this will get me unwedged. But if you
-really didn't forget anything, try typing `2' now; then
-my insertion and my current dilemma will both disappear.
-
-! Missing \cr inserted.
-<inserted text> 
-                \cr 
-...
-l.19   After display.\par
-                         }
-I'm guessing that you meant to end an alignment here.
-
-! Missing { inserted.
-<inserted text> 
-                {
-...
-l.19   After display.\par
-                         }
-I've put in what seems to be necessary to fix
-the current column of the current alignment.
-Try to go on, since this might almost work.
-
-! Missing $ inserted.
-<inserted text> 
-                $
-...
-l.19   After display.\par
-                         }
-I've inserted a begin-math/end-math symbol since I think
-you left one out. Proceed, with fingers crossed.
-
 
 Underfull \hbox (badness 10000) in alignment at lines 12--19
  [] [] [] 
 
 \hbox(0.0+0.0)x140.0
 .\glue(\tabskip) 2.0
-.\unsetbox(0.0+0.0)x61.40361
+.\unsetbox(0.0+0.0)x5.28589
 .\glue(\tabskip) 2.0
 .\unsetbox(0.0+0.0)x24.17482
 .\glue(\tabskip) 2.0
-.\unsetbox(0.0+0.0)x12.77782
+.\unsetbox(0.0+0.0)x43.01166
 .\glue(\tabskip) 0.0
 
-! Missing $$ inserted.
-<to be read again> 
-                   \par 
-l.19   After display.\par
-                         }
-Displays can use special alignments (like \eqalignno)
-only if nothing but the alignment itself is between $$'s.
+
+Underfull \hbox (badness 10000) in paragraph at lines 19--20
+\tenrm After display.
+
+\hbox(6.94444+1.94444)x140.0, glue set 48.78355
+.\tenrm A
+.\tenrm f
+.\tenrm t
+.\tenrm e
+.\tenrm r
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm d
+.\tenrm i
+.\tenrm s
+.\tenrm p
+.\tenrm l
+.\tenrm a
+.\kern-0.27779
+.\tenrm y
+.\kern-0.83334
+.\tenrm .
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
 
 > \box0=
-\vbox(48.88889+0.0)x140.0
+\vbox(60.88889+0.0)x140.0
 .\hbox(6.94444+1.94444)x140.0, glue set 45.7002
 ..\tenrm B
 ..\tenrm e
@@ -186,7 +94,7 @@ only if nothing but the alignment itself is between $$'s.
 .\glue(\baselineskip) 2.55556
 .\hbox(7.5+2.5)x140.0, display
 ..\glue(\tabskip) 2.0
-..\hbox(7.5+2.5)x61.40361, glue set 56.11772fil
+..\hbox(7.5+2.5)x5.28589
 ...\glue 0.0 plus 1.0fil
 ...\mathon
 ...\teni a
@@ -205,7 +113,7 @@ only if nothing but the alignment itself is between $$'s.
 ...\mathoff
 ...\glue 0.0 plus 1.0fil
 ..\glue(\tabskip) 2.0
-..\hbox(7.5+2.5)x12.77782
+..\hbox(7.5+2.5)x43.01166, glue set 15.11693fil
 ...\glue 0.0 plus 1.0fil
 ...\mathon
 ...\hbox(7.5+2.5)x12.77782
@@ -219,7 +127,7 @@ only if nothing but the alignment itself is between $$'s.
 .\glue(\baselineskip) 2.0
 .\hbox(7.5+2.5)x140.0, display
 ..\glue(\tabskip) 2.0
-..\hbox(7.5+2.5)x61.40361, glue set 56.19875fil
+..\hbox(7.5+2.5)x5.28589, glue set 0.08102fil
 ...\glue 0.0 plus 1.0fil
 ...\mathon
 ...\teni d
@@ -239,7 +147,7 @@ only if nothing but the alignment itself is between $$'s.
 ...\mathoff
 ...\glue 0.0 plus 1.0fil
 ..\glue(\tabskip) 2.0
-..\hbox(7.5+2.5)x12.77782
+..\hbox(7.5+2.5)x43.01166, glue set 15.11693fil
 ...\glue 0.0 plus 1.0fil
 ...\mathon
 ...\hbox(7.5+2.5)x12.77782
@@ -252,126 +160,123 @@ only if nothing but the alignment itself is between $$'s.
 .\glue(\baselineskip) 2.55556
 .\hbox(6.94444+1.94444)x140.0, display
 ..\glue(\tabskip) 2.0
-..\hbox(6.94444+1.94444)x61.40361
+..\hbox(6.94444+1.94444)x5.28589
 ...\glue 0.0 plus 1.0fil
-...\mathon
-...\hbox(0.0+0.0)x0.0
-...\mathoff
-...\mathon
-...\teni A
-...\teni f
-...\kern1.0764
-...\teni t
-...\teni e
-...\teni r
-...\kern0.27779
-...\teni d
-...\teni i
-...\teni s
-...\teni p
-...\teni l
-...\kern0.19678
-...\teni a
-...\teni y
-...\kern0.35878
-...\tenrm .
-...\mathoff
-...\mathon
-...\mathoff
+...\tenrm l
+...\tenrm o
+...\tenrm n
+...\tenrm g
+...\glue 3.33333 plus 1.66666 minus 1.11111
+...\tenrm s
+...\tenrm p
+...\tenrm a
+...\tenrm n
+...\tenrm n
+...\tenrm e
+...\tenrm d
+...\glue 3.33333 plus 1.66666 minus 1.11111
+...\tenrm r
+...\tenrm o
+...\kern-0.27779
+...\tenrm w
+...\glue 0.0 plus 1.0fil
 ..\glue(\tabskip) 2.0
+..\hbox(0.0+0.0)x24.17482
+..\glue(\tabskip) 2.0
+..\hbox(0.0+0.0)x43.01166
+..\glue(\tabskip) 0.0
 .\penalty 0
 .\glue(\belowdisplayskip) 0.0
+.\glue(\baselineskip) 3.11111
+.\hbox(6.94444+1.94444)x140.0, glue set 48.78355
+..\tenrm A
+..\tenrm f
+..\tenrm t
+..\tenrm e
+..\tenrm r
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\tenrm d
+..\tenrm i
+..\tenrm s
+..\tenrm p
+..\tenrm l
+..\tenrm a
+..\kern-0.27779
+..\tenrm y
+..\kern-0.83334
+..\tenrm .
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
 
 ! OK.
-l.20 \showbox0
+l.21 \showbox0
               
 
-! Extra alignment tab has been changed to \cr.
-<recently read> \endtemplate 
-                             
-...
-l.22   \noindent$$\halign spread 3pt{a#&b#\cr x&y&
-                                                  z&w\cr p&q&r&s\cr}$$}
-You have given more \span or & marks than there were
-in the preamble to the \halign or \valign now in progress.
-So I'll assume that you meant to type \cr instead.
 
-! Extra alignment tab has been changed to \cr.
-<recently read> \endtemplate 
-                             
-...
-l.22 ...halign spread 3pt{a#&b#\cr x&y&z&w\cr p&q&
-                                                  r&s\cr}$$}
-You have given more \span or & marks than there were
-in the preamble to the \halign or \valign now in progress.
-So I'll assume that you meant to type \cr instead.
+Underfull \hbox (badness 10000) in alignment at lines 23--24
+[] [] [] [] 
 
-
-Underfull \hbox (badness 10000) in alignment at lines 22--22
-[][]
-
-\hbox(0.0+0.0)x26.0556
+\hbox(0.0+0.0)x57.16676
 .\glue(\tabskip) 0.0
 .\unsetbox(0.0+0.0)x10.55559
-.\glue(\tabskip) 0.0
+.\glue(\tabskip) 1.0
+.\unsetbox(0.0+0.0)x11.11115
+.\glue(\tabskip) 3.0
+.\unsetbox(0.0+0.0)x10.00002
+.\glue(\tabskip) 3.0
 .\unsetbox(0.0+0.0)x12.50002
-.\glue(\tabskip) 0.0
+.\glue(\tabskip) 3.0
 
 > \box0=
-\vbox(31.66666+0.0)x26.0556
+\vbox(17.77777+0.0)x57.16676
 .\penalty 0
 .\glue(\abovedisplayskip) 0.0
-.\hbox(6.94444+1.94444)x26.0556, display
+.\hbox(6.94444+1.94444)x57.16676, display
 ..\glue(\tabskip) 0.0
 ..\hbox(6.94444+1.94444)x10.55559
 ...\tenrm a
 ...\tenrm x
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+1.94444)x12.50002
+..\glue(\tabskip) 1.0
+..\hbox(6.94444+1.94444)x11.11115
 ...\tenrm b
 ...\kern-0.27779
 ...\tenrm y
-..\glue(\tabskip) 0.0
-.\glue(\lineskip) 0.0
-.\hbox(6.94444+0.0)x26.0556, display
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+0.0)x10.55559
-...\tenrm a
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x10.00002
+...\tenrm b
 ...\tenrm z
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+0.0)x12.50002
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x12.50002
 ...\tenrm b
 ...\kern-0.27779
 ...\tenrm w
-..\glue(\tabskip) 0.0
+..\glue(\tabskip) 3.0
 .\glue(\lineskip) 0.0
-.\hbox(6.94444+1.94444)x26.0556, display
+.\hbox(6.94444+1.94444)x57.16676, display
 ..\glue(\tabskip) 0.0
 ..\hbox(6.94444+1.94444)x10.55559
 ...\tenrm a
 ...\tenrm p
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+1.94444)x12.50002
+..\glue(\tabskip) 1.0
+..\hbox(6.94444+1.94444)x11.11115
 ...\tenrm b
 ...\kern0.27779
 ...\tenrm q
-..\glue(\tabskip) 0.0
-.\glue(\lineskip) 0.0
-.\hbox(6.94444+0.0)x26.0556, display
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+0.0)x10.55559
-...\tenrm a
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x10.00002
+...\tenrm b
 ...\tenrm r
-..\glue(\tabskip) 0.0
-..\hbox(6.94444+0.0)x12.50002
+..\glue(\tabskip) 3.0
+..\hbox(6.94444+1.94444)x12.50002
 ...\tenrm b
 ...\tenrm s
-..\glue(\tabskip) 0.0
+..\glue(\tabskip) 3.0
 .\penalty 0
 .\glue(\belowdisplayskip) 0.0
 
 ! OK.
-l.23 \showbox0
+l.25 \showbox0
               
 
  )
