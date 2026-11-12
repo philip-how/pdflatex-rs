@@ -1,0 +1,304 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-margin-kern-query.tex
+(./11-boxes-margin-kern-query.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 8--8
+[]\p .Alpha, beta.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 45.95349
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p A
+.\p l
+.\p p
+.\p h
+.\p a
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p b
+.\kern0.27779
+.\p e
+.\p t
+.\p a
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box1=
+\hbox(6.94444+1.94444)x113.81102, glue set 45.95349
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p A
+.\p l
+.\p p
+.\p h
+.\p a
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p b
+.\kern0.27779
+.\p e
+.\p t
+.\p a
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+! OK.
+l.9 \showbox1
+             
+
+first-left=-10.00002pt; first-right=-10.00002pt;
+> \box1=
+\hbox(6.94444+1.94444)x113.81102, glue set 45.95349
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p A
+.\p l
+.\p p
+.\p h
+.\p a
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p b
+.\kern0.27779
+.\p e
+.\p t
+.\p a
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+
+! OK.
+l.12 \showbox1
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+[]\p .Gamma, delta.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 39.57845
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p G
+.\p a
+.\p m
+.\p m
+.\p a
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p d
+.\p e
+.\p l
+.\p t
+.\p a
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box2=
+\hbox(6.94444+1.94444)x113.81102, glue set 39.57845
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p G
+.\p a
+.\p m
+.\p m
+.\p a
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p d
+.\p e
+.\p l
+.\p t
+.\p a
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+! OK.
+l.15 \showbox2
+              
+
+level2-left=-10.00002pt; level2-right=-10.00002pt;
+Underfull \hbox (badness 10000) in paragraph at lines 19--19
+ []\p .Skip, test. 
+
+\hbox(6.94444+1.94444)x113.81102, glue set 43.08682
+.\glue(\leftskip) 10.0
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p S
+.\p k
+.\p i
+.\p p
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p e
+.\p s
+.\p t
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 5.0
+
+> \box3=
+\hbox(6.94444+1.94444)x113.81102, glue set 43.08682
+.\glue(\leftskip) 10.0
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p S
+.\p k
+.\p i
+.\p p
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p e
+.\p s
+.\p t
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 5.0
+
+! OK.
+l.20 \showbox3
+              
+
+skip-left=-10.00002pt; skip-right=-10.00002pt;
+Underfull \hbox (badness 10000) in paragraph at lines 25--25
+[]\p .Plain, text.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 37.03676
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p P
+.\p l
+.\p a
+.\p i
+.\p n
+.\p ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p e
+.\p x
+.\p t
+.\p .
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+plain-left=0pt; plain-right=0pt; empty-left=0pt; empty-right=0pt; skiponly-left=0pt; skiponly-right=0pt; copy-left=-10.00002pt; copy-right=-10.00002pt;
+Underfull \hbox (badness 10000) in paragraph at lines 39--39
+[]\p .Negative. code.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 26.62003
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p N
+.\p e
+.\p g
+.\p a
+.\p t
+.\p i
+.\p v
+.\kern-0.27779
+.\p e
+.\p .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p c
+.\p o
+.\kern0.27779
+.\p d
+.\p e
+.\p .
+.\penalty 10000
+.\kern10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box8=
+\hbox(6.94444+1.94444)x113.81102, glue set 26.62003
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p N
+.\p e
+.\p g
+.\p a
+.\p t
+.\p i
+.\p v
+.\kern-0.27779
+.\p e
+.\p .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p c
+.\p o
+.\kern0.27779
+.\p d
+.\p e
+.\p .
+.\penalty 10000
+.\kern10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+! OK.
+l.40 \showbox8
+              
+
+negative-left=-10.00002pt; negative-right=10.00002pt; reg254-left=0pt; reg300-right=0pt;
+! Bad register code (32768).
+<to be read again> 
+                   ;
+l.49 \message{badrange=\leftmarginkern32768;
+                                            }
+A register number must be between 0 and 32767.
+I changed this one to zero.
+
+badrange=0pt;
+> \lmleft=\leftmarginkern.
+l.54 \show\lmleft
+                 
+
+> \lmrightlocal=undefined.
+l.55 \show\lmrightlocal
+                       
+
+> \lmvalue=macro:
+->-10.00002pt.
+l.59 \show\lmvalue
+                  
+
+> \rmvalue=macro:
+->-10.00002pt.
+l.60 \show\rmvalue
+                  
+
+alias-left=-10.00002pt; alias-right=-10.00002pt; meaning-left=\leftmarginkern; meaning-right=\rightmarginkern; )
+No pages of output.
