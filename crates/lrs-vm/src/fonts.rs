@@ -807,8 +807,8 @@ impl State {
     /// A newly read real TFM and the null font use this; automatic expansion
     /// deliberately reuses its base's existing handle instead.
     pub fn alloc_font_param_table(&mut self, values: Vec<i32>) -> FontParamTableId {
-        let id = FontParamTableId(self.font_params.len() as u32);
-        self.font_params.push(FontParamTable { values });
+        let id = FontParamTableId(self.font_param_tables.len() as u32);
+        self.font_param_tables.push(FontParamTable { values });
         id
     }
 
@@ -817,7 +817,7 @@ impl State {
     pub fn install_parsed_font(&mut self, parsed: ParsedFont) -> FontId {
         let mut info = parsed.info;
         info.param_table = self.alloc_font_param_table(parsed.params);
-        info.param_count = self.font_params[info.param_table.index()].values.len();
+        info.param_count = self.font_param_tables[info.param_table.index()].values.len();
         let id = FontId(self.fonts.len() as u32);
         self.fonts.push(info);
         id
@@ -827,7 +827,7 @@ impl State {
     #[inline]
     pub fn font_param_values(&self, font: FontId) -> Option<&[i32]> {
         let table = self.fonts.get(font.0 as usize)?.param_table;
-        self.font_params
+        self.font_param_tables
             .get(table.index())
             .map(|table| table.values.as_slice())
     }
@@ -920,7 +920,7 @@ impl crate::Vm {
     /// TFM keeps its own table and is intentionally unaffected.
     pub(crate) fn set_font_param(&mut self, font: usize, param: usize, value: i32) {
         let table = self.fonts[font].param_table;
-        let Some(table) = self.font_params.get_mut(table.index()) else {
+        let Some(table) = self.font_param_tables.get_mut(table.index()) else {
             debug_assert!(false, "font {font} has an unassigned parameter table");
             return;
         };
@@ -956,7 +956,7 @@ impl crate::Vm {
             // share it keep the same underlying words (their own advertised
             // `font_params` count stays unchanged, as in the source).
             let table = self.fonts[fi].param_table;
-            if let Some(table) = self.font_params.get_mut(table.index()) {
+            if let Some(table) = self.font_param_tables.get_mut(table.index()) {
                 if table.values.len() < n {
                     table.values.resize(n, 0);
                 }

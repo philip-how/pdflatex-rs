@@ -308,10 +308,10 @@ fn validate_font_param_tables(state: &State) -> Result<(), String> {
     }
     for (index, font) in state.fonts.iter().enumerate() {
         let table = font.param_table.index();
-        let Some(values) = state.font_params.get(table) else {
+        let Some(values) = state.font_param_tables.get(table) else {
             return Err(format!(
                 "font {index} references parameter table {table}, but only {} exist",
-                state.font_params.len()
+                state.font_param_tables.len()
             ));
         };
         if font.param_count < 7 {

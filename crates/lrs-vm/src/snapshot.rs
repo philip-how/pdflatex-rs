@@ -105,7 +105,7 @@ pub(crate) struct FormatState {
     /// state because pdfTeX dumps each font's `param_base` index: automatic
     /// expansion aliases survive dump/load even though `pdf_font_blink` and
     /// `pdf_font_auto_expand` do not.
-    pub font_params: Vec<crate::fonts::FontParamTable>,
+    pub font_param_tables: Vec<crate::fonts::FontParamTable>,
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenRef>,
     pub cond: crate::cond::CondStack,
@@ -238,7 +238,7 @@ impl FormatState {
             display_prefix,
             font_in_short_display,
             fonts,
-            font_params,
+            font_param_tables,
             hyph,
             param_stack,
             cond,
@@ -402,7 +402,7 @@ impl FormatState {
             display_prefix,
             font_in_short_display,
             fonts,
-            font_params,
+            font_param_tables,
             hyph,
             param_stack,
             cond,
@@ -597,7 +597,7 @@ impl FormatState {
             display_prefix: self.display_prefix,
             font_in_short_display: self.font_in_short_display,
             fonts: self.fonts,
-            font_params: self.font_params,
+            font_param_tables: self.font_param_tables,
             hyph: self.hyph,
             param_stack,
             cond: self.cond,

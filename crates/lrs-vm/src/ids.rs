@@ -246,7 +246,7 @@ impl FontId {
 /// `store_fmt_file` dumps `param_base[k]` (`pdftex.web:33127`), so the table
 /// identity is persistent format state even though the expansion runtime
 /// arrays are not.  This handle names one entry in
-/// [`crate::State::font_params`]; it is not a `FontId`, a process address or
+/// [`crate::State::font_param_tables`]; it is not a `FontId`, a process address or
 /// a packed `font_info` offset.
 #[derive(
     Clone,
