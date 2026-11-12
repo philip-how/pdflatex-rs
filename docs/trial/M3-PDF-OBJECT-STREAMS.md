@@ -162,15 +162,18 @@ acceptance.  Its separate default-compression variant
 oracle test: query IDs `22/23/34/35/67`, mask names `/pgfsmask23`,
 `/pgfsmask35`, `/pgfsmask67`, fonts, rasters and aux match pinned pdfTeX.
 
-Default-compression controls on the existing stage-1 sources:
+Default-compression controls on existing unmodified sources:
 
+- `attention` (original 13 control): 15 pages, gate true, target true,
+  every-pass aux, 15/15 target pages identical.
 - `1511.06434` (DCGAN): 16 pages, gate true, target true, every-pass aux,
   16/16 target pages identical.
 - `1608.06993` (DenseNet/ResNet): 9 pages, gate true, target true, every-pass
   aux, 9/9 target pages identical (after merging the latest trial's
   separate InfoDict-copy fix).
 
-Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-controls-final-2026-11-12/`.
+Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-controls-final-2026-11-12/`
+and `/home/philip/.cache/latex-rs-build-tmp/objstm-attention-control-2026-11-12/`.
 
 ## Limits
 
