@@ -1,7 +1,7 @@
 # M2 corpus line breaking: emergency-stretch background
 
 Status: source fix, pinned oracle trace and current-paper evidence,
-2026-11-13.  Base `aae6c4e`; fix `5d8a69c` on
+2026-11-13.  Base `aae6c4e`; fixes `5d8a69c` and `0948661` on
 `t3/fix-paragraph-linebreaking`.
 
 ## Root
@@ -29,11 +29,12 @@ No node, font, paragraph-language or protrusion/expansion input changed.
 ## Impact
 
 - BERT `1810.04805v2`, `experiment.tex:29` (page 6):
-  before, the candidate's first line was
-  `The Stanford Question Answering Dataset (SQuAD` (223.66 pt wide,
-  overfull in the 219.086 pt column); pdfTeX breaks after `Dataset`
-  (218.27 pt of text).  After the fix page 6 and pages 1-15 are
-  glyph/raster/target-identical; the final aux matches on all 3 passes.
+  before, the candidate's first line kept
+  `The Stanford Question Answering Dataset (SQuAD` and the log reported
+  `Overfull \hbox (5.40846pt too wide)`; pdfTeX breaks after `Dataset` and
+  the remainder of the paragraph follows the reference.  After the fix
+  page 6 and pages 1-15 are glyph/raster/target-identical; the aux matches
+  on all 3 passes.
 - ResNet `1512.03385v1`: the page 1 footnote URL line (`and http:` no
   longer left on the first line) and page 11 `submitted` (no spurious
   hyphenation) now match.  All 12 pages pass the strict gate and target
@@ -65,7 +66,7 @@ it does not depend on paragraph line breaking and is not claimed fixed
 here.  BERT is therefore 15/16 pages gate/target exact, 3 passes, aux
 equal, zero errors, not a whole-paper pass.
 
-Full suite at the source head: `cargo test -j1 -p lrs-vm -p lrs-kpse`
+Full suite at source `0948661`: `cargo test -j1 -p lrs-vm -p lrs-kpse`
 491 passed, 0 failed, 17 ignored; 337 gated traces (the new trace
 included), format reload included.  Evidence:
 `/home/philip/Developer/latex-rs-artifacts/linebreak-emergency-2026-11-13/`.
