@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T18:23:32Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T18:35:17Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -100,8 +100,19 @@ andEVERYPASSauxmatch; p13-15rasters stillfailfromimportedExtGStatealpha
 0.019607vs0.019608. Existingcopy_real alreadyusesCsourceEPSILON/floor, so
 mustderiveinputprecisionloss beforealteringformatter (lopdf ObjectRealf32).
 NextPDFnumericprecisionrepair on443bfc3; noepsiloncalibration/fakealphavalues.
-NFSSsourcefix taskd44b206b-77d2-41bd-823e-16a3fe8f978a stillactive, no polling.
-Keepbothtracksindependent; sourcePDFnumericvsNFSS/fontselection. Othertriage:
+NFSSd44b206b completed80a94765d70044fe1e711959eb14fc6613c5743c,
+t3/fix-nfss-font-selection, includesType1grammar515f1d6, UNMERGED pendingHIGH.
+FONT_ID_BASE onlyreserved256slots; highFontIdwritinghashedCSregion overwrote
+NFSSnames. <=255permanentslotsretained, higherfrozenCs appendedoutsidehash,
+FontIdmapreconstructedonload; FormatEqtb/schema31unchangedclaimrequiresreview
+inclhigh-IDdump/reload/aliasstability. Full483passed0failed16ignored;
+/home/philip/.cache/latex-rs-build-tmp/nfss-full-suite.log. Higgsall3passes
+exit0/noerrors41pages; strictPDF/auxstilldifferfrompreexistingfloatplacement
+andUTF8NBSP(oldformatstartup), no paperacceptance. Newunit+highIDPDFgate.
+PDFprecisiontaskb5ae5b0e-3a95-4267-9c66-2c494527c51f active, nopoll/duplicate.
+Next independent ResNet rerun+boundedalignmentrootrepair on combined
+UTF8443bfc3+NFSS80a9476 sofirstcauseiscurrent, notstaleformat/startup.
+No broadfloatpolicy/corpusgrowth; onebatchHIGHafterallcoherenttracksready. Othertriage:
 ResNet nestedarraytable fails onlysurroundingfloatcontext Misplacedcr249;
 BERTwronglinebreakfirstpage6 experiment.tex29, finalauxequal/pass1labeldiff.
 No fixesforResNet/BERT yet. Noall13/100docparityclaim; diagnosticsreport
