@@ -1184,6 +1184,8 @@ impl Vm {
                 6 => "expanded",
                 7 => "pdftexrevision",
                 8 => "pdftexbanner",
+                16 => "leftmarginkern",
+                17 => "rightmarginkern",
                 14 => "pdfescapestring",
                 15 => "pdfescapename",
                 18 => "pdfstrcmp",

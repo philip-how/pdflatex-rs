@@ -1,0 +1,65 @@
+\input prelude
+\showboxdepth=100 \showboxbreadth=200
+\font\p=cmr10 at 10pt
+\lpcode\p`\.=1000 \rpcode\p`\.=1000
+\rpcode\p`\,=1000 \lpcode\p`\,=1000
+\pdfprotrudechars=1
+\hsize=4cm \parindent=0pt
+\setbox0=\vbox{\p .Alpha, beta.\par\global\setbox1=\lastbox}
+\showbox1
+\message{first-left=\leftmarginkern1;}
+\message{first-right=\rightmarginkern1;}
+\showbox1
+\pdfprotrudechars=2
+\setbox0=\vbox{\p .Gamma, delta.\par\global\setbox2=\lastbox}
+\showbox2
+\message{level2-left=\leftmarginkern2;}
+\message{level2-right=\rightmarginkern2;}
+\leftskip=10pt \rightskip=5pt
+\setbox0=\vbox{\p .Skip, test.\par\global\setbox3=\lastbox}
+\showbox3
+\message{skip-left=\leftmarginkern3;}
+\message{skip-right=\rightmarginkern3;}
+\leftskip=0pt \rightskip=0pt
+\pdfprotrudechars=0
+\setbox0=\vbox{\p .Plain, text.\par\global\setbox4=\lastbox}
+\message{plain-left=\leftmarginkern4;}
+\message{plain-right=\rightmarginkern4;}
+\setbox5=\hbox{}
+\message{empty-left=\leftmarginkern5;}
+\message{empty-right=\rightmarginkern5;}
+\setbox6=\hbox{\kern0pt \hbox{} \penalty0 \mark{A}}
+\message{skiponly-left=\leftmarginkern6;}
+\message{skiponly-right=\rightmarginkern6;}
+\setbox7=\copy1
+\message{copy-left=\leftmarginkern7;}
+\message{copy-right=\rightmarginkern7;}
+\pdfprotrudechars=1
+\rpcode\p`\.=-1000
+\setbox0=\vbox{\p .Negative. code.\par\global\setbox8=\lastbox}
+\showbox8
+\message{negative-left=\leftmarginkern8;}
+\message{negative-right=\rightmarginkern8;}
+\rpcode\p`\.=1000
+\setbox254=\hbox{}
+\message{reg254-left=\leftmarginkern254;}
+\setbox300=\hbox{}
+\message{reg300-right=\rightmarginkern300;}
+\setbox0=\hbox{}
+\message{badrange=\leftmarginkern32768;}
+\begingroup
+\global\let\lmleft=\leftmarginkern
+\let\lmrightlocal=\rightmarginkern
+\endgroup
+\show\lmleft
+\show\lmrightlocal
+\let\rmright=\rightmarginkern
+\edef\lmvalue{\lmleft1}
+\edef\rmvalue{\rmright1}
+\show\lmvalue
+\show\rmvalue
+\message{alias-left=\lmleft1;}
+\message{alias-right=\rmright1;}
+\message{meaning-left=\meaning\leftmarginkern;}
+\message{meaning-right=\meaning\rightmarginkern;}
+\end
