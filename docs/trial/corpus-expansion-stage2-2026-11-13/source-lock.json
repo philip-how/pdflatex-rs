@@ -1,0 +1,2223 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-12T22:49:32Z",
+ "selection_policy": "New, distinct, non-duplicate real pdfLaTeX documents from the stage-1 80-entry metadata inventory (five catalogued subject groups), selected by subject/dependency breadth before any source download or compilation; no native engine run or success-based cherry-picking.",
+ "items": [
+  {
+   "id": "arxiv-2611.14517",
+   "kind": "arxiv",
+   "arxiv": "2611.14517",
+   "revision": "2611.14517v1",
+   "title": "The closure of the nonreal roots of bounded-height polynomials is connected exactly at pronic heights",
+   "category": "math.CV",
+   "license": "CC-BY-SA-4.0",
+   "license_url": "http://creativecommons.org/licenses/by-sa/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14517v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14517.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14517",
+   "archive_bytes": 915325,
+   "archive_sha256": "aea97e702cf04db4be2149c8928eae9d1608de8bccfe4637b02067597b5c654f",
+   "filetree_sha256": "fd7389372f8ca3c10a56b3f6cc7271776a8efc2be9e4c603f93449c649d051fe",
+   "main_tex": "main.tex",
+   "class": "amsart",
+   "dependencies": [
+    "aliascnt",
+    "amsart",
+    "amsfonts",
+    "amssymb",
+    "amsthm",
+    "array",
+    "booktabs",
+    "cleveref",
+    "enumitem",
+    "fontenc",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "lmodern",
+    "longtable",
+    "mathrsfs",
+    "mathtools",
+    "microtype",
+    "needspace",
+    "pdflscape",
+    "placeins",
+    "tabularx",
+    "tikz",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 3,
+    "converged": true,
+    "pages": 80,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517/work/main.pdf",
+    "pdf_sha256": "00f4aa3909e86300ee64a297a2df5932cfe8157faa1d026fa40bc152899eaee9",
+    "auxiliary_sha256": {
+     "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+     "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "08823944afbc62f5c90c8ddab81685867c2f767eed6782969671261d07a68067",
+       "main.out": "6ee6581a6675f585b3ea1b6c0bbf29d1f4b97490f8c48850cb5276d19790d3df"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+       "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "d0e219bd778d827ad0a55bdd6584cfd78eedbad7c9e76a79b15bc753594d7da3",
+       "main.out": "ecbcd43f6463c543ec2e6242f0e5086cdbc7dbe95fe6fd0430c6b2d5f20d0665"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": []
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517",
+   "pinned_utc": "2026-11-12T22:44:16Z",
+   "main_sha256": "c66bf0445b06e36ffcf41e395780a7c129374b96352fd6f0b6a456eb4acf97bb",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517/work/engine-pass-3.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "fd7389372f8ca3c10a56b3f6cc7271776a8efc2be9e4c603f93449c649d051fe",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14465",
+   "kind": "arxiv",
+   "arxiv": "2611.14465",
+   "revision": "2611.14465v1",
+   "title": "One Curve, Different Weights: AUC, the Brier Score, Decision-Weighted AUC, and the Policy Youden Index",
+   "category": "stat.ME",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14465v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14465.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14465",
+   "archive_bytes": 84298,
+   "archive_sha256": "c295d49c5910bedd0ae9f7e9d562ff86c30b8733b94fa13cfade5c2f797f7d92",
+   "filetree_sha256": "6b93d3cd8a5711e7166261d415ab07673209c80c23f03da2a713058cf5e3c358",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "booktabs",
+    "caption",
+    "doi",
+    "enumitem",
+    "float",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "natbib",
+    "needspace"
+   ],
+   "features": [
+    "bibliography",
+    "hyperlinks",
+    "theorems"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 3,
+    "converged": true,
+    "pages": 19,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14465/work/main.pdf",
+    "pdf_sha256": "7738561c33cd384d1666e3edf5812b5d8cfc15ca5a64d17344fde29e8c5e6904",
+    "auxiliary_sha256": {
+     "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+     "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+     "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "1bb83344781c4034a41fc8bb25d345c0da59e17d839009bffc8e41e0cae8b9c6",
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+       "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+       "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "89312311a25e9b72004bf04ecf583fba82f7176f7227562a4ae0184dfb0fec22",
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718",
+       "main.out": "d81a0f26b9024f1e99c9c26f3fe3d6d793c29a14b81f90e315bf6cbdfb390620"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "86857757a4d83957cee26f18448418a04c7e3ed5595da8ae9679f2043baee718"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14465",
+   "pinned_utc": "2026-11-12T22:44:20Z",
+   "main_sha256": "bbcaa45c9b6488ff31e8db95ce085b070b8134df6e4a7b8c7cdb9cc7c647a8e2",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14465/work/engine-pass-3.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "6b93d3cd8a5711e7166261d415ab07673209c80c23f03da2a713058cf5e3c358",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14469",
+   "kind": "arxiv",
+   "arxiv": "2611.14469",
+   "revision": "2611.14469v1",
+   "title": "C$^2$-Routing: Complementary Cropping and Compression for Efficient Vision-Language Inference",
+   "category": "cs.CV",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14469v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14469.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14469",
+   "archive_bytes": 1286304,
+   "archive_sha256": "f10ea09e50ab9033046d75893853c2f316bfbccf93613df52df58169d05fae58",
+   "filetree_sha256": "22bec1a24a690e1b7287cb9d2b79f312bbcf26ef0db1b1203488a051d81076b6",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "article",
+    "booktabs",
+    "cvpr",
+    "graphicx",
+    "hyperref",
+    "makecell",
+    "multirow",
+    "placeins",
+    "threeparttable",
+    "times",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "bibliography",
+    "math"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 2,
+    "converged": true,
+    "pages": 27,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14469/work/main.pdf",
+    "pdf_sha256": "6ac5fa015bd540732d606b35685f73d4246284efca6f37f5a4139bede8b7339d",
+    "auxiliary_sha256": {
+     "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+     "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+     "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+       "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+       "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "8a12bb04153a5e11ad2b000d50101e67db805c11284d581af0a951f6547f5bbb",
+       "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439",
+       "main.out": "0efb925d24b3ac55688a51952cb7176be6a589bacaee887c0b540cda0db4e045"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "bf587a5b889bb9c1c10fc08fdc06e08061d19db3e97e36daf6494a5c68165439"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14469",
+   "pinned_utc": "2026-11-12T22:44:24Z",
+   "main_sha256": "c93d1f4e1673e69e04809dbb4786d00f92ef74acd16480e958615616123ed4e4",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14469/work/engine-pass-2.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "22bec1a24a690e1b7287cb9d2b79f312bbcf26ef0db1b1203488a051d81076b6",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14480",
+   "kind": "arxiv",
+   "arxiv": "2611.14480",
+   "revision": "2611.14480v1",
+   "title": "Pterodactyl: Pushing the Limits of Efficient Automated Translation Evaluation",
+   "category": "cs.CL",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14480v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14480.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14480",
+   "archive_bytes": 673043,
+   "archive_sha256": "83a7b499cc08ea1667928a0c510df0e7e3762ed676fece17148da86a296333e6",
+   "filetree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+   "main_tex": "Pterodactyl_1020Group.tex",
+   "class": "article",
+   "dependencies": [
+    "acl",
+    "adjustbox",
+    "algorithm2e",
+    "article",
+    "enumitem",
+    "fontenc",
+    "graphicx",
+    "inconsolata",
+    "inputenc",
+    "latexsym",
+    "microtype",
+    "stfloats",
+    "times"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "hyperlinks"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "Pterodactyl_1020Group.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 4,
+    "converged": true,
+    "pages": 6,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480/work/Pterodactyl_1020Group.pdf",
+    "pdf_sha256": "c08be1a029d49d6aa22f63a3130ef86b205891d0c8cb3858ee831048c37c144f",
+    "auxiliary_sha256": {
+     "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+     "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+     "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "Pterodactyl_1020Group.aux": "b08b3808638cc803192f8161403a89766bb238d63c67bee134ffe0bae7b28842",
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+       "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "Pterodactyl_1020Group.aux": "3138fcfa50c1189e85b1836c26549da5fa8a8f68c67a7b09b5a30e506ce78373",
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+       "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+       "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+      }
+     },
+     {
+      "pass": 4,
+      "sha256": {
+       "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+       "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "Pterodactyl_1020Group"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+      }
+     },
+     {
+      "pass": 4,
+      "files": {
+       "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480",
+   "pinned_utc": "2026-11-12T22:44:28Z",
+   "main_sha256": "cc9099f7f4381376702a6e648ba8fc42d9113e7e089f57b63d6c6535824cde59",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480/work/engine-pass-4.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14043",
+   "kind": "arxiv",
+   "arxiv": "2611.14043",
+   "revision": "2611.14043v1",
+   "title": "ESDCodec: Ultra-Low Bitrate Speech Codec with Enhanced Semantic Disentanglement and Subband Decoding",
+   "category": "eess.AS",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14043v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14043.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14043",
+   "archive_bytes": 673145,
+   "archive_sha256": "744ec9fbca75053b8efcd211978e2b50e9893214a06e80402baa1ac2c6309e02",
+   "filetree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "article",
+    "booktabs",
+    "comment",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inconsolata",
+    "inputenc",
+    "makecell",
+    "microtype",
+    "multirow",
+    "orcidlink",
+    "spconf",
+    "tabularx",
+    "url",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "colors"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 3,
+    "converged": true,
+    "pages": 5,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043/work/main.pdf",
+    "pdf_sha256": "7bd91105eddfd5539bc3197acd4281011a2343d472a28d64b83fe82fd8f81736",
+    "auxiliary_sha256": {
+     "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+     "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+     "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "7312d6bd0165d7df9e3991e461618cbe92bd2bb767605403fbce6dac51f96891",
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+       "main.out": "d5b6a76f995bffad88ac5cdfd4e7bcc31e7f1c097b8b9046477d887e3a08f3ab"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+       "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+       "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "main"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043",
+   "pinned_utc": "2026-11-12T22:44:32Z",
+   "main_sha256": "7b376d4ff0c6f00b32516ddfe327ea8272409de59ad08975cac928df3888e162",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043/work/engine-pass-3.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14486",
+   "kind": "arxiv",
+   "arxiv": "2611.14486",
+   "revision": "2611.14486v1",
+   "title": "The distribution of small gaps between zeros of the Riemann zeta function",
+   "category": "math.NT",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14486v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14486.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14486",
+   "archive_bytes": 11051,
+   "archive_sha256": "be590d7d7cda960af0b7cebbad0d2cdae9bef9b48cdd00f677cedbf3ccf769b2",
+   "filetree_sha256": "8c383bb4382dbc13b9a43ad7f6ce9cea1da31658bd393e95fac51cd5d8c31100",
+   "main_tex": "SmallGapsPaper.tex",
+   "class": "amsart",
+   "dependencies": [
+    "amsart",
+    "amssymb",
+    "babel",
+    "enumerate",
+    "fontenc",
+    "hyperref",
+    "latexsym",
+    "xcolor"
+   ],
+   "features": [
+    "bibliography",
+    "math",
+    "theorems"
+   ],
+   "status": "reference_unavailable",
+   "reason": "missing_babel_french_language",
+   "error_excerpt": "ecounter/uniquecounter.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/fr/babel-french.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/errbabel.def)\n\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494: Package babel Error: Unknown option 'french'.\n(babel)                Suggested actions:\n(babel)                * Make sure you haven\u2019t misspelled it\n(babel)                * Check in the babel manual that it's supported\n(babel)                * If supported and it's a language, you may\n(babel)                  need in some distributions a separate\n(babel)                  installation\n(babel)                * If installed, check there isn\u2019t an old\n(babel)                  version of the required files in your system\n(babel)                * If it's an unsupported language, create it with\n(babel)                  \\babelprovide (see the manual).\n\nSee the babel package documentation for explanation.\nType  H <return>  for immediate help.\n ...                                              \n                                                  \nl.4494 \\bbl@tempb\n                 \n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on SmallGapsPaper.log.\n",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "SmallGapsPaper.tex"
+   ],
+   "reference": {
+    "status": "reference_unavailable",
+    "reason": "missing_babel_french_language",
+    "reason_detail": "Package babel Error: Unknown option 'french' (babel-french locale not installed); fatal, no PDF.",
+    "passes": null,
+    "converged": null,
+    "pages": null,
+    "pdf": null,
+    "pdf_sha256": null,
+    "auxiliary_sha256": null,
+    "aux_snapshots": null,
+    "external_commands": null,
+    "external_outputs": null
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14486",
+   "reason_detail": "Package babel Error: Unknown option 'french' (babel-french locale not installed); fatal, no PDF.",
+   "pinned_utc": "2026-11-12T22:44:35Z",
+   "main_sha256": "dd29a2bda92882b57cd20f624645db8ac4c605424b3fdc2b9cc19543ade07456",
+   "reference_log": null,
+   "warnings_count": 0,
+   "prepared_tree_sha256": "8c383bb4382dbc13b9a43ad7f6ce9cea1da31658bd393e95fac51cd5d8c31100",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "failure_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14486/work/engine-pass-1.txt",
+   "error_summary": "babel.sty:4494: Package babel Error: Unknown option 'french'"
+  },
+  {
+   "id": "arxiv-2611.14369",
+   "kind": "arxiv",
+   "arxiv": "2611.14369",
+   "revision": "2611.14369v1",
+   "title": "A Bayesian approach for checking and estimating block designs in agricultural experiments",
+   "category": "stat.ME",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14369v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14369.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14369",
+   "archive_bytes": 1711157,
+   "archive_sha256": "8b0208fb0062927f3d31f3c00c52d72d97488ec955187232de62fb46b05c9d0d",
+   "filetree_sha256": "397c4f5867890895b0a7486eec9815075d47e1d6f6bc774efe3d84fe08feabfe",
+   "main_tex": "main_wo_linenr.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "article",
+    "authblk",
+    "babel",
+    "caption",
+    "float",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "lineno",
+    "natbib",
+    "parskip",
+    "setspace",
+    "soul",
+    "subcaption"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks"
+   ],
+   "status": "excluded_not_pdflatex",
+   "reason": "declared_compiler_xelatex",
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "xelatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main_wo_linenr.tex"
+   ],
+   "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted.",
+   "pinned_utc": "2026-11-12T22:44:40Z",
+   "main_sha256": "4336dc4cea2e76cc255f717cb3df701392a6ef50d6fff40b7c0f1c0bd6cd33bb",
+   "reference": {
+    "status": "not_run",
+    "reason": "declared_compiler_xelatex",
+    "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted."
+   },
+   "warnings_count": 0
+  },
+  {
+   "id": "arxiv-2611.14440",
+   "kind": "arxiv",
+   "arxiv": "2611.14440",
+   "revision": "2611.14440v1",
+   "title": "UGG: Unified Generative Geometry Model",
+   "category": "cs.CV",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14440v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14440.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14440",
+   "archive_bytes": 17548287,
+   "archive_sha256": "5d14bc7a934e5d132b766c5e782498bf9843425cd6957a1026fd2893ee23a0f0",
+   "filetree_sha256": "71a41681e7553ea272f1650d49196d8abcf1e82892f5a5f6b96451c48ea8cf38",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "array",
+    "article",
+    "authblk",
+    "booktabs",
+    "caption",
+    "float",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "microtype",
+    "multirow",
+    "neurips_2026",
+    "nicefrac",
+    "stackengine",
+    "tabularx",
+    "tikz",
+    "titlesec",
+    "url",
+    "xcolor"
+   ],
+   "features": [
+    "bibliography",
+    "hyperlinks"
+   ],
+   "status": "reference_unavailable",
+   "reason": "bibliography_style_conflict",
+   "error_excerpt": "t line 606.\n\n) [23] [24] (./checklist.tex\n\nLaTeX Warning: Reference `sec:experiments' on page 25 undefined on input line 16.\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd)\n\nLaTeX Warning: Reference `sec:conclusion' on page 25 undefined on input line 28.\n\n[25]\n\nLaTeX Warning: Reference `app:implementation' on page 26 undefined on input line 58.\n\n[26]\n\nLaTeX Warning: Reference `sec:experiments' on page 27 undefined on input line 95.\n\n\nLaTeX Warning: Reference `app:implementation' on page 27 undefined on input line 95.\n\n[27]\n\nLaTeX Warning: Reference `app:implementation' on page 28 undefined on input line 123.\n\n[28] [29]\n\nLaTeX Warning: Reference `app:assets_licenses' on page 30 undefined on input line 173.\n\n[30])\n\nPackage natbib Warning: There were undefined citations.\n\n[31] (./main.aux\n\nPackage natbib Warning: Citation(s) may have changed.\n(natbib)                Rerun to get citations correct.\n\n\n./main.aux:252: Package natbib Error: Bibliography not compatible with author-year citations.\n(natbib)                Press <return> to continue in numerical citation style.\n\nSee the natbib package documentation for explanation.\nType  H <return>  for immediate help.\n ...                                              \n                                                  \nl.252 ...and\\NAT@force@numbers{}\\NAT@force@numbers\n                                                  \n./main.aux:252:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_unavailable",
+    "reason": "bibliography_style_conflict",
+    "reason_detail": "Package natbib Error: Bibliography not compatible with author-year citations on the final pass; fatal, no PDF.",
+    "passes": null,
+    "converged": null,
+    "pages": null,
+    "pdf": null,
+    "pdf_sha256": null,
+    "auxiliary_sha256": null,
+    "aux_snapshots": null,
+    "external_commands": null,
+    "external_outputs": null
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14440",
+   "reason_detail": "Package natbib Error: Bibliography not compatible with author-year citations on the final pass; fatal, no PDF.",
+   "pinned_utc": "2026-11-12T22:44:55Z",
+   "main_sha256": "b7b354b537abb95dfca63b11b6f67d6e03e0310c913ab760fff31dc2db649283",
+   "reference_log": null,
+   "warnings_count": 0,
+   "prepared_tree_sha256": "71a41681e7553ea272f1650d49196d8abcf1e82892f5a5f6b96451c48ea8cf38",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "failure_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14440/work/engine-pass-1.txt",
+   "error_summary": "main.aux:252: Package natbib Error: Bibliography not compatible with author-year citations"
+  },
+  {
+   "id": "arxiv-2611.14477",
+   "kind": "arxiv",
+   "arxiv": "2611.14477",
+   "revision": "2611.14477v1",
+   "title": "FERN: Cross-Benchmark Table Retrieval for Text-to-SQL with Frozen Retrievers and Learned Ranking",
+   "category": "cs.IR",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14477v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14477.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14477",
+   "archive_bytes": 25419,
+   "archive_sha256": "e479aa25a4cac7460b60687c34a36866eccb39cfa21cb13c132fb8d57b373aa9",
+   "filetree_sha256": "af28cfa3d6ce519085ece4c5de85579abdba9115c9b8c6071fbe5ff53d0637c1",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "array",
+    "article",
+    "bookmark",
+    "booktabs",
+    "calc",
+    "caption",
+    "etoolbox",
+    "fontenc",
+    "footnote",
+    "footnotehyper",
+    "geometry",
+    "hyperref",
+    "iftex",
+    "inputenc",
+    "longtable",
+    "mathptmx",
+    "microtype",
+    "needspace",
+    "newunicodechar",
+    "parskip",
+    "selnolig",
+    "textcomp",
+    "unicode-math",
+    "upquote",
+    "xcolor",
+    "xurl"
+   ],
+   "features": [
+    "tables"
+   ],
+   "status": "excluded_not_pdflatex",
+   "reason": "declared_compiler_xelatex",
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "xelatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted.",
+   "pinned_utc": "2026-11-12T22:44:59Z",
+   "main_sha256": "f0a1f39ad7290a66c210455590da04ab450725c3be897977b1aa543a0cdb681c",
+   "reference": {
+    "status": "not_run",
+    "reason": "declared_compiler_xelatex",
+    "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted."
+   },
+   "warnings_count": 0
+  },
+  {
+   "id": "arxiv-2611.14003",
+   "kind": "arxiv",
+   "arxiv": "2611.14003",
+   "revision": "2611.14003v1",
+   "title": "Spatio-Temporal Calibration of a Vehicle-Mounted Microphone Array for Autonomous Driving",
+   "category": "cs.SD",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14003v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14003.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14003",
+   "archive_bytes": 4407449,
+   "archive_sha256": "9dea54ec9d0cea63d953c6b219f1c685e491bc7004f686eb98952ea947d8ece7",
+   "filetree_sha256": "70b22b57d0339e40d8d3e88e754b38bdabdc7661651d9365ae8a325f878b86f1",
+   "main_tex": "root.tex",
+   "class": "ieeeconf",
+   "dependencies": [
+    "acronym",
+    "algorithm",
+    "algpseudocode",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "booktabs",
+    "cite",
+    "etoolbox",
+    "fontenc",
+    "glossaries",
+    "graphicx",
+    "hyperref",
+    "hyphenat",
+    "ieeeconf",
+    "lineno",
+    "microtype",
+    "multirow",
+    "pgfplots",
+    "pgfplotstable",
+    "pifont",
+    "printlen",
+    "siunitx",
+    "stfloats",
+    "subfig",
+    "tabularx",
+    "tikz",
+    "tikzsymbols",
+    "url",
+    "wheelchart",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "tikz",
+    "colors"
+   ],
+   "status": "reference_unavailable",
+   "reason": "missing_bibtex_style",
+   "error_excerpt": "Command exited 2: bibtex\nThis is BibTeX, Version 0.99e (TeX Live 2026)\nThe top-level auxiliary file: root.aux\nI couldn't open style file IEEEtran.bst\n---line 124 of file root.aux\n : \\bibstyle{IEEEtran\n :                   }\nI'm skipping whatever remains of this command\nI found no style file---while reading file root.aux\n(There were 2 error messages)\n",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "root.tex"
+   ],
+   "reference": {
+    "status": "reference_unavailable",
+    "reason": "missing_bibtex_style",
+    "reason_detail": "BibTeX: I couldn't open style file IEEEtran.bst; no bibliography, no PDF.",
+    "passes": null,
+    "converged": null,
+    "pages": null,
+    "pdf": null,
+    "pdf_sha256": null,
+    "auxiliary_sha256": null,
+    "aux_snapshots": null,
+    "external_commands": null,
+    "external_outputs": null
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14003",
+   "reason_detail": "BibTeX: I couldn't open style file IEEEtran.bst; no bibliography, no PDF.",
+   "pinned_utc": "2026-11-12T22:45:04Z",
+   "main_sha256": "53f2654e4e4ad54339e900b05617fc38b62be518ffda86d3705e1ab3e4ecf624",
+   "reference_log": null,
+   "warnings_count": 0,
+   "prepared_tree_sha256": "70b22b57d0339e40d8d3e88e754b38bdabdc7661651d9365ae8a325f878b86f1",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "failure_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14003/work/engine-pass-1.txt",
+   "error_summary": "BibTeX: I couldn't open style file IEEEtran.bst"
+  },
+  {
+   "id": "arxiv-2611.14464",
+   "kind": "arxiv",
+   "arxiv": "2611.14464",
+   "revision": "2611.14464v1",
+   "title": "Progression-free sets in class $2$ and arbitrary finite groups",
+   "category": "math.GR",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14464v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14464.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14464",
+   "archive_bytes": 14662,
+   "archive_sha256": "48c176813a3ec71366abfafef11cee756d3a290b9e8d89b5f8d67bf58684a80b",
+   "filetree_sha256": "1101c4801db31e217725699b07fd768ef7c6e5068fbecb53cee7516510725f72",
+   "main_tex": "main-2.tex",
+   "class": "amsart",
+   "dependencies": [
+    "amsart",
+    "amscd",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "bm",
+    "booktabs",
+    "color",
+    "colortbl",
+    "draftwatermark",
+    "fix-cm",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "makecell",
+    "microtype",
+    "verbatim"
+   ],
+   "features": [
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems",
+    "colors"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main-2.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 2,
+    "converged": true,
+    "pages": 14,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14464/work/main-2.pdf",
+    "pdf_sha256": "19a24fbceeddcf092d6308aa80692f3c7166807befea2e1a732402fa67601fbc",
+    "auxiliary_sha256": {
+     "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+     "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+       "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main-2.aux": "1c06c5be5c3c55e434707cdea70e9b5465f3997bdd21f8c46de590d4ba9bafbb",
+       "main-2.out": "65c9f46d3fbf887800e36e9235f0551a5bff483bed836e29abc6815016f31ba3"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": []
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14464",
+   "pinned_utc": "2026-11-12T22:45:07Z",
+   "main_sha256": "e3d596812bed177e023422c6182ad5cefe7d1b1db0ef51a3d2958c1174bbe791",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14464/work/engine-pass-2.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "1101c4801db31e217725699b07fd768ef7c6e5068fbecb53cee7516510725f72",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14011",
+   "kind": "arxiv",
+   "arxiv": "2611.14011",
+   "revision": "2611.14011v1",
+   "title": "Testing isotropy of random fields with values in abstract spaces",
+   "category": "stat.ME",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14011v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14011.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14011",
+   "archive_bytes": 4046939,
+   "archive_sha256": "9bb4ce6ac0b5c774c50486553bbd8d706f85e4f5e9e0c81a12158cd64d919855",
+   "filetree_sha256": "7e0aa0c4dfa90f27bc385d3f25f3d835d7f2e771897617ac5c263058b4d74971",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "algorithm",
+    "algpseudocode",
+    "aligned-overset",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "authblk",
+    "bbm",
+    "biblatex",
+    "bm",
+    "booktabs",
+    "comment",
+    "easytable",
+    "enumitem",
+    "fontenc",
+    "geometry",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "lmodern",
+    "mathbbol",
+    "mathtools",
+    "multirow",
+    "orcidlink",
+    "siunitx",
+    "soul",
+    "subfig",
+    "tikz",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "bibliography",
+    "math",
+    "theorems",
+    "algorithms"
+   ],
+   "status": "reference_unavailable",
+   "reason": "missing_package_bbm",
+   "error_excerpt": "ist/tex/latex/l3kernel/expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathbbol.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mathtools.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/calc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mhsetup.sty))\n\n! LaTeX Error: File `bbm.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:63: Emergency stop.\n<read *> \n         \nl.63 \\usepackage\n                {siunitx}^^M\n./main.tex:63:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_unavailable",
+    "reason": "missing_package_bbm",
+    "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF.",
+    "passes": null,
+    "converged": null,
+    "pages": null,
+    "pdf": null,
+    "pdf_sha256": null,
+    "auxiliary_sha256": null,
+    "aux_snapshots": null,
+    "external_commands": null,
+    "external_outputs": null
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14011",
+   "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF.",
+   "pinned_utc": "2026-11-12T22:45:13Z",
+   "main_sha256": "b7e8e40c354ad558520c65ca4213dc9af536fe5469b2f38189492b83b31bc331",
+   "reference_log": null,
+   "warnings_count": 0,
+   "prepared_tree_sha256": "7e0aa0c4dfa90f27bc385d3f25f3d835d7f2e771897617ac5c263058b4d74971",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "failure_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14011/work/engine-pass-1.txt",
+   "error_summary": "LaTeX Error: File `bbm.sty' not found."
+  },
+  {
+   "id": "arxiv-2611.14399",
+   "kind": "arxiv",
+   "arxiv": "2611.14399",
+   "revision": "2611.14399v1",
+   "title": "REAL Loss: Optimizing Real Expected Acceptance Length for Speculative Decoding",
+   "category": "cs.LG",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14399v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14399.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14399",
+   "archive_bytes": 514719,
+   "archive_sha256": "004203f0eeaf2d10404c75aa9a2aeddb931ecf727d9a092bb7337c900f4c35fe",
+   "filetree_sha256": "a6a177b4c21c6ada4d620b3a443df5e86f7e1b90cf7ebeb6258d7c0fcb780791",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "acl",
+    "algorithm",
+    "algpseudocode",
+    "amsmath",
+    "amssymb",
+    "article",
+    "booktabs",
+    "caption",
+    "enumitem",
+    "etoolbox",
+    "fontenc",
+    "graphicx",
+    "iftex",
+    "inconsolata",
+    "inputenc",
+    "latexsym",
+    "microtype",
+    "multirow",
+    "rotating",
+    "subcaption",
+    "times"
+   ],
+   "features": [
+    "bibliography"
+   ],
+   "status": "excluded_not_pdflatex",
+   "reason": "declared_compiler_xelatex",
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "xelatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted.",
+   "pinned_utc": "2026-11-12T22:45:17Z",
+   "main_sha256": "d879e95522bb40d7484b0e99a449b622eb0a5b1b675c0d06f636e386539ccb82",
+   "reference": {
+    "status": "not_run",
+    "reason": "declared_compiler_xelatex",
+    "reason_detail": "arXiv 00README.json declares compiler xelatex; not a pdfLaTeX document, so no pdfLaTeX reference was attempted."
+   },
+   "warnings_count": 0
+  },
+  {
+   "id": "arxiv-2611.14333",
+   "kind": "arxiv",
+   "arxiv": "2611.14333",
+   "revision": "2611.14333v1",
+   "title": "AI Isn't Getting Dumber, We're Getting Pickier: Rising Standards in Human Evaluation of Large Language Models",
+   "category": "cs.HC",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14333v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14333.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14333",
+   "archive_bytes": 130631,
+   "archive_sha256": "722a6a7b70d3d63c200c3ecb252fd36affd902a3f97f15b26cc3f057db333600",
+   "filetree_sha256": "30265836159a40c9127c8370b4bc390a8a47d559c0181f1e8a0cd449d592db4f",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "PRIMEarxiv",
+    "amsmath",
+    "article",
+    "booktabs",
+    "capt-of",
+    "fancyhdr",
+    "float",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "longtable",
+    "microtype",
+    "natbib",
+    "tabularx",
+    "url",
+    "xspace",
+    "xurl"
+   ],
+   "features": [
+    "bibliography",
+    "theorems"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 4,
+    "converged": true,
+    "pages": 23,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14333/work/main.pdf",
+    "pdf_sha256": "f096f0820424d6a18398786d1ba6c16bcfc570509303eae3b6517461de5d2e85",
+    "auxiliary_sha256": {
+     "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+     "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+     "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "84e6bdf7e6b9ce3d2a35689c9d09d6a2e71310b8f1642bf5883d03d98e8a36fc",
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+       "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "014642d36e5982ca01a7f570e19d16b401f72b387ed37c60ac4a4930d589e1d3",
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+       "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+       "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+      }
+     },
+     {
+      "pass": 4,
+      "sha256": {
+       "main.aux": "f03c3ddfbc780d07c462a1e2f42a7cc446882ab4ae4c0df2fddb00cd1b74b710",
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd",
+       "main.out": "34b443cb0d44da7679700b18fdc2b5ff0774a1d49a11ff2b2840f52fa9416ad1"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "main"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+      }
+     },
+     {
+      "pass": 4,
+      "files": {
+       "main.bbl": "9752c9ffbc2d87db7fd9188e1048200a58375934d513ff2c4545a09466f799dd"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14333",
+   "pinned_utc": "2026-11-12T22:45:20Z",
+   "main_sha256": "ab06b12cd93621a4916f71deb5906c896db9428415b9cfb41ec9ebc9c19bf28a",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14333/work/engine-pass-4.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "30265836159a40c9127c8370b4bc390a8a47d559c0181f1e8a0cd449d592db4f",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14123",
+   "kind": "arxiv",
+   "arxiv": "2611.14123",
+   "revision": "2611.14123v1",
+   "title": "A generalized Vojta-R\u00e9mond inequality over adelic curves",
+   "category": "math.NT",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14123v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14123.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14123",
+   "archive_bytes": 23648,
+   "archive_sha256": "e27d9303b7021d6e1af227da7f66531f4e74a79784e4132489615c656068d252",
+   "filetree_sha256": "c65e4dc6b2f3cf617c2afcde085c2c213bf8bd2bacab92ce02a48616525a4268",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amssymb",
+    "amsthm",
+    "article",
+    "mathrsfs",
+    "mathtools"
+   ],
+   "features": [
+    "bibliography",
+    "math",
+    "theorems"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 3,
+    "converged": true,
+    "pages": 24,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14123/work/main.pdf",
+    "pdf_sha256": "4cb6b39eea0033d100c4c0fef749c7eddde6da7a0786bf2cd3bdb9f26f75f7c2",
+    "auxiliary_sha256": {
+     "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+     "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+     "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "b7afd5b8538dc2af897c3d29180a5d1041e294db75c30869c7905c22f3defacd",
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+       "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+       "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "6eba60f7faa2f7c1fbbef51d29e40b96e2b1217e14c635d79f172554fb9b16d7",
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9",
+       "main.toc": "c1d547ee4ffee8559885158e0c883856af5a317f00bdd0c16d5a9fe3755c952e"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "d646c8d55cea0d4e0028fd93566494c3be0ac9dad0939e06dad6ef1d741bd2e9"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14123",
+   "pinned_utc": "2026-11-12T22:45:23Z",
+   "main_sha256": "b8d4efc2be45e3776de5d100a47cbccece81d3979a11c056aef887ee2302da81",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14123/work/engine-pass-3.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "c65e4dc6b2f3cf617c2afcde085c2c213bf8bd2bacab92ce02a48616525a4268",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14248",
+   "kind": "arxiv",
+   "arxiv": "2611.14248",
+   "revision": "2611.14248v1",
+   "title": "The zero-sum constant $\\mathsf{s}_p^*$ and inverse problem",
+   "category": "math.CO",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14248v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14248.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14248",
+   "archive_bytes": 37785,
+   "archive_sha256": "a0ec8822c32c74fd464a8e51fd46d709aad4bb023662a4b9325c51187579e073",
+   "filetree_sha256": "e3cc838871688281fd4911f511a035d0d81e063839e060ef72fe642221c52349",
+   "main_tex": "sp_star_20261110.tex",
+   "class": "amsart",
+   "dependencies": [
+    "amsart",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "array",
+    "booktabs",
+    "enumitem",
+    "geometry",
+    "hyperref"
+   ],
+   "features": [
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "sp_star_20261110.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 2,
+    "converged": true,
+    "pages": 30,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14248/work/sp_star_20261110.pdf",
+    "pdf_sha256": "57733468f1e92caf08ed84f2614e9c545ca0b7f2c84653fed3271ed080493de7",
+    "auxiliary_sha256": {
+     "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+     "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+       "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "sp_star_20261110.aux": "198aa0e1a5118db54f1f87edc21fc5fd82d00e543462cf0bde774160aaca5d7b",
+       "sp_star_20261110.out": "725cd3e857bd5bc15d7f57c16da5ca9021bcca809a5cc1b71c749b9f0f7bb27c"
+      }
+     }
+    ],
+    "external_commands": [],
+    "external_outputs": []
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14248",
+   "pinned_utc": "2026-11-12T22:45:26Z",
+   "main_sha256": "75bd39d720ce197e8b5c75a0e829c93bad276bca0d0b9326c30822d49657ef31",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14248/work/engine-pass-2.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "e3cc838871688281fd4911f511a035d0d81e063839e060ef72fe642221c52349",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.13485",
+   "kind": "arxiv",
+   "arxiv": "2611.13485",
+   "revision": "2611.13485v1",
+   "title": "Differentially Private Statistical Inference for Rankings from Pairwise Comparisons",
+   "category": "stat.ML",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.13485v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.13485.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.13485",
+   "archive_bytes": 47259,
+   "archive_sha256": "2fe058e8238e5bb9e73771a4d75c6adef0044c2439a73183862ad1a25cd456d1",
+   "filetree_sha256": "bfc13af33f716c4e75b7d02273c5b87d530ac051b4d4d64fd08043596fdd82de",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "algorithm",
+    "algpseudocode",
+    "amsbsy",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "apptools",
+    "article",
+    "bbm",
+    "bm",
+    "booktabs",
+    "caption",
+    "chngcntr",
+    "color",
+    "enumerate",
+    "graphicx",
+    "hyperref",
+    "ifthen",
+    "latexsym",
+    "longtable",
+    "manfnt",
+    "mathrsfs",
+    "mdframed",
+    "multirow",
+    "natbib",
+    "numprint",
+    "placeins",
+    "showkeys",
+    "slashbox",
+    "subcaption",
+    "threeparttable",
+    "url",
+    "varwidth",
+    "verbatim",
+    "xcolor",
+    "xifthen"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems",
+    "colors"
+   ],
+   "status": "reference_unavailable",
+   "reason": "missing_package_bbm",
+   "error_excerpt": "(/home/philip/.TinyTeX/texmf-dist/tex/latex/zref/zref-abspage.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/zref/zref-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/auxhook/auxhook.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/needspace/needspace.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/mdframed/md-frame-0.mdf)) (./definition.tex (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/longtable.sty)\n\n! LaTeX Error: File `bbm.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./definition.tex:18: Emergency stop.\n<read *> \n         \nl.18 \\usepackage\n                {amsbsy}^^M\n./definition.tex:18:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_unavailable",
+    "reason": "missing_package_bbm",
+    "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF.",
+    "passes": null,
+    "converged": null,
+    "pages": null,
+    "pdf": null,
+    "pdf_sha256": null,
+    "auxiliary_sha256": null,
+    "aux_snapshots": null,
+    "external_commands": null,
+    "external_outputs": null
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.13485",
+   "reason_detail": "LaTeX Error: File `bbm.sty' not found; fatal, no PDF.",
+   "pinned_utc": "2026-11-12T22:45:30Z",
+   "main_sha256": "08ebcf5b08da744eb365b30aa5f5dfe55704f50af3d68f32846a198161266f9d",
+   "reference_log": null,
+   "warnings_count": 0,
+   "prepared_tree_sha256": "bfc13af33f716c4e75b7d02273c5b87d530ac051b4d4d64fd08043596fdd82de",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "failure_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.13485/work/engine-pass-1.txt",
+   "error_summary": "LaTeX Error: File `bbm.sty' not found."
+  },
+  {
+   "id": "arxiv-2611.14483",
+   "kind": "arxiv",
+   "arxiv": "2611.14483",
+   "revision": "2611.14483v1",
+   "title": "Mechanistic Interpretability Needs a Logic of Inference",
+   "category": "cs.CL",
+   "license": "CC-BY-4.0",
+   "license_url": "http://creativecommons.org/licenses/by/4.0/",
+   "source_url": "https://arxiv.org/src/2611.14483v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14483.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14483",
+   "archive_bytes": 166705,
+   "archive_sha256": "e7becee75fe5f4cb8aedd29aaea61e4a5ee941e6962559355db202946f057785",
+   "filetree_sha256": "e2b2d32088f3b698b8ac9e1157c868d101643a79bc875f534fbdda9e13454b4c",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "amsfonts",
+    "article",
+    "booktabs",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "microtype",
+    "neurips_2026",
+    "nicefrac",
+    "url",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "bibliography"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 4,
+    "converged": true,
+    "pages": 10,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14483/work/main.pdf",
+    "pdf_sha256": "7419a9c9fd3625f4bf8d8208828b8b29fced89f0dfdae76a1fcd25c5378aaea6",
+    "auxiliary_sha256": {
+     "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+     "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+     "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "3241c3b7669e0ebaa3ff9dd1421027b80127001e053c3b04fead2b41bc174d6e",
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+       "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "451617ec46138cb8ebaddbec684f0d3f8428026321a0636c4c09401fa09db526",
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+       "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+       "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+      }
+     },
+     {
+      "pass": 4,
+      "sha256": {
+       "main.aux": "2b4bad3bc6b59d0af62293bb07f5eb1fc089d81042911a0b78bf61015922ca4d",
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886",
+       "main.out": "f35cc203f95e68b82a3fc26646636f44f2394b416faac7c4ca65c60d0b79ac0c"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "main"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+      }
+     },
+     {
+      "pass": 4,
+      "files": {
+       "main.bbl": "65cd675bf91387af48dd27db0e4d136850d62c7a85a08a59325e57ecb3267886"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14483",
+   "pinned_utc": "2026-11-12T22:45:33Z",
+   "main_sha256": "85cacd8aa999fd925eb7ea63e0021f4262f9442c7967a7c1c20a2838c16dc923",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14483/work/engine-pass-4.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "e2b2d32088f3b698b8ac9e1157c868d101643a79bc875f534fbdda9e13454b4c",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14125",
+   "kind": "arxiv",
+   "arxiv": "2611.14125",
+   "revision": "2611.14125v1",
+   "title": "Asymptotically good codes from Siegel modular varieties",
+   "category": "math.NT",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14125v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14125.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14125",
+   "archive_bytes": 33431,
+   "archive_sha256": "79c7d1684b414da09a36788964268e136627eacb1df3c0ec0e4b25bc165c94b0",
+   "filetree_sha256": "46000cda705c390724a1380eb89532324a682c1393317e75d4d9a4e79052b7a5",
+   "main_tex": "main_siegel.tex",
+   "class": "article",
+   "dependencies": [
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "booktabs",
+    "enumitem",
+    "fontenc",
+    "geometry",
+    "hyperref",
+    "lmodern",
+    "mathrsfs",
+    "mathtools",
+    "microtype",
+    "xcolor"
+   ],
+   "features": [
+    "tables",
+    "bibliography",
+    "math",
+    "hyperlinks",
+    "theorems",
+    "colors"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main_siegel.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 4,
+    "converged": true,
+    "pages": 26,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14125/work/main_siegel.pdf",
+    "pdf_sha256": "4a12527efbff95f6553f45abc3c843411d4d73a049038fccdd46343efbe8dfd1",
+    "auxiliary_sha256": {
+     "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+     "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+     "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main_siegel.aux": "218b6c593eea57855f5fa1574e7c6d05a98b1f34e7f1fd22ad08dd637410e2f6",
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+       "main_siegel.out": "68b37c4535e544dc0fca07cc902c1a1589c51545952aa972b32433314500e39c"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main_siegel.aux": "69cc5a05ba60cca7c7ee328550b5da3562826e007dc001cf33c9326f5c3e5ea9",
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+       "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+       "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+      }
+     },
+     {
+      "pass": 4,
+      "sha256": {
+       "main_siegel.aux": "05b538790c3fe22a3b53f955631f6c25ff0fe93d942147e3b81a113f1711b0cc",
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564",
+       "main_siegel.out": "591dcc48e63901014cad3c7cc872c1e5775dbdc869431fdd1fa1b692288f424f"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "main_siegel"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+      }
+     },
+     {
+      "pass": 4,
+      "files": {
+       "main_siegel.bbl": "2766c33edf5e9f8a5eab4cf7f827e56f5d3d1e0b41e11bd9d41ba62e7fdb9564"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14125",
+   "pinned_utc": "2026-11-12T22:45:37Z",
+   "main_sha256": "74d18ed31c92ea657302b4ac9a032bd2dc5290ca840954c1f2c55409a8933787",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14125/work/engine-pass-4.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "46000cda705c390724a1380eb89532324a682c1393317e75d4d9a4e79052b7a5",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  },
+  {
+   "id": "arxiv-2611.14515",
+   "kind": "arxiv",
+   "arxiv": "2611.14515",
+   "revision": "2611.14515v1",
+   "title": "AutoScaffold: AI-Guided Scaffolding for Reinforcement Learning of Language Models",
+   "category": "cs.LG",
+   "license": "arXiv-nonexclusive-distrib-1.0",
+   "license_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+   "source_url": "https://arxiv.org/src/2611.14515v1",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads/arxiv-2611.14515.source",
+   "source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14515",
+   "archive_bytes": 257373,
+   "archive_sha256": "1a39e6b5c29954edc300438350cc454029ced3c700222cb75e11db7b59b8cf70",
+   "filetree_sha256": "48e1dbade6d1025a2bb4947827f8f1ceafd968c72265929137f2408f87ea7fb6",
+   "main_tex": "main.tex",
+   "class": "article",
+   "dependencies": [
+    "algorithm",
+    "algpseudocode",
+    "amsfonts",
+    "amsmath",
+    "amssymb",
+    "amsthm",
+    "article",
+    "arxiv",
+    "bm",
+    "booktabs",
+    "capt-of",
+    "fontenc",
+    "graphicx",
+    "hyperref",
+    "inputenc",
+    "makecell",
+    "multirow",
+    "natbib",
+    "pifont",
+    "times",
+    "url",
+    "xcolor"
+   ],
+   "features": [
+    "figures",
+    "tables",
+    "bibliography",
+    "math",
+    "theorems",
+    "algorithms",
+    "colors"
+   ],
+   "status": "reference_ready",
+   "reason": null,
+   "error_excerpt": null,
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "texlive_version": "2025",
+   "declared_toplevel": [
+    "main.tex"
+   ],
+   "reference": {
+    "status": "reference_ready",
+    "reason": null,
+    "reason_detail": null,
+    "passes": 4,
+    "converged": true,
+    "pages": 25,
+    "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14515/work/main.pdf",
+    "pdf_sha256": "692e80f2653983d6f56802cc9ae5ac4c5d8edb3736efdc357743f3a229a0642b",
+    "auxiliary_sha256": {
+     "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+     "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+     "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+    },
+    "aux_snapshots": [
+     {
+      "pass": 1,
+      "sha256": {
+       "main.aux": "9f6a023e458e76f54fdb58ee22823d4cb9fc36bf7af89d223ef979f501ed6ed4",
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+       "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+      }
+     },
+     {
+      "pass": 2,
+      "sha256": {
+       "main.aux": "9c20e3dbe40ec6f0f1eb8c31225b8d5fcdadaa2e9f40cba12fda0b2cff69b928",
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+       "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+      }
+     },
+     {
+      "pass": 3,
+      "sha256": {
+       "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+       "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+      }
+     },
+     {
+      "pass": 4,
+      "sha256": {
+       "main.aux": "887c020aad01e25bbc90dcda3060b56b47dd8250bb5b430fcaccea448b84aca6",
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b",
+       "main.out": "40f1d3694e1aafc25e2a28902de18c79a27a5242ab0b588ff6cc84cede0aafca"
+      }
+     }
+    ],
+    "external_commands": [
+     {
+      "tool": "bibtex",
+      "argv": [
+       "bibtex",
+       "main"
+      ],
+      "pass": 1
+     }
+    ],
+    "external_outputs": [
+     {
+      "pass": 1,
+      "files": {
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+      }
+     },
+     {
+      "pass": 2,
+      "files": {
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+      }
+     },
+     {
+      "pass": 3,
+      "files": {
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+      }
+     },
+     {
+      "pass": 4,
+      "files": {
+       "main.bbl": "a2392179f7effa77845931e10ea799de31f100f6739034eb0a7d70f2f589181b"
+      }
+     }
+    ]
+   },
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14515",
+   "pinned_utc": "2026-11-12T22:45:40Z",
+   "main_sha256": "e01794a50a38ab92585553c6c02f2a53cfb63195f47cd7a9ed2c99f835429ed6",
+   "reason_detail": null,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14515/work/engine-pass-4.txt",
+   "warnings_count": 0,
+   "prepared_tree_sha256": "48e1dbade6d1025a2bb4947827f8f1ceafd968c72265929137f2408f87ea7fb6",
+   "preparation_variant": "unmodified",
+   "compile_fixes": [],
+   "converted_eps": [],
+   "error_summary": null
+  }
+ ],
+ "counts": {
+  "downloaded": 20,
+  "archive_pinned": 20,
+  "declared_pdflatex": 17,
+  "eligible_pdflatex_compiled": 17,
+  "reference_compiled": 12,
+  "reference_ready": 12,
+  "reference_unavailable": 5,
+  "excluded_not_pdflatex": 3,
+  "inventory_not_compiled": 0,
+  "native_not_run": 20,
+  "distinct_ready_including_stage1_21": 33
+ },
+ "reference": {
+  "engine": "pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), no shell escape",
+  "binary": "/home/philip/.TinyTeX/bin/x86_64-linux/pdflatex",
+  "binary_realpath": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "version": [
+   "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+   "kpathsea version 6.4.2",
+   "Copyright 2026 Han The Thanh (pdfTeX) et al."
+  ],
+  "kpathsea_version": "6.4.2",
+  "texlive": "TeX Live 2026; tlmgr revision 80687 (2026-10-18 13:24:31 +0200)",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment_effective": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "environment_note": "texbench.build.environment() sets these for every engine/tool invocation; the report process environment is not used.",
+  "tools": {
+   "bibtex": [
+    "BibTeX 0.99e (TeX Live 2026)",
+    "kpathsea version 6.4.2"
+   ],
+   "makeindex": [
+    "makeindex (TeX Live 2026); usage: makeindex [-ilqrcgLT] ..."
+   ],
+   "epstopdf": [
+    "epstopdf ($Id: epstopdf.pl 71777 2024-07-11 21:24:57Z karl $) 2.36",
+    "Copyright 2009-2024 Karl Berry et al."
+   ],
+   "ghostscript": [
+    "10.05.0"
+   ],
+   "biber": [
+    "not installed; biber-driven sources are reference-unavailable"
+   ]
+  },
+  "python": "Python 3.13.7",
+  "pymupdf": "1.26.7",
+  "harness_head": "38ee84253bc32d6e37cb6c47a728d28b64df3c79",
+  "harness_tree": "bench/texbench unchanged at the stage-2 branch head; runner/build/prepare public API only",
+  "generated_utc": "2026-11-12T22:49:32Z",
+  "pilot_pass_artifacts": "reference-results.json carries per-case pass/aux hashes, external-tool commands and external output hashes; raw pass logs/aux/PDFs are under reference-work/<id>/work/"
+ },
+ "evidence": {
+  "cache_root": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13",
+  "downloads": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/downloads",
+  "sources": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources",
+  "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work",
+  "logs": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/logs",
+  "raw_manifest": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/logs/raw-sha256.txt",
+  "note": "Archives, extracted trees, PDFs, pass logs and replay evidence stay outside git."
+ }
+}

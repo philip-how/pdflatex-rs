@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T22:43:15Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T22:55:41Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -19,11 +19,21 @@ Current checkpoint: main 38ee842 (engine merge 4575410), 498 passed,
 Active paid task cancellation IDs (recovered from delegation records):
 - Object-stream output:
   node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71
-- Reference-only stage-2 corpus intake:
-  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A092c6eeb-97c8-487f-a8ea-3104ed13c5e9
+Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
 Do not poll or duplicate these tasks; completion wakes this manager.
 Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
 Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
+
+Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
+38 reference passes, 5 reference-unavailable, 3 XeLaTeX excluded. Total 33
+REAL reference-ready documents; native status for all stage-2 cases not_run.
+All 20 archive hashes and 1,125 raw artifact hashes verified; manager removed
+manifest self-entry and corrected regeneration command. No engine edits.
+Next bounded stage-2 native pilot uses retained reviewed reader-release
+76fd59affe5dec18b4ab9b869dedb52084391b18dee8f3604c866353cc09a01a,
+fresh schema32 format, source-identical inputs and reference external outputs.
+No Rust build, no accepted-case reruns, no engine/harness fixes in the pilot.
+Object-stream worker remains independent; both stop by 00:40/hardstop00:55Z.
 
 Current merged engine includes reviewedparagraph/arith170eddf83741ba6eceb14f371773e0c49fa224f1
 and corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
