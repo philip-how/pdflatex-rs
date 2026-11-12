@@ -1522,8 +1522,8 @@ fn load_face(entry: &MapEntry, policy: FaceLoadPolicy) -> Result<FontFace, FontE
             };
             (encoding, entry.encoding_file.clone())
         }
-        // `epdf_create_fontdescriptor` (`epd.c`/`tl-epdf.c`) only registers
-        // the map program; the source import path never calls `get_fe_entry`
+        // `epdf_create_fontdescriptor` (`epdf.c`) only registers the map
+        // program; the source import path never calls `get_fe_entry`
         // for `fm->encname`.  `copyFont` writes the source font's
         // `/Encoding`, and `writet1` reads the program's builtin `/Encoding`
         // for a subset.  A missing `.enc` on the map line is therefore not

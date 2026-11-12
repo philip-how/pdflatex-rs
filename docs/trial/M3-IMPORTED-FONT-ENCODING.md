@@ -103,10 +103,24 @@ adam`, retained schema-31 format, frozen `SOURCE_DATE_EPOCH`) now exits 0
 with no TeX errors, writes 15 pages, and passes gate, target and byte-exact
 auxiliary comparison.  All 15 page rasters are exact at 144 dpi
 (0 changed pixels), glyph counts match, and font/CMap gates pass.  Evidence:
-`/tmp/opencode/adam-after1/report.json`,
-`/tmp/opencode/adam-after1/adam/{candidate,reference}/arxiv.log`.
+`/tmp/opencode/imported-font-encoding-final/adam/report.json`,
+`/tmp/opencode/imported-font-encoding-final/adam/adam/{candidate,reference}/arxiv.log`.
 The earlier corpus-readiness report predates this correction; its Adam
 `groff.enc` row is superseded, not a remaining limit.
+
+At this source head the full suite is 474 passed / 0 failed / 12 ignored
+(180 `lrs-vm` library, 247 `pdf_shipout`, 24 format, 329 gated traces,
+plus the existing kpse, driver and glyph-map tests).  The retained genuine
+schema-31 format (11,325,970 bytes, SHA256
+`5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769`)
+still loads; no format rebuild or serialized-layout change was needed.
+Focused VF controls at the same head still pass: installed Times one-word
+output matches the pinned reference on streams/rasters/fonts/CMap/aux,
+`m315-times-vf`, `m315-times-forms`, `m315-vf-expansion`,
+`m315-encoding-share` and the nested-packet gate, and the actual `gan`
+paper passes gate, target and aux.  Log:
+`/tmp/opencode/imported-font-encoding-final/full-suite.log`.
+
 
 ## Bounds
 
