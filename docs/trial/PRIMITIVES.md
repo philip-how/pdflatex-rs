@@ -526,7 +526,7 @@ Sorted by bootstrap first-use order, then the remaining primitives alphabeticall
 | `\spacefactor` | tex82 | register | - | b c | implemented |
 | `\spaceskip` | tex82 | assignment | - | b c | implemented |
 | `\span` | tex82 | typesetting | - | - | implemented |
-| `\special` | tex82 | pdf-backend | - | - | missing |
+| `\special` | tex82 | pdf-backend | - | - | implemented |
 | `\splitbotmark` | tex82 | expandable | - | - | implemented |
 | `\splitbotmarks` | etex | expandable | - | a b c | implemented |
 | `\splitdiscards` | etex | box | - | - | missing |

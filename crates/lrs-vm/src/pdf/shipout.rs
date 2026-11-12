@@ -65,10 +65,6 @@ pub enum ShipoutError {
         node: &'static str,
         at: NodeId,
     },
-    UnsupportedSpecial {
-        at: NodeId,
-        bytes: Vec<u8>,
-    },
     MissingFontFace {
         font: FontId,
         name: String,
@@ -111,9 +107,6 @@ impl ShipoutError {
             }
             ShipoutError::UnsupportedWhatsit { node, at } => {
                 format!("unsupported shipout whatsit {node} at {}", at.0)
-            }
-            ShipoutError::UnsupportedSpecial { at, .. } => {
-                format!("unsupported \\special at {}", at.0)
             }
             ShipoutError::MissingFontFace { font, name } => {
                 format!("missing font face for font {} ({name})", font.0)
@@ -2676,13 +2669,69 @@ impl Vm {
                 Ok(())
             }
             Whatsit::Language { .. } => Ok(()),
-            Whatsit::Special { .. } => Err(ShipoutError::UnsupportedSpecial {
-                at: id,
-                bytes: Vec::new(),
-            }),
+            Whatsit::Special { late, tokens } => {
+                self.out_special(id, &tokens, late, content, cursor)
+            }
             Whatsit::Pdf(p) => {
                 self.out_pdf_whatsit(id, p, content, cursor, resources, level, parent_box, anchor)
             }
+        }
+    }
+
+    /// `pdf_special` (`pdftex.web:18704-18730`): render the token list at its
+    /// list position, then apply the source `literal(s, scan_special, true)`
+    /// filter.  Only a leading `PDF:`/`pdf:` payload reaches the content
+    /// stream; empty, `SRC:`/`src:` and other ordinary specials are ignored,
+    /// the latter with the source's exact warning.  `\special shipout`
+    /// expands its stored tokens here rather than at construction.
+    fn out_special(
+        &mut self,
+        id: NodeId,
+        tokens: &TokenList,
+        late: bool,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+    ) -> Result<(), ShipoutError> {
+        let expanded = if late {
+            self.expand_write_list(tokens)
+        } else {
+            tokens.clone()
+        };
+        let data = self.tokens_to_string(&expanded);
+        let is_pdf = data.starts_with(b"PDF:") || data.starts_with(b"pdf:");
+        if !is_pdf {
+            let silent = data.is_empty()
+                || data.starts_with(b"SRC:")
+                || data.starts_with(b"src:");
+            if !silent {
+                self.print_nl("Non-PDF special ignored!");
+                self.print_nl("<special> ");
+                self.slow_print_substr(&data, 64);
+                self.print_ln();
+            }
+            return Ok(());
+        }
+        let (mode, start) = if data[4..].starts_with(b"direct:") {
+            (crate::nodes::LiteralMode::DirectAlways, 4 + 7)
+        } else if data[4..].starts_with(b"page:") {
+            (crate::nodes::LiteralMode::DirectPage, 4 + 5)
+        } else {
+            (crate::nodes::LiteralMode::SetOrigin, 4)
+        };
+        content
+            .literal(&data[start..], mode, cursor.h, cursor.v)
+            .map_err(|_| ShipoutError::DimensionOverflow { at: id })
+    }
+
+    /// `slow_print_substr` (`pdftex.web:16427-16439`): its loop prints
+    /// `max_len+1` characters before appending the ellipsis.
+    fn slow_print_substr(&mut self, data: &[u8], max_len: usize) {
+        let shown = data.len().min(max_len.saturating_add(1));
+        for &b in &data[..shown] {
+            self.print_char(b as i32);
+        }
+        if shown < data.len() {
+            self.print_str("...");
         }
     }
 
