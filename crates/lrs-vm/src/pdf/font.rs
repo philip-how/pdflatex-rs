@@ -1772,6 +1772,11 @@ fn trim(mut bytes: &[u8]) -> &[u8] {
 
 /// Built-in `/Encoding` from the Type 1 cleartext: `StandardEncoding` or an
 /// actual array (`[ /a /b ... ]`) or a 256-entry `dup` vector.
+///
+/// The `dup` form follows `writet1.c:765-885`: adjacent code/name tokens such
+/// as `dup 0/grave put` are legal because the source scans with
+/// `sscanf(p, "dup %i%255s put", ...)`, and the vector ends at the exact
+/// `def` token.  Installed txfonts use the adjacent spelling throughout.
 fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontError> {
     let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
     let lines: Vec<&[u8]> = clear_lines(clear).collect();
@@ -1810,10 +1815,229 @@ fn parse_builtin_encoding(clear: &[u8]) -> Result<[Option<Vec<u8>>; 256], FontEr
             }
             code += 1;
         }
+    } else if first.ends_with(b"def") {
+        // `t1_builtin_enc` accepts only the predefined StandardEncoding here.
+        let rest = trim(&first[b"/Encoding".len()..]);
+        let token = rest
+            .split(|b| b.is_ascii_whitespace())
+            .find(|t| !t.is_empty())
+            .unwrap_or(b"?");
+        return Err(FontError::new(format!(
+            "cannot subset font (unknown predefined encoding `{}')",
+            display_bytes(token)
+        )));
     } else {
-        parse_dup_encoding(&text, &mut encoding)?;
+        parse_builtin_dup_encoding(&text, &mut encoding)?;
     }
     Ok(encoding)
+}
+
+enum DupAction {
+    Put(i32, Vec<u8>),
+    Copy { from: i32, to: i32, count: i32 },
+}
+
+fn valid_type1_code(code: i32) -> bool {
+    (0..256).contains(&code)
+}
+
+/// `sscanf`'s `%i`: optional sign, `0x` hexadecimal or a leading `0` octal.
+fn parse_c_int_prefix(bytes: &[u8]) -> Option<(i32, usize)> {
+    let mut i = 0usize;
+    let negative = match bytes.first() {
+        Some(b'-') => {
+            i += 1;
+            true
+        }
+        Some(b'+') => {
+            i += 1;
+            false
+        }
+        _ => false,
+    };
+    let (radix, start) = if bytes.get(i) == Some(&b'0')
+        && matches!(bytes.get(i + 1), Some(b'x') | Some(b'X'))
+        && bytes
+            .get(i + 2)
+            .is_some_and(|b| b.is_ascii_hexdigit())
+    {
+        (16, i + 2)
+    } else if bytes.get(i) == Some(&b'0') {
+        (8, i)
+    } else {
+        (10, i)
+    };
+    let mut end = start;
+    while end < bytes.len() {
+        let digit = bytes[end];
+        let valid = match radix {
+            16 => digit.is_ascii_hexdigit(),
+            8 => (b'0'..=b'7').contains(&digit),
+            _ => digit.is_ascii_digit(),
+        };
+        if !valid {
+            break;
+        }
+        end += 1;
+    }
+    if end == start {
+        return None;
+    }
+    let text = std::str::from_utf8(&bytes[start..end]).ok()?;
+    let mut value = i64::from_str_radix(text, radix).ok()?;
+    if negative {
+        value = -value;
+    }
+    i32::try_from(value).ok().map(|value| (value, end))
+}
+
+fn parse_exact_c_int(bytes: &[u8]) -> Option<i32> {
+    parse_c_int_prefix(bytes)
+        .filter(|(_, used)| *used == bytes.len())
+        .map(|(value, _)| value)
+}
+
+fn next_postscript_word<'a>(bytes: &'a [u8], pos: &mut usize) -> Option<&'a [u8]> {
+    while *pos < bytes.len() && (bytes[*pos] == b' ' || bytes[*pos] == b'\t') {
+        *pos += 1;
+    }
+    if *pos >= bytes.len() || bytes[*pos] == b'\n' || bytes[*pos] == b'\r' {
+        return None;
+    }
+    let start = *pos;
+    while *pos < bytes.len()
+        && bytes[*pos] != b' '
+        && bytes[*pos] != b'\t'
+        && bytes[*pos] != b'\n'
+        && bytes[*pos] != b'\r'
+    {
+        *pos += 1;
+    }
+    Some(&bytes[start..*pos])
+}
+
+/// One `dup` statement starting at the beginning of `line`.
+fn parse_dup_statement(line: &[u8]) -> Option<(usize, DupAction)> {
+    let mut pos = 0usize;
+    if next_postscript_word(line, &mut pos)? != b"dup" {
+        return None;
+    }
+    let second = next_postscript_word(line, &mut pos)?;
+    if second == b"dup" {
+        let first = next_postscript_word(line, &mut pos)?;
+        let first = parse_exact_c_int(first)?;
+        let operation = next_postscript_word(line, &mut pos)?;
+        if operation == b"exch" {
+            let from = parse_exact_c_int(next_postscript_word(line, &mut pos)?)?;
+            if next_postscript_word(line, &mut pos)? != b"get"
+                || next_postscript_word(line, &mut pos)? != b"put"
+            {
+                return None;
+            }
+            return Some((
+                pos,
+                DupAction::Copy {
+                    from,
+                    to: first,
+                    count: 1,
+                },
+            ));
+        }
+        let count = parse_exact_c_int(operation)?;
+        if next_postscript_word(line, &mut pos)? != b"getinterval" {
+            return None;
+        }
+        let to = parse_exact_c_int(next_postscript_word(line, &mut pos)?)?;
+        if next_postscript_word(line, &mut pos)? != b"exch"
+            || next_postscript_word(line, &mut pos)? != b"putinterval"
+        {
+            return None;
+        }
+        return Some((
+            pos,
+            DupAction::Copy {
+                from: first,
+                to,
+                count,
+            },
+        ));
+    }
+    let (code, used) = parse_c_int_prefix(second)?;
+    let remainder = &second[used..];
+    let name = if remainder.is_empty() {
+        let token = next_postscript_word(line, &mut pos)?;
+        token.strip_prefix(b"/")?
+    } else {
+        remainder.strip_prefix(b"/")?
+    };
+    if next_postscript_word(line, &mut pos)? != b"put" {
+        return None;
+    }
+    Some((pos, DupAction::Put(code, name.to_vec())))
+}
+
+/// `t1_builtin_enc`'s second form: a `dup` vector terminated by `def`.
+/// Unknown tokens are skipped one word at a time, as the source does.
+fn parse_builtin_dup_encoding(
+    text: &[u8],
+    encoding: &mut [Option<Vec<u8>>; 256],
+) -> Result<(), FontError> {
+    let mut pos = 0usize;
+    while pos < text.len() {
+        while pos < text.len() && (text[pos] == b' ' || text[pos] == b'\t') {
+            pos += 1;
+        }
+        if pos >= text.len() {
+            break;
+        }
+        if text[pos] == b'\n' || text[pos] == b'\r' {
+            pos += 1;
+            continue;
+        }
+        let end = text[pos..]
+            .iter()
+            .position(|&b| b == b'\n' || b == b'\r')
+            .map(|offset| pos + offset)
+            .unwrap_or(text.len());
+        let line = &text[pos..end];
+        if line == b"def"
+            && (pos == 0
+                || matches!(text[pos - 1], b' ' | b'\t' | b'\n' | b'\r'))
+        {
+            return Ok(());
+        }
+        if let Some((used, action)) = parse_dup_statement(line) {
+            match action {
+                DupAction::Put(code, name)
+                    if valid_type1_code(code) && name != b".notdef" =>
+                {
+                    encoding[code as usize] = Some(name);
+                }
+                DupAction::Put(..) => {}
+                DupAction::Copy { from, to, count }
+                    if valid_type1_code(from)
+                        && valid_type1_code(to)
+                        && count >= 0 =>
+                {
+                    for offset in 0..count {
+                        let source = from + offset;
+                        let target = to + offset;
+                        if !valid_type1_code(source) || !valid_type1_code(target) {
+                            break;
+                        }
+                        encoding[target as usize] = encoding[source as usize].clone();
+                    }
+                }
+                DupAction::Copy { .. } => {}
+            }
+            pos += used;
+            continue;
+        }
+        while pos < end && text[pos] != b' ' && text[pos] != b'\t' {
+            pos += 1;
+        }
+    }
+    Err(FontError::new("unterminated Type 1 /Encoding vector"))
 }
 
 /// Builtin encoding plus whether the program used the predefined
@@ -2848,6 +3072,64 @@ mod tests {
         let encoding = parse_builtin_encoding(dup).unwrap();
         assert_eq!(encoding[65].as_deref(), Some(b"A".as_slice()));
         assert!(encoding[66].is_none());
+    }
+
+    #[test]
+    fn builtin_encoding_accepts_source_adjacent_dup_and_copy_forms() {
+        // Installed txfonts spell `dup <code>/<name> put` without a space;
+        // `writet1.c` scans that with `sscanf(p, "dup %i%255s put")`.
+        // Several statements may share a line, and `readonly def` ends the
+        // vector.  Unknown words are skipped, as in the source.
+        let adjacent = b"/Encoding 256 array\n\
+0 1 255 {1 index exch /.notdef put} for\n\
+dup 0/Gamma put\n\
+dup 1 /Delta put\n\
+dup 2/Theta put dup 3/Lambda put\n\
+noise words here\n\
+readonly def\n\
+/FontType 1 def\n";
+        let encoding = parse_builtin_encoding(adjacent).unwrap();
+        assert_eq!(encoding[0].as_deref(), Some(b"Gamma".as_slice()));
+        assert_eq!(encoding[1].as_deref(), Some(b"Delta".as_slice()));
+        assert_eq!(encoding[2].as_deref(), Some(b"Theta".as_slice()));
+        assert_eq!(encoding[3].as_deref(), Some(b"Lambda".as_slice()));
+        assert!(encoding[4].is_none());
+
+        // The two source copy forms: `dup dup <to> exch <from> get put`
+        // and `dup dup <from> <size> getinterval <to> exch putinterval`.
+        let copies = b"/Encoding 256 array\n\
+0 1 255 {1 index exch /.notdef put} for\n\
+dup 0/Gamma put\n\
+dup 1/Delta put\n\
+dup 5/Q put\n\
+dup dup 9 exch 5 get put\n\
+dup dup 0 2 getinterval 10 exch putinterval\n\
+def\n";
+        let encoding = parse_builtin_encoding(copies).unwrap();
+        assert_eq!(encoding[5].as_deref(), Some(b"Q".as_slice()));
+        assert_eq!(encoding[9].as_deref(), Some(b"Q".as_slice()));
+        assert_eq!(encoding[10].as_deref(), Some(b"Gamma".as_slice()));
+        assert_eq!(encoding[11].as_deref(), Some(b"Delta".as_slice()));
+        assert!(encoding[2].is_none());
+    }
+
+    #[test]
+    fn builtin_encoding_source_errors_stay_visible() {
+        // A predefined encoding other than StandardEncoding is a source
+        // failure, not a silently empty vector.
+        let unknown = parse_builtin_encoding(b"/Encoding ISOLatin1Encoding def\n");
+        assert!(unknown
+            .unwrap_err()
+            .0
+            .contains("unknown predefined encoding"));
+
+        // The source reads lines until the terminating `def`; a truncated
+        // program remains a visible error.
+        let truncated = parse_builtin_encoding(b"/Encoding 256 array\ndup 0/A put\n");
+        assert!(truncated
+            .unwrap_err()
+            .0
+            .contains("unterminated Type 1 /Encoding"));
     }
 
     #[test]
