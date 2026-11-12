@@ -39,9 +39,12 @@ Fixtures m313-map-bytefile/byteprogram/bytecollision/import-missing;
 retained repros byte-mapfile/byte-program/missing-replacement match oracle
 raster+fonts (/tmp/lrs-map-byte-proof, /tmp/lrs-map-byte-collision).
 Full suite417passed/0failed/10ignored,158lib/223PDF/308gates; log
-/tmp/lrs-byte-full-test.log. Non-UTF8 kpathsea-search names remain an
-explicit clear-failure limit; manager pin guard 8fdfffa retained. Candidate
-needs one focused recheck, not broad review. Schema27/layout unchanged.
+/tmp/lrs-byte-full-final.log at7d62024. Loaded schema27 format map gate
+5617/5404/213/953 and real article raster/font gate pass
+(/tmp/lrs-byte-format-map.log,/tmp/lrs-byte-format-article2.log). Non-UTF8
+kpathsea-search names remain an explicit clear-failure limit; manager pin
+guard 8fdfffa retained. Candidate needs one focused recheck, not broad
+review. Schema27/layout unchanged.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
 
