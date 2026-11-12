@@ -8277,3 +8277,48 @@ fn pdf_virtual_font_local_area_and_fontless_packets_match_pdftex() {
     verify_against_oracle(&run);
     verify_fonts(&run);
 }
+
+#[test]
+fn high_font_ids_do_not_shadow_interned_names() {
+    // §220 keeps the frozen font identifiers outside the hash region.  Once
+    // a document has loaded more fonts than the permanent low slots, a
+    // font_id_base+f address would land inside the growing name region:
+    // installing the next font would silently replace a \csname meaning
+    // (NFSS's U/txsyc/m/n/4.89499 and friends).  Load past that boundary and
+    // verify an ordinary macro and the frozen \the\font round-trip survive.
+    let mut body = String::from("\\def\\foobar{STILLMACRO}\n");
+    for size in 1..=299 {
+        body.push_str(&format!("\\font\\zz=cmr10 at {size}pt\\relax\n"));
+    }
+    body.push_str(
+        r"\zz
+\message{HIGHFONT-MEANING [\meaning\foobar]}
+\message{HIGHFONT-CURRENT [\fontname\font]}
+\edef\savedident{\the\font}
+\message{HIGHFONT-FROZEN [\meaning\savedident]}
+\savedident
+\message{HIGHFONT-RESELECT [\fontname\font]}
+",
+    );
+    let run = run_inline("high-font-ids", &body, false);
+    assert!(
+        run.success,
+        "loading more than 256 fonts failed:\n{}",
+        run.log
+    );
+    assert!(
+        !run.log.contains("Missing font identifier"),
+        "high font ids corrupted a font identifier:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("HIGHFONT-MEANING [macro:->STILLMACRO]"),
+        "font installation shadowed an interned macro meaning:\n{}",
+        run.log
+    );
+    assert!(
+        run.log.contains("HIGHFONT-RESELECT [cmr10 at 299.0pt]"),
+        "the frozen \\the\\font identifier did not reselect its font:\n{}",
+        run.log
+    );
+}
