@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T16:13:29Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T17:31:10Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -59,16 +59,30 @@ spacing cache persist; fontcode/expansion/VF runtime bindings reset on load.
 Default small microtype probe had passed, not every microtype option.
 Known format-log dump-statistics tail difference remains, not full M1.
 
-Next independent implementation tracks: genuine left/right margin-kern
-queries needed by Attention, and physical Type1 encoding-parser variant
-blocking Higgs. Reproduce against corrected merged source before changing
-anything. ResNet alignment and BERT layout remain to triage; array fixes
-may change their earlier status. DeepSeek engineers and runs routine checks;
-one batched HIGH review per coherent completed integration, no duplicate
-full campaigns. Checkpoint/push every5min, hardstop00:55Z in every paid brief.
-No active paid child at this checkpoint. No PRs/Actions. Attribution tools
-remain offline preparation only: fresh snapshot/rehearsal and concrete
-final approval required before publishing a history rewrite.
+Margin-kern queries task21daa6d4 completed b8660ac5e795021624003250c57ec593cfecd41a,
+t3/margin-kern-queries, UNMERGED pending batch review. Genuine convert16/17,
+source box scan/fatals/head-tail walks, read-only signedwidth output; shared
+NodeArena cp_skipable/prev_rightmost used by LineBreaker. Full481passed,
+0failed16ignored,335gates; +3typedtests/+3traces. Real microtype+varwidth
+probe strictPDF/font/aux pass, actualAttentionnowcleanexit15pages+everypassaux.
+RemainingAttentionp12 rawUTF8 Täckström rendersmojibake; escapedaccentcontrol
+correct. Existing VFbase alsoreproduces. Next independentcorebyte/token fix
+on top of querycandidate, nottranscoding shortcut orpackagepatch; actualrepro
+/home/philip/Developer/latex-rs-artifacts/margin-kern-2026-11-13/unicode-repro/u.tex.
+Fresh genuine31format withnewquerymeanings (oldformatloadablebutnamesabsent):
+/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.Ei1oCt/ours/pdflatex.lfmt,
+11326088B,SHA5ab957250d8199b9fb55aa614110a432915c941957b52cab80d32543ea3ec058.
+UsefreshformatforAttention/newqueries, retainold31backcompatchecks.
+
+Higgs physicalEncoding task78501078-bfb5-47dc-a909-b43996c419d6 stillactive;
+do notpoll/duplicate/replacetask. Itsnextcompletionwakesmanager. Othertriage:
+ResNet nestedarraytable fails onlysurroundingfloatcontext Misplacedcr249;
+BERTwronglinebreakfirstpage6 experiment.tex29, finalauxequal/pass1labeldiff.
+No fixesforResNet/BERT yet. Noall13/100docparityclaim; diagnosticsreport
+M3-MARGIN-KERN-QUERIES.md preserves exactscope. NextUTF8core+Higgsfonttracks
+stayindependent,checkpoint5min,hardstop2026-11-13T00:55Z; onebatchedHIGHwhenready.
+No PRs/Actions. Attribution remains offline preparation; fresh snapshot and
+concrete publication approval required before history rewrite.
 
 ## Operating lessons
 
