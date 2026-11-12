@@ -123,10 +123,23 @@ migration is needed because no new persistent meaning exists.
 - `tests/pdf/m320-objstm-font.tex`: real cmr10 page.  Widths and
   FontDescriptor are compressed, FontFile stays standalone, and the ObjStm
   member/offset header matches the pinned oracle; `pdf-fonts.py` passes.
-- Existing `tests/pdf/m316-pgf-mask-lifecycle.tex` (level 0) still passes
-  unaltered.  The old `conventional_xref_is_used_even_when_object_streams_are_requested`
+- `tests/pdf/m316-pgf-mask-lifecycle.tex` (level 0) still passes unaltered.
+  The old
+  `conventional_xref_is_used_even_when_object_streams_are_requested`
   boundary assertion was deliberately replaced by genuine ObjStm/XRef
   acceptance; the old assertion certified the declared deviation.
+- `tests/beamer/pgf-transparency-title-default.tex` with its committed PDF
+  and aux is the default-compression two-page control (query IDs
+  22/23/34/35/67, mask names 23/35/67).  The level-0 fixture remains a
+  separate control.
+
+Final local verification at this head:
+`cargo test -j1 -p lrs-vm -p lrs-kpse` = 505 passed, 0 failed, 19 ignored;
+log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final2-2026-11-12.log`.
+The existing schema-32 format
+`/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt`
+(SHA-256 `32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d`)
+loads unchanged for the real-format tests; no format rebuild was needed.
 
 ## Beamer and controls
 
