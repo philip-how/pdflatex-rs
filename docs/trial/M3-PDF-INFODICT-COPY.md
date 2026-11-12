@@ -1,6 +1,6 @@
 # M3 imported-PDF Info dictionary copy fidelity
 
-Status: fixed on `t3/pdf-import-copy-fidelity` (code/test head `039887a`),
+Status: fixed on `t3/pdf-import-copy-fidelity` (code/test head `dedce92`),
 branched from trial `56676c3`.  The change makes the PDF reader select the
 object-stream revision named by the merged cross-reference table.
 It adds no date-key branch, no replacement string/value hack and no new PDF
@@ -97,6 +97,9 @@ regenerates it without pdfTeX.
 - `pdf_import_info_dictionary_survives_format_reload_and_repeated_inclusion`
   dumps a schema-32 `.lfmt`, reloads it and writes two Forms; both keep the
   selected source bytes after the source-document reset/reload path.
+- `released_source_keeps_the_latest_xref_selected_info_dict` exercises the
+  ordinary `SourceCache` release/reopen cycle and rechecks the selected
+  indirect ModDate after `free_in_obj_list`.
 - Existing `pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects`,
   `pdf_copied_real_precision_matches_pinned_pdftex`, the direct/loaded
   lifetime tests and the full PDF suite still pass unchanged.  Existing
@@ -111,8 +114,8 @@ cargo test -j1 -p lrs-vm -p lrs-kpse
 ```
 
 Final full-suite log:
-`/home/philip/.cache/latex-rs-build-tmp/pdf-infodict-full-test-final.log`
-(SHA256 `09901f14...`): **496 passed, 0 failed, 17 ignored**; the 338 gated
+`/home/philip/.cache/latex-rs-build-tmp/pdf-infodict-full-test-final2.log`
+(SHA256 `87503722...`): **497 passed, 0 failed, 17 ignored**; the 338 gated
 traces and format-reload equivalence pass.  Legacy pipelines
 (`lrs-layout lrs-pdf lrs-tex lrs-engine lrs-cli`) also pass 46/0.
 Retained evidence:
