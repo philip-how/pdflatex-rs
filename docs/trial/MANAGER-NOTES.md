@@ -28,7 +28,17 @@ Microtype[expansion=false] cleanexit+strictPDF/font/auxgate; defaultcase09still
 undefinedpdffontexpand. No fullmicrotype/expandedfont/copyfontparityclaim.
 AutomaticType1expansion taska878af86 completede2793e0bcb54d2def95a4af3ec405e02ca0c81ee
 on t3/automatic-type1-expansion. Workerlocal-originonly, managerpushedexact
-featuretoGitHuborigin. UNMERGED pendingONEfocusedSolHIGHreview. Testedcode
+featuretoGitHuborigin. UNMERGED: scopedHIGHreviewd473b907 foundtwoP2parameteridentitybugs.
+Report /tmp/type1-scoped-review/REVIEW.md. copy_expand_params overwrites
+preloadedrealTFMparams andrebindingreusedautofont; set_font_param infers
+aliasfromruntimeblink whichresetsonload, losingpersistentparam_base sharing.
+Jointrepairrequirespersistenttypedparamidentity (newauto shares, realTFM
+staysindependent, reusekeepsoriginalowner) independentofruntimecfg/blink.
+Thisisnotalocalguard-onlyfix; DeepSeekcoherentrepair +schema30reserved.
+Reject0..29/newgenuineformat; no lossyinference/migration fromold29.
+Retainedrepros preloaded-real,dump-alias,rebind mustallmatchsourcebefore
+focusedalias/schema recheck; priorcorealgorithm/PDFreviewchecks otherwisepass.
+Testedcode
 8df74ac5ddd20eee2ecc8fb672f02cf75fd60d90, allcrates/scripts/Cargo unchanged
 vsfinaldocshead. Full448passed0failed12ignored,170lib239PDF329gates;
 /tmp/opencode/lrs-expand-full-final4.log. Newconfig/runtimeFontExpandStore,
