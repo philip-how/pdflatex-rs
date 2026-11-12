@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T15:05:00Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T15:27:06Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -64,8 +64,22 @@ process Host after format restore, matching WEB33602 fix_date_and_time.
 Existing metadata epoch test now deliberately dumps1901/2/3/4 and asserts
 reload1970/1/2/0; failed before fix, passed afterward. All23format tests pass
 (1envignored), /tmp/lrs-date-reload-{red,green}.log. Schema31 unchanged,
-retained genuine format remains valid; layout/ricci strict rerun still due.
-VF taskbbebb453-198a-463a-8080-f717a97e4d1f is active; do not poll/duplicate.
+retained genuine format remains valid; layout/ricci strict rerun passed below.
+VF taskbbebb453 completed34042c7602de94c15e3ececc50da808ee1781018,
+t3/implement-virtual-font-execution, UNMERGED pending scoped batchedHIGH.
+New runtimeVfStore/packet interpreter, installedTimes/Helvetica/nested/rules/
+specials/forms/leaders, genuineVF-localautomaticexpansion, native sharedenc
+union. Schema31unchanged; before/after-first-use dump/load gates pass.
+Full472passed0failed12ignored,180lib245PDF24format329gates;
+/tmp/opencode/vf-final-suite2.log. ActualTimesoneword strictallpass; fivepaper
+run onlyGANgate+target+auxPASS, notallfive. Others: attention margin-kern
+converters missing, resnet misplacedcr, higgs Type1builtinEncodingvariant,
+bert text/spacing/destinationdifferences. Evidence
+/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/five-final/.
+Next font track on top of VFcandidate: importedfont replacement must not
+require unrelatednative-mapenc (Adamgroff.enc); source-proven boundedfix,
+then batchVF/encodingidentity+importpolicy review. Quoted-word hyphenation
+taskbe08300d-9063-4604-9cac-74b68765f1b3 stillactive; do notpoll/duplicate.
 Array task074711a0 completed e58a7161d6241c831dfac05765d2e9042de276c3,
 t3/fix-math-array-rules, UNMERGED pending batched review. Single VRULE dispatch
 fix permits math mode per WEB1074. Full460passed0failed14ignored,173lib241PDF,
