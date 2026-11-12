@@ -58,7 +58,8 @@ automatic-expansion slice, not a package stub.  Canonical WEB
   (`17432`); cached specifications are immutable in this port, so the value
   clone is behaviourally faithful.  `read_font_info` starts the cache at
   `null` (`13431`), reuse through `tfm_lookup` keeps whatever the reused font
-  already has, and pdfTeX dumps the pointer (`33128`).
+  already has, and pdfTeX dumps and undumps the pointer (`33128`,
+  `33159`).
 - `load_expand_font` (`17522`) prefers an already loaded or real TFM named
   `base+e` and only synthesizes metrics when `autoexpand` was declared.
   `copy_expand_params` (`17469`) aliases the base font's lp/rp/ef code

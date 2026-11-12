@@ -288,8 +288,9 @@ pub struct FontInfo {
     /// `None` is the source's `null` pointer.  The cache belongs to this
     /// exact font, not to its (possibly shared) `param_base` table; a write
     /// to parameter 2, 3 or 4 through one font clears only that font's
-    /// entry (`pdftex.web:13499-13504`).  pdfTeX also dumps this pointer
-    /// (`pdftex.web:33128`), so it is part of the serialized font record.
+    /// entry (`pdftex.web:13499-13504`).  pdfTeX also dumps and undumps this
+    /// pointer (`pdftex.web:33128`, `33159`), so it is part of the
+    /// serialized font record.
     pub font_glue: Option<GlueSpec>,
     pub hyphen_char: i32,
     pub skew_char: i32,

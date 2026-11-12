@@ -77,7 +77,8 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // (independent cloned parameter vectors) to the new persistent identity:
 // equal values do not prove a source alias, so every 0..=29 header is
 // rejected.  Schema 31 adds `FontInfo.font_glue`, the per-font interword
-// glue cache pdfTeX dumps as `font_glue[k]` (`pdftex.web:33128`) and fills
+// glue cache pdfTeX dumps as `font_glue[k]` (`pdftex.web:33128`, undumped
+// at `33159`) and fills
 // lazily from `param_base` (`29102-29109`).  The cached values remain
 // observable after load (a base-font `\fontdimen` write need not disturb an
 // expanded alias's spacing), so they are not derivable state and must be
