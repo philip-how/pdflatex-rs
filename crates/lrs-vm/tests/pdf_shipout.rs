@@ -880,6 +880,30 @@ fn line_broken_paragraph_baselines_match_pdftex() {
     );
 }
 
+/// `tex.web` §894: the pre-hyphenation scan skips nonletters while finding
+/// the first letter, so a word after an opening-quote ligature or plain
+/// punctuation still reaches the pattern matcher.  The source also checks
+/// that the quote ligature is preserved by reconstitution; the control page
+/// has no prefix and the `ffabcabc` page exercises a letter-containing
+/// ligature at the same boundary.
+#[test]
+fn quoted_and_punctuated_word_starts_hyphenate_like_pdftex() {
+    let run = run_clean("s3hyphquotes", "s3hyphquotes");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3hyphquotes.pdf (4 pages,"),
+        "{}",
+        run.log
+    );
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.contains("\\134ab-") && stream.contains("\\050ab-"),
+        "expected the opening-quote ligature and punctuation pages in the text stream:\n{stream}"
+    );
+}
+
 /// `pdftex.web` §16291 flushes a TJ array to an explicit `Td` when
 /// `abs(s) >= @'100000`; `@'` is octal, so the boundary is 32768
 /// thousandths of an em.  This fixture brackets it at 10pt, repeats it with
@@ -977,6 +1001,38 @@ fn internal_display_halign_parshape_periodic_nested_match_pdftex() {
     assert!(
         run.log
             .contains("Output written on s3-align-internal.pdf (2 pages,"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
+fn math_mode_rules_inline_display_and_restricted_halign_match_pdftex() {
+    let run = run_clean("s3mathrules", "s3-math-rules");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-math-rules.pdf (1 page,"),
+        "{}",
+        run.log
+    );
+}
+
+/// `tex.web` §680: `make_op` translates an op_noad with limits into a vlist
+/// and jumps straight to `check_dimensions`.  Its height/depth must therefore
+/// contribute to the first-pass `max_h`/`max_d` that size the following
+/// `\left`/`\right` extensible delimiter.  The fixture also keeps the default
+/// display limits, text side scripts, explicit `\nolimits`, and nested
+/// limits/fractions paths in the same PDF gate.
+#[test]
+fn operator_limits_size_extensible_delimiters_like_pdftex() {
+    let run = run_clean("s3oplimits", "s3-op-limits-dimensions");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3-op-limits-dimensions.pdf (1 page,"),
         "{}",
         run.log
     );
@@ -5849,6 +5905,154 @@ print(next(iter(descriptors)))
 }
 
 #[test]
+fn pdf_replacement_program_ignores_missing_native_map_encoding() {
+    // Source `lookup_fontmap`/`epdf_create_fontdescriptor` validate the map
+    // program but never call `get_fe_entry` for `fm->encname`; the imported
+    // `/Encoding` comes from the source font and `writet1` reads the
+    // program's own `/Encoding`.  The local map deliberately names a
+    // nonexistent encoding file, matching the real Adam import (`groff.enc`).
+    let run = run_clean("m311-pdf-fontbadenc", "m311-pdf-fontbadenc");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m311-pdf-fontbadenc");
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    let programs = fact_lines(&facts, "program ");
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(descriptors.len(), 1, "{facts}");
+    assert_eq!(programs.len(), 1, "{facts}");
+    assert_eq!(fonts.len(), 1, "{facts}");
+    assert_eq!(fact_field(descriptors[0], "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(programs[0], "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(fonts[0], "base"), "CMBX10", "{facts}");
+    assert_ne!(fact_field(fonts[0], "widths"), "-1", "{facts}");
+    assert_ne!(fact_field(fonts[0], "encoding"), "-1", "{facts}");
+    assert_ne!(
+        fact_field(fonts[0], "tounicode"),
+        "-1",
+        "the source ToUnicode CMap must survive replacement:\n{facts}"
+    );
+
+    // The same map entry used by a native TFM face must still require its
+    // native `.enc` and fail visibly; the replacement relaxation is not a
+    // general missing-encoding fallback.
+    let map_dir = pdf_dir().join("m311-pdf-fontbadenc.d");
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let native = run_inline_env(
+        "fontbadenc-native",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !native.success
+            && native
+                .log
+                .contains("encoding file not found: missing-native.enc"),
+        "native TFM use of the bad map encoding must fail visibly:\n{}",
+        native.log
+    );
+    assert!(!native.pdf().exists());
+
+    // `\pdfinclusioncopyfonts=1` bypasses `lookup_fontmap` entirely and must
+    // copy the source face even with the bad map line present.
+    let copy = run_inline_env(
+        "fontbadenc-copy",
+        "\\pdfinclusioncopyfonts=1
+\\pdfximage page 1 {pdf-text.pdf}
+\\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+        &env,
+    );
+    assert!(copy.success, "{}", copy.log);
+    let facts = imported_font_summary(&copy);
+    assert!(
+        facts.contains("base=CMR10")
+            && facts.contains("descriptor=CMR10")
+            && facts.contains("program=CMR10")
+            && !facts.contains("CMBX10"),
+        "copyfonts=1 must copy the source face, not consult the map:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_native_and_imported_encodings_stay_distinct_in_both_orders() {
+    // The imported CMR10 replacement and the native cmbx10 TFM face select
+    // the same program file, so source `fd_tree`/`ff_tree` share one
+    // descriptor/program in either registration order.  Their encodings are
+    // independent: the imported dictionary keeps the source Widths/Encoding/
+    // ToUnicode, the native dictionary keeps TFM Widths and the 8a.enc
+    // Differences.
+    let mut profiles = Vec::new();
+    for name in ["m311-pdf-fontencimport", "m311-pdf-fontencnative"] {
+        let run = run_clean(name, name);
+        verify_against_oracle(&run);
+        verify_fonts(&run);
+        assert_font_objects_match_oracle(&run, name);
+        let facts = font_object_facts(&run);
+        let descriptors = fact_lines(&facts, "descriptor ");
+        let programs = fact_lines(&facts, "program ");
+        let fonts = fact_lines(&facts, "font ");
+        assert_eq!(descriptors.len(), 1, "{name}:\n{facts}");
+        assert_eq!(programs.len(), 1, "{name}:\n{facts}");
+        assert_eq!(fonts.len(), 2, "{name}:\n{facts}");
+        assert_eq!(
+            fact_field(descriptors[0], "name"),
+            "CMBX10",
+            "{name}:\n{facts}"
+        );
+        assert_eq!(
+            fact_field(programs[0], "name"),
+            "CMBX10",
+            "{name}:\n{facts}"
+        );
+        assert!(
+            fonts.iter().all(|line| {
+                fact_field(line, "base") == "CMBX10"
+                    && fact_field(line, "descriptor") == fact_number(descriptors[0])
+            }),
+            "{name}: descriptor identity is not shared:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(fonts[0], "widths"),
+            fact_field(fonts[1], "widths"),
+            "{name}: native and imported Widths arrays must stay distinct:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(fonts[0], "encoding"),
+            fact_field(fonts[1], "encoding"),
+            "{name}: native and imported encodings must stay distinct:\n{facts}"
+        );
+        let imported: Vec<_> = fonts
+            .iter()
+            .filter(|line| fact_field(line, "tounicode") != "-1")
+            .copied()
+            .collect();
+        assert_eq!(
+            imported.len(),
+            1,
+            "{name}: exactly the source font keeps its ToUnicode CMap:\n{facts}"
+        );
+        profiles.push((
+            program_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            descriptor_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+        ));
+    }
+    assert_eq!(
+        profiles[0].0, profiles[1].0,
+        "the subset program changed with native/import order"
+    );
+    assert_eq!(
+        profiles[0].1, profiles[1].1,
+        "the shared descriptor changed with native/import order"
+    );
+}
+
+#[test]
 fn pdf_copyfonts_one_copies_embedded_type1_instead_of_replacing() {
     let run = run_clean("m311-pdf-fontcopy", "m311-pdf-fontcopy");
     verify_against_oracle(&run);
@@ -7937,6 +8141,80 @@ fn pdf_import_without_source_charset_uses_whole_glyph_closure() {
 }
 
 #[test]
+fn pdf_virtual_fonts_execute_packets_and_nested_fonts() {
+    let run = run_clean("m315-vf", "m315-virtual-fonts");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        !run.log.contains("mismatch"),
+        "ordinary fixture must not emit VF warnings:\n{}",
+        run.log
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("0.5 g"),
+        "the xxx packet special must reach the content stream:\n{text}"
+    );
+    assert!(
+        text.contains(" re f") || text.contains(" l S"),
+        "the set_rule packet command must paint a rule:\n{text}"
+    );
+    // Both pages use packets but only the outer font paints a rule and
+    // special; their glyph sequences agree because the nested VF delegates
+    // every character to the outer VF packet.
+    assert_eq!(run.log.lines().filter(|l| l.starts_with('!')).count(), 0);
+}
+
+#[test]
+fn pdf_fonts_sharing_one_encoding_file_share_the_source_encoding_object() {
+    // `writeenc.c`'s `fe_tree` is keyed by canvas name.  Times regular and
+    // bold both re-encode with `8r.enc`, so the source emits one `/Encoding`
+    // containing the union of marked codes even though the two subsets use
+    // disjoint glyph sets.  Comparing against the pinned oracle catches a
+    // per-font encoding object because both font dictionaries would then
+    // expose only their own Differences array.
+    let run = run_clean("m315-encshare", "m315-encoding-share");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn pdf_installed_virtual_font_chains_and_composites_match_pdftex() {
+    // Real installed VFs: ptmr7t/ptmr8t -> ptmr8r and phvr8t -> phvr8r.
+    // Covers different sizes, an accented T1 composite string and the
+    // Helvetica chain, all through the ordinary map/subset path.
+    let run = run_clean("m315-timesvf", "m315-times-vf");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        !run.log.contains("Missing character") && !run.log.contains("mismatch"),
+        "installed VF run emitted a font diagnostic:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn pdf_virtual_font_packets_run_inside_forms_and_leaders() {
+    let run = run_clean("m315-timesforms", "m315-times-forms");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn pdf_virtual_font_automatic_expansion_expands_local_packets() {
+    let run = run_clean("m315-vfexp", "m315-vf-expansion");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains(" Tm "),
+        "the expansion fixture must exercise a non-unit Tm scale:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
     let run = run_clean("m312-font-math", "m312-font-math");
     verify_against_oracle(&run);
@@ -7954,4 +8232,13 @@ fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
         "math font descriptors/CharSet differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
     );
     assert_eq!(fact_lines(&facts, "program ").len(), 2, "{facts}");
+}
+
+#[test]
+fn pdf_virtual_font_local_area_and_fontless_packets_match_pdftex() {
+    // Nonempty local-font area (ignored by vf_def_font), and a rule-only
+    // VF without font definitions, including empty and absent packets.
+    let run = run_clean("m315-vflocals", "m315-vf-local-fonts");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
 }

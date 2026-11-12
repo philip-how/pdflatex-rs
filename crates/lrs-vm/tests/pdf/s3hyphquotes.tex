@@ -1,0 +1,17 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=20pt \pdfvorigin=20pt
+\pdfcompresslevel=0
+\patterns{ab1c f1f}
+\font\tenrm=cmr10
+\hyphenchar\tenrm=`\-
+\lefthyphenmin=1 \righthyphenmin=1
+\shipout\vbox{\hsize=30pt \parindent=0pt \baselineskip=12pt \tenrm
+  \noindent xx ``abcabc\par}%
+\shipout\vbox{\hsize=30pt \parindent=0pt \baselineskip=12pt \tenrm
+  \noindent xx abcabc\par}%
+\shipout\vbox{\hsize=30pt \parindent=0pt \baselineskip=12pt \tenrm
+  \noindent xx (abcabc\par}%
+\shipout\vbox{\hsize=30pt \parindent=0pt \baselineskip=12pt \tenrm
+  \noindent xx ffabcabc\par}%
+\end

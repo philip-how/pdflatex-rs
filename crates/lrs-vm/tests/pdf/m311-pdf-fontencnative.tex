@@ -1,0 +1,11 @@
+% M3.11 native TFM face first, imported replacement second.  Same local map
+% as m311-pdf-fontencimport; descriptor/program identity must not depend on
+% which path registered it first.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\b=cmbx10 at 10pt
+\pdfximage page 1 {pdf-text.pdf}
+\shipout\hbox{\b Native \pdfrefximage\pdflastximage}
+\end

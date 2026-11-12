@@ -9,7 +9,9 @@
 use crate::Vm;
 use crate::eqtb::GlueSpec;
 use crate::eqtb::*;
-use crate::ids::{FontId, NodeId, TokenList};
+use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info};
+use crate::host::Host;
+use crate::ids::{CsId, FontId, NodeId, TokenList};
 use crate::nodes::{
     A_LEADERS, BoxNode, C_LEADERS, ColorStackCommand, MAX_DIMEN, NULL_FLAG, Node, PdfWhatsit,
     Whatsit,
@@ -20,6 +22,7 @@ use crate::pdf::link::{
     LinkLevel, MarkNodeRef, PageAnnot, PageDest, PageLink, PdfAction, PdfActionKind, PdfDestId,
     PdfDestType, PdfLinkData, PdfMarkGeometry, PdfRect,
 };
+use crate::pdf::vf::{self, PacketReader, RawLocal, VfKind, VfLocal, VfSink};
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId, PdfObjectKind};
 
 /// `\shipout` is `\leader_ship` with `a_leaders-1` (`tex.web:20827`);
@@ -81,6 +84,17 @@ pub enum ShipoutError {
         primitive: &'static str,
         message: &'static str,
     },
+    /// A virtual-font error (`bad_vf`, `packet_byte`, `store_scaled_f`).
+    /// `tag` is the source error's parenthesized identifier.
+    VirtualFont {
+        tag: String,
+        message: String,
+    },
+    /// `overflow` inside a virtual-font packet (`pdftex.web:18352-18354`).
+    VirtualFontCapacity {
+        what: &'static str,
+        limit: i32,
+    },
     /// `pdfshipoutend`: unmatched `\pdfsave` at the end of a page or form.
     UnmatchedPdfSaves {
         count: usize,
@@ -122,6 +136,12 @@ impl ShipoutError {
             ShipoutError::PdfError { primitive, message } => {
                 format!("pdfTeX error ({primitive}): {message}")
             }
+            ShipoutError::VirtualFont { tag, message } => {
+                format!("pdfTeX error ({tag}): {message}")
+            }
+            ShipoutError::VirtualFontCapacity { what, limit } => {
+                format!("TeX capacity exceeded, sorry [{what}={limit}]")
+            }
             ShipoutError::UnmatchedPdfSaves { count, form } => {
                 format!(
                     "{count} unmatched \\pdfsave after {} shipout",
@@ -161,6 +181,77 @@ impl ShipoutBox {
 struct Cursor {
     h: i64,
     v: i64,
+}
+
+/// `vf_stack_record` (`pdftex.web:18357`): the packet-local `w/x/y/z`
+/// accumulators and cursor saved by `push`.
+#[derive(Clone, Copy)]
+struct VfStackEntry {
+    h: i64,
+    v: i64,
+    w: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+}
+
+/// Resolve VF local font definitions through the VM and print the source's
+/// non-fatal checksum/design-size diagnostics.
+struct VfRuntimeSink<'a> {
+    vm: &'a mut Vm,
+    vf_name: String,
+    vf_font: FontId,
+}
+
+impl VfSink for VfRuntimeSink<'_> {
+    fn resolve_local(&mut self, local: &RawLocal) -> FontId {
+        let font = self.vm.vf_load_local(&local.name, local.size);
+        if font != FontId::NULL {
+            // `vf_def_font` (`pdftex.web:18103-18108`): when the virtual font
+            // itself carries expansion parameters, every local physical font
+            // receives the same declaration.  This is what lets a later
+            // `auto_expand_vf` synthesize expanded local variants that still
+            // resolve through their base map entry.
+            self.vm.vf_apply_local_expansion(font, self.vf_font);
+        }
+        font
+    }
+
+    fn local_resolved(&mut self, local: &RawLocal, font: FontId) {
+        if font == FontId::NULL {
+            return;
+        }
+        let info = self.vm.font(font);
+        let checksum_bad = local.check_sum.iter().any(|&b| b != 0)
+            && info.check_sum != 0
+            && local.check_sum != info.check_sum.to_be_bytes();
+        let design_bad = local.design_size != info.design_size;
+        if checksum_bad {
+            let line = format!(
+                "checksum mismatch in local font {} in virtual font {}.vf ignored.",
+                local.name, self.vf_name
+            );
+            self.vm.print_nl(&line);
+        }
+        if design_bad {
+            let line = format!(
+                "design size mismatch in local font {} in virtual font {}.vf ignored.",
+                local.name, self.vf_name
+            );
+            self.vm.print_nl(&line);
+        }
+    }
+
+    fn warn(&mut self, line: &str) {
+        self.vm.print_nl(line);
+    }
+}
+
+fn vf_shipout_error(error: vf::VfError) -> ShipoutError {
+    ShipoutError::VirtualFont {
+        tag: error.tag,
+        message: error.message,
+    }
 }
 
 /// Position arguments source passes to `do_annot`/`do_link`/`do_dest`
@@ -243,6 +334,37 @@ impl Vm {
                 self.clear_help();
                 self.print_char(b'.' as i32);
                 self.print_nl("");
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            ShipoutError::VirtualFont { tag, message } => {
+                // `pdf_error` (`pdftex.web:15627`) with the source's tag.
+                self.normalize_selector();
+                self.print_err("pdfTeX error (");
+                self.print_str(tag);
+                self.print_str("): ");
+                self.print_str(message);
+                self.clear_help();
+                self.print_char(b'.' as i32);
+                self.print_nl("");
+                self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+                self.history = crate::cmd::FATAL_ERROR_STOP;
+                self.done = true;
+                self.fatal = true;
+                self.pdf_aborted = true;
+            }
+            ShipoutError::VirtualFontCapacity { what, limit } => {
+                self.normalize_selector();
+                self.print_err("TeX capacity exceeded, sorry [");
+                self.print_str(what);
+                self.print_char(b'=' as i32);
+                self.print_int(*limit);
+                self.print_char(b']' as i32);
+                self.clear_help();
+                self.error();
                 self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
                 self.history = crate::cmd::FATAL_ERROR_STOP;
                 self.done = true;
@@ -569,6 +691,427 @@ impl Vm {
         Ok((canonical, self.font(font).size, object, tm_a))
     }
 
+    /// `tfm_lookup`/`read_font_info` for a VF local font (`pdftex.web:17500`,
+    /// `18070-18111`).  Local fonts are ordinary `font_info` records; source
+    /// `tfm_lookup` reuses one with the same name and scaled size.
+    fn vf_load_local(&mut self, name: &str, size: i32) -> FontId {
+        let existing = if size != 0 {
+            self.fonts
+                .iter()
+                .enumerate()
+                .skip(1)
+                .find(|(_, font)| font.name == name && font.size == size)
+                .map(|(index, _)| FontId(index as u32))
+        } else {
+            self.fonts
+                .iter()
+                .enumerate()
+                .skip(1)
+                .find(|(_, font)| font.name == name)
+                .map(|(index, _)| FontId(index as u32))
+        };
+        if let Some(font) = existing {
+            return font;
+        }
+        match read_font_info(name, "", size) {
+            Ok(mut parsed) => {
+                let used: usize = self.fonts.iter().map(|font| font.words).sum();
+                if self.font_ptr().0 as usize == FONT_MAX
+                    || used + parsed.info.words > FONT_MEM_SIZE
+                {
+                    self.report_font_no_room(CsId(NULL_CS as u32), name, "", size);
+                    FontId::NULL
+                } else {
+                    parsed.info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+                    parsed.info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+                    self.install_parsed_font(parsed)
+                }
+            }
+            Err(error) => {
+                self.report_font_error(CsId(NULL_CS as u32), name, "", size, error);
+                FontId::NULL
+            }
+        }
+    }
+
+    /// `vf_def_font`'s expansion propagation (`pdftex.web:18103-18108`):
+    /// local fonts inherit the virtual font's step/auto flag and limits.
+    fn vf_apply_local_expansion(&mut self, local: FontId, vf_font: FontId) {
+        let Some(outer) = self.font_expand.get(vf_font).cloned() else {
+            return;
+        };
+        if outer.step == 0 {
+            return;
+        }
+        let stretch_limit = outer
+            .stretch
+            .and_then(|font| self.font_expand.get(font))
+            .map(|info| info.expand_ratio)
+            .unwrap_or(0);
+        let shrink_limit = outer
+            .shrink
+            .and_then(|font| self.font_expand.get(font))
+            .map(|info| -info.expand_ratio)
+            .unwrap_or(0);
+        self.set_expand_params(
+            local,
+            outer.auto_expand,
+            stretch_limit,
+            shrink_limit,
+            outer.step,
+            outer.expand_ratio,
+        );
+    }
+
+    /// `do_vf`/`auto_expand_vf` (`pdftex.web:18113-18341`) reduced to the
+    /// runtime font classification.  The first character output from a font
+    /// looks for `<tfm>.vf`; a hit makes it virtual, a miss makes it real.
+    fn ensure_vf_kind(&mut self, font: FontId) -> Result<VfKind, ShipoutError> {
+        if let Some(kind) = self.pdf_vf.kind(font) {
+            return Ok(kind);
+        }
+        // `auto_expand_vf`: an automatically expanded font whose base is
+        // virtual reuses the base packets and expands each local font.
+        let expand = self.font_expand.get(font).cloned().unwrap_or_default();
+        if expand.auto_expand {
+            if let Some(base) = expand.blink {
+                if self.ensure_vf_kind(base)? == VfKind::Virtual {
+                    let base_vf = self.pdf_vf.font(base).ok_or_else(|| {
+                        ShipoutError::VirtualFont {
+                            tag: "vf".to_string(),
+                            message: "missing virtual font".to_string(),
+                        }
+                    })?;
+                    let mut locals = Vec::with_capacity(base_vf.locals.len());
+                    for local in &base_vf.locals {
+                        let expanded = self.auto_expand_font(local.font, expand.expand_ratio);
+                        if expanded != FontId::NULL {
+                            self.copy_expand_params(expanded, local.font, expand.expand_ratio);
+                        }
+                        locals.push(VfLocal {
+                            external: local.external,
+                            font: expanded,
+                        });
+                    }
+                    let parsed = vf::ParsedVf {
+                        locals,
+                        default_local: base_vf.default_local,
+                        packets: base_vf.packets.clone(),
+                    };
+                    self.pdf_vf.insert(font, parsed);
+                    self.pdf_vf.set_kind(font, VfKind::Virtual);
+                    return Ok(VfKind::Virtual);
+                }
+            }
+        }
+
+        let info = self.font(font).clone();
+        let file = format!("{}.vf", info.name);
+        let Some((path, _display)) = Host::find_file(&file, lrs_kpse::Format::Vf) else {
+            self.pdf_vf.set_kind(font, VfKind::Real);
+            return Ok(VfKind::Real);
+        };
+        let data = Host::read_file(&path).ok_or_else(|| ShipoutError::VirtualFont {
+            tag: "vf".to_string(),
+            message: "unexpected EOF or error".to_string(),
+        })?;
+        let mut sink = VfRuntimeSink {
+            vm: self,
+            vf_name: info.name.clone(),
+            vf_font: font,
+        };
+        let parsed = vf::parse_vf(&data, &info, &mut sink).map_err(vf_shipout_error)?;
+        self.pdf_vf.insert(font, parsed);
+        self.pdf_vf.set_kind(font, VfKind::Virtual);
+        Ok(VfKind::Virtual)
+    }
+
+    /// `output_one_char` (`pdftex.web:18440-18449`): classify the font, then
+    /// either paint one physical glyph or interpret its virtual packet.  The
+    /// caller applies the outer font's advance after this returns.
+    #[allow(clippy::too_many_arguments)]
+    fn vf_output_char(
+        &mut self,
+        font: FontId,
+        character: u8,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        resources: &mut PdfResources,
+        depth: i32,
+        at: NodeId,
+    ) -> Result<(), ShipoutError> {
+        match self.ensure_vf_kind(font)? {
+            VfKind::Virtual => {
+                self.vf_do_packet(font, character, content, cursor, resources, depth, at)
+            }
+            VfKind::Real => {
+                self.pdf_emit_char(font, character, content, cursor, resources, at)
+            }
+        }
+    }
+
+    /// One physical character: resolve its Type 1 face, start/extend the PDF
+    /// string at `cursor`, paint the code and account for its TFM advance.
+    /// The cursor itself is moved by the caller.
+    fn pdf_emit_char(
+        &mut self,
+        font: FontId,
+        character: u8,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+        resources: &mut PdfResources,
+        at: NodeId,
+    ) -> Result<(), ShipoutError> {
+        let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
+        resources.add_font(resource, object);
+        content
+            .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        content.print_char(character);
+        let width = self.font(font).char_width(character);
+        content.advance_char_width(width);
+        Ok(())
+    }
+
+    /// `do_vf_packet` (`pdftex.web:18410-18458`): interpret one character
+    /// packet using the source's DVI state, restoring `cur_h`/`cur_v` on
+    /// return.  Nested virtual fonts recurse through `vf_output_char`.
+    #[allow(clippy::too_many_arguments)]
+    fn vf_do_packet(
+        &mut self,
+        vf_font: FontId,
+        character: u8,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        resources: &mut PdfResources,
+        depth: i32,
+        at: NodeId,
+    ) -> Result<(), ShipoutError> {
+        let depth = depth + 1;
+        if depth > vf::VF_MAX_RECURSION {
+            return Err(ShipoutError::VirtualFontCapacity {
+                what: "max level recursion of virtual fonts",
+                limit: vf::VF_MAX_RECURSION,
+            });
+        }
+        let saved_h = cursor.h;
+        let saved_v = cursor.v;
+        let packet = self.pdf_vf.packet(vf_font, character);
+        // Fontless rule/movement/special packets are valid (WEB18410-18435).
+        // Require a current local font only when a command uses a glyph.
+        let mut f = self.pdf_vf.default_local(vf_font);
+        let require_font = |font: Option<FontId>| {
+            font.ok_or_else(|| ShipoutError::VirtualFont {
+                tag: "vf".to_string(),
+                message: "undefined local font".to_string(),
+            })
+        };
+        let Some(packet) = packet else {
+            cursor.h = saved_h;
+            cursor.v = saved_v;
+            return Ok(());
+        };
+        let packet_size = self.font(vf_font).size;
+        let mut w = 0i32;
+        let mut x = 0i32;
+        let mut y = 0i32;
+        let mut z = 0i32;
+        let mut stack: Vec<VfStackEntry> = Vec::new();
+        let mut reader = PacketReader::new(&packet);
+        while reader.remaining() > 0 {
+            let cmd = reader.byte().map_err(vf_shipout_error)?;
+            let mut paint: Option<(u8, bool)> = None;
+            match cmd {
+                0..=127 => paint = Some((cmd, true)),
+                vf::FNT_NUM_0..=vf::FNT_NUM_LAST => {
+                    let external = (cmd - vf::FNT_NUM_0) as u32;
+                    f = Some(self.vf_local_font(vf_font, external)?);
+                }
+                vf::FNT1 => {
+                    let external = reader.unsigned(1).map_err(vf_shipout_error)?;
+                    f = Some(self.vf_local_font(vf_font, external)?);
+                }
+                vf::PUSH => {
+                    if stack.len() == vf::VF_STACK_SIZE {
+                        return Err(ShipoutError::VirtualFontCapacity {
+                            what: "virtual font stack size",
+                            limit: vf::VF_STACK_SIZE as i32,
+                        });
+                    }
+                    stack.push(VfStackEntry {
+                        h: cursor.h,
+                        v: cursor.v,
+                        w,
+                        x,
+                        y,
+                        z,
+                    });
+                }
+                vf::POP => {
+                    let Some(entry) = stack.pop() else {
+                        return Err(ShipoutError::VirtualFont {
+                            tag: "vf".to_string(),
+                            message: "more POPs than PUSHs in character".to_string(),
+                        });
+                    };
+                    cursor.h = entry.h;
+                    cursor.v = entry.v;
+                    w = entry.w;
+                    x = entry.x;
+                    y = entry.y;
+                    z = entry.z;
+                }
+                vf::SET1..=vf::SET4 => {
+                    let value = reader
+                        .unsigned((cmd - vf::SET1 + 1) as usize)
+                        .map_err(vf_shipout_error)?;
+                    if value > 255 {
+                        let c = (value & 0xff) as u8;
+                        self.char_warning(require_font(f)?, c);
+                    } else {
+                        paint = Some((value as u8, true));
+                    }
+                }
+                vf::PUT1..=vf::PUT4 => {
+                    let value = reader
+                        .unsigned((cmd - vf::PUT1 + 1) as usize)
+                        .map_err(vf_shipout_error)?;
+                    if value > 255 {
+                        let c = (value & 0xff) as u8;
+                        self.char_warning(require_font(f)?, c);
+                    } else {
+                        paint = Some((value as u8, false));
+                    }
+                }
+                vf::SET_RULE | vf::PUT_RULE => {
+                    let rule_ht = reader.scaled(4, packet_size).map_err(vf_shipout_error)?;
+                    let rule_wd = reader.scaled(4, packet_size).map_err(vf_shipout_error)?;
+                    if rule_wd > 0 && rule_ht > 0 {
+                        content
+                            .set_rule(
+                                cursor.h,
+                                cursor.v,
+                                rule_wd as i64,
+                                rule_ht as i64,
+                            )
+                            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+                        if cmd == vf::SET_RULE {
+                            cursor.h += rule_wd as i64;
+                        }
+                    }
+                }
+                vf::RIGHT1..=vf::RIGHT4 => {
+                    let value = reader
+                        .scaled((cmd - vf::RIGHT1 + 1) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.h += value as i64;
+                }
+                vf::W0 => cursor.h += w as i64,
+                vf::W1..=vf::W4 => {
+                    w = reader
+                        .scaled((cmd - vf::W0) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.h += w as i64;
+                }
+                vf::X0 => cursor.h += x as i64,
+                vf::X1..=vf::X4 => {
+                    x = reader
+                        .scaled((cmd - vf::X0) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.h += x as i64;
+                }
+                vf::DOWN1..=vf::DOWN4 => {
+                    let value = reader
+                        .scaled((cmd - vf::DOWN1 + 1) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.v += value as i64;
+                }
+                vf::Y0 => cursor.v += y as i64,
+                vf::Y1..=vf::Y4 => {
+                    y = reader
+                        .scaled((cmd - vf::Y0) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.v += y as i64;
+                }
+                vf::Z0 => cursor.v += z as i64,
+                vf::Z1..=vf::Z4 => {
+                    z = reader
+                        .scaled((cmd - vf::Z0) as usize, packet_size)
+                        .map_err(vf_shipout_error)?;
+                    cursor.v += z as i64;
+                }
+                vf::XXX1 => {
+                    let len = reader.unsigned(1).map_err(vf_shipout_error)? as usize;
+                    let mut data = Vec::with_capacity(len);
+                    for _ in 0..len {
+                        data.push(reader.byte().map_err(vf_shipout_error)?);
+                    }
+                    self.vf_special(&data, content, cursor, at)?;
+                }
+                vf::NOP => {}
+                _ => {
+                    return Err(ShipoutError::VirtualFont {
+                        tag: "vf".to_string(),
+                        message: "invalid DVI command".to_string(),
+                    });
+                }
+            }
+            if let Some((paint_char, char_move)) = paint {
+                let f = require_font(f)?;
+                self.vf_output_char(
+                    f,
+                    paint_char,
+                    content,
+                    cursor,
+                    resources,
+                    depth,
+                    at,
+                )?;
+                if char_move {
+                    cursor.h += self.font(f).char_width(paint_char) as i64;
+                }
+            }
+        }
+        cursor.h = saved_h;
+        cursor.v = saved_v;
+        Ok(())
+    }
+
+    fn vf_local_font(&self, vf_font: FontId, external: u32) -> Result<FontId, ShipoutError> {
+        self.pdf_vf
+            .local(vf_font, external)
+            .ok_or_else(|| ShipoutError::VirtualFont {
+                tag: "vf".to_string(),
+                message: "local font not found".to_string(),
+            })
+    }
+
+    /// `literal(s, scan_special, false)` for an `xxx` packet command.  Only a
+    /// leading `PDF:`/`pdf:` payload is printed; non-PDF specials are silent
+    /// because the source passes `warn=false`.
+    fn vf_special(
+        &mut self,
+        data: &[u8],
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+        at: NodeId,
+    ) -> Result<(), ShipoutError> {
+        let is_pdf = data.starts_with(b"PDF:") || data.starts_with(b"pdf:");
+        if !is_pdf {
+            return Ok(());
+        }
+        let (mode, start) = if data[4..].starts_with(b"direct:") {
+            (crate::nodes::LiteralMode::DirectAlways, 4 + 7)
+        } else if data[4..].starts_with(b"page:") {
+            (crate::nodes::LiteralMode::DirectPage, 4 + 5)
+        } else {
+            (crate::nodes::LiteralMode::SetOrigin, 4)
+        };
+        content
+            .literal(&data[start..], mode, cursor.h, cursor.v)
+            .map_err(|_| ShipoutError::DimensionOverflow { at })
+    }
+
     /// `<Update the values of max_h and max_v; but if the page is too large,
     /// goto done>` (`pdftex.web:15058-15078`), shared verbatim by pages and
     /// forms.  `\voffset`/`\hoffset` are the live source globals for both.
@@ -814,14 +1357,8 @@ impl Vm {
                 })?;
             match node {
                 Node::Char { font, character } => {
-                    let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
-                    resources.add_font(resource, object);
-                    content
-                        .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
-                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
-                    content.print_char(character);
+                    self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
                     let width = self.font(font).char_width(character);
-                    content.advance_char_width(width);
                     cursor.h += width as i64;
                 }
                 Node::Ligature {
@@ -829,14 +1366,8 @@ impl Vm {
                 } => {
                     // Paint the ligature's own character; `list` is only the
                     // diagnostic component text and is never traversed.
-                    let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
-                    resources.add_font(resource, object);
-                    content
-                        .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
-                        .map_err(|_| ShipoutError::DimensionOverflow { at: id })?;
-                    content.print_char(character);
+                    self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
                     let width = self.font(font).char_width(character);
-                    content.advance_char_width(width);
                     cursor.h += width as i64;
                 }
                 Node::HList(child) => {

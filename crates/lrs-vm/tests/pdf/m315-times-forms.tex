@@ -1,0 +1,10 @@
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\font\vf=ptmr7t at 10pt
+\setbox0=\hbox{\vf Formed in a Times VF}
+\pdfxform0
+\setbox1=\hbox{\pdfrefxform\pdflastxform}
+\shipout\vbox{\box1\vskip6pt\hbox{\vf Leaders: \cleaders\hbox{\vf .}\hfill\kern0pt X}}
+\font\copy=ptmr7t at 10pt
+\setbox2=\hbox{\copy copied}\shipout\box2
+\end

@@ -218,8 +218,10 @@ The `[expansion=false]` control passes the same gates.  Evidence:
 
 ## Limits (documented, not silently approximated)
 
-- No VF-local expansion, PK bitmap scaling, TrueType expansion, font
-  transforms/letterspacing, or `\pdfcopyfont`.  Microtype's
+- PK bitmap scaling, TrueType expansion, font transforms/letterspacing, or
+  `\pdfcopyfont`.  VF-local expansion is implemented in the virtual-font
+  slice (`M3-VIRTUAL-FONTS.md`) and therefore is not a no-op or a claim
+  inherited from base expansion.  Microtype's
   `letterspacing`/`\pdfcopyfont` paths remain outside the claim.
 - Manually expanded real TFMs are supported by the same lookup rules and
   gated by `m314-expand-manual` (real `cmr10+20`/`cmr10-20` TFMs and the

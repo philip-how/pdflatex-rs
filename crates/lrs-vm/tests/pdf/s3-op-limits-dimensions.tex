@@ -1,0 +1,26 @@
+\input prelude
+\pdfoutput=1 \pdfpagewidth=320pt \pdfpageheight=300pt
+\pdfhorigin=12pt \pdfvorigin=14pt
+\pdfcompresslevel=0
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\delcode`\(="028300 \delcode`\)="029301 \delcode`\|="26A30C
+\def\vert{\delimiter"26A30C }
+\def\sum{\mathchar"1350 }
+\def\frac#1#2{{#1\over#2}}
+\tenrm
+\hsize=280pt \parindent=0pt \baselineskip=15pt
+\vsize=250pt
+\output={\shipout\box255 \message{[SHIPPED PAGE]}}
+\noindent Display limits under extensible delimiters:
+$$\left\vert\sum_{a=0}^{q-1}\sum_{c=0}^{q-1} x\right\vert$$
+\noindent Nested limits and fractions:
+$$\left(\frac{\mathop{X}\limits_a^b}{\mathop{Y}\limits_c^d}\right)$$
+\noindent Text side scripts: $\left\vert\mathop{X}_{a=0}^{b}\right\vert$.
+\noindent Display nolimits: $\displaystyle\left\vert\mathop{X}\nolimits_{a=0}^{b}\right\vert$.
+\vfill\penalty-10000
+\end

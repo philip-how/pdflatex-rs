@@ -28,6 +28,9 @@ const AWFUL_BAD: i32 = 0x3fff_ffff;
 const MAX_HALFWORD: i32 = 65_535;
 const KERN_FLAG: u8 = 128;
 const STOP_FLAG: u8 = 128;
+/// `pdftex.web` §3615: math nodes at or above this subtype are the
+/// direction (`\beginL`/`\endL`) markers, not ordinary math shifts.
+const L_CODE: u8 = 4;
 
 const VERY_LOOSE_FIT: u8 = 0;
 const LOOSE_FIT: u8 = 1;
@@ -3127,8 +3130,8 @@ impl<'a> LineBreaker<'a> {
         let Some(mut cur) = s else {
             return;
         };
-        let hf;
-        let c;
+        let mut hf;
+        let mut c;
         loop {
             match self.vm.nodes.get(cur).cloned() {
                 Some(Node::Char { font, character }) => {
@@ -3195,11 +3198,34 @@ impl<'a> LineBreaker<'a> {
                         return;
                     }
                 }
+                // pdftex.web §894: a left/right math node belongs to the
+                // punctuation that may precede a word; ordinary math
+                // on/off nodes end the search.
+                Some(Node::Math { subtype, .. }) if subtype >= L_CODE => {
+                    s = self.vm.nodes.link(cur);
+                    if let Some(n) = s {
+                        prev_s = cur;
+                        cur = n;
+                        continue;
+                    } else {
+                        return;
+                    }
+                }
                 _ => return,
             }
             let lc = self.vm.hyph_lc_code(c);
             if lc == 0 {
-                return;
+                // §894: nonletters are skipped while looking for the first
+                // letter.  This is how quoted words (` ``physical'' ') and
+                // words after punctuation reach the pattern matcher.
+                s = self.vm.nodes.link(cur);
+                if let Some(n) = s {
+                    prev_s = cur;
+                    cur = n;
+                    continue;
+                } else {
+                    return;
+                }
             }
             if lc == c || self.vm.eqtb.int_par(UC_HYPH_CODE) > 0 {
                 break;
@@ -3308,6 +3334,7 @@ impl<'a> LineBreaker<'a> {
                 Node::Char { .. } => {}
                 Node::Ligature { .. } => {}
                 Node::Kern { subtype, .. } if *subtype == crate::nodes::NORMAL => {}
+                Node::Math { subtype, .. } if *subtype >= L_CODE => break,
                 Node::Kern { .. }
                 | Node::Whatsit(_)
                 | Node::Glue { .. }

@@ -1,0 +1,350 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-op-limit-dimensions.tex
+(./13-math-op-limit-dimensions.tex (./prelude.tex) display limits: ht=17.50015pt, dp=12.50015pt, wd=15.73608pt
+> \box0=
+\hbox(17.50015+12.50015)x15.73608
+.\mathon
+.\hbox(17.50015+12.50015)x15.73608
+..\vbox(0.0+30.0003)x3.33333, shifted -17.50015
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(15.86108+7.91666)x9.06943
+...\kern1.0
+...\hbox(6.94444+0.0)x9.06943, glue set 2.38889fil, shifted 0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.99998
+...\hbox(5.91666+0.91666)x9.06943
+....\hbox(6.83331+0.0)x9.06943, shifted 0.91666
+.....\teni X
+...\kern1.69446
+...\hbox(4.30554+0.0)x9.06943, glue set 1.89177fil, shifted -0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni a
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.0
+..\vbox(0.0+30.0003)x3.33333, shifted -17.50015
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+.\mathoff
+
+
+! OK.
+l.17 \showbox0
+              
+
+display default limits: ht=17.50015pt, dp=12.50015pt, wd=15.73608pt
+> \box0=
+\hbox(17.50015+12.50015)x15.73608
+.\mathon
+.\hbox(17.50015+12.50015)x15.73608
+..\vbox(0.0+30.0003)x3.33333, shifted -17.50015
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(15.86108+7.91666)x9.06943
+...\kern1.0
+...\hbox(6.94444+0.0)x9.06943, glue set 2.38889fil, shifted 0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.99998
+...\hbox(5.91666+0.91666)x9.06943
+....\hbox(6.83331+0.0)x9.06943, shifted 0.91666
+.....\teni X
+...\kern1.69446
+...\hbox(4.30554+0.0)x9.06943, glue set 1.89177fil, shifted -0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni a
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.0
+..\vbox(0.0+30.0003)x3.33333, shifted -17.50015
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+.\mathoff
+
+
+! OK.
+l.20 \showbox0
+              
+
+text default scripts: ht=11.50009pt, dp=6.50009pt, wd=20.23727pt
+> \box0=
+\hbox(11.50009+6.50009)x20.23727
+.\mathon
+.\hbox(11.50009+6.50009)x20.23727
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(6.83331+0.0)x8.28473, shifted 0.91666
+...\teni X
+..\vbox(13.04553+0.0)x5.28589, shifted 2.47217
+...\hbox(6.94444+0.0)x4.29166, shifted 0.7847
+....\teni b
+...\kern1.79555
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+.\mathoff
+
+
+! OK.
+l.23 \showbox0
+              
+
+display nolimits: ht=11.50009pt, dp=6.50009pt, wd=20.23727pt
+> \box0=
+\hbox(11.50009+6.50009)x20.23727
+.\mathon
+.\hbox(11.50009+6.50009)x20.23727
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(6.83331+0.0)x8.28473, shifted 0.91666
+...\teni X
+..\vbox(13.54553+0.0)x5.28589, shifted 2.47217
+...\hbox(6.94444+0.0)x4.29166, shifted 0.7847
+....\teni b
+...\kern2.29555
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+.\mathoff
+
+
+! OK.
+l.26 \showbox0
+              
+
+nested limits and fractions: ht=29.50026pt, dp=24.50026pt, wd=26.56946pt
+> \box0=
+\hbox(29.50026+24.50026)x26.56946
+.\mathon
+.\hbox(29.50026+24.50026)x26.56946
+..\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 0
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex @
+..\hbox(27.67767+22.67767)x9.06943
+...\hbox(27.67767+22.67767)x9.06943
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(27.67767+22.67767)x9.06943
+.....\vbox(15.86108+7.91666)x9.06943
+......\kern1.0
+......\hbox(6.94444+0.0)x9.06943, glue set 2.38889fil, shifted 0.39235
+.......\glue 0.0 plus 1.0fil minus 1.0fil
+.......\teni b
+.......\glue 0.0 plus 1.0fil minus 1.0fil
+......\kern1.99998
+......\hbox(5.91666+0.91666)x9.06943
+.......\hbox(6.83331+0.0)x9.06943, shifted 0.91666
+........\teni X
+......\kern1.69446
+......\hbox(4.30554+0.0)x9.06943, glue set 1.89177fil, shifted -0.39235
+.......\glue 0.0 plus 1.0fil minus 1.0fil
+.......\teni a
+.......\glue 0.0 plus 1.0fil minus 1.0fil
+......\kern1.0
+.....\kern1.19994
+.....\rule(0.39998+0.0)x*
+.....\kern1.19994
+.....\hbox(15.86108+7.91666)x9.06943, glue set 0.52083fil
+......\glue 0.0 plus 1.0fil minus 1.0fil
+......\vbox(15.86108+7.91666)x8.02779
+.......\kern1.0
+.......\hbox(6.94444+0.0)x8.02779, glue set 1.41147fil, shifted 1.11111
+........\glue 0.0 plus 1.0fil minus 1.0fil
+........\teni d
+........\glue 0.0 plus 1.0fil minus 1.0fil
+.......\kern1.99998
+.......\hbox(5.91666+0.91666)x8.02779
+........\hbox(6.83331+0.0)x8.02779, shifted 0.91666 []
+.......\kern1.69446
+.......\hbox(4.30554+0.0)x8.02779, glue set 1.85011fil, shifted -1.11111
+........\glue 0.0 plus 1.0fil minus 1.0fil
+........\teni c
+........\glue 0.0 plus 1.0fil minus 1.0fil
+.......\kern1.0
+......\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 1
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex A
+.\mathoff
+
+
+! OK.
+l.29 \showbox0
+              
+
+fraction limits: ht=23.50021pt, dp=18.50021pt, wd=15.73608pt
+> \box0=
+\hbox(23.50021+18.50021)x15.73608
+.\mathon
+.\hbox(23.50021+18.50021)x15.73608
+..\vbox(0.0+42.00043)x3.33333, shifted -23.50021
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(21.31505+16.87059)x9.06943
+...\kern1.0
+...\hbox(8.24286+5.04442)x9.06943, glue set 1.93228fil, shifted 0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.20486
+.....\hbox(4.30554+0.0)x5.20486, glue set 0.43866fil
+......\glue 0.0 plus 1.0fil minus 1.0fil
+......\teni c
+......\glue 0.0 plus 1.0fil minus 1.0fil
+.....\kern1.23732
+.....\rule(0.39998+0.0)x*
+.....\kern0.39998
+.....\hbox(6.94444+0.0)x5.20486
+......\teni d
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.11111
+...\hbox(5.91666+0.91666)x9.06943
+....\hbox(6.83331+0.0)x9.06943, shifted 0.91666
+.....\teni X
+...\kern1.66666
+...\hbox(8.24286+5.04442)x9.06943, glue set 1.89177fil, shifted -0.39235
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.28589
+.....\hbox(4.30554+0.0)x5.28589
+......\teni a
+.....\kern1.23732
+.....\rule(0.39998+0.0)x*
+.....\kern0.39998
+.....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+......\glue 0.0 plus 1.0fil minus 1.0fil
+......\teni b
+......\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.0
+..\vbox(0.0+42.00043)x3.33333, shifted -23.50021
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+.\mathoff
+
+
+! OK.
+l.32 \showbox0
+              
+
+ordinary op: ht=7.5pt, dp=2.5pt, wd=13.09724pt
+> \box0=
+\hbox(7.5+2.5)x13.09724
+.\mathon
+.\hbox(7.5+2.5)x13.09724
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\vbox(5.91666+0.91666)x7.54167
+...\hbox(5.91666+0.91666)x7.54167
+....\hbox(6.83331+0.0)x7.54167, shifted 0.91666
+.....\teni Z
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+.\mathoff
+
+
+! OK.
+l.35 \showbox0
+              
+
+ )
+No pages of output.

@@ -5,106 +5,70 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T16:05:42Z: paid work allowed. Next ONE-TIME
-pause verified enabled and bound to this manager thread:
-2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
-At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
-schedule 04:00Z resume. Recheck actual UTC on delayed delivery. Small bounded
-opencode/deepseek-v4.1-flash-free jobs are explicitly allowed during paid
-pauses; no large jobs, automatic paid fallback or other provider bypass.
+Actual UTC checked 2026-11-12T16:13:29Z: paid work allowed. Next one-time
+pause is enabled and bound to this manager thread:
+2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
+At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
+without a paid checkpoint launch, then schedule 04:00Z resume. Recalculate
+from actual UTC on delayed delivery. Small bounded Flash-free tasks are
+explicitly allowed during pricing pauses; scarce quota, no automatic paid
+fallback or another provider as bypass. User budget pause remains lifted.
 
-Automatic Type1 expansion plus persistent font parameter/cache corrections
-are now merged from c68e411629d84e31a8e52f93312426670aeaeb3d. Merged engine
-crates/scripts/Cargo tree is exactly the tested candidate. Schema31 requires
-a new format; headers0..30 reject cleanly. Final suite459passed/0failed/
-12ignored,173lib/240PDF/329gated traces. Log:
-/tmp/opencode/font-glue-cache-schema31/full-suite-final.log.
+Verified font/math integration is now merged from corrected candidate
+`d14bc8b` (tested source `2385fa1`, integration base `6ed6076`/`97f1a6d`).
+Merged crates/scripts/Cargo tree equals the tested candidate exactly.
+Schema 31 unchanged. Final full suite: 478 passed, 0 failed, 16 ignored;
+180 library, 251 PDF, 24 format tests, all 332 gated traces.
+Evidence: /home/philip/Developer/latex-rs-artifacts/vf-local-fixes-2026-11-12/.
 
-Review chain: initial expansion d473b907 found two parameter identity bugs;
-parameter repair0a305c0 fixed these, confirmed by HIGH455eb60c, which found
-missing per-font font_glue caching. Cache repairc68e411 passed focused HIGH
-ca4d45df, /tmp/cache-review-c68e411/REVIEW.md. Independently passed23format,
-5expansion units,1snapshot, genuine31load/actual30rejection and four ordinary
-source differential crosscases. No remaining verified blocker from this chain;
-no new broad audit or duplicate full-suite campaign. Canonical WEB does dump
-dynamic memory; parameter ownership and font_glue are persistent, while
-fontcode/expansion configuration bindings reset on ordinary format load.
+Batched Sol HIGH review c5b0d5e8 covered the complete new VF parser/packet
+interpreter, native shared encoding union, imported face policy and narrow
+array/hyphenation/math corrections. Report /tmp/latex-review-6ed6076/REPORT.md
+found two P2 valid-VF failures: area/name length order and fontless rule
+packets. Manager fixed both in2385fa1, with a new two-page pinned oracle
+covering both plus empty/absent packets. Both original repros and their
+controls independently pass cleanly against pdfTeX at media/streams/144dpi/
+fonts/CMap gates. Other scoped review checks passed, including 11 tests and
+independent packet/state and mixed math/VF comparisons. No extra GPT review
+was spawned for these small corrections. Review's fresh /tmp build ran out
+of tmpfs; final manager build/tests succeeded using a disk-backed TMPDIR.
+Keep TMPDIR=/home/philip/.cache/latex-rs-build-tmp for further builds/tests;
+/tmp is nearly full. Do not delete retained evidence to make room.
 
-Implemented: genuine pdffontexpand, automatic metric variants, level1 hpack
-and level2 breaking, efcode consumer, PDF Tm/base-resource sharing, persistent
-FontParamTableId pool with per-font param_count, per-font lazy spacing cache
-and source-exact invalidation only for writes to named fontdimen2..4. Real
-TFM/reused variants retain own table/cache; newly synthesized auto variants
-share parameter table and copy existing cache once. Sentence extra-space7 is
-live; spaceskip/xspaceskip bypass cache. Previous protrusion final-edge fix
-and all old parent fixtures remain intact.
+New merged behavior: genuine VF packets and nested physical Type1 output,
+VF-local automatic expansion, source fe_tree shared encoding union, and
+imported replacements use source Encoding/Widths/ToUnicode without requiring
+unrelated native map.enc. Native missing map encoding still fails. Ordinary
+math vrule is legal; first-word scanning skips nonletter quote ligatures;
+operator limits contribute height/depth before extensible delimiter sizing.
+All source behavior follows pinned WEB/C, no paper-specific handling.
 
-Fresh genuine schema31 format:
+Combined candidate papers Adam15p, GAN9p and Shor28p pass strict gate,
+normalized streams and EVERY PASS aux. Layout and Ricci also pass after
+manager date-load fix00df138. Evidence and integration record:
+/tmp/opencode/integration-engine-tracks-2026-11-13/;
+docs/trial/INTEGRATION-2026-11-13.md. No claim that all13 or100 documents pass;
+remaining four cases need fresh final-source triage. Earlier original13case
+report docs/trial/CORPUS-READINESS-2026-11-12.md is a historical baseline.
+
+Retained genuine schema31 format (still valid, no new primitive/layout):
 /tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt,11325970bytes,
 SHA2565e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769.
-Map5617 entries (5404numeric,213raw,953tfm). Default unmodified case09microtype
-and expansion=false control clean exit0, strict media/streams/144dpi/font/CMap
-and byte-equal aux pass; /tmp/opencode/font-glue-cache-schema31/{default,noexp}.
-Known genuine format log difference remains dump-statistics tail, not fullM1.
-No whole microtype-option/corpus/VF/TTF/PK/copyfont/tracking parity claim.
+Map5617 (5404numeric,213raw,953tfm). Parameter-pool identities and per-font
+spacing cache persist; fontcode/expansion/VF runtime bindings reset on load.
+Default small microtype probe had passed, not every microtype option.
+Known format-log dump-statistics tail difference remains, not full M1.
 
-Existing-corpus diagnostic7ef1ae9: all13 references compile; original main
-4/13strictgate+target,6/13aux. Actual main source still00df138 (expansion/cache
-and small runtime-date reset); following font/math source features UNMERGED
-pending integration and ONE batched SolHIGH review. No active paid children
-at this checkpoint; next DeepSeek integrates the two exact completed heads.
-
-Font track16822db916bc0749518cbbe29c8a6c0cdd8bed4d,
-t3/fix-imported-font-encoding, includes VF34042c7602de94c15e3ececc50da808ee1781018
-and latesttrialac5efbc. Typed runtimeVfStore/sourcepacketinterpreter handles
-installedTimes/Helvetica/nested/rules/specials/forms/leaders and genuine
-VF-localautomaticexpansion. Physicalfont fe_tree sharedencunion. Typed
-FaceLoadPolicy separates native-mapenc from importedreplacement sourceenc;
-Adam no longerrequires unrelatedmissinggroff.enc. Native missingencstillfatal.
-Schema31unchanged; before/after-first-use VFdump/load gates andretainedformat
-pass. Full474passed0failed12ignored,180lib247PDF24format329gates;
-/tmp/opencode/imported-font-encoding-final/full-suite.log. ActualAdam15pages
-andGAN9pages strictgate+target+PER-PASSaux allpass; raw
-/tmp/opencode/imported-font-encoding-final/{adam,gan}/. Timesoneword/form/
-VFexpansion/nested/sharedenc tests pass. Otherpaperbounds: attention margin
-convertersmissing; resnet misplacedcr; higgs builtinEncodingvariant; bert
-text/destinations. NotallfiveVFpaperspass, no fullcorpusclaim.
-
-Math track3303aace7bb2d0d622b53c9c09f72aaeb7e4a8f6,
-t3/operator-limits-dimensions, includes arraye58a716 andquotedhyphenation
-b8e71feb99755cf7bb0e2aba20eff4464ac4b6ae. VRULE legalmathmode perWEB1074;
-seekfirstwordletter skipsnonletterquotes perWEB894/897; OP_NOADlimits updates
-max_h/max_d perWEB22542-22544 withoutdoubleconversion. Allthree rootcauses
-ordinaryengineflow, no paper-specificfixes. Full462passed0failed16ignored,
-173lib243PDF332gates; /home/philip/Developer/latex-rs-artifacts/
-operator-limits-2026-11-13/tests/oplimit-full-suite.log. ActualunmodifiedShor
-28pages strictgate+target+ALL3PASSaux pass, zeroTeXerrors. Priorp2/3hyphenation
-andp17/20delimiter failures closed. Source extracts+newtraces/PDForacles pass.
-Rootdate00df138 independentlyvalidatedlayout+ricci strict2/2gate+target+aux;
-/home/philip/Developer/latex-rs-artifacts/array-rules-2026-11-12/date-cases/.
-
-Integrationb1cee42f completed6ed607609c6e2d3226a787d2ae60c6de0f16b345,
-t3/integrate-engine-tracks, UNMERGED pending ONE batched SolHIGH review.
-Testedsource97f1a6d; finalheadonlyadds75linedocsrecord. Bothfont16822db and
-math3303aac ancestors; sourcefilesbyteidentical torespectiveparent. Only
-pdf_shipout.rs testadditions conflicted, resolvedadditively; no newenginefix.
-Final477passed0failed16ignored,180lib250PDF24format332gates, exactunion.
-Evidence /tmp/opencode/integration-engine-tracks-2026-11-13/ andversioned
-INTEGRATION-2026-11-13.md. Retained31realmap/runtimeformatgates pass.
-FivepagecombinedTimesVF+quotedhyph+oplimits+mathvrulecrosscase strictgate/
-target/font/aux pass. ActualAdam15p/GAN9p/Shor28p strictgate+target+EVERYPASSaux
-pass; layout+ricci strict2/2pass. Nobroadcorpus/benchmarkcampaign repeated.
-Next batchedHIGHreview newVF parser/executor/sourceencodingunion/importpolicy
-plus narrowarray/hyph/opdimension lifecycle, sourceexactintegers/IDs/reset.
-Do notrerunwhole477suite orpaper campaign; targetedindependentoracles suffice.
-No activepaidDeepSeekchildren; reviewnext, noimplementationstubs/bypass.
-No full100-document/corpus/benchmarkclaim; existing13case campaign isbounded.
-After reviewedmerge fixgenuine remainingcorpusblockers (attention margin-kern
-queries, resnet alignment, higgs physicalEncodingvariant, bert differences).
-No attribution publication withoutfreshsnapshot/rehearsal+finalapproval.
-User budget pause lifted; no new pause requested. Continue autonomously from
-completed results. Attribution offline tools already merged; no publication
-without fresh snapshot/rehearsal and final user approval.
+Next independent implementation tracks: genuine left/right margin-kern
+queries needed by Attention, and physical Type1 encoding-parser variant
+blocking Higgs. Reproduce against corrected merged source before changing
+anything. ResNet alignment and BERT layout remain to triage; array fixes
+may change their earlier status. DeepSeek engineers and runs routine checks;
+one batched HIGH review per coherent completed integration, no duplicate
+full campaigns. Checkpoint/push every5min, hardstop00:55Z in every paid brief.
+No active paid child at this checkpoint. No PRs/Actions. Attribution tools
+remain offline preparation only: fresh snapshot/rehearsal and concrete
+final approval required before publishing a history rewrite.
 
 ## Operating lessons
 
