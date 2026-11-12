@@ -45,6 +45,16 @@ Raster gate: 144 dpi. Per-process timeout: 120 s. Reference and candidate
 receive identical external BibTeX/makeindex output and exactly the
 reference's pass count. No `--prepared`, no `lmodern` injection.
 
+Source variants: every case ran `unmodified`. `gan` and `higgs` therefore
+carry the harness's distinct `unmodified+compile-fix` label: `gan` uses the
+recorded `\newcommand` -> `\providecommand` fix in `adversarial.tex`;
+`higgs` removes the redundant in-group `graphicx` load in
+`preprintcover.sty` and stages the 15 EPS figures with the same `epstopdf`
+output for both engines. These edits are in
+`bench/texbench/corpus/compile-fixes.json`, are applied identically to the
+reference and candidate, and are not source fixes made by this task. All
+source trees matched their committed `sources.lock.json` hashes.
+
 Tool availability: `biber` and `synctex` are not installed on this host, but
 no selected case uses a `.bcf` or needs SyncTeX; all references compiled
 with BibTeX only. `groff.enc` is also absent (`kpsewhich groff.enc` exits
@@ -78,6 +88,9 @@ Raw artifacts (outside git):
 All 13 cases finished; there is no `INCOMPLETE` marker. All 13 references
 compiled successfully. There are **no reference-unavailable cases** in this
 run, and no corpus sources or TinyTeX packages were downloaded or installed.
+The documented `--candidate vm --format` adapter worked as written; no
+harness workaround, prepared variant, or production subprocess fallback was
+used.
 
 ## Actual result matrix
 
