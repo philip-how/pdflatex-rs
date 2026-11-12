@@ -266,7 +266,7 @@ impl Vm {
     }
 
     /// §1173: `check that another $ follows`.
-    fn check_another_dollar(&mut self) {
+    pub(crate) fn check_another_dollar(&mut self) {
         self.get_x_token();
         if self.cur_cmd != MATH_SHIFT {
             self.print_err("Display math should end with $$");
@@ -449,7 +449,7 @@ impl Vm {
     }
 
     /// §1173: `resume_after_display`.
-    fn resume_after_display(&mut self) {
+    pub(crate) fn resume_after_display(&mut self) {
         if self.eqtb.cur_group != MATH_SHIFT_GROUP {
             self.print_err("This can't happen (display)");
             self.help(&["I'm broken. Please show this to someone who can fix it."]);
@@ -536,7 +536,7 @@ impl Vm {
     }
 
     /// §1173: `flush_math`.
-    fn flush_math(&mut self) {
+    pub(crate) fn flush_math(&mut self) {
         let head = self.cur_list.head.take();
         self.cur_list.tail = None;
         self.nodes.flush_node_list(head);
