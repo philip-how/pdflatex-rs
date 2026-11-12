@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T19:23:30Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T19:44:10Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -94,11 +94,22 @@ Fresh32formatforallnewquery/everyjob/UTF8cases:
 No newformatneededjustforintegration. Base mainengine remains738ce55/schema31,
 478tests/332gates untilreviewedmerge. Do notclaimallnewfeaturesalreadymain.
 
-NextDeepSeekintegrationexact5911884+efa4cd7 overlatestmain d6eecf9, retainall
-parenttests/vendorpatch/harnesssource, verifyfullunion (~490passed17ignored,
-335gates) andselectedrealpapers/retainedformat/highfont-IDreload. No new
-features/broadcorpus/benchmark. ThenONEfocusedbutcoherentSolHIGH review.
-Noactivepaidchildatthischeckpoint; integrationnext. Hardstop00:55Z verified.
+Integration26fead54 completed75f8474a56c261c401a78b7fd18118d8ba647169,
+t3/trial-core-pdf-integration, UNMERGED. Exact5911884+efa4cd7 mergedwithout
+textualconflicts over02dda58; no newfeatures/sourcefixes. Full490passed0failed
+17ignored335gates; workspace no-run passes native+legacyf64fork. HighfontID
+299fontdump/reload preservesmacroandfontreselect. Fresh32/retained31map+reset
+andrawUTF8vsASCIIlegacybehaviors verified. Fulltexbench63OK1skip. Actual
+Attention15pagesgate+target+EVERYPASSaux+allrasters exact; ResNet12pagesclean
+withp1/11linebreakgaps; Higgs41pagescleanwithfloat/figure/link/auxgaps, NBSP
+andoldfontnamespace/parsererrorsgone. RecordINTEGRATION-CORE-PDF-2026-11-13.md,
+raw /home/philip/Developer/latex-rs-artifacts/core-pdf-integration-2026-11-13/.
+Next ONEbatchedexplicitSolHIGH: everyjob/printabilityfootercompat/highfontslots/
+Type1grammar/marginhelpers/f64vendorprecision/harnesscontract andSKEPTICAL
+alignmentdebt firstdivergence proof. Do notrerunfull490suite/papercampaign;
+independenttargetedcrosscasesandretainedlogs suffice. Do notapprovealignment
+state merelybecauseResNetcompiles. NoactivepaidDeepSeekchildren; reviewnext.
+Hardstop00:55Z remainsenabled/bound, no pricingchainchange.
 BERTlayout,ResNetlinebreaks,Higgsfloatdrift remaingenuinefuturework, notgate
 passes. Alloriginal13referencecasescompile; no100docacceptanceclaim. NoPRs/
 Actions. Attributionstillofflineonly,freshsnapshot/rehearsal+approvalbefore
