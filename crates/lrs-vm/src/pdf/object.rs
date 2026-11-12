@@ -576,6 +576,11 @@ impl ObjectStore {
         let first = header.len();
         let mut data = header;
         data.extend_from_slice(&payload);
+        // `sup_pdf_os_buf_size` (`pdftex.web:15352`): the source grows the
+        // object-stream buffer up to this hard limit and then overflows.
+        if data.len() > 5_000_000 {
+            return Err("PDF object stream buffer overflow".to_string());
+        }
         let (compressed, filter) = crate::pdf::compress_bytes(&data, self.stream_compress_level);
         Ok(crate::pdf::stream_body_with_header(
             &compressed,

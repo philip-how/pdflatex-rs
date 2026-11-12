@@ -478,7 +478,18 @@ impl PdfDocument {
         // import time.  The shared descriptors/programs are written only
         // after every native and imported reference has contributed, so a
         // subset is the union over all users of one source program.
-        for font in &self.fonts {
+        let mut descriptor_order: Vec<usize> = (0..self.fonts.len()).collect();
+        descriptor_order.sort_by(|a, b| {
+            let ka = &self.fonts[*a].face.descriptor_key;
+            let kb = &self.fonts[*b].face.descriptor_key;
+            (ka.program.font_file.as_slice(), ka.slant, ka.extend).cmp(&(
+                kb.program.font_file.as_slice(),
+                kb.slant,
+                kb.extend,
+            ))
+        });
+        for index in descriptor_order {
+            let font = &self.fonts[index];
             font_cache.mark_native_used(
                 objects,
                 &font.face.clone(),

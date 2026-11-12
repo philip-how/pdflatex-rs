@@ -138,7 +138,7 @@ migration is needed because no new persistent meaning exists.
 
 Final local verification at this head:
 `cargo test -j1 -p lrs-vm -p lrs-kpse` = 506 passed, 0 failed, 19 ignored;
-log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final3-2026-11-12.log`.
+log `/home/philip/.cache/latex-rs-build-tmp/objstm-full-final4-2026-11-12.log`.
 The existing schema-32 format
 `/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt`
 (SHA-256 `32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d`)
@@ -155,8 +155,13 @@ schema-32 format:
   true (2 passes, zero differences);
 - reference SHA-256 `75b3ad6f181941f51caae88227cc603a1c57d0c3ae5678ba64ca48461bfa571b`
   (unchanged pinned reference);
-- candidate SHA-256 `d632fce486db01ed07f421a07af4555e1b877cdbcaf29e27915bf434761c5967`;
-- evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-beamer-pilot-final-2026-11-12/`.
+- candidate SHA-256 `4279a018c218be8c7873ee0f832e9af742fc9758bb7df2436f238100ac50b8f7`;
+- evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-beamer-order-2026-11-12/`.
+
+The release binary (`target/release/lrs-vm`, SHA-256
+`c1a65e5c2f91cda29f9a4178431f077686c9ea569b909cd198c607e20781a196`)
+reproduced the same 31-page pass and candidate SHA-256; evidence
+`/home/philip/.cache/latex-rs-build-tmp/objstm-release-final-2026-11-12/`.
 
 The 2-page real Beamer fixture with `\pdfobjcompresslevel=0` remains the
 compression-neutral lifecycle control; it is not the default pilot
@@ -175,8 +180,7 @@ Default-compression controls on existing unmodified sources:
   aux, 9/9 target pages identical (after merging the latest trial's
   separate InfoDict-copy fix).
 
-Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-controls-final-2026-11-12/`
-and `/home/philip/.cache/latex-rs-build-tmp/objstm-attention-control-2026-11-12/`.
+Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-release-final-2026-11-12/`.
 
 ## Limits
 
