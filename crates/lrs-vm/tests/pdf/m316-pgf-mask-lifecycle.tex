@@ -1,0 +1,57 @@
+% M3.16 PGF transparency-mask resource lifecycle at the pdfTeX source layer.
+% Mirrors pgfsys-pdftex.def: a fading form is wrapped by an immediate
+% transparency-group form; the ExtGState is named from \pdflastxform and
+% installed once, then reused by a nested form and on a later page.
+\input prelude
+\def\space{ }
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=100bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+
+% PGF reserves its page-resource objects at setup.
+\pdfobj reserveobjnum \edef\extgsnum{\the\pdflastobj}
+\pdfobj reserveobjnum \edef\patternnum{\the\pdflastobj}
+\pdfobj reserveobjnum \edef\colspaceobjnum{\the\pdflastobj}
+\edef\pageres{/ExtGState \extgsnum\space 0 R
+  /Pattern \patternnum\space 0 R
+  /ColorSpace \colspaceobjnum\space 0 R}
+\expandafter\pdfpageresources\expandafter{\pageres}
+
+% 1. Fading source form, like \pgfsys@fadingfrombox.
+\setbox0=\vbox{\hrule width 20bp height 10bp depth 0bp}
+\pdfxform resources {/ExtGState << /pgf@ca0.7 << /ca 0.7 >> >>} 0
+\edef\fadeform{\the\pdflastxform}
+\message{FADE=\fadeform}
+
+% 2. Mask installation: immediate transparency-group form around the fade.
+\setbox2=\hbox{\pdfrefxform \fadeform}
+\immediate\pdfxform attr {/Group << /S /Transparency /CS /DeviceGray >>} 2
+\edef\maskform{\the\pdflastxform}
+\edef\maskkey{/pgfsmask\maskform}
+\message{MASK=\maskform}
+\message{KEY=\maskkey}
+
+% 3. The PGF ExtGState body, written at the reserved source object number.
+\edef\extgsbody{<< \maskkey\space
+  << /SMask << /S /Luminosity /G \maskform\space 0 R >> >> >>}
+\immediate\pdfobj useobjnum \extgsnum {\extgsbody}
+
+% A nested form uses the same installed mask resource.
+\setbox4=\hbox{\kern 2bp\vrule width 6bp height 4bp depth 0bp}
+\edef\nestedres{/ExtGState << \maskkey\space
+  << /SMask << /S /Luminosity /G \maskform\space 0 R >> >> >>}
+\pdfxform resources {\nestedres} 4
+\edef\nestedform{\the\pdflastxform}
+\message{NESTED=\nestedform}
+
+\edef\usemask{q \maskkey\space gs}
+\shipout\vbox{%
+  \hbox{\pdfliteral{\usemask}%
+        \pdfrefxform \nestedform \pdfliteral{Q}}%
+  \hbox{\pdfliteral{\usemask}%
+        \pdfrefxform \maskform \pdfliteral{Q}}}
+% Reuse must not install or allocate a new mask form.
+\message{REUSE=\the\pdflastxform}
+\shipout\vbox{\hbox{\pdfliteral{\usemask}%
+                     \pdfrefxform \maskform \pdfliteral{Q}}}
+\end

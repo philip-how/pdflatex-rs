@@ -1783,6 +1783,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
         "m37-byte-dicts",
         "m37-deferred-tokens",
         "m37-live-compress",
+        "m316-pgf-mask-lifecycle",
     ] {
         let path = pdf_dir().join("oracle").join(format!("{name}.pdf"));
         let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -4671,6 +4672,58 @@ fn force_source_date_warnings_match_initex_date_initialization() {
             );
         }
     }
+}
+
+#[test]
+fn pgf_transparency_mask_lifecycle_uses_source_form_object_number() {
+    // Mirrors pgfsys-pdftex.def: the ExtGState key is /pgfsmask followed by
+    // \the\pdflastxform, the mask is installed once, and later uses in a
+    // nested form and on another page reuse the same form/resource.
+    let run = run_clean("m316-pgf-mask-lifecycle", "m316-pgf-mask-lifecycle");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    for expected in ["FADE=4", "MASK=5", "KEY=/pgfsmask5", "NESTED=8", "REUSE=8"] {
+        assert!(
+            run.log.contains(expected),
+            "missing source query {expected:?}:\n{}",
+            run.log
+        );
+    }
+    assert_eq!(
+        run.log.matches("MASK=5").count(),
+        1,
+        "mask installation must happen once:\n{}",
+        run.log
+    );
+    let page1 = page_stream(&run, 0);
+    let page2 = page_stream(&run, 1);
+    assert_eq!(
+        page1.matches("/pgfsmask5 gs").count(),
+        2,
+        "page 1 must use the installed mask in both the nested and direct form:\n{page1}"
+    );
+    assert_eq!(
+        page2.matches("/pgfsmask5 gs").count(),
+        1,
+        "page 2 must reuse the same mask name:\n{page2}"
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/pgfsmask5 << /SMask << /S /Luminosity /G 5 0 R >> >>"),
+        "8-bit mask resource does not name its source form object:\n{text}"
+    );
+    assert!(
+        text.contains("/Group << /S /Transparency /CS /DeviceGray >>"),
+        "mask form is not a DeviceGray transparency group:\n{text}"
+    );
+    let oracle =
+        fs::read(pdf_dir().join("oracle/m316-pgf-mask-lifecycle.pdf")).expect("read mask oracle");
+    assert_eq!(
+        normalized_objects(&pdf),
+        normalized_objects(&oracle),
+        "mask lifecycle object graph differs from pinned pdfTeX"
+    );
 }
 
 #[test]

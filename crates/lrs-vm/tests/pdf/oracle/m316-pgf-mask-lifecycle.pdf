@@ -1,0 +1,201 @@
+%PDF-1.4
+%ÐÔÅØ
+5 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/Group << /S /Transparency /CS /DeviceGray >>
+/BBox [0 0 20 10]
+/FormType 1
+/Matrix [1 0 0 1 0 0]
+/Resources 6 0 R
+/Length 27        
+>>
+stream
+q
+1 0 0 1 0 0 cm
+/Fm1 Do
+Q
+
+endstream
+endobj
+4 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/BBox [0 0 20 10]
+/FormType 1
+/Matrix [1 0 0 1 0 0]
+/Resources 7 0 R
+/Length 19        
+>>
+stream
+q
+0 0 20 10 re f
+Q
+
+endstream
+endobj
+7 0 obj
+<<
+/ExtGState << /pgf@ca0.7 << /ca 0.7 >> >>
+/ProcSet [ /PDF ]
+>>
+endobj
+6 0 obj
+<<
+/XObject << /Fm1 4 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+1 0 obj
+<< /pgfsmask5 << /SMask << /S /Luminosity /G 5 0 R >> >> >>
+endobj
+11 0 obj
+<<
+/Length 156       
+>>
+stream
+1 0 0 1 10 86 cm
+q /pgfsmask5 gs
+q
+1 0 0 1 0 0 cm
+/Fm3 Do
+Q
+1 0 0 1 8 0 cm
+Q
+1 0 0 1 -8 -10 cm
+q /pgfsmask5 gs
+q
+1 0 0 1 0 0 cm
+/Fm2 Do
+Q
+1 0 0 1 20 0 cm
+Q
+
+endstream
+endobj
+10 0 obj
+<<
+/Type /Page
+/Contents 11 0 R
+/Resources 9 0 R
+/MediaBox [0 0 200 100]
+/Parent 12 0 R
+>>
+endobj
+8 0 obj
+<<
+/Type /XObject
+/Subtype /Form
+/BBox [0 0 8 4]
+/FormType 1
+/Matrix [1 0 0 1 0 0]
+/Resources 13 0 R
+/Length 32        
+>>
+stream
+q
+1 0 0 1 2 0 cm
+0 0 6 4 re f
+Q
+
+endstream
+endobj
+13 0 obj
+<<
+/ExtGState << /pgfsmask5 << /SMask << /S /Luminosity /G 5 0 R >> >> >>
+/ProcSet [ /PDF ]
+>>
+endobj
+9 0 obj
+<<
+/ExtGState 1 0 R /Pattern 2 0 R /ColorSpace 3 0 R
+/XObject << /Fm3 8 0 R /Fm2 5 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+16 0 obj
+<<
+/Length 78        
+>>
+stream
+1 0 0 1 10 80 cm
+q /pgfsmask5 gs
+q
+1 0 0 1 0 0 cm
+/Fm2 Do
+Q
+1 0 0 1 20 0 cm
+Q
+
+endstream
+endobj
+15 0 obj
+<<
+/Type /Page
+/Contents 16 0 R
+/Resources 14 0 R
+/MediaBox [0 0 200 100]
+/Parent 12 0 R
+>>
+endobj
+14 0 obj
+<<
+/ExtGState 1 0 R /Pattern 2 0 R /ColorSpace 3 0 R
+/XObject << /Fm2 5 0 R >>
+/ProcSet [ /PDF ]
+>>
+endobj
+12 0 obj
+<<
+/Type /Pages
+/Count 2
+/Kids [10 0 R 15 0 R]
+>>
+endobj
+17 0 obj
+<<
+/Type /Catalog
+/Pages 12 0 R
+>>
+endobj
+18 0 obj
+<<
+/Producer (pdfTeX-1.40.29)
+/Creator (TeX)
+/CreationDate (D:20261113090541+11'00')
+/ModDate (D:20261113090541+11'00')
+/Trapped /False
+/PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) kpathsea version 6.4.2)
+>>
+endobj
+xref
+0 19
+0000000002 65535 f 
+0000000567 00000 n 
+0000000003 00000 f 
+0000000000 00000 f 
+0000000245 00000 n 
+0000000015 00000 n 
+0000000502 00000 n 
+0000000421 00000 n 
+0000000964 00000 n 
+0000001263 00000 n 
+0000000857 00000 n 
+0000000642 00000 n 
+0000001750 00000 n 
+0000001152 00000 n 
+0000001634 00000 n 
+0000001526 00000 n 
+0000001389 00000 n 
+0000001816 00000 n 
+0000001867 00000 n 
+trailer
+<< /Size 19
+/Root 17 0 R
+/Info 18 0 R
+/ID [<AA610F721D40C4A3E4A61A2AB820122F> <AA610F721D40C4A3E4A61A2AB820122F>] >>
+startxref
+2128
+%%EOF
