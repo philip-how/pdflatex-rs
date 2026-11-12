@@ -995,7 +995,15 @@ pub fn write_references(
             &source_obj,
             &mut body,
         )?;
-        objects.put(id, body);
+        objects.put_level(
+            id,
+            body,
+            if matches!(source_obj, Object::Stream(_)) {
+                0
+            } else {
+                2
+            },
+        );
         source.written.insert(id);
     }
     source.queue.clear();
@@ -1382,9 +1390,10 @@ fn write_replacement_font(
         .entry(info.descriptor_ref)
         .or_insert(descriptor_id);
 
-    let encoding_id = objects.add(
+    let encoding_id = objects.add_level(
         PdfObjectKind::Other,
         crate::pdf::sourcefont::encoding_differences(&info.encoding),
+        1,
     );
 
     let mut body = b"<<\n".to_vec();
@@ -1418,7 +1427,7 @@ fn write_replacement_font(
     );
     let id = objects.reserve(PdfObjectKind::Other);
     source.map.insert(font_id, id);
-    objects.put(id, body);
+    objects.put_level(id, body, 2);
     Ok(id)
 }
 

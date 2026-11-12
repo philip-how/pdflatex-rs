@@ -881,13 +881,12 @@ impl FontCache {
                     filter,
                     format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n").as_bytes(),
                 ),
-            );
-            let state = self.descriptors.get_mut(&key).expect("collected above");
+            );            let state = self.descriptors.get_mut(&key).expect("collected above");
             state.tag = tag.clone();
             state.charset = charset.clone().unwrap_or_default();
             let name = tagged_name(&face.ps_name, tag.as_deref());
             if let Some(name_object) = shared.name {
-                objects.put(name_object, format!("/{name}").into_bytes());
+                objects.put_level(name_object, format!("/{name}").into_bytes(), 1);
             }
             let charset_block = if face.subsetted && !omit_charset {
                 charset.as_ref().map(|chars| {
@@ -903,7 +902,7 @@ impl FontCache {
                 None
             };
             let descriptor = descriptor_body(&face, &style, &name, charset_block, shared.font_file);
-            objects.put(shared.descriptor, descriptor);
+            objects.put_level(shared.descriptor, descriptor, 1);
         }
         Ok(())
     }

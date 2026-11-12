@@ -1,0 +1,10 @@
+% M3.10 16-bit PNG at PDF 1.5: \pdfimagehicolor=1 keeps 16-bit components.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=2
+\pdfminorversion=5
+\pdfpagewidth=80pt \pdfpageheight=60pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\pdfximage width 20pt height 20pt {rgb16.png}\edef\imone{\the\pdflastximage}
+\pdfximage width 10pt height 10pt {rgba16.png}\edef\imtwo{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\imone\pdfrefximage\imtwo}
+\end

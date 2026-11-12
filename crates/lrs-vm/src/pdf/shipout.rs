@@ -559,10 +559,9 @@ impl Vm {
             .map_err(|count| ShipoutError::UnmatchedPdfSaves { count, form: false })?;
 
         // `<Write out pending raw objects>` runs in `<Finish shipping>`, after
-        // traversal and before the resources dictionary.  Duplicates are
-        // harmless: `is_obj_written` skips an object already emitted.
+        // the Page object and its Parent Pages allocation; defer it until
+        // then so object-stream container numbers match the source.
         let pending = std::mem::take(&mut self.pdf_pending_objects);
-        self.write_pending_raw_objects(&pending)?;
 
         // Page attributes and resources are read when the page object and
         // resources dictionary are written, i.e. after traversal.  Deferred
@@ -577,11 +576,16 @@ impl Vm {
         // `<Generate parent pages object>` happens while the source writes
         // the Page object, before pending marks.  A link action that
         // references a forward page/destination therefore allocates after the
-        // new Pages object, exactly as pdfTeX does.
+        // new Pages object, exactly as pdfTeX does.  Begin the Page object
+        // first: its object-stream container consumes an object number before
+        // the Pages object (`pdf_begin_dict` precedes the `/Parent` field).
+        self.state.pdf_objects.begin_object(build.page, 1);
         self.pdf_doc
             .as_mut()
             .expect("initialized above")
             .ensure_pages(&mut self.state.pdf_objects, total_pages);
+        // `<Write out resource lists>` begins with pending raw objects.
+        self.write_pending_raw_objects(&pending)?;
         // The Page dictionary reads `pdf_page_group_val` while it is written,
         // before `<Write out resource lists>` in the source.  Our page/finish
         // order is deferred, so capture the traversal-time value before form
@@ -1155,6 +1159,11 @@ impl Vm {
     /// the PDF file and freeze version/output/draft, but only a shipout fixes
     /// the page-level decimal/magnification/compression settings.
     pub(crate) fn start_pdf_output(&mut self) -> Result<(), ShipoutError> {
+        // Also refresh after output has opened: fixed object-compression
+        // eligibility does not freeze the live stream-compression parameter.
+        self.state
+            .pdf_objects
+            .set_stream_compress_level(self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE));
         if self.pdf_doc.is_some() {
             return self.validate_fixed_pdf_config();
         }
@@ -1188,11 +1197,24 @@ impl Vm {
             self.assign_int_par(PDF_MINOR_VERSION_CODE, 4, true);
             minor = 4;
         }
-        // Object streams are a later layer.  This first slice intentionally
-        // emits a conventional xref table even when \pdfobjcompresslevel is
-        // positive (the documented deviation in M3-SHIPOUT.md), so the
-        // pdflatex default value 2 does not fail an otherwise valid page.
-        let _objcompress = self.eqtb.int_par(PDF_OBJCOMPRESSLEVEL_CODE);
+        // `<Set fix_int...>`/object-stream gate (`pdftex.web:15489-15500`).
+        // The value is clamped (not an error), and a positive level with a
+        // fixed version below 1.5 is disabled with the source warning.
+        let mut objcompress_level = self
+            .eqtb
+            .int_par(PDF_OBJCOMPRESSLEVEL_CODE)
+            .clamp(0, 3);
+        if !((major > 1) || minor >= 5) && objcompress_level > 0 {
+            self.pdf_warning_web(
+                "Object streams",
+                b"\\pdfobjcompresslevel > 0 requires PDF-1.5 or greater. Object streams disabled now.",
+                true,
+                true,
+            );
+            objcompress_level = 0;
+        }
+        // A positive `\pdfdraftmode` forces both compression levels to zero in
+        // `fix_pdf_draftmode`; draft output itself remains a later layer.
         if self.eqtb.int_par(PDF_DRAFTMODE_CODE) != 0 {
             return Err(ShipoutError::UnsupportedConfig(
                 "\\pdfdraftmode (draft output is later)",
@@ -1216,11 +1238,15 @@ impl Vm {
                 output_mode: self.eqtb.int_par(PDF_OUTPUT_CODE),
                 decimal_digits: digits,
                 compress_level,
+                objcompress_level,
                 major_version: major,
                 minor_version: minor,
                 mag: 1000,
             },
         ));
+        self.state
+            .pdf_objects
+            .configure_object_streams(objcompress_level, compress_level);
         Ok(())
     }
 
@@ -2006,6 +2032,10 @@ impl Vm {
         // Source order: `pdf_last_resources := pdf_new_objnum` first, then
         // the form dictionary/stream and traversal.
         let resources_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+        // `<Write out Form stream header>` starts the form stream before
+        // traversal; record that output point while keeping the bytes for the
+        // source write point below.
+        self.state.pdf_objects.begin_object(id, 0);
         let config = *self.pdf_doc.as_ref().expect("started").config();
         let digits = config.decimal_digits;
         let attr = def
@@ -2094,7 +2124,7 @@ impl Vm {
             &image_refs,
             image_procset,
         );
-        self.state.pdf_objects.put(resources_object, resources_body);
+        self.state.pdf_objects.put_level(resources_object, resources_body, 1);
 
         let mut header = b"/Type /XObject\n/Subtype /Form\n".to_vec();
         if let Some(attr) = attr {
@@ -2548,7 +2578,7 @@ impl Vm {
                     body.extend_from_slice(
                         b"<</Type/Group /S/Transparency /CS/DeviceRGB /I true>>",
                     );
-                    self.state.pdf_objects.put(group, body);
+                    self.state.pdf_objects.put_level(group, body, 2);
                 }
             }
         }
@@ -2949,7 +2979,7 @@ impl Vm {
                     message: "PDF inclusion: /Group dict missing",
                 })?;
             }
-            self.state.pdf_objects.put(group_id, group_body);
+            self.state.pdf_objects.put_level(group_id, group_body, 2);
         }
         import::write_references(&mut source, &mut self.state.pdf_objects).map_err(|error| {
             ShipoutError::PdfError {
@@ -3091,6 +3121,9 @@ impl Vm {
             return Err(ShipoutError::UnresolvedRawObject(id));
         };
         let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        self.state
+            .pdf_objects
+            .set_stream_compress_level(compress_level);
         // `s := tokens_to_string(obj_obj_data(n)); delete_toks(...)`
         // (`pdftex.web:19451-19456`).  Rendering happens now, with the live
         // `\escapechar` and printer state; the definition kept tokens.
@@ -4072,7 +4105,7 @@ impl Vm {
             self.print_ln();
             self.print_ln();
             let body = format!("[{} 0 R /Fit]", first_page.0).into_bytes();
-            self.state.pdf_objects.put(id, body);
+            self.state.pdf_objects.put_level(id, body, 1);
             self.state.pdf_objects.mark_defined(id);
         }
     }

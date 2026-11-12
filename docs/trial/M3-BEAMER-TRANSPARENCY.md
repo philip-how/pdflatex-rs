@@ -6,6 +6,14 @@ engine output, source documents, or the pilot counts.  It adds source-exact
 regression fixtures for the PGF mask lifecycle and records why the default
 Beamer run still differs at the strict stream-target level.
 
+> **Update 2026-11-13 (object-stream backend):** the declared
+> `\pdfobjcompresslevel` deviation is now closed in
+> `docs/trial/M3-PDF-OBJECT-STREAMS.md`.  Replaying the same unmodified
+> 31-page default source with genuine `/ObjStm`/`/XRef` output passes gate,
+> target, visual, structure, 31/31 target pages and every-pass aux; PGF mask
+> keys now match because container allocation matches the source.  The
+> historical diagnosis below is retained unchanged.
+
 ## Root and first source divergence
 
 PGF does not invent mask numbers itself.  `pgfsys-pdftex.def` installs a
@@ -132,7 +140,8 @@ suite is green (`full-vm-kpse.log` in the evidence directory above).
   a resource-lifecycle fix, and is outside this task.  Renaming masks,
   subtracting one from object numbers, stripping resources, or forcing
   `\pdfobjcompresslevel=0` in the actual case would be calibration/workaround
-  and was not done.
+  and was not done.  (The genuine backend was implemented in the separate
+  object-stream task; see the update note above.)
 - The strict target is defined as identical content tokens, so it cannot pass
   while object compression differs.  The gate includes resource keys even
   though the PLAN gate text does not list arbitrary ExtGState key names; that

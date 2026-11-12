@@ -14,39 +14,39 @@ from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
 
-Current checkpoint: pilot docs merge 6be0699 (engine merge 4575410), 498 passed,
-0 failed, 18 ignored, 338 gated traces; reader review is GO and merged.
-Active paid task cancellation IDs (recovered from delegation records):
-Object-stream task9cf65f0f completed25ae926, feature unmerged; review next.
-Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
-Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
-Microtype task3f81e64f completed diagnostic-only5d423d8, no engine fix.
-Do not poll or duplicate these tasks; completion wakes this manager.
-Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
-Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
+Current checkpoint: reviewed object-stream output25ae926 plus parent repair
+cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
+merge tree exactly matches final tested correction. Full508passed0failed19
+ignored, all338gatedtraces and formatreload. Two real-format Beamer controls
+(default objectstreams + level0) explicitly pass2/2. Full log:
+/home/philip/.cache/latex-rs-build-tmp/objstm-compression-fix-full-verified.log.
+Independent HIGH reviewa823de2d found one P2: final compression retroactively
+changed member prefixes and flushed streams. Parent resolved locally: capture
+member policy atbegin and container compression atflush; read liveparameter
+before final missing destinations/catalog/Info/xref. Seven fixtures red on
+baseline and green afterfix; no oldgolden/normalizer/gate changes. Missingdest
+case compares member/prefix/filter timing across existing link whitespace;
+other six compare exact membertable offsets too. Review report:
+/home/philip/.cache/latex-rs-build-tmp/objstm-codex-review-25ae926/REPORT.md.
+Correction evidence homecache/objstm-compression-fix/; no schema rebuild.
+Actual default31-page Beamer and Attention/DCGAN/DenseNet controls passed
+at candidate; corrected smallBeamer gates rerun. No new broadcorpus claim.
 
-Output ObjStm candidate t3/pdf-object-stream-output at25ae926593a13ef46daecf1e165d33ac3f9d7d14
-is pushed/clean; main4d44d8d ancestor. Source/runtime only, schema32 retained.
-Supplied full507/0/19, actual default31-pageBeamer gate+target+aux pass;
-source query IDs/masks match. Attention/DCGAN/DenseNet controls pass. New
-xref type0/1/2 and levels1/2/3, chunk100, allocation ordering tests supplied.
-One old deliberate conventional-xref boundary assertion replaced; level0
-fixtures retained. Focused batched SolHIGH review active:
-node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3Aa823de2d-2a72-4d29-bf18-df1cbd9ab3e0
-Review completed REQUEST CHANGES: one P2 live compression timing. Parent
-fixed locally on t3/fix-object-stream-compression-timing a87244a/cdad5a5
-in completed review checkout t3-fe00b5bf; no new engineering delegate.
-Per-member debug prefix + per-container flush compression captured; live
-parameter synchronized before output and final missing-destination writes.
-Seven oracle cases red baseline/green fixed; final full suite still running,
-feature UNMERGED until green. Report objstm-codex-review-25ae926/REPORT.md;
-evidence objstm-compression-fix/ and full-verified.log under home build cache.
-Linebreak5d423d8 preserves diagnostic/report+ignored RED test, not a fix:
-first pretolerance second-line break b=10001 vs88; inputs identical, extra
-78447sp left-protrusion term at opening-quote ligature. Character-specific
-hack discarded. Next decisive work source total_pw versus cal_margin_kern_var,
-matching-reference instrumentation if practical; no guessed adjustment.
-No active paid children at this checkpoint; only manager's own tests running.
+No active paid children at this checkpoint. Completed task references:
+- ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
+- Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
+  02a08b0; both report merges recorded below.
+- Linebreak3f81e64f completed diagnostic-only5d423d8, pushed UNVERIFIED
+  t3/paragraph-expansion-root; no engine fix. Its report and ignored RED
+  test remain on that feature, not accepted as a green regression.
+  First pretolerance second-line break b=10001 vs88; inputs identical,
+  extra78447sp left-protrusion at opening-quote ligature. Specific hack
+  discarded. Next source total_pw versus cal_margin_kern_var clarification,
+  matching-reference instrumentation if practical; no guessed adjustment.
+At pause enumerate/recover cancellation IDs from delegation records; task_cancel
+only, preserveWIP without paid checkpoint. Next verified enabled/bound pause:
+2026-11-13T00:55:00.000Z; stop/checkpoint implementation by00:40Z. New paid
+launches require UTC/schedule verification and hardstop in every brief.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
 38 reference passes, 5 reference-unavailable, 3 XeLaTeX excluded. Total 33

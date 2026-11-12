@@ -55,6 +55,105 @@ const EXPECTED_INSTALLS: [&str; 6] = [
 ];
 
 #[test]
+#[ignore = "requires LRS_REAL_FORMAT and the committed default-compression beamer oracle"]
+fn real_beamer_default_object_streams_keep_mask_object_numbers() {
+    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let dir = std::env::temp_dir().join(format!("lrs-beamer-objstm-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("create fixture dir");
+    fs::copy(
+        repo_root().join("crates/lrs-vm/tests/beamer/pgf-transparency-title-default.tex"),
+        dir.join("pgf-transparency-title-default.tex"),
+    )
+    .expect("copy beamer fixture");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
+        .current_dir(&dir)
+        .args([
+            &format!("-fmt={format}"),
+            "-interaction=nonstopmode",
+            "pgf-transparency-title-default.tex",
+        ])
+        .output()
+        .expect("run lrs-vm");
+    let log = fs::read_to_string(dir.join("pgf-transparency-title-default.log"))
+        .expect("beamer fixture log");
+    assert!(
+        out.status.success()
+            && !log.contains("Emergency stop")
+            && !log.lines().any(|l| l.starts_with('!')),
+        "default beamer fixture failed:\n{}\n{log}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let installs: Vec<&str> = log
+        .lines()
+        .filter(|line| line.starts_with("BEAMER-MASK-INSTALL"))
+        .collect();
+    assert_eq!(
+        installs.as_slice(),
+        [
+            "BEAMER-MASK-INSTALL name=beamer@belowframetitlemask before=22",
+            "BEAMER-MASK-INSTALL name=beamer@belowframetitlemask after=23",
+            "BEAMER-MASK-INSTALL name=bmb@shadowmask307.28987pt30.81497pt before=34",
+            "BEAMER-MASK-INSTALL name=bmb@shadowmask307.28987pt30.81497pt after=35",
+            "BEAMER-MASK-INSTALL name=myfade before=35",
+            "BEAMER-MASK-INSTALL name=myfade after=67",
+        ],
+        "object-stream mask object numbers differ:\n{log}"
+    );
+
+    let pdf = dir.join("pgf-transparency-title-default.pdf");
+    let oracle = repo_root()
+        .join("crates/lrs-vm/tests/beamer/oracle/pgf-transparency-title-default.pdf");
+    run_checker("pdf-verify.py", &pdf, &oracle);
+    run_checker("pdf-fonts.py", &pdf, &oracle);
+    let aux = fs::read(dir.join("pgf-transparency-title-default.aux"))
+        .expect("beamer fixture aux");
+    let oracle_aux = fs::read(
+        repo_root().join(
+            "crates/lrs-vm/tests/beamer/oracle/pgf-transparency-title-default.aux",
+        ),
+    )
+    .expect("read beamer oracle aux");
+    assert_eq!(aux, oracle_aux, "beamer auxiliary file differs");
+
+    let facts = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+pdf = pikepdf.open(sys.argv[1])
+assert any(
+    isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/ObjStm'
+    for obj in (pdf.get_object((i, 0)) for i in range(1, int(pdf.trailer.Size)))
+)
+streams = " ".join(
+    pdf.get_object(page.objgen).get('/Contents').read_bytes().decode('latin1')
+    for page in pdf.pages
+)
+for name in ('/pgfsmask23', '/pgfsmask35', '/pgfsmask67'):
+    assert name + ' gs' in streams, (name, streams)
+for number in (23, 35, 67):
+    obj = pdf.get_object((number, 0))
+    assert isinstance(obj, pikepdf.Stream), number
+    assert str(obj.get('/Subtype')) == '/Form', number
+    group = obj.get('/Group')
+    assert str(group.get('/S')) == '/Transparency', number
+    assert str(group.get('/CS')) == '/DeviceGray', number
+print("default object-stream masks", 23, 35, 67)
+"#,
+            pdf.to_str().unwrap(),
+        ])
+        .output()
+        .expect("inspect default beamer PDF");
+    assert!(
+        facts.status.success(),
+        "default beamer PDF inspection failed:\n{}\n{}",
+        String::from_utf8_lossy(&facts.stdout),
+        String::from_utf8_lossy(&facts.stderr)
+    );
+}
+#[test]
 #[ignore = "requires LRS_REAL_FORMAT and the committed beamer transparency oracle"]
 fn real_beamer_title_transparency_mask_lifecycle_is_source_exact() {
     let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");

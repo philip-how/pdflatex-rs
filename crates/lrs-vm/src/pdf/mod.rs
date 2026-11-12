@@ -85,6 +85,9 @@ pub struct PdfConfig {
     pub output_mode: i32,
     pub decimal_digits: u32,
     pub compress_level: i32,
+    /// `fixed_pdf_objcompresslevel`: 0..=3, already downgraded to 0 when the
+    /// fixed PDF version is below 1.5 (`pdftex.web:15489-15500`).
+    pub objcompress_level: i32,
     pub major_version: i32,
     pub minor_version: i32,
     pub mag: i32,
@@ -211,6 +214,10 @@ impl PdfDocument {
         let page = objects.get_or_create_page(page_number);
         objects.mark_defined(page);
         let stream = objects.reserve(PdfObjectKind::Other);
+        // `<Start stream of page/form contents>` writes the content object at
+        // the beginning of shipout; record that output point now, even though
+        // the bytes are only complete after traversal.
+        objects.begin_object(stream, 0);
         PageBuild {
             resources,
             page,
@@ -310,6 +317,11 @@ impl PdfDocument {
         let (payload, filter) = compress_bytes(&content, self.config.compress_level);
         objects.put(build.stream, stream_body(&payload, filter, ""));
 
+        // `pdf_begin_dict(pdf_last_page, 1)` happens before
+        // `<Generate parent pages object>` allocates a Pages object
+        // (`pdftex.web:19388-19408`).  Shipout normally begins this write
+        // already; direct callers get the same allocation point here.
+        objects.begin_object(build.page, 1);
         // `<Generate parent pages object>` (`pdftex.web:19408`): a new Pages
         // object is created when `total_pages mod 6 = 1`.  `ensure_pages` is
         // normally called before pending marks; this fallback keeps direct
@@ -363,9 +375,9 @@ impl PdfDocument {
         // Source order is Page object, pending marks, then the resources
         // dictionary (`pdftex.web:19217-19222`), which matters for the
         // pathological `useobjnum` case that targets one of those objects.
-        objects.put(build.page, body);
+        objects.put_level(build.page, body, 1);
         for (object, mark_body) in mark_bodies {
-            objects.put(*object, mark_body.clone());
+            objects.put_level(*object, mark_body.clone(), 1);
         }
 
         // `pdf_print_toks_ln` (`pdftex.web:18729-18745`) splices the raw
@@ -412,7 +424,7 @@ impl PdfDocument {
             resources.extend_from_slice(b" /ImageI");
         }
         resources.extend_from_slice(b" ]\n>>");
-        objects.put(build.resources, resources);
+        objects.put_level(build.resources, resources, 1);
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
@@ -429,12 +441,54 @@ impl PdfDocument {
         omit_charset: bool,
     ) -> Result<(), String> {
         let compress = self.config.compress_level;
+        // `create_fontdictionary`/`write_charwidth_array` run in the source
+        // `head_tab[obj_type_font]` loop: newest font first.  The optional
+        // Encoding object number is allocated before the Widths array, whose
+        // body is written immediately.  Programs/descriptors are written only
+        // afterwards by `writefontstuff`.  Keeping this order is required for
+        // source object numbers and object-stream membership.
+        let mut enc_used: HashMap<Vec<u8>, BTreeSet<u8>> = HashMap::new();
+        for font in &self.fonts {
+            if let Some(enc_file) = &font.face.enc_file {
+                enc_used
+                    .entry(enc_file.clone())
+                    .or_default()
+                    .extend(font.used.iter().copied());
+            }
+        }
+        let mut enc_objects: HashMap<Vec<u8>, PdfObjId> = HashMap::new();
+        let mut enc_order: Vec<Vec<u8>> = Vec::new();
+        let mut widths: Vec<Option<PdfObjId>> = vec![None; self.fonts.len()];
+
+        for index in (0..self.fonts.len()).rev() {
+            let font = &self.fonts[index];
+            if let Some(enc_file) = font.face.enc_file.as_ref() {
+                if !enc_objects.contains_key(enc_file) {
+                    let object = objects.reserve(PdfObjectKind::Other);
+                    enc_objects.insert(enc_file.clone(), object);
+                    enc_order.push(enc_file.clone());
+                }
+            }
+            let (first, last) = font::char_range(font.info.bc, font.info.ec, &font.used);
+            widths[index] = Some(Self::write_widths(objects, &font.info, first, last));
+        }
+
         // `create_fontdictionary` marks each used TeX font's encoding names
         // into its descriptor `gl_tree`; imported replacements were marked at
         // import time.  The shared descriptors/programs are written only
         // after every native and imported reference has contributed, so a
         // subset is the union over all users of one source program.
-        for index in 0..self.fonts.len() {
+        let mut descriptor_order: Vec<usize> = (0..self.fonts.len()).collect();
+        descriptor_order.sort_by(|a, b| {
+            let ka = &self.fonts[*a].face.descriptor_key;
+            let kb = &self.fonts[*b].face.descriptor_key;
+            (ka.program.font_file.as_slice(), ka.slant, ka.extend).cmp(&(
+                kb.program.font_file.as_slice(),
+                kb.slant,
+                kb.extend,
+            ))
+        });
+        for index in descriptor_order {
             let font = &self.fonts[index];
             font_cache.mark_native_used(
                 objects,
@@ -446,24 +500,27 @@ impl PdfDocument {
         }
         font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
 
-        // Source `fe_tree` (`writeenc.c:22-50`): one entry per `.enc` file
-        // name, shared by every font whose map line re-encodes with it.  The
-        // differences tree is the union of marked codes across those fonts
-        // (`mark_chars`, `writeenc.c:280-305`), so two Times shapes using
-        // `8r.enc` share one `/Encoding` object rather than emitting a
-        // separate object per face.
-        let mut enc_used: HashMap<Vec<u8>, BTreeSet<u8>> = HashMap::new();
-        for font in &self.fonts {
-            if let Some(enc_file) = &font.face.enc_file {
-                enc_used
-                    .entry(enc_file.clone())
-                    .or_default()
-                    .extend(font.used.iter().copied());
-            }
+        // `write_fontencodings` runs after descriptors and before font
+        // dictionaries; the object numbers were reserved above.
+        enc_order.sort();
+        for enc_file in &enc_order {
+            let object = enc_objects[enc_file];
+            let face_encoding = self
+                .fonts
+                .iter()
+                .find(|font| font.face.enc_file.as_ref() == Some(enc_file))
+                .map(|font| font.face.encoding.clone())
+                .expect("encoding came from a font");
+            let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
+            let body = Self::encoding_body(&face_encoding, &used_union);
+            objects.put_level(object, body, 1);
         }
-        let mut enc_objects: HashMap<Vec<u8>, PdfObjId> = HashMap::new();
 
-        for index in 0..self.fonts.len() {
+        // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
+        let mut font_order: Vec<usize> = (0..self.fonts.len()).collect();
+        font_order.sort_by(|a, b| self.fonts[*a].face.tfm_name.cmp(&self.fonts[*b].face.tfm_name));
+
+        for index in font_order {
             let font = &self.fonts[index];
             let (face_encoding, tfm_name, enc_file, info, used, font_object) = (
                 font.face.encoding.clone(),
@@ -481,19 +538,8 @@ impl PdfDocument {
                 .font_name(&descriptor_key)
                 .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
             let (first, last) = font::char_range(info.bc, info.ec, &used);
-            let widths = Self::write_widths(objects, &info, first, last);
-            let encoding = if let Some(enc_file) = enc_file.as_ref() {
-                if let Some(object) = enc_objects.get(enc_file) {
-                    Some(*object)
-                } else {
-                    let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
-                    let object = Self::write_encoding(objects, &face_encoding, &used_union);
-                    enc_objects.insert(enc_file.clone(), object);
-                    Some(object)
-                }
-            } else {
-                None
-            };
+            let widths = widths[index].expect("reserved in the width phase");
+            let encoding = enc_file.as_ref().and_then(|file| enc_objects.get(file).copied());
             let tounicode = if gentounicode && !map.is_empty() {
                 let cmap =
                     font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
@@ -513,7 +559,7 @@ impl PdfDocument {
                 dict.push_str(&format!("\n/ToUnicode {} 0 R", tounicode.0));
             }
             dict.push_str(" >>");
-            objects.put(font_object, dict.into_bytes());
+            objects.put_level(font_object, dict.into_bytes(), 1);
         }
         Ok(())
     }
@@ -547,14 +593,13 @@ impl PdfDocument {
             }
         }
         out.push(']');
-        objects.add(PdfObjectKind::Other, out.into_bytes())
+        objects.add_level(PdfObjectKind::Other, out.into_bytes(), 1)
     }
 
-    fn write_encoding(
-        objects: &mut ObjectStore,
+    fn encoding_body(
         encoding: &[Option<Vec<u8>>; 256],
         used: &BTreeSet<u8>,
-    ) -> PdfObjId {
+    ) -> Vec<u8> {
         // Glyph names come from `.enc` files as raw bytes.  Append them
         // unchanged instead of decoding through UTF-8.
         let mut out = b"<< /Type /Encoding\n/Differences [".to_vec();
@@ -577,7 +622,7 @@ impl PdfDocument {
             previous = code as i32;
         }
         out.extend_from_slice(b" ] >>");
-        objects.add(PdfObjectKind::Other, out)
+        out
     }
 
     /// Fill the page tree, outlines, name tree, catalog and Info dictionary,
@@ -630,7 +675,7 @@ impl PdfDocument {
                 .extend_from_slice(format!("/OpenAction {} 0 R\n", openaction.0).as_bytes());
         }
         catalog_body.extend_from_slice(b">>");
-        let catalog = objects.add(PdfObjectKind::Other, catalog_body);
+        let catalog = objects.add_level(PdfObjectKind::Other, catalog_body, 1);
 
         // `pdf_print_info` is the last candidate before the xref/object stream
         // (`pdftex.web:19978`).  It allocates the final ordinary object.
@@ -639,7 +684,7 @@ impl PdfDocument {
         } else {
             let body =
                 crate::pdf::meta::info_body(&metadata, crate::pdfutil::PDFTEX_BANNER.as_bytes());
-            Some(objects.add(PdfObjectKind::Other, body))
+            Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
         let bytes = objects.finish(
@@ -672,7 +717,7 @@ impl PdfDocument {
             )
             .as_bytes(),
         );
-        objects.put(root, root_body);
+        objects.put_level(root, root_body, 1);
 
         for entry in &outline.entries {
             let mut body = b"<<\n".to_vec();
@@ -702,7 +747,7 @@ impl PdfDocument {
                 }
             }
             body.extend_from_slice(b">>");
-            objects.put(entry.object, body);
+            objects.put_level(entry.object, body, 1);
         }
         root
     }
@@ -775,7 +820,7 @@ impl PdfDocument {
             body.push(b' ');
             crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].0);
             body.extend_from_slice(b" ]\n>>");
-            objects.put(id, body);
+            objects.put_level(id, body, 1);
             level.push(NameNode {
                 id,
                 first: chunk[0].0.clone(),
@@ -795,7 +840,7 @@ impl PdfDocument {
                 body.push(b' ');
                 crate::pdf::link::push_pdf_string(&mut body, &chunk[chunk.len() - 1].last);
                 body.extend_from_slice(b" ]\n>>");
-                objects.put(id, body);
+                objects.put_level(id, body, 1);
                 next.push(NameNode {
                     id,
                     first: chunk[0].first.clone(),
@@ -816,7 +861,7 @@ impl PdfDocument {
             }
         }
         dict.extend_from_slice(b">>");
-        Some(objects.add(PdfObjectKind::Other, dict))
+        Some(objects.add_level(PdfObjectKind::Other, dict, 1))
     }
 
     fn build_pages_tree(
@@ -926,7 +971,7 @@ impl PdfDocument {
                 }
             }
             body.extend_from_slice(b">>");
-            objects.put(id, body);
+            objects.put_level(id, body, 1);
             Ok(())
         }
 
@@ -945,6 +990,7 @@ mod tests {
             output_mode: 1,
             decimal_digits: 3,
             compress_level: 0,
+            objcompress_level: 0,
             major_version: 1,
             minor_version: 4,
             mag: 1000,
