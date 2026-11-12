@@ -913,10 +913,18 @@ fn wide_horizontal_moves_flush_tj_at_the_octal_threshold() {
         stream.contains("[(AB)-16384(CD)]TJ"),
         "20pt text must divide the same move by its own font size:\n{stream}"
     );
+    assert!(
+        stream.contains("[(Left)-333(text)-32642(1)]TJ"),
+        "the 13cm control must stay a TJ kern:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(Left)-333(text)]TJ 420.216 0 Td [(1)]TJ"),
+        "the observed 15cm case must now flush with Td:\n{stream}"
+    );
     for resumed in [
         "[(o\\016ce)]TJ", // office ligature, then a Td flush
-        "[(BC)]TJ 340.708 -1.992 Td [(D)]TJ", // nested shifted box, then Td
-        "/F1 9.9626 Tf 358.834 90.826 Td [(B)]TJ", // rule interrupt/resume
+        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ", // nested shifted box, then Td
+        "/F1 9.9626 Tf 358.834 39.02 Td [(B)]TJ", // rule interrupt/resume
     ] {
         assert!(
             stream.contains(resumed),

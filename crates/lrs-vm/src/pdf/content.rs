@@ -667,4 +667,26 @@ mod tests {
         assert!(twenty.contains("[(A)-16384(B)]TJ"), "{twenty}");
         assert_eq!(twenty.matches(" Td").count(), 1, "{twenty}");
     }
+
+    #[test]
+    fn tj_threshold_is_independent_of_output_precision() {
+        // `\\pdfdecimaldigits` (0..=4) changes how the Td operands and TJ
+        // adjustments are printed, never the font-relative flush decision.
+        for digits in 0..=4 {
+            let mut b = ContentBuilder::new(digits, 6_553_600);
+            b.begin_string(0, 6_553_600, 1, 655_360).unwrap();
+            b.print_char(b'A');
+            b.advance_char_width(491_520);
+            b.begin_string(491_520 + 21_474_836, 6_553_600, 1, 655_360)
+                .unwrap();
+            b.print_char(b'B');
+            b.end_text();
+            let text = String::from_utf8(b.into_bytes()).unwrap();
+            assert_eq!(
+                text.matches(" Td").count(),
+                2,
+                "digits={digits}: {text}"
+            );
+        }
+    }
 }
