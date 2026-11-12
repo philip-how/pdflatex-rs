@@ -24,14 +24,14 @@ golden, PLAN, MANAGER-NOTES or published-paper file is changed.
 
 | stage | actual count |
 |---|---:|
-| stage-1 metadata inventory reused | 80 |
+| stage-1 metadata inventory pool | 80 |
 | new arXiv IDs downloaded + archive/tree pinned | 20 |
 | declared `pdflatex` in official `00README.json` | 17 |
 | pdfLaTeX reference attempts | 17 |
 | **reference-ready (compiled, PDF, converged, aux pass)** | **12** |
 | reference-unavailable (recorded, deferred) | 5 |
 | excluded: declared XeLaTeX, not pdfLaTeX | 3 |
-| inventory-only, prepared/compiled | 0 in this batch (the other 80 stay metadata-only) |
+| inventory-only, prepared/compiled | 0 in this batch (60 of the 80 stage-1 metadata entries remain untouched) |
 | native `not_run` | 20 |
 | distinct reference-ready including the existing 21 | **33** |
 
@@ -196,5 +196,7 @@ after processing.
 - No native pilot, benchmark, Rust test/build or format rebuild was run.
 - No document patch, synthetic example, variant, duplicate or metadata-only
   entry is counted ready.
-- The remaining 80 stage-1 metadata entries are still inventory only; this
-  batch adds 12, for 33 distinct ready real documents total.
+- Of the 80 stage-1 metadata entries, 20 were downloaded here (12 became
+  ready, 5 were reference-unavailable, 3 were declared XeLaTeX); the other
+  60 remain untouched inventory.  This batch adds 12, for 33 distinct ready
+  real documents total.
