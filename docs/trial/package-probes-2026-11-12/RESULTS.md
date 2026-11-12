@@ -30,7 +30,9 @@ on byte-identical sources in separate directories, with the same pass count
 `scripts/pdf-verify.py` and `scripts/pdf-fonts.py` compare final PDFs.
 `.aux`/`.toc`/`.out` are byte-compared when present.  Logs were bounded
 (largest pass-1 family log total 63 KB; failures stop naturally, no re-run
-cascade).
+cascade).  Six extra `diag-*` sources isolate primitive meanings, direct
+`\overline` rendering, plain/HFil-in-hbox moves, and the large-move text
+flush threshold; `MANIFEST.tsv` lists all 21 cases.
 
 ## Readiness matrix
 
@@ -81,35 +83,66 @@ acceptance.
 4. **microtype cannot load.**  `case09` stops at
    `! Undefined control sequence. \MT@ifdimen ... \ifcase \pdfmatch`,
    followed by 103 errors and no PDF.  `\pdfmatch` is absent.
-5. **`\hfill`-separated text is emitted as TJ kerning, not a new text line.**
-   `case06` first stream difference:
+5. **Large horizontal moves stay inside the TJ array instead of starting a new
+   text line.**  This is not a general `\hfill` failure: `Left text\hfill
+   Right text` matches exactly, and `\hbox to 13cm{Left text\hfil 1}` matches.
+   `\hbox to 15cm` diverges (reference flushes with `Td`; native keeps a
+   `-38332` TJ kern).  `case06` shows the same at 448.562 bp:
    native `[(Left)-333(header)-40036(1)]TJ`
    vs reference `[(Left)-333(header)]TJ 448.562 0 Td [(1)]TJ`.
    `case10` TOC page number: native `[(1)-950(Sta)31(rt)-33861(3)]TJ`
    vs reference `[(1)-950(Sta)31(rt)]TJ 410.693 0 Td [(3)]TJ`.
-   Raster also differs for case10 (p0), so this is not only operator spelling.
+   The empirical switch lies between the 13 cm and 15 cm probes; raster also
+   differs for case10 (p0), so this is not only operator spelling.
+
+## Diagnostic primitive meanings
+
+`cases/diag-primitives.tex` (no packages) compares `\meaning` directly:
+
+| Query | Native | Reference |
+|---|---|---|
+| `\meaning\overline` | `\mathinner` | `\overline` |
+| `\meaning\underline` | macro (`\protect \underline`) | same macro |
+| `\meaning\radical` | `\radical` | `\radical` |
+| `\ifdefined\special` | no | yes |
+| `\ifdefined\pdfmatch` | no | yes |
+
+`cases/diag-overline.tex` confirms that actual `$\overline{AB}$` typesetting
+still matches the reference (PDF, stream, raster and fonts), so only the
+primitive's printed meaning is wrong.  Exact source pointer:
+`crates/lrs-vm/src/mathmode.rs:3069` registers `overline` as
+`MATH_COMP`/`OVER_NOAD` (11), while
+`crates/lrs-vm/src/print.rs:848-857` maps `MATH_COMP` only for 0..6 and falls
+through to `mathinner` for 7..15.  `INNER_NOAD` (7) is correctly `mathinner`
+by accident; `OVER_NOAD` must print `overline` (and the mapping should cover
+the full math-comp range rather than a catch-all).
 
 ## Ranked next blockers
 
 1. **Display-math alignment builder (`\halign` inside display math).**
    Common amsmath `align`/`gather`; wrong PDF and nonzero exit.  Minimal
-   repro: `cases/min-align.tex` (8 lines).  Source pointer: amsmath
+   repro: `cases/min-align.tex` (7 content lines).  Source pointer: amsmath
    `\align@` / `\halign` path; engine reports the explicit unimplemented
    display-math alignment milestone guard.
-2. **Preserve primitive `\overline` meaning for amsmath's
-   `\@saveprimitive`.**  Hits nearly every amsmath-family document and makes
-   otherwise-matching PDFs report failure/exit 1.  Minimal repro:
-   `cases/min-amsmath.tex` (5 lines).  Source pointer: `amsmath.sty:397`,
-   `latex.ltx` `\@saveprimitive` (meaning/`\ifx` test on a primitive).
-3. **Implement `\special` (at minimum the kernel's empty whatsit) and then
-   `\pdfmatch` for microtype.**  `\special` currently breaks longtable/memoir
-   exit status (output happens to match for empty specials); `\pdfmatch`
-   hard-fails microtype before any PDF.  Minimal microtype repro:
-   `cases/case09-microtype.tex`.
+2. **Fix `MATH_COMP` primitive-meaning printing for `\overline`.**  This is
+   the cause of the LaTeX error and exit 1 in every amsmath/amsthm/beamer
+   probe; PDFs otherwise pass.  Minimal repro: `cases/min-amsmath.tex`
+   (5 lines) or `cases/diag-primitives.tex`, which prints
+   `\meaning\overline` as `\mathinner`.  Source pointer:
+   `crates/lrs-vm/src/print.rs:848-857` with registration at
+   `crates/lrs-vm/src/mathmode.rs:3069`; `amsmath.sty:397` compares
+   `\meaning`/`\string` via `\@saveprimitive`.
+3. **Implement `\special`**, then `\pdfmatch`/microtype.  `\special` is
+   confirmed absent and breaks longtable (`case05`) and memoir (`case11`)
+   with exit 1 (empty specials happen not to change these PDFs).  microtype
+   stops at `\pdfmatch` before any PDF (`case09`).  Both are missing
+   primitives, not package-specific hacks; `\special` is the smaller and
+   core-kernel-facing prerequisite.
 
-Secondary: TJ-vs-Td grouping for `\hfill` text runs (strict stream and one
-raster mismatch), and optional Babel languages/patterns are not installed in
-this TinyTeX tree (english only tested; ngerman is reference-unavailable).
+Secondary: TJ-vs-Td grouping above the large-move threshold (strict stream
+and some raster mismatches); optional Babel languages/patterns are not
+installed in this TinyTeX tree (english only tested; ngerman is
+reference-unavailable).
 
 ## Reproduction
 
