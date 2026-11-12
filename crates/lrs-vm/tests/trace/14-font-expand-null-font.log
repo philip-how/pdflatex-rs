@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-null-font.tex
+(./14-font-expand-null-font.tex (./prelude.tex)
+! pdfTeX error (font expansion): invalid font identifier.
+l.3 \pdffontexpand\nullfont
+                            10 10 5 autoexpand
+
+!  ==> Fatal error occurred, no output PDF file produced!

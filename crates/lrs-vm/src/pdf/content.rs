@@ -383,19 +383,13 @@ impl ContentBuilder {
         if tm_a != 0 || self.cur_tm_a != 0 {
             self.push_str(&format_real(1000 + tm_a, 3));
             self.push_str(" 0 0 1 ");
-            let (x_units, x_out) = divide_scaled(
-                cur_h - self.origin_h,
-                ONE_HUNDRED_BP,
-                self.digits + 2,
-            );
+            let (x_units, x_out) =
+                divide_scaled(cur_h - self.origin_h, ONE_HUNDRED_BP, self.digits + 2);
             self.push_str(&format_real(x_units, self.digits));
             self.h = self.origin_h + x_out;
             self.out.push(b' ');
-            let (v_units, v_out) = divide_scaled(
-                self.origin_v - cur_v,
-                ONE_HUNDRED_BP,
-                self.digits + 2,
-            );
+            let (v_units, v_out) =
+                divide_scaled(self.origin_v - cur_v, ONE_HUNDRED_BP, self.digits + 2);
             self.push_str(&format_real(v_units, self.digits));
             self.v = self.origin_v - v_out;
             self.push_str(" Tm");
@@ -739,10 +733,7 @@ mod tests {
         assert_eq!(negative.matches(" Td").count(), 2, "{negative}");
 
         let negative_near = threshold_after_glyph(-21_474_180, 655_360);
-        assert!(
-            negative_near.contains("[(A)32767(B)]TJ"),
-            "{negative_near}"
-        );
+        assert!(negative_near.contains("[(A)32767(B)]TJ"), "{negative_near}");
         assert_eq!(negative_near.matches(" Td").count(), 1, "{negative_near}");
 
         // At 20pt the same sp move is only 16384 units, so it stays in TJ.
@@ -765,11 +756,7 @@ mod tests {
             b.print_char(b'B');
             b.end_text();
             let text = String::from_utf8(b.into_bytes()).unwrap();
-            assert_eq!(
-                text.matches(" Td").count(),
-                2,
-                "digits={digits}: {text}"
-            );
+            assert_eq!(text.matches(" Td").count(), 2, "digits={digits}: {text}");
         }
     }
 }

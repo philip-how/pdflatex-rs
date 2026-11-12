@@ -1019,19 +1019,17 @@ impl Vm {
                     }
                 }
             }
-            ASSIGN_DIMEN => {
-                match self.current_payload() {
-                    Payload::DimenReg(n) => {
-                        self.print_esc("dimen");
-                        self.print_int(n as i32);
-                    }
-                    _ if chr < DIMEN_PARS => self.print_length_param(chr),
-                    _ => {
-                        self.print_esc("dimen");
-                        self.print_int(chr as i32);
-                    }
+            ASSIGN_DIMEN => match self.current_payload() {
+                Payload::DimenReg(n) => {
+                    self.print_esc("dimen");
+                    self.print_int(n as i32);
                 }
-            }
+                _ if chr < DIMEN_PARS => self.print_length_param(chr),
+                _ => {
+                    self.print_esc("dimen");
+                    self.print_int(chr as i32);
+                }
+            },
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
                 if let Payload::GlueReg(n) = self.current_payload() {
                     self.print_esc("skip");

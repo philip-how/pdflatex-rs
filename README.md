@@ -132,14 +132,19 @@ legacy pipeline and are not comparable.
   glyph/subr/seac closure, subset tags and `/CharSet`); the measured 55-page
   article is 168,619 B vs pdfTeX 154,372 B, down from 204,613 B with full
   embedding.  `<<` whole embedding remains available.
-- pdfTeX character protrusion for `\lpcode`/`\rpcode`/`\efcode` is
-  implemented through both `\pdfprotrudechars=1` edge kerns and the level-2
-  `total_pw` line-break term.  `\efcode` storage/readback is real, but font
-  expansion (`\pdffontexpand`, `\pdfadjustspacing`, expanded-font aliases)
-  is not implemented; microtype with expansion left enabled is therefore
-  outside the claimed scope.  Per-font code bindings are runtime-only and a
-  loaded format starts at the pdfTeX getter defaults (0/0/1000), matching a
-  genuine dump/load oracle.
+- pdfTeX character protrusion and automatic Type 1 font expansion are
+  implemented through the real package path: `\lpcode`/`\rpcode`/
+  `\efcode`, `\pdffontexpand`, `\pdfadjustspacing` levels 1 and 2,
+  automatic expanded metrics, lp/rp/ef aliasing, and expansion `Tm`/advance
+  compensation with base-font PDF resource sharing.  The default
+  `case09-microtype` probe exits 0 and matches the pinned pdfLaTeX
+  reference PDF (media, normalized streams, 144 dpi raster, fonts/CMap and
+  `.aux`).  Per-font code bindings and expansion configuration are
+  runtime-only; a loaded format starts at the pdfTeX getter defaults
+  (0/0/1000), matching a genuine dump/load oracle.  VF/PK/TrueType
+  expansion, `\pdfcopyfont` and microtype letterspacing remain outside the
+  claimed scope; see
+  [`docs/trial/M3-FONT-EXPANSION.md`](docs/trial/M3-FONT-EXPANSION.md).
 - Undefined primitives stay undefined rather than silently stubbed.  TRIP,
   broad corpus coverage and every package/edge case are not claimed complete.
   Whole-file PDF bytes are not a gate (object order, IDs, dates and

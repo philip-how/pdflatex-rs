@@ -1458,13 +1458,9 @@ impl NodeArena {
     /// Every live slot, including nodes not currently reachable from a box
     /// register.  Used by load-time validation of persisted PDF references.
     pub(crate) fn live_nodes(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-        self.slots
-            .iter()
-            .enumerate()
-            .filter_map(|(index, slot)| {
-                slot.as_ref()
-                    .map(|slot| (NodeId(index as u32), &slot.node))
-            })
+        self.slots.iter().enumerate().filter_map(|(index, slot)| {
+            slot.as_ref().map(|slot| (NodeId(index as u32), &slot.node))
+        })
     }
 
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
@@ -2585,7 +2581,7 @@ impl Vm {
         // `prev_char_p` (`pdftex.web:20924-20931`).
         let mut font_stretch = 0i32;
         let mut font_shrink = 0i32;
-        let mut font_expand_ratio = font_expand_ratio_in;
+        let font_expand_ratio = font_expand_ratio_in;
         let mut prev_char_p: Option<NodeId> = None;
         while let Some(id) = p {
             let next = self.nodes.link(id);
@@ -2686,9 +2682,9 @@ impl Vm {
                                         Some(Node::Char { font, character }) => {
                                             Some((*font, *character))
                                         }
-                                        Some(Node::Ligature { font, character, .. }) => {
-                                            Some((*font, *character))
-                                        }
+                                        Some(Node::Ligature {
+                                            font, character, ..
+                                        }) => Some((*font, *character)),
                                         _ => None,
                                     };
                                     let right = match self.nodes.get(next) {
@@ -2719,42 +2715,38 @@ impl Vm {
                     font,
                     character,
                     side,
-                }) => {
-                    match m {
-                        PackMode::CalExpandRatio => {
-                            let stretch_font = self.subst_font_for(font, character, 1000);
-                            if stretch_font != font {
-                                font_stretch += -width
-                                    - self.font_char_pw(stretch_font, character, side);
-                            }
-                            let shrink_font = self.subst_font_for(font, character, -1000);
-                            if shrink_font != font {
-                                font_shrink += -width
-                                    - self.font_char_pw(shrink_font, character, side);
-                            }
-                            x += width;
+                }) => match m {
+                    PackMode::CalExpandRatio => {
+                        let stretch_font = self.subst_font_for(font, character, 1000);
+                        if stretch_font != font {
+                            font_stretch +=
+                                -width - self.font_char_pw(stretch_font, character, side);
                         }
-                        PackMode::SubstExFont => {
-                            let new_font = self.subst_font_for(font, character, font_expand_ratio);
-                            let new_width = -self.font_char_pw(new_font, character, side);
-                            if let Some(Node::MarginKern { width, font, .. }) =
-                                self.nodes.get_mut(id)
-                            {
-                                *font = new_font;
-                                *width = new_width;
-                            }
-                            x += new_width;
+                        let shrink_font = self.subst_font_for(font, character, -1000);
+                        if shrink_font != font {
+                            font_shrink += -width - self.font_char_pw(shrink_font, character, side);
                         }
-                        _ => x += width,
+                        x += width;
                     }
-                }
+                    PackMode::SubstExFont => {
+                        let new_font = self.subst_font_for(font, character, font_expand_ratio);
+                        let new_width = -self.font_char_pw(new_font, character, side);
+                        if let Some(Node::MarginKern { width, font, .. }) = self.nodes.get_mut(id) {
+                            *font = new_font;
+                            *width = new_width;
+                        }
+                        x += new_width;
+                    }
+                    _ => x += width,
+                },
                 Some(Node::Math { width, .. }) => x += width,
                 Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     width,
                     height,
                     depth,
                     ..
-                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                })))
+                | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
@@ -2779,7 +2771,9 @@ impl Vm {
                         }
                     }
                     let (font, character) = match self.nodes.get(id) {
-                        Some(Node::Ligature { font, character, .. }) => (*font, *character),
+                        Some(Node::Ligature {
+                            font, character, ..
+                        }) => (*font, *character),
                         _ => (font, character),
                     };
                     x += self.font(font).char_width(character);
@@ -2808,9 +2802,7 @@ impl Vm {
                 && font_stretch > 0
             {
                 crate::pdf::content::divide_scaled(excess, font_stretch, 3).0
-            } else if excess < 0
-                && Self::stretch_order(&total_shrink) == NORMAL
-                && font_shrink > 0
+            } else if excess < 0 && Self::stretch_order(&total_shrink) == NORMAL && font_shrink > 0
             {
                 crate::pdf::content::divide_scaled(excess, font_shrink, 3).0
             } else {
@@ -2818,7 +2810,9 @@ impl Vm {
             };
             if ratio != 0 {
                 let ratio = ratio.clamp(-1000, 1000);
-                return self.hpack_with_ratio(list, w, PackMode::SubstExFont, ratio);
+                // The first pass may have transferred leading adjustment
+                // nodes; source re-packs `list_ptr(r)`, i.e. the updated head.
+                return self.hpack_with_ratio(head, w, PackMode::SubstExFont, ratio);
             }
         }
         let mut b = BoxNode::empty(0);
@@ -2971,7 +2965,8 @@ impl Vm {
                     height,
                     depth,
                     ..
-                }))) | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                })))
+                | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
@@ -3515,7 +3510,7 @@ impl Vm {
                         if (font.0 as usize) >= self.fonts.len() {
                             self.print_char(b'*' as i32);
                         } else {
-                            self.print_font_id_text(font);
+                            self.print_font_identifier(font);
                         }
                         self.print_char(b' ' as i32);
                         self.font_in_short_display = font;
@@ -3609,7 +3604,7 @@ impl Vm {
         if font.0 as usize >= self.fonts.len() {
             self.print_esc("CLOBBERED.");
         } else {
-            self.print_font_id_text(font);
+            self.print_font_identifier(font);
             self.print_char(b' ' as i32);
             self.print_byte_public(character as i32);
         }
@@ -4834,28 +4829,28 @@ mod tests {
         // pdftex.web stores pdfrefxform's width/height/depth in mem[p+1..p+3],
         // which are exactly the words TeX box packing reads.
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
-        let node = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::RefXform {
+        let node = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                 object: crate::pdf::PdfObjId(1),
                 width: 100,
                 height: 200,
                 depth: 30,
-            },
-        )));
+            })));
         let hbox = vm.hpack(Some(node), 0, PackMode::Additional);
         let Node::HList(h) = vm.nodes.get(hbox).unwrap() else {
             panic!("hbox");
         };
         assert_eq!((h.width, h.height, h.depth), (100, 200, 30));
 
-        let vnode = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
-            PdfWhatsit::RefXform {
+        let vnode = vm
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                 object: crate::pdf::PdfObjId(1),
                 width: 100,
                 height: 200,
                 depth: 30,
-            },
-        )));
+            })));
         let vbox = vm.vpack(Some(vnode), 0, PackMode::Additional, MAX_DIMEN);
         let Node::VList(v) = vm.nodes.get(vbox).unwrap() else {
             panic!("vbox");

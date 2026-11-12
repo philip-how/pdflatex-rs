@@ -922,8 +922,8 @@ fn wide_horizontal_moves_flush_tj_at_the_octal_threshold() {
         "the observed 15cm case must now flush with Td:\n{stream}"
     );
     for resumed in [
-        "[(o\\016ce)]TJ", // office ligature, then a Td flush
-        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ", // nested shifted box, then Td
+        "[(o\\016ce)]TJ",                         // office ligature, then a Td flush
+        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ",     // nested shifted box, then Td
         "/F1 9.9626 Tf 358.834 39.02 Td [(B)]TJ", // rule interrupt/resume
     ] {
         assert!(
@@ -1393,20 +1393,33 @@ fn null_glyph_map_warns_once_and_omits_cmaps() {
 #[test]
 fn configured_map_path_precedes_local_suffix_candidates() {
     for (tag, name) in [("ascii", "choice"), ("utf8", "café")] {
-        let search = std::env::temp_dir().join(format!("lrs-map-path-{tag}-{}", std::process::id()));
+        let search =
+            std::env::temp_dir().join(format!("lrs-map-path-{tag}-{}", std::process::id()));
         fs::create_dir_all(&search).unwrap();
-        fs::write(search.join(format!("{name}.map")), b"cmr10 CMR10 <cmr10.pfb\n").unwrap();
+        fs::write(
+            search.join(format!("{name}.map")),
+            b"cmr10 CMR10 <cmr10.pfb\n",
+        )
+        .unwrap();
         let body = format!(
             "\\immediate\\openout0={name}.map\n\\immediate\\write0{{cmr10 CMR10 <cmbx10.pfb}}\n\\immediate\\closeout0\n\\pdfmapfile{{{name}}}\n\\font\\f=cmr10\\shipout\\hbox{{\\f A}}"
         );
         let run = run_inline_env(
-            &format!("map-path-{tag}"), &body, false,
+            &format!("map-path-{tag}"),
+            &body,
+            false,
             &[("TEXFONTMAPS", search.to_string_lossy().into_owned())],
         );
         assert!(run.success, "{}", run.log);
         let bytes = fs::read(run.pdf()).unwrap();
-        assert!(bytes.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"), "configured map was not selected");
-        assert!(!bytes.windows(b"+CMBX10".len()).any(|w| w == b"+CMBX10"), "local suffix bypassed configured path");
+        assert!(
+            bytes.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"),
+            "configured map was not selected"
+        );
+        assert!(
+            !bytes.windows(b"+CMBX10".len()).any(|w| w == b"+CMBX10"),
+            "local suffix bypassed configured path"
+        );
     }
 }
 
@@ -1418,7 +1431,8 @@ fn configured_input_path_precedes_local_pdf_object_suffix() {
     let run = run_inline_env(
         "object-path",
         "\\immediate\\openout0=payload.tex\n\\immediate\\write0{<< /Which (LOCAL) >>}\n\\immediate\\closeout0\n\\immediate\\pdfobj file {payload}\n\\shipout\\hbox{\\pdfrefobj\\pdflastobj\\vrule width1pt height1pt}",
-        false, &[("TEXINPUTS", format!("{}:", search.display()))],
+        false,
+        &[("TEXINPUTS", format!("{}:", search.display()))],
     );
     assert!(run.success, "{}", run.log);
     let bytes = fs::read(run.pdf()).unwrap();
@@ -2465,8 +2479,7 @@ fn special_scans_filters_and_expands_at_the_source_times() {
         run.log
     );
     assert!(
-        run.log
-            .contains("<special> ordinary at construction")
+        run.log.contains("<special> ordinary at construction")
             && run.log.contains("<special> ordinary shipped"),
         "{}",
         run.log
@@ -2506,8 +2519,7 @@ for xref in range(1, doc.xref_length()):
         .expect("read form stream");
     let form = String::from_utf8_lossy(&out.stdout);
     assert!(
-        form.find("[(X)]TJ").unwrap_or(usize::MAX)
-            < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
+        form.find("[(X)]TJ").unwrap_or(usize::MAX) < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
         "{form}"
     );
     // A leader replica runs every special; all replicas keep source order.
@@ -6070,10 +6082,7 @@ fn empty_pdfmapline_blocks_the_default_map_before_first_use() {
 
 #[test]
 fn failed_imported_replacement_does_not_pin_the_map_entry() {
-    let run = run_clean(
-        "m313-map-import-missing",
-        "m313-map-import-missing",
-    );
+    let run = run_clean("m313-map-import-missing", "m313-map-import-missing");
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert_font_objects_match_oracle(&run, "m313-map-import-missing");
@@ -6085,7 +6094,8 @@ fn failed_imported_replacement_does_not_pin_the_map_entry() {
         "page 2 must select the later valid replacement, not copy CMR10 again:\n{facts}"
     );
     assert!(
-        !run.log.contains("has been used, replace/delete not allowed"),
+        !run.log
+            .contains("has been used, replace/delete not allowed"),
         "an unavailable replacement must not pin the unused map entry:\n{}",
         run.log
     );
@@ -6181,8 +6191,9 @@ fn mapfile_duplicate_order_and_replace_match_pdftex() {
         "the first duplicate line is ignored and =second.map replaces the TFM entry:\n{facts}"
     );
     assert!(
-        run.log
-            .contains("(file first.map): fontmap entry for `cmbx10' already exists, duplicates ignored"),
+        run.log.contains(
+            "(file first.map): fontmap entry for `cmbx10' already exists, duplicates ignored"
+        ),
         "the duplicate warning carries the map file name:\n{}",
         run.log
     );
@@ -7547,6 +7558,172 @@ fn image_headers_override_initial_filename_extensions() {
 }
 
 #[test]
+fn pdf_font_expansion_levels_metrics_and_break_selection_match_source() {
+    let run = run_clean("m314-expand-levels", "m314-expand-levels");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let off = page_stream(&run, 0);
+    let level1 = page_stream(&run, 1);
+    let level2 = page_stream(&run, 2);
+    // Level 0 has no expansion; level 1 expands after the ordinary break;
+    // level 2's active font widths change the selected break on page 3.
+    assert!(!off.contains(" Tm"), "{off}");
+    assert!(
+        level1.contains("0.98 0 0 1") && level1.contains("1.02 0 0 1"),
+        "{level1}"
+    );
+    assert_ne!(
+        level1, level2,
+        "level 2 font widths must change the line break, not only painting"
+    );
+    assert!(
+        level2.contains("0.98 0 0 1") && level2.contains("1.02 0 0 1"),
+        "{level2}"
+    );
+    // Same line count, different words: level 1 keeps `mu,` on the kappa
+    // line; level 2 ends that line after `lambda.` and starts the next with
+    // `mu, nu. xi, omicron.` -- a real break-selection change.
+    assert!(
+        level1.contains("-227(lam)28(b)-28(da.)-227(m)29(u,)]"),
+        "{level1}"
+    );
+    assert!(level2.contains("-501(lam)27(b)-27(da.)]"), "{level2}");
+    assert!(
+        level2.contains("m)28(u,)-226(n)28(u.)-227(xi,)-226(omicron.)"),
+        "{level2}"
+    );
+}
+
+#[test]
+fn pdf_font_expansion_metrics_limits_efcodes_and_base_sharing_match_source() {
+    let run = run_clean("m314-expand-metrics", "m314-expand-metrics");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let page1 = page_stream(&run, 1);
+    assert!(
+        page1.contains("0.98 0 0 1") && page1.contains("1.02 0 0 1"),
+        "{page1}"
+    );
+    // Limits 23/17 step 5 become 20/15; the tight and loose one-line boxes
+    // clamp at those source-rounded limits.
+    assert!(page_stream(&run, 2).contains("1.02 0 0 1"), "{page1}");
+    assert!(page_stream(&run, 3).contains("0.98 0 0 1"), "{page1}");
+    // efcode 0 leaves `A` on the identity matrix while `V`'s efcode 500
+    // still expands it; the two fonts share one PDF resource.
+    let ef = page_stream(&run, 4);
+    assert!(ef.contains("1 0 0 1") && ef.contains("0.98 0 0 1"), "{ef}");
+    // fix_int clamps 5000/5000/500 to 1000/500/100: the forced-maximum
+    // one-line boxes exercise the Tm ratio boundaries 2 and 0.5.
+    assert!(
+        page_stream(&run, 6).contains("2 0 0 1"),
+        "{}",
+        page_stream(&run, 6)
+    );
+    assert!(
+        page_stream(&run, 7).contains("0.5 0 0 1"),
+        "{}",
+        page_stream(&run, 7)
+    );
+    // All cmr10 declarations use one resource object and base widths.
+    let identities = page_font_identities(&run);
+    let first = identities.first().expect("page font");
+    for identity in &identities {
+        assert_eq!(identity.font, first.font, "{identities:?}");
+        assert_eq!(identity.descriptor, first.descriptor, "{identities:?}");
+        assert_eq!(identity.program, first.program, "{identities:?}");
+        assert_eq!(identity.widths, first.widths, "{identities:?}");
+    }
+}
+
+#[test]
+fn pdf_font_expansion_with_protrusion_and_margin_variations_matches_source() {
+    let run = run_clean("m314-expand-protrusion", "m314-expand-protrusion");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let off = page_stream(&run, 0);
+    let level1 = page_stream(&run, 1);
+    let level2 = page_stream(&run, 2);
+    assert!(!off.contains(" Tm"), "{off}");
+    assert!(
+        level1.contains("0.98 0 0 1") && level1.contains("1.02 0 0 1"),
+        "{level1}"
+    );
+    assert_ne!(
+        level1, level2,
+        "level 2 margin/expansion widths must change breaking"
+    );
+    // Expanded marginal kerns keep their own Tm switches on the line edges.
+    assert!(level1.matches(" Tm").count() > 0, "{level1}");
+    assert!(level2.matches(" Tm").count() > 0, "{level2}");
+}
+
+#[test]
+fn pdf_font_expansion_edges_ligatures_discretionaries_math_forms_leaders() {
+    let run = run_clean("m314-expand-edges", "m314-expand-edges");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let lig = page_stream(&run, 0);
+    assert!(
+        lig.contains("0.99 0 0 1") && lig.contains("0.96 0 0 1"),
+        "{lig}"
+    );
+    assert!(lig.contains("\\014") && lig.contains("\\017"), "{lig}");
+    let math = page_stream(&run, 1);
+    assert!(
+        math.contains("0.96 0 0 1") && math.contains("1.04 0 0 1"),
+        "{math}"
+    );
+    assert!(
+        page_stream(&run, 2).contains("1.01 0 0 1"),
+        "{}",
+        page_stream(&run, 2)
+    );
+    assert!(
+        page_stream(&run, 3).contains("1.025 0 0 1"),
+        "{}",
+        page_stream(&run, 3)
+    );
+    let forms = pdf_form_streams(&run.pdf());
+    assert!(
+        forms
+            .iter()
+            .any(|stream| stream.contains("0.97 0 0 1") && stream.contains("1.04 0 0 1")),
+        "{forms:?}"
+    );
+    let leaders = page_stream(&run, 4);
+    assert!(
+        leaders.contains("(leaders)") && leaders.contains("(end)"),
+        "{leaders}"
+    );
+}
+
+#[test]
+fn font_expansion_warns_after_first_use_and_group_declaration_persists() {
+    let body = r#"
+\pdfpagewidth=120bp \pdfpageheight=80bp \pdfhorigin=10bp \pdfvorigin=10bp
+\font\x=cmr10 at 10pt
+\setbox0=\hbox{\x A}\shipout\box0
+{\pdffontexpand\x 20 20 5 autoexpand}
+\pdfadjustspacing=1 \hsize=30pt \parindent=0pt
+\setbox0=\vbox{\x ABCDEF\par}\shipout\box0
+"#;
+    let run = run_inline("expand-warn-group", body, false);
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (font expansion): font should be expanded before its first use"
+        ),
+        "missing first-use warning:\n{}",
+        run.log
+    );
+    let stream = page_stream(&run, 1);
+    assert!(
+        stream.contains(" Tm"),
+        "grouped expansion did not persist: {stream}"
+    );
+}
+
+#[test]
 fn pdf_protrusion_final_break_keeps_the_rightmost_character() {
     let run = run_clean("m313-protrusion-last-line", "m313-protrusion-last-line");
     verify_against_oracle(&run);
@@ -7569,7 +7746,10 @@ fn pdf_protrusion_levels_match_source_and_level_two_changes_breaks() {
     // The two levels break after a different word pair: level 1's second
     // line ends at `epsilon.`, level 2's at `zeta,`.
     assert!(level1.contains("delta,)-1272(epsilon.)"), "{level1}");
-    assert!(level2.contains("delta,)-222(epsilon.)-222(zeta,)"), "{level2}");
+    assert!(
+        level2.contains("delta,)-222(epsilon.)-222(zeta,)"),
+        "{level2}"
+    );
 }
 
 #[test]
@@ -7578,7 +7758,11 @@ fn pdf_protrusion_edges_match_source_for_fonts_sizes_and_line_shapes() {
     verify_against_oracle(&run);
     verify_fonts(&run);
     let streams: Vec<String> = (0..6).map(|page| page_stream(&run, page)).collect();
-    assert!(streams.iter().all(|stream| stream.contains("BT") && stream.contains("TJ")));
+    assert!(
+        streams
+            .iter()
+            .all(|stream| stream.contains("BT") && stream.contains("TJ"))
+    );
     assert_ne!(streams[0], streams[1]);
     assert_ne!(streams[2], streams[3]);
 }

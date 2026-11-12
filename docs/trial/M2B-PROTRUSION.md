@@ -1,12 +1,14 @@
 # M2b character protrusion (pdfTeX `lpcode`/`rpcode`/`efcode`)
 
-Status: implemented and gated on `t3/microtype-protrusion-linebreaking`.
-This is the real character-protrusion slice, including both
-`\pdfprotrudechars=1` (edge kerns) and `>1` (`total_pw` in the line-break
-badness).  Font **expansion** is still a separate contract: `\efcode` has
-exact assignment/readback/printing semantics, but nothing consumes it yet,
-and no microtype parity is claimed beyond protrusion with
-`expansion=false`.
+Status: implemented and gated on `t3/microtype-protrusion-linebreaking`;
+merged into the expansion line at `80f9e19`.  This is the real
+character-protrusion slice, including both `\pdfprotrudechars=1` (edge
+kerns) and `>1` (`total_pw` in the line-break badness).  Font expansion is
+now implemented by [`M3-FONT-EXPANSION.md`](M3-FONT-EXPANSION.md):
+`\efcode` feeds `char_stretch`/`char_shrink` and `do_subst_font`, expanded
+margin kerns participate in the hpack expansion pass, and level-2 badness
+adds the source's marginal-kern variation.  The protrusion oracles below
+remain the regression baseline.
 
 Canonical source: `.spec/pdftex.web` SHA
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
@@ -120,10 +122,11 @@ layout, not for font-code persistence.
 
 ## Limits
 
-- No `\pdffontexpand`, expansion-metric substitution, `\pdfadjustspacing`
-  width adjustment, expansion `Tm` scaling or expanded-font alias
-  binding is implemented.  `\efcode` is storage/query only; packages see
-  the real assignment but no expansion result.
+- `\pdffontexpand`, automatic expanded metrics, `\pdfadjustspacing`
+  width substitution, expansion `Tm` scaling and lp/rp/ef alias binding
+  are implemented in the M3 expansion slice (see
+  [`M3-FONT-EXPANSION.md`](M3-FONT-EXPANSION.md)); the limits there apply
+  to VF/PK/TTF, `\pdfcopyfont` and letterspacing.
 - No `\pdfcopyfont`; the source copy-default semantics are documented but
   not exercised as a feature.
 - Microtype's default configuration enables expansion; a package PDF

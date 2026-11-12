@@ -367,9 +367,9 @@ impl Vm {
                 let pattern = self.tokens_to_string(&pattern_list);
                 let string_list = TokenList::new(self.scan_toks(false, true));
                 let text = self.tokens_to_string(&string_list);
-                let (result, warning) =
-                    self.pdf_regex
-                        .match_strings(&pattern, &text, subcount, icase);
+                let (result, warning) = self
+                    .pdf_regex
+                    .match_strings(&pattern, &text, subcount, icase);
                 if let Some(warning) = warning {
                     self.pdftex_warn(&warning);
                 }
@@ -474,6 +474,7 @@ impl Vm {
         self.clear_help();
         self.error();
         self.print_nl("!  ==> Fatal error occurred, no output PDF file produced!");
+        self.print_ln();
         self.history = crate::cmd::FATAL_ERROR_STOP;
         self.done = true;
         self.fatal = true;
@@ -1733,9 +1734,7 @@ impl Vm {
         let tokens = TokenList::new(self.scan_toks(false, true));
         let argument = self.tokens_to_string(&tokens);
         let suppress = self.eqtb.int_par(PDF_SUPPRESS_WARNING_DUP_MAP_CODE) > 0;
-        let events = self
-            .pdf_font_cache
-            .map_operation(file, &argument, suppress);
+        let events = self.pdf_font_cache.map_operation(file, &argument, suppress);
         for event in events {
             self.print_map_event(event);
         }

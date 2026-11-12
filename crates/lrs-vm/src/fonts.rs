@@ -152,10 +152,13 @@ fn fix_int(value: i32, min: i32, max: i32) -> i16 {
 /// `non_char`: a character code that cannot match a real character (§575).
 pub const NON_CHAR: u16 = 256;
 
-/// `font_max` (§406) and `font_mem_size` (§406), as in pdfTeX 1.40.29.
-/// The null font occupies slot 0.
-pub const FONT_MAX: usize = 75;
-pub const FONT_MEM_SIZE: usize = 20_000;
+/// `font_max`/`font_mem_size` (§406) from the pinned pdfTeX 1.40.29
+/// configuration (`$TEXMFDIST/web2c/texmf.cnf`: 9000 and 8000000 words).
+/// The null font occupies slot 0.  Automatic expansion consumes a real slot
+/// and only its new width/italic/kern words, exactly as `auto_expand_font`
+/// does (`pdftex.web:17411-17463`).
+pub const FONT_MAX: usize = 9_000;
+pub const FONT_MEM_SIZE: usize = 8_000_000;
 
 /// `no_tag` .. `ext_tag` in a character's `char_info_word` (§571).
 pub const NO_TAG: u8 = 0;
@@ -995,8 +998,19 @@ impl crate::Vm {
         self.name_in_progress = false;
 
         // §1260: reuse an already loaded font with the same file and size.
+        // pdftex.ch modifies this block: a font whose `pdf_font_step` is
+        // nonzero (i.e. one that has been expanded) is skipped, so a later
+        // `\font` declaration always creates a fresh unexpanded font.
         let mut found: Option<FontId> = None;
         for (i, f) in self.fonts.iter().enumerate().skip(1) {
+            if self
+                .font_expand
+                .get(FontId(i as u32))
+                .map(|info| info.step != 0)
+                .unwrap_or(false)
+            {
+                continue;
+            }
             if f.name == file.name && f.area == file.area {
                 let same = if s > 0 {
                     s == f.size
@@ -1063,6 +1077,48 @@ impl crate::Vm {
     pub fn print_font_id_text(&mut self, f: FontId) {
         let text = self.font(f).id_text.clone();
         self.print_esc(&text);
+    }
+
+    /// pdfTeX `print_font_identifier` (`pdftex.web:4103`): short displays and
+    /// box dumps name an expanded font by its base identifier followed by
+    /// the signed expansion ratio, unless `\pdftracingfonts` asks for the
+    /// expanded font name/size instead.
+    pub fn print_font_identifier(&mut self, f: FontId) {
+        let base = self
+            .font_expand
+            .get(f)
+            .and_then(|info| info.blink)
+            .unwrap_or(f);
+        let text = self.font(base).id_text.clone();
+        self.print_esc(&text);
+        if self.eqtb.int_par(PDF_TRACING_FONTS_CODE) > 0 {
+            self.print_str(" (");
+            let (name, size, design) = {
+                let info = self.font(f);
+                (info.name.clone(), info.size, info.design_size)
+            };
+            self.print_str(&name);
+            if size != design {
+                self.print_char(b'@' as i32);
+                self.print_scaled(size);
+                self.print_str("pt");
+            }
+            self.print_char(b')' as i32);
+        } else {
+            let ratio = self
+                .font_expand
+                .get(f)
+                .map(|info| info.expand_ratio)
+                .unwrap_or(0);
+            if ratio != 0 {
+                self.print_str(" (");
+                if ratio > 0 {
+                    self.print_char(b'+' as i32);
+                }
+                self.print_int(ratio);
+                self.print_char(b')' as i32);
+            }
+        }
     }
 }
 
@@ -1204,7 +1260,14 @@ mod tests {
 
         // skip_byte=128 is the STOP flag, not a relocation; 129..255
         // relocate to 256*op_byte+remainder within `lig_kern`.
-        assert_eq!(LigKern { skip_byte: 128, ..base }.restart_index(), None);
+        assert_eq!(
+            LigKern {
+                skip_byte: 128,
+                ..base
+            }
+            .restart_index(),
+            None
+        );
         assert_eq!(
             LigKern {
                 skip_byte: 129,

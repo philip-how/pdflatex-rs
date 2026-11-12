@@ -1,0 +1,14 @@
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=220bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\font\p=cmr10 at 10pt \pdffontexpand\p 20 20 5 autoexpand
+\lpcode\p`.=1000 \rpcode\p`.=1000
+\lpcode\p`,=1000 \rpcode\p`,=1000
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\hsize=60pt \parindent=0pt
+\def\para{\p alpha. beta, gamma. delta, epsilon. zeta, eta. theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\pdfprotrudechars=0 \pdfadjustspacing=0 \setbox0=\vbox{\para}\shipout\box0
+\pdfprotrudechars=1 \pdfadjustspacing=1 \setbox0=\vbox{\para}\shipout\box0
+\pdfprotrudechars=2 \pdfadjustspacing=2 \setbox0=\vbox{\para}\shipout\box0
+\end

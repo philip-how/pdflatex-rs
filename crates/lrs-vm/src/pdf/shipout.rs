@@ -827,8 +827,7 @@ impl Vm {
                 } => {
                     // Paint the ligature's own character; `list` is only the
                     // diagnostic component text and is never traversed.
-                    let (resource, size_sp, object, tm_a) =
-                        self.pdf_font_for(font, character)?;
+                    let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
                     resources.add_font(resource, object);
                     content
                         .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
@@ -2715,9 +2714,7 @@ impl Vm {
         let data = self.tokens_to_string(&expanded);
         let is_pdf = data.starts_with(b"PDF:") || data.starts_with(b"pdf:");
         if !is_pdf {
-            let silent = data.is_empty()
-                || data.starts_with(b"SRC:")
-                || data.starts_with(b"src:");
+            let silent = data.is_empty() || data.starts_with(b"SRC:") || data.starts_with(b"src:");
             if !silent {
                 self.print_nl("Non-PDF special ignored!");
                 self.print_nl("<special> ");

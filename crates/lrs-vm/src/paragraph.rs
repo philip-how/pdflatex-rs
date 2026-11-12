@@ -103,7 +103,11 @@ impl Vm {
         self.hyph.set_cur_lang(language);
         let l = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE)) as i32;
         let r = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE)) as i32;
-        let lang = if (0..=255).contains(&language) { language } else { 0 };
+        let lang = if (0..=255).contains(&language) {
+            language
+        } else {
+            0
+        };
         // tex.web `@'100` and `@'200000` are octal 64 and 65536.
         self.cur_list.prev_graf = (l * 64 + r) * 65_536 + lang;
         self.cur_list.clang = lang;
@@ -207,7 +211,11 @@ impl Vm {
             return;
         }
         let language = self.eqtb.int_par(LANGUAGE_CODE);
-        let language = if (0..=255).contains(&language) { language } else { 0 };
+        let language = if (0..=255).contains(&language) {
+            language
+        } else {
+            0
+        };
         if language != self.cur_list.clang {
             let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
             let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
@@ -991,7 +999,9 @@ impl Vm {
         };
         let x = self.font_param(accent_font, 5).unwrap_or(0);
         let s = self.font_param(accent_font, 1).unwrap_or(0) as f64 / 65536.0;
-        let a = self.font(accent_font).char_width((accent_code & 0xFF) as u8);
+        let a = self
+            .font(accent_font)
+            .char_width((accent_code & 0xFF) as u8);
         // Intervening assignments may change the current font, so the base
         // character is created after they have run.
         self.do_assignments();
@@ -1026,8 +1036,7 @@ impl Vm {
                 }
                 p = boxed;
             }
-            let delta = (((w - a) as f64) / 2.0 + (h as f64) * t - (x as f64) * s).round()
-                as i32;
+            let delta = (((w - a) as f64) / 2.0 + (h as f64) * t - (x as f64) * s).round() as i32;
             let r = self.nodes.alloc(Node::Kern {
                 width: delta,
                 subtype: crate::nodes::ACC_KERN,
@@ -1054,21 +1063,17 @@ impl Vm {
             self.report_illegal_case();
             return;
         }
-        let w = self.nodes.alloc(Node::Whatsit(
-            crate::nodes::Whatsit::Language {
+        let w = self
+            .nodes
+            .alloc(Node::Whatsit(crate::nodes::Whatsit::Language {
                 number: 0,
                 left_hyphen_min: 1,
                 right_hyphen_min: 1,
-            },
-        ));
+            }));
         self.tail_append(w);
         self.scan_int();
         let value = self.cur_val.int();
-        let language = if value <= 0 || value > 255 {
-            0
-        } else {
-            value
-        };
+        let language = if value <= 0 || value > 255 { 0 } else { value };
         self.cur_list.clang = language;
         let left = crate::hyph::norm_min(self.eqtb.int_par(LEFT_HYPHEN_MIN_CODE));
         let right = crate::hyph::norm_min(self.eqtb.int_par(RIGHT_HYPHEN_MIN_CODE));
@@ -1381,6 +1386,9 @@ impl<'a> LineBreaker<'a> {
             self.prev_p = cur_p;
             let mut auto_breaking = true;
             while let Some(p) = cur_p {
+                if self.vm.done {
+                    break;
+                }
                 if self.entry_link(0) == 0 {
                     break;
                 }
@@ -1391,6 +1399,9 @@ impl<'a> LineBreaker<'a> {
                         self.prev_p = Some(p);
                         let mut q = Some(p);
                         while let Some(c) = q {
+                            if self.vm.done {
+                                break;
+                            }
                             let Some(Node::Char { font, character }) =
                                 self.vm.nodes.get(c).cloned()
                             else {
@@ -1467,10 +1478,8 @@ impl<'a> LineBreaker<'a> {
                         if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
                             && subtype == crate::nodes::NORMAL
                         {
-                            self.active_width[6] +=
-                                self.vm.kern_stretch(self.prev_char_p, p);
-                            self.active_width[7] +=
-                                self.vm.kern_shrink(self.prev_char_p, p);
+                            self.active_width[6] += self.vm.kern_stretch(self.prev_char_p, p);
+                            self.active_width[7] += self.vm.kern_shrink(self.prev_char_p, p);
                         }
                     }
                     Some(Node::Ligature {
@@ -1570,6 +1579,9 @@ impl<'a> LineBreaker<'a> {
                 cur_p = self.vm.nodes.link(p);
             }
 
+            if self.vm.done {
+                break 'passes;
+            }
             if cur_p.is_none() {
                 self.cur_p = None;
                 self.try_break(EJECT_PENALTY, true);
@@ -1604,6 +1616,9 @@ impl<'a> LineBreaker<'a> {
             }
         }
 
+        if self.vm.done {
+            return;
+        }
         if self.tracing() > 0 {
             self.vm.end_diagnostic(true);
             self.vm.normalize_selector();
@@ -1876,6 +1891,9 @@ impl<'a> LineBreaker<'a> {
     /// limit agreement.  `max_stretch_ratio`/`max_shrink_ratio`/
     /// `cur_font_step` are initialized once by `run`.
     fn check_expand_pars(&mut self, font: FontId) -> bool {
+        if self.vm.done {
+            return false;
+        }
         let info = match self.vm.font_expand.get(font) {
             Some(info) => info.clone(),
             None => return false,
@@ -2075,11 +2093,9 @@ impl<'a> LineBreaker<'a> {
                 let mut margin_kern_stretch = 0;
                 let mut margin_kern_shrink = 0;
                 if protrude > 1 {
-                    (margin_kern_stretch, margin_kern_shrink) =
-                        self.margin_kern_variations();
+                    (margin_kern_stretch, margin_kern_shrink) = self.margin_kern_variations();
                 }
-                let total_font_stretch =
-                    self.cur_active_width[6] + margin_kern_stretch;
+                let total_font_stretch = self.cur_active_width[6] + margin_kern_stretch;
                 let total_font_shrink = self.cur_active_width[7] + margin_kern_shrink;
                 if shortfall > 0 && total_font_stretch > 0 {
                     let max = self.max_stretch_ratio / self.cur_font_step;
@@ -2186,12 +2202,7 @@ impl<'a> LineBreaker<'a> {
                     || *subtype == crate::nodes::AUTO_KERN
             }
             Node::Glue { spec, .. } => spec.shared_zero,
-            Node::HList(b) => {
-                b.width == 0
-                    && b.height == 0
-                    && b.depth == 0
-                    && b.list.is_none()
-            }
+            Node::HList(b) => b.width == 0 && b.height == 0 && b.depth == 0 && b.list.is_none(),
             _ => false,
         }
     }
@@ -2405,13 +2416,7 @@ impl<'a> LineBreaker<'a> {
         if code == 0 {
             return 0;
         }
-        let quad = self
-            .vm
-            .font(font)
-            .params
-            .get(5)
-            .copied()
-            .unwrap_or(0);
+        let quad = self.vm.font(font).params.get(5).copied().unwrap_or(0);
         crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
     }
 
