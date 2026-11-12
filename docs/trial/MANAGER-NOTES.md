@@ -11,10 +11,17 @@ pricing window open until hardstop2026-11-12T05:55:00.000Z. Scheduled task
 returned enabled/bound to this manager and exact nextRunAt verified BEFORE
 paid launch. Atpause enumerate paidchildren/taskIds, task_cancel, preserve
 WIP yourself; then ONE-TIME resume10:00Z. Never provider/free-tier bypass.
-Next two independent implementation tracks: display-math alignment (core)
-and source-backed wide horizontal PDF text positioning (content output).
-Use separate preparedcheckouts; additive tests/merge latesttrial beforehandoff.
-Batch independent review after coherent integration ratherthan broadrepeats.
+Display-alignment taskb0d14192-af8b-4806-93ea-687deda94107 is active;
+do not poll, interrupt or duplicate it. Hardstop2026-11-12T05:55Z.
+Independent PDFmovement taske6b01d95 completed4a6281f17180ede25dc0c933b4dd9f8812daf697
+on t3/pdf-text-position-correction; unmerged, HOLD for batchedreview with
+alignment. Sourceoneconstantfix: WEB octal@'100000=32768 notdecimal100000;
+rootspotcheckedcanonicalsource. Fourchangedfiles,+154/-3 including tests.
+Reportedfull422passed/0failed/10ignored,160lib/226PDF/309gates. Bothcase06
+and5pagecase10KOMA nowexit0/allstrictPDF-font-aux-tocgates pass. Evidence
+/tmp/opencode/pdf-text-position-evidence, /tmp/opencode/pdf-text-final-full.log.
+No duplicatefulltest/review now; integratecoherenttracks thenONEfocusedHIGH
+review of corealignment+octalthreshold. Preserveallparentgatesadditively.
 
 Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
