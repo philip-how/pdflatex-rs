@@ -1492,6 +1492,53 @@ impl NodeArena {
         }
     }
 
+    /// `prev_rightmost(s,e)` (`pdftex.web:34368`): the node whose link is
+    /// `e`, searching from `s`.  A null start or a list that does not reach
+    /// `e` yields null.  With `e = null` this is the tail of the list, and a
+    /// list that becomes exhausted before reaching `e` returns null.
+    pub(crate) fn prev_rightmost(
+        &self,
+        start: Option<NodeId>,
+        end: Option<NodeId>,
+    ) -> Option<NodeId> {
+        let mut p = start?;
+        loop {
+            let next = self.link(p);
+            if next == end {
+                return Some(p);
+            }
+            p = next?;
+        }
+    }
+
+    /// `cp_skipable` (`pdftex.web:24548-24563`): nodes ignored at a margin
+    /// during character protrusion.  Shared by line breaking and the
+    /// `\leftmarginkern`/`\rightmarginkern` queries.
+    pub(crate) fn cp_skipable(&self, id: Option<NodeId>) -> bool {
+        let Some(node) = id.and_then(|id| self.get(id)) else {
+            return false;
+        };
+        match node {
+            Node::Ins { .. } | Node::Mark { .. } | Node::Adjust(_) | Node::Penalty { .. } => true,
+            Node::Whatsit(w) => !matches!(
+                w,
+                Whatsit::Pdf(PdfWhatsit::RefXimage { .. } | PdfWhatsit::RefXform { .. })
+            ),
+            Node::Disc {
+                pre_break,
+                post_break,
+                replace_count,
+            } => pre_break.is_none() && post_break.is_none() && *replace_count == 0,
+            Node::Math { width, .. } => *width == 0,
+            Node::Kern { width, subtype } => {
+                *width == 0 || *subtype == NORMAL || *subtype == AUTO_KERN
+            }
+            Node::Glue { spec, .. } => spec.shared_zero,
+            Node::HList(b) => b.width == 0 && b.height == 0 && b.depth == 0 && b.list.is_none(),
+            _ => false,
+        }
+    }
+
     /// Copy an alignrecord's span-node list (§768).  This is never part of a
     /// user-visible box list, but a copied unset node must not share storage
     /// with the original.

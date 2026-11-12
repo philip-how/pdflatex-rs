@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-margin-kern-query-vertical.tex
+(./11-boxes-margin-kern-query-vertical.tex (./prelude.tex)
+! pdfTeX error (marginkern): a non-empty hbox expected.
+l.4 \rightmarginkern0
+                     
+
+!  ==> Fatal error occurred, no output PDF file produced!

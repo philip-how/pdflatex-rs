@@ -14,6 +14,14 @@ use crate::{INSERTED, TERM_AND_LOG, TERM_ONLY, Vm};
 impl Vm {
     // §1029: main_control.
     pub fn main_control(&mut self) {
+        // tex.web §1029: `if every_job<>null then
+        // begin_token_list(every_job,every_job_text);`.  A format may leave
+        // macros in a temporary state and restore them here; latex.ltx uses
+        // exactly that contract for the UTF-8 active-character hooks.
+        let every_job = self.eqtb.toks_par(EVERY_JOB_LOC);
+        if !every_job.is_empty() {
+            self.begin_token_list(every_job, EVERY_JOB_TEXT);
+        }
         loop {
             if self.reswitch {
                 self.reswitch = false;
