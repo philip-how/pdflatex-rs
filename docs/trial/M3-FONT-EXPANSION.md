@@ -189,8 +189,8 @@ table without panicking.
 
 `cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 459 passed,
 0 failed, 12 ignored (240 PDF, 173 lib/unit, 329 gated traces plus format
-reload).  Log: `/tmp/opencode/font-glue-cache-schema31/full-suite.log` at
-tested code head `571edb1`.  Default
+reload).  Log: `/tmp/opencode/font-glue-cache-schema31/full-suite-final.log`
+at tested code head `1f718e4`; the final docs commit changes no code.  Default
 microtype evidence remains
 [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md); it was
 rechecked against the fresh schema-31 format below.

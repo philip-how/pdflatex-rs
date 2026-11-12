@@ -43,7 +43,7 @@ trial): FontInfo.font_glue Option<GlueSpec> fills lazily from param_base, only
 writingfontdimen2..4 invalidatesthenamedfont, newautovariantcopiescache,
 realTFM/reuse keepstheirs; schema31 serializesit andrejects0..30 inclactual30.
 459passed0failed12ignored(240PDF/173lib/329gates);
-/tmp/opencode/font-glue-cache-schema31/full-suite.log. Fresh31format
+/tmp/opencode/font-glue-cache-schema31/full-suite-final.log. Fresh31format
 /tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt11325970B,
 SHA5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769;
 map/case09/default+noexp strictgatespass, old30reject. AwaitONEfocused
