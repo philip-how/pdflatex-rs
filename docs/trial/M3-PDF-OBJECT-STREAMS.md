@@ -214,11 +214,23 @@ Seven new `m323-objstm-*` fixtures cover 0→9 and 9→0, mixed members,
 100-member flush, post-page/final-only changes, group restoration and a
 missing destination emitted during finalization. Pinned pdfTeX oracles
 check filters, container IDs, counts, First/member offsets, debug prefixes,
-and strict page/content/raster gates. The initial six are red on the
-reviewed baseline and green on the repaired binary. No schema, old oracle,
+and strict page/content/raster gates. All seven are red on the
+reviewed baseline and green on the repaired binary. Six require exact table
+offsets; the missing-destination case compares member identity, prefix and
+filter timing because existing link-dictionary whitespace changes derived
+offsets, without changing the rendered page or object membership. No schema, old oracle,
 normalizer or compression-byte equivalence policy changed.
 
-The full final correction suite and small default-Beamer gate are pending
-at this checkpoint; the feature remains unmerged until those checks pass.
+Final correction source/test head `cdad5a5`: **508 passed, 0 failed,
+19 ignored** across the full VM/kpse suite, including trace/reload gates.
+Both real-format Beamer gates (default object streams and level 0) pass
+explicitly: 2/2. The retained schema-32 format is unchanged. Logs:
+`/home/philip/.cache/latex-rs-build-tmp/objstm-compression-fix-full-verified.log`
+and `objstm-compression-fix-beamer.log` in the same directory. No source
+changed after this full run. Earlier intermediate runs are retained; one
+new test initially over-required byte offsets across existing link-dictionary
+whitespace, then was corrected as described above. No old gate changed.
+The parent resolved the review's single small finding locally with source
+proof and permanent regressions; no duplicate engineering/review delegate.
 Review: `/home/philip/.cache/latex-rs-build-tmp/objstm-codex-review-25ae926/REPORT.md`.
 Correction evidence: `/home/philip/.cache/latex-rs-build-tmp/objstm-compression-fix/`.
