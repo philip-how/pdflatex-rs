@@ -384,6 +384,11 @@ mod tests {
     #[test]
     fn load_format_resets_runtime_pdf_state_but_keeps_persistent_map() {
         let mut source = Vm::new(BATCH_MODE, false).expect("test startup environment");
+        assert_eq!(
+            source.pdf_regex.match_strings(b"(a)", b"a", -1, false).0,
+            b"1"
+        );
+        assert_eq!(source.pdf_regex.getmatch(1), b"0->a");
         source.pdf.glyph_to_unicode.define(b"tfm:cmr10/A", b"0041");
         source
             .eqtb
@@ -449,6 +454,11 @@ mod tests {
             vm.pdf_color.used(),
             1,
             "color stacks are pdfTeX C globals and must reset on format load"
+        );
+        assert_eq!(
+            vm.pdf_regex.getmatch(0),
+            b"-1->",
+            "\\pdfmatch capture statics are C globals not dumped in a format"
         );
         assert!(
             vm.pdf_meta.info_toks.is_none()
