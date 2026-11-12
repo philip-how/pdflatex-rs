@@ -24,9 +24,13 @@ Candidate branch `t3/integrate-engine-tracks`; no new feature scope.
   no format rebuild or bump.
 - Retained format `/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt`,
   11325970 bytes, SHA256 `5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769`,
-  loads with the pinned map: 5617 entries (5404 numeric, 213 raw,
-  0 undefined, 953 TFM keys). Log:
+  passes `actual_real_format_map_and_primitives` with the pinned map:
+  5617 entries (5404 numeric, 213 raw, 0 undefined, 953 TFM keys). Log:
   `/tmp/opencode/integration-retained-format.log`.
+- The same retained format passes
+  `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime`
+  (glyph map retained, per-document object runtime reset). Log:
+  `/tmp/opencode/integration-retained-runtime-reset.log`.
 - Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: 477 passed, 0 failed,
   16 ignored; 180 lib, 250 PDF, 24 format tests, 332 gated traces.
   Log: `/tmp/opencode/integration-final-full.log`.
