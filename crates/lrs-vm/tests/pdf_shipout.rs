@@ -8208,6 +8208,10 @@ fn pdf_physical_type1_builtin_dup_encodings_match_pdftex() {
         pdf.contains("dup 60 /Rfractur") && pdf.contains("dup 43 /arrowdbldown"),
         "txsy's adjacent /code/name tokens must reach the subset program:\n{pdf}"
     );
+    assert!(
+        pdf.contains("<00> <2212>") && pdf.contains("<3C> <211D>"),
+        "builtin code/name pairs must drive ToUnicode:\n{pdf}"
+    );
 }
 
 #[test]
