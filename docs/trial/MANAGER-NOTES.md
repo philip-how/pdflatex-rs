@@ -14,13 +14,15 @@ from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
 
-Current checkpoint: docs merge 5f945e5 (engine merge 4575410), 498 passed,
+Current checkpoint: pilot docs merge 6be0699 (engine merge 4575410), 498 passed,
 0 failed, 18 ignored, 338 gated traces; reader review is GO and merged.
 Active paid task cancellation IDs (recovered from delegation records):
 - Object-stream output:
   node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71
 Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
 Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
+- Microtype bibliography/caption first-root correction:
+  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A3f81e64f-cecc-4d29-8808-595a470a2d3c
 Do not poll or duplicate these tasks; completion wakes this manager.
 Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
 Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
