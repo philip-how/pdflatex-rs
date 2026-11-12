@@ -7,12 +7,14 @@ through `lrs-kpse`, a pure-Rust kpathsea-compatible resolver.  It builds a
 genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
 without calling a TeX engine.
 
-> **Status:** active trial engine.  Current combined candidate: 455 tests
-> passed (240 PDF, 172 lib/unit, 329 gated traces, 12 ignored) and a
-> reloaded genuine schema-30 format.  Automatic Type 1 expansion now keeps
+> **Status:** active trial engine.  Current combined candidate: 459 tests
+> passed (240 PDF, 173 lib/unit, 329 gated traces, 12 ignored) and a
+> reloaded genuine schema-31 format.  Automatic Type 1 expansion now keeps
 > a persistent typed font-parameter table identity across dump/load,
-> separately from the runtime expansion/code bindings.  Default microtype is
-> gated, but this is not a full-parity or edge-case-complete claim.  See the
+> separately from the runtime expansion/code bindings, and caches interword
+> glue per font with source-exact `\fontdimen` 2..4 invalidation.  Default
+> microtype is gated, but this is not a full-parity or edge-case-complete
+> claim.  See the
 > [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
 > for direction, and
 > [`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)

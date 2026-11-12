@@ -3,8 +3,10 @@
 Status: implemented on `t3/automatic-type1-expansion` from the reviewed
 protrusion source `80f9e19`; persistent `param_base` identity repaired on
 `t3/persist-font-parameter-identity` after the scoped review reproduced two
-parameter-identity P2s.  This is the genuine pdfTeX automatic-expansion
-slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
+parameter-identity P2s, and the per-font interword glue cache added on
+`t3/persistent-font-glue-cache`.  This is the genuine pdfTeX
+automatic-expansion slice, not a package stub.  Canonical WEB
+`.spec/pdftex.web` SHA
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
 (matching `/tmp/opencode/m3src`), oracle pdfTeX
 3.141592653-2.6-1.40.29.
@@ -43,6 +45,20 @@ slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
   `fmem_ptr`.  The `font_max`/`font_mem_size` checks keep the source's
   stricter `>=` test for automatic expansion and the pinned 9000/8000000
   configuration.
+- Interword glue is cached per font, not per parameter table.
+  `append_normal_space`/`app_space` lazily fill `font_glue[cur_font]` from
+  `param_base+space_code` values 2, 3 and 4 and reuse that specification on
+  later spaces (`pdftex.web:29102-29109`).  `find_font_dimen(writing)` clears
+  exactly the named font's entry for a parameter 2..4 write before performing
+  the assignment (`13499-13504`); other fonts sharing the same `param_base`
+  keep their cached values.  A nonzero `\spaceskip` still bypasses the cache,
+  a nonzero `\xspaceskip` still replaces it at `space_factor>=2000`, and
+  parameter 7 (the extra sentence space) remains a current table lookup on
+  every use.  `auto_expand_font` copies `font_glue[k] := font_glue[f]`
+  (`17432`); cached specifications are immutable in this port, so the value
+  clone is behaviourally faithful.  `read_font_info` starts the cache at
+  `null` (`13431`), reuse through `tfm_lookup` keeps whatever the reused font
+  already has, and pdfTeX dumps the pointer (`33128`).
 - `load_expand_font` (`17522`) prefers an already loaded or real TFM named
   `base+e` and only synthesizes metrics when `autoexpand` was declared.
   `copy_expand_params` (`17469`) aliases the base font's lp/rp/ef code
@@ -77,19 +93,24 @@ slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
   different.  Non-automatic fonts loaded from a real expanded TFM keep their
   own resource and identity.
 
-Schema 30 is required.  The new per-font expansion configuration remains
+Schema 31 is required.  The new per-font expansion configuration remains
 runtime-only, exactly like the source C arrays, but the persistent
 parameter-table pool is *dumped* state: pdfTeX writes `param_base[k]` for
-every font (`pdftex.web:33127`).  There is no faithful schema-29 migration:
-every legal old format stores copied parameter vectors without alias
-identity, and equal values do not prove that the source shared a table.
-`load_format` therefore rejects every header 0..=29, including an actual
-old schema-29 feature format, and a fresh schema-30 format must contain the
-new `\pdffontexpand` primitive meaning and the parameter pool.  A loaded
-format still starts its runtime lp/rp/ef bindings at defaults 0/0/1000 and
-its expansion configuration empty; only the persistent table aliases
-survive.  Typed load validation rejects an out-of-range table handle or a
-parameter count that exceeds its table without panicking.
+every font (`pdftex.web:33127`).  The per-font interword glue cache is also
+dumped (`font_glue[k]`, `33128`) and is not derivable after load: an alias's
+old cached width/stretch/shrink remains observable even when a write through
+another font changes the shared parameter words.  There is no faithful
+schema-29 migration: every legal old format stores copied parameter vectors
+without alias identity, and equal values do not prove that the source shared
+a table.  There is likewise no schema-30 migration to the serialized cache.
+`load_format` therefore rejects every header 0..=30, including an actual old
+schema-30 feature format, and a fresh schema-31 format must contain the new
+`\pdffontexpand` primitive meaning, the parameter pool and the glue cache.
+A loaded format still starts its runtime lp/rp/ef bindings at defaults
+0/0/1000 and its expansion configuration empty; only the persistent table
+aliases and the dumped per-font caches survive.  Typed load validation
+rejects an out-of-range table handle or a parameter count that exceeds its
+table without panicking.
 
 ## Evidence
 
@@ -135,41 +156,64 @@ parameter count that exceeds its table without panicking.
     blink rebind to the fresh base does not reparent the reused variant.
   - `fontdimen_extension_bounds_and_grouping_match_source` pins the
     last-font extension, per-font bounds and group-independent writes.
+- Per-font interword glue cache (`tests/format.rs`, oracle pdfTeX values):
+  - `base_font_parameter_write_keeps_expanded_alias_cached_spacing` is the
+    permanent review repro: `CACHED=14.10005pt`, `PARAM=7.0pt`,
+    `OTHER-WRITE=14.10005pt`, `OWN-WRITE=17.76672pt`.  The same-value
+    self-assignment through `\ex` is still a write and rebuilds only that
+    font's cache.
+  - `font_glue_cache_populated_before_dump_survives_load` populates `\a`'s
+    cache before `\dump` (13.88893pt), writes `\fontdimen2\ex=7pt` after
+    load, and still gets `PERSIST-A=13.88893pt` from the dumped base cache
+    while `EX-NEW=17.76672pt` rebuilds the alias.  This is a genuine
+    dump/load observation, not an assumption.
+  - `font_glue_cache_tracks_stretch_shrink_extra_space_and_skip_overrides`
+    caches 3.33333/1.66666/1.11111 and keeps them after base-font writes to
+    `\fontdimen2/3/4` and `\fontdimen6`; the fixed-width boxes produce the
+    source's underfull 4429 and overfull 2.98894pt diagnostics from the
+    cached stretch/shrink.  `\fontdimen7` changes sentence spacing
+    immediately (`SENT11=27.9334pt`, `SENT0=16.9334pt`, not cached), and
+    nonzero `\spaceskip`/`\xspaceskip` bypass the cache without overwriting
+    it (`AFTER-SPACESKIP=14.10005pt`, `AFTER-XSKIP=14.10005pt`).  After the
+    same-value self-writes, `OWN=17.76672pt` and the widened
+    stretch/shrink clear both diagnostics.
 - Unit tests cover half-away-from-zero metric rounding, step quantization,
   the source split in word accounting, lp/rp/ef aliasing, parameter-table
-  alias identity across a structural snapshot, and typed rejection of
-  corrupt table handles.
+  alias identity across a structural snapshot, per-font cache copy on a new
+  auto variant versus reuse and real-TFM null initialization, the cache's
+  independence from the shared table across a snapshot, and typed rejection
+  of corrupt table handles.
 
 ## Final check
 
-`cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 455 passed,
-0 failed, 12 ignored (240 PDF, 172 lib/unit, 329 gated traces plus format
-reload).  Log: `/tmp/opencode/lrs-param-full-ed1a737.log` at tested code head
-`ed1a737`.  Default
+`cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 459 passed,
+0 failed, 12 ignored (240 PDF, 173 lib/unit, 329 gated traces plus format
+reload).  Log: `/tmp/opencode/font-glue-cache-schema31/full-suite.log` at
+tested code head `571edb1`.  Default
 microtype evidence remains
 [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md); it was
-rechecked against the fresh schema-30 format below.
+rechecked against the fresh schema-31 format below.
 
-Fresh combined schema-30 pdflatex format (one genuine build after the
-layout stabilised): `/tmp/lrs-vm-latex-fmt.820ldl/ours/pdflatex.lfmt`,
-11,325,929 bytes, SHA-256
-`1cd9dd62b7ab5064478cbec65d6ec230b98849d1b62cead0b834cacd702d3aa1`.
-`scripts/vm-latex-fmt.sh none` built it in 8.62 s (pdfTeX 4.71 s), exit 0;
+Fresh combined schema-31 pdflatex format (one genuine build after the
+layout stabilised): `/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt`,
+11,325,970 bytes, SHA-256
+`5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769`.
+`scripts/vm-latex-fmt.sh none` built it in 8.32 s (pdfTeX 4.72 s), exit 0;
 the only normalized difference is the known dump-statistics tail, first at
-line 1399.  The actual old schema-29 format
-`/tmp/lrs-vm-latex-fmt.5i0lgT/ours/pdflatex.lfmt` is rejected with
-`has format version 29, expected 30`.
+line 1399.  The actual old schema-30 format
+`/tmp/lrs-vm-latex-fmt.820ldl/ours/pdflatex.lfmt` is rejected with
+`has format version 30, expected 31`; the fresh header itself is 31.
 
 The fresh format also passes the retained map gate
-(`/tmp/opencode/lrs-param-map-gate.log`): 5,617 glyph-map entries
-(5,404 numeric, 213 raw, 953 TFM keys) and both `\pdffontexpand` and the
-expanded-font API load from it.  Default unmodified `case09-microtype`
+(`/tmp/opencode/font-glue-cache-schema31/map-gate.log`): 5,617 glyph-map
+entries (5,404 numeric, 213 raw, 953 TFM keys) and both `\pdffontexpand` and
+the expanded-font API load from it.  Default unmodified `case09-microtype`
 against it: exit 0, no errors, one page; strict media/normalized
 streams/144 dpi raster and font/CMap gates match the pinned reference, and
 `.aux` bytes are identical (SHA-256
 `cd99f4bb78d86a0c0108630112ff1c2ba924d8f2d0869a386b00cf03e159f8cf`).
 The `[expansion=false]` control passes the same gates.  Evidence:
-`/tmp/opencode/mtcase09-schema30/`.
+`/tmp/opencode/font-glue-cache-schema31/`.
 
 ## Limits (documented, not silently approximated)
 

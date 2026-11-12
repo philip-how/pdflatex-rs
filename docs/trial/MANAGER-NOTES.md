@@ -38,10 +38,16 @@ oneP2per-fontinterwordgluecache missing. /tmp/param-review-crosscase/REVIEW.md.
 Sharedpoolreadcannotbypassfont_glue[f]; onlyfontnamedbywritingfontdimen2..4
 invalidatesitscache, otheraliasesretaincachedspacingdespitesharednewvalues.
 Sourcefont_gluecopiesonnewautoFontandpersistsindumps (verifyexactsource).
-NarrowDeepSeekrepair introducescorrectper-fontcache/invalidation/serialization,
-schema31reservednewpersistentfield, rejects0..30 andfreshgenuineformat.
-No sourcechangesmerged; prior240PDF455suitepass baselineonly. Afterrepair
-onefocusedcache/schema recheck, notalloldexpansionmath/PDFreaudit. TypedFontParamTableId+Statepool
+Repair571edb1 completedon t3/persistent-font-glue-cache (merged0a305c0+latest
+trial): FontInfo.font_glue Option<GlueSpec> fills lazily from param_base, only
+writingfontdimen2..4 invalidatesthenamedfont, newautovariantcopiescache,
+realTFM/reuse keepstheirs; schema31 serializesit andrejects0..30 inclactual30.
+459passed0failed12ignored(240PDF/173lib/329gates);
+/tmp/opencode/font-glue-cache-schema31/full-suite.log. Fresh31format
+/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt11325970B,
+SHA5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769;
+map/case09/default+noexp strictgatespass, old30reject. AwaitONEfocused
+manager cache/schemarecheck (notoldexpansionmath/PDF audit). TypedFontParamTableId+Statepool
 persistsactualtableidentity; FontInfo param_count separatelypreservessource
 bounds. OnlynewautoExpandshare, realTFMfresh, reuseneverreparents. Runtime
 cfg/codesstillreset. Schema30reject0..29inclactual29, typedinvalidhandle/count
