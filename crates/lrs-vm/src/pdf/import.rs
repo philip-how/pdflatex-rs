@@ -1619,6 +1619,42 @@ mod lifecycle_tests {
 
     const PDF_TEXT: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-text.pdf");
     const PDF_FONTSOURCE: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-fontsource.pdf");
+    const PDF_INFODICT: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-infodict.pdf");
+
+    #[test]
+    fn source_document_selects_the_xref_object_stream_revision() {
+        let source = SourceDocument::open(PDF_INFODICT).expect("open fixture");
+        let info_ref = source
+            .doc
+            .trailer
+            .get(b"Info")
+            .expect("trailer Info")
+            .as_reference()
+            .expect("indirect Info");
+        assert_eq!(info_ref, (5, 0));
+        let info = source.doc.get_dictionary(info_ref).expect("Info dict");
+        assert_eq!(
+            info.get(b"CreationDate").unwrap().as_str().unwrap(),
+            b"D:20010101000000Z"
+        );
+        // The first revision's object stream 6 stores CreationDate in
+        // ModDate; the later xref section selects the replacement in object
+        // stream 8, whose ModDate is a distinct indirect string.
+        let mod_date = info.get(b"ModDate").expect("ModDate");
+        assert_eq!(mod_date.as_reference().unwrap(), (10, 0));
+        assert_eq!(
+            source.resolve(mod_date).unwrap().as_str().unwrap(),
+            b"D:20020202000000Z"
+        );
+        assert_eq!(
+            info.get(b"Subject").unwrap().as_str().unwrap(),
+            b"caf\xe9 direct"
+        );
+        assert_eq!(
+            info.get(b"Keywords").unwrap().as_str().unwrap(),
+            b"\x00\xff\x00\x7f@"
+        );
+    }
 
     fn temp_path(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!("lrs-source-cache-{}-{tag}.pdf", std::process::id()))
