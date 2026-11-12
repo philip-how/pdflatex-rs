@@ -76,6 +76,13 @@ The old raster allowance is retained only as a `near` metric: same raster size,
 mean channel error <= 3/255 and changed-pixel fraction <= 5 %.  It is **never**
 part of the gate.  It answers "how far from a visual match?" not "did it pass".
 
+MuPDF's image `size` is stored/compressed byte usage, not pixel dimensions.
+It is excluded from semantic image equality, like stream `/Length` and
+compression filters. Pixel digest, width/height, transforms, color space,
+image resources and the exact 144-dpi raster remain gated. A regression
+compares identical pixels stored with different Flate compression levels;
+the existing one-channel/one-level pixel-change test still fails the gate.
+
 ### Bytes (information only)
 
 Whole-file byte equality, SHA-256, size and first differing byte are recorded.

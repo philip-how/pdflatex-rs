@@ -99,7 +99,26 @@ Raw/escapedT1/OT1/controlbytes/writes strictpass. ActualAttentionall15streams
 andEVERYPASSauxmatch; p13-15rasters stillfailfromimportedExtGStatealpha
 0.019607vs0.019608. Existingcopy_real alreadyusesCsourceEPSILON/floor, so
 mustderiveinputprecisionloss beforealteringformatter (lopdf ObjectRealf32).
-NextPDFnumericprecisionrepair on443bfc3; noepsiloncalibration/fakealphavalues.
+PDFprecisionb5ae5b0e completed5911884bd48f4deaffd13ea900c095283aa0252d,
+t3/preserve-pdf-real-precision (includes443bfc3/queryb8660ac), UNMERGED.
+Actualsourcealpha0.0196075 lostprecisioninlopdfReal(f32), notcopy_real.
+MITlopdf0.38 vendored1.6MB95files with3semanticf64changes androotCargo patch;
+reviewmustverifyupstreamchecksum/narrowdiff/API-blastradius/license.
+Formatterunchanged, noepsiloncalibration. Full484passed0failed17ignored335gates,
+legacytests pass. Attentionall15streams/EVERYPASSaux/144dpirasters nowexact.
+Harnessfalsepositive identified: MuPDFimage.size is compressedstoragebytes,
+PLANexplicitlyexcludescompression. ManagerexcludesONLYthisfield, retains
+pixelhash/dimensions/transforms/colorspace/resources/exact144dpiraster andall
+othergates. Newregression identical256x256pixels Flate0vs9 failsbeforefix,
+passesafter; one-bitpixelchangestillfails. Fulltexbench63testsOK1skipped.
+CachedAttentioncomparison rerun undercorrectedgate: see
+/home/philip/Developer/latex-rs-artifacts/pdf-real-precision-2026-11-13/
+attention-harness-recheck/comparison.json. No engine rerun/newsourcepaperpatch.
+Red/greenharnesslogs /home/philip/.cache/latex-rs-build-tmp/image-compression-*.log.
+ResNetcurrent-uniontaska56bd648-10da-468d-8d84-72b6a53c3fc8 remainsactive;
+do notpoll/duplicate. Itsbasecombinesquery/UTF8/NFSS/Type1grammar, numericpatch
+stillseparate. Nextintegrateallcompletedtracks thenONEbatchedHIGHscope review
+incl everyjob/footercompat/frozenfontslotmap/f64vendorpatch/harnesscontract.
 NFSSd44b206b completed80a94765d70044fe1e711959eb14fc6613c5743c,
 t3/fix-nfss-font-selection, includesType1grammar515f1d6, UNMERGED pendingHIGH.
 FONT_ID_BASE onlyreserved256slots; highFontIdwritinghashedCSregion overwrote

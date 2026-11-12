@@ -141,8 +141,10 @@ def font_inventory(doc: fitz.Document, page: fitz.Page) -> list[dict]:
 
 
 def image_record(doc: fitz.Document, image: dict) -> dict:
+    # MuPDF's `size` includes stored/compressed image bytes. Compression is
+    # informational under PLAN; decoded digest, geometry and rasters gate it.
     record = {k: serial(v) for k, v in image.items()
-              if k not in {"xref", "number", "bbox", "transform", "smask"}}
+              if k not in {"xref", "number", "bbox", "transform", "smask", "size"}}
     record["bbox"] = serial(image.get("bbox"))
     record["transform"] = serial(image.get("transform"))
     smask = image.get("smask")

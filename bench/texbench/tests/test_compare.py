@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zlib
 
 import pikepdf
 import pymupdf as fitz
@@ -180,6 +181,31 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(result["pages"][0]["raster"]["near"])
         self.assertGreater(result["pages"][0]["raster"]["changed_pixels"], 0)
         self.assertIn("images", result["pages"][0]["counts"])
+
+    def test_image_compression_only_difference_passes_gate_and_target(self):
+        pixels = bytes(i % 256 for i in range(256 * 256 * 3))
+        doc = fitz.open()
+        page = doc.new_page(width=256, height=256)
+        page.insert_image(page.rect, pixmap=fitz.Pixmap(fitz.csRGB, 256, 256, pixels, False))
+        base = self.root / "base.pdf"
+        doc.save(base)
+        doc.close()
+        paths = []
+        sizes = []
+        for level in (0, 9):
+            path = self.root / f"compressed-{level}.pdf"
+            with pikepdf.open(base) as pdf:
+                image = next(value for _, value in pdf.pages[0].Resources.XObject.items())
+                image.write(zlib.compress(pixels, level), filter=pikepdf.Name.FlateDecode)
+                pdf.save(path, compress_streams=True, recompress_flate=False)
+            with fitz.open(path) as pdf:
+                sizes.append(pdf[0].get_image_info(hashes=True)[0]["size"])
+            paths.append(path)
+        self.assertNotEqual(sizes[0], sizes[1], "control must change stored image size")
+        result = self.compare(*paths)
+        self.assertTrue(result["gate_passed"])
+        self.assertTrue(result["target_passed"])
+        self.assertTrue(result["visual_exact"])
 
     def test_serialization_only_difference_passes_gate_and_target(self):
         a = self.pdf("a.pdf")
