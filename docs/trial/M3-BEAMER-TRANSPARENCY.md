@@ -106,7 +106,11 @@ New additive fixtures:
 
 The fixture sets `\pdfobjcompresslevel=0` before `\documentclass` so its
 pinned oracle and lrs-vm agree on object numbers.  That is a deterministic
-*new fixture* choice, not a workaround for the existing pilot case.
+*new fixture* choice, not a workaround for the existing pilot case.  At this
+head the new 2-page Beamer fixture passes the existing
+`bench.texbench.compare.compare_pdfs` gate, target, visual and structure
+checks with 2/2 identical target pages, exact `.aux`, and the full VM/kpse
+suite is green (`full-vm-kpse.log` in the evidence directory above).
 
 ## Case status and limits
 
@@ -144,3 +148,24 @@ minimal/default and object-compression controls, full default pair, full
 object-compression control, source-query logs, and
 `full-default-alias.txt`.  The original pilot evidence remains under
 `/home/philip/.cache/latex-rs-build-tmp/corpus-stage1-2026-11-13/`.
+
+The central read-only check is:
+
+```sh
+python3 docs/trial/beamer-transparency/verify_alias.py \
+  .../pilot-run/beamer-conference-talk/reference/beamerexample-conference-talk.pdf \
+  .../pilot-run/beamer-conference-talk/candidate/beamerexample-conference-talk.pdf
+```
+
+The full object-compression control was produced from the same unmodified
+31-page source with only this diagnostic line inserted before
+`\documentclass`:
+
+```tex
+\pdfobjcompresslevel=0
+```
+
+and compared with the unchanged candidate using the existing
+`bench.texbench.compare.compare_pdfs` (gate/target/visual/structure true,
+31/31 target pages identical).  No repository source was edited for the
+control and it is excluded from the pilot acceptance counts.

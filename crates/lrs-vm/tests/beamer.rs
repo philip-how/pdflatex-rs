@@ -94,7 +94,8 @@ fn real_beamer_title_transparency_mask_lifecycle_is_source_exact() {
         .filter(|line| line.starts_with("BEAMER-MASK-INSTALL"))
         .collect();
     assert_eq!(
-        installs, EXPECTED_INSTALLS,
+        installs.as_slice(),
+        EXPECTED_INSTALLS,
         "PGF mask installation/query sequence differs:\n{log}"
     );
 
