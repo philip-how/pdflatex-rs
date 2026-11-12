@@ -193,3 +193,20 @@ probe matrix: `\special`, `\pdfmatch`/microtype, and the wide horizontal
 TJ-vs-Td text-positioning difference are separate, unrelated gaps.  No
 package/document special case was added; unmodified amsmath drives the same
 engine path.
+
+### Combined integration status (2026-11-12)
+
+The two follow-ups above were integrated on `t3/integrate-display-math-pdf-text`
+(source head `8761494407628f922dfda159d5c5adee8de9973b`).  At that combined
+head the live minimal `eqnarray`/`min-align`, `case02-report-twocol`,
+`case03-amsmath`, `case06-layout` and five-page `case10-scrbook` probes, plus
+one combined KOMA + geometry + fancyhdr document containing
+align/gather/eqnarray/cases/matrix and 13/15/18 cm output, all exit 0 with no
+TeX errors, byte-identical aux/toc files and the strict
+media/decompressed-stream/144 dpi raster/font/CMap gates against live
+pdfLaTeX.  Full suite at that source head: 424 passed/0 failed/12 ignored,
+228 PDF tests and 313 gated traces.  The matrix above is unchanged; the
+measured wide TJ-vs-Td threshold row is corrected by `4a6281f`, while
+`\special`, microtype/`\pdfmatch` and the other rows remain open.  Evidence:
+`docs/trial/DISPLAY-PDF-INTEGRATION-2026-11-12.md` and
+`/tmp/opencode/integration-display-pdf-20261112/`.

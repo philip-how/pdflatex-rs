@@ -17,7 +17,8 @@ on t3/display-math-alignment, schema27 unchanged. Full421passed/0failed/
 Kernel eqnarray+amsmath align/gather/cases/matrix andbook/beamerprobes now
 exit0/noerrors/media/streams/raster/fonts/CMap/auxmatch. Nativeprobe evidence
 /tmp/opencode/alignwork/evidence/HANDOFF.txt; defaultdirectionprofileonly,
-LR_boxprototype notrepresented. No GPTreviewyet; integrationnext.
+LR_boxprototype notrepresented. No GPTreviewyet; integrated and
+combined-verified below.
 Independent PDFmovement taske6b01d95 completed4a6281f17180ede25dc0c933b4dd9f8812daf697
 on t3/pdf-text-position-correction; unmerged, HOLD for batchedreview with
 alignment. Sourceoneconstantfix: WEB octal@'100000=32768 notdecimal100000;
@@ -25,12 +26,19 @@ rootspotcheckedcanonicalsource. Fourchangedfiles,+154/-3 including tests.
 Reportedfull422passed/0failed/10ignored,160lib/226PDF/309gates. Bothcase06
 and5pagecase10KOMA nowexit0/allstrictPDF-font-aux-tocgates pass. Evidence
 /tmp/opencode/pdf-text-position-evidence, /tmp/opencode/pdf-text-final-full.log.
-Integration DeepSeektask launching: mergeexactc23107e +4a6281f into latest
-trial in preparedfeature; preserveparentcoverage, onecombinedfinal-headfull
-checkandpackagecrosscases. ThenONEfocusedSolHIGHcorealignment+threshold
-review; no standalonebroadreaudits. Hardstop05:55Z verified04:39UTC.
+Integration complete on explicit feature `t3/integrate-display-math-pdf-text`
+at source head`8761494` (merges`8fa2b46`/`8761494` of exactc23107e+4a6281f):
+full424passed/0failed/12ignored,160lib/228PDF/313gates; retained format+map
+gate and ignored real eqnarray/amsmath probes pass; 7/7 live crosscases
+(incl. one 5page KOMA+geometry+fancyhdr doc with displays+wide output and
+case10 aux+toc) exit0/noerrors/identicalaux-toc/strictPDF-font-CMap.
+Evidence`docs/trial/DISPLAY-PDF-INTEGRATION-2026-11-12.md`,
+`/tmp/opencode/integration-display-pdf-20261112/`. Awaiting ONE
+manager-batched SolHIGH review before any trial merge; no trial/main push.
+Hardstop05:55Z verified04:39UTC.
 
-Current pushed engine checkpointee330ac: schema27/225PDF/309listedgates.
+Current trial checkpointee330ac: schema27/225PDF/309listedgates; the verified
+feature integration head`8761494`+docs (228PDF/313gates) is not trial-merged.
 User budget pause was lifted2026-11-11; this pause is pricing-only.
 Cached-language optimization merged673584b after SolHIGH GO c938dc56;
 long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.
