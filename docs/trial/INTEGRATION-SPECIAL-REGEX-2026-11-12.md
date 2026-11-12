@@ -38,7 +38,7 @@ late special calling `\pdfmatch` changes the global capture at shipout
 `cargo test -j1 -p lrs-vm -p lrs-kpse` at the combined source:
 **432 passed, 0 failed, 12 ignored**; 230 PDF tests, 165 `lrs-vm` unit
 tests, 14 format tests, 315 gated traces, format reload;
-`/tmp/opencode/combined-full-suite.log`.
+`/tmp/opencode/combined-full-suite-final.log`.
 
 Focused differential crosscase with pinned pdfTeX 1.40.29
 (`/tmp/opencode/combined-crosscase/`): primitives and aliases, late special
