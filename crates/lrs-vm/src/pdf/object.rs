@@ -2158,8 +2158,95 @@ mod tests {
     }
 
     #[test]
-    fn written_objects_keep_expanded_tokens_for_a_later_dump() {
-        // Only the rendered body is runtime state.  A dump still stores the
+    fn object_stream_levels_allocate_source_container_numbers() {
+        let mut store = ObjectStore::new();
+        store.configure_object_streams(2, 0);
+        let first = store.add_level(PdfObjectKind::Other, b"<< /A 1 >>".to_vec(), 1);
+        // `pdf_os_prepare_obj` allocates the container with `pdf_new_objnum`
+        // on the first eligible write, after the member's own number.
+        assert_eq!(first.number(), 1);
+        assert_eq!(store.len(), 2, "container takes the next object number");
+        assert_eq!(store.next_id(), 3);
+        let standalone = store.add_level(PdfObjectKind::Other, b"<< /B 2 >>".to_vec(), 3);
+        assert_eq!(standalone.number(), 3, "level 3 exceeds fixed level 2");
+        let second = store.add_level(PdfObjectKind::Other, b"<< /C 3 >>".to_vec(), 2);
+        assert_eq!(second.number(), 4);
+        let catalog = store.add_level(
+            PdfObjectKind::Other,
+            b"<< /Type /Catalog >>".to_vec(),
+            1,
+        );
+        assert_eq!(catalog.number(), 5);
+        let bytes = store.finish(catalog, None, None, None, 1, 7).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("2 0 obj\n<<\n/Type /ObjStm\n/N 3\n"), "{text}");
+        assert!(text.contains("3 0 obj\n<< /B 2 >>"), "level-3 object is standalone");
+        assert!(text.contains("/Type /XRef"), "{text}");
+        assert!(text.contains("/Size 7"), "xref object numbers include container/xref: {text}");
+        assert!(!text.contains("\nxref\n"), "no conventional xref with os_enable");
+    }
+
+    #[test]
+    fn object_stream_flushes_after_the_source_100_object_limit() {
+        let mut store = ObjectStore::new();
+        store.configure_object_streams(1, 0);
+        for index in 0..105 {
+            store.add_level(
+                PdfObjectKind::Other,
+                format!("<< /N {index} >>").into_bytes(),
+                1,
+            );
+        }
+        let catalog = store.add_level(
+            PdfObjectKind::Other,
+            b"<< /Type /Catalog >>".to_vec(),
+            3,
+        );
+        let bytes = store.finish(catalog, None, None, None, 1, 7).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("/Type /ObjStm"), "{text}");
+        assert_eq!(text.matches("/N 100\n").count(), 1, "{text}");
+        assert_eq!(text.matches("/N 5\n").count(), 1, "{text}");
+        // First container is object 2; the second follows the 100th member
+        // (`pdf_os_max_objs` is a source constant).
+        assert!(text.contains("2 0 obj\n<<\n/Type /ObjStm"), "{text}");
+        assert!(text.contains("103 0 obj\n<<\n/Type /ObjStm"), "{text}");
+    }
+
+    #[test]
+    fn object_stream_buffers_are_runtime_only_but_container_slots_persist() {
+        let mut store = ObjectStore::new();
+        store.configure_object_streams(2, 0);
+        let first = store.add_level(PdfObjectKind::Other, b"<< /A 1 >>".to_vec(), 1);
+        let second = store.add_level(PdfObjectKind::Other, b"<< /B 2 >>".to_vec(), 1);
+        assert_eq!((first.number(), second.number()), (1, 3));
+        assert_eq!(store.next_id(), 4);
+
+        let restored = roundtrip(&store);
+        assert_eq!(restored.len(), 3, "container slot is part of obj_tab");
+        assert_eq!(restored.next_id(), 4, "sys_obj_ptr survives the dump");
+        assert!(!restored.object_streams_enabled());
+        assert_eq!(restored.object_stream_level(), 0);
+        let next = restored.next_id();
+        let mut restored = restored;
+        let object = restored.add_level(PdfObjectKind::Other, b"<< /C 3 >>".to_vec(), 1);
+        assert_eq!(object.number(), next, "reload starts a fresh buffer");
+        let catalog = restored.add_level(
+            PdfObjectKind::Other,
+            b"<< /Type /Catalog >>".to_vec(),
+            1,
+        );
+        let bytes = restored
+            .finish(catalog, None, None, None, 1, 7)
+            .unwrap();
+        // A reloaded format reconfigures at its first output, so this direct
+        // unit path stays conventional and the old container is a free entry.
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("\nxref\n"), "{text}");
+    }
+
+    #[test]
+    fn written_objects_keep_expanded_tokens_for_a_later_dump() {        // Only the rendered body is runtime state.  A dump still stores the
         // real expanded definition, never the rendered bytes; source
         // `delete_toks` would leave a freed/NULL list here, which the port
         // deliberately keeps as its bounded recovery.

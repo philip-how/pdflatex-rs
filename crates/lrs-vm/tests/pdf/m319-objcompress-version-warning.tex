@@ -1,0 +1,14 @@
+% M3.19 \pdfobjcompresslevel is disabled when the fixed PDF version is
+% below 1.5; the source warning must be emitted before the conventional xref.
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200bp \pdfpageheight=100bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfminorversion=4
+\pdfobjcompresslevel=2
+
+\pdfobj reserveobjnum \edef\reserved{\the\pdflastobj}
+\immediate\pdfobj useobjnum \reserved {<< /VersionBoundary 1 >>}
+\message{RESERVED=\reserved}
+\shipout\vbox{\hrule width 20bp height 2bp depth 1bp}
+\end

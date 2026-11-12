@@ -1396,6 +1396,197 @@ print("objstm/xref graph matches", len(eo), "xref entries")
 }
 
 #[test]
+fn object_stream_source_ids_mixed_raw_and_form() {
+    let run = run_ok("objstm", "m317-objstm");
+    assert!(run.log.contains("IDS=1,2,3,5"), "raw object IDs differ:\n{}", run.log);
+    assert!(run.log.contains("FORM=6"), "form object ID differs:\n{}", run.log);
+    verify_against_oracle(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+ours = pikepdf.open(sys.argv[1])
+oracle = pikepdf.open(sys.argv[2])
+def xref_entries(pdf):
+    xref = None
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        try:
+            obj = pdf.get_object((i, 0))
+        except Exception:
+            continue
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/XRef':
+            xref = obj
+            break
+    assert xref is not None
+    width = [int(v) for v in xref.W]
+    data = xref.read_bytes()
+    row = sum(width)
+    entries = []
+    for k in range(0, len(data), row):
+        chunk = data[k:k + row]
+        off = 0
+        vals = []
+        for w in width:
+            vals.append(int.from_bytes(chunk[off:off + w], 'big'))
+            off += w
+        entries.append(tuple(vals))
+    return xref, entries
+xo, eo = xref_entries(ours)
+xr, er = xref_entries(oracle)
+assert len(eo) == len(er)
+for index, (a, b) in enumerate(zip(eo, er)):
+    assert a[0] == b[0], (index, a, b)
+    if a[0] == 0:
+        assert a[1] == b[1], (index, a, b)
+    elif a[0] == 2:
+        assert (a[1], a[2]) == (b[1], b[2]), (index, a, b)
+    else:
+        assert a[2] == b[2], (index, a, b)
+assert int(xo.Size) == int(xr.Size)
+assert [int(v) for v in xo.W] == [int(v) for v in xr.W]
+assert [int(v) for v in xo.Index] == [int(v) for v in xr.Index]
+def graph(pdf):
+    out = {}
+    for i in range(1, int(pdf.trailer.Size)):
+        obj = pdf.get_object((i, 0))
+        if obj is None:
+            out[i] = ('free',)
+        elif isinstance(obj, pikepdf.Stream):
+            typ = str(obj.get('/Type', ''))
+            if typ == '/ObjStm':
+                extra = obj.read_bytes().split(b'\n', 1)[0]
+            elif typ == '/XRef':
+                extra = b''
+            else:
+                extra = obj.read_bytes()
+            out[i] = (typ, int(obj.get('/N', -1)), int(obj.get('/First', -1)), extra)
+        else:
+            out[i] = (str(obj.get('/Type', '')),)
+    return out
+assert graph(ours) == graph(oracle), "resolved object/stream graph differs"
+# Source object-stream membership: objects 2,3 raw bodies, page/resources/pages/
+# catalog are type 2; immediate raw stream 5, form stream 6, page contents 9,
+# font-free Info 16 and xref 17 are standalone.
+kinds = {i: e[0] for i, e in enumerate(eo) if i}
+assert kinds[5] == 1 and kinds[6] == 1 and kinds[9] == 1 and kinds[16] == 1
+assert kinds[2] == 2 and kinds[3] == 2 and kinds[8] == 2 and kinds[10] == 2
+assert kinds[15] == 2 and kinds[17] == 1
+print("object stream sizes and xref entries match")
+"#,
+            run.pdf().to_str().unwrap(),
+            pdf_dir()
+                .join("oracle")
+                .join("m317-objstm.pdf")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .expect("inspect source object streams");
+    assert!(
+        out.status.success(),
+        "source object-stream check failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn object_stream_level_three_compresses_info_like_source() {
+    let run = run_ok("objstm3", "m318-objstm-level3");
+    verify_against_oracle(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+def dump(path):
+    pdf = pikepdf.open(path)
+    xref = None
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/XRef':
+            xref = obj
+    assert xref is not None
+    width = [int(v) for v in xref.W]
+    data = xref.read_bytes()
+    row = sum(width)
+    entries = []
+    for k in range(0, len(data), row):
+        chunk = data[k:k + row]
+        off = 0
+        vals = []
+        for w in width:
+            vals.append(int.from_bytes(chunk[off:off + w], 'big'))
+            off += w
+        entries.append(tuple(vals))
+    streams = []
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/ObjStm':
+            streams.append((i, int(obj.N), int(obj.First),
+                            obj.read_bytes().split(b'\n', 1)[0]))
+    return entries, streams, pdf.trailer.Info.objgen
+eo, so, io = dump(sys.argv[1])
+er, sr, ir = dump(sys.argv[2])
+assert len(eo) == len(er)
+for index, (a, b) in enumerate(zip(eo, er)):
+    assert a[0] == b[0], (index, a, b)
+    if a[0] == 0:
+        assert a[1] == b[1], (index, a, b)
+    elif a[0] == 2:
+        assert (a[1], a[2]) == (b[1], b[2]), (index, a, b)
+    else:
+        assert a[2] == b[2], (index, a, b)
+assert so == sr
+assert io == ir
+# Level 3 admits the Info object into the final object stream.
+assert eo[16][0] == 2, eo[16]
+assert b'16 ' in so[0][3], so
+print("level-3 Info object stream matches")
+"#,
+            run.pdf().to_str().unwrap(),
+            pdf_dir()
+                .join("oracle")
+                .join("m318-objstm-level3.pdf")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .expect("inspect level-3 object stream");
+    assert!(
+        out.status.success(),
+        "level-3 object-stream check failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn object_streams_are_disabled_below_pdf_15_with_source_warning() {
+    let run = run_ok("objstm4", "m319-objcompress-version-warning");
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (Object streams): \\pdfobjcompresslevel > 0 requires PDF-1.5 or greater. Object streams disabled now."
+        ),
+        "missing source version-boundary warning:\n{}",
+        run.log
+    );
+    assert!(run.log.contains("RESERVED=1"), "{}", run.log);
+    verify_against_oracle(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    assert!(bytes.starts_with(b"%PDF-1.4\n"), "fixed version changed");
+    assert!(
+        bytes.windows(b"/ObjStm".len()).all(|w| w != b"/ObjStm"),
+        "object streams must be disabled below PDF 1.5"
+    );
+    assert!(
+        bytes.windows(b"\nxref\n".len()).any(|w| w == b"\nxref\n"),
+        "version fallback must use the conventional xref table"
+    );
+}
+
+#[test]
 fn configured_decimal_precision_is_applied() {
     let run = run_ok("precision", "precision-zero");
     verify_against_oracle(&run);

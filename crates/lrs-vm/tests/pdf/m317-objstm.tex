@@ -1,0 +1,35 @@
+% M3.17 object streams: source allocation, mixed immediate/deferred raw
+% objects, reserved/free numbers, a form XObject and page resources.
+\input prelude
+\def\space{ }
+\pdfoutput=1
+\pdfpagewidth=200bp \pdfpageheight=100bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfminorversion=7
+\pdfcompresslevel=0
+\pdfobjcompresslevel=2
+
+% Reserved but never defined: becomes a free xref entry.
+\pdfobj reserveobjnum \edef\unused{\the\pdflastobj}
+% Immediate non-stream raw object: eligible for the object stream.
+\pdfobj reserveobjnum \edef\immediateobj{\the\pdflastobj}
+% Deferred non-stream object; its body references the undefined object.
+\pdfobj reserveobjnum \edef\deferredobj{\the\pdflastobj}
+\immediate\pdfobj useobjnum \immediateobj {<< /Immediate 1 >>}
+\pdfobj useobjnum \deferredobj {<< /Deferred \unused\space 0 R >>}
+% Immediate stream: never eligible for /ObjStm.
+\immediate\pdfobj stream attr {/Type /Demo} {STREAMDATA}
+\message{IDS=\unused,\immediateobj,\deferredobj,\the\pdflastobj}
+% Mark the deferred object for the shipout write point.
+\pdfrefobj \deferredobj
+
+% Form stream is standalone; its resources dictionary is eligible.
+\setbox0=\vbox{\hrule width 20bp height 5bp depth 0bp}
+\pdfxform resources {/ProcSet [/PDF]} 0
+\edef\form{\the\pdflastxform}
+\message{FORM=\form}
+
+\shipout\vbox{%
+  \hbox{\pdfrefxform \form}%
+  \hrule width 20bp height 2bp depth 1bp}
+\end
