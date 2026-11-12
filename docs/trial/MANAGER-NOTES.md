@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T17:40:45Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T18:23:32Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -86,8 +86,22 @@ Longrecoveryhangcaused1200stimeout; do not repeat. Nextboundedsource-level
 NFSSfont-selection diagnosis/fix atop515f1d6, withshort30stimeouts andminimal
 sourceextraction beforefullpaper. No Type1errorprecedescurrentcorefailure.
 Evidence /home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/
-raw/higgs-final/. UTF8taska8a907bc-0c2c-41c6-b09d-0b4cd145eb77 stillactive,
-do notpoll/duplicate; ownsrawbyte/token/inputenc path, notfontselection. Othertriage:
+raw/higgs-final/. UTF8taska8a907bc completed443bfc3d569f8a746575df6a52443f32635c8afa,
+t3/repair-utf8-token-handling (includesqueryb8660ac), UNMERGED pendingHIGH.
+Rootmissingmain_control everyjobinsertion: LaTeXclobbersUTF8macrosbeforeDump
+andrestoresviaeveryjob. No nativeUTF8transcoder/packagepatch. Schema32adds
+256bitprintablefooter tosamebincodepayload; legacy31 loadsASCIIdefault.
+This explicitversioncompatibility/printability/sourcepoolcontract needsreview;
+do notassumebincodedefaultmigration. Full482passed0failed17ignored335gates.
+Fresh32format /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/
+ours/pdflatex.lfmt11326128B,SHA32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
+Raw/escapedT1/OT1/controlbytes/writes strictpass. ActualAttentionall15streams
+andEVERYPASSauxmatch; p13-15rasters stillfailfromimportedExtGStatealpha
+0.019607vs0.019608. Existingcopy_real alreadyusesCsourceEPSILON/floor, so
+mustderiveinputprecisionloss beforealteringformatter (lopdf ObjectRealf32).
+NextPDFnumericprecisionrepair on443bfc3; noepsiloncalibration/fakealphavalues.
+NFSSsourcefix taskd44b206b-77d2-41bd-823e-16a3fe8f978a stillactive, no polling.
+Keepbothtracksindependent; sourcePDFnumericvsNFSS/fontselection. Othertriage:
 ResNet nestedarraytable fails onlysurroundingfloatcontext Misplacedcr249;
 BERTwronglinebreakfirstpage6 experiment.tex29, finalauxequal/pass1labeldiff.
 No fixesforResNet/BERT yet. Noall13/100docparityclaim; diagnosticsreport
