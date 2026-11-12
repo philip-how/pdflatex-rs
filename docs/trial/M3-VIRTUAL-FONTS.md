@@ -6,7 +6,7 @@ character pixels come from the packet and its physical local fonts.
 
 Canonical sources checked while implementing:
 
-- `/home/philip/.worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web`, SHA-256
+- `/home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web`, SHA-256
   `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`.
 - Matching TeX Live C/WEB tree at `/tmp/opencode/m3src` (`pdftex.web`,
   `writeenc.c`, `writefont.c`, `writet1.c`, `mapfile.c`).
@@ -156,7 +156,7 @@ Raw report and per-pass logs:
 | bert | PDF written, gate/target fail | page-1 raster exact; page-2 text/spacing and named-destination positions differ; pass-1 `.aux` differs. No VF/font diagnostic. |
 | attention | candidate exits 1 | `\leftmarginkern`/`\rightmarginkern` are still undefined (microtype's PDF driver); every reported error is that converter symptom, not VF. |
 | resnet | candidate exits 1 | `Misplaced \cr`/alignment errors around `residual_v1_arxiv_release.tex:249`; sibling array/align track, not VF. |
-| higgs | candidate exits 1 | physical Type 1 program `/Encoding is not an array or dup vector` while loading a non-VF face; PK/TTF/PFA and encoding-parser scope, not VF. |
+| higgs | candidate exits 1 | physical Type 1 program `/Encoding is not an array or dup vector` while loading font 102; the failure is in the Type 1 encoding parser, before any VF packet diagnostic. PK/TTF/PFA and encoding-parser scope, not VF. |
 
 So the VF slice unblocks the whole `7t` family and gives one complete paper
 gate (`gan`), but it is not a five-paper pass and makes no such claim.  The
@@ -168,7 +168,7 @@ One-word `\usepackage{times}` evidence (candidate/ref in separate frozen
 directories): both exit 0, no `!` lines; page count/media, normalized
 streams, 144 dpi raster, font identity/encoding/widths/ToUnicode and `.aux`
 all match.  Artifacts:
-`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/times-oneword/`.
+`/home/philip/Developer/latex-rs-artifacts/vf-2026-11-12/raw/times-oneword-final/`.
 
 
 ## Limits
