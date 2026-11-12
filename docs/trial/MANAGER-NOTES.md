@@ -31,17 +31,17 @@ User reminded parallel agents are authorized when useful. Parallel attribution p
 docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
 Runtime mapfile/mapline candidate47ecca8 NO-GO in scoped SolHIGH34430fcf:
 missing replacement program pinned too early; mapfile byte filenames lossy.
-Report /tmp/lrs-map-review-7xrjpwvp/REPORT.md. Manager small pin guard fix
-8fdfffa042e379c385dc455a4fe24dd173dc648a pushed on feature, unverified pending
-repair-task tests. DeepSeek next repairs byte-native map/path/cache plumbing
-and verifies both live review repros + regressions, then focused recheck.
-Candidate remains unmerged. No broad review repetition. Full
-suite411passed/0failed/10ignored,156lib/219PDF/308gates. New genuineformat
-/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B schema27;
-new primitive meanings require freshformat, layoutunchanged. Runtime map
-UTF8/String and missing-font diagnostic limits explicitly need review scope.
-Byte-map repair task launching, hardstop2026-11-12T00:55Z; preserve WIP if needed.
-No competing build track or extraGPT review just for metadata preparation.
+Report /tmp/lrs-map-review-7xrjpwvp/REPORT.md. Repaired on
+`t3/font-map-byte-plumbing`: map args/PFB/.enc/program+descriptor keys keep
+raw bytes, byte-exact `.map` suffix lookup avoids lossy kpathsea casefold,
+failed replacement probes stay mutable and only a loaded selection pins.
+Fixtures m313-map-bytefile/byteprogram/bytecollision/import-missing;
+retained repros byte-mapfile/byte-program/missing-replacement match oracle
+raster+fonts (/tmp/lrs-map-byte-proof, /tmp/lrs-map-byte-collision).
+Full suite417passed/0failed/10ignored,158lib/223PDF/308gates; log
+/tmp/lrs-byte-full-test.log. Non-UTF8 kpathsea-search names remain an
+explicit clear-failure limit; manager pin guard 8fdfffa retained. Candidate
+needs one focused recheck, not broad review. Schema27/layout unchanged.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
 

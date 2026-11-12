@@ -14,13 +14,20 @@ are in `M3-TYPE1-SUBSET.md`.
 
 - `crates/lrs-vm/src/pdf/font.rs`
   - `FontCache::face(FontId, &FontInfo) -> Result<Rc<FontFace>, FontError>`:
-    reads the pending default `pdftex.map` through `Host::find_file` /
+    reads the pending default `pdftex.map` through `Host::find_file_bytes` /
     `lrs-kpse::Format::Map`, selects the entry by the **exact TFM name**,
     marks it `in_use` (`fmlookup`), resolves the PFB through
     `Format::Type1`, parses the program's builtin encoding or the map's
     `.enc` through `Format::Enc`, and caches the face.  The TFM entry is
     pinned to that VM font id; a later map mutation cannot rewrite an
     already-used face.  Runtime only; rebuilt after format load.
+    Map arguments and PFB/`.enc` fields are source byte strings: lookup uses
+    the exact bytes, including a byte-preserving `.map` suffix search, and
+    never goes through a lossy `String` view that could collide two raw
+    names.  On Unix, a non-UTF-8 name that is not found byte-exactly in the
+    local path fails rather than falling through to kpathsea casefold;
+    ordinary relative/absolute raw-byte paths work.  The non-Unix fallback
+    remains String-based.
   - `FontMap`/`FontCache::map_operation`: runtime `tfm_tree`/`ps_tree`
     port from `mapfile.c`, with `+`/`=`/`-` and bare default-map-blocking
     semantics.  The database is process runtime state, not format state:
@@ -29,13 +36,15 @@ are in `M3-TYPE1-SUBSET.md`.
     face cache, so a fresh PDF inclusion performs `lookup_fontmap` again.
   - Shared emitted objects use explicit source-identity keys rather than the
     PostScript name: `FontProgramKey` is the exact `<fontfile` map token
-    (`ff_tree`/`comp_ff_entry`), and `FontDescriptorKey` adds slant/extend
-    (`fd_tree`/`comp_fd_entry`). A descriptor/program may therefore be shared
-    by an embedded-PDF replacement and a native TFM face that select the same
-    map file, while two distinct files with the same `/FontName` stay
-    isolated. Native font dictionaries remain keyed by exact TFM name
-    (`fo_tree`); imported replacement dictionaries stay per source font
-    reference and keep source Widths/Encoding/ToUnicode.
+    bytes (`ff_tree`/`comp_ff_entry`), and `FontDescriptorKey` adds
+    slant/extend (`fd_tree`/`comp_fd_entry`). A descriptor/program may
+    therefore be shared by an embedded-PDF replacement and a native TFM face
+    that select the same map file, while two distinct files with the same
+    `/FontName` stay isolated.  Two raw tokens that only render identically
+    under UTF-8 replacement are distinct keys and never share a program.
+    Native font dictionaries remain keyed by exact TFM name (`fo_tree`);
+    imported replacement dictionaries stay per source font reference and
+    keep source Widths/Encoding/ToUnicode.
   - PDF replacement selection ports `ps_tree`: the first map line per
     `(ps_name, slant, extend)` with an included Type 1 font file owns the
     link; duplicate TFM lines do not add a PostScript link; the selected
@@ -294,9 +303,25 @@ VM font id, so later `=`/`-` calls warn and cannot alter a used face; a new
 font record still performs a fresh lookup.  Imported Type 1 replacement uses
 the same pinned PostScript entry and the shared `fd_tree`/`ff_tree` program
 keys, so the first replacement is stable and distinct same-name files stay
-separate.  The map database is runtime-only and is not dumped
-(`pdfmapfile` is "not dumped" in the manual's parameter table); schema 27 and
-persistent font IDs are unchanged.
+separate.  A replacement selection probe is not a pin: if the mapped program
+is unavailable, the source font is copied and the entry stays mutable, so a
+later valid `=` or `-` behaves like pinned pdfTeX
+(`missing-replacement` review repro and `m313-map-import-missing`).  Only a
+successfully loaded replacement pins the entry.  The map database is
+runtime-only and is not dumped (`pdfmapfile` is "not dumped" in the manual's
+parameter table); schema 27 and persistent font IDs are unchanged.
+
+Byte-preserving map evidence (2026-11-12): `m313-map-bytefile` loads a
+`caf\xe9` argument through the byte-exact `.map` suffix search;
+`m313-map-byteprogram` resolves `caf\xe9.pfb` and `caf\xe9.enc`, and its
+program/CMap bytes match pinned pdfTeX; `m313-map-bytecollision` proves a
+missing `caf\xff` name does not select the distinct `caf\xe9` map even though
+both render as `caf\u{FFFD}`; a live two-alias collision control
+(`caf\xe9.pfb`/`caf\xff.pfb` with different genuine programs) passes the
+raster and semantic font gates.  The retained reviewer byte-mapfile,
+byte-program and missing-replacement repros now match their pinned oracle
+PDFs.  Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: 417 passed/0 failed/
+10 ignored (158 lib, 223 PDF, 308 trace gates).
 
 
 ## Scope boundaries / debts
@@ -314,7 +339,15 @@ persistent font IDs are unchanged.
   font).  The gate does not use descriptor metrics for placement.
 - Runtime map operations are implemented, but VF/TTF/PK, synthetic,
   transformed and non-embedded fonts are explicit errors when selected, not
-  silently approximated.  PFA hex-eexec still fails visibly.
+  silently approximated.  PFA hex-eexec still fails visibly.  Raw-byte map,
+  PFB and `.enc` names are exact for ordinary local/relative/absolute Unix
+  paths; non-UTF-8 names that would need the kpathsea search path are not
+  decoded lossily into it (they fail clearly instead of selecting a
+  replacement character collision).  Casefold remains available only for
+  valid UTF-8 names.  TFM and PostScript link keys still use the VM/PDF
+  `String` names, the inherited boundary for `\font` identifiers and PDF
+  `/BaseFont`; program/descriptor sharing and all file lookups no longer
+  depend on that string view.
 - A missing runtime map file is a warning; the font lookup then fails
   visibly with the engine's existing `MissingFontFace` diagnostic rather
   than pdfTeX's exact `Font ... not found` wording (same process status).
