@@ -1,0 +1,30 @@
+%!initex-only
+% pdftex.web §894: nonletters before a word are skipped while looking for
+% the first letter, and a ligature at the word start is preserved through
+% reconstitution.  Each box below isolates one prefix or boundary case.
+\input prelude
+\patterns{ab1c f1f}
+\font\tenrm=cmr10 \tenrm
+\hyphenchar\tenrm=`\-
+\lefthyphenmin=1 \righthyphenmin=1
+\hsize=30pt
+\showboxdepth=3 \showboxbreadth=200
+\setbox0=\vbox{\noindent xx ``abcabc\par}
+\showbox0
+\setbox1=\vbox{\noindent xx (abcabc\par}
+\showbox1
+\setbox2=\vbox{\noindent xx *abcabc\par}
+\showbox2
+\setbox3=\vbox{\noindent xx abc,abc\par}
+\showbox3
+\setbox4=\vbox{\noindent xx ffabcabc\par}
+\showbox4
+\setbox5=\vbox{\noindent xx abcabc\discretionary{}{}{}abc\par}
+\showbox5
+\uchyph=0
+\setbox6=\vbox{\noindent xx Abcabc\par}
+\showbox6
+\uchyph=1
+\setbox7=\vbox{\noindent xx Abcabc\par}
+\showbox7
+\end

@@ -880,6 +880,30 @@ fn line_broken_paragraph_baselines_match_pdftex() {
     );
 }
 
+/// `tex.web` §894: the pre-hyphenation scan skips nonletters while finding
+/// the first letter, so a word after an opening-quote ligature or plain
+/// punctuation still reaches the pattern matcher.  The source also checks
+/// that the quote ligature is preserved by reconstitution; the control page
+/// has no prefix and the `ffabcabc` page exercises a letter-containing
+/// ligature at the same boundary.
+#[test]
+fn quoted_and_punctuated_word_starts_hyphenate_like_pdftex() {
+    let run = run_clean("s3hyphquotes", "s3hyphquotes");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log
+            .contains("Output written on s3hyphquotes.pdf (4 pages,"),
+        "{}",
+        run.log
+    );
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.contains("\\134ab-") && stream.contains("\\050ab-"),
+        "expected the opening-quote ligature and punctuation pages in the text stream:\n{stream}"
+    );
+}
+
 /// `pdftex.web` §16291 flushes a TJ array to an explicit `Td` when
 /// `abs(s) >= @'100000`; `@'` is octal, so the boundary is 32768
 /// thousandths of an em.  This fixture brackets it at 10pt, repeats it with
