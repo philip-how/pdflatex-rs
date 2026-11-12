@@ -145,9 +145,13 @@ legacy pipeline and are not comparable.
   reference PDF (media, normalized streams, 144 dpi raster, fonts/CMap and
   `.aux`).  Per-font code bindings and expansion configuration are
   runtime-only; a loaded format starts at the pdfTeX getter defaults
-  (0/0/1000), matching a genuine dump/load oracle.  VF/PK/TrueType
-  expansion, `\pdfcopyfont` and microtype letterspacing remain outside the
-  claimed scope; see
+  (0/0/1000), matching a genuine dump/load oracle.  Real installed virtual
+  fonts (`VF`) are parsed and their DVI packets executed into the same
+  native Type 1 resource/subset/CMap path, including nested VFs, rules,
+  `PDF:` specials and automatic expansion of local physical fonts; see
+  [`docs/trial/M3-VIRTUAL-FONTS.md`](docs/trial/M3-VIRTUAL-FONTS.md).
+  PK/TrueType expansion, `\pdfcopyfont` and microtype letterspacing remain
+  outside the claimed scope; see
   [`docs/trial/M3-FONT-EXPANSION.md`](docs/trial/M3-FONT-EXPANSION.md).
 - Undefined primitives stay undefined rather than silently stubbed.  TRIP,
   broad corpus coverage and every package/edge case are not claimed complete.

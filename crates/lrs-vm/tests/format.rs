@@ -1254,3 +1254,140 @@ fn actual_real_format_map_and_primitives() {
         );
     }
 }
+
+fn copy_vf_fixture(dir: &Path) {
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("pdf")
+        .join("m315-virtual-fonts.d");
+    for entry in fs::read_dir(source).expect("VF fixture directory") {
+        let entry = entry.expect("VF fixture entry");
+        if entry.file_type().expect("VF fixture type").is_file() {
+            fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy VF fixture");
+        }
+    }
+}
+
+fn vf_pages() -> &'static str {
+    "\\setbox0=\\hbox{\\outer ABZ}\\shipout\\box0\n\
+     \\setbox0=\\hbox{\\nest ABZ}\\shipout\\box0\n"
+}
+
+#[test]
+fn virtual_font_declarations_and_used_local_fonts_survive_dump_load() {
+    let dir = temp_dir("vf-dump");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    copy_vf_fixture(&dir);
+    let oracle = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("pdf")
+        .join("oracle")
+        .join("m315-virtual-fonts.pdf");
+    let setup = "\\input prelude\n\
+                 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0\n\
+                 \\font\\outer=m315outer\n\
+                 \\font\\nest=m315nest\n";
+
+    // Dump before either virtual font has been used.  The VF mapping is
+    // runtime-only; the loaded run parses both VFs on first use and installs
+    // their local cmr10 record.
+    fs::write(dir.join("before.tex"), format!("{setup}\\dump\n")).expect("before source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "before.tex"],
+    );
+    assert!(out.status.success(), "before-use format build failed");
+    fs::write(dir.join("before-use.tex"), format!("{}\\end\n", vf_pages())).expect("before-use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=before",
+            "before-use.tex",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "before-use format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let verify = Command::new("python3")
+        .arg(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join("scripts")
+                .join("pdf-verify.py"),
+        )
+        .arg(dir.join("before-use.pdf"))
+        .arg(&oracle)
+        .output()
+        .expect("verify before-use PDF");
+    assert!(
+        verify.status.success(),
+        "before-use loaded PDF differs:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+
+    // Dump after the first shipout created local physical font records.  The
+    // source dumps font_info but not the vf_* C arrays: the loaded run starts
+    // with an empty VF cache, reparses the packets, and `tfm_lookup` reuses
+    // the restored local font record rather than creating a second one.
+    fs::write(
+        dir.join("after.tex"),
+        format!("{setup}{}\\dump\n", vf_pages()),
+    )
+    .expect("after-use source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "after.tex"],
+    );
+    assert!(out.status.success(), "after-use format build failed");
+    let bytes = fs::read(dir.join("after.lfmt")).expect("after-use format");
+    assert_eq!(
+        u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
+        31,
+        "VF execution is runtime-only; schema must remain 31"
+    );
+    fs::write(dir.join("after-use.tex"), format!("{}\\end\n", vf_pages())).expect("after-use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=after",
+            "after-use.tex",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "after-use format load failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(dir.join("after-use.log")).expect("after-use log");
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "after-use loaded run reported an error:\n{log}"
+    );
+    let verify = Command::new("python3")
+        .arg(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join("scripts")
+                .join("pdf-verify.py"),
+        )
+        .arg(dir.join("after-use.pdf"))
+        .arg(&oracle)
+        .output()
+        .expect("verify after-use PDF");
+    assert!(
+        verify.status.success(),
+        "after-use loaded PDF differs:\n{}\n{}",
+        String::from_utf8_lossy(&verify.stdout),
+        String::from_utf8_lossy(&verify.stderr)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

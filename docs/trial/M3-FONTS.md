@@ -1,14 +1,15 @@
 # M3.2: Type 1 fonts, glyph painting and ToUnicode
 
-Status: **implemented**; schema stays **27** (no serialized font layout
-changed).  This covers genuine `pdftex.map` resolution, PFB embedding,
+Status: **implemented**; current integration schema is **31** (this document's
+original schema-27 note is historical; later font layout additions were
+serialized).  This covers genuine `pdftex.map` resolution, PFB embedding,
 TFM-width text, `/Encoding /Differences`, per-font ToUnicode, source-correct
-Type 1 subsetting and, as of `t3/runtime-font-map-updates`, the runtime
-`\pdfmapfile`/`\pdfmapline` database with source cache timing.  It is **not**
-a full pdfTeX font profile: VF, TrueType/OpenType, PK,
-expansion/protrusion output, PFA/synthetic Type 1 and transformed entries
-remain explicit boundaries.  The subsetting contract and byte-level evidence
-are in `M3-TYPE1-SUBSET.md`.
+Type 1 subsetting, runtime `\pdfmapfile`/`\pdfmapline`, and—in the separate
+VF slice documented in `M3-VIRTUAL-FONTS.md`—virtual-font packet execution.
+It is **not** a full pdfTeX font profile: TrueType/OpenType, PK,
+PFA/synthetic Type 1 and transformed entries remain explicit boundaries.
+The subsetting contract and byte-level evidence are in
+`M3-TYPE1-SUBSET.md`.
 
 ## API and runtime split
 
@@ -337,9 +338,13 @@ PDFs.  Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: 417 passed/0 failed/
 - Descriptor-only values are close but not byte-identical (e.g. StemV uses
   the TFM period-width fallback; pdfTeX may read another value from the
   font).  The gate does not use descriptor metrics for placement.
-- Runtime map operations are implemented, but VF/TTF/PK, synthetic,
-  transformed and non-embedded fonts are explicit errors when selected, not
-  silently approximated.  PFA hex-eexec still fails visibly.  Raw-byte map,
+- Runtime map operations and VF execution are implemented; TTF/PK,
+  synthetic, transformed and non-embedded fonts are explicit errors when
+  selected, not silently approximated.  Virtual fonts are parsed and their
+  packets executed through the native Type 1 map/subset path (including
+  nested VFs and expanded local fonts); see
+  [`M3-VIRTUAL-FONTS.md`](M3-VIRTUAL-FONTS.md).  PFA hex-eexec still fails
+  visibly.  Raw-byte map,
   PFB and `.enc` names are exact for ordinary local/relative/absolute Unix
   paths; non-UTF-8 names that would need the kpathsea search path are not
   decoded lossily into it (they fail clearly instead of selecting a
@@ -351,8 +356,9 @@ PDFs.  Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: 417 passed/0 failed/
 - A missing runtime map file is a warning; the font lookup then fails
   visibly with the engine's existing `MissingFontFace` diagnostic rather
   than pdfTeX's exact `Font ... not found` wording (same process status).
-  Full pdfTeX font-protocol parity (VF/TTF/PK and expansion/protrusion
-  output) is not claimed;
+  Full pdfTeX font-protocol parity (TTF/PK and expansion/protrusion
+  output) is not claimed; VF packet execution is implemented and gated by
+  `M3-VIRTUAL-FONTS.md`;
   leaders/forms/content gates exercised by `m312-font-subset` pass.
 
 ### Runtime-map resolver-order correction

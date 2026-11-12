@@ -7937,6 +7937,80 @@ fn pdf_import_without_source_charset_uses_whole_glyph_closure() {
 }
 
 #[test]
+fn pdf_virtual_fonts_execute_packets_and_nested_fonts() {
+    let run = run_clean("m315-vf", "m315-virtual-fonts");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        !run.log.contains("mismatch"),
+        "ordinary fixture must not emit VF warnings:\n{}",
+        run.log
+    );
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("0.5 g"),
+        "the xxx packet special must reach the content stream:\n{text}"
+    );
+    assert!(
+        text.contains(" re f") || text.contains(" l S"),
+        "the set_rule packet command must paint a rule:\n{text}"
+    );
+    // Both pages use packets but only the outer font paints a rule and
+    // special; their glyph sequences agree because the nested VF delegates
+    // every character to the outer VF packet.
+    assert_eq!(run.log.lines().filter(|l| l.starts_with('!')).count(), 0);
+}
+
+#[test]
+fn pdf_fonts_sharing_one_encoding_file_share_the_source_encoding_object() {
+    // `writeenc.c`'s `fe_tree` is keyed by canvas name.  Times regular and
+    // bold both re-encode with `8r.enc`, so the source emits one `/Encoding`
+    // containing the union of marked codes even though the two subsets use
+    // disjoint glyph sets.  Comparing against the pinned oracle catches a
+    // per-font encoding object because both font dictionaries would then
+    // expose only their own Differences array.
+    let run = run_clean("m315-encshare", "m315-encoding-share");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn pdf_installed_virtual_font_chains_and_composites_match_pdftex() {
+    // Real installed VFs: ptmr7t/ptmr8t -> ptmr8r and phvr8t -> phvr8r.
+    // Covers different sizes, an accented T1 composite string and the
+    // Helvetica chain, all through the ordinary map/subset path.
+    let run = run_clean("m315-timesvf", "m315-times-vf");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        !run.log.contains("Missing character") && !run.log.contains("mismatch"),
+        "installed VF run emitted a font diagnostic:\n{}",
+        run.log
+    );
+}
+
+#[test]
+fn pdf_virtual_font_packets_run_inside_forms_and_leaders() {
+    let run = run_clean("m315-timesforms", "m315-times-forms");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}
+
+#[test]
+fn pdf_virtual_font_automatic_expansion_expands_local_packets() {
+    let run = run_clean("m315-vfexp", "m315-vf-expansion");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let pdf = fs::read(run.pdf()).expect("read PDF");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains(" Tm "),
+        "the expansion fixture must exercise a non-unit Tm scale:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
     let run = run_clean("m312-font-math", "m312-font-math");
     verify_against_oracle(&run);
