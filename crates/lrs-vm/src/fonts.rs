@@ -847,6 +847,41 @@ impl crate::Vm {
         self.cur_val = crate::scan::ScannedValue::Font(f);
     }
 
+    /// Assign one font parameter while preserving pdfTeX's shared
+    /// `param_base` relationship for automatically expanded fonts
+    /// (`pdftex.web:17450`).  A real-TFM expansion has its own parameter
+    /// table and is intentionally not updated.
+    pub(crate) fn set_font_param(&mut self, font: usize, param: usize, value: i32) {
+        let auto = |vm: &crate::Vm, index: usize| {
+            vm.font_expand
+                .get(FontId(index as u32))
+                .map(|info| info.auto_expand && info.blink.is_some())
+                .unwrap_or(false)
+        };
+        let blink = |vm: &crate::Vm, index: usize| {
+            vm.font_expand
+                .get(FontId(index as u32))
+                .and_then(|info| info.blink)
+                .map(|f| f.0 as usize)
+        };
+        self.fonts[font].params[param] = value;
+        let expanded = auto(self, font);
+        let root = if expanded {
+            blink(self, font).unwrap_or(font)
+        } else {
+            font
+        };
+        self.fonts[root].params[param] = value;
+        for k in 0..self.fonts.len() {
+            if k == root || !auto(self, k) {
+                continue;
+            }
+            if blink(self, k) == Some(root) {
+                self.fonts[k].params[param] = value;
+            }
+        }
+    }
+
     /// `find_font_dimen` (§575): scan `n` and a font identifier.  Returns the
     /// mutable `(font, parameter)` location, or `None` after reporting the
     /// `Font x has only n fontdimen parameters` error.

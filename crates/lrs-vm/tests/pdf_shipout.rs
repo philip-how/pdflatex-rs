@@ -7698,6 +7698,25 @@ fn pdf_font_expansion_edges_ligatures_discretionaries_math_forms_leaders() {
 }
 
 #[test]
+fn manual_expansion_uses_real_expanded_tfms_and_keeps_identity_matrix() {
+    // The .d fixture supplies real cmr10+20/cmr10-20 TFMs (copies of cmr10)
+    // and map lines for them.  A declaration without `autoexpand` must load
+    // those files, not synthesize scaled metrics, so no `Tm` scaling is
+    // applied even though \pdfadjustspacing is active.
+    let run = run_clean("m314-expand-manual", "m314-expand-manual");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    for page in 0..2 {
+        let stream = page_stream(&run, page);
+        assert!(!stream.contains(" Tm"), "unexpected synthesized scaling: {stream}");
+    }
+    // Successful load is the evidence that the real base+e TFMs were used:
+    // a missing expanded TFM reports the ordinary font-load error.
+    assert!(!run.log.contains("not loadable"), "{}", run.log);
+    assert!(!run.log.contains("font expansion"), "{}", run.log);
+}
+
+#[test]
 fn font_expansion_warns_after_first_use_and_group_declaration_persists() {
     let body = r#"
 \pdfpagewidth=120bp \pdfpageheight=80bp \pdfhorigin=10bp \pdfvorigin=10bp

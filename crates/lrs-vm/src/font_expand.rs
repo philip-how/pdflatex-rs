@@ -805,6 +805,19 @@ mod tests {
     }
 
     #[test]
+    fn automatic_expansion_shares_mutable_font_parameters() {
+        let (mut vm, base) = vm_with_font();
+        vm.font_expand.entry(base).auto_expand = true;
+        let expanded = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(expanded, base, 20);
+        vm.set_font_param(base.0 as usize, 5, 12345);
+        assert_eq!(vm.font(expanded).params[5], 12345);
+        vm.set_font_param(expanded.0 as usize, 5, 54321);
+        assert_eq!(vm.font(base).params[5], 54321);
+        assert_eq!(vm.font(expanded).params[5], 54321);
+    }
+
+    #[test]
     fn expansion_code_tables_alias_the_base_font() {
         let (mut vm, base) = vm_with_font();
         vm.font_expand.entry(base).step = 5;

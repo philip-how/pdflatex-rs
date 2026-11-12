@@ -1,0 +1,16 @@
+% Manual (non-autoexpand) expansion loads the real cmr10+20 / cmr10-20
+% TFMs from the fixture's .d directory.  Those tables are not synthesized,
+% so the PDF keeps the identity text matrix and creates distinct resources.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=140bp \pdfpageheight=90bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfmapline{+cmr10+20 CMR10 <cmr10.pfb}
+\pdfmapline{+cmr10-20 CMR10 <cmr10.pfb}
+\font\x=cmr10 at 10pt
+\pdffontexpand\x 20 20 5
+\pdfadjustspacing=1 \hsize=30pt \parindent=0pt
+\setbox0=\vbox{\x abc\par}\shipout\box0
+\pdfadjustspacing=2
+\setbox0=\vbox{\x abc def\par}\shipout\box0
+\end
