@@ -46,11 +46,13 @@ processes exit 0.  Source explanation: `pdf_mem` blocks are dumped
 `rp_base` / `ef_base` C arrays are absent from the format.  The public
 getters therefore observe their unset defaults.
 
-`FontCodeStore` is runtime-only (outside `State`) and `load_format`
-clears every binding.  An ordinary public format load resets the codes
-even though the raw tables existed before the dump.  Within one process,
-assignments remain global across `{...}` and `\begingroup`, as the
-source arrays do.  The format regression in `tests/format.rs` proves
+`FontCodeStore` is runtime-only (outside `State` and outside `FormatState`)
+and `load_format` clears every binding.  An ordinary public format load
+resets the codes even though the raw tables existed before the dump.  The
+structural snapshot DTO likewise carries only `FontInfo` metrics, so a direct
+`FormatState` capture/restore cannot accidentally make the bindings
+persistent.  Within one process, assignments remain global across `{...}` and
+`\begingroup`, as the source arrays do.  The format regression in `tests/format.rs` proves
 both halves.  Schema 29 is still required for the `MarginKern` node
 layout, not for font-code persistence.
 

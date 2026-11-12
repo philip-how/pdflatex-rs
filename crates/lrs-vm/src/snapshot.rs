@@ -95,6 +95,11 @@ pub(crate) struct FormatState {
     pub breadth_max: i32,
     pub display_prefix: Vec<u8>,
     pub font_in_short_display: crate::ids::FontId,
+    /// Metric data only.  pdfTeX's per-font lp/rp/ef base bindings are C
+    /// arrays outside `font_info` and `pdf_mem`; the native code tables live
+    /// in `Vm::font_codes`, outside this structural snapshot and outside the
+    /// public format-load state.  They therefore never become persistent
+    /// just because `FontInfo` is serialized here.
     pub fonts: Vec<crate::fonts::FontInfo>,
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenRef>,
