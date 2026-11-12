@@ -651,6 +651,12 @@ impl Vm {
     // §323: begin_token_list.
     pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
         self.push_input();
+        if t == U_TEMPLATE {
+            // §768: remember any brace debt that belongs to the enclosing
+            // macro/parameter list, so the template end can keep it apart
+            // from the cell-entry sentinel.
+            self.u_template_debt = self.align_state.saturating_sub(1_000_000).max(0);
+        }
         let param_ptr = self.param_stack.len();
         let idx = self.input_stack.len() - 1;
         let level = &mut self.input_stack[idx];
@@ -682,7 +688,11 @@ impl Vm {
             // template ends; an unbalanced template is an interwoven
             // preamble.
             if self.align_state > 500_000 {
-                self.align_state = 0;
+                // §768: drop the cell-entry sentinel, but retain only the
+                // brace debt present when the template started.  Braces
+                // opened while the template itself ran are discarded, as
+                // in the source.
+                self.align_state = self.u_template_debt;
             } else {
                 self.fatal_error("(interwoven alignment preambles are not allowed)");
             }
@@ -1116,6 +1126,44 @@ pub fn expand_input(vm: &mut Vm) {
                 vm.start_input();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::Vm;
+
+    fn u_template(byte: u8) -> TokenList {
+        TokenList::new(vec![Token::other(byte)])
+    }
+
+    #[test]
+    fn u_template_end_keeps_only_entry_brace_debt() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+
+        // Ordinary cell: the 1,000,000 sentinel becomes 0.
+        vm.align_state = 1_000_000;
+        vm.begin_token_list(u_template(b'a'), U_TEMPLATE);
+        vm.end_token_list();
+        assert_eq!(vm.align_state, 0);
+
+        // The empty-cell row end starts the next template from inside an
+        // enclosing macro/parameter list whose `{` is still open.  TeX's
+        // unconditional zero would later let its `}` decrement to -1.
+        vm.align_state = 1_000_001;
+        vm.begin_token_list(u_template(b'b'), U_TEMPLATE);
+        vm.end_token_list();
+        assert_eq!(vm.align_state, 1);
+
+        // Braces opened while the template itself ran are not cell-entry
+        // debt and are discarded as in tex.web §768.
+        vm.align_state = 1_000_001;
+        vm.begin_token_list(u_template(b'c'), U_TEMPLATE);
+        vm.align_state = 1_000_002;
+        vm.end_token_list();
+        assert_eq!(vm.align_state, 1);
     }
 }
 

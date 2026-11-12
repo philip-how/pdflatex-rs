@@ -255,6 +255,7 @@ impl Vm {
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);
+        self.u_template_debt = 0;
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
