@@ -222,6 +222,15 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
+        // `fix_date_and_time` runs after format selection (pdftex.web:33602).
+        // These eqtb values come from this process's startup clock, even
+        // when the format was dumped with different explicit date values.
+        let (year, month, day, time) =
+            (self.host.year, self.host.month, self.host.day, self.host.time);
+        self.eqtb.set_int_par(YEAR_CODE, year);
+        self.eqtb.set_int_par(MONTH_CODE, month);
+        self.eqtb.set_int_par(DAY_CODE, day);
+        self.eqtb.set_int_par(TIME_CODE, time);
         for (file, warning) in self.state.pdf_images.take_load_warnings() {
             self.pdftex_warn_file(&file, &warning);
         }

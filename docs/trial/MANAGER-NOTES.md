@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T14:15:59Z: paid work allowed. Next ONE-TIME
+Actual UTC checked 2026-11-12T14:42:06Z: paid work allowed. Next ONE-TIME
 pause verified enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
@@ -59,6 +59,16 @@ Prioritize genuine VF execution with physical Type1 resources; independent
 array row/rule repair may run in parallel. Date reset is a small manager
 source-backed correction. Imported font encoding policy follows afterward.
 No source fixture/normalizer changes or fake map substitutions to pass cases.
+Date-load correction: manager resets eqtb year/month/day/time from this
+process Host after format restore, matching WEB33602 fix_date_and_time.
+Existing metadata epoch test now deliberately dumps1901/2/3/4 and asserts
+reload1970/1/2/0; failed before fix, passed afterward. All23format tests pass
+(1envignored), /tmp/lrs-date-reload-{red,green}.log. Schema31 unchanged,
+retained genuine format remains valid; layout/ricci strict rerun still due.
+Next parallel tasks: genuine VF packet execution (fonts/PDF scope) and Shor
+array/rule semantics (align/math scope). Both DeepSeek implementations,
+checkpoint every5min, hardstop2026-11-13T00:55Z, batch SolHIGH review after
+coherent integration. Existing13case report is diagnostic, not100docacceptance.
 User budget pause lifted; no new pause requested. Continue autonomously from
 completed results. Attribution offline tools already merged; no publication
 without fresh snapshot/rehearsal and final user approval.

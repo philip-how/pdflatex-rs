@@ -786,7 +786,7 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
     fs::write(
         dir.join("fmtbuild.tex"),
-        "\\input prelude\n\\pdfoutput=1\n\\dump\n",
+        "\\input prelude\n\\pdfoutput=1\n\\year=1901\\month=2\\day=3\\time=4\n\\dump\n",
     )
     .expect("format source");
     let out = run_env(
@@ -803,6 +803,7 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     fs::write(
         dir.join("use.tex"),
         "\\message{CD=\\pdfcreationdate}\n\
+         \\message{DATE=\\the\\year/\\the\\month/\\the\\day/\\the\\time}\n\
          \\shipout\\hbox{\\vrule width10pt height10pt}\\end\n",
     )
     .expect("use source");
@@ -829,6 +830,10 @@ fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     assert!(
         log.contains("CD=D:19700102000000Z"),
         "loaded state kept the dump-time start epoch:\n{log}"
+    );
+    assert!(
+        log.contains("DATE=1970/1/2/0"),
+        "loaded date parameters kept dump-time values:\n{log}"
     );
     let pdf = fs::read(dir.join("use.pdf")).expect("use PDF");
     assert!(
