@@ -82,7 +82,9 @@ and verification, no new feature scope. Actual UTC at start
   `real_format_writes_raw_utf8_bytes` (raw and escaped UTF-8, byte file
   exact), `real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime`;
   retained 31: map and runtime-reset tests. All pass; logs in the same
-  directory as `targeted-*.log`.
+  directory as `targeted-*.log`. The retained 31 write probe emits legacy
+  ASCII `T^^c3^^a4ckstr^^c3^^b6m`, while fresh 32 emits the source UTF-8
+  bytes, confirming the footer contract is fresh-only.
 - Included and passing in the full suite: `loaded_format_runs_everyjob_before_main_input`,
   margin-query/protrusion unit and three gated traces,
   `m316-type1-builtin-dup` positive Type1 grammar, and
