@@ -200,11 +200,21 @@ struct VfStackEntry {
 struct VfRuntimeSink<'a> {
     vm: &'a mut Vm,
     vf_name: String,
+    vf_font: FontId,
 }
 
 impl VfSink for VfRuntimeSink<'_> {
     fn resolve_local(&mut self, local: &RawLocal) -> FontId {
-        self.vm.vf_load_local(&local.name, local.size)
+        let font = self.vm.vf_load_local(&local.name, local.size);
+        if font != FontId::NULL {
+            // `vf_def_font` (`pdftex.web:18103-18108`): when the virtual font
+            // itself carries expansion parameters, every local physical font
+            // receives the same declaration.  This is what lets a later
+            // `auto_expand_vf` synthesize expanded local variants that still
+            // resolve through their base map entry.
+            self.vm.vf_apply_local_expansion(font, self.vf_font);
+        }
+        font
     }
 
     fn local_resolved(&mut self, local: &RawLocal, font: FontId) {
@@ -724,6 +734,35 @@ impl Vm {
         }
     }
 
+    /// `vf_def_font`'s expansion propagation (`pdftex.web:18103-18108`):
+    /// local fonts inherit the virtual font's step/auto flag and limits.
+    fn vf_apply_local_expansion(&mut self, local: FontId, vf_font: FontId) {
+        let Some(outer) = self.font_expand.get(vf_font).cloned() else {
+            return;
+        };
+        if outer.step == 0 {
+            return;
+        }
+        let stretch_limit = outer
+            .stretch
+            .and_then(|font| self.font_expand.get(font))
+            .map(|info| info.expand_ratio)
+            .unwrap_or(0);
+        let shrink_limit = outer
+            .shrink
+            .and_then(|font| self.font_expand.get(font))
+            .map(|info| -info.expand_ratio)
+            .unwrap_or(0);
+        self.set_expand_params(
+            local,
+            outer.auto_expand,
+            stretch_limit,
+            shrink_limit,
+            outer.step,
+            outer.expand_ratio,
+        );
+    }
+
     /// `do_vf`/`auto_expand_vf` (`pdftex.web:18113-18341`) reduced to the
     /// runtime font classification.  The first character output from a font
     /// looks for `<tfm>.vf`; a hit makes it virtual, a miss makes it real.
@@ -779,6 +818,7 @@ impl Vm {
         let mut sink = VfRuntimeSink {
             vm: self,
             vf_name: info.name.clone(),
+            vf_font: font,
         };
         let parsed = vf::parse_vf(&data, &info, &mut sink).map_err(vf_shipout_error)?;
         self.pdf_vf.insert(font, parsed);

@@ -446,6 +446,23 @@ impl PdfDocument {
         }
         font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
 
+        // Source `fe_tree` (`writeenc.c:22-50`): one entry per `.enc` file
+        // name, shared by every font whose map line re-encodes with it.  The
+        // differences tree is the union of marked codes across those fonts
+        // (`mark_chars`, `writeenc.c:280-305`), so two Times shapes using
+        // `8r.enc` share one `/Encoding` object rather than emitting a
+        // separate object per face.
+        let mut enc_used: HashMap<Vec<u8>, BTreeSet<u8>> = HashMap::new();
+        for font in &self.fonts {
+            if let Some(enc_file) = &font.face.enc_file {
+                enc_used
+                    .entry(enc_file.clone())
+                    .or_default()
+                    .extend(font.used.iter().copied());
+            }
+        }
+        let mut enc_objects: HashMap<Vec<u8>, PdfObjId> = HashMap::new();
+
         for index in 0..self.fonts.len() {
             let font = &self.fonts[index];
             let (face_encoding, tfm_name, enc_file, info, used, font_object) = (
@@ -465,8 +482,15 @@ impl PdfDocument {
                 .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = Self::write_widths(objects, &info, first, last);
-            let encoding = if enc_file.is_some() {
-                Some(Self::write_encoding(objects, &face_encoding, &used))
+            let encoding = if let Some(enc_file) = enc_file.as_ref() {
+                if let Some(object) = enc_objects.get(enc_file) {
+                    Some(*object)
+                } else {
+                    let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
+                    let object = Self::write_encoding(objects, &face_encoding, &used_union);
+                    enc_objects.insert(enc_file.clone(), object);
+                    Some(object)
+                }
             } else {
                 None
             };
