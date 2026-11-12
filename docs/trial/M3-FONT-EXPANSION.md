@@ -1,7 +1,9 @@
 # Automatic Type 1 font expansion (M3)
 
 Status: implemented on `t3/automatic-type1-expansion` from the reviewed
-protrusion source `80f9e19`.  This is the genuine pdfTeX automatic-expansion
+protrusion source `80f9e19`; persistent `param_base` identity repaired on
+`t3/persist-font-parameter-identity` after the scoped review reproduced two
+parameter-identity P2s.  This is the genuine pdfTeX automatic-expansion
 slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`
 (matching `/tmp/opencode/m3src`), oracle pdfTeX
@@ -26,12 +28,21 @@ slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
 - `auto_expand_font` (`17411-17463`) allocates a new internal font and scales
   only the width, italic and kern tables by `round_xn_over_d(value,
   1000+e, 1000)`; height, depth, lig-kern, extensible, parameter and
-  character-info relationships stay shared.  `\fontdimen` changes on the
-  base propagate to its automatic variants (the source's shared
-  `param_base`), and a dumped/reloaded variant re-syncs those shared tables
-  when it is reused.  `words` charges only `nw+ni+nk`, matching `fmem_ptr`.  The `font_max`/`font_mem_size` checks
-  keep the source's stricter `>=` test for automatic expansion and the
-  pinned 9000/8000000 configuration.
+  character-info relationships stay shared.  The parameter relationship is
+  represented by a typed persistent `FontParamTableId` stored in
+  `FontInfo.param_table`: this is the source's dumped `param_base`, not the
+  runtime `pdf_font_blink`/`auto_expand` flag.  Only `auto_expand_font`
+  aliases its base's table.  A real TFM (including a real `cmr10+20.tfm`)
+  always owns an independent table, and `tfm_lookup` reuse keeps whatever
+  table the reused font already has.  `copy_expand_params` never copies or
+  re-syncs parameter or immutable metric tables; it only binds the runtime
+  expansion ratio/blink and the lp/rp/ef code tables.  Consequently
+  `\fontdimen` writes in either direction are visible through every alias,
+  are lost by no real font, and survive format dump/load even though the
+  expansion runtime arrays reset.  `words` charges only `nw+ni+nk`, matching
+  `fmem_ptr`.  The `font_max`/`font_mem_size` checks keep the source's
+  stricter `>=` test for automatic expansion and the pinned 9000/8000000
+  configuration.
 - `load_expand_font` (`17522`) prefers an already loaded or real TFM named
   `base+e` and only synthesizes metrics when `autoexpand` was declared.
   `copy_expand_params` (`17469`) aliases the base font's lp/rp/ef code
@@ -66,11 +77,19 @@ slice, not a package stub.  Canonical WEB `.spec/pdftex.web` SHA
   different.  Non-automatic fonts loaded from a real expanded TFM keep their
   own resource and identity.
 
-Schema 29 remains valid: no serialized layout or meaning changed.  The new
-per-font state is runtime-only, exactly like the source C arrays.  A fresh
-schema-29 format built with this engine is still required because it must
-contain the new `\pdffontexpand` primitive meaning (an older format simply
-has no such control sequence, as with any newly added primitive).
+Schema 30 is required.  The new per-font expansion configuration remains
+runtime-only, exactly like the source C arrays, but the persistent
+parameter-table pool is *dumped* state: pdfTeX writes `param_base[k]` for
+every font (`pdftex.web:33127`).  There is no faithful schema-29 migration:
+every legal old format stores copied parameter vectors without alias
+identity, and equal values do not prove that the source shared a table.
+`load_format` therefore rejects every header 0..=29, including an actual
+old schema-29 feature format, and a fresh schema-30 format must contain the
+new `\pdffontexpand` primitive meaning and the parameter pool.  A loaded
+format still starts its runtime lp/rp/ef bindings at defaults 0/0/1000 and
+its expansion configuration empty; only the persistent table aliases
+survive.  Typed load validation rejects an out-of-range table handle or a
+parameter count that exceeds its table without panicking.
 
 ## Evidence
 
@@ -97,19 +116,60 @@ has no such control sequence, as with any newly added primitive).
 - Format: a format dumped with expansion state reloads with the public
   `\efcode` defaults 0/0/1000, no expansion `Tm`, and a working
   re-declaration; see `tests/format.rs`.
+- Persistent parameter identity (`tests/format.rs`, retained ordinary
+  repros from `/tmp/type1-scoped-review`):
+  - `preloaded_real_expanded_tfm_keeps_independent_parameters`: with the
+    committed real `cmr10+20.tfm`, pdfTeX's exact
+    `QUAD-BEFORE a=10.00002pt, ex=17.0pt`, `QUAD-BASE a=13.0pt, ex=17.0pt`
+    and both-direction/non-quad `SPACE-BASE`, `STRETCH-EX`, `QUAD-EX`,
+    `SHRINK-BASE` values are reproduced.  The real TFM never joins the
+    base's table.
+  - `dumped_auto_expansion_parameter_alias_survives_load`: the `dump-alias`
+    build/load sequence yields `START a=12.0pt, ex=12.0pt`, then
+    `END a=13.0pt, ex=13.0pt`; `W0=14.10005pt`, `SPACEW=17.76672pt` and
+    `STRETCHW=40.0pt` prove the spacing/box-layout consumers see the shared
+    values, not just `\the\fontdimen`.
+  - `reused_dumped_auto_expansion_keeps_original_parameter_owner`: the
+    `rebind` sequence yields `START a=11.0pt, b=10.00002pt, ex=11.0pt`,
+    `AFTER-A ... ex=13.0pt`, `AFTER-B ... b=15.0pt, ex=13.0pt`; the runtime
+    blink rebind to the fresh base does not reparent the reused variant.
+  - `fontdimen_extension_bounds_and_grouping_match_source` pins the
+    last-font extension, per-font bounds and group-independent writes.
 - Unit tests cover half-away-from-zero metric rounding, step quantization,
-  the source split in word accounting, and lp/rp/ef aliasing.
+  the source split in word accounting, lp/rp/ef aliasing, parameter-table
+  alias identity across a structural snapshot, and typed rejection of
+  corrupt table handles.
 
 ## Final check
 
-`cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 448 passed,
-0 failed, 12 ignored (239 PDF, 170 lib/unit, 329 gated traces plus format
-reload).  Log: `/tmp/opencode/lrs-expand-full-final3.log`.  Default
-microtype evidence: [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md).
+`cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 455 passed,
+0 failed, 12 ignored (240 PDF, 172 lib/unit, 329 gated traces plus format
+reload).  Log: `/tmp/opencode/lrs-param-full1.log` (the log is from the
+committed code except for the final documentation-only edits).  Default
+microtype evidence remains
+[`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md); it was
+rechecked against the fresh schema-30 format below.
 
-The fresh format also passes the retained map gate: 5,617 glyph-map entries
+Fresh combined schema-30 pdflatex format (one genuine build after the
+layout stabilised): `/tmp/lrs-vm-latex-fmt.820ldl/ours/pdflatex.lfmt`,
+11,325,929 bytes, SHA-256
+`1cd9dd62b7ab5064478cbec65d6ec230b98849d1b62cead0b834cacd702d3aa1`.
+`scripts/vm-latex-fmt.sh none` built it in 8.62 s (pdfTeX 4.71 s), exit 0;
+the only normalized difference is the known dump-statistics tail, first at
+line 1399.  The actual old schema-29 format
+`/tmp/lrs-vm-latex-fmt.5i0lgT/ours/pdflatex.lfmt` is rejected with
+`has format version 29, expected 30`.
+
+The fresh format also passes the retained map gate
+(`/tmp/opencode/lrs-param-map-gate.log`): 5,617 glyph-map entries
 (5,404 numeric, 213 raw, 953 TFM keys) and both `\pdffontexpand` and the
-expanded-font API load from it.
+expanded-font API load from it.  Default unmodified `case09-microtype`
+against it: exit 0, no errors, one page; strict media/normalized
+streams/144 dpi raster and font/CMap gates match the pinned reference, and
+`.aux` bytes are identical (SHA-256
+`cd99f4bb78d86a0c0108630112ff1c2ba924d8f2d0869a386b00cf03e159f8cf`).
+The `[expansion=false]` control passes the same gates.  Evidence:
+`/tmp/opencode/mtcase09-schema30/`.
 
 ## Limits (documented, not silently approximated)
 

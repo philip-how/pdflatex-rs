@@ -7655,6 +7655,23 @@ fn pdf_font_expansion_with_protrusion_and_margin_variations_matches_source() {
 }
 
 #[test]
+fn pdf_font_expansion_parameter_identity_reaches_protrusion_layout() {
+    // `\fontdimen6\p=20pt` runs after `\pdffontexpand` created p+20/p-20.
+    // The synthesized variants must observe the shared persistent
+    // `param_base` during level-2 margin/protrusion line breaking; a stale
+    // creation-time 10pt quad selects a different set of breaks (see the
+    // retained pdfTeX oracle stream).
+    let run = run_clean("m314-expand-params", "m314-expand-params");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let page = page_stream(&run, 0);
+    assert!(
+        page.contains("1.02 0 0 1 10 129.947 Tm") && page.contains("(omega.)]TJ"),
+        "the 20pt shared quad must drive the source break layout: {page}"
+    );
+}
+
+#[test]
 fn pdf_font_expansion_edges_ligatures_discretionaries_math_forms_leaders() {
     let run = run_clean("m314-expand-edges", "m314-expand-edges");
     verify_against_oracle(&run);

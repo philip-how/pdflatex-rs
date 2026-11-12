@@ -1,0 +1,16 @@
+% M3.14 persistent font-parameter identity in layout: a quad change after
+% \pdffontexpand must reach the automatically synthesized variant's shared
+% param_base, so level-2 protrusion uses the new 20pt quad.
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=220bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\font\p=cmr10 at 10pt \pdffontexpand\p 20 20 5 autoexpand
+\rpcode\p`.=1000 \lpcode\p`.=1000
+\fontdimen6\p=20pt
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\hsize=60pt \parindent=0pt
+\pdfprotrudechars=2 \pdfadjustspacing=2
+\def\para{\p alpha. beta, gamma. delta, epsilon. zeta, eta. theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\setbox0=\vbox{\para}\shipout\box0
+\end
