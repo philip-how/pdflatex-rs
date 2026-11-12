@@ -5,6 +5,26 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
+Cache repair completed `c68e411629d84e31a8e52f93312426670aeaeb3d`,
+`t3/persistent-font-glue-cache`; manager published exact feature to GitHub.
+UNMERGED pending one focused Sol HIGH cache/schema recheck. New persistent
+per-font `FontInfo.font_glue` caches params2/3/4; writing fontdimen2..4 clears
+only the named font, reads do not invalidate. New auto variants copy once;
+real TFM starts empty; reuse preserves cache. Schema31 rejects0..30.
+Full459passed/0failed/12ignored,173lib/240PDF/329gates, exact tested code
+1f718e4 equals final crates/scripts/Cargo; log
+/tmp/opencode/font-glue-cache-schema31/full-suite-final.log.
+Original cache repro now source-exact OTHER-WRITE14.10005pt,
+OWN-WRITE17.76672pt; pre-dump cache persistence, sentence-space/skip overrides
+and stretch/shrink profiles match. Fresh31format
+/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt11325970B,
+SHA5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769.
+Defaultmicrotype + expansion=false clean strict PDF/font/aux gates pass;
+/tmp/opencode/font-glue-cache-schema31/{default,noexp}. No source merge yet.
+UTC2026-11-12T14:10Z allowed; pricing pause verified enabled/bound root,
+next2026-11-13T00:55:00.000Z task75b3d8e5. Focus recheck on cache lifecycle,
+persistence and source-exact invalidation, not old expansion/PDF broad audit.
+
 **Paid allowed resume verified2026-11-12T10:00:12Z.** Userbudgetpause lifted;
 next hardstop2026-11-13T00:55:00.000Z, ONE-TIMEscheduled task75b3d8e5
 updatedandreturned enabled/boundmanager/exactnextRunAt verifiedBEFORElaunch.
