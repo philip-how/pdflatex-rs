@@ -8233,3 +8233,12 @@ fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
     );
     assert_eq!(fact_lines(&facts, "program ").len(), 2, "{facts}");
 }
+
+#[test]
+fn pdf_virtual_font_local_area_and_fontless_packets_match_pdftex() {
+    // Nonempty local-font area (ignored by vf_def_font), and a rule-only
+    // VF without font definitions, including empty and absent packets.
+    let run = run_clean("m315-vflocals", "m315-vf-local-fonts");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+}

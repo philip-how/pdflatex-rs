@@ -279,9 +279,10 @@ pub fn parse_vf(data: &[u8], outer: &FontInfo, sink: &mut dyn VfSink) -> Result<
         check_sum.copy_from_slice(r.take(4)?);
         let size = store_scaled_f(r.signed(4)?, outer.size)?;
         let design_size = r.signed(4)? / 16;
+        // WEB18080-18089 reads both lengths before skipping the area.
         let path_len = r.byte()? as usize;
-        r.take(path_len)?;
         let name_len = r.byte()? as usize;
+        r.take(path_len)?;
         let local_name = String::from_utf8_lossy(r.take(name_len)?).into_owned();
         let raw = RawLocal {
             external,

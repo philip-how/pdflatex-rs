@@ -897,11 +897,14 @@ impl Vm {
         let saved_h = cursor.h;
         let saved_v = cursor.v;
         let packet = self.pdf_vf.packet(vf_font, character);
-        let Some(mut f) = self.pdf_vf.default_local(vf_font) else {
-            return Err(ShipoutError::VirtualFont {
+        // Fontless rule/movement/special packets are valid (WEB18410-18435).
+        // Require a current local font only when a command uses a glyph.
+        let mut f = self.pdf_vf.default_local(vf_font);
+        let require_font = |font: Option<FontId>| {
+            font.ok_or_else(|| ShipoutError::VirtualFont {
                 tag: "vf".to_string(),
                 message: "undefined local font".to_string(),
-            });
+            })
         };
         let Some(packet) = packet else {
             cursor.h = saved_h;
@@ -922,11 +925,11 @@ impl Vm {
                 0..=127 => paint = Some((cmd, true)),
                 vf::FNT_NUM_0..=vf::FNT_NUM_LAST => {
                     let external = (cmd - vf::FNT_NUM_0) as u32;
-                    f = self.vf_local_font(vf_font, external)?;
+                    f = Some(self.vf_local_font(vf_font, external)?);
                 }
                 vf::FNT1 => {
                     let external = reader.unsigned(1).map_err(vf_shipout_error)?;
-                    f = self.vf_local_font(vf_font, external)?;
+                    f = Some(self.vf_local_font(vf_font, external)?);
                 }
                 vf::PUSH => {
                     if stack.len() == vf::VF_STACK_SIZE {
@@ -964,7 +967,7 @@ impl Vm {
                         .map_err(vf_shipout_error)?;
                     if value > 255 {
                         let c = (value & 0xff) as u8;
-                        self.char_warning(f, c);
+                        self.char_warning(require_font(f)?, c);
                     } else {
                         paint = Some((value as u8, true));
                     }
@@ -975,7 +978,7 @@ impl Vm {
                         .map_err(vf_shipout_error)?;
                     if value > 255 {
                         let c = (value & 0xff) as u8;
-                        self.char_warning(f, c);
+                        self.char_warning(require_font(f)?, c);
                     } else {
                         paint = Some((value as u8, false));
                     }
@@ -1054,6 +1057,7 @@ impl Vm {
                 }
             }
             if let Some((paint_char, char_move)) = paint {
+                let f = require_font(f)?;
                 self.vf_output_char(
                     f,
                     paint_char,
