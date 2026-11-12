@@ -1,0 +1,11 @@
+% M3.11 embedded-PDF replacement must not open the unrelated native map
+% `.enc`: source `lookup_fontmap`/`epdf_create_fontdescriptor` validate only
+% the program, while `addEncoding(gfont)` takes the imported source encoding.
+% The local map names a missing encoding file on purpose.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=200bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\pdfximage page 1 {pdf-text.pdf}
+\shipout\hbox{\pdfrefximage\pdflastximage}
+\end

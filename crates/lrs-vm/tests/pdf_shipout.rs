@@ -5849,6 +5849,154 @@ print(next(iter(descriptors)))
 }
 
 #[test]
+fn pdf_replacement_program_ignores_missing_native_map_encoding() {
+    // Source `lookup_fontmap`/`epdf_create_fontdescriptor` validate the map
+    // program but never call `get_fe_entry` for `fm->encname`; the imported
+    // `/Encoding` comes from the source font and `writet1` reads the
+    // program's own `/Encoding`.  The local map deliberately names a
+    // nonexistent encoding file, matching the real Adam import (`groff.enc`).
+    let run = run_clean("m311-pdf-fontbadenc", "m311-pdf-fontbadenc");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_font_objects_match_oracle(&run, "m311-pdf-fontbadenc");
+    let facts = font_object_facts(&run);
+    let descriptors = fact_lines(&facts, "descriptor ");
+    let programs = fact_lines(&facts, "program ");
+    let fonts = fact_lines(&facts, "font ");
+    assert_eq!(descriptors.len(), 1, "{facts}");
+    assert_eq!(programs.len(), 1, "{facts}");
+    assert_eq!(fonts.len(), 1, "{facts}");
+    assert_eq!(fact_field(descriptors[0], "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(programs[0], "name"), "CMBX10", "{facts}");
+    assert_eq!(fact_field(fonts[0], "base"), "CMBX10", "{facts}");
+    assert_ne!(fact_field(fonts[0], "widths"), "-1", "{facts}");
+    assert_ne!(fact_field(fonts[0], "encoding"), "-1", "{facts}");
+    assert_ne!(
+        fact_field(fonts[0], "tounicode"),
+        "-1",
+        "the source ToUnicode CMap must survive replacement:\n{facts}"
+    );
+
+    // The same map entry used by a native TFM face must still require its
+    // native `.enc` and fail visibly; the replacement relaxation is not a
+    // general missing-encoding fallback.
+    let map_dir = pdf_dir().join("m311-pdf-fontbadenc.d");
+    let env = [("TEXFONTMAPS", map_dir.to_string_lossy().into_owned())];
+    let native = run_inline_env(
+        "fontbadenc-native",
+        "\\font\\tenrm=cmr10\\shipout\\hbox{\\tenrm A}",
+        false,
+        &env,
+    );
+    assert!(
+        !native.success
+            && native
+                .log
+                .contains("encoding file not found: missing-native.enc"),
+        "native TFM use of the bad map encoding must fail visibly:\n{}",
+        native.log
+    );
+    assert!(!native.pdf().exists());
+
+    // `\pdfinclusioncopyfonts=1` bypasses `lookup_fontmap` entirely and must
+    // copy the source face even with the bad map line present.
+    let copy = run_inline_env(
+        "fontbadenc-copy",
+        "\\pdfinclusioncopyfonts=1
+\\pdfximage page 1 {pdf-text.pdf}
+\\shipout\\hbox{\\pdfrefximage\\pdflastximage}",
+        false,
+        &env,
+    );
+    assert!(copy.success, "{}", copy.log);
+    let facts = imported_font_summary(&copy);
+    assert!(
+        facts.contains("base=CMR10")
+            && facts.contains("descriptor=CMR10")
+            && facts.contains("program=CMR10")
+            && !facts.contains("CMBX10"),
+        "copyfonts=1 must copy the source face, not consult the map:\n{facts}"
+    );
+}
+
+#[test]
+fn pdf_native_and_imported_encodings_stay_distinct_in_both_orders() {
+    // The imported CMR10 replacement and the native cmbx10 TFM face select
+    // the same program file, so source `fd_tree`/`ff_tree` share one
+    // descriptor/program in either registration order.  Their encodings are
+    // independent: the imported dictionary keeps the source Widths/Encoding/
+    // ToUnicode, the native dictionary keeps TFM Widths and the 8a.enc
+    // Differences.
+    let mut profiles = Vec::new();
+    for name in ["m311-pdf-fontencimport", "m311-pdf-fontencnative"] {
+        let run = run_clean(name, name);
+        verify_against_oracle(&run);
+        verify_fonts(&run);
+        assert_font_objects_match_oracle(&run, name);
+        let facts = font_object_facts(&run);
+        let descriptors = fact_lines(&facts, "descriptor ");
+        let programs = fact_lines(&facts, "program ");
+        let fonts = fact_lines(&facts, "font ");
+        assert_eq!(descriptors.len(), 1, "{name}:\n{facts}");
+        assert_eq!(programs.len(), 1, "{name}:\n{facts}");
+        assert_eq!(fonts.len(), 2, "{name}:\n{facts}");
+        assert_eq!(
+            fact_field(descriptors[0], "name"),
+            "CMBX10",
+            "{name}:\n{facts}"
+        );
+        assert_eq!(
+            fact_field(programs[0], "name"),
+            "CMBX10",
+            "{name}:\n{facts}"
+        );
+        assert!(
+            fonts.iter().all(|line| {
+                fact_field(line, "base") == "CMBX10"
+                    && fact_field(line, "descriptor") == fact_number(descriptors[0])
+            }),
+            "{name}: descriptor identity is not shared:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(fonts[0], "widths"),
+            fact_field(fonts[1], "widths"),
+            "{name}: native and imported Widths arrays must stay distinct:\n{facts}"
+        );
+        assert_ne!(
+            fact_field(fonts[0], "encoding"),
+            fact_field(fonts[1], "encoding"),
+            "{name}: native and imported encodings must stay distinct:\n{facts}"
+        );
+        let imported: Vec<_> = fonts
+            .iter()
+            .filter(|line| fact_field(line, "tounicode") != "-1")
+            .copied()
+            .collect();
+        assert_eq!(
+            imported.len(),
+            1,
+            "{name}: exactly the source font keeps its ToUnicode CMap:\n{facts}"
+        );
+        profiles.push((
+            program_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            descriptor_profile(&facts)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+        ));
+    }
+    assert_eq!(
+        profiles[0].0, profiles[1].0,
+        "the subset program changed with native/import order"
+    );
+    assert_eq!(
+        profiles[0].1, profiles[1].1,
+        "the shared descriptor changed with native/import order"
+    );
+}
+
+#[test]
 fn pdf_copyfonts_one_copies_embedded_type1_instead_of_replacing() {
     let run = run_clean("m311-pdf-fontcopy", "m311-pdf-fontcopy");
     verify_against_oracle(&run);

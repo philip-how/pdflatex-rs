@@ -463,6 +463,22 @@ impl FontError {
     }
 }
 
+/// Which source loader contract builds this face.
+///
+/// Native TFM faces come through `create_fontdictionary`, which resolves the
+/// map entry's `encname` through `fe_tree` only for a reencoded entry and
+/// fails visibly when that `.enc` is missing.  Embedded-PDF replacement faces
+/// come through `lookup_fontmap` + `epdf_create_fontdescriptor`: the source
+/// routine validates only the program file, never opens `fm->encname`, and
+/// `addEncoding(gfont)` takes the encoding from the imported font dictionary.
+/// The replacement loader must therefore not demand the unrelated native
+/// map `.enc`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FaceLoadPolicy {
+    Native,
+    EmbeddedReplacement,
+}
+
 /// A loaded Type 1 face and its actual 256-slot encoding.
 #[derive(Clone, Debug)]
 pub struct FontFace {
@@ -477,7 +493,11 @@ pub struct FontFace {
     pub len1: u32,
     pub len2: u32,
     pub len3: u32,
-    /// Effective glyph name per code; `None` is `.notdef`.
+    /// Effective glyph name per code; `None` is `.notdef`.  For a native
+    /// face this is the map `.enc` vector when the entry re-encodes, else the
+    /// program's builtin encoding.  An embedded-PDF replacement has no native
+    /// re-encoding: its source encoding is carried by `sourcefont`, and this
+    /// field is the program's real builtin `/Encoding` used by subsetting.
     pub encoding: [Option<Vec<u8>>; 256],
     /// The program's own encoding, used to rewrite the embedded
     /// `/Encoding` when subsetting; independent of a map `.enc`.
@@ -594,7 +614,7 @@ impl FontCache {
         if let Some(reason) = &entry.unsupported {
             return Err(FontError::new(reason.clone()));
         }
-        let face = load_face(&entry)?;
+        let face = load_face(&entry, FaceLoadPolicy::Native)?;
         let face = Rc::new(face);
         self.faces.insert(id, face.clone());
         Ok(face)
@@ -921,7 +941,7 @@ impl FontCache {
                 if let Some(reason) = &entry.unsupported {
                     return Err(FontError::new(reason.clone()));
                 }
-                let face = Rc::new(load_face(&entry)?);
+                let face = Rc::new(load_face(&entry, FaceLoadPolicy::EmbeddedReplacement)?);
                 // An unavailable replacement copies the source font and must
                 // remain mutable; pin only a successfully selected program.
                 self.map.lookup_replacement(base_font);
@@ -1430,7 +1450,7 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
 }
 
 
-fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
+fn load_face(entry: &MapEntry, policy: FaceLoadPolicy) -> Result<FontFace, FontError> {
     let Some(file) = entry.font_file.as_deref() else {
         return Err(FontError::new(format!(
             "map entry for {} has no embedded font file",
@@ -1485,18 +1505,32 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
     };
     let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
     let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
-    let encoding = if let Some(enc) = &entry.encoding_file {
-        let Some((enc_path, _)) = Host::find_file_bytes(enc, lrs_kpse::Format::Enc) else {
-            return Err(FontError::new(format!(
-                "encoding file not found: {}",
-                display_bytes(enc)
-            )));
-        };
-        let enc_data = Host::read_file(&enc_path)
-            .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
-        parse_enc_file(&enc_data)?
-    } else {
-        builtin_encoding.clone()
+    let (encoding, enc_file) = match policy {
+        FaceLoadPolicy::Native => {
+            let encoding = if let Some(enc) = &entry.encoding_file {
+                let Some((enc_path, _)) = Host::find_file_bytes(enc, lrs_kpse::Format::Enc) else {
+                    return Err(FontError::new(format!(
+                        "encoding file not found: {}",
+                        display_bytes(enc)
+                    )));
+                };
+                let enc_data = Host::read_file(&enc_path)
+                    .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
+                parse_enc_file(&enc_data)?
+            } else {
+                builtin_encoding.clone()
+            };
+            (encoding, entry.encoding_file.clone())
+        }
+        // `epdf_create_fontdescriptor` (`epd.c`/`tl-epdf.c`) only registers
+        // the map program; the source import path never calls `get_fe_entry`
+        // for `fm->encname`.  `copyFont` writes the source font's
+        // `/Encoding`, and `writet1` reads the program's builtin `/Encoding`
+        // for a subset.  A missing `.enc` on the map line is therefore not
+        // part of the replacement contract; leaving `enc_file = None` also
+        // keeps the native `fe_tree`/CMap writer from seeing a map
+        // re-encoding that the imported dictionary does not use.
+        FaceLoadPolicy::EmbeddedReplacement => (builtin_encoding.clone(), None),
     };
     Ok(FontFace {
         tfm_name: entry.tfm_name.clone(),
@@ -1510,7 +1544,7 @@ fn load_face(entry: &MapEntry) -> Result<FontFace, FontError> {
         encoding,
         builtin_encoding,
         builtin_is_standard,
-        enc_file: entry.encoding_file.clone(),
+        enc_file,
         included: entry.included,
         subsetted: entry.subsetted,
         bbox,
