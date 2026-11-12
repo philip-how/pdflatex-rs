@@ -7,10 +7,10 @@ through `lrs-kpse`, a pure-Rust kpathsea-compatible resolver.  It builds a
 genuine `pdflatex` format snapshot (`.lfmt`) and uses it to produce PDFs
 without calling a TeX engine.
 
-> **Status:** active trial engine.  Current combined candidate: 432 tests
-> passed (230 PDF, 315 gated traces, 12 ignored) and a reloaded genuine
-> format; schema 28.  This is not a full-parity or edge-case-complete
-> claim.  See the
+> **Status:** active trial engine.  Current combined candidate: 436 tests
+> passed (232 PDF, 166 lib/unit, 319 gated traces, 12 ignored) and a
+> reloaded genuine format; schema 29.  This is not a full-parity or
+> edge-case-complete claim.  See the
 > [`docs/` index](docs/README.md), [`docs/trial/PLAN.md`](docs/trial/PLAN.md)
 > for direction, and
 > [`docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](docs/trial/PERFORMANCE-PROFILE-2026-11-11.md)
@@ -86,9 +86,9 @@ expected logs/PDFs.  They are test tooling, never a production fallback.
 cargo test -j1 -p lrs-vm -p lrs-kpse
 ```
 
-On the reviewed base this is **411 passed, 0 failed, 10 ignored** across the
-native crates: 219/219 PDF tests, 156 unit tests and the trace runner's
-**308/308 gated traces** (the runner prints 308/309 because it also counts a
+On the reviewed base this is **436 passed, 0 failed, 12 ignored** across the
+native crates: 232/232 PDF tests, 166 unit tests and the trace runner's
+**319/319 gated traces** (the runner prints 319/320 because it also counts a
 non-gated page-output trace).  `format_reload_equivalence` runs every gated trace
 under INITEX and under the loaded format.  The ignored `article` tests are
 explicit live-oracle checks selected with `--ignored` and a retained format.
