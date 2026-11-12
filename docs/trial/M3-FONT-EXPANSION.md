@@ -104,7 +104,7 @@ has no such control sequence, as with any newly added primitive).
 
 `cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 448 passed,
 0 failed, 12 ignored (239 PDF, 170 lib/unit, 329 gated traces plus format
-reload).  Log: `/tmp/opencode/lrs-expand-full-final2.log`.  Default
+reload).  Log: `/tmp/opencode/lrs-expand-full-final3.log`.  Default
 microtype evidence: [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md).
 
 ## Limits (documented, not silently approximated)
