@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-different-stretch.tex
+(./14-font-expand-different-stretch.tex (./prelude.tex)
+! pdfTeX error (font expansion): font has been expanded with different stretch limit.
+l.5 \pdffontexpand\x 25 20 5 autoexpand
+                                       
+
+!  ==> Fatal error occurred, no output PDF file produced!

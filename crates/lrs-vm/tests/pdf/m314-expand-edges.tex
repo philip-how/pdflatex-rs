@@ -1,0 +1,27 @@
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\baselineskip=12pt
+\font\x=cmr10 at 10pt \pdffontexpand\x 40 40 10 autoexpand
+\font\y=cmr10 at 7pt \pdffontexpand\y 25 25 5 autoexpand
+\textfont0=\x \scriptfont0=\x \scriptscriptfont0=\x
+\textfont1=\x \scriptfont1=\x \scriptscriptfont1=\x
+\font\s=cmsy10 at 10pt
+\font\e=cmex10 at 10pt
+\textfont2=\s \scriptfont2=\s \scriptscriptfont2=\s
+\textfont3=\e \scriptfont3=\e \scriptscriptfont3=\e
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\parindent=0pt
+\hsize=50pt \pdfadjustspacing=2
+\setbox0=\vbox{\x f\/i AVATAR \hbox{\x nested box} fi ffl f\/i alpha\-beta \discretionary{pre-}{post}{} gamma\par}\shipout\box0
+\setbox0=\vbox{\x before $\x x y$ after x y\par}\shipout\box0
+\hsize=60pt
+\setbox0=\vbox{\x one two three four five six seven eight nine ten\par}\shipout\box0
+\setbox0=\vbox{\y one two three four five six seven eight nine ten\par}\shipout\box0
+\setbox0=\vbox{\x leaders \leaders\hbox{\x ab}\hfil end\par}\shipout\box0
+\hsize=40pt \pdfadjustspacing=2
+\setbox1=\vbox{\x form text f\/i AV\par}
+\pdfxform attr {/A 1} resources {/B 2} 1
+\setbox0=\vbox{\hbox{page \pdfrefxform\pdflastxform\ normal \x expanded}}\shipout\box0
+\end

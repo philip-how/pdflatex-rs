@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-different-shrink.tex
+(./14-font-expand-different-shrink.tex (./prelude.tex)
+! pdfTeX error (font expansion): font has been expanded with different shrink limit.
+l.5 \pdffontexpand\x 20 15 5 autoexpand
+                                       
+
+!  ==> Fatal error occurred, no output PDF file produced!

@@ -1,5 +1,11 @@
 # Font-expansion contract (preparation, 2026-11-12)
 
+> **Implementation status:** the automatic Type 1 expansion slice described
+> here is implemented on `t3/automatic-type1-expansion`; see
+> [`M3-FONT-EXPANSION.md`](M3-FONT-EXPANSION.md) for the delivered source
+> contract, evidence, schema/runtime split and remaining limits.  The study
+> below is retained as the preparation record.
+
 Read-only study. Canonical WEB `.spec/pdftex.web` SHA
 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`,
 matching `/tmp/opencode/m3src`; oracle pdfTeX 1.40.29. No engine edit/build.

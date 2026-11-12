@@ -1,0 +1,12 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-different-auto.tex
+(./14-font-expand-different-auto.tex (./prelude.tex)
+! pdfTeX error (font expansion): font has been expanded with different auto expansion value.
+<to be read again> 
+                   \end 
+l.6 \end
+        
+
+!  ==> Fatal error occurred, no output PDF file produced!

@@ -119,6 +119,10 @@ pub(crate) struct PdfFont {
     pub object: PdfObjId,
     pub face: Rc<FontFace>,
     pub info: FontInfo,
+    /// `\fontdimen5` frozen when the resource was first used.  The
+    /// descriptor's `/XHeight` fallback uses this metric, which lives in the
+    /// font's persistent parameter table rather than `FontInfo`.
+    pub x_height: i32,
     pub used: BTreeSet<u8>,
 }
 
@@ -241,6 +245,7 @@ impl PdfDocument {
         canonical: u32,
         face: Rc<FontFace>,
         info: FontInfo,
+        x_height: i32,
     ) -> PdfObjId {
         if let Some(&index) = self.font_index.get(&canonical) {
             return self.fonts[index].object;
@@ -252,6 +257,7 @@ impl PdfDocument {
             object,
             face,
             info,
+            x_height,
             used: BTreeSet::new(),
         });
         object
@@ -433,6 +439,7 @@ impl PdfDocument {
                 objects,
                 &font.face.clone(),
                 &font.info.clone(),
+                font.x_height,
                 &font.used.clone(),
             );
         }

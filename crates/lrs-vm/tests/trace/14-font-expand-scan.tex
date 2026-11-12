@@ -1,0 +1,19 @@
+\input prelude
+\showboxdepth=100 \showboxbreadth=1000
+\font\x=cmr10 at 10pt
+\show\pdffontexpand
+{\pdffontexpand\x 23 17 5 autoexpand}
+\showthe\efcode\x65
+\efcode\x65=500
+\showthe\efcode\x65
+\pdffontexpand\x 23 17 5 autoexpand
+\pdfadjustspacing=1 \hsize=80pt \parindent=0pt \parfillskip=0pt
+\setbox0=\vbox{\x abc def ghi jkl mno pqr\par}
+\showbox0
+\pdfadjustspacing=2
+\setbox0=\vbox{\x abc def ghi jkl mno pqr\par}
+\showbox0
+{\efcode\x66=0}
+\showthe\efcode\x66
+\pdffontexpand\x 23 17 5 autoexpand
+\end

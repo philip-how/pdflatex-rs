@@ -5,214 +5,59 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Cache repair completed `c68e411629d84e31a8e52f93312426670aeaeb3d`,
-`t3/persistent-font-glue-cache`; manager published exact feature to GitHub.
-UNMERGED pending one focused Sol HIGH cache/schema recheck. New persistent
-per-font `FontInfo.font_glue` caches params2/3/4; writing fontdimen2..4 clears
-only the named font, reads do not invalidate. New auto variants copy once;
-real TFM starts empty; reuse preserves cache. Schema31 rejects0..30.
-Full459passed/0failed/12ignored,173lib/240PDF/329gates, exact tested code
-1f718e4 equals final crates/scripts/Cargo; log
+Actual UTC checked 2026-11-12T14:15:59Z: paid work allowed. Next ONE-TIME
+pause verified enabled and bound to this manager thread:
+2026-11-13T00:55:00.000Z, task75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
+At pause enumerate/cancel paid children with task_cancel, preserve WIP yourself,
+schedule 04:00Z resume. Recheck actual UTC on delayed delivery. Small bounded
+opencode/deepseek-v4.1-flash-free jobs are explicitly allowed during paid
+pauses; no large jobs, automatic paid fallback or other provider bypass.
+
+Automatic Type1 expansion plus persistent font parameter/cache corrections
+are now merged from c68e411629d84e31a8e52f93312426670aeaeb3d. Merged engine
+crates/scripts/Cargo tree is exactly the tested candidate. Schema31 requires
+a new format; headers0..30 reject cleanly. Final suite459passed/0failed/
+12ignored,173lib/240PDF/329gated traces. Log:
 /tmp/opencode/font-glue-cache-schema31/full-suite-final.log.
-Original cache repro now source-exact OTHER-WRITE14.10005pt,
-OWN-WRITE17.76672pt; pre-dump cache persistence, sentence-space/skip overrides
-and stretch/shrink profiles match. Fresh31format
-/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt11325970B,
-SHA5e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769.
-Defaultmicrotype + expansion=false clean strict PDF/font/aux gates pass;
-/tmp/opencode/font-glue-cache-schema31/{default,noexp}. No source merge yet.
-UTC2026-11-12T14:10Z allowed; pricing pause verified enabled/bound root,
-next2026-11-13T00:55:00.000Z task75b3d8e5. Focus recheck on cache lifecycle,
-persistence and source-exact invalidation, not old expansion/PDF broad audit.
 
-**Paid allowed resume verified2026-11-12T10:00:12Z.** Userbudgetpause lifted;
-next hardstop2026-11-13T00:55:00.000Z, ONE-TIMEscheduled task75b3d8e5
-updatedandreturned enabled/boundmanager/exactnextRunAt verifiedBEFORElaunch.
-Atpausecancelpaidchildren(task_cancel), preserveWIPyourself, resume04:00Z.
-Friday10:00nextpauseMonday00:55. DelayedwakeactualUTC governsalways.
-Freeexceptionexplicit: opencode/deepseek-v4.1-flash-free permittedSMALLbounded
-jobsduringpaidpauses, scarcequota, no automaticpaidfallbackorotherbypass.
-Protrusion e609ce5 scopedHIGHreviewf959eb7e found1P2 finalright-edgebug.
-Manager smallsourcefixe2b00a7 comparesnextlinktoendbeforeunwrapping, canonical
-WEB34368. Cleanreviewrepro nowpermanentm313-protrusion-last-linePDForacle,
-all3protrusionPDForaclespass. Negative-codedocwordingcorrected. Final-source
-full437passed/0failed/12ignored,166lib/233PDF/320gates; log
-/tmp/lrs-protrusion-corrected-full.log. Other scopedreviewchecks passed:
-5freshtraces+5crosscases/runtimecodereset/MarginKernsnapshot/schema0..28reject.
-Review /tmp/microtype-review-n27a_6q6. Mergecorrectedsourceunchanged.
-Schema29 newMarginKernDTO, runtimeFontCodeStoreOUTSIDEState resetsbindings
-ordinaryformatload (321/654/567 ->0/0/1000) whilegroupsglobal. Fresh29format
-/tmp/lrs-vm-latex-fmt.kDJJpx/ours/pdflatex.lfmt11325373B,
-SHA5b14bbae874417e959456288978bd48b0fbff7aed12fb0a2bb274d091b0ee3bf.
-Microtype[expansion=false] cleanexit+strictPDF/font/auxgate; defaultcase09still
-undefinedpdffontexpand. No fullmicrotype/expandedfont/copyfontparityclaim.
-AutomaticType1expansion taska878af86 completede2793e0bcb54d2def95a4af3ec405e02ca0c81ee
-on t3/automatic-type1-expansion. Workerlocal-originonly, managerpushedexact
-featuretoGitHuborigin. UNMERGED: scopedHIGHreviewd473b907 foundtwoP2parameteridentitybugs.
-Report /tmp/type1-scoped-review/REVIEW.md. copy_expand_params overwrites
-preloadedrealTFMparams andrebindingreusedautofont; set_font_param infers
-aliasfromruntimeblink whichresetsonload, losingpersistentparam_base sharing.
-Repairtask e129bc1e completed0a305c04fbb40c79d4f024b0c6f5d384468a577b
-on t3/persist-font-parameter-identity, pushedorigin/clean. Unmerged: focusedHIGH455eb60c confirmedoriginalidentitybugsFIXED butfound
-oneP2per-fontinterwordgluecache missing. /tmp/param-review-crosscase/REVIEW.md.
-Sharedpoolreadcannotbypassfont_glue[f]; onlyfontnamedbywritingfontdimen2..4
-invalidatesitscache, otheraliasesretaincachedspacingdespitesharednewvalues.
-Sourcefont_gluecopiesonnewautoFontandpersistsindumps (verifyexactsource).
-NarrowDeepSeekrepair introducescorrectper-fontcache/invalidation/serialization,
-schema31reservednewpersistentfield, rejects0..30 andfreshgenuineformat.
-No sourcechangesmerged; prior240PDF455suitepass baselineonly. Afterrepair
-onefocusedcache/schema recheck, notalloldexpansionmath/PDFreaudit. TypedFontParamTableId+Statepool
-persistsactualtableidentity; FontInfo param_count separatelypreservessource
-bounds. OnlynewautoExpandshare, realTFMfresh, reuseneverreparents. Runtime
-cfg/codesstillreset. Schema30reject0..29inclactual29, typedinvalidhandle/count
-errors. Full455passed0failed12ignored,172lib240PDF329gates;
-/tmp/opencode/lrs-param-full-0a305c0.log. Sevennewtargetedregressions; all3
-retainedreviewrepros source-exact /tmp/opencode/type1-param-proof/.
-Freshgenuine30format /tmp/lrs-vm-latex-fmt.820ldl/ours/pdflatex.lfmt11325929B,
-SHA1cd9dd62b7ab5064478cbec65d6ec230b98849d1b62cead0b834cacd702d3aa1.
-Actualdefaultmicrotype+expansionfalsecontrol cleanstrictgateswithfreshformat,
-/tmp/opencode/mtcase09-schema30. Recheckallparamconsumers/schemaidentity,
-notwholeoldlinebreak/PDFmathreaudit; priorcorechecksotherwisepassed.
-Testedcode
-8df74ac5ddd20eee2ecc8fb672f02cf75fd60d90, allcrates/scripts/Cargo unchanged
-vsfinaldocshead. Full448passed0failed12ignored,170lib239PDF329gates;
-/tmp/opencode/lrs-expand-full-final4.log. Newconfig/runtimeFontExpandStore,
-automaticmetrics, aliasbindings, level1/2break/hpack,PDFTm/basefontresources.
-Schema29unchangedclaim mustbereviewedforserializedmetrics/runtimealiasreset.
-Fresh29format /tmp/lrs-vm-latex-fmt.5i0lgT/ours/pdflatex.lfmt11325429B,
-SHAda4497d44648ed6cdeb3330ce4618bd98eb16b8305f012dc0d5de5316a12baae.
-Defaultunmodifiedcase09microtype exit0/noerrors/strictPDF-font-auxmatch,
-/tmp/opencode/mtcase09-final2; expansion=falsecontrolpass. No wholemicrotype/
-VF/TTF/PK/transform/tracking/copyfontclaim. Candidatefeatureformat/data source
-oldfixturespreservation andfirstuse/paramsalias/reload/ratio math needreview;
-no duplicatefullsuite/formatrebuildcampaign. NextafterGO broaderrealcorpus
-readiness andremainingfontformats/conformance, evidence-driven.
-Expansion study38bf4b1c completed499d8ae5 in4minutes, report+3oracleinputs
-merged docs/trial/FONT-EXPANSION-CONTRACT.md (noenginechanges). Manager
-verifiedconsequentialdumpclaimwithactualsource:INITEXBEFORE321/654/567,
-reloadAFTER0/0/1000,bothexit0; /tmp/lrs-fontcode-dump-oracle-5yo8pm47.
-Twoinputfixtures added; grouping-global isNOTformat-persistentbinding.
-Originalprimarybrief incorrectlyaskedcodepersistence; correctedvia steer to
-then-running0d00d149-44cf-4b96-ad4a-e632298a0158 withactualproof, ordinaryload
-mustresetbindings/defaults. Structural snapshotcontractexplicit; schema29
-stillrequirednewmargin-node/layout. Typedplacementchoice notdictated so long
-asnormaldump/loadmatches. No polling/duplicatereview. Expansionfullcode
-waitsforprotrusiontypedAPI toavoidcompetingfont/paragraphchanges. BatchSolHIGHaftercoherentimplementation;
-no dummyassignmentstofakepackagecompat, nofullmicrotypeclaimbeforegates.
-Currentengine correctedprotrusione2b00a7/schema29,233PDF/320gates.
-Freeboundedresearch22d4ab18 completed in4minutes: d327d5a6 report
- docs/trial/MICROTYPE-NEXT-SLICE.md merged; noengineedits/builds/tests.
-ManageralsopushedfeaturetoGitHub (workerlocal-originonly). Sourcepointers
-andcandidateoracleinputs forlp/rp/ef, storage/global/clamps, margin-kern/
-edge/total_pw consumers captured. This is PREPARATION notacceptedcode or
-independentreview. Paidimplementermustverifyexactsource/probesbeforecoding.
-Reportproposeslevel1firstslice; DEFAULTmicrotypeuseslevel2, requiringtotal_pw
-linebreakcostintegration, so donotclaimmicrotype/protrusionparityfromonly
-assignmenttables/level1insertion. Efcodeconsumer/expansion/copyfont remain
-separatecoherentcontracts, no stubs. At10:00reportconsumed; paidimplementationauthorizedforlevel1+2
-withinmeaningfulgatedslice. Freequota staysbounded;
-no morefreetasksautomaticallychainedjusttokeepbusy, paidresumeunchanged.
-Combinedalignment/PDFcandidate fa84b7f passed scoped SolHIGH556980d5,
-no consequentialblockers. Rootmergesource equals tested8761494/fa84b7f;
-onlydocs obsoleteunimplementedclaim corrected. Reviewrecord
-/tmp/opencode/review-display-pdf-fa84b7f/REVIEW.txt:2units,3PDF,7livetraces,
-fresh3newPDForacles and2mixedcustomcases pass, no fullsuite duplication.
-Fullcombined424passed/0failed/12ignored,160lib/228PDF/313gates;
-/tmp/opencode/integration-display-pdf-20261112/full-suite.log. Schema27,
-retainedformat unchanged. All7combinedpackageprobescleanexit+strictgates.
-Remaining nondefaultdirection/LR_box, expansion anddeeprecoverylimits explicit.
-Next two independent probe blockers: genuine special whatsit semantics and
-pdfmatch/pdflastmatch regex primitives needed bymicrotype. DeepSeekimplements,
-batchreviewaftercoherentcompletion; nofont-expansion/protrusionclaim merely
-becausemicrotypecanload. HARDSTOP05:55Z verified04:56UTC.
-Regex taskae9bb77a completedeb1567357237afc1d5dfe6d3bed811b9ac17796e,
- t3/implement-pdfmatch-primitives. Worker pushedlocal-origin; manager also
-pushedexactfeature toGitHuborigin afterverifyingnoexistingremotehead.
-Bothprimitive trackscomplete, integrationnext. Speciald58336b7 completed
-f0aed6b8a758287800bae70a00c3519ca89f70ab t3/tex-special-support,
-full427passed/0failed/12ignored, live16-special-whatsittrace and2PDFs,
-realcase05tables/case11memoir nowcleanexit+strictgates. Evidence
-/tmp/opencode/special-probes-final3, /tmp/opencode/special-full-tests-final2.log.
-ManagerfoundpersistentFormatWhatsit::Special gainslatebool: defaultserdefield
-isNOTbincode-layoutmigration. CombinedintegrationMUST usefreshschema28,
-reject0..27, freshgenuineformatwithbothnewprimitives. Do notpreserveshared27
-justbecauseordinaryoldCLIformatscannotcontainSpecial; oldtypednodeexists.
-Combinedspecial/regex9657acf5 passed scopedSolHIGHc44ef039, nofunctional
-blockers. Managermerges testedsource8bf8fa6 unchanged, schema28. Review
-/tmp/opencode/review-special-regex-5zbs3nkh:10tests,freshtraces andindependent
-capture/backref/late-specialcase+PDFgatespass. Headerstatus504/50 wasstale;
-correctedbyautomatedstatus-rowrecount505/49,total554. Fullrendererattempt
-couldnotlocateworkerbinary; no claimofruntimeCLIregenerationinthismerge.
-Full432passed/0failed/12ignored,230PDF/165lib/14format/315gates;
-/tmp/opencode/combined-full-suite-final.log. Fresh combinedschema28format
-/tmp/opencode/lrs-vm-latex-fmt.rcND9r/ours/pdflatex.lfmt11325247B,
-SHAb448c7aaed485f79c8ff8e518abda1551fd64d4e63a4176764575cc49cd0287d.
-Schemas0..27 rejected; actualold27rejected. Realcase05/case11 cleanexit+
-strictPDF/font/aux/tocgates, runtimecapturesreset. No activepaidDeepSeektask.
-No newlargeworknow:05:55pause,10:00resume. Nextprioritysource-backedfont
-integercode/protrusion/expansionplanning; no dummyassignment/packageclaims.
-Microtype nowloads butfails lpcode/rpcode atbegin-document; noPDF/noparity.
-Nextgenuinecoregapassign_font_int +protrusion/expansion mustbesource-backed,
-notdummyassignmentstofakepackagecompatibility. ReviewnewFFI/platform/locale
-contract alongsidespecial ownership/schema; no broadoldsubsystemaudit.
+Review chain: initial expansion d473b907 found two parameter identity bugs;
+parameter repair0a305c0 fixed these, confirmed by HIGH455eb60c, which found
+missing per-font font_glue caching. Cache repairc68e411 passed focused HIGH
+ca4d45df, /tmp/cache-review-c68e411/REVIEW.md. Independently passed23format,
+5expansion units,1snapshot, genuine31load/actual30rejection and four ordinary
+source differential crosscases. No remaining verified blocker from this chain;
+no new broad audit or duplicate full-suite campaign. Canonical WEB does dump
+dynamic memory; parameter ownership and font_glue are persistent, while
+fontcode/expansion configuration bindings reset on ordinary format load.
 
-Current integrated engine source9657acf5: schema28/230PDF/315gates.
-User budget pause was lifted2026-11-11; this pause is pricing-only.
-Cached-language optimization merged673584b after SolHIGH GO c938dc56;
-long55pages~859ms ->~205ms vsreference~127.5ms, strict55page parity.
-Native-first reorganization13624b5 merged; native source/Cargo.lock unchanged,
-all five legacy crates are byte-for-byte moves to legacy/crates/. Default
-build/test now selects lrs-vm + lrs-kpse; legacy source/assets/examples/docs/
-bench/tools retained under legacy/. Fullnative387passed/legacy46passed;
-workspace compile and realformatarticle gates pass. Manager found/fixed
-legacy benchmark's shared target-directory path and smoke-ran its CLI flow;
-checked defaultmembers and README links, no extraGPT needed for pure moves.
-User reaffirmed autonomous continuation after manager mistakenly stopped at
-a completed reorganization checkpoint. Do not treat a checkpoint as a user
-pause: handle completed results and launch the next justified authorized
-slice, unless pricing/budget/user pause or required input blocks it.
-Type1 subsetting ae4f7e6 merged after scoped HIGH review identified one P1:
-explicit Subr indices discarded. Manager fixed locally d64a2ac, added reverse/
-sparse tests; reordered CMR10 now byte-exact with source/control (SHA6e63d0b3),
-PDF/raster/font gates pass. Full final-source suite398passed/0failed/10ignored,
-151unit/211PDF/308gates + formatreload; /tmp/type1-subr-index-full.log.
-Schema27 unchanged. Other scoped review checks passed; /tmp/type1-scoped-review.
-Runtime font-map work below is complete; display alignment is next.
-User reminded parallel agents are authorized when useful. Parallel attribution preparation3a837178 completed899b189, now merged
-docs/tools only. Offline bundle+rehearsal verified; no live history rewrite.
-Runtime mapfile/mapline+byteplumbing881a90b merged. Scoped HIGH reviews
-34430fcf/7024c0c6 found earlypin/lossyfilenames then search-order regression.
-Earlypin andbyteidentity repaired cb0c76d, independently checked. Manager
-small Host ordering fix881a90b delegates ASCII/UTF8 to existingresolver and
-reserves byte-local suffix fallback for nonUTF8. Two new processregressions
-and retained ASCII/UTF8map+pdfobj repros match source PDF/font/payload gates.
-Full final-source suite419passed/0failed/10ignored:158lib/225PDF/308gates,
-formatreload; /tmp/lrs-map-order-full.log. Rootmerge source must equal881a90b.
-Schema27 unchanged; newgenuineformatwithmapprimitives
-/tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B. Prioractualmap+
-article/import gates pass. NonUTF8local/relative/absolutefiles supported;
-search-path-only rawbyte names remainexplicitresolverlimit. No broadparityclaim.
-Package/class probes5527441 merged: docs/trial/package-probes-2026-11-12/.
-Read-only probe sources/results, NOT100unmodifieddocumentcorpus acceptance.
-Next priority display-math alignment: plain eqnarray + amsmath align/gather
-produce wronglayout/nonzeroexit. Minimalcases diag-eqnarray.tex/min-align.tex;
-sourceM2dalignmentdisplayintegration previouslydeclaredmissing. DeepSeeknext
-sourcefaithfulfin_align/displayresume/rowlayout implementation, focusedoracles
-andrealamsmathprobes, onebatchedHIGHreview. No arbitraryPDFfeaturegrowth.
-Manager tiny MATH_COMP meaning fixprint.rs: UNDER_NOAD10 ->underline,
-OVER_NOAD11 ->overline (previouscatchallmathinner), regressionmeaningtrace.
-Verifieddebugbuild + new13-math-primitive-meaning live vm-diff PASS,
-309gateslisted (newtracechecked, no duplicatefullsuite); schema27unchanged.
-Realcase04amsthm nowexit0 withsamePDF/media/streams/144dpiraster/fonts/CMap
-asoracle, /tmp/lrs-overline-meaning-proof. Prior225PDF/full419pass checkpoint
-stillrecorded; no fullsuite rerun for two-lineprintingmapping correction.
-Display alignment implementation launching at04:00allowedresume, hardstop05:55Z.
-Parallel wide-move PDF investigation/fix uses independent content.rs scope. Otherprobeissues special/pdfmatch and
-widehorizontalTJ/Td remainqueued; notallPDFmatchesarecleanexitpasses.
-Attribution publishing stillrequires freshsnapshot+approval; livehistoryuntouched.
-No competing build track or extraGPT review just for metadata preparation.
-Next resume2026-11-12T10:00:00.000Z enabled/bound verified05:55UTC;
-task75b3d8e5. ActualUTC and nextpause must be verified before paidlaunch.
+Implemented: genuine pdffontexpand, automatic metric variants, level1 hpack
+and level2 breaking, efcode consumer, PDF Tm/base-resource sharing, persistent
+FontParamTableId pool with per-font param_count, per-font lazy spacing cache
+and source-exact invalidation only for writes to named fontdimen2..4. Real
+TFM/reused variants retain own table/cache; newly synthesized auto variants
+share parameter table and copy existing cache once. Sentence extra-space7 is
+live; spaceskip/xspaceskip bypass cache. Previous protrusion final-edge fix
+and all old parent fixtures remain intact.
+
+Fresh genuine schema31 format:
+/tmp/lrs-vm-latex-fmt.YDbBZp/ours/pdflatex.lfmt,11325970bytes,
+SHA2565e75f05c7ddcf8d2e262593baac2a9ffee505264849fa134e4002306fd51f769.
+Map5617 entries (5404numeric,213raw,953tfm). Default unmodified case09microtype
+and expansion=false control clean exit0, strict media/streams/144dpi/font/CMap
+and byte-equal aux pass; /tmp/opencode/font-glue-cache-schema31/{default,noexp}.
+Known genuine format log difference remains dump-statistics tail, not fullM1.
+No whole microtype-option/corpus/VF/TTF/PK/copyfont/tracking parity claim.
+
+Next priority: bounded real-document readiness campaign using existing
+bench/texbench smoke and eight pinned papers, unmodified source/default
+variants, same reference pass count and external-tool outputs. This is not
+100-document corpus acceptance. Report first actionable engine blockers,
+reference-unavailable dependencies separately; no source/golden/normalizer
+weakening or opportunistic engine edits during diagnostic task. DeepSeek
+executes, one batched HIGH review when an implementation slice is ready.
+User budget pause lifted; no new pause requested. Continue autonomously from
+completed results. Attribution offline tools already merged; no publication
+without fresh snapshot/rehearsal and final user approval.
 
 ## Operating lessons
 

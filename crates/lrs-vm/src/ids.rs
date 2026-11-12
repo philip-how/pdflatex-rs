@@ -237,6 +237,43 @@ impl FontId {
     pub const NULL: FontId = FontId(0);
 }
 
+/// A typed handle to one persistent font-parameter table.
+///
+/// pdfTeX stores each font's `\fontdimen` values in `font_info` and names
+/// the block with `param_base[f]`.  `auto_expand_font` copies
+/// `param_base[k] := param_base[f]` (`pdftex.web:17440`), so the synthesized
+/// font and its base share one mutable table; a real TFM keeps its own.
+/// `store_fmt_file` dumps `param_base[k]` (`pdftex.web:33127`), so the table
+/// identity is persistent format state even though the expansion runtime
+/// arrays are not.  This handle names one entry in
+/// [`crate::State::font_param_tables`]; it is not a `FontId`, a process address or
+/// a packed `font_info` offset.
+#[derive(
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Debug,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+pub struct FontParamTableId(pub u32);
+
+impl FontParamTableId {
+    /// A not-yet-installed parsed TFM.  Production state never contains this
+    /// handle: [`crate::fonts::read_font_info`] returns an uninstalled record
+    /// and the VM allocates a real table before the font enters the pool.
+    pub const UNASSIGNED: FontParamTableId = FontParamTableId(u32::MAX);
+
+    #[inline]
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
