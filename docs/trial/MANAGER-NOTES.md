@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T22:39:12Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T22:43:15Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -13,6 +13,17 @@ without a paid checkpoint launch, then schedule 04:00Z resume. Recalculate
 from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
+
+Current checkpoint: main 38ee842 (engine merge 4575410), 498 passed,
+0 failed, 18 ignored, 338 gated traces; reader review is GO and merged.
+Active paid task cancellation IDs (recovered from delegation records):
+- Object-stream output:
+  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71
+- Reference-only stage-2 corpus intake:
+  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A092c6eeb-97c8-487f-a8ea-3104ed13c5e9
+Do not poll or duplicate these tasks; completion wakes this manager.
+Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
+Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
 
 Current merged engine includes reviewedparagraph/arith170eddf83741ba6eceb14f371773e0c49fa224f1
 and corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
@@ -181,7 +192,7 @@ latesttrialaftermetadatareadermerge. Hardstop00:55Z+checkpoint5minrequired;
 parentcancelsvia task_cancelandpreservesWIPifstillrunningatpause. Checkpoint5min,
 hardstop00:55Z cancelsremainingpaidworkpreservingunverifiedWIP; nolatepaid
 checkpointlaunch. NeedonebatchedHIGHoncecoherentimplementationverified. Hardstop00:55Z stillenabled/bound,
-noactivepaidchildrenatcheckpoint; nexttwofixtracks. NoTRIPacceptanceclaim,
+two active paid tasks recorded above; cancel any still active at the pause. NoTRIPacceptanceclaim,
 no full493rerun/formatrebuildneededforthereportmerge.
 
 ## Operating lessons
