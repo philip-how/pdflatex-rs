@@ -1,0 +1,19 @@
+\input prelude
+\showboxdepth=10 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\textfont0=\tenrm \scriptfont0=\tenrm \scriptscriptfont0=\tenrm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\tenrm
+\setbox0=\hbox{$a\vrule width 3pt height 2pt depth 1pt b$}
+\showbox0
+\setbox0=\hbox{$\vrule$}
+\showbox0
+\setbox0=\hbox{$\vrule width 2pt$}
+\showbox0
+\setbox0=\hbox{$\displaystyle a\vrule height 4pt depth 2pt b$}
+\showbox0
+\setbox0=\vbox{\hsize=40pt $x\vrule width 1pt height 1pt depth 1pt y\showlists$}
+\showbox0
+\end
