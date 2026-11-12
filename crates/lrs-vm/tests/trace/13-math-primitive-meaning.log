@@ -1,0 +1,23 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-primitive-meaning.tex
+(./13-math-primitive-meaning.tex (./prelude.tex)
+> \mathinner=\mathinner.
+l.2 \show\mathinner
+                   
+
+> \underline=\underline.
+l.3 \show\underline
+                   
+
+> \overline=\overline.
+l.4 \show\overline
+                  
+
+> \savedoverline=\overline.
+l.6 \show\savedoverline
+                       
+
+OVER=[\overline] UNDER=[\underline] )
+No pages of output.

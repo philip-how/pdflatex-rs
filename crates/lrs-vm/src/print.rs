@@ -853,6 +853,8 @@ impl Vm {
                 4 => "mathopen",
                 5 => "mathclose",
                 6 => "mathpunct",
+                10 => "underline",
+                11 => "overline",
                 _ => "mathinner",
             }),
             LIMIT_SWITCH => self.print_esc(match chr_code {

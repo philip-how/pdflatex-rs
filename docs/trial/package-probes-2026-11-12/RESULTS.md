@@ -166,3 +166,13 @@ python3 /path/to/latex-rs/scripts/pdf-fonts.py \
 Raw evidence layout: `native/CASE/`, `ref/CASE/`, `gates/` under
 `/tmp/lrs-pkg-probes-20261112/`.  Committed inputs are under `cases/` with
 SHA-256 in `MANIFEST.tsv`.
+
+## Follow-up: primitive meaning correction
+
+The matrix above remains the measured `7dca5c7` snapshot. The manager then
+corrected `MATH_COMP` printing for underline/overline (no typesetting change).
+The new `13-math-primitive-meaning` live trace matches pinned pdfTeX. With the
+same retained format and unmodified `case04-amsthm.tex`, native exit status
+is now 0 and PDF media, streams, 144 dpi raster and font/CMap gates still
+match. Evidence: `/tmp/lrs-overline-meaning-proof/`. Other reported blockers
+remain open; no blanket case acceptance is inferred from this correction.

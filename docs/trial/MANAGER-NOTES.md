@@ -41,10 +41,25 @@ Schema27 unchanged; newgenuineformatwithmapprimitives
 /tmp/lrs-vm-latex-fmt.dtYYSY/ours/pdflatex.lfmt11325103B. Prioractualmap+
 article/import gates pass. NonUTF8local/relative/absolutefiles supported;
 search-path-only rawbyte names remainexplicitresolverlimit. No broadparityclaim.
-Next useful work: bounded package/class differential smoke probes to find
-actual remaining blockers before choosing another largefeature. No extra
-implementation from arbitraryprimitive counts. Attribution publishing still
-requires freshsnapshot+approval, prep already merged andlivehistoryuntouched.
+Package/class probes5527441 merged: docs/trial/package-probes-2026-11-12/.
+Read-only probe sources/results, NOT100unmodifieddocumentcorpus acceptance.
+Next priority display-math alignment: plain eqnarray + amsmath align/gather
+produce wronglayout/nonzeroexit. Minimalcases diag-eqnarray.tex/min-align.tex;
+sourceM2dalignmentdisplayintegration previouslydeclaredmissing. DeepSeeknext
+sourcefaithfulfin_align/displayresume/rowlayout implementation, focusedoracles
+andrealamsmathprobes, onebatchedHIGHreview. No arbitraryPDFfeaturegrowth.
+Manager tiny MATH_COMP meaning fixprint.rs: UNDER_NOAD10 ->underline,
+OVER_NOAD11 ->overline (previouscatchallmathinner), regressionmeaningtrace.
+Verifieddebugbuild + new13-math-primitive-meaning live vm-diff PASS,
+309gateslisted (newtracechecked, no duplicatefullsuite); schema27unchanged.
+Realcase04amsthm nowexit0 withsamePDF/media/streams/144dpiraster/fonts/CMap
+asoracle, /tmp/lrs-overline-meaning-proof. Prior225PDF/full419pass checkpoint
+stillrecorded; no fullsuite rerun for two-lineprintingmapping correction.
+No paidDeepSeek taskactive; no newlargeimplementation inremaining5minutes.
+At04:00allowedresumeFIRSTverifyUTC andschedule05:55pause, then start
+alignmenttaskfrommergedproberepros. Otherprobeissues special/pdfmatch and
+widehorizontalTJ/Td remainqueued; notallPDFmatchesarecleanexitpasses.
+Attribution publishing stillrequires freshsnapshot+approval; livehistoryuntouched.
 No competing build track or extraGPT review just for metadata preparation.
 Next pricing pause2026-11-12T00:55:00.000Z verified enabled/bound at23:58UTC,
 task75b3d8e5; recheck UTC/schedule before each paid launch.
