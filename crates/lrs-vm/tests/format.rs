@@ -731,6 +731,64 @@ fn reload_restores_state_and_prints_preloaded_banner() {
 }
 
 #[test]
+fn loaded_format_runs_everyjob_before_main_input() {
+    // tex.web §1029: main_control starts with the format's \everyjob token
+    // list.  LaTeX relies on that one-shot hook to restore the UTF-8 active
+    // character macros that latex.ltx deliberately leaves as \string while
+    // the format is dumped.
+    let dir = temp_dir("everyjob");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\
+         \\pdfoutput=1\n\
+         \\def\\jobmacro{SAVED}\n\
+         \\let\\jobrestore\\jobmacro\n\
+         \\def\\jobmacro{CLOBBERED}\n\
+         \\everyjob{\\let\\jobmacro\\jobrestore}\n\
+         \\message{BUILD=\\jobmacro}\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    let build_log = fs::read_to_string(dir.join("fmtbuild.log")).expect("build log");
+    assert!(
+        build_log.contains("BUILD=CLOBBERED"),
+        "the dump state was not clobbered:\n{build_log}"
+    );
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\message{JOB=\\jobmacro}\\message{MEANING=\\meaning\\jobmacro}\\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("JOB=SAVED"),
+        "\\everyjob did not run before the main input:\n{log}"
+    );
+    assert!(
+        log.contains("MEANING=macro:->SAVED"),
+        "the everyjob restoration did not persist:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn format_load_keeps_pdfmatch_alias_and_resets_capture_state() {
     let dir = temp_dir("pdfmatch-reload");
     fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
