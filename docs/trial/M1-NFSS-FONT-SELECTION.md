@@ -123,9 +123,9 @@ Harness (`bench/texbench`, unmodified/default, three reference passes):
 
 Evidence: `/home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/raw/higgs-fixed/`
 (`report.json`, `higgs/candidate/engine-pass-{1,2,3}.txt`,
-`higgs/candidate/TheATLASJulyPaper.log`), the pre-fix failure
-`.../raw/higgs-final/`, and the control comparison
-`/home/philip/.cache/latex-rs-build-tmp/control-compare3/`.
+`higgs/candidate/TheATLASJulyPaper.log`, `control/control-report.json`, and
+`regression/manyfontsvm-{old,new}.out`), plus the pre-fix failure
+`.../raw/higgs-final/`.
 
 ## Final verification
 
