@@ -6214,6 +6214,169 @@ fn pdf_copied_real_precision_matches_pinned_pdftex() {
 }
 
 #[test]
+fn pdf_import_info_dictionary_preserves_the_latest_source_strings() {
+    let run = run_clean("m311-pdf-infodict", "m311-pdf-infodict");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let text = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    // The source's stale object-stream revision stored CreationDate in
+    // ModDate.  The selected later revision keeps an indirect ModDate object;
+    // pdfTeX's copyObject preserves both the indirection and the literal /
+    // hex bytes.
+    assert!(
+        text.contains("/ModDate 7 0 R")
+            && text.contains("/CreationDate (D:20010101000000Z)")
+            && text.contains("/Subject (caf\\351 direct)")
+            && text.contains("/Keywords <00ff007f40>")
+            && text.contains("/Title (Direct \\(paren\\) \\\\ slash)"),
+        "copied Info dictionary lost source bytes or indirection:\n{text}"
+    );
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import collections, pikepdf, sys
+
+def info_dicts(path):
+    pdf = pikepdf.open(path)
+    found = []
+    for obj in pdf.objects:
+        if not isinstance(obj, pikepdf.Stream) or obj.get("/Subtype") != "/Form":
+            continue
+        ref = obj.get("/PTEX.InfoDict")
+        if ref is None:
+            continue
+        info = ref if isinstance(ref, pikepdf.Dictionary) else pdf.get_object(ref.objgen)
+        values = []
+        for key, value in info.items():
+            raw = bytes(value) if isinstance(value, pikepdf.String) else str(value)
+            values.append((str(key), raw))
+        found.append(tuple(sorted(values)))
+    return sorted(found)
+
+ours = info_dicts(sys.argv[1])
+oracle = info_dicts(sys.argv[2])
+assert ours == oracle, f"Info dictionaries differ:\nours={ours}\noracle={oracle}"
+sources = [d for d in ours if any(k == "/CreationDate" for k, _ in d)]
+assert len(sources) >= 2, f"expected both repeated source infos: {ours}"
+for info in sources:
+    fields = dict(info)
+    assert fields["/CreationDate"] == b"D:20010101000000Z", fields
+    assert fields["/ModDate"] == b"D:20020202000000Z", fields
+    assert fields["/Subject"] == b"caf\xe9 direct", fields
+    assert fields["/Keywords"] == b"\x00\xff\x00\x7f@", fields
+"#,
+        ])
+        .arg(run.pdf())
+        .arg(pdf_dir().join("oracle/m311-pdf-infodict.pdf"))
+        .output()
+        .expect("run imported Info dictionary comparison");
+    assert!(
+        out.status.success(),
+        "imported Info dictionary gate failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn pdf_import_info_dictionary_survives_format_reload_and_repeated_inclusion() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-infodict-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude
+\\pdfminorversion=7 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=200bp \\pdfpageheight=100bp
+\\pdfximage page 1 {pdf-infodict.pdf}
+\\setbox0=\\hbox{\\pdfrefximage\\pdflastximage}
+\\dump
+",
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "Info dictionary format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    fs::write(
+        dir.join("loaded.tex"),
+        "\\shipout\\box0
+\\pdfximage page 1 {pdf-infodict.pdf}
+\\shipout\\hbox{\\pdfrefximage\\pdflastximage}
+\\end
+",
+    )
+    .unwrap();
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&loaded.stdout),
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    assert!(
+        loaded.status.success(),
+        "loaded Info fixture failed:\n{log}"
+    );
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "loaded Info fixture reported an error:\n{log}"
+    );
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+pdf = pikepdf.open(sys.argv[1])
+infos = []
+for obj in pdf.objects:
+    if not isinstance(obj, pikepdf.Stream) or obj.get("/Subtype") != "/Form":
+        continue
+    ref = obj.get("/PTEX.InfoDict")
+    if ref is None:
+        continue
+    info = ref if isinstance(ref, pikepdf.Dictionary) else pdf.get_object(ref.objgen)
+    infos.append({str(k): bytes(v) if isinstance(v, pikepdf.String) else str(v)
+                  for k, v in info.items()})
+assert len(infos) == 2, f"expected two independently written Forms: {infos}"
+for info in infos:
+    assert info["/CreationDate"] == b"D:20010101000000Z", info
+    assert info["/ModDate"] == b"D:20020202000000Z", info
+    assert info["/Subject"] == b"caf\xe9 direct", info
+    assert info["/Keywords"] == b"\x00\xff\x00\x7f@", info
+"#,
+        ])
+        .arg(dir.join("loaded.pdf"))
+        .output()
+        .expect("run format-reload Info comparison");
+    assert!(
+        out.status.success(),
+        "format-reload Info gate failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn pdf_inherited_boxes_resources_rotation_and_named_page_match_source() {
     let run = run_clean("m311-pdf-inherited", "m311-pdf-inherited");
     verify_against_oracle(&run);

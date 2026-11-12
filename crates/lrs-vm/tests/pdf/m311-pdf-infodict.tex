@@ -1,0 +1,17 @@
+% Imported-PDF Info dictionary fidelity.  pdf-infodict.pdf contains an
+% incremental update with two object-stream revisions of /Info: the stale
+% revision's ModDate equals CreationDate, while the selected later revision
+% keeps a distinct indirect ModDate, non-ASCII literal bytes and a
+% NUL-containing hex string.  The same source is included twice around a
+% different document with a content stream and embedded font.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=200bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfximage page 1 {pdf-infodict.pdf}\edef\first{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\first}
+\pdfximage page 1 {pdf-text.pdf}\edef\other{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\first\kern 10bp \pdfrefximage\other}
+\pdfximage page 1 {pdf-infodict.pdf}\edef\second{\the\pdflastximage}
+\shipout\hbox{\pdfrefximage\second}
+\end
