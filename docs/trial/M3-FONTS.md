@@ -354,3 +354,18 @@ PDFs.  Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: 417 passed/0 failed/
   Full pdfTeX font-protocol parity (VF/TTF/PK and expansion/protrusion
   output) is not claimed;
   leaders/forms/content gates exercised by `m312-font-subset` pass.
+
+### Runtime-map resolver-order correction
+
+The focused correction review confirmed the original byte-name and imported
+pinning findings fixed, but identified a shared Host regression: local suffix
+probing preceded configured kpathsea paths. ASCII/UTF-8 names now delegate to
+the existing `Host::find_file` order; only non-UTF-8 names use the byte-local
+fallback. This restores configured `TEXFONTMAPS`/`TEXINPUTS` precedence without
+losing local byte-name identity. Two process-level regression tests cover map
+selection (ASCII and UTF-8) and the existing `pdfobj file` caller.
+
+The retained review cases under `/tmp/lrs-map-recheck/` now select the same
+CMR10 map and SEARCH object payload as pdfTeX. Both map PDFs pass media,
+normalized streams, 144 dpi rasters and font/CMap gates. Logs:
+`/tmp/lrs-map-order-tests.log`, `/tmp/lrs-map-order-live.log`.

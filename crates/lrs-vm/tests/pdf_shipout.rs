@@ -1312,6 +1312,42 @@ fn null_glyph_map_warns_once_and_omits_cmaps() {
 }
 
 #[test]
+fn configured_map_path_precedes_local_suffix_candidates() {
+    for (tag, name) in [("ascii", "choice"), ("utf8", "café")] {
+        let search = std::env::temp_dir().join(format!("lrs-map-path-{tag}-{}", std::process::id()));
+        fs::create_dir_all(&search).unwrap();
+        fs::write(search.join(format!("{name}.map")), b"cmr10 CMR10 <cmr10.pfb\n").unwrap();
+        let body = format!(
+            "\\immediate\\openout0={name}.map\n\\immediate\\write0{{cmr10 CMR10 <cmbx10.pfb}}\n\\immediate\\closeout0\n\\pdfmapfile{{{name}}}\n\\font\\f=cmr10\\shipout\\hbox{{\\f A}}"
+        );
+        let run = run_inline_env(
+            &format!("map-path-{tag}"), &body, false,
+            &[("TEXFONTMAPS", search.to_string_lossy().into_owned())],
+        );
+        assert!(run.success, "{}", run.log);
+        let bytes = fs::read(run.pdf()).unwrap();
+        assert!(bytes.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"), "configured map was not selected");
+        assert!(!bytes.windows(b"+CMBX10".len()).any(|w| w == b"+CMBX10"), "local suffix bypassed configured path");
+    }
+}
+
+#[test]
+fn configured_input_path_precedes_local_pdf_object_suffix() {
+    let search = std::env::temp_dir().join(format!("lrs-object-path-{}", std::process::id()));
+    fs::create_dir_all(&search).unwrap();
+    fs::write(search.join("payload.tex"), b"<< /Which (SEARCH) >>").unwrap();
+    let run = run_inline_env(
+        "object-path",
+        "\\immediate\\openout0=payload.tex\n\\immediate\\write0{<< /Which (LOCAL) >>}\n\\immediate\\closeout0\n\\immediate\\pdfobj file {payload}\n\\shipout\\hbox{\\pdfrefobj\\pdflastobj\\vrule width1pt height1pt}",
+        false, &[("TEXINPUTS", format!("{}:", search.display()))],
+    );
+    assert!(run.success, "{}", run.log);
+    let bytes = fs::read(run.pdf()).unwrap();
+    assert!(bytes.windows(15).any(|w| w == b"/Which (SEARCH)"));
+    assert!(!bytes.windows(14).any(|w| w == b"/Which (LOCAL)"));
+}
+
+#[test]
 fn fatal_font_after_an_accepted_page_leaves_no_pdf() {
     let map_dir = std::env::temp_dir().join(format!("lrs-partial-map-{}", std::process::id()));
     let _ = fs::remove_dir_all(&map_dir);

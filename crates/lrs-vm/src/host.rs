@@ -362,6 +362,11 @@ impl Host {
         #[cfg(unix)]
         {
             use std::os::unix::ffi::OsStrExt;
+            // Keep configured search-path precedence for representable names.
+            // Local suffix probing is only the byte-name fallback below.
+            if let Ok(text) = std::str::from_utf8(name) {
+                return Self::find_file(text, format);
+            }
             let exact = Path::new(std::ffi::OsStr::from_bytes(name));
             if readable_input(exact) {
                 let display = local_display(&exact.to_string_lossy());
@@ -371,8 +376,8 @@ impl Host {
             // `Kpse::find` takes a lossy `String` view; using it for a
             // non-UTF-8 name can collide two distinct raw names (U+FFFD) and
             // select the wrong existing file.  A byte name that is not found
-            // here is not searched by name; failing is source-correct and
-            // never maps it to another file's bytes.
+            // here is outside the current resolver's byte-search profile;
+            // fail rather than select another file through lossy decoding.
             for variant in byte_name_variants(name, format) {
                 let path = Path::new(std::ffi::OsStr::from_bytes(&variant));
                 if readable_input(path) {
@@ -380,13 +385,7 @@ impl Host {
                     return Some((path.to_path_buf(), display));
                 }
             }
-            let text = std::str::from_utf8(name).ok()?;
-            let found = kpse()?.find(text, format)?;
-            if !readable_input(&found) {
-                return None;
-            }
-            let display = local_display(&found.to_string_lossy());
-            Some((found, display))
+            None
         }
         #[cfg(not(unix))]
         {
