@@ -537,11 +537,14 @@ impl ObjectStore {
     /// Render one source `/ObjStm` dictionary and its object-number/offset
     /// table.  Called only at final serialization, when all member bodies are
     /// final.
-    fn object_stream_body(&self, container: PdfObjId, members: &[PdfObjId]) -> Result<Vec<u8>, String> {
-        let mut parts = Vec::with_capacity(members.len());
+    fn object_stream_body(
+        &self,
+        container: PdfObjId,
+        members: &[PdfObjId],
+    ) -> Result<Vec<u8>, String> {
         let mut offsets = Vec::with_capacity(members.len());
         let mut payload = Vec::new();
-        for (index, member) in members.iter().enumerate() {
+        for member in members {
             let slot = &self.slots[member.0 as usize - 1];
             let body = slot.body.as_ref().ok_or_else(|| {
                 format!(
@@ -557,11 +560,9 @@ impl ObjectStore {
             if !body.ends_with(b"\n") {
                 payload.push(b'\n');
             }
-            parts.push(*member);
-            debug_assert_eq!(index + 1, parts.len());
         }
         let mut header = Vec::new();
-        for (index, (member, offset)) in parts.iter().zip(offsets.iter()).enumerate() {
+        for (index, (member, offset)) in members.iter().zip(offsets.iter()).enumerate() {
             header.extend_from_slice(format!("{} {}", member.0, offset).as_bytes());
             if index % 10 == 9 {
                 header.push(b'\n');
