@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T21:00:10Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T21:15:52Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -83,13 +83,31 @@ sign/remainder correction closesBERTPGFanchorgeometrywithnobackendcalibration.
 ActualBERT16p/ResNet12p/Attention15p gate+target+EVERYPASSauxpass inlastcampaign.
 Pre-existingnonfiniteleft/rightskip conversiononlylocalcopy vsfinalpacking
 readingunchangedparams isknownseparatelimitation, notthisreviewblocker.
-NextONEread-onlyfullEXISTING13caseharnesscampaign onreviewedcurrentmain,
-fresh32format/defaultunmodifiedvariants/sharedrecordedcompilefixes/reference
-passcounts/externalinputs/frozenepoch. Lastfull13runwasold4/13baseline before
-allthesecorrections; do notinfercurrentaggregatefromindividualsuppliedruns.
-No newenginefixes/broad100docclaim/benchmarkcampaign inreadinessreport. Higgs
-remainingfloat/link/auxstatusmustbeactuallyremeasuredafternegative-dividefix.
-Noactivepaidchildnow; nextdiagnosticstop00:55Z stillverifiedenabled/bound.
+Reviewed currentenginef1be957 checkpoint282fbc74 COMPLETE13/13strictgate,
+13/13normalizedstreamtarget,31/31referencepasses,181/181pages,EVERYPASSaux
+zero differences,570562pairedglyphs/581485targettokens. Zeroinvalid/noPDF/
+nonzeroengineerrors. AllPDFdatesD:20000101000000Z. Sourcef1be957exactreviewed
+runtime170eddfasidefixturecomment/docs, binarySHA1be3215aa5cc47af5e6c15e9cc11c4362ad5d33b7e66c2b15b4f388269f657e6.
+ReportCORPUS-CHECKPOINT-2026-11-13.md f1969b758ace1952d8a824073fbeda24b1443109
+mergedDOCSONLY. All93artifactmanifesthashesverified. Raw
+/home/philip/Developer/latex-rs-artifacts/corpus-checkpoint-2026-11-13/raw/.
+Defaultunmodifiedsources,sharedrecordedGAN/Higgscompilefixes, no lmodern or
+preparedvariant. InitialrunabortedGhostscriptAppArmor extensionlesstempfile
+underHOME, noresultaccepted. CompletecampaignusesTMPDIR=/var/tmp (source/
+harnessunchanged). Use/var/tmpforGS/EPSstaging; Rustbuildtargetremains/home.
+HiggsnowpassesafternegativeDIVfix too; no remainingknown13casegatefailure.
+WholePDFbyteidentity0/13informationalonly, compression/IDsnotgate. Thisis
+NOT100documentmilestone/TRIP/eTRIP/conformance/arbitraryViewerproof.
+
+NexttwoindependentboundedDeepSeektasks: expandREALunmodifieddocumentcorpus
+inventorytoward100withsourceURL/commit/archive/filehashprovenance andfirst
+smalladditionalpilot, and10minuteTRIP/eTRIPsource/protocolreadiness audit.
+No newenginefixes/gateweakeninginpreparationtasks; firstactualfailuresreported
+forlaterprioritization. NoGPTreviewneededforread-onlyreports. No cheapcount
+paddingwithgeneratedvariants/duplicates; 5smokesseparatefromreal100target.
+M1dump-statisticslogtail andknownnonfinite-margin limitation remainunclaimed.
+Hardstop2026-11-13T00:55Z stillverifiedenabled/bound. Noactivepaidchildren
+atcheckpoint; nextpreparationtasksdonotneednewgenuineformat/full493rerun.
 Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
 No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 
