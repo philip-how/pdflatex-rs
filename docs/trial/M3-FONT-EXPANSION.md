@@ -144,8 +144,8 @@ parameter count that exceeds its table without panicking.
 
 `cargo test -j1 -p lrs-vm -p lrs-kpse` on the final feature head: 455 passed,
 0 failed, 12 ignored (240 PDF, 172 lib/unit, 329 gated traces plus format
-reload).  Log: `/tmp/opencode/lrs-param-full1.log` (the log is from the
-committed code except for the final documentation-only edits).  Default
+reload).  Log: `/tmp/opencode/lrs-param-full-final.log` at feature head
+`fff93d4`.  Default
 microtype evidence remains
 [`microtype-2026-11-12/REPORT.md`](microtype-2026-11-12/REPORT.md); it was
 rechecked against the fresh schema-30 format below.
