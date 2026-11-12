@@ -619,16 +619,29 @@ impl Vm {
                 self.cur_val = ScannedValue::Dimen(value);
             }
             ASSIGN_FONT_INT => {
-                // §575: hyphen_char / skew_char.  Save the modifier before
-                // scanning, since the font identifier token overwrites it.
+                // §575: hyphen_char / skew_char, and pdfTeX's per-character
+                // lp/rp/ef codes.  Save the modifier before scanning, since
+                // the font identifier token overwrites it.
                 let which = self.cur_chr;
                 self.scan_font_ident();
-                let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
-                self.cur_val = ScannedValue::Int(if which == 0 {
-                    self.fonts[fi].hyphen_char
+                let fi = self.cur_val.font().unwrap_or(FontId::NULL);
+                if which < 2 {
+                    self.cur_val = ScannedValue::Int(if which == 0 {
+                        self.fonts[fi.0 as usize].hyphen_char
+                    } else {
+                        self.fonts[fi.0 as usize].skew_char
+                    });
                 } else {
-                    self.fonts[fi].skew_char
-                });
+                    self.scan_char_num();
+                    let c = self.cur_val.int().clamp(0, 255) as u8;
+                    let value = match which {
+                        2 => self.font_codes.lp(fi, c) as i32,
+                        3 => self.font_codes.rp(fi, c) as i32,
+                        4 => self.font_codes.ef(fi, c) as i32,
+                        _ => 0,
+                    };
+                    self.cur_val = ScannedValue::Int(value);
+                }
             }
             SET_PAGE_DIMEN => {
                 self.cur_val = ScannedValue::Dimen(self.page_dimension(self.cur_chr));
@@ -719,6 +732,7 @@ impl Vm {
                             Some(crate::nodes::Node::Math { .. }) => 10,
                             Some(crate::nodes::Node::Glue { .. }) => 11,
                             Some(crate::nodes::Node::Kern { .. }) => 12,
+                            Some(crate::nodes::Node::MarginKern { .. }) => 40,
                             Some(crate::nodes::Node::Penalty { .. }) => 13,
                             Some(crate::nodes::Node::Unset(_)) => 14,
                             Some(crate::nodes::Node::Noad(_))

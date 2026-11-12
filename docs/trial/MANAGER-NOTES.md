@@ -12,20 +12,22 @@ Atpausecancelpaidchildren(task_cancel), preserveWIPyourself, resume04:00Z.
 Friday10:00nextpauseMonday00:55. DelayedwakeactualUTC governsalways.
 Freeexceptionexplicit: opencode/deepseek-v4.1-flash-free permittedSMALLbounded
 jobsduringpaidpauses, scarcequota, no automaticpaidfallbackorotherbypass.
-Protrusion task0d00d149 completed e609ce579412532d23446d1b64eee6de8b9c730a,
- t3/microtype-protrusion-linebreaking. Workerlocal-originonly; managerpushed
-exactfeaturetoGitHuborigin. CandidateUNMERGED pendingONEfocusedSolHIGH.
-Real lp/rp/efassignment/query+runtimeFontCodeStore, margin-kernnode and
-level1insertion+level2total_pw/breakcost implemented. Ordinaryformatload
-clearscodebindings source-exact, groupsglobal. Schema29 newMarginKernDTO,
-reject0..28. Full436passed0failed12ignored,166lib232PDF320gates,
-/tmp/opencode/microtype-final-suite-5.log. Freshgenuine29format
+Protrusion e609ce5 scopedHIGHreviewf959eb7e found1P2 finalright-edgebug.
+Manager smallsourcefixe2b00a7 comparesnextlinktoendbeforeunwrapping, canonical
+WEB34368. Cleanreviewrepro nowpermanentm313-protrusion-last-linePDForacle,
+all3protrusionPDForaclespass. Negative-codedocwordingcorrected. Final-source
+full437passed/0failed/12ignored,166lib/233PDF/320gates; log
+/tmp/lrs-protrusion-corrected-full.log. Other scopedreviewchecks passed:
+5freshtraces+5crosscases/runtimecodereset/MarginKernsnapshot/schema0..28reject.
+Review /tmp/microtype-review-n27a_6q6. Mergecorrectedsourceunchanged.
+Schema29 newMarginKernDTO, runtimeFontCodeStoreOUTSIDEState resetsbindings
+ordinaryformatload (321/654/567 ->0/0/1000) whilegroupsglobal. Fresh29format
 /tmp/lrs-vm-latex-fmt.kDJJpx/ours/pdflatex.lfmt11325373B,
 SHA5b14bbae874417e959456288978bd48b0fbff7aed12fb0a2bb274d091b0ee3bf.
-Microtypeexpansion=false actualcleanexitandstrictPDF/font/auxmatch;
-defaultcase09stillundefinedpdffontexpand, nofullmicrotypeparityclaim.
-Sourcecontract docs/trial/M2B-PROTRUSION.md; rootreviewneedsedgefinders,
-disc/level2cost/ownership/reload semantics, notoldPDFsubsystemreaudit.
+Microtype[expansion=false] cleanexit+strictPDF/font/auxgate; defaultcase09still
+undefinedpdffontexpand. No fullmicrotype/expandedfont/copyfontparityclaim.
+NextpaidimplementationautomaticType1expansion: sourcecontractalreadybelow,
+genuinecfg/metrics/linebreak/hpack/PDFTm withbasefontsharing, noPDF-onlyscale.
 Expansion study38bf4b1c completed499d8ae5 in4minutes, report+3oracleinputs
 merged docs/trial/FONT-EXPANSION-CONTRACT.md (noenginechanges). Manager
 verifiedconsequentialdumpclaimwithactualsource:INITEXBEFORE321/654/567,
@@ -38,7 +40,7 @@ stillrequirednewmargin-node/layout. Typedplacementchoice notdictated so long
 asnormaldump/loadmatches. No polling/duplicatereview. Expansionfullcode
 waitsforprotrusiontypedAPI toavoidcompetingfont/paragraphchanges. BatchSolHIGHaftercoherentimplementation;
 no dummyassignmentstofakepackagecompat, nofullmicrotypeclaimbeforegates.
-Currentmain1604228, reviewedengine9657acf5/code8bf8fa6 schema28.
+Currentengine correctedprotrusione2b00a7/schema29,233PDF/320gates.
 Freeboundedresearch22d4ab18 completed in4minutes: d327d5a6 report
  docs/trial/MICROTYPE-NEXT-SLICE.md merged; noengineedits/builds/tests.
 ManageralsopushedfeaturetoGitHub (workerlocal-originonly). Sourcepointers

@@ -66,7 +66,11 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // migration, so every shared 0..=27 header is rejected.  The regex runtime
 // capture state remains outside the format and its new meaning entries are
 // written only into fresh schema-28 formats.  Every 0..=27 header is rejected.
-const VERSION: u32 = 28;
+// Schema 29 adds the serialized `MarginKern` node used by pdfTeX character
+// protrusion.  The per-font lp/rp/ef tables are runtime-only, matching the
+// source's non-dumped `pdf_font_*_base` arrays; a loaded format always reads
+// the unset defaults 0/0/1000.  Every 0..=28 header is rejected.
+const VERSION: u32 = 29;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -211,6 +215,11 @@ impl Vm {
         // and font IDs restored above remain.
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
+        // pdftex.web:33088-33243 dumps font_info and pdf_mem but not the
+        // `pdf_font_lp_base`/`rp_base`/`ef_base` C arrays.  A loaded format
+        // therefore sees the getter defaults 0/0/1000; runtime assignments
+        // are not restored by the public format-load path.
+        self.font_codes.reset();
         self.pdf_color = crate::pdf::color::ColorStacks::default();
         // `\pdfmatch`'s statics (`sub_match_count`, `pmatch`, `match_string`,
         // `last_match_succeeded`) are C globals not written by

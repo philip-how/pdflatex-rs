@@ -313,3 +313,8 @@
 13-math-display-halign-styles
 13-math-display-halign-errors
 16-special-whatsit
+10-fonts-lpcode-rpcode-efcode
+11-boxes-margin-kern
+11-boxes-margin-kern-unbox
+11-boxes-margin-kern-level2
+11-boxes-margin-kern-hyphenation

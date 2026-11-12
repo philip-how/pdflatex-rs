@@ -359,6 +359,12 @@ pub struct Vm {
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
     /// Runtime Type 1 faces/map, rebuilt after format load.  Never serialized.
     pub(crate) pdf_font_cache: crate::pdf::font::FontCache,
+    /// pdfTeX `pdf_font_*_base` bindings and their `pdf_mem` code blocks.
+    /// The C arrays are runtime-only; `load_fmt_file` starts with every
+    /// binding unset, so getters return 0/0/1000 even though `pdf_mem` was
+    /// dumped.  Kept outside `State` for the same observable behaviour and
+    /// so expanded-font aliasing can share one typed table later.
+    pub(crate) font_codes: crate::fonts::FontCodeStore,
     /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
     /// lazily initialized, and reset by format load.
     pub(crate) pdf_color: crate::pdf::color::ColorStacks,
@@ -608,6 +614,7 @@ impl Vm {
             scan_toks_head: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
+            font_codes: crate::fonts::FontCodeStore::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_regex: crate::pdfregex::MatchState::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),

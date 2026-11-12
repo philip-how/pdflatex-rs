@@ -1,0 +1,14 @@
+%!initex-only
+\input prelude
+\patterns{ab1c}
+\showboxdepth=100 \showboxbreadth=200
+\font\p=cmr10 at 10pt
+\rpcode\p`\-=1000 \lpcode\p`\-=1000
+\pdfprotrudechars=2
+\hyphenchar\p=`\-
+\lefthyphenmin=1 \righthyphenmin=1
+\hyphenpenalty=0 \pretolerance=-1 \tolerance=100
+\hsize=30pt \parindent=0pt
+\setbox0=\vbox{\p xx abcabc\par}
+\showbox0
+\end

@@ -12,6 +12,113 @@ use crate::host::Host;
 use crate::ids::{CsId, FontId};
 use crate::registry::Registry;
 
+/// A typed handle to one runtime code table.  pdfTeX stores the table in
+/// `pdf_mem` and keeps a raw `pdf_font_*_base` index per font; expanded fonts
+/// alias their base font's index (`copy_expand_params`, `pdftex.web:17469`).
+/// Keeping the same indirection here makes that future aliasing explicit
+/// without pretending expansion exists today.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FontCodeId(u32);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FontCodeTable {
+    lp: [i16; 256],
+    rp: [i16; 256],
+    ef: [i16; 256],
+}
+
+impl Default for FontCodeTable {
+    fn default() -> FontCodeTable {
+        FontCodeTable {
+            lp: [0; 256],
+            rp: [0; 256],
+            ef: [1000; 256],
+        }
+    }
+}
+
+/// Runtime per-font lp/rp/ef code tables.
+///
+/// pdfTeX's `pdf_mem` blocks are format bytes, but `pdf_font_lp_base` and
+/// friends are plain C arrays that `store_fmt_file` does not dump.  A loaded
+/// format therefore observes the getter defaults even when the dumped
+/// `pdf_mem` happens to contain old words.  This store reproduces that public
+/// behaviour: it is runtime-only and is cleared by `load_format`, while
+/// assignments inside one process deliberately ignore grouping and `\global`
+/// like the source arrays.
+#[derive(Default)]
+pub struct FontCodeStore {
+    tables: Vec<FontCodeTable>,
+    bindings: Vec<Option<FontCodeId>>,
+}
+
+impl FontCodeStore {
+    /// pdfTeX `get_lp_code`: zero when no table is bound.
+    pub fn lp(&self, font: FontId, c: u8) -> i16 {
+        self.bound(font).map_or(0, |t| t.lp[c as usize])
+    }
+
+    /// pdfTeX `get_rp_code`.
+    pub fn rp(&self, font: FontId, c: u8) -> i16 {
+        self.bound(font).map_or(0, |t| t.rp[c as usize])
+    }
+
+    /// pdfTeX `get_ef_code`: 1000 when no table is bound.
+    pub fn ef(&self, font: FontId, c: u8) -> i16 {
+        self.bound(font).map_or(1000, |t| t.ef[c as usize])
+    }
+
+    /// pdfTeX `set_lp_code` (`pdftex.web:17279`): lazily allocate a table
+    /// and clamp to `[-1000,1000]`.
+    pub fn set_lp(&mut self, font: FontId, c: u8, value: i32) {
+        self.table_mut(font).lp[c as usize] = fix_int(value, -1000, 1000);
+    }
+
+    /// pdfTeX `set_rp_code`: clamp to `[-1000,1000]`.
+    pub fn set_rp(&mut self, font: FontId, c: u8, value: i32) {
+        self.table_mut(font).rp[c as usize] = fix_int(value, -1000, 1000);
+    }
+
+    /// pdfTeX `set_ef_code` (`pdftex.web:17292`): clamp to `[0,1000]`.
+    pub fn set_ef(&mut self, font: FontId, c: u8, value: i32) {
+        self.table_mut(font).ef[c as usize] = fix_int(value, 0, 1000);
+    }
+
+    /// Format load (`load_fmt_file`) does not restore the per-font base
+    /// bindings, so every public query sees its unset default afterwards.
+    pub fn reset(&mut self) {
+        self.tables.clear();
+        self.bindings.clear();
+    }
+
+    fn bound(&self, font: FontId) -> Option<&FontCodeTable> {
+        let id = (*self.bindings.get(font.0 as usize)?)?;
+        self.tables.get(id.0 as usize)
+    }
+
+    fn table_mut(&mut self, font: FontId) -> &mut FontCodeTable {
+        let index = font.0 as usize;
+        if self.bindings.len() <= index {
+            self.bindings.resize(index + 1, None);
+        }
+        let id = match self.bindings[index] {
+            Some(id) => id,
+            None => {
+                let id = FontCodeId(self.tables.len() as u32);
+                self.tables.push(FontCodeTable::default());
+                self.bindings[index] = Some(id);
+                id
+            }
+        };
+        &mut self.tables[id.0 as usize]
+    }
+}
+
+/// pdfTeX `fix_int` (`pdftex.web:15443`): saturate a scanned integer.
+fn fix_int(value: i32, min: i32, max: i32) -> i16 {
+    value.clamp(min, max) as i16
+}
+
 /// `non_char`: a character code that cannot match a real character (§575).
 pub const NON_CHAR: u16 = 256;
 
@@ -893,6 +1000,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("fontdimen", ASSIGN_FONT_DIMEN, 0);
     r.primitive("hyphenchar", ASSIGN_FONT_INT, 0);
     r.primitive("skewchar", ASSIGN_FONT_INT, 1);
+    r.primitive("lpcode", ASSIGN_FONT_INT, 2);
+    r.primitive("rpcode", ASSIGN_FONT_INT, 3);
+    r.primitive("efcode", ASSIGN_FONT_INT, 4);
     r.primitive("textfont", DEF_FAMILY, FontSub::Text.base());
     r.primitive("scriptfont", DEF_FAMILY, FontSub::Script.base());
     r.primitive("scriptscriptfont", DEF_FAMILY, FontSub::ScriptScript.base());

@@ -7,8 +7,9 @@ the follow-up text-accent/setlanguage slice is implemented on
 ligatures/kerns, discretionaries, the three-pass Knuth-Plass line breaker,
 parshape/hanging indentation, hyphenation/reconstitution, text accents and
 `\setlanguage` are live and match pdfTeX 3.141592653-2.6-1.40.29 for the
-oracle traces listed below.  This is **not** a claim that M2b is complete:
-the remaining gaps are listed at the end.
+oracle traces listed below.  Character protrusion is live on the same line
+breaker (see `M2B-PROTRUSION.md`); font expansion is not.  This is **not** a
+claim that M2b is complete: the remaining gaps are listed at the end.
 
 ## API
 
@@ -154,10 +155,13 @@ explicitly.
 
 ## Remaining work (not claimed)
 
-- pdfTeX `\pdfadjustspacing`/`\pdfprotrudechars` font expansion and
-  character protrusion are not applied.  `hpack` still computes glyph
-  widths in one place so the pdfTeX pre-adjustment/expansion pass can be
-  added without changing this API; until then microtype output will differ.
+- pdfTeX character protrusion (`\lpcode`/`\rpcode`/`\efcode`,
+  marginal-kern nodes, `\pdfprotrudechars` levels 1 and 2) is implemented
+  in `M2B-PROTRUSION.md`; font expansion/`\pdfadjustspacing` remains a
+  separate contract and is not applied.  `hpack` still computes glyph
+  widths in one place so the pdfTeX expansion pass can be added without
+  changing this API; until then microtype output with expansion enabled
+  will differ.
 - Math accents (`\mathaccent`) are M2c; text `\accent` is implemented here
   and its math-mode route only supplies TeX's `\mathaccent` complaint.
 - `\partokencontext>1` sites (`\insert`, `\vadjust`, `\output`, `\noalign`,

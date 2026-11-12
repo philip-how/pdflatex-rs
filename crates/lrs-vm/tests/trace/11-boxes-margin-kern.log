@@ -1,0 +1,614 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-margin-kern.tex
+(./11-boxes-margin-kern.tex (./prelude.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 11--11
+[]\p .Off
+
+\hbox(6.94444+0.0)x113.81102
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p O
+.\p ^^K (ligature ff)
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x113.81102
+.\hbox(6.94444+0.0)x113.81102
+..\hbox(0.0+0.0)x0.0
+..\p .
+..\p O
+..\p ^^K (ligature ff)
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.12 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 14--14
+[]\p Negative. test
+
+\hbox(6.83331+1.94444)x113.81102, glue set 32.08675
+.\hbox(0.0+0.0)x0.0
+.\p N
+.\p e
+.\p g
+.\p a
+.\p t
+.\p i
+.\p v
+.\kern-0.27779
+.\p e
+.\p .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p e
+.\p s
+.\p t
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(8.77776+0.0)x113.81102
+.\hbox(6.83331+1.94444)x113.81102, glue set 32.08675
+..\hbox(0.0+0.0)x0.0
+..\p N
+..\p e
+..\p g
+..\p a
+..\p t
+..\p i
+..\p v
+..\kern-0.27779
+..\p e
+..\p .
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p t
+..\p e
+..\p s
+..\p t
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 17--17
+[]\p Negative.
+
+\hbox(6.83331+1.94444)x113.81102
+.\hbox(0.0+0.0)x0.0
+.\p N
+.\p e
+.\p g
+.\p a
+.\p t
+.\p i
+.\p v
+.\kern-0.27779
+.\p e
+.\p .
+.\penalty 10000
+.\kern5.0 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(8.77776+0.0)x113.81102
+.\hbox(6.83331+1.94444)x113.81102
+..\hbox(0.0+0.0)x0.0
+..\p N
+..\p e
+..\p g
+..\p a
+..\p t
+..\p i
+..\p v
+..\kern-0.27779
+..\p e
+..\p .
+..\penalty 10000
+..\kern5.0 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.18 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 20--20
+[]\p Left.
+
+\hbox(6.94444+0.0)x113.81102
+.\hbox(0.0+0.0)x0.0
+.\p L
+.\p e
+.\p f
+.\p t
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x113.81102
+.\hbox(6.94444+0.0)x113.81102
+..\hbox(0.0+0.0)x0.0
+..\p L
+..\p e
+..\p f
+..\p t
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.21 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 22--22
+[]\p fi
+
+\hbox(6.94444+0.0)x113.81102
+.\hbox(0.0+0.0)x0.0
+.\p ^^L (ligature fi)
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(6.94444+0.0)x113.81102
+.\hbox(6.94444+0.0)x113.81102
+..\hbox(0.0+0.0)x0.0
+..\p ^^L (ligature fi)
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.23 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 24--24
+[]\q .Small
+
+\hbox(4.8611+0.0)x113.81102
+.\kern-7.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\q .
+.\q S
+.\q m
+.\q a
+.\q l
+.\q l
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(4.8611+0.0)x113.81102
+.\hbox(4.8611+0.0)x113.81102
+..\kern-7.00002 (left margin)
+..\hbox(0.0+0.0)x0.0
+..\q .
+..\q S
+..\q m
+..\q a
+..\q l
+..\q l
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.25 \showbox0
+              
+
+> \box0=
+\vbox(6.94444+0.0)x32.5556
+.\hbox(6.94444+0.0)x32.5556
+..\p N
+..\p e
+..\p s
+..\p t
+..\p e
+..\p d
+..\p .
+
+! OK.
+l.27 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 29--29
+ []\p .Skipped. 
+
+\hbox(6.94444+1.94444)x113.81102
+.\glue(\leftskip) 10.0
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p S
+.\p k
+.\p i
+.\p p
+.\p p
+.\kern0.27779
+.\p e
+.\p d
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 5.0
+
+> \box0=
+\vbox(8.88889+0.0)x113.81102
+.\hbox(6.94444+1.94444)x113.81102
+..\glue(\leftskip) 10.0
+..\kern-10.00002 (left margin)
+..\hbox(0.0+0.0)x0.0
+..\p .
+..\p S
+..\p k
+..\p i
+..\p p
+..\p p
+..\kern0.27779
+..\p e
+..\p d
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 5.0
+
+! OK.
+l.30 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 32--32
+[]\p .Hanging.
+
+\hbox(6.83331+1.94444)x113.81102
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p H
+.\p a
+.\p n
+.\p g
+.\p i
+.\p n
+.\p g
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(8.77776+0.0)x113.81102
+.\hbox(6.83331+1.94444)x113.81102
+..\kern-10.00002 (left margin)
+..\hbox(0.0+0.0)x0.0
+..\p .
+..\p H
+..\p a
+..\p n
+..\p g
+..\p i
+..\p n
+..\p g
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.33 \showbox0
+              
+
+
+Underfull \hbox (badness 446) in paragraph at lines 35--35
+[]\p .Shape one two three four
+
+\hbox(6.94444+1.94444)x113.81102, glue set 1.64664
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p S
+.\p h
+.\p a
+.\p p
+.\kern0.27779
+.\p e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p o
+.\p n
+.\p e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\kern-0.27779
+.\p w
+.\kern-0.27779
+.\p o
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p h
+.\p r
+.\p e
+.\p e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p f
+.\p o
+.\p u
+.\p r
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 35--35
+\p five
+
+\hbox(6.94444+0.0)x113.81102
+.\p ^^L (ligature fi)
+.\p v
+.\kern-0.27779
+.\p e
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 2205) in paragraph at lines 35--35
+\p six seven eight nine ten.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 2.80498
+.\p s
+.\p i
+.\p x
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p s
+.\p e
+.\p v
+.\kern-0.27779
+.\p e
+.\p n
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p e
+.\p i
+.\p g
+.\p h
+.\kern-0.27779
+.\p t
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p n
+.\p i
+.\p n
+.\p e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p t
+.\p e
+.\p n
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(24.72221+0.0)x113.81102
+.\hbox(6.94444+1.94444)x113.81102, glue set 1.64664
+..\kern-10.00002 (left margin)
+..\hbox(0.0+0.0)x0.0
+..\p .
+..\p S
+..\p h
+..\p a
+..\p p
+..\kern0.27779
+..\p e
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p o
+..\p n
+..\p e
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p t
+..\kern-0.27779
+..\p w
+..\kern-0.27779
+..\p o
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p t
+..\p h
+..\p r
+..\p e
+..\p e
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p f
+..\p o
+..\p u
+..\p r
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+0.0)x113.81102
+..\p ^^L (ligature fi)
+..\p v
+..\kern-0.27779
+..\p e
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(6.94444+1.94444)x113.81102, glue set 2.80498
+..\p s
+..\p i
+..\p x
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p s
+..\p e
+..\p v
+..\kern-0.27779
+..\p e
+..\p n
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p e
+..\p i
+..\p g
+..\p h
+..\kern-0.27779
+..\p t
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p n
+..\p i
+..\p n
+..\p e
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p t
+..\p e
+..\p n
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.36 \showbox0
+              
+
+! Math formula deleted: Insufficient symbol fonts.
+l.38 \setbox0=\vbox{\p Math $x$
+                                adjacent.\par}
+Sorry, but I can't typeset math unless \textfont 2
+and \scriptfont 2 and \scriptscriptfont 2 have all
+the \fontdimen values needed in math symbol fonts.
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 38--38
+[]\p Math $$ adjacent.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 16.2267
+.\hbox(0.0+0.0)x0.0
+.\p M
+.\p a
+.\p t
+.\p h
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p a
+.\p d
+.\p j
+.\p a
+.\p c
+.\p e
+.\p n
+.\kern-0.27779
+.\p t
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(8.88889+0.0)x113.81102
+.\hbox(6.94444+1.94444)x113.81102, glue set 16.2267
+..\hbox(0.0+0.0)x0.0
+..\p M
+..\p a
+..\p t
+..\p h
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\mathon
+..\mathoff
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p a
+..\p d
+..\p j
+..\p a
+..\p c
+..\p e
+..\p n
+..\kern-0.27779
+..\p t
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.39 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 41--41
+[]\p .Two edges.
+
+\hbox(6.94444+1.94444)x113.81102, glue set 49.42023
+.\kern-10.00002 (left margin)
+.\hbox(0.0+0.0)x0.0
+.\p .
+.\p T
+.\p w
+.\kern-0.27779
+.\p o
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p e
+.\p d
+.\p g
+.\p e
+.\p s
+.\p .
+.\penalty 10000
+.\kern-10.00002 (right margin)
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(8.88889+0.0)x113.81102
+.\hbox(6.94444+1.94444)x113.81102, glue set 49.42023
+..\kern-10.00002 (left margin)
+..\hbox(0.0+0.0)x0.0
+..\p .
+..\p T
+..\p w
+..\kern-0.27779
+..\p o
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p e
+..\p d
+..\p g
+..\p e
+..\p s
+..\p .
+..\penalty 10000
+..\kern-10.00002 (right margin)
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.42 \showbox0
+              
+
+ )
+No pages of output.

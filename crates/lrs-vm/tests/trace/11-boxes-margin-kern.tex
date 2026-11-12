@@ -1,0 +1,43 @@
+\input prelude
+\showboxdepth=100 \showboxbreadth=200
+\font\p=cmr10 at 10pt
+\font\q=cmr10 at 7pt
+\lpcode\p`\.=1000 \rpcode\p`\.=1000
+\rpcode\p`\,=1000 \lpcode\p`\,=1000
+\rpcode\p12=1000
+\lpcode\q`\.=1000 \rpcode\q`\.=1000
+\pdfprotrudechars=0
+\hsize=4cm \parindent=0pt
+\setbox0=\vbox{\p .Off\par}
+\showbox0
+\pdfprotrudechars=1
+\setbox0=\vbox{\p Negative. test\par}
+\showbox0
+\rpcode\p`\.=-500
+\setbox0=\vbox{\p Negative.\par}
+\showbox0
+\rpcode\p`\.=1000
+\setbox0=\vbox{\p Left.\par}
+\showbox0
+\setbox0=\vbox{\p fi\par}
+\showbox0
+\setbox0=\vbox{\q .Small\par}
+\showbox0
+\setbox0=\vbox{\hbox{\p Nested.}\par}
+\showbox0
+\leftskip=10pt \rightskip=5pt
+\setbox0=\vbox{\p .Skipped.\par}
+\showbox0
+\leftskip=0pt \rightskip=0pt
+\setbox0=\vbox{\hangindent=20pt \hangafter=1 \p .Hanging.\par}
+\showbox0
+\parshape 2 0pt 4cm 10pt 3cm
+\setbox0=\vbox{\p .Shape one two three four five six seven eight nine ten.\par}
+\showbox0
+\parshape 0
+\setbox0=\vbox{\p Math $x$ adjacent.\par}
+\showbox0
+\pdfprotrudechars=2
+\setbox0=\vbox{\p .Two edges.\par}
+\showbox0
+\end

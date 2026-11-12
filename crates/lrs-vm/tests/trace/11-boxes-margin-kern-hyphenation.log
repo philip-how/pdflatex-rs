@@ -1,0 +1,70 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**11-boxes-margin-kern-hyphenation.tex
+(./11-boxes-margin-kern-hyphenation.tex (./prelude.tex)
+Overfull \hbox (1.94453pt too wide) in paragraph at lines 12--12
+[]\p xx ab-cab-
+
+\hbox(6.94444+0.0)x30.0, glue set - 1.0
+.\hbox(0.0+0.0)x0.0
+.\p x
+.\p x
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\p a
+.\discretionary replacing 2
+..\p b
+..\p -
+.\p b
+.\kern0.27779
+.\p c
+.\p a
+.\discretionary
+.\p b
+.\p -
+.\kern-10.00002 (right margin)
+.\glue(\rightskip) 0.0
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 12--12
+\p c
+
+\hbox(4.30554+0.0)x30.0
+.\p c
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(11.24998+0.0)x30.0
+.\hbox(6.94444+0.0)x30.0, glue set - 1.0
+..\hbox(0.0+0.0)x0.0
+..\p x
+..\p x
+..\glue 3.33333 plus 1.66666 minus 1.11111
+..\p a
+..\discretionary replacing 2
+...\p b
+...\p -
+..\p b
+..\kern0.27779
+..\p c
+..\p a
+..\discretionary
+..\p b
+..\p -
+..\kern-10.00002 (right margin)
+..\glue(\rightskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(4.30554+0.0)x30.0
+..\p c
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.13 \showbox0
+              
+
+ )
+No pages of output.
