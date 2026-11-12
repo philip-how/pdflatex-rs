@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T23:36:56Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T23:52:58Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -20,8 +20,7 @@ Active paid task cancellation IDs (recovered from delegation records):
 Object-stream task9cf65f0f completed25ae926, feature unmerged; review next.
 Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
 Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
-- Microtype bibliography/caption first-root correction:
-  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A3f81e64f-cecc-4d29-8808-595a470a2d3c
+Microtype task3f81e64f completed diagnostic-only5d423d8, no engine fix.
 Do not poll or duplicate these tasks; completion wakes this manager.
 Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
 Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
@@ -34,8 +33,20 @@ xref type0/1/2 and levels1/2/3, chunk100, allocation ordering tests supplied.
 One old deliberate conventional-xref boundary assertion replaced; level0
 fixtures retained. Focused batched SolHIGH review active:
 node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3Aa823de2d-2a72-4d29-bf18-df1cbd9ab3e0
-No merge until result, no polling/duplicate review. No root
-suite repeat or source edits on receipt. Line-break task3f81e64f independent.
+Review completed REQUEST CHANGES: one P2 live compression timing. Parent
+fixed locally on t3/fix-object-stream-compression-timing a87244a/cdad5a5
+in completed review checkout t3-fe00b5bf; no new engineering delegate.
+Per-member debug prefix + per-container flush compression captured; live
+parameter synchronized before output and final missing-destination writes.
+Seven oracle cases red baseline/green fixed; final full suite still running,
+feature UNMERGED until green. Report objstm-codex-review-25ae926/REPORT.md;
+evidence objstm-compression-fix/ and full-verified.log under home build cache.
+Linebreak5d423d8 preserves diagnostic/report+ignored RED test, not a fix:
+first pretolerance second-line break b=10001 vs88; inputs identical, extra
+78447sp left-protrusion term at opening-quote ligature. Character-specific
+hack discarded. Next decisive work source total_pw versus cal_margin_kern_var,
+matching-reference instrumentation if practical; no guessed adjustment.
+No active paid children at this checkpoint; only manager's own tests running.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
 38 reference passes, 5 reference-unavailable, 3 XeLaTeX excluded. Total 33
