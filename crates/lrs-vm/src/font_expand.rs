@@ -864,6 +864,9 @@ mod tests {
         vm.set_font_param(base.0 as usize, 3, 333);
         let cached = vm.interword_font_glue(base);
         assert_eq!((cached.width, cached.stretch, cached.shrink), (111, 222, 333));
+        // `new_spec(zero_glue)` is a fresh specification, so the pointer
+        // identity marker used by short_display must stay false.
+        assert!(!cached.shared_zero);
         vm.font_expand.entry(base).auto_expand = true;
 
         // `font_glue[k] := font_glue[f]` (`pdftex.web:17432`): the new
