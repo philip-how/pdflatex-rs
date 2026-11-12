@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T20:54:15Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T21:00:10Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -14,7 +14,8 @@ from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
 
-Current merged engine is corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
+Current merged engine includes reviewedparagraph/arith170eddf83741ba6eceb14f371773e0c49fa224f1
+and corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
 (integration75f8474, earlierfont/math738ce55). Crates/scripts/vendor/Cargo merge
 tree equals testedcandidate. Schema32 appends printablefooter to unchanged
 payload; legacy31 loads with explicitASCII. Fresh32format:
@@ -36,7 +37,7 @@ allotherscopes reviewedpositively: everyjoborder, highfontIDs/reload,Type1
 adjacentdupgrammar,marginqueries,exactf64vendorpatch,andharnesscontract.
 Rootresolvedsmallfindingswithsourceproof/regressions, noextraGPTaudit.
 
-Finalfull491passed0failed17ignored,336gatedtraces plusformatreload; log
+Priorcorefull491passed0failed17ignored,336gatedtraces plusformatreload; log
 /home/philip/.cache/latex-rs-build-tmp/protected-alignment-full.log.
 18ordinaryreviewalignmentpairsrerunallclean; protectedsemanticcontrolnow
 matches, canon-template-unitentriesallzero. Newtrace12-align-protected-lookahead
@@ -70,25 +71,25 @@ oncurrentmergedsource, traceboxdimensions/glue/penalties/sourceactivebreaks;
 no calibration/forcebreak/source edits. Higgsfloatdrift deferred untilshared
 paragraphinput/rootunderstood. OneDeepSeek engineeringtracknext, no busywork
 paralleltrack. ActualAttentioncandidatecontrolafternewcorefix desirable.
-Completedparagraph+arithcandidate170eddf83741ba6eceb14f371773e0c49fa224f1,
-t3/fix-bert-figure-geometry, UNMERGED pendingONEfocusedSolHIGH. Exactparagraph
-bf700393c3db6e3de284e02f578be6860613f393 merged a7eac4d. Newsource7327f05;
-finaldocsheadcrates/scripts/Cargoidenticaltotestedsource. SourcechangesONLY
-paragraph.rs backgroundonce/emergencystretchpersists andarith.rs x_over_n
-negative-divisor quotient/remainder signs perWEB454. NoPGFbackendcalibration,
-fontmetricschange, primitive/DTO/schema orpackage/source rewrite. Full493/0/17,
-338gates; /home/philip/.cache/latex-rs-build-tmp/bertfig-full.log. Addedarithmetic
-unitvector/negative-dividetrace+rulePDForacle; emergencytrace+normalcontrol.
-ActualBERT16pages/ResNet12pages/Attention15pages ALLstrictgate+target+EVERYPASS
-aux passwithfresh32; unmodifiedpinnedinputs,zeroerrors. BERTlastfigureorigin
-wasnegative-dividesignerror throughPGFreciprocal/anchor/boxdimensions, notPDF
-transformbug. Evidence /home/philip/Developer/latex-rs-artifacts/
-bert-figure-geometry-2026-11-13/EVIDENCE.md andM3-PGF-FIGURE-GEOMETRY.md.
-NextfocusedHIGHreviewsbothnewroutines/sourcewarnings/passlifecycles/signs
-andtests, notoldengine/fullpapercampaign. NoactivepaidDeepSeekchildren now;
-reviewnext. Mainstillaae6c4eengine491/336gates untilreviewedmerge; Higgsfloat/
-figure/link/auxgapsremaingenuinefuturework, notyetall13or100docacceptance.
-Hardstop2026-11-13T00:55Z task75b3d8e5 stillenabled/bound.
+Paragraph/arith170eddf83741ba6eceb14f371773e0c49fa224f1 MERGED afterfocused
+SolHIGH7d20f230 GO, no consequentialblockers. BothroutinesagreewithWEB;
+4freshtracecomparisons+2independentcontrols+unit/PDF/freshoraclepass. Report
+/home/philip/.cache/latex-rs-build-tmp/review-170eddf/REPORT.md. Full493/0/17,
+338gates source7327f05, laterdocsonly. Rootfixedtwo documentationinaccuracies
+(muskiptracecoverage, exact9pt/2comment); onlyfixturecommentchanged, no TeX
+semanticcodeaftertests. Sourcearith/paragraphmergeexacttestedcandidate.
+Backgroundoncebeforepassesretains emergency_stretch; negative-divisorx_over_n
+sign/remainder correction closesBERTPGFanchorgeometrywithnobackendcalibration.
+ActualBERT16p/ResNet12p/Attention15p gate+target+EVERYPASSauxpass inlastcampaign.
+Pre-existingnonfiniteleft/rightskip conversiononlylocalcopy vsfinalpacking
+readingunchangedparams isknownseparatelimitation, notthisreviewblocker.
+NextONEread-onlyfullEXISTING13caseharnesscampaign onreviewedcurrentmain,
+fresh32format/defaultunmodifiedvariants/sharedrecordedcompilefixes/reference
+passcounts/externalinputs/frozenepoch. Lastfull13runwasold4/13baseline before
+allthesecorrections; do notinfercurrentaggregatefromindividualsuppliedruns.
+No newenginefixes/broad100docclaim/benchmarkcampaign inreadinessreport. Higgs
+remainingfloat/link/auxstatusmustbeactuallyremeasuredafternegative-dividefix.
+Noactivepaidchildnow; nextdiagnosticstop00:55Z stillverifiedenabled/bound.
 Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
 No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 

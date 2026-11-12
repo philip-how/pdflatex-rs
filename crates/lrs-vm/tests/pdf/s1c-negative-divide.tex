@@ -1,0 +1,23 @@
+% §454: \divide by a negative integer negates the dividend first, so the
+% quotient keeps its sign and only the remainder is negated again at the end.
+% Both the negative quotient and an ordinary positive neighbour position
+% painted rules, so a wrong sign changes the page geometry.
+\input prelude
+\pdfoutput=1
+\pdfcompresslevel=0
+\pdfobjcompresslevel=0
+\pdfpagewidth=200pt \pdfpageheight=120pt
+\pdfhorigin=20pt \pdfvorigin=20pt
+\dimen0=20pt \divide\dimen0 by -2  % -10pt
+\dimen1=20pt \divide\dimen1 by 2   % +10pt
+\dimen2=9pt \divide\dimen2 by 2    % +4.5pt; this division is exact in scaled points
+\shipout\vbox{%
+  \hbox{\kern 40pt\vrule width 5pt height 20pt depth 0pt}%
+  \vskip 5pt
+  \hbox{\kern\dimen1\vrule width 5pt height 5pt depth 0pt}%
+  \vskip 5pt
+  \hbox{\kern\dimen0\vrule width 5pt height 5pt depth 0pt}%
+  \vskip 5pt
+  \hbox{\kern\dimen2\vrule width 5pt height 5pt depth 0pt}%
+}
+\end

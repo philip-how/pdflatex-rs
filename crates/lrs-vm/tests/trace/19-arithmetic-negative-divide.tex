@@ -1,0 +1,15 @@
+\input prelude
+% §454: a negative divisor first negates the dividend, so the quotient keeps
+% its sign; only `remainder` is negated again at the end.
+\count0=-7 \divide\count0 by 2 \showthe\count0
+\count0=7 \divide\count0 by -2 \showthe\count0
+\count0=-7 \divide\count0 by -2 \showthe\count0
+\dimen0=-7pt \divide\dimen0 by 2 \showthe\dimen0
+\dimen0=7pt \divide\dimen0 by -2 \showthe\dimen0
+\dimen0=-7pt \divide\dimen0 by -2 \showthe\dimen0
+\skip0=-7pt plus -2pt minus 3pt \divide\skip0 by -2 \showthe\skip0
+% Ordinary positive neighbours: the same routine's unchanged path.
+\count0=7 \divide\count0 by 2 \showthe\count0
+\dimen0=7pt \divide\dimen0 by 2 \showthe\dimen0
+\skip0=7pt plus 2pt minus 3pt \divide\skip0 by 2 \showthe\skip0
+\end
