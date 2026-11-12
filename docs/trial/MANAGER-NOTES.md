@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T22:55:41Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T23:17:50Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -14,14 +14,15 @@ from actual UTC on delayed delivery. Small bounded Flash-free tasks are
 explicitly allowed during pricing pauses; scarce quota, no automatic paid
 fallback or another provider as bypass. User budget pause remains lifted.
 
-Current checkpoint: docs merge 5f945e5 (engine merge 4575410), 498 passed,
+Current checkpoint: pilot docs merge 6be0699 (engine merge 4575410), 498 passed,
 0 failed, 18 ignored, 338 gated traces; reader review is GO and merged.
 Active paid task cancellation IDs (recovered from delegation records):
 - Object-stream output:
   node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71
 Stage-2 reference intake 092c6eeb completed e79ef7b; docs merged below.
-- Native pilot of the 12 stage-2 reference-ready cases:
-  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A86c1a490-16fa-4f70-82ed-3df8cd2f5a5b
+Stage-2 native pilot 86c1a490 completed 02a08b0; report merged below.
+- Microtype bibliography/caption first-root correction:
+  node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A3f81e64f-cecc-4d29-8808-595a470a2d3c
 Do not poll or duplicate these tasks; completion wakes this manager.
 Both briefs require checkpoint/stop by 00:40Z and hard stop 00:55Z.
 Pause remains enabled/bound, nextRunAt 2026-11-13T00:55:00.000Z verified.
@@ -36,6 +37,20 @@ Next bounded stage-2 native pilot uses retained reviewed reader-release
 fresh schema32 format, source-identical inputs and reference external outputs.
 No Rust build, no accepted-case reruns, no engine/harness fixes in the pilot.
 Object-stream worker remains independent; both stop by 00:40/hardstop00:55Z.
+
+Stage-2 native pilot complete02a08b0, report/docs merged: 12/12 clean
+native PDFs, 289 pages, 38/38 every-pass auxiliary matches. Strict gate+
+target pass7; difference4; comparer inspection-budget block1 (80-page
+2611.14517), no verdict/pass for the blocked case. All867 raw hashes checked.
+Three line-break differences: bibliography2611.14043/14480, caption14333;
+14043 minimal spconf+microtype+ninept+sloppy repro committed. Fourth case
+14515 has111 caption glyphs shifted+0.001007bp with identical raster; root
+unproven, no tolerance relaxation. Counts remain separate from old campaign.
+Next engineering priority: source-minimize and correct first reproduced
+microtype paragraph/expansion break root, then crosscheck other two cases.
+Do not assume one root explains all differences. ObjStm backend independent;
+no changes to its PDF writer files; integrate reviewed deltas afterward.
+No engine/harness changes from intake/pilot report merges, no suite rerun.
 
 Current merged engine includes reviewedparagraph/arith170eddf83741ba6eceb14f371773e0c49fa224f1
 and corrected core/PDF candidate3bd66b5f2972198614cbf17050055365b4e8f7e7
