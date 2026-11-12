@@ -13,6 +13,10 @@ use crate::{FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm,
 pub const OPEN_NODE: i32 = 0;
 pub const WRITE_NODE: i32 = 1;
 pub const CLOSE_NODE: i32 = 2;
+/// pdftex.web §1341: `special_node=3`.
+pub const SPECIAL_NODE: i32 = 3;
+/// pdftex.web §1341: `latespecial_node=4` (`\special shipout`).
+pub const LATE_SPECIAL_NODE: i32 = 4;
 /// pdftex.web §1341: `immediate_code=5` (4 is `latespecial_node`).
 pub const IMMEDIATE_CODE: i32 = 5;
 /// pdftex.web §1341: `set_language_code=6`.
@@ -95,6 +99,7 @@ impl Vm {
             OPEN_NODE => self.do_openout(immediate),
             WRITE_NODE => self.do_write(immediate),
             CLOSE_NODE => self.do_closeout(immediate),
+            SPECIAL_NODE | LATE_SPECIAL_NODE => self.do_special(),
             IMMEDIATE_CODE => self.do_immediate(),
             SET_LANGUAGE_CODE => self.set_language(),
             _ => self.unimplemented("\\extension"),
@@ -232,6 +237,23 @@ impl Vm {
                 tokens: TokenList::new(tokens),
             });
         }
+    }
+
+    /// `@<Implement \.{\\special}@>` (`pdftex.web:34103-34111`): an optional
+    /// `shipout` keyword selects `latespecial_node`, whose token list is
+    /// expanded only during shipout.  Otherwise `scan_toks(false,true)` expands
+    /// macros immediately, exactly like `\write`.
+    fn do_special(&mut self) {
+        let late = self.scan_keyword("shipout");
+        let tokens = if late {
+            self.scan_toks(false, false)
+        } else {
+            self.scan_toks(false, true)
+        };
+        self.append_whatsit(Whatsit::Special {
+            late,
+            tokens: TokenList::new(tokens),
+        });
     }
 
     fn do_closeout(&mut self, immediate: bool) {
@@ -386,6 +408,7 @@ pub fn register(r: &mut Registry) {
     r.primitive("openout", EXTENSION, OPEN_NODE);
     r.primitive("write", EXTENSION, WRITE_NODE);
     r.primitive("closeout", EXTENSION, CLOSE_NODE);
+    r.primitive("special", EXTENSION, SPECIAL_NODE);
     r.primitive("immediate", EXTENSION, IMMEDIATE_CODE);
     r.primitive("setlanguage", EXTENSION, SET_LANGUAGE_CODE);
     r.assign_handler(READ_TO_CS, Vm::assign_read);

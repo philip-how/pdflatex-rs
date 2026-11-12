@@ -2445,6 +2445,40 @@ fn late_pdfliteral_expands_at_shipout_and_preserves_raw_bytes() {
 }
 
 #[test]
+fn special_scans_filters_and_expands_at_the_source_times() {
+    let run = run_clean("m34-special", "m34-special");
+    verify_against_oracle(&run);
+    let stream = page_stream(&run, 0);
+    // box0 froze the ordinary payload at construction; box1 froze a PDF
+    // payload at construction; box2 (`shipout`) expanded a later redefinition
+    // during shipout.  The trailing `shipout` payload is expanded there too.
+    assert!(stream.contains("0 1 0 rg"), "{stream}");
+    assert!(stream.contains("0 0 1 rg"), "{stream}");
+    assert!(stream.contains("1 0 0 1 10 20 cm"), "{stream}");
+    // Ordinary specials warn once at shipout with the source's formatting;
+    // empty and SRC: payloads stay silent, and an unshipped `\immediate`
+    // special is not constructed/executed early.
+    assert_eq!(
+        run.log.matches("Non-PDF special ignored!").count(),
+        2,
+        "{}",
+        run.log
+    );
+    assert!(
+        run.log
+            .contains("<special> ordinary at construction")
+            && run.log.contains("<special> ordinary shipped"),
+        "{}",
+        run.log
+    );
+    assert!(
+        !run.log.contains("ordinary immediate unused") && !run.log.contains("silent source"),
+        "{}",
+        run.log
+    );
+}
+
+#[test]
 fn color_stack_push_pop_current_and_cross_page_replay_match_pdftex() {
     let run = run_clean("m34-col", "m34-colorstack");
     verify_against_oracle(&run);

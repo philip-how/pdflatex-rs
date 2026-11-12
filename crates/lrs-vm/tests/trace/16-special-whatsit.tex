@@ -1,0 +1,34 @@
+\input prelude
+\showboxdepth=5 \showboxbreadth=20
+\show\special
+\message{SPECIAL MEANING: \meaning\special}
+\def\x{hello}
+\setbox0=\hbox{a\special{\x}b}
+\showbox0
+\setbox1=\hbox{\special shipout{\x}}
+\showbox1
+\count0=17
+\setbox2=\hbox{\special{\x\the\count0}}
+\showbox2
+\setbox3=\hbox{\special shipout{\x\the\count0}}
+\showbox3
+\setbox4=\hbox{\special{}}
+\showbox4
+\setbox5=\hbox{\special{PDF: x}}
+\showbox5
+\setbox6=\hbox{\special{SRC: src stuff}}
+\showbox6
+\setbox7=\hbox{\copy0}
+\showbox7
+\setbox8=\hbox{\unhbox0}
+\showbox8
+\showbox0
+\let\myspecial\special
+\setbox9=\hbox{a\immediate\myspecial{\x}b}
+\showbox9
+\setbox10=\hbox{\special shipout{}}
+\showbox10
+\setbox11=\hbox{\special shipout{PDF: y}}
+\showbox11
+\showlists
+\end
