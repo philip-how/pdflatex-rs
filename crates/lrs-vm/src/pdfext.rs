@@ -53,6 +53,10 @@ pub const PDF_FILE_MOD_DATE_CODE: i32 = 23;
 pub const PDF_FILE_SIZE_CODE: i32 = 24;
 pub const PDF_MD5_SUM_CODE: i32 = 25;
 pub const PDF_FILE_DUMP_CODE: i32 = 26;
+/// `pdf_match_code` (`pdftex.web:10833`): `pdftex_first_expand_code + 20`.
+pub const PDF_MATCH_CODE: i32 = 27;
+/// `pdf_last_match_code` (`pdftex.web:10834`): `pdftex_first_expand_code + 21`.
+pub const PDF_LAST_MATCH_CODE: i32 = 28;
 pub const UNIFORM_DEVIATE_CODE: i32 = 29;
 pub const NORMAL_DEVIATE_CODE: i32 = 30;
 
@@ -346,6 +350,42 @@ impl Vm {
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
                 pdfutil::file_dump(&name, offset, length).unwrap_or_default()
+            }
+            PDF_MATCH_CODE => {
+                // `pdftex.web:11234-11268`: options are scanned before the
+                // two expanded token lists (pattern, then string).
+                let icase = self.scan_keyword("icase");
+                let mut subcount = -1;
+                if self.scan_keyword("subcount") {
+                    self.scan_int();
+                    subcount = self.cur_val.int();
+                }
+                let pattern_list = TokenList::new(self.scan_toks(false, true));
+                let pattern = self.tokens_to_string(&pattern_list);
+                let string_list = TokenList::new(self.scan_toks(false, true));
+                let text = self.tokens_to_string(&string_list);
+                let (result, warning) =
+                    self.pdf_regex
+                        .match_strings(&pattern, &text, subcount, icase);
+                if let Some(warning) = warning {
+                    self.pdftex_warn(&warning);
+                }
+                result
+            }
+            PDF_LAST_MATCH_CODE => {
+                // `pdftex.web:11266-11280`.
+                self.scan_int();
+                let mut index = self.cur_val.int();
+                if index < 0 {
+                    self.print_err("Bad match number");
+                    self.help(&[
+                        "Since I expected zero or a positive number,",
+                        "I changed this one to zero.",
+                    ]);
+                    self.int_error(index);
+                    index = 0;
+                }
+                self.pdf_regex.getmatch(index)
             }
             UNIFORM_DEVIATE_CODE => {
                 self.scan_int();
@@ -1891,6 +1931,8 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdffilesize", CONVERT, PDF_FILE_SIZE_CODE);
     r.primitive("pdfmdfivesum", CONVERT, PDF_MD5_SUM_CODE);
     r.primitive("pdffiledump", CONVERT, PDF_FILE_DUMP_CODE);
+    r.primitive("pdfmatch", CONVERT, PDF_MATCH_CODE);
+    r.primitive("pdflastmatch", CONVERT, PDF_LAST_MATCH_CODE);
     r.primitive("pdfuniformdeviate", CONVERT, UNIFORM_DEVIATE_CODE);
     r.primitive("pdfnormaldeviate", CONVERT, NORMAL_DEVIATE_CODE);
 

@@ -1,0 +1,18 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**08-pdftex-match.tex
+(./08-pdftex-match.tex (./prelude.tex) A=1 A0=2->abbbc A1=3->bbb A2=-1-> A3=-1-> B=0 B0=-1-> IC=1 IC0=1->ABC SC=1 SC0=0->ab SC1=0->a SC2=-1-> SCZ=1 SCZ0=-1-> EMPTY=1 EMPTY0=0-> LONG=1 LONG0=0->ab OPT=1 OPT1=-1-> EX=1 EX0=1->aaa GR=1 AL=1 AL1=0->q NB=1 NB0=312D3EFF
+
+pdfTeX warning: pdftex: \pdfmatch: Unmatched [, [^, [:, [., or [=
+BAD=-1 BAD1=1->^^ff
+! Bad match number (-1).
+<to be read again> 
+                   }
+l.37 \message{NEG=\pdflastmatch-1}
+                                  
+Since I expected zero or a positive number,
+I changed this one to zero.
+
+NEG=1->^^ff )
+No pages of output.

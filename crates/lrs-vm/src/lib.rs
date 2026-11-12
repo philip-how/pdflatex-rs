@@ -30,6 +30,7 @@ pub mod page;
 pub mod paragraph;
 pub mod pdf;
 pub mod pdfext;
+pub mod pdfregex;
 pub mod pdfstate;
 pub mod pdfutil;
 pub mod print;
@@ -361,6 +362,10 @@ pub struct Vm {
     /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
     /// lazily initialized, and reset by format load.
     pub(crate) pdf_color: crate::pdf::color::ColorStacks,
+    /// `\pdfmatch`/`\pdflastmatch` C globals (`utils.c:810-813`): the
+    /// compiled handles and last searched string are process state, never
+    /// format state.
+    pub(crate) pdf_regex: crate::pdfregex::MatchState,
     /// `pos_stack`/`matrix_stack` for `\pdfsave`/`\pdfrestore`/
     /// `\pdfsetmatrix` (`utils.c:1276-1400`): runtime-only page state.
     pub(crate) pdf_graphics: crate::pdf::graphics::GraphicsState,
@@ -604,6 +609,7 @@ impl Vm {
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
+            pdf_regex: crate::pdfregex::MatchState::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
             pdf_marks: crate::pdf::link::PdfMarks::default(),
             pdf_meta: crate::pdf::meta::PdfMetadata::default(),

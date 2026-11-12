@@ -114,6 +114,56 @@ fn reload_restores_state_and_prints_preloaded_banner() {
 }
 
 #[test]
+fn format_load_keeps_pdfmatch_alias_and_resets_capture_state() {
+    let dir = temp_dir("pdfmatch-reload");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("fmtbuild.tex"),
+        "\\input prelude\n\\let\\mymatch\\pdfmatch\n\\let\\mylast\\pdflastmatch\n\\dump\n",
+    )
+    .expect("format source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "fmtbuild.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\message{MEANING=\\meaning\\mymatch}\n\
+         \\message{FRESH=\\mylast0}\n\
+         \\message{MATCH=\\mymatch{(a)(b)}{xaby}}\n\
+         \\message{ONE=\\mylast1}\n\
+         \\message{TWO=\\mylast2}\n\
+         \\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=fmtbuild",
+            "use.tex",
+        ],
+    );
+    assert!(out.status.success());
+    let log = fs::read_to_string(dir.join("use.log")).expect("use log");
+    assert!(
+        log.contains("MEANING=\\pdfmatch"),
+        "aliased primitive meaning was not restored:\n{log}"
+    );
+    assert!(
+        log.contains("FRESH=-1->"),
+        "capture statics must be fresh after format load:\n{log}"
+    );
+    assert!(log.contains("MATCH=1"), "aliased \\pdfmatch failed:\n{log}");
+    assert!(log.contains("ONE=1->a"), "group 1 capture differs:\n{log}");
+    assert!(log.contains("TWO=2->b"), "group 2 capture differs:\n{log}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn format_load_reinitializes_metadata_start_epoch_from_current_environment() {
     let dir = temp_dir("epoch-reload");
     fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
