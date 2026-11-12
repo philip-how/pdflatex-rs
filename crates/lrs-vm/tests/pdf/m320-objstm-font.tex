@@ -1,0 +1,12 @@
+% M3.20 object streams with a real Type1 font: Widths and descriptors are
+% compressed at level 1 while the font program stream stays standalone.
+\input prelude
+\pdfoutput=1
+\pdfpagewidth=200bp \pdfpageheight=100bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfminorversion=7
+\pdfcompresslevel=0
+\pdfobjcompresslevel=2
+\font\f=cmr10 at 10pt
+\shipout\vbox{\hbox{\f Hello World}}
+\end

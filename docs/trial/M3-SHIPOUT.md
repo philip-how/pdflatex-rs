@@ -115,8 +115,10 @@ control pin the pinned pdfTeX behaviour (page count/media, normalized streams,
   `height+depth + 2*(pdfvorigin+voffset)`; media conversion applies `\mag`.
 - Conventional objects: catalog, pages tree, page(s), content stream(s) and a
   `/ProcSet [ /PDF ]` resource dictionary. Page content may be Flate or
-  uncompressed per the frozen `\pdfcompresslevel`. No object streams, `/ID`,
-  metadata/outlines/images/links/fonts/CMaps in this slice.
+  uncompressed per the frozen `\pdfcompresslevel`.  Object streams and xref
+  streams are implemented separately in `M3-PDF-OBJECT-STREAMS.md`; level 0
+  retains this conventional path.  No `/ID`, metadata/outlines/images/links/
+  fonts/CMaps in this slice.
 - `Output written on NAME.pdf (N pages, B bytes).` uses physical
   `total_pages`, not a page label. With no accepted page, `No pages of output.`
   is printed and no PDF file is written. The writer never calls

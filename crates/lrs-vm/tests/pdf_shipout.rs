@@ -1587,6 +1587,77 @@ fn object_streams_are_disabled_below_pdf_15_with_source_warning() {
 }
 
 #[test]
+fn object_stream_font_objects_keep_source_numbers() {
+    let run = run_ok("objstmfont", "m320-objstm-font");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import pikepdf, sys
+def facts(path):
+    pdf = pikepdf.open(path)
+    xref = None
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/XRef':
+            xref = obj
+    assert xref is not None
+    width = [int(v) for v in xref.W]
+    data = xref.read_bytes()
+    row = sum(width)
+    entries = []
+    for k in range(0, len(data), row):
+        chunk = data[k:k + row]
+        off = 0
+        vals = []
+        for w in width:
+            vals.append(int.from_bytes(chunk[off:off + w], 'big'))
+            off += w
+        entries.append(tuple(vals))
+    streams = []
+    for i in range(1, int(pdf.trailer.Size) + 1):
+        obj = pdf.get_object((i, 0))
+        if isinstance(obj, pikepdf.Stream) and obj.get('/Type') == '/ObjStm':
+            streams.append((i, int(obj.N), int(obj.First),
+                            obj.read_bytes().split(b'\n', 1)[0]))
+    return entries, streams
+eo, so = facts(sys.argv[1])
+er, sr = facts(sys.argv[2])
+assert so == sr, (so, sr)
+assert len(eo) == len(er)
+for index, (a, b) in enumerate(zip(eo, er)):
+    assert a[0] == b[0], (index, a, b)
+    if a[0] == 0:
+        assert a[1] == b[1], (index, a, b)
+    elif a[0] == 2:
+        assert (a[1], a[2]) == (b[1], b[2]), (index, a, b)
+    else:
+        assert a[2] == b[2], (index, a, b)
+# Widths 7 and FontDescriptor 9 are compressed; FontFile 8 is a stream.
+assert eo[7][0] == 2 and eo[9][0] == 2 and eo[8][0] == 1
+assert eo[4][0] == 2 and eo[1][0] == 2 and eo[2][0] == 2 and eo[3][0] == 1
+print("font object-stream numbers match")
+"#,
+            run.pdf().to_str().unwrap(),
+            pdf_dir()
+                .join("oracle")
+                .join("m320-objstm-font.pdf")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .expect("inspect font object streams");
+    assert!(
+        out.status.success(),
+        "font object-stream check failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn configured_decimal_precision_is_applied() {
     let run = run_ok("precision", "precision-zero");
     verify_against_oracle(&run);

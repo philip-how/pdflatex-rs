@@ -441,29 +441,12 @@ impl PdfDocument {
         omit_charset: bool,
     ) -> Result<(), String> {
         let compress = self.config.compress_level;
-        // `create_fontdictionary` marks each used TeX font's encoding names
-        // into its descriptor `gl_tree`; imported replacements were marked at
-        // import time.  The shared descriptors/programs are written only
-        // after every native and imported reference has contributed, so a
-        // subset is the union over all users of one source program.
-        for index in 0..self.fonts.len() {
-            let font = &self.fonts[index];
-            font_cache.mark_native_used(
-                objects,
-                &font.face.clone(),
-                &font.info.clone(),
-                font.x_height,
-                &font.used.clone(),
-            );
-        }
-        font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
-
-        // Source `fe_tree` (`writeenc.c:22-50`): one entry per `.enc` file
-        // name, shared by every font whose map line re-encodes with it.  The
-        // differences tree is the union of marked codes across those fonts
-        // (`mark_chars`, `writeenc.c:280-305`), so two Times shapes using
-        // `8r.enc` share one `/Encoding` object rather than emitting a
-        // separate object per face.
+        // `create_fontdictionary`/`write_charwidth_array` run in the source
+        // `head_tab[obj_type_font]` loop: newest font first.  The optional
+        // Encoding object number is allocated before the Widths array, whose
+        // body is written immediately.  Programs/descriptors are written only
+        // afterwards by `writefontstuff`.  Keeping this order is required for
+        // source object numbers and object-stream membership.
         let mut enc_used: HashMap<Vec<u8>, BTreeSet<u8>> = HashMap::new();
         for font in &self.fonts {
             if let Some(enc_file) = &font.face.enc_file {
@@ -474,8 +457,59 @@ impl PdfDocument {
             }
         }
         let mut enc_objects: HashMap<Vec<u8>, PdfObjId> = HashMap::new();
+        let mut enc_order: Vec<Vec<u8>> = Vec::new();
+        let mut widths: Vec<Option<PdfObjId>> = vec![None; self.fonts.len()];
 
-        for index in 0..self.fonts.len() {
+        for index in (0..self.fonts.len()).rev() {
+            let font = &self.fonts[index];
+            if let Some(enc_file) = font.face.enc_file.as_ref() {
+                if !enc_objects.contains_key(enc_file) {
+                    let object = objects.reserve(PdfObjectKind::Other);
+                    enc_objects.insert(enc_file.clone(), object);
+                    enc_order.push(enc_file.clone());
+                }
+            }
+            let (first, last) = font::char_range(font.info.bc, font.info.ec, &font.used);
+            widths[index] = Some(Self::write_widths(objects, &font.info, first, last));
+        }
+
+        // `create_fontdictionary` marks each used TeX font's encoding names
+        // into its descriptor `gl_tree`; imported replacements were marked at
+        // import time.  The shared descriptors/programs are written only
+        // after every native and imported reference has contributed, so a
+        // subset is the union over all users of one source program.
+        for font in &self.fonts {
+            font_cache.mark_native_used(
+                objects,
+                &font.face.clone(),
+                &font.info.clone(),
+                font.x_height,
+                &font.used.clone(),
+            );
+        }
+        font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
+
+        // `write_fontencodings` runs after descriptors and before font
+        // dictionaries; the object numbers were reserved above.
+        enc_order.sort();
+        for enc_file in &enc_order {
+            let object = enc_objects[enc_file];
+            let face_encoding = self
+                .fonts
+                .iter()
+                .find(|font| font.face.enc_file.as_ref() == Some(enc_file))
+                .map(|font| font.face.encoding.clone())
+                .expect("encoding came from a font");
+            let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
+            let body = Self::encoding_body(&face_encoding, &used_union);
+            objects.put_level(object, body, 1);
+        }
+
+        // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
+        let mut font_order: Vec<usize> = (0..self.fonts.len()).collect();
+        font_order.sort_by(|a, b| self.fonts[*a].face.tfm_name.cmp(&self.fonts[*b].face.tfm_name));
+
+        for index in font_order {
             let font = &self.fonts[index];
             let (face_encoding, tfm_name, enc_file, info, used, font_object) = (
                 font.face.encoding.clone(),
@@ -493,19 +527,8 @@ impl PdfDocument {
                 .font_name(&descriptor_key)
                 .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
             let (first, last) = font::char_range(info.bc, info.ec, &used);
-            let widths = Self::write_widths(objects, &info, first, last);
-            let encoding = if let Some(enc_file) = enc_file.as_ref() {
-                if let Some(object) = enc_objects.get(enc_file) {
-                    Some(*object)
-                } else {
-                    let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
-                    let object = Self::write_encoding(objects, &face_encoding, &used_union);
-                    enc_objects.insert(enc_file.clone(), object);
-                    Some(object)
-                }
-            } else {
-                None
-            };
+            let widths = widths[index].expect("reserved in the width phase");
+            let encoding = enc_file.as_ref().and_then(|file| enc_objects.get(file).copied());
             let tounicode = if gentounicode && !map.is_empty() {
                 let cmap =
                     font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
@@ -562,11 +585,10 @@ impl PdfDocument {
         objects.add_level(PdfObjectKind::Other, out.into_bytes(), 1)
     }
 
-    fn write_encoding(
-        objects: &mut ObjectStore,
+    fn encoding_body(
         encoding: &[Option<Vec<u8>>; 256],
         used: &BTreeSet<u8>,
-    ) -> PdfObjId {
+    ) -> Vec<u8> {
         // Glyph names come from `.enc` files as raw bytes.  Append them
         // unchanged instead of decoding through UTF-8.
         let mut out = b"<< /Type /Encoding\n/Differences [".to_vec();
@@ -589,7 +611,7 @@ impl PdfDocument {
             previous = code as i32;
         }
         out.extend_from_slice(b" ] >>");
-        objects.add_level(PdfObjectKind::Other, out, 1)
+        out
     }
 
     /// Fill the page tree, outlines, name tree, catalog and Info dictionary,

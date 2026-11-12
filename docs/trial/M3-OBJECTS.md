@@ -80,10 +80,10 @@ Allocation order matches the source:
 `\pdflastobj` observes the same implicit allocation points as pinned
 pdfTeX; the seventh-page fixture pins `AFTER=25`.  `\pdfretval` starts at
 zero, is set to `-1` only by invalid `useobjnum`, and is runtime-only.
-Object streams are a documented deviation: this slice always writes a
-conventional xref, so exact object numbers under non-zero
-`\pdfobjcompresslevel` are not claimed.  Object fixtures use
-`\pdfobjcompresslevel=0` for exact-ID oracles.
+Object streams are implemented in `M3-PDF-OBJECT-STREAMS.md`: nonzero
+`\pdfobjcompresslevel` with PDF >= 1.5 writes genuine `/ObjStm` containers,
+which consume object numbers, and an `/XRef` stream.  Level 0 keeps the
+conventional xref path.
 
 ## Persistent table and runtime split
 

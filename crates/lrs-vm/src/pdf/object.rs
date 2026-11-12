@@ -771,11 +771,16 @@ impl ObjectStore {
     }
 
     /// `is_obj_written` for a Form XObject.  pdfTeX resets the written flag on
-    /// undump, so this is deliberately runtime-only.
+    /// undump, so this is deliberately runtime-only.  The body is the
+    /// completion marker: a form is marked `used` when its stream write
+    /// begins, but a recursive reference during that traversal must still be
+    /// rejected as a typed cycle rather than silently skipped.
     pub fn form_is_written(&self, id: PdfObjId) -> bool {
         id.0.checked_sub(1)
             .and_then(|index| self.slots.get(index as usize))
-            .is_some_and(|slot| slot.kind == PdfObjectKind::Form && slot.used)
+            .is_some_and(|slot| {
+                slot.kind == PdfObjectKind::Form && slot.used && slot.body.is_some()
+            })
     }
 
     /// Typed recovery for a corrupted/invalid persisted form graph.  Valid
@@ -1513,7 +1518,7 @@ impl ObjectStore {
         let entry_width = 1 + width + 1;
         let mut payload = Vec::with_capacity((self.slots.len() + 1) * entry_width);
         for number in 0..=self.slots.len() {
-            let mut push = |kind: u8, field2: usize, field3: u8, payload: &mut Vec<u8>| {
+            let push = |kind: u8, field2: usize, field3: u8, payload: &mut Vec<u8>| {
                 payload.push(kind);
                 for shift in (0..width).rev() {
                     payload.push(((field2 >> (8 * shift)) & 0xff) as u8);
