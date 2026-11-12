@@ -30,9 +30,10 @@ on byte-identical sources in separate directories, with the same pass count
 `scripts/pdf-verify.py` and `scripts/pdf-fonts.py` compare final PDFs.
 `.aux`/`.toc`/`.out` are byte-compared when present.  Logs were bounded
 (largest pass-1 family log total 63 KB; failures stop naturally, no re-run
-cascade).  Seven extra `diag-*` sources isolate primitive meanings, direct
-`\overline` rendering, plain kernel `eqnarray`, plain/HFil-in-hbox moves, and
-the large-move text flush threshold; `MANIFEST.tsv` lists all 22 cases.
+cascade).  Ten extra `diag-*` sources isolate primitive meanings, direct
+`\overline` rendering, plain kernel `eqnarray`, plain/HFil-in-hbox moves,
+multicol/fancyhdr alone, and the large-move text flush threshold;
+`MANIFEST.tsv` lists all 25 cases.
 
 ## Readiness matrix
 
@@ -94,8 +95,12 @@ acceptance.
    vs reference `[(Left)-333(header)]TJ 448.562 0 Td [(1)]TJ`.
    `case10` TOC page number: native `[(1)-950(Sta)31(rt)-33861(3)]TJ`
    vs reference `[(1)-950(Sta)31(rt)]TJ 410.693 0 Td [(3)]TJ`.
-   The empirical switch lies between the 13 cm and 15 cm probes; raster also
-   differs for case10 (p0), so this is not only operator spelling.
+   The empirical switch lies between the 13 cm and 15 cm probes.  A narrow
+   `fancyhdr` page passes, while the same header with A4/2.5 cm geometry
+   (`diag-fancyhdr-wide`) reproduces the 448.562 bp case exactly, so case06
+   is a wide-headwidth trigger, not a fancyhdr bug; multicol alone passes.
+   Raster also differs for case10 (p0), so this is not only operator
+   spelling.
 
 ## Diagnostic primitive meanings
 
