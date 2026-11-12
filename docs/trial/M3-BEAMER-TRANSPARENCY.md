@@ -118,7 +118,13 @@ suite is green (`full-vm-kpse.log` in the evidence directory above).
   every-pass aux pass, 31/31 exact 144 dpi rasters, 31/31 semantic mask sets,
   31/31 content streams identical after alias replacement, but gate false and
   strict stream target false because the ExtGState key names differ.  It is
-  **not** claimed as a 31-page strict gate/target pass.
+  **not** claimed as a 31-page strict gate/target pass.  A fresh
+  `run_pilot.py --ids beamer-conference-talk` replay verified the pinned source
+  tree and reproduced reference PDF SHA-256
+  `75b3ad6f181941f51caae88227cc603a1c57d0c3ae5678ba64ca48461bfa571b` and
+  candidate SHA-256
+  `d2e3dd7dfb43178617f0d7a0037fbd664ff9b0948755c934e2484d9083e1253f`
+  (`gate_passed=false`, `target_passed=false`, `aux_passed=true`, 31 pages).
 - Pilot counts remain 11/13 gate+target, 12/13 target, 13/13 aux.  The other
   failing case is the separate DenseNet InfoDict/date track.
 - Implementing PDF object streams would be a compression/backend feature, not
