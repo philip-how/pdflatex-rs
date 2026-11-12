@@ -1,7 +1,8 @@
 # M3 PDF object streams and xref streams (2026-11-13)
 
 Status: implemented on `t3/pdf-object-stream-output` from merged trial
-`8053562`.  This closes the declared `\pdfobjcompresslevel` deviation: a
+`8053562`, with the latest trial merged before handoff.  This closes the
+declared `\pdfobjcompresslevel` deviation: a
 positive fixed level with PDF >= 1.5 now writes genuine `/ObjStm` containers
 and an `/XRef` stream, with source object numbers and source allocation points.
 The serialized format schema remains **32**; all new writer state is runtime
