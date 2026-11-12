@@ -436,6 +436,10 @@ impl Reader<'_> {
     fn load_objects_raw(&mut self, filter_func: Option<FilterFunc>) -> Result<()> {
         let is_encrypted = self.document.trailer.get(b"Encrypt").is_ok();
         let zero_length_streams = Mutex::new(vec![]);
+        // `(container number, embedded object id, object)`.  A later
+        // incremental update may replace an object that an earlier revision
+        // also stored in an object stream; the cross-reference table, not
+        // file order, selects which stream is authoritative.
         let object_streams = Mutex::new(vec![]);
 
         let entries_filter_map = |(_, entry): (&_, &_)| {
@@ -471,9 +475,18 @@ impl Reader<'_> {
                                 .into_iter()
                                 .filter_map(|(object_id, mut object)| filter_func(object_id, &mut object))
                                 .collect();
-                            object_streams.extend(objects);
+                            object_streams.extend(
+                                objects
+                                    .into_iter()
+                                    .map(|(id, object)| (object_id.0, id, object)),
+                            );
                         } else {
-                            object_streams.extend(obj_stream.objects);
+                            object_streams.extend(
+                                obj_stream
+                                    .objects
+                                    .into_iter()
+                                    .map(|(id, object)| (object_id.0, id, object)),
+                            );
                         }
                     } else if stream.content.is_empty() {
                         let mut zero_length_streams = zero_length_streams.lock().unwrap();
@@ -508,8 +521,19 @@ impl Reader<'_> {
                 .collect();
         }
         
-        // Only add entries, but never replace entries
-        for (id, entry) in object_streams.into_inner().unwrap() {
+        // Only add entries, but never replace entries.  An object number may
+        // have been stored in more than one object stream across incremental
+        // revisions; only the container named by the merged cross-reference
+        // table is authoritative.  Objects with no compressed xref entry keep
+        // lopdf's previous add-if-absent behavior.
+        for (container, id, entry) in object_streams.into_inner().unwrap() {
+            let selected = match self.document.reference_table.get(id.0) {
+                Some(XrefEntry::Compressed { container, .. }) => Some(*container),
+                _ => None,
+            };
+            if selected.is_some_and(|selected| selected != container) {
+                continue;
+            }
             self.document.objects.entry(id).or_insert(entry);
         }
 

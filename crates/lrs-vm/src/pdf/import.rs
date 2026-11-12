@@ -1619,6 +1619,42 @@ mod lifecycle_tests {
 
     const PDF_TEXT: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-text.pdf");
     const PDF_FONTSOURCE: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-fontsource.pdf");
+    const PDF_INFODICT: &[u8] = include_bytes!("../../tests/pdf/assets/pdf-infodict.pdf");
+
+    #[test]
+    fn source_document_selects_the_xref_object_stream_revision() {
+        let source = SourceDocument::open(PDF_INFODICT).expect("open fixture");
+        let info_ref = source
+            .doc
+            .trailer
+            .get(b"Info")
+            .expect("trailer Info")
+            .as_reference()
+            .expect("indirect Info");
+        assert_eq!(info_ref, (5, 0));
+        let info = source.doc.get_dictionary(info_ref).expect("Info dict");
+        assert_eq!(
+            info.get(b"CreationDate").unwrap().as_str().unwrap(),
+            b"D:20010101000000Z"
+        );
+        // The first revision's object stream 6 stores CreationDate in
+        // ModDate; the later xref section selects the replacement in object
+        // stream 8, whose ModDate is a distinct indirect string.
+        let mod_date = info.get(b"ModDate").expect("ModDate");
+        assert_eq!(mod_date.as_reference().unwrap(), (10, 0));
+        assert_eq!(
+            source.resolve(mod_date).unwrap().as_str().unwrap(),
+            b"D:20020202000000Z"
+        );
+        assert_eq!(
+            info.get(b"Subject").unwrap().as_str().unwrap(),
+            b"caf\xe9 direct"
+        );
+        assert_eq!(
+            info.get(b"Keywords").unwrap().as_str().unwrap(),
+            b"\x00\xff\x00\x7f@"
+        );
+    }
 
     fn temp_path(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!("lrs-source-cache-{}-{tag}.pdf", std::process::id()))
@@ -1634,6 +1670,47 @@ mod lifecycle_tests {
         assert!(entry.source.map.is_empty());
         assert!(entry.source.queue.is_empty());
         assert!(entry.source.written.is_empty());
+    }
+
+    #[test]
+    fn released_source_keeps_the_latest_xref_selected_info_dict() {
+        let path = temp_path("infodict");
+        std::fs::write(&path, PDF_INFODICT).unwrap();
+        let name = b"./infodict.pdf".to_vec();
+        let mut cache = SourceCache::default();
+        {
+            let entry = cache
+                .find_add(name.clone(), Some(path.clone()), PDF_INFODICT)
+                .unwrap();
+            seed_map(entry);
+        }
+        let mut entry = cache.take(&name).unwrap();
+        entry.occurrences = -1;
+        cache.finish_write(name.clone(), entry, false);
+        let entry = cache
+            .find_add(name.clone(), Some(path.clone()), PDF_INFODICT)
+            .unwrap();
+        assert!(!entry.released);
+        assert_map_empty(entry);
+        let info_ref = entry
+            .source
+            .doc
+            .trailer
+            .get(b"Info")
+            .unwrap()
+            .as_reference()
+            .unwrap();
+        let info = entry.source.doc.get_dictionary(info_ref).unwrap();
+        assert_eq!(
+            entry
+                .source
+                .resolve(info.get(b"ModDate").unwrap())
+                .unwrap()
+                .as_str()
+                .unwrap(),
+            b"D:20020202000000Z"
+        );
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

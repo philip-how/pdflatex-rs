@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T22:25:55Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T22:32:59Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -149,7 +149,7 @@ Newcompression0PGFmasklifecycle+ignored2pBeamerfixturesallpass; full494/0/18,
 fortest/docmerge. Raw/home/philip/.cache/latex-rs-build-tmp/
 beamer-transparency-2026-11-12/; M3-BEAMER-TRANSPARENCY.md sourceproof.
 DenseNetInfoDictbf2e2122 completedc8e214e59446570cddd4b86c9e8ce30f943dbe5c,
-t3/pdf-import-copy-fidelity, UNMERGED pendingNARROWSolHIGHreaderreview.
+t3/pdf-import-copy-fidelity, scopedHIGH270efeea GO; readerpatchmergedbelow.
 ActualsourceInfo9 livesinstaleObjStm4andfinalxref-selectedObjStm37. lopdf
 keptfirstnumericcontainerobject, genericimportcopywasfaithful. Vendorreader32line
 patchtagscontainerandhonorsmergedcompressedxrefselection. NOdate-keybranch/
@@ -157,9 +157,16 @@ replacementvalues/harnesssuppression. AddedgenericInfoDictdirect/indirect/raw
 bytes/NUL/repeatedinclude/differentDoc/reload/SourceCachecoverage+fixturegen.
 Full497/0/17,338gates,legacy46pass. ActualDenseNet9pages3passes gate+target+
 EVERYPASSaux/allrasters/10InfoDicts sourceexact. Code/testdedce92, laterdocs.
-Readerbase566 lacksnewmainBeamerTESTONLYaddition805; noenginedrops. AfterGO
-mergepreservingbothsets, unionexpected498/0/18. Reviewonlyxrefreader/focused
-fixture/caches, notoldwholePDF/fontarchitecture.
+Readerbase566 lacksnewmainBeamerTESTONLYaddition805; noenginedrops. Rootmerge
+preservesbothsets; finalfullunioncheck498passed0failed18ignored,338gates. Review4targeted
+checks+13independentreplacement/filtercontrols pass; all10DenseNetcopiedInfo
+graphs independentlyverified againstlatestxref. Report
+/home/philip/.cache/latex-rs-build-tmp/inputreader-review-c8e214e/REPORT.md.
+Inheritedfree-entry/tombstoneupstreambehaviorremainsoutsidefix, notrepaired
+orcertifiedbythisscope. No date-key/harness/exemption changes. Source/vendor
+mergedtreeexactc8e214e; finaltestuniononlyaddsexistingmainBeamerfixture.
+Rootfull log /home/philip/.cache/latex-rs-build-tmp/metadata-beamer-union-full.log.
+NorepeatedDenseNetcorpus/legacycampaign ornewGPTaudit.
 Objectstreamoutput9cf65f0f-7fc3-41f7-b1ba-d00c6d9a9d71 active from8053562;
 sourcecontract/runtimeoutputallocationwork, do notpoll/duplicate. Itmustpull
 latesttrialaftermetadatareadermerge. Hardstop00:55Z+checkpoint5minrequired;
