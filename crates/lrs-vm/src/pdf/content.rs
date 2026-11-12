@@ -169,6 +169,11 @@ pub struct ContentBuilder {
     v: i32,
     tj_start_h: i32,
     delta_h: i32,
+    /// `pdf_cur_Tm_a` (`pdftex.web:16079`): the `a` component of the
+    /// current text matrix in thousandths above 1000, or 0 for the identity
+    /// `1 0 0 1` matrix.  Automatically expanded fonts select a horizontal
+    /// scale; switching back resets it to 1.
+    cur_tm_a: i32,
 }
 
 /// Truncate `coord - (n/2)` toward zero, where `n = dimension + 1` and the
@@ -240,6 +245,7 @@ impl ContentBuilder {
             v: origin_v,
             tj_start_h: 0,
             delta_h: 0,
+            cur_tm_a: 0,
         }
     }
 
@@ -285,6 +291,7 @@ impl ContentBuilder {
         self.tj_start_h = self.h;
         self.v = self.origin_v;
         self.delta_h = 0;
+        self.cur_tm_a = 0;
     }
 
     /// `pdf_end_text`: finish the current text section.
@@ -366,39 +373,66 @@ impl ContentBuilder {
         self.last_size6 = size_sp;
     }
 
-    /// `pdf_set_text_pos`: move to `cur_h` and the downward `cur_v`.
-    fn set_text_pos(&mut self, cur_h: i64, cur_v: i64) -> Result<(), ()> {
+    /// `pdf_set_text_pos` (`pdftex.web:16084`): move to `cur_h` and the
+    /// downward `cur_v`.  An expanded font installs the horizontal scaling
+    /// in the text matrix (`Tm`); leaving it emits the identity scale again.
+    fn set_text_pos(&mut self, cur_h: i64, cur_v: i64, tm_a: i32) -> Result<(), ()> {
         let cur_h = i32::try_from(cur_h).map_err(|_| ())?;
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
-        let x = cur_h - self.tj_start_h;
-        let (x_units, x_out) = divide_scaled(x, ONE_HUNDRED_BP, self.digits + 2);
-        let delta_v = self.v as i64 - cur_v as i64;
-        let (v_units, v_out) = if delta_v.unsigned_abs() >= self.min_bp as u64 {
-            let delta_v = i32::try_from(delta_v).map_err(|_| ())?;
-            divide_scaled(delta_v, ONE_HUNDRED_BP, self.digits + 2)
+        self.out.push(b' ');
+        if tm_a != 0 || self.cur_tm_a != 0 {
+            self.push_str(&format_real(1000 + tm_a, 3));
+            self.push_str(" 0 0 1 ");
+            let (x_units, x_out) = divide_scaled(
+                cur_h - self.origin_h,
+                ONE_HUNDRED_BP,
+                self.digits + 2,
+            );
+            self.push_str(&format_real(x_units, self.digits));
+            self.h = self.origin_h + x_out;
+            self.out.push(b' ');
+            let (v_units, v_out) = divide_scaled(
+                self.origin_v - cur_v,
+                ONE_HUNDRED_BP,
+                self.digits + 2,
+            );
+            self.push_str(&format_real(v_units, self.digits));
+            self.v = self.origin_v - v_out;
+            self.push_str(" Tm");
+            self.cur_tm_a = tm_a;
+            debug_assert!(self.cur_tm_a > -1000);
         } else {
-            (0, 0)
-        };
-        self.out.push(b' ');
-        self.push_str(&format_real(x_units, self.digits));
-        self.out.push(b' ');
-        self.push_str(&format_real(v_units, self.digits));
-        self.push_str(" Td");
-        self.h = self.tj_start_h + x_out;
-        self.v -= v_out;
+            let x = cur_h - self.tj_start_h;
+            let (x_units, x_out) = divide_scaled(x, ONE_HUNDRED_BP, self.digits + 2);
+            let delta_v = self.v as i64 - cur_v as i64;
+            let (v_units, v_out) = if delta_v.unsigned_abs() >= self.min_bp as u64 {
+                let delta_v = i32::try_from(delta_v).map_err(|_| ())?;
+                divide_scaled(delta_v, ONE_HUNDRED_BP, self.digits + 2)
+            } else {
+                (0, 0)
+            };
+            self.push_str(&format_real(x_units, self.digits));
+            self.out.push(b' ');
+            self.push_str(&format_real(v_units, self.digits));
+            self.push_str(" Td");
+            self.h = self.tj_start_h + x_out;
+            self.v -= v_out;
+        }
         self.tj_start_h = self.h;
         self.delta_h = 0;
         Ok(())
     }
 
     /// `pdf_begin_string(f)`: start or continue the TJ array for a character
-    /// at `cur_h`/`cur_v` (downward sp coordinates).
+    /// at `cur_h`/`cur_v` (downward sp coordinates).  `tm_a` is the source's
+    /// `get_font_auto_expand_ratio(f)` for this internal font.
     pub fn begin_string(
         &mut self,
         cur_h: i64,
         cur_v: i64,
         font: u32,
         size_sp: i32,
+        tm_a: i32,
     ) -> Result<(), ()> {
         let started_text = !self.doing_text;
         if started_text {
@@ -416,9 +450,34 @@ impl ContentBuilder {
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
         let diff = cur_h as i64 - (self.tj_start_h as i64 + self.delta_h as i64);
         let diff = i32::try_from(diff).map_err(|_| ())?;
-        let (s, s_out) = divide_scaled(diff, self.font_size6, 3);
-        let mut must_set_text_pos =
-            started_text || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64;
+        let (s, s_out) = if self.cur_tm_a == 0 {
+            divide_scaled(diff, self.font_size6, 3)
+        } else {
+            // `pdftex.web:16266-16276`: the TJ adjustment and its cursor
+            // projection are expressed in the unscaled text space, so the
+            // reader's `Tm a` scaling cancels exactly.
+            let s = divide_scaled(
+                round_xn_over_d(diff, 1000, 1000 + self.cur_tm_a),
+                self.font_size6,
+                3,
+            )
+            .0;
+            let mut s_out = 0;
+            if s.unsigned_abs() < TJ_FLUSH_THRESHOLD as u32 {
+                s_out = round_xn_over_d(
+                    round_xn_over_d(self.font_size6, s.abs(), 1000),
+                    1000 + self.cur_tm_a,
+                    1000,
+                );
+                if s < 0 {
+                    s_out = -s_out;
+                }
+            }
+            (s, s_out)
+        };
+        let mut must_set_text_pos = started_text
+            || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64
+            || tm_a != self.cur_tm_a;
         if !must_set_text_pos {
             // A TJ adjustment at or above the source threshold is replaced
             // by an explicit `Td` reset; pdfTeX computes `s` in thousandths
@@ -429,7 +488,7 @@ impl ContentBuilder {
         if must_set_text_pos {
             self.end_string();
             self.set_font(font, size_sp);
-            self.set_text_pos(cur_h as i64, cur_v as i64)?;
+            self.set_text_pos(cur_h as i64, cur_v as i64, tm_a)?;
             s = 0;
         }
         if !self.doing_string {
@@ -460,10 +519,29 @@ impl ContentBuilder {
         }
     }
 
-    /// `adv_char_width`: accumulate the rounded advance in 1/10000 em.
+    /// `adv_char_width` (`pdftex.web:15901`): accumulate the rounded
+    /// advance in 1/10000 em, compensating the current `Tm a` so the
+    /// cursor and the PDF reader stay synchronized.
     pub fn advance_char_width(&mut self, width: i32) {
-        let (_, s_out) = divide_scaled(width, self.font_size6, 4);
-        self.delta_h += s_out;
+        if self.cur_tm_a == 0 {
+            let (_, s_out) = divide_scaled(width, self.font_size6, 4);
+            self.delta_h += s_out;
+        } else {
+            let (s, _) = divide_scaled(
+                round_xn_over_d(width, 1000, 1000 + self.cur_tm_a),
+                self.font_size6,
+                4,
+            );
+            let mut s_out = round_xn_over_d(
+                round_xn_over_d(self.font_size6, s.abs(), 10_000),
+                1000 + self.cur_tm_a,
+                1000,
+            );
+            if s < 0 {
+                s_out = -s_out;
+            }
+            self.delta_h += s_out;
+        }
     }
 
     pub fn print_bp(&mut self, s: i32) {
@@ -573,7 +651,7 @@ mod tests {
         // pdf_begin_string compares pdf_f, which carries the size.
         let mut b = ContentBuilder::new(3, 6_553_600);
         for size in [655_360, 1_310_720, 655_360] {
-            b.begin_string(655_360, 6_553_600, 1, size).unwrap();
+            b.begin_string(655_360, 6_553_600, 1, size, 0).unwrap();
             b.print_char(b'A');
             b.advance_char_width(491_520);
         }
@@ -635,10 +713,10 @@ mod tests {
     fn threshold_after_glyph(diff: i32, size_sp: i32) -> String {
         let width = i32::try_from(491_520i64 * size_sp as i64 / 655_360).unwrap();
         let mut b = ContentBuilder::new(3, 6_553_600);
-        b.begin_string(0, 6_553_600, 1, size_sp).unwrap();
+        b.begin_string(0, 6_553_600, 1, size_sp, 0).unwrap();
         b.print_char(b'A');
         b.advance_char_width(width);
-        b.begin_string(width as i64 + diff as i64, 6_553_600, 1, size_sp)
+        b.begin_string(width as i64 + diff as i64, 6_553_600, 1, size_sp, 0)
             .unwrap();
         b.print_char(b'B');
         b.end_text();
@@ -679,10 +757,10 @@ mod tests {
         // adjustments are printed, never the font-relative flush decision.
         for digits in 0..=4 {
             let mut b = ContentBuilder::new(digits, 6_553_600);
-            b.begin_string(0, 6_553_600, 1, 655_360).unwrap();
+            b.begin_string(0, 6_553_600, 1, 655_360, 0).unwrap();
             b.print_char(b'A');
             b.advance_char_width(491_520);
-            b.begin_string(491_520 + 21_474_836, 6_553_600, 1, 655_360)
+            b.begin_string(491_520 + 21_474_836, 6_553_600, 1, 655_360, 0)
                 .unwrap();
             b.print_char(b'B');
             b.end_text();
