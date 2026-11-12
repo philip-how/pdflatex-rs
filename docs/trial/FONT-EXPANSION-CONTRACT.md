@@ -11,8 +11,8 @@ persistence, and `copy_expand_params` aliasing (`17469-17481`). A grep confirms 
 implementation in `lrs-vm`.
 It did **not** cover `auto_expand_font`, PDF `Tm`/resource sharing, or the
 dump/runtime split below. Two corrections to its proposed storage: `FontInfo`
-is serialized in `FormatState` (`snapshot.rs:98`, `dump.rs:155-172`), so adding
-code tables there would dump state pdfTeX does not dump; and `ASSIGN_FONT_INT`
+is serialized in `FormatState` (`snapshot.rs:98`, `dump.rs:155-172`), so blindly
+round-tripping code bindings there would preserve values pdfTeX resets; and `ASSIGN_FONT_INT`
 currently handles only chr 0/1 (`assign.rs:806-819`, `scan.rs:621-634`), not
 the lp/rp/ef codes 2/3/4 (`pdftex.web:3783-3785`, `32284-32296`).
 
@@ -126,7 +126,13 @@ not duplicated.
 
 ## Unknowns / limits
 
-Format-reload of code tables was source-analysed, not oracle-tested; the
-base-index arrays are not dumped, but `pdf_mem` is. Alias behaviour after
+Manager oracle follow-up: both actual INITEX dump and reload exit 0.
+`lp/rp/ef` read `321/654/567` before dump, then `0/0/1000` after reload.
+The input pair is `font-expansion-probes/fmt-init.tex` / `fmt-load.tex`;
+run pinned `pdftex -ini -etex -jobname=codes fmt-init.tex`, then
+`pdftex -fmt=./codes fmt-load.tex` in a scratch directory. Evidence:
+`/tmp/lrs-fontcode-dump-oracle-5yo8pm47/`. The per-font bindings reset even
+though `pdf_mem` is dumped. Group-global semantics remain distinct.
+Alias behaviour after
 expansion is source-defined, not separately probed. Exact rounding of
 `divide_scaled`/`ext_xn_over_d` ratios and VF/PK paths remain unverified.

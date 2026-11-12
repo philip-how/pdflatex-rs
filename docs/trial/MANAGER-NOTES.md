@@ -14,8 +14,17 @@ Freeexceptionexplicit: opencode/deepseek-v4.1-flash-free permittedSMALLbounded
 jobsduringpaidpauses, scarcequota, no automaticpaidfallbackorotherbypass.
 Nextprimarypaidtaskgenuinefontcodes+protrusionlevels1AND2, sourceverifyfree
 reportbeforecoding; schema29 reservedfornewfonttables/margin-node layout.
-Separatebounded20minsource-study ofexpansion provides nextcontract only,
-noenginechanges orsharedschema. BatchSolHIGHaftercoherentimplementation;
+Expansion study38bf4b1c completed499d8ae5 in4minutes, report+3oracleinputs
+merged docs/trial/FONT-EXPANSION-CONTRACT.md (noenginechanges). Manager
+verifiedconsequentialdumpclaimwithactualsource:INITEXBEFORE321/654/567,
+reloadAFTER0/0/1000,bothexit0; /tmp/lrs-fontcode-dump-oracle-5yo8pm47.
+Twoinputfixtures added; grouping-global isNOTformat-persistentbinding.
+Originalprimarybrief incorrectlyaskedcodepersistence; correctedvia steer to
+running0d00d149-44cf-4b96-ad4a-e632298a0158 withactualproof, ordinaryload
+mustresetbindings/defaults. Structural snapshotcontractexplicit; schema29
+stillrequirednewmargin-node/layout. Typedplacementchoice notdictated so long
+asnormaldump/loadmatches. No polling/duplicatereview. Expansionfullcode
+waitsforprotrusiontypedAPI toavoidcompetingfont/paragraphchanges. BatchSolHIGHaftercoherentimplementation;
 no dummyassignmentstofakepackagecompat, nofullmicrotypeclaimbeforegates.
 Currentmain1604228, reviewedengine9657acf5/code8bf8fa6 schema28.
 Freeboundedresearch22d4ab18 completed in4minutes: d327d5a6 report
