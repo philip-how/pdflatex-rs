@@ -184,5 +184,12 @@ The `[expansion=false]` control passes the same gates.  Evidence:
 - The short-display/box-dump expansion annotation is implemented for
   diagnostics; exact byte identity of every exotic dump statistic remains
   outside the parity claim.
+- `\fontdimen` growth is accepted only on the last font, as in the source.
+  If that last font shares a persistent table with an earlier font, the new
+  words are appended to that shared table.  The pinned source computes
+  `fmem_ptr` offsets and can write a disjoint word in that corner; this port
+  deliberately keeps ordinary table semantics instead of emulating
+  source-unsafe memory aliasing.  No ordinary retained fixture reaches that
+  corner.
 - Default microtype is evidenced separately in the final report; a further
   real package gap, if any, is reported rather than hidden with a stub.
