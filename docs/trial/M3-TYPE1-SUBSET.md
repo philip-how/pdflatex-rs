@@ -153,7 +153,8 @@ program.
 - PFA subsetting (hex eexec) is not implemented and fails visibly; pinned CM/EC
   fonts are PFB.  Synthetic Type 1 fonts (`dup/Subrs` layouts) remain
   unsupported and fail visibly rather than being rewritten incorrectly.
-- VF/TTF/PK, synthesized fonts,
+- VF packet execution now feeds this subsetter through its local physical
+  fonts (`M3-VIRTUAL-FONTS.md`); TTF/PK, synthesized fonts,
   slant/extend and non-embedded fonts remain explicit boundaries.
 - No byte-identical whole-PDF claim: object numbers, xref streams and
   compression still legitimately differ.

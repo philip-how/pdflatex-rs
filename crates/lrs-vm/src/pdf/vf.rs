@@ -95,7 +95,8 @@ impl VfError {
 /// `store_scaled`: the source first interprets the argument as a signed
 /// integer and only then decomposes its bytes.
 pub fn store_scaled_f(sq: i32, z: i32) -> Result<i32, VfError> {
-    if z >= 1_000_000_000 {
+    if z >= 0x0800_0000 {
+        // WEB `@'1000000000` is octal 1000000000 = 2^27 (2048pt).
         return Err(VfError::new("font", "size is too large"));
     }
     let mut zz = z as i64;
@@ -206,7 +207,9 @@ impl<'a> Bytes<'a> {
             first as i32
         };
         for _ in 1..k {
-            value = value * 256 + self.byte()? as i32;
+            // WEB integer arithmetic is modulo 2^32; keep malformed
+            // four-byte operands from panicking a debug build.
+            value = value.wrapping_mul(256).wrapping_add(self.byte()? as i32);
         }
         Ok(value)
     }
@@ -479,7 +482,9 @@ impl<'a> PacketReader<'a> {
             first as i32
         };
         for _ in 1..k {
-            value = value * 256 + self.byte()? as i32;
+            // WEB integer arithmetic is modulo 2^32; keep malformed
+            // four-byte operands from panicking a debug build.
+            value = value.wrapping_mul(256).wrapping_add(self.byte()? as i32);
         }
         Ok(value)
     }
@@ -650,6 +655,11 @@ mod tests {
         assert_eq!(
             store_scaled_f(0x7F00_0000, 655_360).unwrap_err().tag,
             "store_scaled_f"
+        );
+        // Source `@'1000000000` is octal 2^27, the 2048pt font-size limit.
+        assert_eq!(
+            store_scaled_f(1 << 20, 0x0800_0000).unwrap_err().message,
+            "size is too large"
         );
     }
 
