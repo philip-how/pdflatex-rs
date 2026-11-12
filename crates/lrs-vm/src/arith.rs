@@ -34,25 +34,30 @@ pub fn nx_plus_y(n: i32, x: i32, y: i32, arith_error: &mut bool) -> i32 {
 }
 
 /// `x_over_n` (§454).  Returns the quotient and sets `remainder` through the
-/// second return value.
+/// second return value.  When `n` is negative the source negates the dividend
+/// as well as the divisor, keeping the quotient's sign; only `remainder` is
+/// negated again at the end.
 pub fn x_over_n(x: i32, n: i32, arith_error: &mut bool) -> (i32, i32) {
     if n == 0 {
         *arith_error = true;
         return (0, x);
     }
+    let mut x = x as i64;
+    let mut n = n as i64;
     let negative = n < 0;
-    let n = (n as i64).abs();
-    let x = x as i64;
-    let (q, r) = if x >= 0 {
+    if negative {
+        x = -x;
+        n = -n;
+    }
+    let (q, mut r) = if x >= 0 {
         (x / n, x % n)
     } else {
         (-((-x) / n), -((-x) % n))
     };
     if negative {
-        (q as i32, -r as i32)
-    } else {
-        (q as i32, r as i32)
+        r = -r;
     }
+    (q as i32, r as i32)
 }
 
 /// §108: `inf_bad`, the infinitely bad value.
@@ -125,6 +130,23 @@ pub fn xn_over_d(x: i32, n: i32, d: i32, arith_error: &mut bool) -> (i32, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn x_over_n_matches_tex_vectors() {
+        // §454: a negative divisor first negates the dividend, so the
+        // quotient keeps its sign and only the remainder is negated again.
+        let mut e = false;
+        assert_eq!(x_over_n(7, 2, &mut e), (3, 1));
+        assert_eq!(x_over_n(-7, 2, &mut e), (-3, -1));
+        assert_eq!(x_over_n(7, -2, &mut e), (-3, 1));
+        assert_eq!(x_over_n(-7, -2, &mut e), (3, -1));
+        assert_eq!(x_over_n(1, -1, &mut e), (-1, 0));
+        assert_eq!(x_over_n(-1, -1, &mut e), (1, 0));
+        assert_eq!(x_over_n(0, -3, &mut e), (0, 0));
+        assert!(!e);
+        assert_eq!(x_over_n(1, 0, &mut e), (0, 1));
+        assert!(e);
+    }
 
     #[test]
     fn badness_matches_tex_vectors() {

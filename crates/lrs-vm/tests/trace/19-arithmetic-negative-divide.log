@@ -1,0 +1,47 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**19-arithmetic-negative-divide.tex
+(./19-arithmetic-negative-divide.tex (./prelude.tex)
+> -3.
+l.4 \count0=-7 \divide\count0 by 2 \showthe\count0
+                                                  
+
+> -3.
+l.5 \count0=7 \divide\count0 by -2 \showthe\count0
+                                                  
+
+> 3.
+l.6 ...nt0=-7 \divide\count0 by -2 \showthe\count0
+                                                  
+
+> -3.5pt.
+l.7 ...n0=-7pt \divide\dimen0 by 2 \showthe\dimen0
+                                                  
+
+> -3.5pt.
+l.8 ...n0=7pt \divide\dimen0 by -2 \showthe\dimen0
+                                                  
+
+> 3.5pt.
+l.9 ...0=-7pt \divide\dimen0 by -2 \showthe\dimen0
+                                                  
+
+> 3.5pt plus 1.0pt minus -1.5pt.
+l.10 ...nus 3pt \divide\skip0 by -2 \showthe\skip0
+                                                  
+
+> 3.
+l.12 \count0=7 \divide\count0 by 2 \showthe\count0
+                                                  
+
+> 3.5pt.
+l.13 ...n0=7pt \divide\dimen0 by 2 \showthe\dimen0
+                                                  
+
+> 3.5pt plus 1.0pt minus 1.5pt.
+l.14 ...inus 3pt \divide\skip0 by 2 \showthe\skip0
+                                                  
+
+ )
+No pages of output.

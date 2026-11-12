@@ -855,6 +855,13 @@ fn s1_page_media_rules_shifts_and_depth() {
 }
 
 #[test]
+fn negative_divisor_keeps_quotient_sign_in_page_geometry() {
+    let run = run_ok("s1c", "s1c-negative-divide");
+    verify_against_oracle(&run);
+    assert_one_page_summary(&run);
+}
+
+#[test]
 fn running_rules_negative_parent_and_uncompressed_stream() {
     let run = run_ok("s1b", "s1b-running");
     verify_against_oracle(&run);
