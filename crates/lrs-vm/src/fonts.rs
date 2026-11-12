@@ -284,6 +284,13 @@ pub struct FontInfo {
     /// source's per-font count (an extension of the last font does not raise
     /// an earlier alias's advertised count).
     pub param_count: usize,
+    /// `font_glue[f]`: the lazily built interword glue specification.
+    /// `None` is the source's `null` pointer.  The cache belongs to this
+    /// exact font, not to its (possibly shared) `param_base` table; a write
+    /// to parameter 2, 3 or 4 through one font clears only that font's
+    /// entry (`pdftex.web:13499-13504`).  pdfTeX also dumps this pointer
+    /// (`pdftex.web:33128`), so it is part of the serialized font record.
+    pub font_glue: Option<GlueSpec>,
     pub hyphen_char: i32,
     pub skew_char: i32,
     /// `font_bchar` (`NON_CHAR` when there is none).
@@ -319,6 +326,7 @@ impl FontInfo {
             exten: Vec::new(),
             param_table: FontParamTableId::UNASSIGNED,
             param_count: 7,
+            font_glue: None,
             hyphen_char: b'-' as i32,
             skew_char: -1,
             bchar: NON_CHAR,
@@ -770,6 +778,7 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<ParsedFon
             exten,
             param_table: FontParamTableId::UNASSIGNED,
             param_count,
+            font_glue: None,
             hyphen_char: 0,
             skew_char: 0,
             bchar,
@@ -818,6 +827,9 @@ impl State {
         let mut info = parsed.info;
         info.param_table = self.alloc_font_param_table(parsed.params);
         info.param_count = self.font_param_tables[info.param_table.index()].values.len();
+        // `read_font_info` ends with `font_glue[f]:=null` (`13431`): a real
+        // TFM never inherits a caller-supplied cache.
+        info.font_glue = None;
         let id = FontId(self.fonts.len() as u32);
         self.fonts.push(info);
         id
@@ -857,6 +869,32 @@ impl crate::Vm {
             return None;
         }
         self.font_param_values(id)?.get(n as usize - 1).copied()
+    }
+
+    /// `@<Find the glue specification...@>` (`pdftex.web:29102-29109`).
+    ///
+    /// The first interword space for a font copies parameters 2, 3 and 4
+    /// from its `param_base` table into a per-font cache; later spaces reuse
+    /// the cache even when another font sharing that table changes the
+    /// values.  Only [`Self::find_font_dimen`]'s `writing` path clears the
+    /// entry, and only for the font named in the assignment.
+    pub(crate) fn interword_font_glue(&mut self, font: FontId) -> GlueSpec {
+        if let Some(glue) = self.fonts[font.0 as usize].font_glue {
+            return glue;
+        }
+        let p = |n: usize| self.font_param(font, n as i32).unwrap_or(0);
+        let glue = GlueSpec {
+            width: p(2),
+            stretch: p(3),
+            shrink: p(4),
+            stretch_order: 0,
+            shrink_order: 0,
+            // A font-backed interword glue is a fresh specification, never
+            // the shared `zero_glue` (`new_spec(zero_glue)`).
+            shared_zero: false,
+        };
+        self.fonts[font.0 as usize].font_glue = Some(glue);
+        glue
     }
 
     /// §455: one em of the current font (a zero parameter never occurs in a
@@ -946,6 +984,14 @@ impl crate::Vm {
             return None;
         }
         let n = n as usize;
+        // §575 (`pdftex.web:13499-13504`): a write to space, stretch or
+        // shrink drops only the named font's cached interword glue.  The
+        // shared parameter table is not the cache identity, so other fonts
+        // aliasing it keep their cached specification.  The source does this
+        // before its bounds checks, hence before the assignment.
+        if writing && (2..=4).contains(&n) {
+            self.fonts[fi].font_glue = None;
+        }
         if n > params {
             if fi < last {
                 self.font_dimen_error(fi);
@@ -967,7 +1013,6 @@ impl crate::Vm {
             }
             self.fonts[fi].param_count = n;
         }
-        let _ = writing;
         Some((fi, n - 1))
     }
 

@@ -857,6 +857,43 @@ mod tests {
     }
 
     #[test]
+    fn auto_expansion_copies_the_interword_glue_cache_once() {
+        let (mut vm, base) = vm_with_font();
+        vm.set_font_param(base.0 as usize, 1, 111);
+        vm.set_font_param(base.0 as usize, 2, 222);
+        vm.set_font_param(base.0 as usize, 3, 333);
+        let cached = vm.interword_font_glue(base);
+        assert_eq!((cached.width, cached.stretch, cached.shrink), (111, 222, 333));
+        vm.font_expand.entry(base).auto_expand = true;
+
+        // `font_glue[k] := font_glue[f]` (`pdftex.web:17432`): the new
+        // variant starts with the base's cached values even when they no
+        // longer equal the shared parameter words.
+        vm.set_font_param(base.0 as usize, 1, 777);
+        let expanded = vm.auto_expand_font(base, 20);
+        assert_eq!(vm.font(expanded).font_glue, Some(cached));
+        assert_eq!(vm.font(expanded).param_table, vm.font(base).param_table);
+
+        // The cache is per font.  Clearing the base entry and reusing the
+        // variant through `copy_expand_params` must not rewrite it.
+        vm.fonts[base.0 as usize].font_glue = None;
+        vm.copy_expand_params(expanded, base, 20);
+        assert_eq!(vm.font(expanded).font_glue, Some(cached));
+
+        // A real TFM starts with `font_glue[f]:=null` even if a caller
+        // supplied a stale cache in the parsed record.
+        let mut fresh_info = FontInfo::null();
+        fresh_info.name = "fresh".to_string();
+        fresh_info.id_text = "fresh".to_string();
+        fresh_info.font_glue = Some(cached);
+        let fresh = vm.install_parsed_font(ParsedFont {
+            info: fresh_info,
+            params: vec![0; 7],
+        });
+        assert_eq!(vm.font(fresh).font_glue, None);
+    }
+
+    #[test]
     fn expansion_code_tables_alias_the_base_font() {
         let (mut vm, base) = vm_with_font();
         vm.font_expand.entry(base).step = 5;

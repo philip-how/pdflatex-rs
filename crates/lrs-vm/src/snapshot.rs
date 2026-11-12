@@ -734,12 +734,22 @@ mod tests {
         let table = vm.font(base).param_table;
         assert_eq!(vm.font(expanded).param_table, table);
 
+        // The interword glue cache is per font, not per shared parameter
+        // table: filling it after the auto variant was created must not
+        // propagate, and the snapshot must preserve that difference next to
+        // the shared `param_base` identity.
+        let base_glue = vm.interword_font_glue(base);
+        assert_eq!(vm.font(base).font_glue, Some(base_glue));
+        assert_eq!(vm.font(expanded).font_glue, None);
+
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
         assert_eq!(state.fonts[base.0 as usize].param_table, table);
         assert_eq!(state.fonts[expanded.0 as usize].param_table, table);
         assert_eq!(state.font_param_values(base).unwrap()[5], 777);
         assert_eq!(state.font_param_values(expanded).unwrap()[5], 777);
+        assert_eq!(state.fonts[base.0 as usize].font_glue, Some(base_glue));
+        assert_eq!(state.fonts[expanded.0 as usize].font_glue, None);
     }
 
     #[test]

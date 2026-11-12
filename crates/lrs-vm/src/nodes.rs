@@ -3443,24 +3443,18 @@ impl Vm {
         }
     }
 
-    /// §1032: `append_normal_space`.  A zero `\spaceskip` uses the current
-    /// font's space, stretch and shrink parameters.
-    pub fn interword_space(&self) -> GlueSpec {
+    /// §1032: `append_normal_space`.  A nonzero `\spaceskip` bypasses the
+    /// font entirely.  Otherwise use the current font's cached space,
+    /// stretch and shrink specification: pdfTeX fills `font_glue[cur_font]`
+    /// lazily from `param_base` and reuses it until a 2..=4 write through
+    /// that exact font clears the entry (`pdftex.web:29102-29109`).
+    pub fn interword_space(&mut self) -> GlueSpec {
         let skip = self.eqtb.glue_par(SPACE_SKIP_CODE);
         if skip != GlueSpec::default() {
             return skip;
         }
         let f = self.eqtb.cur_font();
-        let p = |n: usize| self.font_param(f, n as i32).unwrap_or(0);
-        GlueSpec {
-            width: p(2),
-            stretch: p(3),
-            shrink: p(4),
-            stretch_order: 0,
-            shrink_order: 0,
-            // Font-backed interword glue is a fresh specification.
-            shared_zero: false,
-        }
+        self.interword_font_glue(f)
     }
 
     /// §645: `scan_rule_spec`.

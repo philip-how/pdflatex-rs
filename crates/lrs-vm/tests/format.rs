@@ -88,7 +88,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 30);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 31);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -440,6 +440,265 @@ fn fontdimen_extension_bounds_and_grouping_match_source() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Permanent repro from `/tmp/param-review-crosscase/REVIEW.md`: the
+/// interword glue cache belongs to each font, so writing the shared
+/// `\fontdimen2` through the base font changes the alias's parameter read
+/// but not its already cached spacing.  A same-value write through the
+/// alias itself is still a write and invalidates only that font's cache.
+#[test]
+fn base_font_parameter_write_keeps_expanded_alias_cached_spacing() {
+    let dir = temp_dir("font-glue-alias");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\pdffontexpand\\a 20 20 5 autoexpand\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+    );
+    assert!(
+        out.status.success(),
+        "format build failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    fs::write(
+        dir.join("load.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{CACHED=\\the\\wd0}\n\
+         \\fontdimen2\\a=7pt\n\
+         \\message{PARAM=\\the\\fontdimen2\\ex}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{OTHER-WRITE=\\the\\wd0}\n\
+         \\fontdimen2\\ex=\\fontdimen2\\ex\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{OWN-WRITE=\\the\\wd0}\n\
+         \\end\n",
+    )
+    .expect("load source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=build",
+            "load.tex",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "format load failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(dir.join("load.log")).expect("load log");
+    for expected in [
+        "CACHED=14.10005pt",
+        "PARAM=7.0pt",
+        "OTHER-WRITE=14.10005pt",
+        "OWN-WRITE=17.76672pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// pdfTeX dumps `font_glue[k]` (`pdftex.web:33128`), so a cache populated
+/// before `\dump` must still decide the base font's spacing after load even
+/// though a later alias write changed the shared parameter words.  The
+/// expanded variant created after load starts from that dumped cache but a
+/// write through it invalidates only its own entry.
+#[test]
+fn font_glue_cache_populated_before_dump_survives_load() {
+    let dir = temp_dir("font-glue-dump");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\pdffontexpand\\a 20 20 5 autoexpand\n\
+         \\setbox0=\\hbox{\\a x x}\\message{BUILD-CACHE=\\the\\wd0}\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+    );
+    assert!(
+        out.status.success(),
+        "format build failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let build_log = fs::read_to_string(dir.join("build.log")).expect("build log");
+    assert!(
+        build_log.contains("BUILD-CACHE=13.88893pt"),
+        "cache was not populated before the dump:\n{build_log}"
+    );
+
+    fs::write(
+        dir.join("load.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\fontdimen2\\ex=7pt\n\
+         \\setbox0=\\hbox{\\a x x}\\message{PERSIST-A=\\the\\wd0}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{EX-NEW=\\the\\wd0}\n\
+         \\end\n",
+    )
+    .expect("load source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=build",
+            "load.tex",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "format load failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(dir.join("load.log")).expect("load log");
+    for expected in ["PERSIST-A=13.88893pt", "EX-NEW=17.76672pt"] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// The cached specification carries width, stretch and shrink from the
+/// values at first use.  Parameter 7 (`\fontdimen7`, the extra sentence
+/// space) is deliberately not cached and is read from `param_base` at each
+/// use.  A nonzero `\spaceskip`/`\xspaceskip` bypasses the cache without
+/// overwriting it.
+#[test]
+fn font_glue_cache_tracks_stretch_shrink_extra_space_and_skip_overrides() {
+    let dir = temp_dir("font-glue-profile");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\pdffontexpand\\a 20 20 5 autoexpand\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+    );
+    assert!(
+        out.status.success(),
+        "format build failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    fs::write(
+        dir.join("load.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{CACHED=\\the\\wd0}\n\
+         \\message{READ=\\the\\fontdimen2\\ex/\\the\\fontdimen3\\ex/\\the\\fontdimen4\\ex}\n\
+         \\fontdimen6\\a=20pt\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{QUAD-WRITE=\\the\\wd0}\n\
+         \\fontdimen2\\a=7pt \\fontdimen3\\a=100pt \\fontdimen4\\a=50pt\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{OTHER=\\the\\wd0}\n\
+         \\setbox0=\\hbox to 20pt{\\ex x x}\\message{SPREAD=\\the\\wd0}\n\
+         \\setbox0=\\hbox to 10pt{\\ex x x}\\message{SHRUNK=\\the\\wd0}\n\
+         \\fontdimen7\\a=11pt\n\
+         \\sfcode`\\.=3000\n\
+         \\setbox0=\\hbox{\\ex x. x}\\message{SENT11=\\the\\wd0}\n\
+         \\fontdimen7\\a=0pt\n\
+         \\setbox0=\\hbox{\\ex x. x}\\message{SENT0=\\the\\wd0}\n\
+         \\spaceskip=5pt plus 2pt minus 1pt\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{SPACESKIP=\\the\\wd0}\n\
+         \\spaceskip=0pt\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{AFTER-SPACESKIP=\\the\\wd0}\n\
+         \\xspaceskip=6pt plus 1pt\n\
+         \\setbox0=\\hbox{\\ex x. x}\\message{XSKIP=\\the\\wd0}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{AFTER-XSKIP=\\the\\wd0}\n\
+         \\xspaceskip=0pt\n\
+         \\fontdimen2\\ex=\\fontdimen2\\ex \\fontdimen3\\ex=\\fontdimen3\\ex \\fontdimen4\\ex=\\fontdimen4\\ex\n\
+         \\setbox0=\\hbox to 20pt{\\ex x x}\\message{SPREAD2=\\the\\wd0}\n\
+         \\setbox0=\\hbox to 10pt{\\ex x x}\\message{SHRUNK2=\\the\\wd0}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{OWN=\\the\\wd0}\n\
+         \\setbox0=\\hbox{\\ex x. x}\\message{SENT-OWN=\\the\\wd0}\n\
+         \\end\n",
+    )
+    .expect("load source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=build",
+            "load.tex",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "format load failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(dir.join("load.log")).expect("load log");
+    for expected in [
+        "CACHED=14.10005pt",
+        "READ=3.33333pt/1.66666pt/1.11111pt",
+        "QUAD-WRITE=14.10005pt",
+        "OTHER=14.10005pt",
+        "SPREAD=20.0pt",
+        "SHRUNK=10.0pt",
+        "SENT11=27.9334pt",
+        "SENT0=16.9334pt",
+        "SPACESKIP=15.76672pt",
+        "AFTER-SPACESKIP=14.10005pt",
+        "XSKIP=19.60007pt",
+        "AFTER-XSKIP=14.10005pt",
+        "SPREAD2=20.0pt",
+        "SHRUNK2=10.0pt",
+        "OWN=17.76672pt",
+        "SENT-OWN=20.60007pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    // Before the self-writes the cached stretch/shrink are still the small
+    // original values, so both fixed-width boxes are underfull/overfull.
+    // After the self-write invalidates the cache the widened values cover
+    // both targets silently.
+    assert!(
+        log.contains("Underfull \\hbox (badness 4429)"),
+        "cached stretch was not used:\n{log}"
+    );
+    assert!(
+        log.contains("Overfull \\hbox (2.98894pt too wide)"),
+        "cached shrink was not used:\n{log}"
+    );
+    assert_eq!(
+        log.matches("Underfull \\hbox").count(),
+        1,
+        "unexpected underfull diagnostics:\n{log}"
+    );
+    assert_eq!(
+        log.matches("Overfull \\hbox").count(),
+        1,
+        "unexpected overfull diagnostics:\n{log}"
+    );
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn reload_restores_state_and_prints_preloaded_banner() {
     let dir = temp_dir("reload");
@@ -775,7 +1034,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 30"),
+        stderr.contains("has format version 2, expected 31"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -783,12 +1042,13 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 30 adds the persistent font-parameter table pool; schema 29
-    // added the serialized MarginKern node and schema 28 the special-whatsit
-    // late flag.  Every earlier header must be rejected rather than misread
-    // under the new field layout.
+    // Schema 31 adds the dumped per-font interword glue cache; schema 30
+    // added the persistent font-parameter table pool, schema 29 the
+    // serialized MarginKern node and schema 28 the special-whatsit late flag.
+    // Every earlier header must be rejected rather than misread under the
+    // new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=29 {
+    for version in 0u32..=30 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -807,7 +1067,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 30")),
+            stderr.contains(&format!("has format version {version}, expected 31")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }
