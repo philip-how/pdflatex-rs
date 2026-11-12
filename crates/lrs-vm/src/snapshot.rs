@@ -101,6 +101,11 @@ pub(crate) struct FormatState {
     /// public format-load state.  They therefore never become persistent
     /// just because `FontInfo` is serialized here.
     pub fonts: Vec<crate::fonts::FontInfo>,
+    /// Persistent `param_base` blocks.  This pool is *inside* the format
+    /// state because pdfTeX dumps each font's `param_base` index: automatic
+    /// expansion aliases survive dump/load even though `pdf_font_blink` and
+    /// `pdf_font_auto_expand` do not.
+    pub font_params: Vec<crate::fonts::FontParamTable>,
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenRef>,
     pub cond: crate::cond::CondStack,
@@ -233,6 +238,7 @@ impl FormatState {
             display_prefix,
             font_in_short_display,
             fonts,
+            font_params,
             hyph,
             param_stack,
             cond,
@@ -396,6 +402,7 @@ impl FormatState {
             display_prefix,
             font_in_short_display,
             fonts,
+            font_params,
             hyph,
             param_stack,
             cond,
@@ -590,6 +597,7 @@ impl FormatState {
             display_prefix: self.display_prefix,
             font_in_short_display: self.font_in_short_display,
             fonts: self.fonts,
+            font_params: self.font_params,
             hyph: self.hyph,
             param_stack,
             cond: self.cond,
@@ -708,6 +716,31 @@ mod tests {
     use super::*;
     use crate::Vm;
     use crate::ids::{FontId, TokenList};
+
+    #[test]
+    fn persistent_font_param_aliases_survive_a_structural_snapshot() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let mut info = crate::fonts::FontInfo::null();
+        info.name = "base".to_string();
+        info.id_text = "base".to_string();
+        let base = vm.install_parsed_font(crate::fonts::ParsedFont {
+            info,
+            params: vec![0, 1, 2, 3, 4, 5, 6],
+        });
+        vm.font_expand.entry(base).auto_expand = true;
+        let expanded = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(expanded, base, 20);
+        vm.set_font_param(base.0 as usize, 5, 777);
+        let table = vm.font(base).param_table;
+        assert_eq!(vm.font(expanded).param_table, table);
+
+        let format = FormatState::capture(vm.state);
+        let state = format.restore().unwrap();
+        assert_eq!(state.fonts[base.0 as usize].param_table, table);
+        assert_eq!(state.fonts[expanded.0 as usize].param_table, table);
+        assert_eq!(state.font_param_values(base).unwrap()[5], 777);
+        assert_eq!(state.font_param_values(expanded).unwrap()[5], 777);
+    }
 
     #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {

@@ -161,6 +161,12 @@ impl Vm {
     /// its base font and alias the lp/rp/ef code tables.  pdfTeX lazily
     /// creates the base tables here with defaults 0/0/1000; the typed
     /// `FontCodeStore` handle keeps the aliasing explicit.
+    ///
+    /// This procedure does **not** touch `param_base` or any metric table.
+    /// The source only assigns `param_base[k] := param_base[f]` in
+    /// `auto_expand_font` (`17440`); `tfm_lookup` may reuse a real TFM or an
+    /// older synthesized variant, whose persistent parameter table must stay
+    /// exactly as dumped/reused even when `pdf_font_blink` is rebound here.
     pub(crate) fn copy_expand_params(&mut self, k: FontId, f: FontId, e: i32) {
         let base_code = self.font_codes.ensure(f);
         self.font_codes.bind(k, base_code);
@@ -168,21 +174,6 @@ impl Vm {
             Some(info) => (info.step, info.auto_expand),
             None => (0, false),
         };
-        if auto_expand && k != f {
-            // `auto_expand_font` points these bases at the base font's
-            // `font_info` words; the dump preserves that sharing through the
-            // base indices even though `pdf_font_blink` is runtime-only.  A
-            // reused dumped variant must therefore re-sync the shared tables
-            // with the current base values.
-            let base = self.fonts[f.0 as usize].clone();
-            let target = &mut self.fonts[k.0 as usize];
-            target.heights = base.heights;
-            target.depths = base.depths;
-            target.lig_kern = base.lig_kern;
-            target.exten = base.exten;
-            target.params = base.params;
-            target.char_info = base.char_info;
-        }
         let info = self.font_expand.entry(k);
         info.expand_ratio = e;
         info.step = step;
@@ -223,17 +214,18 @@ impl Vm {
         }
         let area = self.font(font).area.clone();
         match read_font_info(&name, &area, size) {
-            Ok(mut info) => {
+            Ok(mut parsed) => {
                 let used: usize = self.fonts.iter().map(|f| f.words).sum();
-                if self.font_ptr().0 as usize == FONT_MAX || used + info.words > FONT_MEM_SIZE {
+                if self.font_ptr().0 as usize == FONT_MAX
+                    || used + parsed.info.words > FONT_MEM_SIZE
+                {
                     self.report_font_no_room(CsId(null_cs()), &name, &area, size);
                     FontId::NULL
                 } else {
-                    info.id_text = self.font(font).id_text.clone();
-                    info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
-                    info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
-                    self.fonts.push(info);
-                    let k = self.font_ptr();
+                    parsed.info.id_text = self.font(font).id_text.clone();
+                    parsed.info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+                    parsed.info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+                    let k = self.install_parsed_font(parsed);
                     self.copy_expand_params(k, font, e);
                     k
                 }
@@ -690,7 +682,7 @@ impl Vm {
         if code == 0 {
             return 0;
         }
-        let quad = self.font(font).params.get(5).copied().unwrap_or(0);
+        let quad = self.font_param(font, 6).unwrap_or(0);
         round_xn_over_d(quad, code as i32, 1000)
     }
 }
@@ -709,7 +701,7 @@ fn null_cs() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fonts::{CharInfo, Exten, FontInfo, LigKern};
+    use crate::fonts::{CharInfo, Exten, FontInfo, LigKern, ParsedFont};
 
     fn vm_with_font() -> (Vm, FontId) {
         let mut vm = Vm::new(0, true).expect("vm");
@@ -758,9 +750,11 @@ mod tests {
         info.lig_kern = vec![LigKern::default()];
         info.kern = vec![-7, 7];
         info.exten = vec![Exten::default()];
-        info.params = vec![0; 7];
-        vm.fonts = vec![FontInfo::null(), info];
-        (vm, FontId(1))
+        let base = vm.install_parsed_font(ParsedFont {
+            info,
+            params: vec![0; 7],
+        });
+        (vm, base)
     }
 
     #[test]
@@ -775,7 +769,12 @@ mod tests {
         assert_eq!(vm.font(plus).depths, vm.font(base).depths);
         assert_eq!(vm.font(plus).lig_kern, vm.font(base).lig_kern);
         assert_eq!(vm.font(plus).exten, vm.font(base).exten);
-        assert_eq!(vm.font(plus).params, vm.font(base).params);
+        assert_eq!(
+            vm.font_param_values(plus),
+            vm.font_param_values(base),
+            "auto_expand_font must share the base param_base table"
+        );
+        assert_eq!(vm.font(plus).param_table, vm.font(base).param_table);
         assert_eq!(vm.font(plus).words, 5 + 3 + 2);
 
         // Exactly .5 rounds away from zero in both directions.
@@ -825,22 +824,35 @@ mod tests {
         vm.font_expand.entry(base).auto_expand = true;
         let expanded = vm.auto_expand_font(base, 20);
         vm.copy_expand_params(expanded, base, 20);
-        vm.set_font_param(base.0 as usize, 5, 12345);
-        assert_eq!(vm.font(expanded).params[5], 12345);
-        vm.set_font_param(expanded.0 as usize, 5, 54321);
-        assert_eq!(vm.font(base).params[5], 54321);
-        assert_eq!(vm.font(expanded).params[5], 54321);
+        assert_eq!(vm.font(expanded).param_table, vm.font(base).param_table);
 
-        // A dumped/reloaded variant loses the runtime blink but keeps the
-        // shared font_info bases in the source.  Reusing it through
-        // copy_expand_params must resync those shared tables, not keep a
-        // stale clone.
-        vm.fonts[expanded.0 as usize].params[5] = 1;
-        vm.copy_expand_params(expanded, base, 20);
-        assert_eq!(vm.font(expanded).params[5], 54321);
+        // Writes in either direction land in the one persistent table.
+        vm.set_font_param(base.0 as usize, 5, 12345);
+        assert_eq!(vm.font_param(expanded, 6), Some(12345));
+        vm.set_font_param(expanded.0 as usize, 5, 54321);
+        assert_eq!(vm.font_param(base, 6), Some(54321));
+        assert_eq!(vm.font_param(expanded, 6), Some(54321));
+
+        // A fresh real TFM owns an independent table.  Rebinding the
+        // runtime blink through tfm_lookup reuse must not reparent the
+        // existing expanded font or copy the new base's values.
+        let mut fresh_info = FontInfo::null();
+        fresh_info.name = "fresh".to_string();
+        fresh_info.id_text = "fresh".to_string();
+        let fresh = vm.install_parsed_font(ParsedFont {
+            info: fresh_info,
+            params: vec![0, 0, 0, 0, 0, 777, 0],
+        });
+        assert_ne!(vm.font(fresh).param_table, vm.font(base).param_table);
+        vm.copy_expand_params(expanded, fresh, 20);
+        assert_eq!(vm.font(expanded).param_table, vm.font(base).param_table);
+        assert_eq!(vm.font_param(expanded, 6), Some(54321));
+        assert_eq!(vm.font_param(fresh, 6), Some(777));
+
+        // The immutable metric tables are the synthesized clone's own
+        // scaled copies (or the base's cloned immutable values); they are
+        // not overwritten merely because the runtime blink changed.
         assert_eq!(vm.font(expanded).heights, vm.font(base).heights);
-        // Widths/italics/kern are the three separately allocated scaled
-        // tables and must stay scaled, not be resynced.
         assert_ne!(vm.font(expanded).widths, vm.font(base).widths);
     }
 

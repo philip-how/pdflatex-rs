@@ -613,7 +613,10 @@ impl Vm {
             ASSIGN_FONT_DIMEN => {
                 // §575: find_font_dimen, then fetch the parameter.
                 let value = match self.find_font_dimen(false) {
-                    Some((fi, pi)) => self.fonts[fi].params[pi],
+                    Some((fi, pi)) => self
+                        .font_param_values(FontId(fi as u32))
+                        .and_then(|values| values.get(pi).copied())
+                        .unwrap_or(0),
                     None => 0,
                 };
                 self.cur_val = ScannedValue::Dimen(value);

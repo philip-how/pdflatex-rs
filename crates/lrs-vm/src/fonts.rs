@@ -9,8 +9,21 @@
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::host::Host;
-use crate::ids::{CsId, FontId};
+use crate::ids::{CsId, FontId, FontParamTableId};
 use crate::registry::Registry;
+use crate::State;
+
+/// One persistent `font_info` parameter block (`param_base`).
+///
+/// [`FontInfo`] refers to a table through [`FontParamTableId`].  The values
+/// are the mutable `\fontdimen` words: every font sharing a table observes
+/// the same updates.  Real TFMs get a fresh table; only
+/// [`crate::Vm::auto_expand_font`] reuses its base font's table
+/// (`pdftex.web:17440`), matching the source's `param_base` identity.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FontParamTable {
+    pub values: Vec<i32>,
+}
 
 /// A typed handle to one runtime code table.  pdfTeX stores the table in
 /// `pdf_mem` and keeps a raw `pdf_font_*_base` index per font; expanded fonts
@@ -262,8 +275,15 @@ pub struct FontInfo {
     pub kern: Vec<i32>,
     /// `exten`: `ne` extensible-character recipes.
     pub exten: Vec<Exten>,
-    /// `font_params`: at least seven entries (§573).
-    pub params: Vec<i32>,
+    /// `param_base[f]`: the persistent mutable parameter table.  This is the
+    /// source's dumped `param_base` identity, deliberately separate from the
+    /// non-dumped `pdf_font_blink`/`auto_expand` runtime state.
+    pub param_table: FontParamTableId,
+    /// `font_params[f]`: how many parameters this particular font exposes
+    /// for `\fontdimen` bounds checks.  Aliases share values but keep the
+    /// source's per-font count (an extension of the last font does not raise
+    /// an earlier alias's advertised count).
+    pub param_count: usize,
     pub hyphen_char: i32,
     pub skew_char: i32,
     /// `font_bchar` (`NON_CHAR` when there is none).
@@ -297,7 +317,8 @@ impl FontInfo {
             lig_kern: Vec::new(),
             kern: Vec::new(),
             exten: Vec::new(),
-            params: vec![0; 7],
+            param_table: FontParamTableId::UNASSIGNED,
+            param_count: 7,
             hyphen_char: b'-' as i32,
             skew_char: -1,
             bchar: NON_CHAR,
@@ -487,11 +508,21 @@ fn read_table(r: &mut Reader, z: i32, n: usize) -> Result<Vec<i32>, TfmError> {
     Ok(v)
 }
 
+/// A freshly parsed TFM that has not acquired a persistent parameter table
+/// yet.  The VM installs it through `State::install_parsed_font`, which
+/// allocates an independent [`FontParamTable`]; only automatic expansion
+/// shares a table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParsedFont {
+    pub info: FontInfo,
+    pub params: Vec<i32>,
+}
+
 /// `read_font_info` (§560-575) for an already opened file's bytes.
 ///
 /// `s` follows TeX's convention: nonnegative is an explicit `at` size,
 /// negative is the negative of a `scaled` magnification (`-1000` = normal).
-pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmError> {
+pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<ParsedFont, TfmError> {
     let bad = TfmError::BadMetric;
     let mut r = Reader::new(data);
 
@@ -718,30 +749,35 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<FontInfo,
     let bchar_label = bch_label.filter(|&label| label < nl);
     let words = (ec as usize - bc as usize + 1) + nw + nh + nd + ni + nl + nk + ne + params.len();
 
-    Ok(FontInfo {
-        name: nom.to_string(),
-        area: aire.to_string(),
-        id_text: nom.to_string(),
-        check_sum,
-        size: z,
-        design_size,
-        bc: bc_u,
-        ec: ec_u,
-        widths,
-        heights,
-        depths,
-        italics,
-        char_info,
-        lig_kern,
-        kern,
-        exten,
+    let param_count = params.len();
+    Ok(ParsedFont {
+        info: FontInfo {
+            name: nom.to_string(),
+            area: aire.to_string(),
+            id_text: nom.to_string(),
+            check_sum,
+            size: z,
+            design_size,
+            bc: bc_u,
+            ec: ec_u,
+            widths,
+            heights,
+            depths,
+            italics,
+            char_info,
+            lig_kern,
+            kern,
+            exten,
+            param_table: FontParamTableId::UNASSIGNED,
+            param_count,
+            hyphen_char: 0,
+            skew_char: 0,
+            bchar,
+            false_bchar,
+            bchar_label,
+            words,
+        },
         params,
-        hyphen_char: 0,
-        skew_char: 0,
-        bchar,
-        false_bchar,
-        bchar_label,
-        words,
     })
 }
 
@@ -754,7 +790,7 @@ fn check_existence(char_info: &[CharInfo], bc: u8, ec: u8, c: u8) -> Result<(), 
 
 /// `read_font_info` (§560): open §568's `.tfm` through the host lookup and
 /// parse it.
-pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmError> {
+pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<ParsedFont, TfmError> {
     let mut full = String::with_capacity(aire.len() + nom.len() + 4);
     full.push_str(aire);
     full.push_str(nom);
@@ -764,6 +800,36 @@ pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<FontInfo, TfmErro
     };
     let data = Host::read_file(&path).ok_or(TfmError::NotFound)?;
     parse_tfm(&data, nom, aire, s)
+}
+
+impl State {
+    /// Allocate a persistent parameter table, returning its typed handle.
+    /// A newly read real TFM and the null font use this; automatic expansion
+    /// deliberately reuses its base's existing handle instead.
+    pub fn alloc_font_param_table(&mut self, values: Vec<i32>) -> FontParamTableId {
+        let id = FontParamTableId(self.font_params.len() as u32);
+        self.font_params.push(FontParamTable { values });
+        id
+    }
+
+    /// Install a parsed TFM with an independent parameter table, exactly as
+    /// `read_font_info` allocates a fresh `param_base` block for a real font.
+    pub fn install_parsed_font(&mut self, parsed: ParsedFont) -> FontId {
+        let mut info = parsed.info;
+        info.param_table = self.alloc_font_param_table(parsed.params);
+        let id = FontId(self.fonts.len() as u32);
+        self.fonts.push(info);
+        id
+    }
+
+    /// The parameter words named by `font`'s persistent `param_base`.
+    #[inline]
+    pub fn font_param_values(&self, font: FontId) -> Option<&[i32]> {
+        let table = self.fonts.get(font.0 as usize)?.param_table;
+        self.font_params
+            .get(table.index())
+            .map(|table| table.values.as_slice())
+    }
 }
 
 impl crate::Vm {
@@ -789,7 +855,7 @@ impl crate::Vm {
         if n <= 0 {
             return None;
         }
-        self.font(id).params.get(n as usize - 1).copied()
+        self.font_param_values(id)?.get(n as usize - 1).copied()
     }
 
     /// §455: one em of the current font (a zero parameter never occurs in a
@@ -847,39 +913,20 @@ impl crate::Vm {
         self.cur_val = crate::scan::ScannedValue::Font(f);
     }
 
-    /// Assign one font parameter while preserving pdfTeX's shared
-    /// `param_base` relationship for automatically expanded fonts
-    /// (`pdftex.web:17450`).  A real-TFM expansion has its own parameter
-    /// table and is intentionally not updated.
+    /// Assign one font parameter.  The write lands in the font's persistent
+    /// `param_base` table (`pdftex.web:13505`), so every automatically
+    /// expanded font that shares that table observes the new value.  A real
+    /// TFM keeps its own table and is intentionally unaffected.
     pub(crate) fn set_font_param(&mut self, font: usize, param: usize, value: i32) {
-        let auto = |vm: &crate::Vm, index: usize| {
-            vm.font_expand
-                .get(FontId(index as u32))
-                .map(|info| info.auto_expand && info.blink.is_some())
-                .unwrap_or(false)
+        let table = self.fonts[font].param_table;
+        let Some(table) = self.font_params.get_mut(table.index()) else {
+            debug_assert!(false, "font {font} has an unassigned parameter table");
+            return;
         };
-        let blink = |vm: &crate::Vm, index: usize| {
-            vm.font_expand
-                .get(FontId(index as u32))
-                .and_then(|info| info.blink)
-                .map(|f| f.0 as usize)
-        };
-        self.fonts[font].params[param] = value;
-        let expanded = auto(self, font);
-        let root = if expanded {
-            blink(self, font).unwrap_or(font)
-        } else {
-            font
-        };
-        self.fonts[root].params[param] = value;
-        for k in 0..self.fonts.len() {
-            if k == root || !auto(self, k) {
-                continue;
-            }
-            if blink(self, k) == Some(root) {
-                self.fonts[k].params[param] = value;
-            }
+        if table.values.len() <= param {
+            table.values.resize(param + 1, 0);
         }
+        table.values[param] = value;
     }
 
     /// `find_font_dimen` (§575): scan `n` and a font identifier.  Returns the
@@ -891,7 +938,7 @@ impl crate::Vm {
         self.scan_font_ident();
         let fi = self.cur_val.font().map(|f| f.0 as usize).unwrap_or(0);
         let last = self.fonts.len() - 1;
-        let params = self.fonts[fi].params.len();
+        let params = self.fonts[fi].param_count;
 
         if n <= 0 {
             self.font_dimen_error(fi);
@@ -903,8 +950,21 @@ impl crate::Vm {
                 self.font_dimen_error(fi);
                 return None;
             }
-            // §575: grow the last font's parameter vector.
-            self.fonts[fi].params.resize(n, 0);
+            // §575: only the last font may grow its parameter count.  The
+            // new words belong to its persistent table, so aliases that
+            // share it keep the same underlying words (their own advertised
+            // `font_params` count stays unchanged, as in the source).
+            let table = self.fonts[fi].param_table;
+            if let Some(table) = self.font_params.get_mut(table.index()) {
+                if table.values.len() < n {
+                    table.values.resize(n, 0);
+                }
+            } else {
+                debug_assert!(false, "font {fi} has an unassigned parameter table");
+                self.font_dimen_error(fi);
+                return None;
+            }
+            self.fonts[fi].param_count = n;
         }
         let _ = writing;
         Some((fi, n - 1))
@@ -912,7 +972,7 @@ impl crate::Vm {
 
     fn font_dimen_error(&mut self, fi: usize) {
         let id_text = self.fonts[fi].id_text.clone();
-        let n = self.fonts[fi].params.len();
+        let n = self.fonts[fi].param_count;
         self.print_err("Font ");
         self.print_esc(&id_text);
         self.print_str(" has only ");
@@ -1062,17 +1122,18 @@ impl crate::Vm {
         let font = match found {
             Some(f) => f,
             None => match read_font_info(&file.name, &file.area, s) {
-                Ok(mut info) => {
+                Ok(mut parsed) => {
                     let used: usize = self.fonts.iter().map(|f| f.words).sum();
-                    if self.font_ptr().0 as usize == FONT_MAX || used + info.words > FONT_MEM_SIZE {
+                    if self.font_ptr().0 as usize == FONT_MAX
+                        || used + parsed.info.words > FONT_MEM_SIZE
+                    {
                         self.report_font_no_room(u, &file.name, &file.area, s);
                         FontId::NULL
                     } else {
-                        info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
-                        info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
-                        info.id_text = t.clone();
-                        self.fonts.push(info);
-                        self.font_ptr()
+                        parsed.info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+                        parsed.info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+                        parsed.info.id_text = t.clone();
+                        self.install_parsed_font(parsed)
                     }
                 }
                 Err(err) => {
@@ -1213,20 +1274,22 @@ mod tests {
     #[test]
     fn parses_minimal_tfm_and_scales() {
         let f = parse_tfm(&minimal_tfm(), "test", "", -1000).unwrap();
-        assert_eq!(f.design_size, 10 * 65536);
-        assert_eq!(f.size, 10 * 65536);
-        assert!(f.char_exists(1));
-        assert!(!f.char_exists(0));
-        assert_eq!(f.char_width(1), 10 * 65536);
+        assert_eq!(f.info.design_size, 10 * 65536);
+        assert_eq!(f.info.size, 10 * 65536);
+        assert!(f.info.char_exists(1));
+        assert!(!f.info.char_exists(0));
+        assert_eq!(f.info.char_width(1), 10 * 65536);
         assert_eq!(f.params.len(), 7);
-        assert_eq!(f.bchar, NON_CHAR);
+        assert_eq!(f.info.param_count, 7);
+        assert_eq!(f.info.param_table, FontParamTableId::UNASSIGNED);
+        assert_eq!(f.info.bchar, NON_CHAR);
     }
 
     #[test]
     fn scales_to_at_size() {
         let f = parse_tfm(&minimal_tfm(), "test", "", 12 * 65536).unwrap();
-        assert_eq!(f.size, 12 * 65536);
-        assert_eq!(f.char_width(1), 12 * 65536);
+        assert_eq!(f.info.size, 12 * 65536);
+        assert_eq!(f.info.char_width(1), 12 * 65536);
     }
 
     #[test]

@@ -540,6 +540,7 @@ impl Vm {
             resource_font = base;
         }
         let info = self.font(resource_font).clone();
+        let x_height = self.font_param(resource_font, 5).unwrap_or(0);
         let face_result = self.pdf_font_cache.face(resource_font, &info);
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
@@ -557,6 +558,7 @@ impl Vm {
             canonical,
             face.clone(),
             info.clone(),
+            x_height,
         );
         self.pdf_doc
             .as_mut()

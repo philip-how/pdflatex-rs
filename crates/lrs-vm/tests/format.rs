@@ -23,6 +23,17 @@ fn prelude() -> PathBuf {
         .join("prelude.tex")
 }
 
+/// The committed real `cmr10+20.tfm` used by the manual-expansion PDF gate.
+/// It is a genuine TFM (not synthesized by pdfTeX), so a declaration of
+/// `cmr10+20` must keep an independent `param_base`.
+fn real_expanded_tfm() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("pdf")
+        .join("m314-expand-manual.d")
+        .join("cmr10+20.tfm")
+}
+
 fn run(dir: &Path, args: &[&str]) -> std::process::Output {
     Command::new(bin())
         .current_dir(dir)
@@ -77,7 +88,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 30);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -192,6 +203,240 @@ fn font_expansion_state_is_runtime_only_and_redeclare_works_after_load() {
     // The loaded base font has no runtime expansion parameters, so page 1
     // is unexpanded.  Redeclaring it after load creates fresh expanded fonts.
     assert_eq!(lines.next(), Some("- Tm"), "{pages}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Retained ordinary repro `preloaded-real`: a real `cmr10+20.tfm`
+/// preloaded before the base is declared auto-expandable keeps its own
+/// parameter table.  pdfTeX output is reproduced exactly, including both
+/// write directions and non-quad spacing parameters.
+#[test]
+fn preloaded_real_expanded_tfm_keeps_independent_parameters() {
+    let dir = temp_dir("preloaded-real-params");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::copy(real_expanded_tfm(), dir.join("cmr10+20.tfm")).expect("real expanded TFM");
+    fs::write(
+        dir.join("probe.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\font\\ex=cmr10+20\n\
+         \\fontdimen6\\ex=17pt\n\
+         \\pdffontexpand\\a 20 0 5 autoexpand\n\
+         \\message{QUAD-BEFORE: a=\\the\\fontdimen6\\a, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen6\\a=13pt\n\
+         \\message{QUAD-BASE: a=\\the\\fontdimen6\\a, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen2\\a=20pt\n\
+         \\message{SPACE-BASE: a=\\the\\fontdimen2\\a, ex=\\the\\fontdimen2\\ex}\n\
+         \\fontdimen3\\ex=5pt\n\
+         \\message{STRETCH-EX: a=\\the\\fontdimen3\\a, ex=\\the\\fontdimen3\\ex}\n\
+         \\fontdimen6\\ex=9pt\n\
+         \\message{QUAD-EX: a=\\the\\fontdimen6\\a, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen4\\a=1pt\n\
+         \\message{SHRINK-BASE: a=\\the\\fontdimen4\\a, ex=\\the\\fontdimen4\\ex}\n\
+         \\end\n",
+    )
+    .expect("probe source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "probe.tex"],
+    );
+    assert!(out.status.success(), "probe failed:\n{}", String::from_utf8_lossy(&out.stderr));
+    let log = fs::read_to_string(dir.join("probe.log")).expect("probe log");
+    for expected in [
+        "QUAD-BEFORE: a=10.00002pt, ex=17.0pt",
+        "QUAD-BASE: a=13.0pt, ex=17.0pt",
+        "SPACE-BASE: a=20.0pt, ex=3.33333pt",
+        "STRETCH-EX: a=1.66666pt, ex=5.0pt",
+        "QUAD-EX: a=13.0pt, ex=9.0pt",
+        "SHRINK-BASE: a=1.0pt, ex=1.11111pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Retained ordinary repro `dump-alias`: the source dumps `param_base` per
+/// font, so a synthesized expanded font sharing its base's parameter table
+/// still propagates a later `\fontdimen` write after format load.  The
+/// spacing width checks a real layout consumer, not only a printed value.
+#[test]
+fn dumped_auto_expansion_parameter_alias_survives_load() {
+    let dir = temp_dir("dump-param-alias");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\pdffontexpand\\a 20 20 5 autoexpand\n\
+         \\message{BUILD: a=\\the\\fontdimen6\\a}\n\
+         \\fontdimen6\\a=12pt\n\
+         \\message{BUILD-AFTER: a=\\the\\fontdimen6\\a}\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    let build_log = fs::read_to_string(dir.join("build.log")).expect("build log");
+    assert!(build_log.contains("BUILD: a=10.00002pt"), "{build_log}");
+    assert!(build_log.contains("BUILD-AFTER: a=12.0pt"), "{build_log}");
+
+    fs::write(
+        dir.join("load.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\message{START: a=\\the\\fontdimen6\\a, ex=\\the\\fontdimen6\\ex}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{W0=\\the\\wd0}\n\
+         \\fontdimen6\\a=13pt\n\
+         \\message{END: a=\\the\\fontdimen6\\a, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen2\\ex=7pt\n\
+         \\message{SPACE-ALIAS: a=\\the\\fontdimen2\\a, ex=\\the\\fontdimen2\\ex}\n\
+         \\setbox0=\\hbox{\\ex x x}\\message{SPACEW=\\the\\wd0}\n\
+         \\fontdimen3\\a=5pt\n\
+         \\setbox0=\\hbox to 40pt{\\ex x x}\\message{STRETCHW=\\the\\wd0}\n\
+         \\end\n",
+    )
+    .expect("load source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=build",
+            "load.tex",
+        ],
+    );
+    assert!(out.status.success(), "format load failed");
+    let log = fs::read_to_string(dir.join("load.log")).expect("load log");
+    for expected in [
+        "START: a=12.0pt, ex=12.0pt",
+        "W0=14.10005pt",
+        "END: a=13.0pt, ex=13.0pt",
+        "SPACE-ALIAS: a=7.0pt, ex=7.0pt",
+        "SPACEW=17.76672pt",
+        "STRETCHW=40.0pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Retained ordinary repro `rebind`: reusing a dumped auto-expanded font
+/// after a fresh base has rebound the runtime blink must keep the original
+/// persistent parameter owner rather than the new base's table.
+#[test]
+fn reused_dumped_auto_expansion_keeps_original_parameter_owner() {
+    let dir = temp_dir("rebind-param-owner");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\pdffontexpand\\a 20 20 5 autoexpand\n\
+         \\fontdimen6\\a=11pt\n\
+         \\font\\b=cmr10\n\
+         \\pdffontexpand\\b 20 20 5 autoexpand\n\
+         \\message{BUILD: a=\\the\\fontdimen6\\a, b=\\the\\fontdimen6\\b}\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "build.tex"],
+    );
+    assert!(out.status.success(), "format build failed");
+    let build_log = fs::read_to_string(dir.join("build.log")).expect("build log");
+    assert!(
+        build_log.contains("BUILD: a=11.0pt, b=10.00002pt"),
+        "{build_log}"
+    );
+
+    fs::write(
+        dir.join("load.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\message{START: a=\\the\\fontdimen6\\a, b=\\the\\fontdimen6\\b, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen6\\a=13pt\n\
+         \\message{AFTER-A: a=\\the\\fontdimen6\\a, b=\\the\\fontdimen6\\b, ex=\\the\\fontdimen6\\ex}\n\
+         \\fontdimen6\\b=15pt\n\
+         \\message{AFTER-B: a=\\the\\fontdimen6\\a, b=\\the\\fontdimen6\\b, ex=\\the\\fontdimen6\\ex}\n\
+         \\end\n",
+    )
+    .expect("load source");
+    let out = run(
+        &dir,
+        &[
+            "-etex",
+            "-interaction=nonstopmode",
+            "-fmt=build",
+            "load.tex",
+        ],
+    );
+    assert!(out.status.success(), "format load failed");
+    let log = fs::read_to_string(dir.join("load.log")).expect("load log");
+    for expected in [
+        "START: a=11.0pt, b=10.00002pt, ex=11.0pt",
+        "AFTER-A: a=13.0pt, b=10.00002pt, ex=13.0pt",
+        "AFTER-B: a=13.0pt, b=15.0pt, ex=13.0pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
+    assert!(
+        !log.lines().any(|line| line.starts_with('!')),
+        "unexpected TeX error:\n{log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Ordinary `\fontdimen` bounds, grouping and last-font extension semantics
+/// stay source-exact after the persistent-table change.
+#[test]
+fn fontdimen_extension_bounds_and_grouping_match_source() {
+    let dir = temp_dir("fontdimen-bounds");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("probe.tex"),
+        "\\input prelude\n\
+         \\font\\a=cmr10\n\
+         \\fontdimen8\\a=3pt\n\
+         \\message{EXT-A: \\the\\fontdimen8\\a}\n\
+         \\begingroup\\fontdimen6\\a=21pt\\endgroup\n\
+         \\message{GROUP-A: \\the\\fontdimen6\\a}\n\
+         \\font\\b=cmr10 at 12pt\n\
+         \\fontdimen8\\b=5pt\n\
+         \\message{EXT-B: \\the\\fontdimen8\\a/\\the\\fontdimen8\\b}\n\
+         \\fontdimen9\\a=6pt\n\
+         \\message{EXT-A2: \\the\\fontdimen9\\a}\n\
+         \\end\n",
+    )
+    .expect("probe source");
+    let out = run(
+        &dir,
+        &["-ini", "-etex", "-interaction=nonstopmode", "probe.tex"],
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "recovered extension error must exit 1"
+    );
+    let log = fs::read_to_string(dir.join("probe.log")).expect("probe log");
+    for expected in [
+        "EXT-A: 3.0pt",
+        "GROUP-A: 21.0pt",
+        "EXT-B: 3.0pt/5.0pt",
+        "! Font \\a has only 8 fontdimen parameters.",
+        "EXT-A2: 0.0pt",
+    ] {
+        assert!(log.contains(expected), "missing {expected:?}:\n{log}");
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -530,7 +775,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 29"),
+        stderr.contains("has format version 2, expected 30"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -538,11 +783,12 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 29 adds the serialized MarginKern node; schema 28 added the
-    // special-whatsit late flag.  Every earlier header must be rejected
-    // rather than misread under the new field layout.
+    // Schema 30 adds the persistent font-parameter table pool; schema 29
+    // added the serialized MarginKern node and schema 28 the special-whatsit
+    // late flag.  Every earlier header must be rejected rather than misread
+    // under the new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=28 {
+    for version in 0u32..=29 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -561,7 +807,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 29")),
+            stderr.contains(&format!("has format version {version}, expected 30")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }

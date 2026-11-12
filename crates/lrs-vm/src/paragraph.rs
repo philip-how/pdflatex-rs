@@ -748,12 +748,7 @@ impl Vm {
             spec = self.interword_space();
         }
         if space_factor >= 2000 {
-            let extra = self
-                .font(self.eqtb.cur_font())
-                .params
-                .get(6)
-                .copied()
-                .unwrap_or(0);
+            let extra = self.font_param(self.eqtb.cur_font(), 7).unwrap_or(0);
             spec.width += extra;
         }
         let mut arith_error = false;
@@ -2416,7 +2411,7 @@ impl<'a> LineBreaker<'a> {
         if code == 0 {
             return 0;
         }
-        let quad = self.vm.font(font).params.get(5).copied().unwrap_or(0);
+        let quad = self.vm.font_param(font, 6).unwrap_or(0);
         crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
     }
 

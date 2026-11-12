@@ -69,8 +69,15 @@ const MAGIC: &[u8; 8] = b"LRSFMT01";
 // Schema 29 adds the serialized `MarginKern` node used by pdfTeX character
 // protrusion.  The per-font lp/rp/ef tables are runtime-only, matching the
 // source's non-dumped `pdf_font_*_base` arrays; a loaded format always reads
-// the unset defaults 0/0/1000.  Every 0..=28 header is rejected.
-const VERSION: u32 = 29;
+// the unset defaults 0/0/1000.  Schema 30 adds the persistent font-parameter
+// table pool named by each `FontInfo.param_table`.  pdfTeX dumps
+// `param_base[k]` per font (`pdftex.web:33127`), so automatic-expansion
+// aliases survive a format load even though `pdf_font_blink`/`auto_expand`
+// reset.  There is no faithful conversion from a schema-29 `FontInfo`
+// (independent cloned parameter vectors) to the new persistent identity:
+// equal values do not prove a source alias, so every 0..=29 header is
+// rejected.
+const VERSION: u32 = 30;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -201,6 +208,8 @@ impl Vm {
         let mut state = format
             .restore()
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+        validate_font_param_tables(&state)
+            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);
         let interaction = state.interaction;
@@ -285,6 +294,43 @@ fn find_format_file(name: &str) -> Option<PathBuf> {
 /// Fields that `store_fmt_file` does not dump in TeX: the input stack,
 /// open files, job/transcript names, selectors and transient diagnostics.
 /// Everything else comes back verbatim from the snapshot.
+/// Typed validation for the persistent `param_base` pool.
+///
+/// The handles are plain indices during deserialization, so a corrupt or
+/// hand-written format could otherwise index out of bounds on the first
+/// `\fontdimen` read.  The pool has no owner graph, hence no cycles; each
+/// font must name an existing table and its advertised `font_params` count
+/// must fit in that table.  Real fonts always have at least the seven
+/// mandatory parameters (§573), including nullfont.
+fn validate_font_param_tables(state: &State) -> Result<(), String> {
+    if state.fonts.is_empty() {
+        return Err("format has no nullfont entry".to_string());
+    }
+    for (index, font) in state.fonts.iter().enumerate() {
+        let table = font.param_table.index();
+        let Some(values) = state.font_params.get(table) else {
+            return Err(format!(
+                "font {index} references parameter table {table}, but only {} exist",
+                state.font_params.len()
+            ));
+        };
+        if font.param_count < 7 {
+            return Err(format!(
+                "font {index} advertises {} font parameters, fewer than the mandatory 7",
+                font.param_count
+            ));
+        }
+        if font.param_count > values.values.len() {
+            return Err(format!(
+                "font {index} advertises {} font parameters, but table {table} has only {}",
+                font.param_count,
+                values.values.len()
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.input_stack = vec![InputState {
         state: LexState::NewLine,
@@ -497,6 +543,47 @@ mod tests {
         assert_eq!(
             vm.total_pages, 0,
             "physical PDF page counter is runtime state and must restart at zero"
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn corrupt_font_param_table_handles_are_typed_load_failures_not_panics() {
+        let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
+        vm.fonts[0].param_table = FontParamTableId(99);
+        let error = validate_font_param_tables(&vm.state).unwrap_err();
+        assert!(
+            error.contains("font 0 references parameter table 99"),
+            "unexpected diagnostic: {error}"
+        );
+
+        vm.fonts[0].param_table = FontParamTableId(0);
+        vm.fonts[0].param_count = 8;
+        let error = validate_font_param_tables(&vm.state).unwrap_err();
+        assert!(
+            error.contains("font 0 advertises 8 font parameters, but table 0 has only 7"),
+            "unexpected diagnostic: {error}"
+        );
+
+        // The public load path turns the same malformed state into a clean
+        // error instead of indexing out of bounds during the first query.
+        vm.fonts[0].param_table = FontParamTableId(7);
+        let state = vm.state;
+        let bytes = bincode::serialize(&FormatState::capture(state)).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "lrs-vm-bad-font-param-table-{}.lfmt",
+            std::process::id()
+        ));
+        let mut data = MAGIC.to_vec();
+        data.extend_from_slice(&VERSION.to_le_bytes());
+        data.extend_from_slice(&bytes);
+        std::fs::write(&path, data).unwrap();
+
+        let mut loader = Vm::new(BATCH_MODE, false).expect("test startup environment");
+        let error = loader.load_format(&path.to_string_lossy()).unwrap_err();
+        assert!(
+            error.contains("font 0 references parameter table 7"),
+            "unexpected load diagnostic: {error}"
         );
         let _ = std::fs::remove_file(path);
     }

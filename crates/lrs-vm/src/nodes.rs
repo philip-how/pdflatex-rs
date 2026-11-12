@@ -3451,7 +3451,7 @@ impl Vm {
             return skip;
         }
         let f = self.eqtb.cur_font();
-        let p = |n: usize| self.font(f).params.get(n - 1).copied().unwrap_or(0);
+        let p = |n: usize| self.font_param(f, n as i32).unwrap_or(0);
         GlueSpec {
             width: p(2),
             stretch: p(3),

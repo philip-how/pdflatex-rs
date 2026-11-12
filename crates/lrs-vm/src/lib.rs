@@ -143,6 +143,12 @@ pub struct State {
     pub font_in_short_display: FontId,
     /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
     pub fonts: Vec<crate::fonts::FontInfo>,
+    /// Persistent `font_info` parameter blocks named by each font's
+    /// `param_base[f]`.  Unlike the runtime `pdf_font_blink`/`auto_expand`
+    /// arrays, this identity is dumped by `store_fmt_file`
+    /// (`pdftex.web:33127`): real TFMs own one table each and automatically
+    /// expanded fonts share their base's table.
+    pub font_params: Vec<crate::fonts::FontParamTable>,
     /// §922-966: patterns, packed trie, exception dictionary and `cur_lang`.
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenList>,
@@ -473,7 +479,12 @@ impl State {
             breadth_max: 5,
             display_prefix: Vec::new(),
             font_in_short_display: FontId::NULL,
-            fonts: vec![crate::fonts::FontInfo::null()],
+            fonts: {
+                let mut null = crate::fonts::FontInfo::null();
+                null.param_table = crate::ids::FontParamTableId(0);
+                vec![null]
+            },
+            font_params: vec![crate::fonts::FontParamTable { values: vec![0; 7] }],
             hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
             cond: crate::cond::CondStack::default(),
