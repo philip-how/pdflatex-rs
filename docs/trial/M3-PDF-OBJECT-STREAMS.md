@@ -162,9 +162,9 @@ schema-32 format:
 - evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-beamer-order-2026-11-12/`.
 
 The release binary (`target/release/lrs-vm`, SHA-256
-`c1a65e5c2f91cda29f9a4178431f077686c9ea569b909cd198c607e20781a196`)
+`df25914fd5e76a6b1d3686f05ef7f327df2491d6d49ec7bff434fa7789e61b86`)
 reproduced the same 31-page pass and candidate SHA-256; evidence
-`/home/philip/.cache/latex-rs-build-tmp/objstm-release-final-2026-11-12/`.
+`/home/philip/.cache/latex-rs-build-tmp/objstm-release-head-2026-11-12/` and `/home/philip/.cache/latex-rs-build-tmp/objstm-release-head-controls-2026-11-12/`.
 
 The 2-page real Beamer fixture with `\pdfobjcompresslevel=0` remains the
 compression-neutral lifecycle control; it is not the default pilot
@@ -183,7 +183,7 @@ Default-compression controls on existing unmodified sources:
   aux, 9/9 target pages identical (after merging the latest trial's
   separate InfoDict-copy fix).
 
-Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-release-final-2026-11-12/`.
+Evidence `/home/philip/.cache/latex-rs-build-tmp/objstm-release-head-2026-11-12/` and `/home/philip/.cache/latex-rs-build-tmp/objstm-release-head-controls-2026-11-12/`.
 
 ## Limits
 
