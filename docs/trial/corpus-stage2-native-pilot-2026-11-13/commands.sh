@@ -28,18 +28,23 @@ sha256sum "$ROOT"/docs/trial/corpus-expansion-stage2-2026-11-13/source-lock.json
 
 # 1. Native differential pilot.  Small cases first, 80-page last; serial, 120 s
 #    per engine pass, no shell escape, retained reference schedule/artifacts.
+#    The pilot itself stopped before the 00:20Z report cutoff and 00:40Z
+#    checkpoint; this replay has no artificial wall-clock deadline.
 python3 "$HERE/run_native_pilot.py" --output "$CACHE" --timeout 120 \
-  --deadline-utc 2026-11-13T00:20:00Z \
   --ids arxiv-2611.14043 arxiv-2611.14483 arxiv-2611.14480 arxiv-2611.14464 \
         arxiv-2611.14465 arxiv-2611.14123 arxiv-2611.14333 arxiv-2611.14515 \
         arxiv-2611.14125 arxiv-2611.14469 arxiv-2611.14248 arxiv-2611.14517
 
 # 2. Raw evidence checksums (candidate PDFs, every-pass logs, aux diffs, full
-#    per-case reports) and the committed summary-only report artifacts.
+#    per-case reports, first-run determinism copy, repro) and the committed
+#    summary-only report artifacts.
 cd "$CACHE"
-find cases -type f -print0 | sort -z | xargs -0 sha256sum > raw-sha256.txt
+find cases first-run-cases repro-linebreak-14043 engine.json results.json \
+  run.log verification.txt -type f ! -name raw-sha256.txt -print0 | \
+  sort -z | xargs -0 sha256sum > raw-sha256.txt
 sha256sum raw-sha256.txt
 cd "$ROOT"
 sha256sum "$HERE"/run_native_pilot.py "$HERE"/input-lock.json \
-  "$HERE"/results.json "$HERE"/commands.sh > "$HERE/SHA256SUMS"
+  "$HERE"/results.json "$HERE"/commands.sh "$HERE"/repro-linebreak-14043.tex \
+  "$ROOT"/docs/trial/CORPUS-STAGE2-NATIVE-PILOT-2026-11-13.md > "$HERE/SHA256SUMS"
 sha256sum "$HERE"/SHA256SUMS

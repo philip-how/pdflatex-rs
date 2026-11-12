@@ -210,6 +210,24 @@ def aux_compare(case: dict, info: dict, directory: Path) -> dict:
             "suffixes": AUX_SUFFIXES}
 
 
+def validate_pdf(path: Path) -> dict:
+    """Independent validity check mirroring the public comparer's early guards."""
+    import pikepdf
+    import pymupdf as fitz
+    try:
+        with fitz.open(path) as document:
+            mupdf = {"is_pdf": document.is_pdf, "needs_pass": document.needs_pass,
+                     "is_repaired": document.is_repaired, "pages": len(document)}
+        with pikepdf.open(path, attempt_recovery=False) as document:
+            pikepdf_pages = len(document.pages)
+        valid = (mupdf["is_pdf"] and not mupdf["needs_pass"] and not mupdf["is_repaired"]
+                 and mupdf["pages"] > 0 and pikepdf_pages == mupdf["pages"])
+        return {"valid": valid, "pages": mupdf["pages"], "pikepdf_pages": pikepdf_pages,
+                "needs_pass": mupdf["needs_pass"], "is_repaired": mupdf["is_repaired"]}
+    except Exception as exc:
+        return {"valid": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 def first_gate_divergence(comparison: dict) -> dict | None:
     if comparison.get("issues"):
         issue = comparison["issues"][0]
@@ -299,6 +317,9 @@ def run_case(case: dict, output: Path, timeout: float) -> dict:
         result["candidate_pdf"] = str(candidate / info["pdf"])
         result["candidate_sha256"] = sha256(candidate / info["pdf"])
         result["candidate_bytes"] = (candidate / info["pdf"]).stat().st_size
+        result["pdf_validation"] = validate_pdf(candidate / info["pdf"])
+        result["pdf_valid"] = result["pdf_validation"]["valid"]
+        result["candidate_pages"] = result["pdf_validation"].get("pages")
         result["candidate_warnings"] = info.get("warnings", [])[:20]
         result["candidate_warnings_count"] = len(info.get("warnings", []))
         log_text = (candidate / f"engine-pass-{info['passes']}.txt").read_text(errors="replace")
@@ -308,6 +329,13 @@ def run_case(case: dict, output: Path, timeout: float) -> dict:
         phase = "auxiliary comparison"
         auxiliary = aux_compare(case, info, case_dir / "aux-diff")
         result["auxiliary"] = auxiliary
+        result["candidate_aux_snapshots"] = [
+            {"pass": snapshot["pass"], "sha256": snapshot["sha256"]}
+            for snapshot in info["snapshots"]]
+        result["aux_match_by_pass"] = [
+            case["reference_aux_snapshots"][index]["sha256"]
+            == info["snapshots"][index]["sha256"]
+            for index in range(case["passes"])]
         phase = "comparison"
         comparison = compare_pdfs(case["reference_pdf"], candidate / info["pdf"],
                                   case_dir / "diff", dpi=144)
@@ -338,9 +366,10 @@ def run_case(case: dict, output: Path, timeout: float) -> dict:
         result["finished_utc"] = utc()
         result["post_source_tree_sha256"] = tree_digest(case["source"])
         result["source_unchanged"] = result["post_source_tree_sha256"] == case["source_tree_sha256"]
-        if not result["source_unchanged"]:
+        if not result.get("source_unchanged"):
             result["status"] = "source_changed"
-        if result.get("candidate_pdf") and result.get("comparison") is None:
+        if (result.get("candidate_pdf") and result.get("comparison") is None
+                and "pdf_validation" not in result):
             result["pdf_valid"] = False
         write_json(result_path, result)
         print(f"{case['id']}: {result['status']} gate={result.get('gate_passed')} "
@@ -371,6 +400,7 @@ def aggregate(output: Path, cases: list[dict]) -> dict:
             "near_passed": record.get("near_passed"),
             "aux_passed": auxiliary.get("passed"),
             "aux_difference_count": auxiliary.get("difference_count"),
+            "aux_match_by_pass": record.get("aux_match_by_pass"),
             "final_aux_bytes_equal": auxiliary.get("final_aux_bytes_equal"),
             "byte_equal": record.get("byte_equal"),
             "engine_exit": record.get("engine_exit"),
@@ -413,17 +443,23 @@ def aggregate(output: Path, cases: list[dict]) -> dict:
             "selected": len(cases),
             "measured": len(measured),
             "not_run": sum(1 for c in summaries if c["status"] == "not_run"),
+            "engine_runs": sum(1 for c in summaries if c["status"] != "not_run"),
             "gate_target_aux_pass": sum(1 for c in measured if c["gate_passed"]),
             "gate_pass": sum(1 for c in measured if c["gate_passed"] is True),
             "target_pass": sum(1 for c in measured if c["target_passed"] is True),
-            "aux_pass": sum(1 for c in measured if c["aux_passed"] is True),
+            "aux_pass": sum(1 for c in summaries if c["aux_passed"] is True),
+            "aux_measured": sum(1 for c in summaries if c["aux_passed"] is not None),
+            "pdf_valid": sum(1 for c in summaries if c["pdf_valid"] is True),
             "byte_equal": sum(1 for c in measured if c["byte_equal"] is True),
             "errors": sum(1 for c in summaries if c["status"] in {
                 "candidate_error", "candidate_timeout", "comparison_error",
                 "prepare_error", "auxiliary_comparison_error", "source_changed"}),
             "statuses": statuses,
-            "reference_pages": sum(c["reference_pages"] for c in measured),
-            "candidate_pages": sum((c["candidate_pages"] or 0) for c in measured),
+            "reference_pages_locked": sum(c["reference_pages"] for c in cases),
+            "reference_pages_measured": sum(c["reference_pages"] for c in measured),
+            "candidate_pages_emitted": sum((c["candidate_pages"] or 0) for c in summaries
+                                           if c["status"] != "not_run"),
+            "candidate_pages_measured": sum((c["candidate_pages"] or 0) for c in measured),
         },
         "cases": summaries,
         "raw_cache": str(output),
@@ -440,7 +476,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=CACHE)
     parser.add_argument("--ids", nargs="*")
     parser.add_argument("--timeout", type=float, default=120)
-    parser.add_argument("--deadline-utc", default="2026-11-13T00:20:00Z")
+    parser.add_argument("--deadline-utc", default=None,
+                        help="optional stop-starting-new-cases UTC deadline, e.g. 2026-11-13T00:20:00Z")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     os.environ["TMPDIR"] = "/var/tmp"
@@ -457,11 +494,14 @@ def main() -> int:
         parser.error("raw candidate output must stay outside git")
     output.mkdir(parents=True, exist_ok=True)
     write_json(output / "engine.json", engine)
-    deadline = datetime.strptime(args.deadline_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    if args.deadline_utc:
+        deadline = datetime.strptime(args.deadline_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    else:
+        deadline = None
     for case in cases:
         if args.force:
             shutil.rmtree(output / "cases" / case["id"], ignore_errors=True)
-        if datetime.now(timezone.utc) >= deadline:
+        if deadline is not None and datetime.now(timezone.utc) >= deadline:
             print(f"deadline reached before {case['id']}; remaining cases not_run", flush=True)
             break
         run_case(case, output, args.timeout)
