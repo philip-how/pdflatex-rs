@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T17:31:10Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T17:40:45Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -74,8 +74,20 @@ Fresh genuine31format withnewquerymeanings (oldformatloadablebutnamesabsent):
 11326088B,SHA5ab957250d8199b9fb55aa614110a432915c941957b52cab80d32543ea3ec058.
 UsefreshformatforAttention/newqueries, retainold31backcompatchecks.
 
-Higgs physicalEncoding task78501078-bfb5-47dc-a909-b43996c419d6 stillactive;
-do notpoll/duplicate/replacetask. Itsnextcompletionwakesmanager. Othertriage:
+Higgs physicalEncoding task78501078 completed515f1d60e90686e69e074d2685016bfc531a0c84,
+t3/type1-builtin-encoding, UNMERGED pendingbatchHIGH. Sourcewritet1 builtinenc
+adjacentdup0/Gamma,dupdup/copy/getinterval/def/unknownwords/error semantics;
+actualfont102txsy parserfailureclosed. Newinstalledcmr10+txsyoracle+2units,
+full481passed0failed16ignored182lib252PDF24format332gates;
+/home/philip/.cache/latex-rs-build-tmp/type1-final-suite2.log. Schema31same.
+Higgs progresses through39shippedpages, then Missingfontidentifier at
+atlas_authlist.tex3127 afterfontsize9.79/11.72 selectfont, math@fonts/glb@settings.
+Longrecoveryhangcaused1200stimeout; do not repeat. Nextboundedsource-level
+NFSSfont-selection diagnosis/fix atop515f1d6, withshort30stimeouts andminimal
+sourceextraction beforefullpaper. No Type1errorprecedescurrentcorefailure.
+Evidence /home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/
+raw/higgs-final/. UTF8taska8a907bc-0c2c-41c6-b09d-0b4cd145eb77 stillactive,
+do notpoll/duplicate; ownsrawbyte/token/inputenc path, notfontselection. Othertriage:
 ResNet nestedarraytable fails onlysurroundingfloatcontext Misplacedcr249;
 BERTwronglinebreakfirstpage6 experiment.tex29, finalauxequal/pass1labeldiff.
 No fixesforResNet/BERT yet. Noall13/100docparityclaim; diagnosticsreport
