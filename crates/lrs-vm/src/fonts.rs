@@ -817,6 +817,7 @@ impl State {
     pub fn install_parsed_font(&mut self, parsed: ParsedFont) -> FontId {
         let mut info = parsed.info;
         info.param_table = self.alloc_font_param_table(parsed.params);
+        info.param_count = self.font_params[info.param_table.index()].values.len();
         let id = FontId(self.fonts.len() as u32);
         self.fonts.push(info);
         id
