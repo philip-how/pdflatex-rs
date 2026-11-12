@@ -800,7 +800,8 @@ impl Vm {
         self.scan_optional_equals();
         self.scan_normal_dimen();
         if let Some((fi, pi)) = loc {
-            self.fonts[fi].params[pi] = self.cur_val.int();
+            let value = self.cur_val.int();
+            self.set_font_param(fi, pi, value);
         }
     }
     /// §1208-1280 handler for `ASSIGN_FONT_INT`.

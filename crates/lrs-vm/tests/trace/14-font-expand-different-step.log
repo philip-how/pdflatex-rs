@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-different-step.tex
+(./14-font-expand-different-step.tex (./prelude.tex)
+! pdfTeX error (font expansion): font has been expanded with different expansion step.
+l.5 \pdffontexpand\x 20 20 10 autoexpand
+                                        
+
+!  ==> Fatal error occurred, no output PDF file produced!

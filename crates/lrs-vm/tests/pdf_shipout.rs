@@ -922,8 +922,8 @@ fn wide_horizontal_moves_flush_tj_at_the_octal_threshold() {
         "the observed 15cm case must now flush with Td:\n{stream}"
     );
     for resumed in [
-        "[(o\\016ce)]TJ", // office ligature, then a Td flush
-        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ", // nested shifted box, then Td
+        "[(o\\016ce)]TJ",                         // office ligature, then a Td flush
+        "[(BC)]TJ 340.708 -1.993 Td [(D)]TJ",     // nested shifted box, then Td
         "/F1 9.9626 Tf 358.834 39.02 Td [(B)]TJ", // rule interrupt/resume
     ] {
         assert!(
@@ -1393,20 +1393,33 @@ fn null_glyph_map_warns_once_and_omits_cmaps() {
 #[test]
 fn configured_map_path_precedes_local_suffix_candidates() {
     for (tag, name) in [("ascii", "choice"), ("utf8", "café")] {
-        let search = std::env::temp_dir().join(format!("lrs-map-path-{tag}-{}", std::process::id()));
+        let search =
+            std::env::temp_dir().join(format!("lrs-map-path-{tag}-{}", std::process::id()));
         fs::create_dir_all(&search).unwrap();
-        fs::write(search.join(format!("{name}.map")), b"cmr10 CMR10 <cmr10.pfb\n").unwrap();
+        fs::write(
+            search.join(format!("{name}.map")),
+            b"cmr10 CMR10 <cmr10.pfb\n",
+        )
+        .unwrap();
         let body = format!(
             "\\immediate\\openout0={name}.map\n\\immediate\\write0{{cmr10 CMR10 <cmbx10.pfb}}\n\\immediate\\closeout0\n\\pdfmapfile{{{name}}}\n\\font\\f=cmr10\\shipout\\hbox{{\\f A}}"
         );
         let run = run_inline_env(
-            &format!("map-path-{tag}"), &body, false,
+            &format!("map-path-{tag}"),
+            &body,
+            false,
             &[("TEXFONTMAPS", search.to_string_lossy().into_owned())],
         );
         assert!(run.success, "{}", run.log);
         let bytes = fs::read(run.pdf()).unwrap();
-        assert!(bytes.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"), "configured map was not selected");
-        assert!(!bytes.windows(b"+CMBX10".len()).any(|w| w == b"+CMBX10"), "local suffix bypassed configured path");
+        assert!(
+            bytes.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"),
+            "configured map was not selected"
+        );
+        assert!(
+            !bytes.windows(b"+CMBX10".len()).any(|w| w == b"+CMBX10"),
+            "local suffix bypassed configured path"
+        );
     }
 }
 
@@ -1418,7 +1431,8 @@ fn configured_input_path_precedes_local_pdf_object_suffix() {
     let run = run_inline_env(
         "object-path",
         "\\immediate\\openout0=payload.tex\n\\immediate\\write0{<< /Which (LOCAL) >>}\n\\immediate\\closeout0\n\\immediate\\pdfobj file {payload}\n\\shipout\\hbox{\\pdfrefobj\\pdflastobj\\vrule width1pt height1pt}",
-        false, &[("TEXINPUTS", format!("{}:", search.display()))],
+        false,
+        &[("TEXINPUTS", format!("{}:", search.display()))],
     );
     assert!(run.success, "{}", run.log);
     let bytes = fs::read(run.pdf()).unwrap();
@@ -1579,8 +1593,8 @@ fn format_loaded_fonts_paint_and_emit_tounicode() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        29,
-        "combined format must use schema 29"
+        30,
+        "combined format must use schema 30"
     );
 
     let direct = Command::new(bin)
@@ -1718,7 +1732,7 @@ fn committed_oracles_are_pinned_pdftex_files() {
 }
 
 /// Cross-slice gate: a format written by this engine carries aliases and
-/// fixed PDF settings, reloads at schema 29, and still ships pure rules.
+/// fixed PDF settings, reloads at schema 30, and still ships pure rules.
 #[test]
 fn format_reload_alias_shipout_matches_direct_rules() {
     let dir = std::env::temp_dir().join(format!("lrs-pdf-fmt-cross-{}", std::process::id()));
@@ -1759,8 +1773,8 @@ fn format_reload_alias_shipout_matches_direct_rules() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        29,
-        "combined format must use schema 29"
+        30,
+        "combined format must use schema 30"
     );
 
     let direct = Command::new(bin)
@@ -1861,8 +1875,8 @@ fn raw_object_table_survives_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        29,
-        "object table requires schema 29"
+        30,
+        "object table requires schema 30"
     );
 
     let direct = Command::new(bin)
@@ -1978,8 +1992,8 @@ fn raw_object_tokens_survive_format_dump_and_load() {
     assert_eq!(&fmt[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        29,
-        "raw object token lists require schema 29"
+        30,
+        "raw object token lists require schema 30"
     );
 
     let direct = Command::new(bin)
@@ -2465,8 +2479,7 @@ fn special_scans_filters_and_expands_at_the_source_times() {
         run.log
     );
     assert!(
-        run.log
-            .contains("<special> ordinary at construction")
+        run.log.contains("<special> ordinary at construction")
             && run.log.contains("<special> ordinary shipped"),
         "{}",
         run.log
@@ -2506,8 +2519,7 @@ for xref in range(1, doc.xref_length()):
         .expect("read form stream");
     let form = String::from_utf8_lossy(&out.stdout);
     assert!(
-        form.find("[(X)]TJ").unwrap_or(usize::MAX)
-            < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
+        form.find("[(X)]TJ").unwrap_or(usize::MAX) < form.find("0.2 0.3 0.4 rg").unwrap_or(0),
         "{form}"
     );
     // A leader replica runs every special; all replicas keep source order.
@@ -3558,8 +3570,8 @@ fn link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load() {
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(
         u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
-        29,
-        "link/annotation whatsits require schema 29"
+        30,
+        "link/annotation whatsits require schema 30"
     );
 
     for source in ["direct.tex", "loaded.tex"] {
@@ -4092,10 +4104,9 @@ fn explicit_info_dates_and_trapped_suppress_defaults_without_cleanup() {
         "{:?}",
         String::from_utf8_lossy(&info)
     );
-    assert!(
-        info.windows(b"/Trapped /True".len())
-            .any(|w| w == b"/Trapped /True")
-    );
+    assert!(info
+        .windows(b"/Trapped /True".len())
+        .any(|w| w == b"/Trapped /True"));
     assert_eq!(
         info.windows(b"/CreationDate".len())
             .filter(|w| *w == b"/CreationDate")
@@ -5127,7 +5138,7 @@ fn rejected_form_state_is_schema26_roundtrippable_without_a_stale_box() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastxform NAME=\\pdfxformname1}
@@ -5200,7 +5211,7 @@ fn form_definition_and_nested_resources_survive_format_dump_before_writing() {
     );
     let fmt = fs::read(dir.join("fmtbuild.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     let loaded = Command::new(bin)
         .current_dir(&dir)
         .args(["-fmt=fmtbuild", "-interaction=nonstopmode", "loaded.tex"])
@@ -5462,9 +5473,7 @@ fn native_png_image_objects_and_decoded_pixels_match_pinned_pdftex() {
     assert!(
         contains_bytes(
             &pdf,
-            &[
-                255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90
-            ]
+            &[255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90]
         ),
         "decoded RGB samples are not the mechanically generated pixels"
     );
@@ -6070,10 +6079,7 @@ fn empty_pdfmapline_blocks_the_default_map_before_first_use() {
 
 #[test]
 fn failed_imported_replacement_does_not_pin_the_map_entry() {
-    let run = run_clean(
-        "m313-map-import-missing",
-        "m313-map-import-missing",
-    );
+    let run = run_clean("m313-map-import-missing", "m313-map-import-missing");
     verify_against_oracle(&run);
     verify_fonts(&run);
     assert_font_objects_match_oracle(&run, "m313-map-import-missing");
@@ -6085,7 +6091,8 @@ fn failed_imported_replacement_does_not_pin_the_map_entry() {
         "page 2 must select the later valid replacement, not copy CMR10 again:\n{facts}"
     );
     assert!(
-        !run.log.contains("has been used, replace/delete not allowed"),
+        !run.log
+            .contains("has been used, replace/delete not allowed"),
         "an unavailable replacement must not pin the unused map entry:\n{}",
         run.log
     );
@@ -6181,8 +6188,9 @@ fn mapfile_duplicate_order_and_replace_match_pdftex() {
         "the first duplicate line is ignored and =second.map replaces the TFM entry:\n{facts}"
     );
     assert!(
-        run.log
-            .contains("(file first.map): fontmap entry for `cmbx10' already exists, duplicates ignored"),
+        run.log.contains(
+            "(file first.map): fontmap entry for `cmbx10' already exists, duplicates ignored"
+        ),
         "the duplicate warning carries the map file name:\n{}",
         run.log
     );
@@ -6661,7 +6669,7 @@ fn image_table_survives_schema26_dump_load_before_and_after_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage Q=\\the\\pdflastximagepages/\\the\\pdflastximagecolordepth}
@@ -6912,7 +6920,7 @@ fn pdf_import_loaded_cycle_releases_the_source_object_map() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     fs::write(
         dir.join("m311-pdf-lifetime.tex"),
         "\\font\\b=cmbx10 at 11pt
@@ -7205,7 +7213,7 @@ fn pdf_page_table_survives_schema28_dump_load_before_writing() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -7296,7 +7304,7 @@ fn pdf_font_replacement_policy_is_rechecked_after_schema28_load() {
     );
     let fmt = fs::read(dir.join("build.lfmt")).expect("format");
     assert_eq!(&fmt[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 29);
+    assert_eq!(u32::from_le_bytes(fmt[8..12].try_into().unwrap()), 30);
     fs::write(
         dir.join("loaded.tex"),
         "\\message{LAST=\\the\\pdflastximage P=\\the\\pdflastximagepages D=\\the\\pdflastximagecolordepth}
@@ -7547,6 +7555,211 @@ fn image_headers_override_initial_filename_extensions() {
 }
 
 #[test]
+fn pdf_font_expansion_levels_metrics_and_break_selection_match_source() {
+    let run = run_clean("m314-expand-levels", "m314-expand-levels");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let off = page_stream(&run, 0);
+    let level1 = page_stream(&run, 1);
+    let level2 = page_stream(&run, 2);
+    // Level 0 has no expansion; level 1 expands after the ordinary break;
+    // level 2's active font widths change the selected break on page 3.
+    assert!(!off.contains(" Tm"), "{off}");
+    assert!(
+        level1.contains("0.98 0 0 1") && level1.contains("1.02 0 0 1"),
+        "{level1}"
+    );
+    assert_ne!(
+        level1, level2,
+        "level 2 font widths must change the line break, not only painting"
+    );
+    assert!(
+        level2.contains("0.98 0 0 1") && level2.contains("1.02 0 0 1"),
+        "{level2}"
+    );
+    // Same line count, different words: level 1 keeps `mu,` on the kappa
+    // line; level 2 ends that line after `lambda.` and starts the next with
+    // `mu, nu. xi, omicron.` -- a real break-selection change.
+    assert!(
+        level1.contains("-227(lam)28(b)-28(da.)-227(m)29(u,)]"),
+        "{level1}"
+    );
+    assert!(level2.contains("-501(lam)27(b)-27(da.)]"), "{level2}");
+    assert!(
+        level2.contains("m)28(u,)-226(n)28(u.)-227(xi,)-226(omicron.)"),
+        "{level2}"
+    );
+}
+
+#[test]
+fn pdf_font_expansion_metrics_limits_efcodes_and_base_sharing_match_source() {
+    let run = run_clean("m314-expand-metrics", "m314-expand-metrics");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let page1 = page_stream(&run, 1);
+    assert!(
+        page1.contains("0.98 0 0 1") && page1.contains("1.02 0 0 1"),
+        "{page1}"
+    );
+    // Limits 23/17 step 5 become 20/15; the tight and loose one-line boxes
+    // clamp at those source-rounded limits.
+    assert!(page_stream(&run, 2).contains("1.02 0 0 1"), "{page1}");
+    assert!(page_stream(&run, 3).contains("0.98 0 0 1"), "{page1}");
+    // efcode 0 leaves `A` on the identity matrix while `V`'s efcode 500
+    // still expands it; the two fonts share one PDF resource.
+    let ef = page_stream(&run, 4);
+    assert!(ef.contains("1 0 0 1") && ef.contains("0.98 0 0 1"), "{ef}");
+    // fix_int clamps 5000/5000/500 to 1000/500/100: the forced-maximum
+    // one-line boxes exercise the Tm ratio boundaries 2 and 0.5.
+    assert!(
+        page_stream(&run, 6).contains("2 0 0 1"),
+        "{}",
+        page_stream(&run, 6)
+    );
+    assert!(
+        page_stream(&run, 7).contains("0.5 0 0 1"),
+        "{}",
+        page_stream(&run, 7)
+    );
+    // All cmr10 declarations use one resource object and base widths.
+    let identities = page_font_identities(&run);
+    let first = identities.first().expect("page font");
+    for identity in &identities {
+        assert_eq!(identity.font, first.font, "{identities:?}");
+        assert_eq!(identity.descriptor, first.descriptor, "{identities:?}");
+        assert_eq!(identity.program, first.program, "{identities:?}");
+        assert_eq!(identity.widths, first.widths, "{identities:?}");
+    }
+}
+
+#[test]
+fn pdf_font_expansion_with_protrusion_and_margin_variations_matches_source() {
+    let run = run_clean("m314-expand-protrusion", "m314-expand-protrusion");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let off = page_stream(&run, 0);
+    let level1 = page_stream(&run, 1);
+    let level2 = page_stream(&run, 2);
+    assert!(!off.contains(" Tm"), "{off}");
+    assert!(
+        level1.contains("0.98 0 0 1") && level1.contains("1.02 0 0 1"),
+        "{level1}"
+    );
+    assert_ne!(
+        level1, level2,
+        "level 2 margin/expansion widths must change breaking"
+    );
+    // Expanded marginal kerns keep their own Tm switches on the line edges.
+    assert!(level1.matches(" Tm").count() > 0, "{level1}");
+    assert!(level2.matches(" Tm").count() > 0, "{level2}");
+}
+
+#[test]
+fn pdf_font_expansion_parameter_identity_reaches_protrusion_layout() {
+    // `\fontdimen6\p=20pt` runs after `\pdffontexpand` created p+20/p-20.
+    // The synthesized variants must observe the shared persistent
+    // `param_base` during level-2 margin/protrusion line breaking; a stale
+    // creation-time 10pt quad selects a different set of breaks (see the
+    // retained pdfTeX oracle stream).
+    let run = run_clean("m314-expand-params", "m314-expand-params");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let page = page_stream(&run, 0);
+    assert!(
+        page.contains("1.02 0 0 1 10 129.947 Tm") && page.contains("(omega.)]TJ"),
+        "the 20pt shared quad must drive the source break layout: {page}"
+    );
+}
+
+#[test]
+fn pdf_font_expansion_edges_ligatures_discretionaries_math_forms_leaders() {
+    let run = run_clean("m314-expand-edges", "m314-expand-edges");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let lig = page_stream(&run, 0);
+    assert!(
+        lig.contains("0.99 0 0 1") && lig.contains("0.96 0 0 1"),
+        "{lig}"
+    );
+    assert!(lig.contains("\\014") && lig.contains("\\017"), "{lig}");
+    let math = page_stream(&run, 1);
+    assert!(
+        math.contains("0.96 0 0 1") && math.contains("1.04 0 0 1"),
+        "{math}"
+    );
+    assert!(
+        page_stream(&run, 2).contains("1.01 0 0 1"),
+        "{}",
+        page_stream(&run, 2)
+    );
+    assert!(
+        page_stream(&run, 3).contains("1.025 0 0 1"),
+        "{}",
+        page_stream(&run, 3)
+    );
+    let forms = pdf_form_streams(&run.pdf());
+    assert!(
+        forms
+            .iter()
+            .any(|stream| stream.contains("0.97 0 0 1") && stream.contains("1.04 0 0 1")),
+        "{forms:?}"
+    );
+    let leaders = page_stream(&run, 4);
+    assert!(
+        leaders.contains("(leaders)") && leaders.contains("(end)"),
+        "{leaders}"
+    );
+}
+
+#[test]
+fn manual_expansion_uses_real_expanded_tfms_and_keeps_identity_matrix() {
+    // The .d fixture supplies real cmr10+20/cmr10-20 TFMs (copies of cmr10)
+    // and map lines for them.  A declaration without `autoexpand` must load
+    // those files, not synthesize scaled metrics, so no `Tm` scaling is
+    // applied even though \pdfadjustspacing is active.
+    let run = run_clean("m314-expand-manual", "m314-expand-manual");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    for page in 0..2 {
+        let stream = page_stream(&run, page);
+        assert!(
+            !stream.contains(" Tm"),
+            "unexpected synthesized scaling: {stream}"
+        );
+    }
+    // Successful load is the evidence that the real base+e TFMs were used:
+    // a missing expanded TFM reports the ordinary font-load error.
+    assert!(!run.log.contains("not loadable"), "{}", run.log);
+    assert!(!run.log.contains("font expansion"), "{}", run.log);
+}
+
+#[test]
+fn font_expansion_warns_after_first_use_and_group_declaration_persists() {
+    let body = r#"
+\pdfpagewidth=120bp \pdfpageheight=80bp \pdfhorigin=10bp \pdfvorigin=10bp
+\font\x=cmr10 at 10pt
+\setbox0=\hbox{\x A}\shipout\box0
+{\pdffontexpand\x 20 20 5 autoexpand}
+\pdfadjustspacing=1 \hsize=30pt \parindent=0pt
+\setbox0=\vbox{\x ABCDEF\par}\shipout\box0
+"#;
+    let run = run_inline("expand-warn-group", body, false);
+    assert!(run.success, "{}", run.log);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (font expansion): font should be expanded before its first use"
+        ),
+        "missing first-use warning:\n{}",
+        run.log
+    );
+    let stream = page_stream(&run, 1);
+    assert!(
+        stream.contains(" Tm"),
+        "grouped expansion did not persist: {stream}"
+    );
+}
+
+#[test]
 fn pdf_protrusion_final_break_keeps_the_rightmost_character() {
     let run = run_clean("m313-protrusion-last-line", "m313-protrusion-last-line");
     verify_against_oracle(&run);
@@ -7569,7 +7782,10 @@ fn pdf_protrusion_levels_match_source_and_level_two_changes_breaks() {
     // The two levels break after a different word pair: level 1's second
     // line ends at `epsilon.`, level 2's at `zeta,`.
     assert!(level1.contains("delta,)-1272(epsilon.)"), "{level1}");
-    assert!(level2.contains("delta,)-222(epsilon.)-222(zeta,)"), "{level2}");
+    assert!(
+        level2.contains("delta,)-222(epsilon.)-222(zeta,)"),
+        "{level2}"
+    );
 }
 
 #[test]
@@ -7578,7 +7794,9 @@ fn pdf_protrusion_edges_match_source_for_fonts_sizes_and_line_shapes() {
     verify_against_oracle(&run);
     verify_fonts(&run);
     let streams: Vec<String> = (0..6).map(|page| page_stream(&run, page)).collect();
-    assert!(streams.iter().all(|stream| stream.contains("BT") && stream.contains("TJ")));
+    assert!(streams
+        .iter()
+        .all(|stream| stream.contains("BT") && stream.contains("TJ")));
     assert_ne!(streams[0], streams[1]);
     assert_ne!(streams[2], streams[3]);
 }

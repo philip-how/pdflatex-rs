@@ -113,8 +113,8 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(&bytes[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        29,
-        "combined persistent map must use format schema 29"
+        30,
+        "combined persistent map must use format schema 30"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");
@@ -184,7 +184,7 @@ fn reloaded_format_can_define_and_replace_entries() {
 }
 
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-29 pdflatex.lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-30 pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");

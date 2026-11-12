@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-invalid-step.tex
+(./14-font-expand-invalid-step.tex (./prelude.tex)
+! pdfTeX error (font expansion): invalid step.
+l.4 \pdffontexpand\x 10 10 0 
+                             autoexpand
+
+!  ==> Fatal error occurred, no output PDF file produced!

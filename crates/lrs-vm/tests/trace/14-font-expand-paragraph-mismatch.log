@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**14-font-expand-paragraph-mismatch.tex
+(./14-font-expand-paragraph-mismatch.tex (./prelude.tex)
+! pdfTeX error (font expansion): using fonts with different step of expansion in one paragraph is not allowed.
+l.8 ...box0=\vbox{\x alpha beta \y gamma delta\par
+                                                  }
+
+!  ==> Fatal error occurred, no output PDF file produced!

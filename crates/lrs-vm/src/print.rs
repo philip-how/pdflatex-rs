@@ -914,6 +914,7 @@ impl Vm {
                 _ if chr_code == crate::pdfext::PDF_SETMATRIX_NODE => "pdfsetmatrix",
                 _ if chr_code == crate::pdfext::PDF_SAVE_NODE => "pdfsave",
                 _ if chr_code == crate::pdfext::PDF_RESTORE_NODE => "pdfrestore",
+                _ if chr_code == crate::pdfext::PDF_FONT_EXPAND_CODE => "pdffontexpand",
                 _ if chr_code == crate::pdfext::PDF_SAVE_POS_NODE => "pdfsavepos",
                 _ if chr_code == crate::pdfext::PDF_GLYPH_TO_UNICODE_CODE => "pdfglyphtounicode",
                 _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
@@ -1018,19 +1019,17 @@ impl Vm {
                     }
                 }
             }
-            ASSIGN_DIMEN => {
-                match self.current_payload() {
-                    Payload::DimenReg(n) => {
-                        self.print_esc("dimen");
-                        self.print_int(n as i32);
-                    }
-                    _ if chr < DIMEN_PARS => self.print_length_param(chr),
-                    _ => {
-                        self.print_esc("dimen");
-                        self.print_int(chr as i32);
-                    }
+            ASSIGN_DIMEN => match self.current_payload() {
+                Payload::DimenReg(n) => {
+                    self.print_esc("dimen");
+                    self.print_int(n as i32);
                 }
-            }
+                _ if chr < DIMEN_PARS => self.print_length_param(chr),
+                _ => {
+                    self.print_esc("dimen");
+                    self.print_int(chr as i32);
+                }
+            },
             ASSIGN_GLUE | ASSIGN_MU_GLUE => {
                 if let Payload::GlueReg(n) = self.current_payload() {
                     self.print_esc("skip");

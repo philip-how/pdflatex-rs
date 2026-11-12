@@ -506,10 +506,10 @@ impl Vm {
     fn check_math_fonts(&mut self) -> bool {
         let bad_symbols = [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE]
             .iter()
-            .any(|size| self.font(self.math_font_at(2, *size)).params.len() < 22);
+            .any(|size| self.font(self.math_font_at(2, *size)).param_count < 22);
         let bad_extensions = [TEXT_SIZE, SCRIPT_SIZE, SCRIPT_SCRIPT_SIZE]
             .iter()
-            .any(|size| self.font(self.math_font_at(3, *size)).params.len() < 13);
+            .any(|size| self.font(self.math_font_at(3, *size)).param_count < 13);
         if bad_symbols {
             self.print_err("Math formula deleted: Insufficient symbol fonts");
             self.help(&[
@@ -3160,7 +3160,8 @@ mod tests {
             tag: 0,
             remainder: 0,
         };
-        font.params = vec![0; 22];
+        font.param_table = vm.alloc_font_param_table(vec![0; 22]);
+        font.param_count = 22;
         vm.fonts.push(font);
         let fid = vm.font_ptr();
         for sub in [FontSub::Text, FontSub::Script, FontSub::ScriptScript] {

@@ -17,6 +17,7 @@ pub mod eqtb;
 pub mod error;
 pub mod expand;
 pub mod expr;
+pub mod font_expand;
 pub mod fonts;
 pub mod host;
 pub mod hyph;
@@ -142,6 +143,12 @@ pub struct State {
     pub font_in_short_display: FontId,
     /// §552-575: internal fonts, indexed by `FontId`; slot 0 is `\nullfont`.
     pub fonts: Vec<crate::fonts::FontInfo>,
+    /// Persistent `font_info` parameter blocks named by each font's
+    /// `param_base[f]`.  Unlike the runtime `pdf_font_blink`/`auto_expand`
+    /// arrays, this identity is dumped by `store_fmt_file`
+    /// (`pdftex.web:33127`): real TFMs own one table each and automatically
+    /// expanded fonts share their base's table.
+    pub font_param_tables: Vec<crate::fonts::FontParamTable>,
     /// §922-966: patterns, packed trie, exception dictionary and `cur_lang`.
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenList>,
@@ -365,6 +372,11 @@ pub struct Vm {
     /// dumped.  Kept outside `State` for the same observable behaviour and
     /// so expanded-font aliasing can share one typed table later.
     pub(crate) font_codes: crate::fonts::FontCodeStore,
+    /// pdfTeX `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/
+    /// `expand_ratio`/`auto_expand` C arrays.  Like the code bases they are
+    /// not part of `FontInfo` serialization and `load_fmt_file` starts them
+    /// empty (`pdftex.web:33088-33108`).
+    pub(crate) font_expand: crate::font_expand::FontExpandStore,
     /// pdfTeX color stacks are C globals (`utils.c:1000-1280`): runtime-only,
     /// lazily initialized, and reset by format load.
     pub(crate) pdf_color: crate::pdf::color::ColorStacks,
@@ -467,7 +479,12 @@ impl State {
             breadth_max: 5,
             display_prefix: Vec::new(),
             font_in_short_display: FontId::NULL,
-            fonts: vec![crate::fonts::FontInfo::null()],
+            fonts: {
+                let mut null = crate::fonts::FontInfo::null();
+                null.param_table = crate::ids::FontParamTableId(0);
+                vec![null]
+            },
+            font_param_tables: vec![crate::fonts::FontParamTable { values: vec![0; 7] }],
             hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
             cond: crate::cond::CondStack::default(),
@@ -615,6 +632,7 @@ impl Vm {
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             font_codes: crate::fonts::FontCodeStore::default(),
+            font_expand: crate::font_expand::FontExpandStore::default(),
             pdf_color: crate::pdf::color::ColorStacks::default(),
             pdf_regex: crate::pdfregex::MatchState::default(),
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),

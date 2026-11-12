@@ -1,0 +1,12 @@
+\input prelude
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=220bp \pdfpageheight=260bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\font\x=cmr10 at 10pt \pdffontexpand\x 20 20 5 autoexpand
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\hsize=70pt \parindent=0pt
+\def\para{\x alpha, beta, gamma. delta, epsilon. zeta, eta. theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\pdfadjustspacing=0 \setbox0=\vbox{\para}\shipout\box0
+\pdfadjustspacing=1 \setbox0=\vbox{\para}\shipout\box0
+\pdfadjustspacing=2 \setbox0=\vbox{\para}\shipout\box0
+\end

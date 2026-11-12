@@ -549,8 +549,13 @@ pub struct SharedFontObjects {
 /// PDF replacement fonts).
 #[derive(Clone)]
 pub enum DescriptorStyle {
-    Tfm(crate::fonts::FontInfo),
-    Imported { source_stem_v: i32 },
+    Tfm {
+        info: crate::fonts::FontInfo,
+        x_height: i32,
+    },
+    Imported {
+        source_stem_v: i32,
+    },
 }
 
 pub struct DescriptorState {
@@ -691,6 +696,7 @@ impl FontCache {
         objects: &mut ObjectStore,
         face: &Rc<FontFace>,
         info: &crate::fonts::FontInfo,
+        x_height: i32,
         used: &BTreeSet<u8>,
     ) {
         let key = face.descriptor_key.clone();
@@ -704,7 +710,10 @@ impl FontCache {
                 key.clone(),
                 DescriptorState {
                     face: face.clone(),
-                    style: DescriptorStyle::Tfm(info.clone()),
+                    style: DescriptorStyle::Tfm {
+                        info: info.clone(),
+                        x_height,
+                    },
                     objects,
                     glyphs: BTreeSet::new(),
                     all_glyphs: false,
@@ -952,7 +961,7 @@ fn descriptor_body(
     )
     .into_bytes();
     match style {
-        DescriptorStyle::Tfm(info) => {
+        DescriptorStyle::Tfm { info, x_height } => {
             let size = info.size.max(1);
             let height = |c: u8| -> i32 {
                 if info.char_exists(c) {
@@ -977,11 +986,7 @@ fn descriptor_body(
             };
             let ascent = height(b'h');
             let cap_height = height(b'H');
-            let x_height = info
-                .params
-                .get(4)
-                .map(|v| divide_scaled(*v, size, 3).0)
-                .unwrap_or(0);
+            let x_height = divide_scaled(*x_height, size, 3).0;
             let descent = -depth(b'y');
             let stem_v = width(b'.');
             body.extend_from_slice(
