@@ -135,8 +135,14 @@ The stack is `math@fonts`/`glb@settings`, not `load_face`; the log contains no
 Type1/font-face diagnostic before this point.  This is a separate ordinary
 TeX/NFSS math-size blocker, outside this narrow Type1 encoding slice, and is
 not fixed or worked around here.  Therefore the actual Higgs case still does
-not exit 0 and no gate/target/aux pass is claimed.  Raw first-failure log:
-`/home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/raw/probe/TheATLASJulyPaper.log`.
+not exit 0 and no gate/target/aux pass is claimed.  The texbench run reports
+`candidate_error: Timed out after 1200.0s` because error recovery after the
+first failure does not terminate; the retained candidate log confirms pages
+`[1]` through `[39]`, then the first error above at log line 1921.
+
+Evidence: `/home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/raw/higgs-final/`
+(`report.json`, `higgs/candidate/TheATLASJulyPaper.log`) and the direct probe
+log `/home/philip/Developer/latex-rs-artifacts/type1-encoding-2026-11-13/raw/probe/TheATLASJulyPaper.log`.
 
 ## Final verification
 
