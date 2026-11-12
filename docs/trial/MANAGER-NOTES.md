@@ -48,13 +48,17 @@ and byte-equal aux pass; /tmp/opencode/font-glue-cache-schema31/{default,noexp}.
 Known genuine format log difference remains dump-statistics tail, not fullM1.
 No whole microtype-option/corpus/VF/TTF/PK/copyfont/tracking parity claim.
 
-Next priority: bounded real-document readiness campaign using existing
-bench/texbench smoke and eight pinned papers, unmodified source/default
-variants, same reference pass count and external-tool outputs. This is not
-100-document corpus acceptance. Report first actionable engine blockers,
-reference-unavailable dependencies separately; no source/golden/normalizer
-weakening or opportunistic engine edits during diagnostic task. DeepSeek
-executes, one batched HIGH review when an implementation slice is ready.
+Existing-corpus diagnostic7ef1ae9 complete: all13 reference cases compile;
+4/13 strict gate+target passes (text/math/graphics/bibliography),6/13 aux.
+No paper gate passes yet. Five papers blocked by virtual-font execution,
+layout+ricci by date parameters retained from format dump, shor by array
+row/rule semantics, adam by imported-font unnecessary groff.enc lookup.
+Report docs/trial/CORPUS-READINESS-2026-11-12.md; complete raw artifacts
+/home/philip/Developer/latex-rs-artifacts/corpus-readiness-2026-11-12/raw/all/.
+Prioritize genuine VF execution with physical Type1 resources; independent
+array row/rule repair may run in parallel. Date reset is a small manager
+source-backed correction. Imported font encoding policy follows afterward.
+No source fixture/normalizer changes or fake map substitutions to pass cases.
 User budget pause lifted; no new pause requested. Continue autonomously from
 completed results. Attribution offline tools already merged; no publication
 without fresh snapshot/rehearsal and final user approval.
