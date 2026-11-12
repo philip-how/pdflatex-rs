@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-12T20:31:55Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-12T20:54:15Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -70,21 +70,25 @@ oncurrentmergedsource, traceboxdimensions/glue/penalties/sourceactivebreaks;
 no calibration/forcebreak/source edits. Higgsfloatdrift deferred untilshared
 paragraphinput/rootunderstood. OneDeepSeek engineeringtracknext, no busywork
 paralleltrack. ActualAttentioncandidatecontrolafternewcorefix desirable.
-Paragraph taske7dd4fc0 completed bf700393c3db6e3de284e02f578be6860613f393,
-t3/fix-paragraph-linebreaking, UNMERGED pendingbatchHIGH. WorkerhandofffullSHA
-hadatypo; gitrev-parse+remoteverifiedtheexact40hexabove. Sourcebackground
-left/rightskip measuredoncebeforepasses, notrebuiltbycreate_initial_active;
-emergencystretch additionnowpersistsintofinalpass. Full491/0/17,337gates,
-new12-paragraphs-emergency-backgroundtrace/normalneighbour liveoraclepass.
-ActualResNet12pagesgate+target+EVERYPASSauxpass; BERTpages1-15 nowexact,
-page16fig5PGFpictureoriginstillx98.599sourcevs87.414candidate (11.185bp),
-rotatedylabelrelative2.65bp. Attention15pagecontrolstrictpass. Newminimal
-/home/philip/Developer/latex-rs-artifacts/linebreak-emergency-2026-11-13/
-residual/{bert-fig-min,steps_ablation_fig}.tex. Nextnarrowplotbox/transform
-sourcefirstdivergenceinvestigation+fix onparagraphcandidate; sourcecoordinates/
-boxgeometryproof, no calibration/name-basedcenteringfix. OnebatchHIGHafter
-coherentparagraph+plotfix. Higgsfloatdriftdeferred, no newparalleldependency.
-Noactivepaidchildatthischeckpoint; nextplottrackhardstop00:55Z verified.
+Completedparagraph+arithcandidate170eddf83741ba6eceb14f371773e0c49fa224f1,
+t3/fix-bert-figure-geometry, UNMERGED pendingONEfocusedSolHIGH. Exactparagraph
+bf700393c3db6e3de284e02f578be6860613f393 merged a7eac4d. Newsource7327f05;
+finaldocsheadcrates/scripts/Cargoidenticaltotestedsource. SourcechangesONLY
+paragraph.rs backgroundonce/emergencystretchpersists andarith.rs x_over_n
+negative-divisor quotient/remainder signs perWEB454. NoPGFbackendcalibration,
+fontmetricschange, primitive/DTO/schema orpackage/source rewrite. Full493/0/17,
+338gates; /home/philip/.cache/latex-rs-build-tmp/bertfig-full.log. Addedarithmetic
+unitvector/negative-dividetrace+rulePDForacle; emergencytrace+normalcontrol.
+ActualBERT16pages/ResNet12pages/Attention15pages ALLstrictgate+target+EVERYPASS
+aux passwithfresh32; unmodifiedpinnedinputs,zeroerrors. BERTlastfigureorigin
+wasnegative-dividesignerror throughPGFreciprocal/anchor/boxdimensions, notPDF
+transformbug. Evidence /home/philip/Developer/latex-rs-artifacts/
+bert-figure-geometry-2026-11-13/EVIDENCE.md andM3-PGF-FIGURE-GEOMETRY.md.
+NextfocusedHIGHreviewsbothnewroutines/sourcewarnings/passlifecycles/signs
+andtests, notoldengine/fullpapercampaign. NoactivepaidDeepSeekchildren now;
+reviewnext. Mainstillaae6c4eengine491/336gates untilreviewedmerge; Higgsfloat/
+figure/link/auxgapsremaingenuinefuturework, notyetall13or100docacceptance.
+Hardstop2026-11-13T00:55Z task75b3d8e5 stillenabled/bound.
 Attributionstilloffline,freshsnapshot/rehearsal+concreteapprovalbeforepublish.
 No PRs/Actions; TMPDIRon/home, do notdelete/tmpretainedevidence.
 
