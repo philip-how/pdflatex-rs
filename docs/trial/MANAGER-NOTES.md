@@ -18,10 +18,15 @@ jobs are explicitly allowed during paid pauses, scarce quota/no fallback.
 Previous00:55 audit found no active children; free note preserved as
 UNVERIFIED5b48d3e on t3/font6-adjacency-boundary, corrected report inmain.
 
-Next work: matching-reference debug build feasibility + exact font6 read
-instrumentation (one minimal and one allocation perturbation). Independent
-bounded source diagnosis of stage2 caption-position/target residuals may
-run in parallel using retained binaries, no Rust build contention or guesses.
+ONLY active paid implementation: narrow direct-resource cycle identity fix,
+launched15c3c17 after verified05:55 pricing pause. Do not poll/duplicate:
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A7161fc4e-bbf2-42ba-b90b-3bf0f895bb3d
+Budget10–12min, checkpoint05:38/STOP05:40, hardstop05:55 task_cancel.
+500000node/depth guards and all checkedvalues remain unchanged; directpool
+cycle identity, no aliases/keyskip/capraise. FullPythonharness+negativecontrols
+then actual80page comparison; originalprototype NOTa gate verdict. Onefocused
+HIGH review beforemerge. No Rust build/enginechanges in this task.
+Ligature1acef17 user decision remains pending and feature heldunmerged.
 
 Active paid research tasks (do not poll; completion wakes manager):
 Matching-reference task8e43a116 COMPLETED65c4f66, research docs merged below.
