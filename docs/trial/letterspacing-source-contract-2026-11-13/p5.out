@@ -1,0 +1,10 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=lsfmt)
+(./p5.tex [pre=cmr10+100ls][fd2=3.33333pt] [w=16.58337pt] [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]
+kpathsea: Running mktexpk --mfmode / --bdpi 72 --mag 1+0/72 --dpi 72 cmr10+100ls
+/home/philip/.local/bin/mktexpk: 160: gsftopk: not found
+mktexpk: don't know how to create bitmap font for cmr10+100ls.
+mktexpk: perhaps cmr10+100ls is missing from the map file.
+kpathsea: Appending font creation commands to missfont.log.
+ )
+!pdfTeX error: pdftex (file cmr10+100ls): Font cmr10+100ls at 72 not found
+ ==> Fatal error occurred, no output PDF file produced!

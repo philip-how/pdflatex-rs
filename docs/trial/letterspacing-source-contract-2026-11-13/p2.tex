@@ -1,0 +1,9 @@
+\pdfoutput=1 \pdfcompresslevel=0
+\letterspacefont\lsfont\tenrm 100
+\setbox0=\hbox{\tenrm ffi}\setbox2=\hbox{\lsfont ffi}
+\tagcode\lsfont`f=-1
+\setbox4=\hbox{\lsfont ffi}
+\message{[w0=\the\wd0][w2=\the\wd2][w4=\the\wd4]}
+\showbox0 \showbox2 \showbox4
+\shipout\vbox{\hbox{\lsfont ff fi A B}}
+\end
