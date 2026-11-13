@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-13T00:26:18Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-13T00:33:11Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -32,20 +32,28 @@ Correction evidence homecache/objstm-compression-fix/; no schema rebuild.
 Actual default31-page Beamer and Attention/DCGAN/DenseNet controls passed
 at candidate; corrected smallBeamer gates rerun. No new broadcorpus claim.
 
-Ligature follow-up fee58e10 COMPLETED1eb86436ea5efa9ad2239081829e0cc6e323cfad,
-t3/diagnose-paragraph-linebreak, pushed UNMERGED pending one SolHIGH review.
-No active paid engineering child now. Actual source delta paragraph.rs only;
-EdgeChar distinguishes trueChar from low-memoryLigatureInterior, preserving
-cal_margin_kern_var left_pw(original) versus scratch char semantics. No
-character-specific width hack. Font-ID-equals-type6 collision explicitly
-excluded as memory-layout accident: reviewer must assess this boundary.
-Supplied full509/0/20; minimized b88 and byte-identical stream; actual14043
-5pages and14480 6pages gate+target+everypassaux pass. Caption14333 gate+aux
-pass but targetp15 remains different. No claim for14515quantum/14517budget.
-Schema32 unchanged, current merged writer untouched; sourcebase203f703.
-FocusedHIGH review active, no polling/duplicate:
-node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A69c09781-2e32-4ace-a666-13002f5273e7
-No another paid task before pause; preserve actualreviewresult for04:00resume. Stop/cancel any paid task at00:55 using delegation IDs.
+Ligature candidate1eb86436ea5efa9ad2239081829e0cc6e323cfad remains
+UNMERGED, feature t3/diagnose-paragraph-linebreak. FocusedHIGH69c09781
+completed HOLD/P2. Normal-font fix is independently substantiated, but valid
+font ID6 aliases the source ligature-node type and reentry reads one extra
+low-memory word. Candidate unconditionally returns0. Live valid INITEX
+six-cmr10-size repro: both exit0 but3550pixels differ. Four controls pass
+(font7, lpcode0=0, plainchar14, level1). Baseline ALSO fails: uncovered
+pre-existing compatibility defect, not a new regression. Comment calling
+this outside valid input contract is unsupported; do not claim genericfix.
+Review + exact small repro:
+/home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md
+/home/philip/.cache/latex-rs-review-1eb8643/font6-min/ref/main.tex
+Candidate sourceonlyparagraph.rs, supplied509/0/20; common14043/14480cases
+pass and14333targetp15 remains. No engine/format changes on review receipt.
+Main stays reviewed ObjStm203f703 plus notes (508/0/19). No active paid
+children. Preserve candidate; next genuine step is establish source adjacent
+word's meaning/lifetime and a safe typed representation. Do not add a
+font6-specific constant or port undefined memory blindly. If representation
+cannot honor the ordinary valid path, prepare concrete scope decision instead
+of claiming it fixed. Full mem arena change is not a routine small finding.
+No further paid launch before00:55 pause; 04:00 resume recalculates UTC and
+schedules05:55 pause before paid launch. Current00:55 event retained.
 Completed task references:
 - ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
 - Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
