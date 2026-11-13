@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage[letterpaper,textwidth=6.5in,textheight=9in,top=1in,left=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{capt-of}
+\setlength{\parindent}{0pt}
+\setlength{\abovecaptionskip}{7pt}
+\setlength{\belowcaptionskip}{0pt}
+\newlength{\figw}\setlength{\figw}{5.5in}
+% Diagnostic-only alignment: the reference caption baseline is placed 0.25 sp (about 0.0000038 bp)
+% above the 3-decimal PDF output boundary, so the 1 sp image-pagebox difference
+% becomes visible as 333.978 vs 333.977.  The 1 sp difference itself is present
+% without this vspace; the vspace only makes the strict target/gate red.
+\begin{document}
+\vspace*{187.76753bp}
+\begin{center}
+\includegraphics[width=0.6\figw]{fig/blank-237.6x158.4.pdf}
+\captionof{figure}{\pdfsavepos\write-1{SAVEPOS \the\pdflastxpos\space\the\pdflastypos}\textbf{Solution-prefix ratios during math training (Nemotron-1.5B).} Mean ratio across all training problems. AutoScaffold (red) adjusts each problem's ratio using training evidence. QuestA (gray) switches from 50\% to 25\% at step 100.}
+\end{center}
+\end{document}
