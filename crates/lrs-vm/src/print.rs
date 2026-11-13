@@ -845,10 +845,10 @@ impl Vm {
             MATH_ACCENT => self.print_esc("mathaccent"),
             DISCRETIONARY => self.print_esc(if chr_code == 0 { "-" } else { "discretionary" }),
             EQ_NO => self.print_esc(if chr_code == 0 { "eqno" } else { "leqno" }),
-            LEFT_RIGHT => self.print_esc(if chr_code == crate::nodes::LEFT_NOAD as i32 {
-                "left"
-            } else {
-                "right"
+            LEFT_RIGHT => self.print_esc(match chr_code {
+                x if x == crate::nodes::LEFT_NOAD as i32 => "left",
+                x if x == crate::nodes::MIDDLE_NOAD as i32 => "middle",
+                _ => "right",
             }),
             MATH_COMP => self.print_esc(match chr_code {
                 0 => "mathord",

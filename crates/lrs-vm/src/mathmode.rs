@@ -500,6 +500,7 @@ impl Vm {
         self.cur_list.mode = self.mode;
         self.cur_list.incompleat_noad = None;
         self.cur_list.math_target = None;
+        self.cur_list.delim_ptr = None;
         self.new_save_level(group);
     }
 
@@ -569,6 +570,7 @@ impl Vm {
                         MathField::SubMlist(list) => list,
                         _ => None,
                     };
+                    let delim = self.cur_list.delim_ptr;
                     let Some(first) = first else {
                         self.print_err("This can't happen (right)");
                         self.help(&["I'm broken. Please show this to someone who can fix it."]);
@@ -577,16 +579,21 @@ impl Vm {
                         return None;
                     };
                     if !matches!(self.nodes.get(first), Some(Node::Noad(n)) if n.kind == LEFT_NOAD)
+                        || delim.is_none()
                     {
                         self.print_err("This can't happen (right)");
                         self.help(&["I'm broken. Please show this to someone who can fix it."]);
                         self.error();
                     }
-                    let rest = self.nodes.link(first);
+                    // §1173/etex.ch: the fraction replaces everything after
+                    // the most recent `\left` or `\middle`, not necessarily
+                    // everything after the leftmost noad.
+                    let delim = delim.unwrap_or(first);
+                    let rest = self.nodes.link(delim);
                     if let Some(Node::Noad(n)) = self.nodes.get_mut(frac) {
                         n.nucleus = MathField::SubMlist(rest);
                     }
-                    self.nodes.set_link(first, Some(frac));
+                    self.nodes.set_link(delim, Some(frac));
                     self.nodes.set_link(frac, Some(p));
                     Some(first)
                 }
@@ -922,40 +929,63 @@ impl Vm {
         }
     }
 
-    /// §1120: `math_left_right` for `\left` and `\right`.
+    /// §1120: `math_left_right` for `\left`, `\middle` and `\right`.
     pub(crate) fn math_left_right(&mut self) {
         if self.mode.abs() != MMODE {
             self.off_save_math();
             return;
         }
         let t = self.cur_chr as u8;
-        if t == RIGHT_NOAD && self.eqtb.cur_group != MATH_LEFT_GROUP {
+        if t != LEFT_NOAD && self.eqtb.cur_group != MATH_LEFT_GROUP {
             if self.eqtb.cur_group == MATH_SHIFT_GROUP {
                 self.scan_delimiter(false);
                 self.print_err("Extra ");
-                self.print_esc("right");
-                self.help(&["I'm ignoring a \\right that had no matching \\left."]);
+                if t == MIDDLE_NOAD {
+                    self.print_esc("middle");
+                    self.help(&["I'm ignoring a \\middle that had no matching \\left."]);
+                } else {
+                    self.print_esc("right");
+                    self.help(&["I'm ignoring a \\right that had no matching \\left."]);
+                }
                 self.error();
             } else {
                 self.off_save();
             }
             return;
         }
-        let p = self.new_noad(t);
+        // pdftex.web §1120: for `\middle`, `new_noad` starts as an op noad
+        // but is immediately retyped as a `right_noad` with subtype
+        // `middle_noad`; no observer sees the intermediate type.
+        let kind = if t == LEFT_NOAD { LEFT_NOAD } else { RIGHT_NOAD };
+        let p = self.new_noad(kind);
         let d = self.scan_delimiter(false);
         if let Some(Node::Noad(noad)) = self.nodes.get_mut(p) {
             noad.left_delimiter = d;
+            if t == MIDDLE_NOAD {
+                noad.subtype = MIDDLE_NOAD;
+            }
         }
         if t == LEFT_NOAD {
             self.push_math(MATH_LEFT_GROUP);
             self.cur_list.head = Some(p);
             self.cur_list.tail = Some(p);
+            self.cur_list.delim_ptr = Some(p);
         } else {
             let list = self.fin_mlist(Some(p));
             self.unsave();
-            let inner = self.new_noad(INNER_NOAD);
-            self.set_field(inner, NoadField::Nucleus, MathField::SubMlist(list));
-            self.tail_append(inner);
+            if t != RIGHT_NOAD {
+                // `\middle`: the completed mlist (left delimiter, material,
+                // this middle noad) becomes the head of a fresh
+                // `math_left_group`; scanning continues after it.
+                self.push_math(MATH_LEFT_GROUP);
+                self.cur_list.head = list;
+                self.cur_list.tail = Some(p);
+                self.cur_list.delim_ptr = Some(p);
+            } else {
+                let inner = self.new_noad(INNER_NOAD);
+                self.set_field(inner, NoadField::Nucleus, MathField::SubMlist(list));
+                self.tail_append(inner);
+            }
         }
     }
 
@@ -2692,6 +2722,12 @@ impl Vm {
                         Some(Node::Noad(n)) => n.kind,
                         _ => kind,
                     };
+                    // pdftex.web §680: a `right_noad` (including a
+                    // `\middle`) is a left delimiter for the bin/ord context
+                    // of the following noad.
+                    if r_type == RIGHT_NOAD {
+                        r_type = LEFT_NOAD;
+                    }
                 }
                 Some(Node::Style { subtype }) => {
                     ctx = MathCtx::new(self, subtype);
@@ -2896,6 +2932,12 @@ impl Vm {
                             }
                         }
                     }
+                    // pdftex.web §680: after a `right_noad` (including
+                    // `\middle`) the effective class for the next spacing
+                    // decision is `open_noad`.
+                    if n.kind == RIGHT_NOAD {
+                        t = OPEN_NOAD;
+                    }
                     r_type = Some(t);
                     self.nodes.free_node(id);
                 }
@@ -3084,6 +3126,9 @@ pub fn register(r: &mut Registry) {
     r.primitive("radical", RADICAL, 0);
     r.primitive("left", LEFT_RIGHT, LEFT_NOAD as i32);
     r.primitive("right", LEFT_RIGHT, RIGHT_NOAD as i32);
+    // pdftex.web §1120 (`etex.ch`): `\middle` shares the `left_right`
+    // command with `\left`/`\right`; its chr code is `middle_noad` (1).
+    r.primitive("middle", LEFT_RIGHT, MIDDLE_NOAD as i32);
     // tex.web §1173: `eqtb[frozen_right]:=eqtb[cur_val]`; off_save inserts
     // this frozen control sequence for a missing `\right`.
     r.frozen(FROZEN_RIGHT, "right", LEFT_RIGHT, RIGHT_NOAD as i32);
@@ -3095,6 +3140,22 @@ pub fn register(r: &mut Registry) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn middle_primitive_is_registered_as_a_left_right_noad() {
+        // pdftex.web §1120 (`etex.ch`): `primitive("middle",left_right,
+        // middle_noad)`; the chr code is right_noad subtype 1.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let cs = vm.eqtb.id_lookup(b"middle");
+        let meaning = vm.eqtb.meaning(cs);
+        assert_eq!(meaning.cmd, LEFT_RIGHT);
+        assert_eq!(meaning.payload.as_value(), MIDDLE_NOAD as i32);
+        // The old `\left`/`\right` meanings are unchanged.
+        let left = vm.eqtb.id_lookup(b"left");
+        assert_eq!(vm.eqtb.meaning(left).payload.as_value(), LEFT_NOAD as i32);
+        let right = vm.eqtb.id_lookup(b"right");
+        assert_eq!(vm.eqtb.meaning(right).payload.as_value(), RIGHT_NOAD as i32);
+    }
 
     #[test]
     fn math_code_fields_use_tex_bit_layout() {

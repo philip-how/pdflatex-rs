@@ -1,0 +1,620 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-middle-delimiters.tex
+(./13-math-middle-delimiters.tex (./prelude.tex)
+> \middle=\middle.
+l.13 \show\middle
+                 
+
+MEANING=[\middle]
+> \box0=
+\hbox(7.5+2.5)x20.13313
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+
+! OK.
+l.16 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x27.23848
+.\mathon
+.\hbox(7.5+2.5)x27.23848
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni c
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.18 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x20.13313
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tensy h
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tensy i
+.\mathoff
+
+! OK.
+l.20 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x44.53366
+.\mathon
+.\hbox(7.5+2.5)x44.53366
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni x
+..\glue(\thinmuskip) 0.0
+..\hbox(7.5+2.5)x17.9109
+...\hbox(7.5+2.5)x2.77779
+....\tenrm [
+...\teni a
+...\hbox(7.5+2.5)x2.77779
+....\tensy j
+...\teni b
+...\hbox(7.5+2.5)x2.77779
+....\tenrm ]
+..\glue(\thinmuskip) 0.0
+..\teni y
+..\kern0.35878
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni z
+..\kern0.4398
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.22 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x15.13312
+.\mathon
+.\hbox(7.5+2.5)x15.13312
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+
+! OK.
+l.24 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x20.13313
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.26 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x20.13313
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.28 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 29
+|
+
+\hbox(30.0+0.0)x4.0
+.\rule(30.0+*)x0.4
+
+
+Underfull \hbox (badness 10000) detected at line 30
+|
+
+\hbox(50.0+0.0)x4.0
+.\rule(50.0+*)x0.4
+
+
+Overfull \hbox (38.4109pt too wide) detected at line 30
+\teni a [] b
+
+\hbox(29.50027+24.50027)x0.0
+.\teni a
+.\glue(\thinmuskip) 0.0
+.\hbox(29.50027+24.50027)x28.83336
+..\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 0
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.0+6.00006)x8.75002
+....\tenex B
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex @
+..\vbox(17.5+12.5)x4.0
+...\hbox(30.0+0.0)x4.0
+....\rule(30.0+*)x0.4
+..\vbox(0.0+54.00055)x3.33333, shifted -29.50027
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(27.5+22.5)x4.0
+...\hbox(50.0+0.0)x4.0
+....\rule(50.0+*)x0.4
+..\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex 1
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.0+6.00006)x8.75002
+....\tenex C
+...\hbox(0.39998+17.60019)x8.75002
+....\tenex A
+.\glue(\thinmuskip) 0.0
+.\teni b
+
+> \box0=
+\vbox(54.00055+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(29.50027+24.50027)x0.0, display
+..\teni a
+..\glue(\thinmuskip) 0.0
+..\hbox(29.50027+24.50027)x28.83336
+...\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+....\hbox(0.39998+17.60019)x8.75002
+.....\tenex 0
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex B
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex B
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex B
+....\hbox(0.39998+17.60019)x8.75002
+.....\tenex @
+...\vbox(17.5+12.5)x4.0
+....\hbox(30.0+0.0)x4.0
+.....\rule(30.0+*)x0.4
+...\vbox(0.0+54.00055)x3.33333, shifted -29.50027
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+...\vbox(27.5+22.5)x4.0
+....\hbox(50.0+0.0)x4.0
+.....\rule(50.0+*)x0.4
+...\vbox(0.39998+53.60054)x8.75002, shifted -29.10028
+....\hbox(0.39998+17.60019)x8.75002
+.....\tenex 1
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex C
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex C
+....\hbox(0.0+6.00006)x8.75002
+.....\tenex C
+....\hbox(0.39998+17.60019)x8.75002
+.....\tenex A
+..\glue(\thinmuskip) 0.0
+..\teni b
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.31 \showbox0
+              
+
+> \box0=
+\hbox(11.50009+6.50009)x25.76854
+.\mathon
+.\hbox(11.50009+6.50009)x25.76854
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(8.24286+5.04442)x5.20486
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.20486
+....\hbox(4.30554+0.0)x5.20486, glue set 0.43866fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni c
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.20486
+.....\teni d
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.33 \showbox0
+              
+
+> \box0=
+\hbox(11.50009+6.50009)x24.89124
+.\mathon
+.\hbox(11.50009+6.50009)x24.89124
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\teni a
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(10.88176+3.44841)x4.32756
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(10.88176+3.44841)x4.32756
+....\hbox(6.94444+0.0)x4.32756, glue set 0.01796fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern1.44287
+....\hbox(4.30554+0.0)x4.32756
+.....\teni c
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.35 \showbox0
+              
+
+> \box0=
+\hbox(11.50009+6.50009)x24.89124
+.\mathon
+.\hbox(11.50009+6.50009)x24.89124
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589
+.....\teni a
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\teni c
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.37 \showbox0
+              
+
+> \box0=
+\hbox(11.50009+6.50009)x33.42943
+.\mathon
+.\hbox(11.50009+6.50009)x33.42943
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\teni a
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(10.88176+3.44841)x4.32756
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(10.88176+3.44841)x4.32756
+....\hbox(6.94444+0.0)x4.32756, glue set 0.01796fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni b
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern1.44287
+....\hbox(4.30554+0.0)x4.32756
+.....\teni c
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\hbox(10.88176+3.44841)x5.20486
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(10.88176+3.44841)x5.20486
+....\hbox(6.94444+0.0)x5.20486
+.....\teni d
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern1.44287
+....\hbox(4.30554+0.0)x5.20486, glue set 0.2743fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni e
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+
+! OK.
+l.39 \showbox0
+              
+
+> \box0=
+\hbox(17.50015+12.50015)x47.55241
+.\mathon
+.\hbox(17.50015+12.50015)x47.55241
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex  
+..\vbox(11.9583+9.2619)x13.57018
+...\kern1.0
+...\hbox(4.30554+0.0)x13.57018, glue set 3.78392fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni n
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.99998
+...\hbox(4.65277+0.0)x13.57018, glue set 3.92746fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(4.30554+0.0)x5.71527, shifted -0.34723
+.....\teni x
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.66666
+...\hbox(6.59525+0.0)x13.57018
+....\teni i
+....\sevenrm =
+....\sevenrm 1
+...\kern1.0
+..\vbox(0.0+30.0003)x3.33333, shifted -17.50015
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(12.93051+11.83134)x14.81554
+...\kern1.0
+...\hbox(4.30554+0.0)x14.81554, glue set 3.0177fil, shifted 0.1794
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni m
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.99998
+...\hbox(5.62498+0.625)x14.81554, glue set 4.77698fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(4.30554+1.94444)x5.2616, shifted -1.31944
+.....\teni y
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.66666
+...\hbox(6.59525+1.94444)x14.81554, shifted -0.1794
+....\teni j
+....\kern0.57243
+....\sevenrm =
+....\sevenrm 1
+...\kern1.0
+..\hbox(0.39998+29.60031)x7.91669, shifted -17.10016
+...\tenex !
+.\mathoff
+
+! OK.
+l.41 \showbox0
+              
+
+> \box0=
+\hbox(7.5+2.5)x40.0163
+.\mathon
+.\hbox(7.5+2.5)x40.0163
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\tenrm +
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\glue(\thickmuskip) 0.0
+..\tenrm =
+..\glue(\thickmuskip) 0.0
+..\teni c
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+
+! OK.
+l.43 \showbox0
+              
+
+
+### math mode entered at line 44
+\left"28300
+\mathord
+.\fam1 a
+\middle"26A30C
+\mathord
+.\fam1 b
+### math mode entered at line 44
+### horizontal mode entered at line 44 (language0:hyphenmin1,1)
+\hbox(0.0+0.0)x0.0
+spacefactor 1000
+### internal vertical mode entered at line 44
+prevdepth ignored
+### vertical mode entered at line 0
+prevdepth ignored
+
+! OK.
+l.44 \setbox0=\vbox{$\left(a\middle|b\showlists
+                                               \right)$}
+
+
+Overfull \hbox (20.13313pt too wide) in paragraph at lines 44--44
+[]$[]$
+
+\hbox(7.5+2.5)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(10.0+0.0)x0.0
+.\hbox(7.5+2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\hbox(7.5+2.5)x20.13313
+...\hbox(7.5+2.5)x3.8889
+....\tenrm (
+...\teni a
+...\hbox(7.5+2.5)x2.77779
+....\tensy j
+...\teni b
+...\hbox(7.5+2.5)x3.8889
+....\tenrm )
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.45 \showbox0
+              
+
+ )
+No pages of output.

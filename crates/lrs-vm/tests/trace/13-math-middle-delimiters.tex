@@ -1,0 +1,46 @@
+\input prelude
+\showboxdepth=6 \showboxbreadth=100
+\font\tenrm=cmr10 \font\teni=cmmi10 \font\tensy=cmsy10 \font\tenex=cmex10
+\font\sevenrm=cmr7 \font\fiverm=cmr5
+\textfont0=\tenrm \scriptfont0=\sevenrm \scriptscriptfont0=\fiverm
+\textfont1=\teni \scriptfont1=\teni \scriptscriptfont1=\teni
+\textfont2=\tensy \scriptfont2=\tensy \scriptscriptfont2=\tensy
+\textfont3=\tenex \scriptfont3=\tenex \scriptscriptfont3=\tenex
+\delcode`\(="028300 \delcode`\)="029301 \delcode`\[="05B302 \delcode`\]="05D303
+\delcode`\<="26830A \delcode`\>="26930B \delcode`\/="02F30E \delcode`\|="26A30C
+\def\langle{\delimiter"426830A } \def\rangle{\delimiter"526930B }
+\def\vert{\delimiter"26A30C }
+\show\middle
+\message{MEANING=[\meaning\middle]}
+\setbox0=\hbox{$\left(a\middle|b\right)$}
+\showbox0
+\setbox0=\hbox{$\left(a\middle|b\middle|c\right)$}
+\showbox0
+\setbox0=\hbox{$\left\langle a\middle\vert b\right\rangle$}
+\showbox0
+\setbox0=\hbox{$\left(x\left[a\middle|b\right]y\middle|z\right)$}
+\showbox0
+\setbox0=\hbox{$\left.\middle|a\middle|b\right.$}
+\showbox0
+\setbox0=\hbox{$\scriptstyle\left(a\middle|b\right)$}
+\showbox0
+\setbox0=\hbox{$\scriptscriptstyle\left(a\middle|b\right)$}
+\showbox0
+\setbox0=\vbox{$$a\left(\vcenter{\hbox to 4pt{\vrule height 30pt}}
+  \middle|\vcenter{\hbox to 4pt{\vrule height 50pt}}\right)b$$}
+\showbox0
+\setbox0=\hbox{$\left(a\over b\middle|c\over d\right)$}
+\showbox0
+\setbox0=\hbox{$\left(a\middle|b\over c\right)$}
+\showbox0
+\setbox0=\hbox{$\left(a\over b\middle|c\right)$}
+\showbox0
+\setbox0=\hbox{$\left(a\middle|b\over c\middle|d\over e\right)$}
+\showbox0
+\setbox0=\hbox{$\left(\mathop{x}\limits_{i=1}^{n}\middle|\mathop{y}\limits_{j=1}^{m}\right)$}
+\showbox0
+\setbox0=\hbox{$\left(a\mathbin{+}\middle|b\mathrel{=}c\right)$}
+\showbox0
+\setbox0=\vbox{$\left(a\middle|b\showlists\right)$}
+\showbox0
+\end
