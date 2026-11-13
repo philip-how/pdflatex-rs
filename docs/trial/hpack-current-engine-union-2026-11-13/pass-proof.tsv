@@ -1,0 +1,12 @@
+case	pass	pass_pages	present_suffixes	absent_suffixes	reference_files	candidate_files	exact_suffix_presence	hashes_equal	bytes_equal
+arxiv-2611.14140	1	50	.aux .bbl .out .toc	.bcf .idx .ind .lof .lot .nav .snm	4	4	True	True	True
+arxiv-2611.14140	2	52	.aux .bbl .out .toc	.bcf .idx .ind .lof .lot .nav .snm	4	4	True	True	True
+arxiv-2611.14140	3	52	.aux .bbl .out .toc	.bcf .idx .ind .lof .lot .nav .snm	4	4	True	True	True
+arxiv-2611.14140	4	52	.aux .bbl .out .toc	.bcf .idx .ind .lof .lot .nav .snm	4	4	True	True	True
+arxiv-2611.13962	1	25	.aux .bbl .out	.bcf .idx .ind .lof .lot .nav .snm .toc	3	3	True	True	True
+arxiv-2611.13962	2	25	.aux .bbl .out	.bcf .idx .ind .lof .lot .nav .snm .toc	3	3	True	True	True
+arxiv-2611.13962	3	25	.aux .bbl .out	.bcf .idx .ind .lof .lot .nav .snm .toc	3	3	True	True	True
+arxiv-2611.14508	1	23	.aux .bbl .out	.bcf .idx .ind .lof .lot .nav .snm .toc	3	3	True	True	True
+arxiv-2611.14508	2	23	.aux .bbl .out	.bcf .idx .ind .lof .lot .nav .snm .toc	3	3	True	True	True
+arxiv-2611.14162	1	26	.aux .out	.bbl .bcf .idx .ind .lof .lot .nav .snm .toc	2	2	True	True	True
+arxiv-2611.14162	2	26	.aux .out	.bbl .bcf .idx .ind .lof .lot .nav .snm .toc	2	2	True	True	True

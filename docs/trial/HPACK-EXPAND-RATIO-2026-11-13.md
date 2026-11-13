@@ -11,6 +11,18 @@ three-pass build. This report is not a broader corpus or parity claim.
 Base head: `0def38456db46f6093b0569583e86a7e914deede` (schema 33, full 540).
 This work only changes `crates/lrs-vm/src/nodes.rs` hpack and adds one test.
 
+**Evidence qualification (2026-11-13, independent review and re-run):** the
+paper runs recorded below are retained as **historic final-only evidence**, not
+every-pass acceptance. The 14140 runs installed the generated `Main.bbl` before
+pass 1, while the pinned reference pass 1 had no `Main.bbl` and ran BibTeX only
+after pass 1; their pass-1 (and part of pass-2) `aux`/`out`/`toc` actually
+differed, and only the final auxiliary files and PDF matched. 13962's
+source-owned `ms.bbl` is legitimate, but its intermediate auxiliary equality was
+not captured. The strict source approval is separate from that acceptance
+protocol gap. Corrected fresh every-pass runs are recorded in
+`HPACK-CURRENT-ENGINE-UNION-2026-11-13.md`; the old outputs below are not
+rewritten and are not counted as full paper acceptance.
+
 ## Provenance / pinned artifacts
 
 - Fixed binary (diagnostic build from this tree, jobs 1):
