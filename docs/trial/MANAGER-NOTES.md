@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T20:12:45Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T20:34:04Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,19 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek residual diagnosis; completion wakes/no polling. No reviews.
+One active DeepSeek bibliography source engineer; completion wakes/no polling.
+No reviews. Stage6diagnosiscomplete/sourceclaimscarefullyboundedbelow.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage6TWOresiduals05280layout/08149forminspectionbudget,25–35min/3mincheckpoint,
-  report/reproONLY noengine/harnessbuild/fix/fullpapercompile. Firstwrongscalar
-  andlegitimateexecutedformworkvsalgorithmicrevisitcount, noassumedsharedroot/
-  guardraise/waiver. Current548binary/33format immutable.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A351b2fa5-3cae-41fe-83d4-b1a395303e04
+- 05280source-rootbibliographybreak,45–60min/5mincheckpoint, instrumentsactual
+  gluenode/try_breakacceptance/legality/width/threshold beforegenericWEBfix.
+  Absencefromtracingparagraphs NOTproofgluenodedisappeared; Chenspacedriftis
+  chosenlineOUTCOME, locateactualfirstwrongalgorithmicscalar. NOmicrotype.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Ab9eb17ed-b9cb-4b17-a313-02464adb3a76
   HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+  Ifprovedpermanentredgreen+onefullsuite+actual20p2passALLaux/strictgate.
+  Otherwiseboundeddiagnosis/no guessedfix. No retainedbinary/formatoverwrite.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -395,6 +398,10 @@ Report CORPUS-EXPANSION-STAGE6-ARXIV-2026-11-13.md plusseparatehelperlocks/
 new-catalogue-metadata.json. Nativepilot13 completebelow.
 Need11moreuniqueready toreach100reference-ready, thenactualnativeacceptance
 stillrequired; noforcedsuccess/waiver/roundingup. Existing14505REDunchanged.
+Nextreferenceintake(notlaunchedyet): consume10untouchedstage6catalogueentries
+plusnewfixedofficialmetadata20candidateIDs (dedupallpriorattempts/versions),
+ornewdisjointcatalogue. Target11morereadytoreach100, actualoutcomesonly;
+doNOTcountmetadataorcurrent89asnativepasses/acceptance.
 
 Stage6nativepilotd368c2de mergedb0ad0cf; parentverified403rawhashes+5committed
 artifacthashes, engine/harness/managerfilesunchanged. Current548fc0d8bba/
@@ -409,6 +416,24 @@ Report CORPUS-STAGE6-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage6-native-pilot-
 2026-11-13/403selfexcludedmanifestef944cb7d8f5f6c20a960f813a78069103dec967238242c944d1b56c46ecd5be.
 827referencehashes unchanged, sourcebbl/frompristinesourceonly. No fresh89/
 100/nativefullcorpus orperformanceclaim. Tworesidualdiagnosisactiveabove.
+
+Residualdiagnosis351b2fa5 COMPLETEf4848b2 merged459ee90 (report/reproONLY),
+parentverified30rawhashes+7supporthashes/sourceunchanged.
+Report STAGE6-RESIDUAL-DIAGNOSIS-2026-11-13.md/rawstage6-residual-diagnosis-
+2026-11-13/manifestc7325a9184bca7a7dbf1f97c187400cf0889f3679a78b221f140a28884053339.
+05280reducedpair BOTHexit0/identicalsource6e13882e... reproducesimmersionquote
+linebreak. Refpretoleranceglueafterclosingquoteb0p0d100; nativeonlysecondpass
+hyphenbreaksaccepted. Glyphadvancesidentical, spaceafterChen3.1681vs7.5079bp
+isOUTCOMEofchosenbreak, notnecessarilyfirstcause. No root yet/no microtype.
+Sourceengineerabovechallengestraceabsencevsactualmissingnode andinstruments
+try_break shortfall/activewidth/background/legal/threshold/liststate first.
+08149inspectionguardCORRECT/notalgorithmicamplification: p2 page390+first
+uniqueForm946523=946913>500000 BEFOREsecondform. Executedtree1893539;
+p9/13/15 totals878812/2649185/549607. Genuineuniquevectorfiguresref/native
+streamhashes/instructioncountsexact, nocycle/large-formrepeat/inheritedpool
+amplification; tiny12-instructionnestedFm0repeatnegligible. LeaveNOVERDICT,
+no budgetraise/inspectionomission/acceptanceclaim. Cachedsummaryseparate
+proposalonly; exactexecutedguardaccounting cannotbedropped.
 
 Stage5 fa2028d merged7d0dfb6 after parent verified all1576
 raw entries and four committed intake hashes. EXACTfinal20metadata IDs:
