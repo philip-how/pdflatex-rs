@@ -70,8 +70,16 @@ aliases, reset and VF expansion paths are untouched.
 - `arxiv-2611.14333` caption: gate and aux **pass**; target still differs on
   page 15 (same token count, first differing byte 6203).  This residual is
   not claimed as fixed; it is reported separately.
-- Not run: full suite, benchmark, broad corpus, 14515/14517, sibling
-  features.  Raw evidence stays under
+- Control counterfactuals all match pinned pdfLaTeX exactly: base
+  `b=88`/`b=88`, `\lpcode` 266 `b=7`/`b=7`, `\rpcode` 100
+  `b=49`/`b=49`; plain `\char16` chooses the same (no-`for`) line set in
+  both; `expansion=false` chooses the same fallback set in both.  Page
+  content streams are byte-identical for base and `expansion=false`.
+- Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: **508 passed, 0 failed,
+  20 ignored**, including the format reload gate.  Log:
+  `/home/philip/.cache/latex-rs-build-tmp/diag-14043/full-fixed.log`.
+- Not run: benchmark, broad corpus, 14515/14517, sibling features.  Raw
+  evidence stays under
   `/home/philip/.cache/latex-rs-build-tmp/diag-14043/` outside git.
 
 Historical diagnosis below.  Engine work committed after the source audit;
