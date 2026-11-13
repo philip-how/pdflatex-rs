@@ -7,7 +7,7 @@ gap: microtype's `\letterspacefont` / `\tagcode`.**  This is not a Tufte pass,
 not a five-case reacceptance, and not a paper/corpus acceptance claim.
 
 Actual UTC checked at start and finish: `2026-11-13T10:46:19Z` /
-`2026-11-13T11:08Z`.  The verified one-time paid pause is
+`2026-11-13T11:06Z`.  The verified one-time paid pause is
 `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, enabled/bound to the
 manager, `nextRunAt=2026-11-16T00:55:00.000Z`; Monday hard stop was respected.
 
@@ -31,6 +31,11 @@ manager, `nextRunAt=2026-11-16T00:55:00.000Z`; Monday hard stop was respected.
   matching source was `/home/philip/.cache/latex-rs-font6-ref/texlive-20260301-source/`.
 - No package, corpus document, gate, normalizer, tolerance or held-ligature
   file was touched.  `MANAGER-NOTES.md` and `PLAN.md` were not modified.
+- Trial fetched at handoff: `origin/tex-engine-trial` is
+  `33a0fdd591dfc14b7fb90c415f0802da2c51b640`.  Its code diff from the tested
+  base is empty (`git diff --stat 781d231..origin/tex-engine-trial -- crates
+  bench/texbench`), so this branch was not rebased or merged over the
+  manager-owned notes; integration is left to the manager after review.
 
 ### Semantics implemented
 
