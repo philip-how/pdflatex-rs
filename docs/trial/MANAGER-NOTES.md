@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T10:46:08Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T10:51:36Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -20,9 +20,9 @@ Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
 Two active PAID delegates; do not poll, completion wakes manager:
-- Eleven new stage3 arXiv papers, read-only pilot launched0d8b703 at10:26:13,
-  budget25–35min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac0e869b0-141b-444d-8bdc-632acb6f6d3a
+- Valid mathpazo math Type1 subset crash repair, launched68f4c49 at10:51:36,
+  budget40–55min; only actual14032 paper replay after minimal root fix:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A8b73df24-1dfd-4762-a0a7-b98ec6bff58f
 - Genuine runtime shell-escape status/CLI and matched disabled native/reference
   invocation repair, launched781d231 at10:46:08, budget40–55min:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Adfbeeeeb-2b20-4593-9c6b-b6bc51f95760
@@ -108,7 +108,18 @@ variants. Three missing-package/language cases unavailable, exammanual only
 inventory. Parent verified409rawhashes; locks/helper under
 corpus-class-breadth-intake-2026-11-13/, rawHOMEcache/corpus-class-breadth-2026-11-13/.
 
-Consume active native pilot completions; merge docs with hash/source checks,
+Stage3 native pilot c0e869b0 completed f39f7c5, merged68f4c49. Parent verified
+797raw hashes and6repo artifact hashes. Actual5/11 gate+target+EVERYPASSaux;
+10valid PDFs/343pages, one14032 exit101/noPDF at Type1 header_with_count.
+151byte mathpazo+math repro retained; without-math controls pass. Five other
+cases differ:14492/14468 pagination/aux,14511/14514 destination y/targets,
+14140 four glyph xorigins strict difference despite exact raster. No fixes
+in this report, no freshcombined49acceptance. Root task above owns only
+subset grammar source repair/tests and14032 replay; shell task disjoint.
+Reports CORPUS-STAGE3-ARXIV-NATIVE-PILOT-2026-11-13.md and
+CLASS-BREADTH-NATIVE-PILOT-2026-11-13.md preserve original measurements.
+
+Consume active engineering completions; merge docs with hash/source checks,
 no extra GPT review for read-only reports. Rank actual source-backed first
 blockers for DeepSeek fixes, minimize before implementation, then ONE focused
 batched SolHIGH per coherent code delta. No dummy assignments/package/document
