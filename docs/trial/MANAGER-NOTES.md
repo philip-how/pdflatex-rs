@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T13:57:48Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T14:15:32Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,13 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active PAID tasks; completion wakes manager,
-do not poll. Monday00:55pause remains verifiedenabled/bound/future.
-- Source-exactTJarraygrouping diagnosis/repair oncurrent523main, launched
-  059e6e9 at13:38:22,40–60mincap/5mincheckpoint; affected14032/14492/14514:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A92a63729-44d3-41a1-b6e3-938aef13c72f
-- Stage4REFERENCE-ONLY20untouchedarxivIDs intake, launchedac86d4e at13:58Z,
-  25–35mincap/3mincheckpoint; noengine/build/native/papersourcefixes:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A1e9edb44-2360-414d-8c6b-7ee1e88a0ed5
-No active reviews. CompletedGOfor8011d0e arrivedfromresumedoriginalreview;
-manager task_cancel'ed pendingduplicatee375f38d afterGO toavoidduplicatecost.
+One activePAID nativepilot andoneSolHIGHreview; completionwakesmanager,
+no polling. Monday00:55pause remainsverifiedenabled/bound/future.
+- ScopedTJgroupingHIGHreview exact58965b5/engine64c97fb,15–25mincap:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8e2d9745-9d17-4063-a60c-27cbe4194494
+- Read-onlynativepilotof16NEWstage4readypapers, launched31a96af at14:15:32,
+  25–35mincap/3mincheckpoint, retained538/schema33binary, noTJcandidate:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Aa6a992ca-832d-463a-b5b0-8fbcd04e475d
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -134,11 +131,30 @@ FONT6-MERGE-DECISION.md/FONT6-REFERENCE-DEBUG-2026-11-13.md preserve approval,
 normal-fontreview and measuredadjacentwords. Matchingreferenceinstrumentation
 COMPLETE, no rebuild/guessedconstant/blanketinvalidinput/physicalallocatorwaiver.
 
+## TJ grouping candidate — unmerged pending review
+
+Engineer92a63729 COMPLETE58965b5/engine64c97fb on t3/pdf-tj-array-grouping,
+sourcebaseline435ed21/schema32/full525/0/21. Genericpdf_begin_string closesTJ
+whenINTERNALpdf_f changes; sharedPDFresource identityisn'tsame. Tfstillonly
+whenresource/rawsizechanges. SeparateinternalFontId/sourceauto-ratiotracking,
+no octal32768/numeric/resource/compressionchange. Newlivefixture REDbaseline
+[(ABCDEF)]TJ vsref/new[(AB)]TJ[(CD)]TJ[(EF)]TJ.
+Actual14032/14492/14514 allgate+target+10/10ALLaux,121pages/0errors. Candidate
+NOTcurrentmain33; needsreviewGO thenverifiedunion/fullsuite/coherentproof.
+Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
+2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
+No full49/65/100claim, no font6waiverchange.
+
 ## Corpus / remaining direction
 
-49distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3;
-5generatedsmokes separate. NOT49nativepasses/freshcombinedcorpus/100milestone.
-40metadata-onlyarxiventries remain; future reference-only intake useful once
+65distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
++16stage4. Stage4intaked104d9d merged31a96af, parentverified790rawhashes
+manifestba4534dd7df2f2a139122a939d7346fc7a8844e4aca3bb37656be5149ef0c561;
+20newIDs/20archives,16ready352pages45passes7BibTeX;3unavailable(mainambiguous/
+cciconsmissing/PDFonlysource),1XeLaTeXexcluded, nativeNOTRUNatintake.
+Report CORPUS-EXPANSION-STAGE4-ARXIV-2026-11-13.md/separatelocks/helper;
+5generatedsmokes separate. NOT65nativepasses/freshcombinedcorpus/100milestone.
+20metadata-onlyarxiventries remain; future reference-only intake useful once
 currentfidelity tasks settle. No packages/sourcepatches toforce acceptance.
 Old13casecheckpoint13gate/target+31auxpasses, 181pages onreviewedearlierengine;
 notfreshcurrent49. Stage2precision14515 and80page14517+3/3ALLauxclosed, reports
