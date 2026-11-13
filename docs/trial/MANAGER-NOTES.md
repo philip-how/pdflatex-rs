@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T14:40:45Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:09:23Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,19 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two activePAID source investigations; completionwakesmanager/nopolling.
+Three activePAID tasks; completionwakesmanager/nopolling.
 Monday00:55pause remainsverifiedenabled/bound/future. No active reviews.
-- Horizontal4glyph14140root/current540baseline, launchedf604c63 at14:37:51,
-  35–50mincap/5mincheckpoint; steeredwithnew13962TJkerncounterexample,
-  no same-rootclaim/newpaperacceptancecampaign:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ae0f61344-7602-4498-a653-8ff395afb0ee
+- Decisivehpack/protrusion+expansion root from14140measured3sp/space drift,
+  launched0def384 at15:07Z,45–65mincap/5mincheckpoint. Oneboundedmatching
+  referencehpackinstrumentation ifneeded, ISOLATEDscratch/pristineevidence
+  immutable, no guessedoffset/sourcefixbeforefirstwrongscalar:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f7bfc24-5aa5-4f6c-8e30-4fae5e5ac8d4
 - Distinctvertical14162glyph/linkyroot, launchedce79306 at14:40:45,
   35–50mincap/5mincheckpoint; actualcurrent540checkfirst, sourceproofbeforefix:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A1405dc6f-0be4-4737-a3b0-2d317bdba14f
+- Stage5REFERENCE-ONLYfinal20metadataIDs fromoriginal100catalogue,
+  launched0def384 at15:09:23,20–30mincap/3mincheckpoint; noengine/nativebuild:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A159d8767-4709-4134-971b-584f44f64ea9
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -156,6 +160,21 @@ NOTcurrentmain33; hasreviewGO andverified540union mergedf604c63, proofabove.
 Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
 2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
 No full49/65/100claim, no font6waiverchange.
+
+## Horizontal14140 diagnosis preserved, no production fix
+
+Initiale0f61344 COMPLETEdocsc6ce00f merged0def384. Current540baseline52pPDF
+905f1faba4fa117240706a1c8db8a6277be8771bd4a0d8dc8c4a2ad7dba25954
+UNCHANGED; fourp25glyphs dx-0.010925bp/rasterexact. Diagnostic savepos TRUE
+wordpositions43–49spleft, interwordspaces3spnarrower; glyphadvances/fontdimens/
+skips/BaseWidthsidentical. ONLYprotrusionON+expansionONdiffers, eitherOFF
+matches. Tm1/ratio0; printedTJquantumcrossing magnifies tinylinesettingdrift.
+Sourcehpackorder/marginkern/gluesetrootNOTPROVED. Report
+DIAG-14140-P25-GLYPH-ORIGINS-2026-11-13.md. Parentverified24externaldiaghashes
+manifest6c29333c259cd8249e9c5cd0326a254bf779fef3f298532726d973e1dcbb0410;
+rawdiag-14140-p25-2026-11-13/ isinstrumented/variant NOTacceptance. Oldaux
+statusquotednotremeasured. Newengineeraboveownsdecisivesourcecomparison.
+13962sameSYMPTOMclassonly, notclaimedsharedroot, current540notmeasuredyet.
 
 ## Stage4 native pilot complete (on retained538, beforeTJmerge)
 
