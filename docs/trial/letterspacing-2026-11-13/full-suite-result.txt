@@ -1,0 +1,17 @@
+command: cargo test -j1 -p lrs-vm -p lrs-kpse
+base head (working tree also contains this feature's src/tests/docs): 9da24298087a779dafb1bc1152cdff211378d77b
+utc: 2026-11-13T12:00:25Z
+TMPDIR=/var/tmp
+aggregate: passed=529 failed=0 ignored=21 crates=lrs-vm,lrs-kpse
+--- letterspacing test section
+     Running tests/letterspacing.rs (target/debug/deps/letterspacing-ee508198289f1e5b)
+
+running 4 tests
+test tagcode_and_nolig_follow_source_meaning ... ok
+test letterspacefont_construction_matches_pdftex_scalars ... ok
+test letterspaced_pdf_reuses_the_base_face ... ok
+test format_dump_keeps_metrics_and_tags_but_not_the_virtual_mapping ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+--- log sha256
+32eacf0af861144cb703d87099303551b0fd2a2b9838369002dbf213f22678d3  /var/tmp/ls-full-tests.log

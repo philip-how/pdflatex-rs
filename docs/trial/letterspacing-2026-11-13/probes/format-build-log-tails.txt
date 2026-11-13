@@ -1,0 +1,26 @@
+--- ours log tail
+\font\c_code_cctab=cmr10 at 0.00038pt
+\font\c_document_cctab=cmr10 at 0.0004pt 
+Here is how much of TeX's memory you used:
+ 1 string out of 1000
+ 1 string characters out of 100000
+ 1000 words of memory out of 10000
+ 1 multiletter control sequence out of 10007
+ 0 words of font info for 1 font, out of 1000 for 256
+ 0 hyphenation exceptions out of 1000
+ 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s
+
+No pages of output.
+--- oracle log tail
+  377 for language 4
+  224 for language 3
+  2 for language 1
+  181 for language 0
+0 words of pdfTeX memory
+0 indirect objects
+No pages of output.
+PDF statistics:
+ 0 PDF objects out of 1000 (max. 8388607)
+ 0 named destinations out of 1000 (max. 500000)
+ 1 words of extra memory for PDF output out of 10000 (max. 10000000)
+
