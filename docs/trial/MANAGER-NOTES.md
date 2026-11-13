@@ -1,18 +1,32 @@
-# Manager notes (handoff, 2026-11-12)
+# Manager notes (handoff, 2026-11-13)
 
 Direction lives in `PLAN.md`; this file is how to run the work and what comes
 next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-13T00:38:20Z: paid work allowed. Next one-time
-pause is enabled and bound to this manager thread:
-2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
-At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
-without a paid checkpoint launch, then schedule 04:00Z resume. Recalculate
-from actual UTC on delayed delivery. Small bounded Flash-free tasks are
-explicitly allowed during pricing pauses; scarce quota, no automatic paid
-fallback or another provider as bypass. User budget pause remains lifted.
+Actual UTC checked **2026-11-13T00:55:12Z**. Paid engineering is PAUSED
+for the five-minute buffer and Friday [01:00,04:00) UTC blocked window.
+Enumeration (includeSubagents, all active/queued/waiting statuses) found
+only this Codex manager: **0 active paid children, 0 free children**. No
+cancellation needed; no thread interrupt or paid checkpoint launch used.
+Recent implementation/diagnostic/review worktrees were clean. The one
+uncommitted free research note was preserved by the manager as UNVERIFIED
+commit5b48d3e on origin/t3/font6-adjacency-boundary; main's corrected version
+already exists in d6df4d9. No engine WIP or source evidence was discarded.
+
+Reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be for ONE-TIME
+resume **2026-11-13T04:00:00.000Z**, verified enabled=true and bound to
+manager c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly04:00Z.
+On delivery check actual UTC/notes FIRST; if still blocked/buffer recreate
+next future allowed04:00/10:00 event, without launching paid work.
+Expected one-time chain, each event recalculated on actual delivery:
+- 2026-11-13T04:00:00.000Z resume -> 2026-11-13T05:55:00.000Z pause.
+- 2026-11-13T10:00:00.000Z resume -> 2026-11-16T00:55:00.000Z pause.
+Before paid launch schedule and verify that NEXT pause enabled/bound/time;
+include hard stop in every paid brief. Small bounded Flash-free tasks are
+explicitly permitted during paid pauses, scarce quota/no automatic fallback;
+none launched by this pause turn. User budget pause remains lifted.
 
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
@@ -66,8 +80,8 @@ no globalallocatorrewrite or arbitraryfilechanges. If matchingbuild genuinely
 unavailable, preserve exact setup blocker and concrete decision options.
 No active paid or free children; main508/0/19 unchanged, candidate1eb8643
 heldunmerged. No newengine/suite/corpus/format work on source-report receipt.
-No further paid launch before00:55 pause; 04:00 resume recalculates UTC and
-schedules05:55 pause before paid launch. Current00:55 event retained.
+Paid work remains paused. The04:00 resume must recheck UTC and schedule/verify
+05:55 pause before any paid launch; current saved event is04:00 resume.
 Completed task references:
 - ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
 - Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
@@ -80,8 +94,8 @@ Completed task references:
   discarded. Next source total_pw versus cal_margin_kern_var clarification,
   matching-reference instrumentation if practical; no guessed adjustment.
 At pause enumerate/recover cancellation IDs from delegation records; task_cancel
-only, preserveWIP without paid checkpoint. Next verified enabled/bound pause:
-2026-11-13T00:55:00.000Z; stop/checkpoint implementation by00:40Z. New paid
+only, preserveWIP without paid checkpoint. Next verified enabled/bound event:
+2026-11-13T04:00:00.000Z resume; expected next pause05:55Z. New paid
 launches require UTC/schedule verification and hardstop in every brief.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
