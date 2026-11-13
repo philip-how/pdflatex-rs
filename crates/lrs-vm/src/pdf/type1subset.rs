@@ -608,18 +608,26 @@ fn parse_entry_rest(
     while pos < data.len() && !data[pos].is_ascii_whitespace() && pos - token_start < 2 {
         pos += 1;
     }
-    while pos < data.len() && data[pos] == b' ' {
-        pos += 1;
-    }
-    if pos - token_start < 2 {
+    if pos - token_start != 2 {
         return Err("CharString entry has no RD/ND token".into());
     }
+    // `t1_getline` sets `cs_start` immediately after the single space that
+    // completes the ` RD `/` -| ` suffix, then reads exactly `cslen` bytes
+    // through `t1_getbyte`.  The next byte starts the encrypted CharString
+    // even when it is itself whitespace, so consume only the separator.
+    match data.get(pos) {
+        Some(b' ') | Some(b'\t') => pos += 1,
+        _ => return Err("CharString entry has no RD/ND separator".into()),
+    }
     let token_prefix = normalize_segment(&data[token_prefix_start..pos], Some(b'0'), false);
-    if pos + cslen > data.len() {
+    let Some(data_end) = pos.checked_add(cslen) else {
+        return Err("CharString length is out of range".into());
+    };
+    if data_end > data.len() {
         return Err("truncated CharString data".into());
     }
-    let encrypted = data[pos..pos + cslen].to_vec();
-    pos += cslen;
+    let encrypted = data[pos..data_end].to_vec();
+    pos = data_end;
     let suffix_start = pos;
     while pos < data.len() && data[pos] != b'\n' && data[pos] != b'\r' {
         pos += 1;
@@ -1330,6 +1338,165 @@ mod tests {
             make_subset_tag(&used(&[b"A", b"B"]), b"Test", &mut tags),
             "FQWHBQ"
         );
+    }
+
+    /// A CharString entry's data starts after exactly one separator byte.
+    /// `writet1.c` sets `cs_start` after the space ending the ` RD ` / ` -| `
+    /// suffix and reads `cslen` bytes, so a first encrypted byte of `0x20`,
+    /// tab, CR or LF is payload, not skippable header whitespace.
+    #[test]
+    fn charstring_entries_keep_data_leading_whitespace() {
+        let cases: [(&[u8], &[u8], &[u8]); 6] = [
+            (b"A", b"RD", b"\x20ABC"),
+            (b"B", b"-|", b"\x09ABC"),
+            (b"C", b"RD", b"\x0d\x0a\x09\x20"),
+            (b"D", b"RD", b"\x20"),
+            (b"E", b"RD", b""),
+            (b"F", b"RD", b"\x20ABC"),
+        ];
+        let mut private = b"/CharStrings 6 dict dup begin\n".to_vec();
+        for (index, (name, token, payload)) in cases.iter().enumerate() {
+            private.push(b'/');
+            private.extend_from_slice(name);
+            private.extend_from_slice(format!(" {} ", payload.len()).as_bytes());
+            private.extend_from_slice(token);
+            // Case F uses a tab as the one separator byte; the other five
+            // use the ordinary space.
+            private.push(if index == 5 { b'\t' } else { b' ' });
+            private.extend_from_slice(payload);
+            private.extend_from_slice(if *token == b"-|" {
+                b" |-".as_slice()
+            } else {
+                b" ND".as_slice()
+            });
+            private.push(b'\n');
+        }
+        private.extend_from_slice(b"end\n");
+
+        let section = parse_cs_section(&private, b"/CharStrings", false).unwrap();
+        assert_eq!(section.entries.len(), cases.len());
+        for (entry, (name, _token, payload)) in section.entries.iter().zip(cases.iter()) {
+            assert_eq!(entry.name, *name);
+            assert_eq!(
+                entry.data,
+                *payload,
+                "entry {} lost payload bytes after the separator",
+                String::from_utf8_lossy(name)
+            );
+            assert!(entry.valid);
+        }
+    }
+
+    #[test]
+    fn malformed_charstring_entries_are_typed_errors() {
+        fn error(private: &[u8]) -> String {
+            parse_cs_section(private, b"/CharStrings", false)
+                .expect_err("malformed CharString entry parsed")
+        }
+
+        assert!(
+            error(b"/CharStrings 2 dict dup begin\n/A 9 RD \x20\x21\x22\n")
+                .contains("truncated CharString data")
+        );
+        assert!(error(b"/CharStrings 2 dict dup begin\n/A 4 RD\n").contains("no RD/ND separator"));
+        assert!(error(b"/CharStrings 2 dict dup begin\n/A 4 RD\r\n").contains("no RD/ND separator"));
+        assert!(error(b"/CharStrings 2 dict dup begin\n/A 4 A\n").contains("no RD/ND token"));
+        assert!(
+            error(b"/CharStrings 2 dict dup begin\n/A RD \x20\x21\x22\x23\n").contains("no length")
+        );
+        assert!(
+            error(b"/CharStrings 2 dict dup begin\n/A 18446744073709551615 RD \x20\x21\n")
+                .contains("CharString length")
+        );
+        // A zero-length entry is structurally valid: the separator is
+        // present, no payload is consumed, and the next entry starts on the
+        // following line.
+        let zero = parse_cs_section(
+            b"/CharStrings 2 dict dup begin\n/A 0 RD \n/B 1 RD \x20\n",
+            b"/CharStrings",
+            false,
+        )
+        .unwrap();
+        assert_eq!(zero.entries.len(), 2);
+        assert!(zero.entries[0].data.is_empty());
+        assert_eq!(zero.entries[1].data, b"\x20");
+    }
+
+    /// End-to-end: a valid CharString whose first *encrypted* byte is `0x20`
+    /// is decoded through the real subsetter for both separator tokens.
+    #[test]
+    fn subset_preserves_charstrings_encrypted_to_leading_space() {
+        // lenIV 0 and a first plaintext byte of 0x30 encrypts to 0x20.
+        let plain = [0x30u8, 0x8b, 0x0d, 0x8b, 0x8b, 0x15, 0x0e];
+        let encrypted = encrypt_charstring(&plain, 0);
+        assert_eq!(encrypted.first(), Some(&0x20));
+        let notdef = encrypt_charstring(&[0x0e], 0);
+
+        let mut private =
+            b"/Private 4 dict dup begin\n/lenIV 0 def\n/CharStrings 3 dict dup begin\n".to_vec();
+        for (name, token, data) in [
+            (b"A".as_slice(), b"RD".as_slice(), &encrypted),
+            (b"B".as_slice(), b"-|".as_slice(), &encrypted),
+            (b".notdef".as_slice(), b"RD".as_slice(), &notdef),
+        ] {
+            private.push(b'/');
+            private.extend_from_slice(name);
+            private.extend_from_slice(format!(" {} ", data.len()).as_bytes());
+            private.extend_from_slice(token);
+            private.push(b' ');
+            private.extend_from_slice(data);
+            private.extend_from_slice(if token == b"-|" {
+                b" |-".as_slice()
+            } else {
+                b" ND".as_slice()
+            });
+            private.push(b'\n');
+        }
+        private.extend_from_slice(
+            b"end end\nreadonly put\nput\ndup/FontName get exch definefont pop\n mark currentfile closefile\n",
+        );
+
+        let mut program = b"%!PS-AdobeFont-1.0: Test\n/FontName /Test def\n/FontType 1 def\n/FontBBox {0 0 1000 1000} readonly def\n/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 65 /A put\ndup 66 /B put\nreadonly def\ncurrentfile eexec\n".to_vec();
+        let mut padded = vec![0u8; 4];
+        padded.extend_from_slice(&private);
+        let encrypted_program = encrypt(&padded, EEXEC_SEED);
+        program.extend_from_slice(&encrypted_program);
+        let len1 = find(&program, b"currentfile eexec").unwrap() + b"currentfile eexec\n".len();
+
+        let mut builtin: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        builtin[65] = Some(b"A".to_vec());
+        builtin[66] = Some(b"B".to_vec());
+        let top = used(&[b"A", b"B"]);
+        let output = subset_program(
+            &program,
+            len1 as u32,
+            (program.len() - len1) as u32,
+            &builtin,
+            false,
+            &top,
+            false,
+            "UYACKR",
+        )
+        .unwrap();
+        assert_eq!(output.charset, used(&[b"A", b"B"]));
+        let mut padded = decrypt(&output.program[output.len1 as usize..], EEXEC_SEED);
+        padded.drain(..4);
+        for (header, token) in [(b"/A 7 RD ".as_slice(), b"RD"), (b"/B 7 -| ", b"-|")] {
+            let start = find(&padded, header).unwrap_or_else(|| {
+                panic!(
+                    "missing {} entry in subset:\n{}",
+                    String::from_utf8_lossy(header),
+                    String::from_utf8_lossy(&padded)
+                )
+            });
+            let data_start = start + header.len();
+            assert_eq!(
+                &padded[data_start..data_start + encrypted.len()],
+                encrypted.as_slice(),
+                "{} payload was shifted",
+                String::from_utf8_lossy(token)
+            );
+        }
     }
 
     #[test]

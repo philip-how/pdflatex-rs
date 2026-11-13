@@ -9143,6 +9143,52 @@ fn pdf_type1_subset_covers_sizes_forms_leaders_and_late_glyphs() {
     );
 }
 
+/// Five observed real Type 1 glyphs whose first encrypted CharString byte is
+/// `0x20`: xyatip10/xybsql10/xybtip10 `d124`, xydash10 `a116` and sfti1200
+/// `divorced` (via the TS1-encoded tcti1200 face, `-|` tokens).  The parser
+/// must consume exactly one ` RD `/` -| ` separator and treat that `0x20` as
+/// payload; the pinned pdfTeX subset programs are the oracle.
+#[test]
+fn pdf_type1_rd_separator_keeps_leading_space_charstrings() {
+    let run = run_clean("m3x-rdsep", "m3x-type1-rd-separator");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m3x-type1-rd-separator");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "subset descriptors differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    let programs = fact_lines(&facts, "program ");
+    assert_eq!(
+        programs.len(),
+        5,
+        "expected five Type 1 subset programs:\n{facts}"
+    );
+    let names: Vec<&str> = programs
+        .iter()
+        .map(|line| fact_field(line, "name"))
+        .collect();
+    for expected in [
+        "XYATIP-Medium",
+        "XYBSQL-Medium",
+        "XYBTIP-Medium",
+        "XYDASH-Medium",
+        "SFTI1200",
+    ] {
+        assert!(
+            names.contains(&expected),
+            "missing {expected} subset program:\n{facts}"
+        );
+    }
+}
+
 #[test]
 fn pdf_type1_map_whole_embedding_keeps_full_program_without_subset_tag() {
     let run = run_clean("m312-font-wholeembed", "m312-font-wholeembed");
