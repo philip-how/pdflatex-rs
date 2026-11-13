@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T22:28:35Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T22:44:05Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,22 +17,21 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek Type1 parser engineer; completion wakes/no polling.
-No reviews. MiddlecandidatecompleteUNMERGED; awaitparserthenverifiedunion+
-onebatchedSolHIGH forcoherentstage7math/fontrepairs, no duplicate reviews.
+One active DeepSeek ISOLATEDunion verifier; completion wakes/no polling.
+No reviews. BOTHfeaturescompleteUNREVIEWED/unmerged; verifyunionthenone
+batchedSolHIGH forcoherentstage7math/fontrepairs beforetrialmerge.
 No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- GENERICType1RDseparator byte fix,30–40min/3mincheckpoint, type1subset/tests
-  only/sourceprecisewhitespaceboundary+lenIV/length/typederrors. Preservefirst
-  encrypted0x20afterONEseparator, nofontcalibration/stackignore/fallback.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Adc5868c3-4e3b-4b52-bc39-718595229af0
-  Fiveobservedfontglyphs+syntheticRD/-|/whitespace/errorcontrols+fullsuite.
-  No full01700paperuntilreviewedunionwithmiddle(newformat): missingmiddle
-  preventswholepaperacceptance, middle-freefontreprotestsindependentfirst.
-  BothHARDSTOPMonday00:55 inbriefs; enabled/bound/nextRunAt reverifiedthisturn.
-  No siblingpoll/import/merge. OnebatchedfocusedHIGHpercoherentdelta later.
+- ISOLATEDfeatureunion EXACTmiddle0cbe67a9+RD81547c8e,35–45min/5mincheckpoint.
+  Preserveparentenginefiles/ALLfixtures/traces, additivepdf_shipout resolution,
+  onefullsuite expected554/0/25 butMEASURE, no schema/format/arithmeticedits.
+  Reusemiddleformat a527f09a ifpersistedlayout/meaningsidentical (RDpurePDF).
+  Fresh01700ref28p2pass+02010ref27p3pass ALLsuffixactualbytes+strictgate.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A925c54f9-1068-4327-9f62-9757af5ae6c4
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+  No newenginefix/mainmerge/reviewlaunch; source-reviewPENDING forbothtracks.
   108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
@@ -58,6 +57,21 @@ Freshgenuine33format ~/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-
 knownformatdump-tailonlydiff. Parentverified61rawhashes+binaryformat,
 selfexcludedmanifeste843a7186582da79b686e4b34609e159ae7c8f36332d94d0eabdeba8984e9725.
 Report ETEX-MIDDLE-DELIMITERS-2026-11-13.md. No sourceGOortrialmerge yet.
+
+RDworkerdc5868c3 COMPLETE81547c8ebf3b2c1740e1ad172311aca38099a4a7,
+code42f42ce, origin/t3/fix-type1-rd-separator UNREVIEWED/unmerged. Narrow
+parse_entry_rest consumesONEspace/tabseparatorafterRD/-|thenpayloadexact,
+checkedlengthaddition/missingtokenseparator/truncation/overflowtypederrors.
+No math/dump/format/stackvalidation/subset/embeddingpolicy edits.
+Supplied553/0/23 (549+3units+1PDF), all5realglyphsbaselineRED/fixedexit0,
+combinedoracle fontprograms/descriptors/CharSets byteequal +PDF/fontgatespass.
+Middle-freegenuineformatpairstrictpass, no full01700rerun untilunion.
+Parentverified35rawhashes+16supportentries, rawtype1-rd-separator-2026-11-13/
+manifest47d9a440becf20313c9e89fa04ccd461a8e112bb459b61662f5986ecd23b130f.
+Report TYPE1-RD-SEPARATOR-2026-11-13.md. No formatrebuild/versionchange.
+Afterreviewedunionlanded, considerONEconsolidatedall108currentenginecheckpoint
+toassessactual>=100strictpasses withoutcherrypicking/waivers. Historicalbatch
+results aloneNOTcurrent100acceptance;14505RED/08149noverdictstayreported.
 
 Fontdiagnosis0e89a86e COMPLETE01e9e048 mergedfb480ed report/reproONLY.
 Parentverified31rawhashes+14supporthashes/sourceunchanged; originalTeXlogs
