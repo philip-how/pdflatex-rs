@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked 2026-11-13T00:33:11Z: paid work allowed. Next one-time
+Actual UTC checked 2026-11-13T00:38:20Z: paid work allowed. Next one-time
 pause is enabled and bound to this manager thread:
 2026-11-13T00:55:00.000Z, scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be.
 At pause enumerate paid child tasks, cancel via task_cancel, preserve WIP
@@ -52,12 +52,20 @@ word's meaning/lifetime and a safe typed representation. Do not add a
 font6-specific constant or port undefined memory blindly. If representation
 cannot honor the ordinary valid path, prepare concrete scope decision instead
 of claiming it fixed. Full mem arena change is not a routine small finding.
-Small user-authorized FREE-only source check active (5min, stop00:43Z):
-node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A61bcbe9f-1036-4cba-8acc-1a9fe71e1c2e
-Model opencode/deepseek-v4.1-flash-free, no paid fallback. Source question
-only: meaning of physical word p+2 and whether typed semantic relation can
-represent it; no builds/engine edits. Read completion before next paidtask.
-Do not poll/duplicate; this is not paidGo engineering or a checkpoint launch.
+FREE source task61bcbe9f COMPLETED, report FONT6-ADJACENCY-BOUNDARY.md
+preserved/committed by parent from its uncommitted completed worktree.
+Physicalp+2 may be neighboring live word/freeheader/boundary, alwayslowmem;
+exact content unknown. LogicalNodeArena links alone do not predict it.
+Parent corrected report overstatement: safe Rust can model physical allocator
+state; no proof yet of whole-arena replacement need or inherent unsafety.
+Next04:00 task: feasibility then one matching-reference instrumented debug
+run on exact font6 minimal+one harmlessallocationperturbation; print pointers,
+memwords/rover/lo_mem_max/hi_mem_min. Do not guessconstant or requestscope
+exception before measuring the actual sourcepath. No productionCsubprocess,
+no globalallocatorrewrite or arbitraryfilechanges. If matchingbuild genuinely
+unavailable, preserve exact setup blocker and concrete decision options.
+No active paid or free children; main508/0/19 unchanged, candidate1eb8643
+heldunmerged. No newengine/suite/corpus/format work on source-report receipt.
 No further paid launch before00:55 pause; 04:00 resume recalculates UTC and
 schedules05:55 pause before paid launch. Current00:55 event retained.
 Completed task references:
