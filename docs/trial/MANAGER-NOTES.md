@@ -28,9 +28,13 @@ identity/cycle/strictnegativecases pass; realreference271688nodes, p4=97321.
 Actualreference-self+oldpilot+currentmain80page publicgate/targetpass. Current
 3passFINALaux/out match only; missingpass1/pass2 snapshots still prevent
 claimingcurrentEVERYPASSauxacceptance. Oldpilot3/3aux is separate proof.
-No active paid children now. If practical before05:48, one bounded current
-80page3passauxsnapshot verification only closes this gap, no Rustbuild or
-othercase reruns. Otherwise preserve10:00 nexttask. 05:55 pause retained.
+Merged06310e8. Active paid TINYverification5min, stop05:48/hardstop05:55:
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A2558bd91-8638-45d1-a701-b2a90a20f819
+Current80page3passfreshsource(auxnotseeded) snapshots vslockedreferenceeach
+pass; no Rustbuild/reference rerun/othercase. ComparefinalPDFhash to reviewed
+c18f53c... orpubliccomparerifneeded. Do notclaimEVERYPASSuntilcompletion.
+Launch05:40:14 after verified05:55pause. Cancelatpauseifstillactive, preserve
+partialtruthfully; no newpaidcheckpoint. 05:55 pause retained.
 Ligature1acef17 user decision remains pending and feature heldunmerged.
 
 
