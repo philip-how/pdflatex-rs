@@ -1,0 +1,40 @@
+{
+ "utc": "2026-11-13T12:54:39Z",
+ "reference_manifest_after": {
+  "files": 1251,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "manifest_sha256": "b6445cdb520eeda07fb95fa0d369ce93f23941db8fcdd9963c854e35951ef20f",
+  "passed": true
+ },
+ "prior_recheck_raw_after": {
+  "entries": 581,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "actual_files": 582,
+  "manifest_sha256": "ae2af012af2e5cba6a7f5cf17a0d7d310aea39cded24fa4e3d7b06e4bd1a5343",
+  "passed": true
+ },
+ "prior_recheck_evidence_after": {
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/engine.json": "b04d24247ff4dfb9bfe692db007151fcc05f4c55df3142070a2d2a565bc14f17",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/source-runtime.json": "cffcef63e2a17c8fd54a085cd9751b8df4a7cf66c7af40d97f4ea8a2b1ec016f",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/run-lock.json": "b4a66cf89c25055d61ca2ef46033dc587047246eb07ed54255d3f6b8b871d6fe",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/preflight.json": "11abe70e37267db38c33249b607360ff6983315eb89ddca66d96947ec9a53bca",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/postflight.json": "745530eccb14115a0fe1846fa84d3787dda627f665a6069d2cbe353d516afdd1",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/results.json": "cbf30ea57843a306f3952698f03c733df3168d0026f583b5fc3fe6a206da31cb",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/raw-sha256.txt": "ae2af012af2e5cba6a7f5cf17a0d7d310aea39cded24fa4e3d7b06e4bd1a5343",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/STAGE3-RESIDUAL-RECHECK-2026-11-13.md": "e60ec4f2c9773e6cfa52bb7229c7370a32c313f4dbfa2d2de7e1f9cd382c4a0b",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/SHA256SUMS": "e35906b265b1b44ac303175031f2cd6aaf4bc5da985a1c94311d57c2eb18295f",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/commands.sh": "f563616b2eac97c10a0cc78029baaaf525a00970822591f73b7022893a1d220f",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/postflight.json": "745530eccb14115a0fe1846fa84d3787dda627f665a6069d2cbe353d516afdd1",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/preflight.json": "11abe70e37267db38c33249b607360ff6983315eb89ddca66d96947ec9a53bca",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/results.json": "cbf30ea57843a306f3952698f03c733df3168d0026f583b5fc3fe6a206da31cb",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/run-lock.json": "b4a66cf89c25055d61ca2ef46033dc587047246eb07ed54255d3f6b8b871d6fe",
+  "/home/philip/.t3/worktrees/latex-rs/t3-91fd6267/docs/trial/stage3-residual-recheck-2026-11-13/run_residual_recheck.py": "f81d76390250e78f22dcdf1ee8ff09d88765211c214709a571382f0e988b6906"
+ },
+ "reference_unchanged": true,
+ "prior_recheck_evidence_unchanged": true,
+ "results": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-lastnode-recheck-2026-11-13/results.json"
+}
