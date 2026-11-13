@@ -42,7 +42,10 @@ manager, `nextRunAt=2026-11-16T00:55:00.000Z`; Monday hard stop was respected.
 `\pdfshellescape` now reads a runtime launch policy instead of the old
 hardcoded `2` (`scan.rs`).  The policy is a `Vm` field, outside serialized
 `State`, so `load_format` keeps the process policy rather than a dump-time
-capability.
+capability.  The corrected Tufte replay is also the retained-format proof:
+that format was dumped under the old default-2 profile, yet both pass-1 logs
+show `shellesc`/ifplatform taking the disabled path because the new process
+was launched with `-no-shell-escape`.
 
 | request | CLI forms | `\pdfshellescape` | execution behavior |
 |---|---|---:|---|
