@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T04:55:16Z**: paid window open.
+Actual UTC checked **2026-11-13T05:23:07Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -61,12 +61,17 @@ Actual14515 25pages gate+target+4passaux pass;14333p15targetfixed butp8remains
 separate. No repeatedfullsuite/papercampaign on exactsource merge.
 Merged as8eb95e6; no engine/test/script delta from testedsourcee7960bc.
 Ligature1acef17 remains HELD; user decision PENDING, no approval inferred.
-Active paid read-only comparer diagnosis (do not poll), budget15–20min:
-node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A279b77ce-01a9-40da-816b-d0849abdbc12
-80-page14517 inspection-budget error: determine repeatedgraphwork versus
-legitimatecontent, originalcap/error unchanged, no harness/enginechanges.
-Launched8eb95e6 at04:56:38 after verified05:55 pause, aim05:20finish,
-stop/checkpoint05:40, hardstop05:55 task_cancel ifstillactive.
+Comparer diagnosis279b77ce COMPLETEDa2fa04e, report/repro mergedbelow.
+Reference-vs-reference also fails at500001steps; direct resource dictionary
+inheritance recurses over9siblingforms in986409orderedsubsets. Distinct1088
+indirectobjects, not intrinsicallyhugegraph. Page4 legitimate97321instructions
+muststaychecked. Diagnostic stable-direct-identity prototype271688nodes total,
+all80envelopehashes equal, but NOTa publicgate/targetverdict.
+Next smallharnessfix direct-resource stack identity preserving all checked
+fields, budget500000/depth/error unchanged; typed owner/path IDs onlyinside
+traversal, never outputobject-number-based semantics. No scalarbudgetraise.
+Ligature1acef17 user decision remains PENDING, heldunmerged.
+
 
 Previous reviewed baseline: object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
