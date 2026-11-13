@@ -19,7 +19,7 @@ Canonical WEB: `/home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web
 SHA-256 `a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6`.
 Matching TeX Live 2026 source:
 `~/.cache/latex-rs-font6-ref/texlive-20260301-source/texk/web2c/pdftexdir/`.
-Pinned oracle: `~/.TinyTeX/bin/x86_64-linux/pdftex` 1.40.29, SHA-1
+Pinned oracle: `~/.TinyTeX/bin/x86_64-linux/pdftex` 1.40.29, SHA-256
 `1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b`.
 
 The cmap package's pdfTeX path is exactly:
@@ -87,8 +87,8 @@ Live-oracle probes (pinned pdfTeX, raw files under
 - `crates/lrs-vm/src/pdfext.rs`: `\pdffontattr` (extension 27) and
   `\pdfnobuiltintounicode`. pdfTeX's public source code for the latter is 44,
   but the pre-existing native-only `\partokenname` already owns modifier 44.
-  The numeric modifier is not public and is not stored by a format; using 45
-  keeps old schema-33 formats' `\partokenname` dispatch intact. A fresh format
+  Primitive and let-alias meanings persist their numeric modifier; using 45
+  preserves old schema-33 formats' stored `\partokenname` dispatch at 44. A fresh format
   registers the new public name by name.
 - `crates/lrs-vm/src/print.rs`: `\meaning` now prints `\pdffontattr` and
   `\pdfnobuiltintounicode`, matching the oracle trace.
