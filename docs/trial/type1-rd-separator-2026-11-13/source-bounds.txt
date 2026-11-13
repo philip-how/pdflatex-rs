@@ -1,0 +1,169 @@
+Type 1 RD/-| source bounds (2026-11-13)
+
+writet1.c SHA-256: cb571e8a79c84988c0e6974c0fb8b92e035bf8c4cefe6c6c58cdb16f7999feb0
+Repository file: /home/philip/.cache/latex-rs-font6-ref/texlive-20260301-source/texk/web2c/pdftexdir/writet1.c
+
+== t1_getline separator/data boundary (writet1.c 402-441) ==
+   402	static void t1_getline(void)
+   403	{
+   404	    int c, l, eexec_scan;
+   405	    char *p;
+   406	    static const char eexec_str[] = "currentfile eexec";
+   407	    static int eexec_len = 17;  /* strlen(eexec_str) */
+   408	  restart:
+   409	    if (t1_eof())
+   410	        pdftex_fail("unexpected end of file");
+   411	    t1_line_ptr = t1_line_array;
+   412	    alloc_array(t1_line, 1, T1_BUF_SIZE);
+   413	    t1_cslen = 0;
+   414	    eexec_scan = 0;
+   415	    c = t1_getbyte();
+   416	    if (c == EOF)
+   417	        goto exit;
+   418	    while (!t1_eof()) {
+   419	        if (t1_in_eexec == 1)
+   420	            c = edecrypt((byte)c);
+   421	        alloc_array(t1_line, 1, T1_BUF_SIZE);
+   422	        append_char_to_buf(c, t1_line_ptr, t1_line_array, t1_line_limit);
+   423	        if (t1_in_eexec == 0 && eexec_scan >= 0 && eexec_scan < eexec_len) {
+   424	            if (t1_line_array[eexec_scan] == eexec_str[eexec_scan])
+   425	                eexec_scan++;
+   426	            else
+   427	                eexec_scan = -1;
+   428	        }
+   429	        if (c == 10 || (t1_pfa && eexec_scan == eexec_len && c == 32))
+   430	            break;
+   431	        if (t1_cs && t1_cslen == 0 && (t1_line_ptr - t1_line_array > 4) &&
+   432	            (t1_suffix(" RD ") || t1_suffix(" -| "))) {
+   433	            p = t1_line_ptr - 5;
+   434	            while (*p != ' ')
+   435	                p--;
+   436	            t1_cslen = l = t1_scan_num(p + 1, 0);
+   437	            cs_start = t1_line_ptr - t1_line_array;     /* cs_start is an index now */
+   438	            alloc_array(t1_line, l, T1_BUF_SIZE);
+   439	            while (l-- > 0)
+   440	                *t1_line_ptr++ = edecrypt((byte)t1_getbyte());
+   441	        }
+
+== cs_store token/data copy (writet1.c 960-1005) ==
+   960	
+   961	static void cs_store(boolean is_subr)
+   962	{
+   963	    char *p;
+   964	    cs_entry *ptr;
+   965	    int subr;
+   966	    for (p = t1_line_array, t1_buf_ptr = t1_buf_array; *p != ' ';
+   967	         *t1_buf_ptr++ = *p++);
+   968	    *t1_buf_ptr = 0;
+   969	    if (is_subr) {
+   970	        subr = t1_scan_num(p + 1, 0);
+   971	        check_subr(subr);
+   972	        ptr = subr_tab + subr;
+   973	    } else {
+   974	        ptr = cs_ptr++;
+   975	        if (cs_ptr - cs_tab > cs_size)
+   976	            pdftex_fail
+   977	                ("CharStrings dict: more entries than dict size (%i)", cs_size);
+   978	        if (strcmp(t1_buf_array + 1, notdef) == 0)      /* skip the slash */
+   979	            ptr->name = notdef;
+   980	        else
+   981	            ptr->name = xstrdup(t1_buf_array + 1);
+   982	    }
+   983	    /* copy " RD " + cs data to t1_buf_array */
+   984	    memcpy(t1_buf_array, t1_line_array + cs_start - 4,
+   985	           (unsigned) (t1_cslen + 4));
+   986	    /* copy the end of cs data to t1_buf_array */
+   987	    for (p = t1_line_array + cs_start + t1_cslen,
+   988	           t1_buf_ptr = t1_buf_array + t1_cslen + 4;
+   989	         *p != 10; *t1_buf_ptr++ = *p++);
+   990	    *t1_buf_ptr++ = 10;
+   991	    if (is_subr && cs_token_pair == NULL)
+   992	        cs_token_pair = check_cs_token_pair();
+   993	    ptr->len = t1_buf_ptr - t1_buf_array;
+   994	    ptr->cslen = t1_cslen;
+   995	    ptr->data = xtalloc(ptr->len, byte);
+   996	    memcpy(ptr->data, t1_buf_array, ptr->len);
+   997	    ptr->valid = true;
+   998	}
+   999	
+  1000	#define store_subr()     cs_store(true)
+  1001	#define store_cs()       cs_store(false)
+  1002	
+  1003	#define CC_STACK_SIZE    24
+  1004	
+  1005	static integer cc_stack[CC_STACK_SIZE], *stack_ptr = cc_stack;
+
+== lrs-vm parse_entry_rest after repair (current lines 583-655) ==
+   583	fn parse_entry_rest(
+   584	    data: &[u8],
+   585	    mut pos: usize,
+   586	    name: Vec<u8>,
+   587	) -> Result<(CsEntry, usize), String> {
+   588	    while pos < data.len() && data[pos].is_ascii_whitespace() {
+   589	        pos += 1;
+   590	    }
+   591	    let len_start = pos;
+   592	    while pos < data.len() && data[pos].is_ascii_digit() {
+   593	        pos += 1;
+   594	    }
+   595	    if pos == len_start {
+   596	        return Err("CharString entry has no length".into());
+   597	    }
+   598	    let cslen: usize = std::str::from_utf8(&data[len_start..pos])
+   599	        .map_err(|_| "invalid CharString length")?
+   600	        .parse()
+   601	        .map_err(|_| "invalid CharString length")?;
+   602	    let token_prefix_start = pos;
+   603	    // ` RD ` / ` -| `: two bytes plus the surrounding spaces.
+   604	    while pos < data.len() && data[pos] == b' ' {
+   605	        pos += 1;
+   606	    }
+   607	    let token_start = pos;
+   608	    while pos < data.len() && !data[pos].is_ascii_whitespace() && pos - token_start < 2 {
+   609	        pos += 1;
+   610	    }
+   611	    if pos - token_start != 2 {
+   612	        return Err("CharString entry has no RD/ND token".into());
+   613	    }
+   614	    // `t1_getline` sets `cs_start` immediately after the single space that
+   615	    // completes the ` RD `/` -| ` suffix, then reads exactly `cslen` bytes
+   616	    // through `t1_getbyte`.  The next byte starts the encrypted CharString
+   617	    // even when it is itself whitespace, so consume only the separator.
+   618	    match data.get(pos) {
+   619	        Some(b' ') | Some(b'\t') => pos += 1,
+   620	        _ => return Err("CharString entry has no RD/ND separator".into()),
+   621	    }
+   622	    let token_prefix = normalize_segment(&data[token_prefix_start..pos], Some(b'0'), false);
+   623	    let Some(data_end) = pos.checked_add(cslen) else {
+   624	        return Err("CharString length is out of range".into());
+   625	    };
+   626	    if data_end > data.len() {
+   627	        return Err("truncated CharString data".into());
+   628	    }
+   629	    let encrypted = data[pos..data_end].to_vec();
+   630	    pos = data_end;
+   631	    let suffix_start = pos;
+   632	    while pos < data.len() && data[pos] != b'\n' && data[pos] != b'\r' {
+   633	        pos += 1;
+   634	    }
+   635	    let previous = encrypted.last().copied();
+   636	    let token_suffix = normalize_segment(&data[suffix_start..pos], previous, true);
+   637	    if pos < data.len() {
+   638	        if data[pos] == b'\r' && data.get(pos + 1) == Some(&b'\n') {
+   639	            pos += 2;
+   640	        } else {
+   641	            pos += 1;
+   642	        }
+   643	    }
+   644	    Ok((
+   645	        CsEntry {
+   646	            name,
+   647	            token_prefix,
+   648	            data: encrypted,
+   649	            token_suffix,
+   650	            used: false,
+   651	            valid: true,
+   652	        },
+   653	        pos,
+   654	    ))
+   655	}

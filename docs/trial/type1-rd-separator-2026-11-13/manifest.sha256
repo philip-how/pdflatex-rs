@@ -1,0 +1,19 @@
+# Type 1 RD/-| separator repair evidence manifest (2026-11-13)
+# raw HOME-cache manifest SHA-256: 47d9a440becf20313c9e89fa04ccd461a8e112bb459b61662f5986ecd23b130f
+# self-excluded: this manifest.sha256 is not listed below
+2035f41f687f6d3ccb143ffca46fcdb34dab08125f3f71dc009035fdc5ecaf0e  ./baseline-fixture.stdout
+d2dd2db979297c8e31894871c6c8acfbd5844066428fd5f3fc5adc211ab6ef0a  ./candidate-font-facts.txt
+24e4a2934b3b4ed73264cf04e6ebf0bf585e1a98cae469db837cade58b91cfce  ./commands.txt
+aaeb270ef4ed193732c6940bdf777bbbd996279a8be9702eeac1ff1d45bf8120  ./fixed-fixture.stdout
+ad36980ec5ace0c39a5242f9f1c6978da8cd92e983c11f28206ab7daa75b848f  ./oracle-font-facts.txt
+4a809b4de1628417243cdf2d3d3fc0078e9c4e3e4439f780fd038a86332c8977  ./probe-fonts.txt
+e60312ecc0638597ee1ac9ce29883e87f890b2208b487bf38259f28fd2f33d86  ./probe-old-parser.txt
+800240c2c50e35b35cd2a4331905501e7ecc4ca8f934dfff92beb88e1fdcef1b  ./probe_fonts.py
+1245c9dc90f92087971d102e505c51fe140ad2dc727966e1c336451d6bf946dd  ./probe_old_parser.py
+2f508dc22ba6cd6d5e30c77a3a3f767205a8e59313983a6a4fcac975d77a546d  ./probe_pdf_fonts.py
+d4644fc7b7d85a4dd94f598f9cd018212db01d597cd525f7fcc7e96e710fbe31  ./real-format-candidate-font-facts.txt
+10262de9fc9e90dfa6645077df134f9b4cd72706063456df1571c814674c2992  ./real-format-fonts.txt
+4ea13a7097f6a25ce6b43d2c8d0d0a1ef6ddb238f186e72e7f04225c73b27264  ./real-format-oracle-font-facts.txt
+a5d38fe64049684bb1817b31372c8d99505f0e4184341cd77f5f9dbed55f0552  ./real-format-verify.txt
+697fe5f9619a64dbd3712f8deb8198d6918332a979b3ec87a5711d1a24a0df1e  ./results-summary.txt
+d1b40147611cbf712f91de8f2e6ef09d0719940940bb14051f0fef626ff63a70  ./source-bounds.txt
