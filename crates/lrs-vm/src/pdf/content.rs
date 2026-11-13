@@ -156,6 +156,17 @@ pub struct ContentBuilder {
     min_bp: i32,
     doing_text: bool,
     doing_string: bool,
+    /// `pdf_f`: the internal font number of the last character.  This is
+    /// distinct from the canonical `/F<resource>` number: pdfTeX shares one
+    /// font object between all sizes and between the base and every
+    /// automatically expanded variant of a TFM name, yet `pdf_begin_string`
+    /// still ends the TJ array whenever `pdf_f` changes.  The PDF `Tf`
+    /// operator only changes when the canonical resource or raw size does.
+    internal_font: Option<crate::ids::FontId>,
+    /// `get_font_auto_expand_ratio(pdf_f)`: the expansion ratio of the last
+    /// internal font, compared against the incoming font by
+    /// `pdf_begin_string` (`pdftex.web:16293`).
+    internal_ratio: i32,
     font: Option<u32>,
     font_size6: i32,
     /// Raw `font_size[f]` of the current text font.  pdfTeX's `pdf_f` is a
@@ -236,6 +247,8 @@ impl ContentBuilder {
             min_bp: min_bp_val(digits),
             doing_text: false,
             doing_string: false,
+            internal_font: None,
+            internal_ratio: 0,
             font: None,
             font_size6: 0,
             font_size_sp: 0,
@@ -282,6 +295,8 @@ impl ContentBuilder {
         let _ = self.set_origin(0, text_page_height as i64);
         self.push_str("BT\n");
         self.doing_text = true;
+        self.internal_font = None;
+        self.internal_ratio = 0;
         self.font = None;
         self.font_size_sp = 0;
         self.last_font = None;
@@ -418,13 +433,17 @@ impl ContentBuilder {
     }
 
     /// `pdf_begin_string(f)`: start or continue the TJ array for a character
-    /// at `cur_h`/`cur_v` (downward sp coordinates).  `tm_a` is the source's
+    /// at `cur_h`/`cur_v` (downward sp coordinates).  `internal` is the
+    /// source's internal font number `f`, `resource` the canonical
+    /// `/F<number>` shared by every size and automatically expanded variant
+    /// of the same TFM name, and `tm_a` the source's
     /// `get_font_auto_expand_ratio(f)` for this internal font.
     pub fn begin_string(
         &mut self,
         cur_h: i64,
         cur_v: i64,
-        font: u32,
+        internal: crate::ids::FontId,
+        resource: u32,
         size_sp: i32,
         tm_a: i32,
     ) -> Result<(), ()> {
@@ -432,14 +451,16 @@ impl ContentBuilder {
         if started_text {
             self.begin_text();
         }
-        // pdf_begin_string switches when pdf_f <> f.  Our canonical `font`
-        // is a shared resource number, so compare the internal font+size
-        // identity that pdfTeX carries in `f`/`font_size[f]`; the Tf operand
-        // still uses the canonical resource.
-        if self.font != Some(font) || self.font_size_sp != size_sp {
+        // pdf_begin_string switches when pdf_f <> f (`pdftex.web:16256`).
+        // pdf_f is the internal font number, not the shared PDF resource
+        // object: auto-expanded variants and equal-name sizes that print no
+        // Tf still start a fresh TJ array.  pdf_set_font then emits Tf only
+        // when the canonical resource or the raw size actually changed.
+        if self.internal_font != Some(internal) {
             self.end_string();
-            self.set_font(font, size_sp);
+            self.set_font(resource, size_sp);
         }
+        self.internal_font = Some(internal);
         let cur_h = i32::try_from(cur_h).map_err(|_| ())?;
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
         let diff = cur_h as i64 - (self.tj_start_h as i64 + self.delta_h as i64);
@@ -469,9 +490,11 @@ impl ContentBuilder {
             }
             (s, s_out)
         };
+        let previous_ratio = self.internal_ratio;
         let mut must_set_text_pos = started_text
             || (self.v as i64 - cur_v as i64).unsigned_abs() >= self.min_bp as u64
-            || tm_a != self.cur_tm_a;
+            || tm_a != self.cur_tm_a
+            || tm_a != previous_ratio;
         if !must_set_text_pos {
             // A TJ adjustment at or above the source threshold is replaced
             // by an explicit `Td` reset; pdfTeX computes `s` in thousandths
@@ -481,7 +504,7 @@ impl ContentBuilder {
         let mut s = s;
         if must_set_text_pos {
             self.end_string();
-            self.set_font(font, size_sp);
+            self.set_font(resource, size_sp);
             self.set_text_pos(cur_h as i64, cur_v as i64, tm_a)?;
             s = 0;
         }
@@ -500,6 +523,7 @@ impl ContentBuilder {
             self.delta_h += s_out;
         }
         self.doing_string = true;
+        self.internal_ratio = tm_a;
         Ok(())
     }
 
@@ -644,8 +668,16 @@ mod tests {
         // cmr10 10pt -> 20pt -> 10pt share /F1 but are distinct TeX fonts;
         // pdf_begin_string compares pdf_f, which carries the size.
         let mut b = ContentBuilder::new(3, 6_553_600);
-        for size in [655_360, 1_310_720, 655_360] {
-            b.begin_string(655_360, 6_553_600, 1, size, 0).unwrap();
+        for (internal, size) in [(1u32, 655_360), (2, 1_310_720), (3, 655_360)] {
+            b.begin_string(
+                655_360,
+                6_553_600,
+                crate::ids::FontId(internal),
+                1,
+                size,
+                0,
+            )
+            .unwrap();
             b.print_char(b'A');
             b.advance_char_width(491_520);
         }
@@ -655,6 +687,34 @@ mod tests {
         assert_eq!(text.matches("/F1 19.9253 Tf").count(), 1, "{text}");
         let large = text.find("/F1 19.9253 Tf").unwrap();
         assert!(text[large..].contains("/F1 9.9626 Tf"), "{text}");
+    }
+
+    #[test]
+    fn internal_font_change_ends_tj_array_without_a_tf_switch() {
+        // A base font and its automatically expanded variant print the same
+        // `/F` resource at the same raw size, but pdfTeX's `pdf_f` is the
+        // internal font number.  `pdf_begin_string` still closes the TJ
+        // array (`pdftex.web:16256-16259`); `pdf_set_font` then prints no
+        // `Tf` because the canonical resource and `font_size` are unchanged.
+        let mut b = ContentBuilder::new(3, 6_553_600);
+        for (internal, ch) in [(1u32, b'A'), (2u32, b'B'), (3u32, b'C')] {
+            b.begin_string(
+                0,
+                6_553_600,
+                crate::ids::FontId(internal),
+                1,
+                655_360,
+                0,
+            )
+            .unwrap();
+            b.print_char(ch);
+        }
+        b.end_text();
+        let text = String::from_utf8(b.into_bytes()).unwrap();
+        assert_eq!(text.matches("[(").count(), 3, "{text}");
+        assert_eq!(text.matches(")]TJ").count(), 3, "{text}");
+        assert_eq!(text.matches(" Tf").count(), 1, "{text}");
+        assert!(text.contains("[(A)]TJ [(B)]TJ [(C)]TJ"), "{text}");
     }
 
     #[test]
@@ -707,11 +767,19 @@ mod tests {
     fn threshold_after_glyph(diff: i32, size_sp: i32) -> String {
         let width = i32::try_from(491_520i64 * size_sp as i64 / 655_360).unwrap();
         let mut b = ContentBuilder::new(3, 6_553_600);
-        b.begin_string(0, 6_553_600, 1, size_sp, 0).unwrap();
+        b.begin_string(0, 6_553_600, crate::ids::FontId(1), 1, size_sp, 0)
+            .unwrap();
         b.print_char(b'A');
         b.advance_char_width(width);
-        b.begin_string(width as i64 + diff as i64, 6_553_600, 1, size_sp, 0)
-            .unwrap();
+        b.begin_string(
+            width as i64 + diff as i64,
+            6_553_600,
+            crate::ids::FontId(1),
+            1,
+            size_sp,
+            0,
+        )
+        .unwrap();
         b.print_char(b'B');
         b.end_text();
         String::from_utf8(b.into_bytes()).unwrap()
@@ -748,11 +816,19 @@ mod tests {
         // adjustments are printed, never the font-relative flush decision.
         for digits in 0..=4 {
             let mut b = ContentBuilder::new(digits, 6_553_600);
-            b.begin_string(0, 6_553_600, 1, 655_360, 0).unwrap();
+            b.begin_string(0, 6_553_600, crate::ids::FontId(1), 1, 655_360, 0)
+                .unwrap();
             b.print_char(b'A');
             b.advance_char_width(491_520);
-            b.begin_string(491_520 + 21_474_836, 6_553_600, 1, 655_360, 0)
-                .unwrap();
+            b.begin_string(
+                491_520 + 21_474_836,
+                6_553_600,
+                crate::ids::FontId(1),
+                1,
+                655_360,
+                0,
+            )
+            .unwrap();
             b.print_char(b'B');
             b.end_text();
             let text = String::from_utf8(b.into_bytes()).unwrap();

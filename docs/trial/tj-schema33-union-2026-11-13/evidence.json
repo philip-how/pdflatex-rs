@@ -1,0 +1,425 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T14:33:54Z",
+ "tested_engine_commit": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+ "final_handoff_head": "beb42a4893722ed1b90ceb2cc0a27078f2f88954",
+ "merge": {
+  "head_tested": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+  "parents": [
+   "4120f01f5afa2c474892c56be2ccaa83da552f7a",
+   "58965b509a0a08c802e0bdba296f36e2bcc2fb61"
+  ],
+  "merge_base": "059e6e9c7f3c4ad10f7ab0fa59c8f4056f088383",
+  "main_parent_engine_commit": "e45894c",
+  "tj_code_commit": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+  "strategy": "git merge --no-ff; clean, no manual conflict resolution",
+  "reviewed_tip": "58965b509a0a08c802e0bdba296f36e2bcc2fb61",
+  "post_test_docs_only_pickup": {
+   "commit": "046267afea0c2d40c2522c1a1bad36bd72f747d4",
+   "merge_head": "beb42a4893722ed1b90ceb2cc0a27078f2f88954",
+   "paths": [
+    "docs/trial/MANAGER-NOTES.md"
+   ],
+   "source_tests_bench_unchanged": true
+  }
+ },
+ "review": {
+  "task": "delegated-task:bfee3015-ee7b-476a-aa02-8abebbdd2a18",
+  "review_id": "8e2d9745-9d17-4063-a60c-27cbe4194494",
+  "verdict": "GO",
+  "artifact": "/home/philip/.cache/latex-rs-build-tmp/review-tj-58965b5/REVIEW.md",
+  "artifact_sha256": "8295cc4af9dcb2e5cb78e80faf322d4684a336957be4ac539bba9cd0c7205ed0",
+  "reviewed_runtime": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+  "checked": "11 focused unit, 8 exact-filter PDF integrations, 5 fresh controls, all 30 aux pairs, supplied 525 suite inspected",
+  "sha256sums_verified": true,
+  "scope": "writer delta only; schema-33 union not reviewed there, hence this bounded union proof"
+ },
+ "source_preservation": {
+  "sha256_identical_to_current_main": {
+   "crates/lrs-vm/src/fonts.rs": "cbd9cb181fd3aea9637882de6463d00c8318407891f859a3ab44175c71dd378f",
+   "crates/lrs-vm/src/font_expand.rs": "5f0444ac42662cf1fd66e4fd6f34e9f362541ec5ced33ef8b8bf61511c883201",
+   "crates/lrs-vm/src/snapshot.rs": "c19f47e1b0f7cf60393337ea5b8ede12a45e8a795a1b90890d39c3f02505fa48",
+   "crates/lrs-vm/src/nodes.rs": "a8f9097efb35aa96d7ba36f7036c1f6c27242def955cef84adfedd35f2db0e6c",
+   "crates/lrs-vm/src/page.rs": "11fd708531914fcd752577518ede792767b957ccb2946ce3ce36c4c873b425df"
+  },
+  "tj_delta_patch_sha256": {
+   "src_only_content_plus_shipout": "d882b38bf8adf164bec7e402a5857f839567e3aa31993f552f72315a22d98d7d",
+   "src_and_test": "0996dc8321b0f821eabd311fd8f5f69521944d55b1190dbc8533d84f3cfdd56d"
+  },
+  "changed_paths_vs_current_main": [
+   "crates/lrs-vm/src/pdf/content.rs",
+   "crates/lrs-vm/src/pdf/shipout.rs",
+   "crates/lrs-vm/tests/pdf/m3-tj-internal-font.d/cmr10.tfm",
+   "crates/lrs-vm/tests/pdf/m3-tj-internal-font.tex",
+   "crates/lrs-vm/tests/pdf/oracle/m3-tj-internal-font.pdf",
+   "crates/lrs-vm/tests/pdf_shipout.rs",
+   "docs/trial/PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md",
+   "docs/trial/pdf-tj-array-grouping-2026-11-13/SHA256SUMS",
+   "docs/trial/pdf-tj-array-grouping-2026-11-13/engine.json",
+   "docs/trial/pdf-tj-array-grouping-2026-11-13/results.json",
+   "docs/trial/pdf-tj-array-grouping-2026-11-13/run-lock.json",
+   "docs/trial/pdf-tj-array-grouping-2026-11-13/run_tj_recheck.py"
+  ],
+  "test_change": {
+   "path": "crates/lrs-vm/tests/pdf_shipout.rs",
+   "insertions": 28,
+   "deletions": 0
+  },
+  "unchanged_vs_current_main": [
+   "scripts/",
+   "bench/texbench/",
+   "crates/lrs-vm/tests/pdf/ (except new m3-tj-internal-font fixture files)"
+  ],
+  "manager_notes_plan_untouched_by_implementation": true
+ },
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+  "binary_sha256": "5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692",
+  "binary_bytes": 63820880,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format_bytes": 11326404,
+  "format_magic": "LRSFMT01",
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "candidate_label": "vm",
+  "candidate_adapter": "texbench.runner.resolve_candidate",
+  "shell_policy": "explicit -no-shell-escape; no external tool run by candidate",
+  "trial_head": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+  "tested_engine_commit": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+  "engine_tree_sha256": "15e2d8646fb1efbc06eb383cd63945f0f0cc829338efebf714dc862e00557ae6",
+  "engine_tree_entries": 154,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "format_checks": {
+  "genuine_schema33_load": {
+   "load_file": "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/docs/trial/tj-schema33-union-2026-11-13/loadcheck/load.tex",
+   "stdout": "This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.13)\nentering extended mode\n(./load.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\nREVIEW:load-initial=-1; MAP=[cmr10][1] RUNTIME=[1][0][9][3] REVIEW:load-hlist=1; REVIEW:load-vempty=-1;\nREVIEW:load-write=-1;\nLS=[cmr10+73ls][1][1] )\nNo pages of output.\nTranscript written on load.log.",
+   "exit": 0,
+   "lastnodetype": {
+    "initial": -1,
+    "after_processed_hlist": 1,
+    "empty_internal_vbox": -1,
+    "immediate_write": -1
+   },
+   "char_alias": "LS=[cmr10+73ls][1][1]"
+  },
+  "old_schema32_reject": {
+   "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+   "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+   "stdout": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt has format version 32, expected 33",
+   "exit": 1,
+   "typed": "has format version 32, expected 33"
+  },
+  "primitives": {
+   "count": 514,
+   "diff_vs_retained_main": [
+    "letterspacefont",
+    "tagcode"
+   ]
+  }
+ },
+ "full_suite": {
+  "command": "cargo test -j1 -p lrs-vm -p lrs-kpse",
+  "exit": 0,
+  "result_sections": 22,
+  "passed": 540,
+  "failed": 0,
+  "ignored": 21,
+  "log": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/full-tests.log",
+  "log_sha256": "fad1ac296c2ea7494fec56c7a56595047687b3adaf1ec75bac45d873b04680ab",
+  "log_bytes": 47141,
+  "previous_union_count": "538/0/21",
+  "delta": "2 new TJ tests (content unit regression + live-oracle fixture)"
+ },
+ "papers": {
+  "cases": [
+   {
+    "id": "arxiv-2611.14492",
+    "suite": "stage3-arxiv",
+    "status": "passed",
+    "passes": 4,
+    "pages": 27,
+    "gate_passed": true,
+    "target_passed": true,
+    "every_pass_aux_passed": true,
+    "aux_passes_matched": 4,
+    "aux_files_per_pass": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "candidate_sha256": "8b73306bc142dd113df0a230a7766d97036da7643e0d87db2373f77f9b3c5fc9",
+    "candidate_bytes": 1036424,
+    "reference_sha256": "c6e8869f6c28402ced8254bb7b2d2351796cf9c107492d8b29815b4f8a9c44ab",
+    "reference_bytes": 1036446,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "external_install_evidence": {
+     "passes": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "files": [
+      {
+       "pass": 1,
+       "file": "main.bbl",
+       "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+       "bytes": 10731
+      },
+      {
+       "pass": 2,
+       "file": "main.bbl",
+       "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+       "bytes": 10731
+      },
+      {
+       "pass": 3,
+       "file": "main.bbl",
+       "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+       "bytes": 10731
+      },
+      {
+       "pass": 4,
+       "file": "main.bbl",
+       "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+       "bytes": 10731
+      }
+     ],
+     "installed_bytes_present_in_same_pass_snapshot": true,
+     "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+    },
+    "source_only_before_pass1": {
+     "source_owned_aux": [],
+     "candidate_initial_aux": [],
+     "output_pdf_seed": false
+    },
+    "source_unchanged": true,
+    "reference_unchanged": true,
+    "pass_walltimes_seconds": [
+     29.162,
+     45.263,
+     25.607,
+     25.114
+    ],
+    "prior_reviewed_candidate_sha256": "8b73306bc142dd113df0a230a7766d97036da7643e0d87db2373f77f9b3c5fc9"
+   },
+   {
+    "id": "arxiv-2611.14514",
+    "suite": "stage3-arxiv",
+    "status": "passed",
+    "passes": 3,
+    "pages": 55,
+    "gate_passed": true,
+    "target_passed": true,
+    "every_pass_aux_passed": true,
+    "aux_passes_matched": 3,
+    "aux_files_per_pass": [
+     3,
+     3,
+     3
+    ],
+    "candidate_sha256": "a8e0f5caf818dc9639aa99b7c4a1631050f38850b63b387588817b5148823f52",
+    "candidate_bytes": 1403555,
+    "reference_sha256": "90ba5f970e35888746df2251907ad620b6d886a6070be60ff7018126f326421a",
+    "reference_bytes": 1403540,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "external_install_evidence": {
+     "passes": [
+      1,
+      2,
+      3
+     ],
+     "files": [
+      {
+       "pass": 1,
+       "file": "main.bbl",
+       "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+       "bytes": 28978
+      },
+      {
+       "pass": 2,
+       "file": "main.bbl",
+       "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+       "bytes": 28978
+      },
+      {
+       "pass": 3,
+       "file": "main.bbl",
+       "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+       "bytes": 28978
+      }
+     ],
+     "installed_bytes_present_in_same_pass_snapshot": true,
+     "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+    },
+    "source_only_before_pass1": {
+     "source_owned_aux": [],
+     "candidate_initial_aux": [],
+     "output_pdf_seed": false
+    },
+    "source_unchanged": true,
+    "reference_unchanged": true,
+    "pass_walltimes_seconds": [
+     27.664,
+     25.758,
+     24.601
+    ],
+    "prior_reviewed_candidate_sha256": "a8e0f5caf818dc9639aa99b7c4a1631050f38850b63b387588817b5148823f52"
+   },
+   {
+    "id": "arxiv-2611.14032",
+    "suite": "stage3-arxiv",
+    "status": "passed",
+    "passes": 3,
+    "pages": 39,
+    "gate_passed": true,
+    "target_passed": true,
+    "every_pass_aux_passed": true,
+    "aux_passes_matched": 3,
+    "aux_files_per_pass": [
+     3,
+     3,
+     3
+    ],
+    "candidate_sha256": "514b075bbb80cf458e7994aece17f508d7d929c2b44f53b2d2cf04cd3d965567",
+    "candidate_bytes": 306649,
+    "reference_sha256": "2710f50290cde2dc8bb6e69889930cbd5ac7d5af6661d1c7c9b092d61c856177",
+    "reference_bytes": 306564,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "external_install_evidence": {
+     "passes": [
+      1,
+      2,
+      3
+     ],
+     "files": [
+      {
+       "pass": 1,
+       "file": "leonelli-weightlifting.bbl",
+       "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+       "bytes": 12323
+      },
+      {
+       "pass": 2,
+       "file": "leonelli-weightlifting.bbl",
+       "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+       "bytes": 12323
+      },
+      {
+       "pass": 3,
+       "file": "leonelli-weightlifting.bbl",
+       "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+       "bytes": 12323
+      }
+     ],
+     "installed_bytes_present_in_same_pass_snapshot": true,
+     "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+    },
+    "source_only_before_pass1": {
+     "source_owned_aux": [
+      "leonelli-weightlifting.bbl"
+     ],
+     "candidate_initial_aux": [
+      "leonelli-weightlifting.bbl"
+     ],
+     "output_pdf_seed": false
+    },
+    "source_unchanged": true,
+    "reference_unchanged": true,
+    "pass_walltimes_seconds": [
+     7.754,
+     7.852,
+     7.868
+    ],
+    "prior_reviewed_candidate_sha256": "514b075bbb80cf458e7994aece17f508d7d929c2b44f53b2d2cf04cd3d965567"
+   },
+   {
+    "id": "ctan-tufte-handout",
+    "suite": "class-breadth",
+    "status": "passed",
+    "passes": 3,
+    "pages": 5,
+    "gate_passed": true,
+    "target_passed": true,
+    "every_pass_aux_passed": true,
+    "aux_passes_matched": 3,
+    "candidate_sha256": "078050c1769e055d831e2c99411df48fa5fb57a1f65f0970812fd7e0992ea307",
+    "candidate_bytes": 223211,
+    "reference_sha256": "f9507dff15fda0cedd018d6f9958a33eeedb1fe586f86c1c78f4df714c15b779",
+    "reference_bytes": 223434,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "source_only_before_pass1": true,
+    "source_unchanged": true,
+    "elapsed_seconds": 20.491,
+    "prior_reviewed_candidate_sha256": "078050c1769e055d831e2c99411df48fa5fb57a1f65f0970812fd7e0992ea307"
+   },
+   {
+    "id": "ctan-tufte-book",
+    "suite": "class-breadth",
+    "status": "passed",
+    "passes": 3,
+    "pages": 42,
+    "gate_passed": true,
+    "target_passed": true,
+    "every_pass_aux_passed": true,
+    "aux_passes_matched": 3,
+    "candidate_sha256": "6304bb5273067c3c1a592e80e32646b915cbc351069015f8e695751f8988f388",
+    "candidate_bytes": 444202,
+    "reference_sha256": "c69277a6e0174e8028a73e322c1279a63b7bc34f6b6913abff914201562a2ba3",
+    "reference_bytes": 444592,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "source_only_before_pass1": true,
+    "source_unchanged": true,
+    "elapsed_seconds": 36.95,
+    "prior_reviewed_candidate_sha256": "6304bb5273067c3c1a592e80e32646b915cbc351069015f8e695751f8988f388"
+   }
+  ],
+  "counts": {
+   "cases": 5,
+   "passes": 16,
+   "pages": 168,
+   "gate_and_target_pass": 5,
+   "every_pass_aux_pass": 5,
+   "candidate_tex_errors": 0,
+   "candidate_external_tool_runs": 0,
+   "byte_equal": 0,
+   "candidate_pdf_hashes_match_prior_reviewed_artifacts": true
+  }
+ },
+ "raw_manifest": {
+  "root": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13",
+  "files": 412,
+  "self_entries": 0,
+  "manifest_sha256": "5026e6eaf3341509dac7cb92d77c34c7ae3ad32cf00f0544822c3230a80a5a18"
+ },
+ "not_claimed": [
+  "fresh 49/65/100 corpus",
+  "all-paper reacceptance",
+  "byte-identical PDFs",
+  "performance measurement",
+  "font-six waiver change",
+  "schema/version/layout change",
+  "reference campaign or recompilation",
+  "normalization or gate changes"
+ ]
+}

@@ -1,0 +1,228 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T14:30:18Z",
+ "selection": {
+  "class_breadth_reference_ready": [
+   "ctan-tufte-handout",
+   "ctan-tufte-book"
+  ],
+  "count": 2
+ },
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+  "binary_sha256": "5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692",
+  "binary_bytes": 63820880,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format_bytes": 11326404,
+  "argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "note": "union candidate letterspacing+lastnodetype; retained genuine schema-33 format; explicit -no-shell-escape matching REFERENCE"
+ },
+ "reference_protocol": {
+  "note": "reused immutable class-breadth intake; no reference rerun",
+  "reference_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13",
+  "source_lock_sha256": "f480e4c8fcbae28ba494285ae09b457f73354e00353ab8d840eaeb83a0998912",
+  "reference_results_sha256": "b64f2e99b26c2ea7eff3ed48b583a0f4726b760d2c66d18c7aac8dbf7e4dc299",
+  "passes_total": 6,
+  "pages_total": 47
+ },
+ "counts": {
+  "selected": 2,
+  "measured": 2,
+  "not_run": 0,
+  "engine_runs": 2,
+  "gate_pass": 2,
+  "target_pass": 2,
+  "gate_and_target_pass": 2,
+  "aux_pass": 2,
+  "aux_measured": 2,
+  "aux_passes_matched": 6,
+  "passes_measured": 6,
+  "pdf_valid": 2,
+  "byte_equal": 0,
+  "errors": 0,
+  "engine_exit_zero": 2,
+  "engine_exit_nonzero": 0,
+  "engine_exit_unrecorded": 0,
+  "passes_attempted": 6,
+  "passes_not_run": 0,
+  "candidate_pdfs_produced": 2,
+  "statuses": {
+   "passed": 2
+  },
+  "reference_pages_locked": 47,
+  "reference_pages_measured": 47,
+  "candidate_pages_emitted": 47,
+  "candidate_pages_measured": 47,
+  "passes_locked": 6,
+  "passes_emitted": 6,
+  "candidate_log_error_lines": 0
+ },
+ "cases": [
+  {
+   "id": "ctan-tufte-handout",
+   "status": "passed",
+   "class": "tufte-handout",
+   "passes": 3,
+   "reference_pages": 5,
+   "candidate_pages": 5,
+   "passes_attempted": 3,
+   "passes_not_run": 0,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "structure_exact": true,
+   "visual_exact": true,
+   "aux_passed": true,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "candidate_pdf_produced": true,
+   "first_error": null,
+   "pdf_valid": true,
+   "reference_sha256": "f9507dff15fda0cedd018d6f9958a33eeedb1fe586f86c1c78f4df714c15b779",
+   "candidate_sha256": "078050c1769e055d831e2c99411df48fa5fb57a1f65f0970812fd7e0992ea307",
+   "candidate_bytes": 223211,
+   "reference_bytes": 223434,
+   "candidate_warning_count": 18,
+   "candidate_log_error_count": 0,
+   "pages_raster_exact": 5,
+   "pages_raster_near": 5,
+   "pages_target_identical": 5,
+   "pages_gate_structure_clean": 5,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "elapsed_seconds": 20.491,
+   "source_unchanged": true,
+   "pre_pass1_source_only": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-handout/case.json",
+   "candidate_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-handout/candidate/engine-pass-1.txt",
+     "bytes": 10010,
+     "sha256": "8bf2feb26ac6fa7b45c416446de1a594f3b9b8a8c812d37adbc3ecd77a3c216e",
+     "error_lines": [],
+     "output_written": "Output written on sample-handout.pdf (5 pages, 230080 bytes).",
+     "warning_lines": 26
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-handout/candidate/engine-pass-2.txt",
+     "bytes": 10480,
+     "sha256": "1eaffc3d5cce6518f944c854cbb78c8148fc940e31fb36299a95fa973256732e",
+     "error_lines": [],
+     "output_written": "Output written on sample-handout.pdf (5 pages, 223211 bytes).",
+     "warning_lines": 23
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-handout/candidate/engine-pass-3.txt",
+     "bytes": 9919,
+     "sha256": "06392e18abb3fc469ecb399dcfdf1dc3f4fa4cccb635d24c6d0f4142d5067441",
+     "error_lines": [],
+     "output_written": "Output written on sample-handout.pdf (5 pages, 223211 bytes).",
+     "warning_lines": 16
+    }
+   ],
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-handout/candidate/sample-handout.pdf"
+  },
+  {
+   "id": "ctan-tufte-book",
+   "status": "passed",
+   "class": "tufte-book",
+   "passes": 3,
+   "reference_pages": 42,
+   "candidate_pages": 42,
+   "passes_attempted": 3,
+   "passes_not_run": 0,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "structure_exact": true,
+   "visual_exact": true,
+   "aux_passed": true,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "candidate_pdf_produced": true,
+   "first_error": null,
+   "pdf_valid": true,
+   "reference_sha256": "c69277a6e0174e8028a73e322c1279a63b7bc34f6b6913abff914201562a2ba3",
+   "candidate_sha256": "6304bb5273067c3c1a592e80e32646b915cbc351069015f8e695751f8988f388",
+   "candidate_bytes": 444202,
+   "reference_bytes": 444592,
+   "candidate_warning_count": 30,
+   "candidate_log_error_count": 0,
+   "pages_raster_exact": 42,
+   "pages_raster_near": 42,
+   "pages_target_identical": 42,
+   "pages_gate_structure_clean": 42,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "elapsed_seconds": 36.95,
+   "source_unchanged": true,
+   "pre_pass1_source_only": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-book/case.json",
+   "candidate_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-book/candidate/engine-pass-1.txt",
+     "bytes": 12913,
+     "sha256": "ed8abe73ba4f92b39253ca09ac29a4afefa08178379f51406ad20ebd4b8836e2",
+     "error_lines": [],
+     "output_written": "Output written on sample-book.pdf (38 pages, 439242 bytes).",
+     "warning_lines": 39
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-book/candidate/engine-pass-2.txt",
+     "bytes": 14597,
+     "sha256": "fc0fac0f9ed02e8575f74de23bb295c219e3b220cecb035f9819a0f813f59d36",
+     "error_lines": [],
+     "output_written": "Output written on sample-book.pdf (42 pages, 444071 bytes).",
+     "warning_lines": 29
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-book/candidate/engine-pass-3.txt",
+     "bytes": 13462,
+     "sha256": "f9668ffb4b326240ff199062bbb3e8987d14c6c582d9891866c6c70d12b0530b",
+     "error_lines": [],
+     "output_written": "Output written on sample-book.pdf (42 pages, 444202 bytes).",
+     "warning_lines": 16
+    }
+   ],
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte/cases/ctan-tufte-book/candidate/sample-book.pdf"
+  }
+ ],
+ "diagnostics": null,
+ "raw_cache": "/home/philip/.cache/latex-rs-build-tmp/merge-tj-union-2026-11-13/tufte",
+ "not_claimed": [
+  "100-document milestone",
+  "performance measurement",
+  "reference rerun or new reference hash",
+  "TRIP/e-TRIP",
+  "normalization or gate exemptions",
+  "all-pages exactness beyond measured pages"
+ ]
+}
