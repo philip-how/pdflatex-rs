@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T13:38:22Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T13:42:59Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,17 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active PAID engineer and one SolHIGH retry; completion wakes manager,
+Two active PAID engineers; completion wakes manager,
 do not poll. Monday00:55pause remains verifiedenabled/bound/future.
 - Source-exactTJarraygrouping diagnosis/repair oncurrent523main, launched
   059e6e9 at13:38:22,40–60mincap/5mincheckpoint; affected14032/14492/14514:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A92a63729-44d3-41a1-b6e3-938aef13c72f
-- Letterspacingidentity/schema33/VFlocal focusedHIGHrecheck retry sameSolHIGH
-  after2203ebc7 FAILEDusage-limit (notcompletedreview). Userexplicitlyresumed.
-  No model/providerfallback; ifretrylimitfails againleavefeatureheld.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ae375f38d-fc91-4f1d-9050-016e19c88723
+- Finalschema33letterspacing+currentlastnodetypeunion, launched6f4eef6 at
+  13:42:59,25–35mincap/5mincheckpoint; exactreviewedartifactbase0ed7a0a,
+  onefullunion+Tufte/14468 ALLauxproof, no extraCodexreview/newfeatures:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ac0f13bf8-e7f1-45ee-8b99-da37b6fce2a7
+No active reviews. CompletedGOfor8011d0e arrivedfromresumedoriginalreview;
+manager task_cancel'ed pendingduplicatee375f38d afterGO toavoidduplicatecost.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -73,7 +75,7 @@ corpus-stage3-lastnode-recheck-2026-11-13/. Fivecases/18passes/196pages:
 TJgroupingp2;14140 samefourp25glyphorigins-0.010925bp/rasterexact, gate+target
 FAIL/4/4auxPASS. All5clean/valid;2/5FULLpasses, no fresh49corpusclaim.
 
-## Letterspacing feature held for two new P2 corrections
+## Letterspacing corrections approved; final union pending
 
 Original4d077df/t3/tufte-letterspacing-tagcode(runtime712a243) supplied529/0/21,
 Tuftehandout5p/book42p gate+target+6/6ALLaux exact. Freshformat32 11326232B
@@ -94,8 +96,15 @@ Freshgenuine33format /home/philip/.cache/latex-rs-build-tmp/letterspacing-identi
 11326404B SHAc68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96.
 Candidatebinary /home/philip/.t3/worktrees/latex-rs/t3-985f5ebc/target/debug/lrs-vm
 SHA5607e965839714060cb93e17895545c211c80bb463c7fe3a4bfdbabc612e6745.
-Tufte47pages/6ALLaux snapshots stillpass. Report letterspacing-identity-fix-
-2026-11-13/REPAIR-2026-11-13.md; unmergedpendingretryreviewabove. Candidate
+Tufte47pages/6ALLaux snapshots stillpass. HIGHrecheckGO8011d0e:
+/var/tmp/lrs-review-8011d0e/REVIEW.md, sevenintegration+sixfocusedunits,
+bothoriginalrepros/persistence/realTFMindependence/nestedVFlocals/oldheaders
+independentlyverified. Supplied537suite/Tufteproofinspected, no broadrepeat.
+Managerrestored7intendedignoredartifacts fromengineer'sretaineddir (aliaslog
+and6PDFs), byte-exactmanifest; all27entriesverify. Commit0ed7a0a on
+origin/t3/letterspacing-reviewed-artifacts, sourceunchanged8011d0e.
+Report letterspacing-identity-fix-2026-11-13/REPAIR-2026-11-13.md.
+UnmergedONLYpendingfinalcurrentlastnodeunionverification above. Candidate
 DOESNOTincludecurrentlastnodetype; managercoherentunionneededafterGO.
 No fulltrackingkn/st/sh/beforeaftercodes implemented.
 Persistentlayoutchange needsnewversion/rejectalloldheaders/typedvalidation;
