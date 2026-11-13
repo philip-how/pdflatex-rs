@@ -198,7 +198,10 @@ no existing test or golden was regenerated.
 
 - Branch: `t3/preserve-poppler-box-precision`; tested source HEAD
   `e7960bc` (`fix(pdf): narrow epdf page box values to source C float`),
-  based on required main `2829210`.
+  based on required main `2829210`.  The final pushed feature head is
+  `2ae60f6`; its later commits contain only this report and the latest trial
+  manager notes, so the tested source/test tree is exactly the `e7960bc`
+  tree.
 - Final debug engine used for focused stage-2 runs and tests:
   `target/debug/lrs-vm`, 63,572,576 bytes, SHA-256
   `3b0d9e8183576930417ff5af09a2e948427b55b2943cbc5441c5d4d4a03fe95f`.
