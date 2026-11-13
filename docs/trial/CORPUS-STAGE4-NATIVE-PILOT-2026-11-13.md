@@ -98,7 +98,11 @@ selected in place of a failure.
   `lrs-vm -fmt=<retained lfmt> -no-shell-escape -interaction=nonstopmode
   {main}`; serial, 120 s per engine pass, explicit no-shell-escape,
   unmodified variant, no lmodern injection, no source edit, no stub, no
-  forced break, no compression forcing.
+  forced break, no compression forcing. The argv is the public
+  `resolve_candidate("vm")` launch profile with the retained debug-binary
+  path substituted (`-no-shell-escape`, `-fmt`, `-interaction=nonstopmode`,
+  `{main}`); `-fmt` precedes `-no-shell-escape`, and the engine accepted this
+  option order for all 16 cases.
 - The manager notes record the one-time paid pause at
   `2026-11-16T00:55:00.000Z`, scheduled task
   `75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, verified enabled and bound to
