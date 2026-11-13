@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T21:28:01Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T21:50:32Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,17 +17,22 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek stage7native pilot; completion wakes/no polling.
+Two active DeepSeek disjointtracks; completion wakes/no polling. No reviews.
 No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage7nativeEXACT19newreadycases,35–45min/5mincheckpoint, retained549caf5fe6e/
-  genuine33a14707ec, noRust/formatbuild/oldcases/comparerchanges. Locked510pages/
-  47passes/1BibTeXoutput/3sourceownedbbl. GeneratedoutputONLYafterassociated
-  pass;ALLpassALLsuffixpresence/hash/BYTES strictunchangedgates/guardcaps.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A79a8ee84-19f2-426b-ac94-106e954e1061
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+- GENUINEe-TeXmiddle delimiter sourceport,45–60min/5mincheckpoint, exactWEB/
+  eTeXnoad/style/nesting/scanning/recovery/persistencecontract+redgreen tests/
+  fullsuite/freshgenuineformatifnewnamesorlayoutrequiresit. No PDFfont edits.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A8baa1be6-be7b-4ad9-ac2d-42b0d4350086
+- Stage7FONTdiagnosis01700fatalCharString/02010CMEX10outline+position,
+  25–35min/3mincheckpoint REPORT/REPROONLY noRustbuild/fullpaper reruns/source
+  fixes. Distinguishsameglyphrewritevsdifferentmathglyphselection/inventory,
+  isolatefatalwithvalidmiddle-freeinput beforeblamingsubsetter/recovery.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A0e89a86e-a381-4717-92ee-18e1ca58ff49
+  BothHARDSTOPMonday00:55 inbriefs; enabled/bound/nextRunAt reverifiedthisturn.
+  No siblingpoll/import/merge. OnebatchedfocusedHIGHpercoherentdelta later.
   108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
@@ -430,6 +435,21 @@ andALLauxbytes/flags/schedule. Rawcorpus-stage7-arxiv-2026-11-13/logs/raw-sha256
 Report CORPUS-EXPANSION-STAGE7-ARXIV-2026-11-13.md +separatehelperlocks/metadata;
 all19nativeNOTRUNatintake, newpilotactiveabove. EnoughREFERENCEinputsfor100
 butnotwholecorpusengineacceptance, no full108parity/performanceclaim.
+
+Stage7nativepilote85f2b83 merged6117fb4 (docs-only); parentverified617rawhashes+
+5repoartifacthashes, noengine/harness/manager-filechanges. Actual19attempted,
+17/19FULLgate+target+ALLauxPASS,18validPDF/exit0/zeroTeXerrors,0timeouts/
+comparererrors/budgetnoverdict. Onefailure01700exit1/pass1/46TeXerrors middle
+undefined+fatalCharStringstack10command4needs1, noPDF, reference28p2passes.
+Onegenuinediff02010clean27p3passesALLauxequal, gatep3CMEX10outlinefingerprint,
+targetp4Td x58.13vs58.927; no assumedroot. 47refpasses/45completedcandidate
+auxsnapshots exact/510refpages482candidatepages. Failedcase2referencepasses
+retained andfailedpassfiles separate NOTcountedcompleted. Generatedbbl4481B
+01129installedONLYafterpass1;3sourcebblcases/7installs;0candidateexternaltools.
+Report CORPUS-STAGE7-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage7-native-pilot-
+2026-11-13/617selfexcludedmanifest9c62c9411324f9e5d38c5cd12dc70b0d05a9920362bf232a7f42c5ff55a8b97a.
+610referencehashes unchanged. Current549caf5fe6e/format33a14707ec. No old89
+case rerun/freshcombined108/100nativeacceptance/performanceclaim.
 
 Stage6referenceintake233af84b merged d208771; parentverified827rawhashes+
 5committedfilehashes/noengine/harness/managerfilechanges. Newofficialmath.GM
