@@ -1,0 +1,46 @@
+# Font-ID-6 reference debug — hash manifest (2026-11-13)
+
+# Inputs
+32ea827edd3fb80a682ffbdf95d7ba6139ff074516e660c8923260fc82f5e0f0  texlive-20260301-source.tar.xz
+a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6  .spec/pdftex.web (canonical, pinned)
+c62ab513ef167e93f71a23bd34f311e243210afd7c7a0f9b779614b71e398324  texlive-20260301-source/texk/web2c/tex.web
+38537f10300d66d790a39ed3e55bda01fb5daf1155c2ed6d5925e7983a419c07  release pdftex.web (not used; differs from canonical only in pdf_write_obj)
+d143ca7ba169eba0ffafbdc91471965048f13d1df7e125d38b43c03829d99cb1  font6-min/ref/main.tex
+e5d1719230f3913ca5027060d5a861d9a8bd24494b7610f257b7b457fb635123  trace-perturb/main.tex
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  installed oracle pdftex (TL2026)
+
+# Binaries
+cc5563287a4715ac4fcf82a47be547d016da98ceab31474555922f64507c82cf  pdftex-pristine
+4e02216f2df68b347236567623814e7e4282059861c154f4355193797563aae3  pdftex-trace (instrumented)
+
+# Debug artifacts
+717386098a362c45c6a9ccb77263c1885f009b898c9d895a97b2af26301a4208  docs/trial/font6-reference-debug-2026-11-13/pdftex-trace.patch
+f235f37a06fddb42236b4f0133f916d2247106c28e705dd976c92c7e02e50f34  docs/trial/font6-reference-debug-2026-11-13/run.sh
+
+# Reference/build PDF equality (byte-identical)
+3e67c9aa3be4ceaea9472dde824afaffa9eec7db72f2cde1b77ab1b430a2de92  main.pdf (exact minimal)
+dadee0b8624536791aa6c6fafb2ea7cefc9fac11824f4595963b083f39b9c052  font7right/main.pdf
+2197302aa6e72bcc52288602d055e54d8f34de352c52ddb120a6ba644ead74c9  font6zero/main.pdf
+c159b1a4af991bab47d54256efe48926b2221142f39dbbd52f6c008d667deb4f  font6plain/main.pdf
+f17a0f8f0d0c210c1e91e0ded8e259976cabe84e47ac87550393a6bf47f99b48  font6level1/main.pdf
+
+# Normalized paragraph traces (rstrip trailing newline)
+a9c95dcc0c547a7bed882e274687c09d431becccf2d04df26d5ec1fd61204c5e  exact minimal (48 lines)
+c0c0104ed8ca7ea7bb5b8c86b9d4334e1563f363360c734d10ed95c605622f5f  font7right (103 lines)
+c0c0104ed8ca7ea7bb5b8c86b9d4334e1563f363360c734d10ed95c605622f5f  font6zero (103 lines)
+4a9d3ea86d91252e9cf22f25f668ebce02024b2d565a1e376ba0e40355af120f  font6plain (34 lines)
+c109bf9458169760feb295ad73551e260dc336f46672f7191b480cc9cd51df42  font6level1 (101 lines)
+
+# 144-dpi rasters (built == installed oracle)
+b7804c254700ab68ff4cf17130338642343a20d8d9867cbbfbc151261311fcd8  main.png
+d015e611a9aeb4510c897d47e71b133b1efdea75096021814b33395aac19a2e3  font7right.png == font6zero.png
+85b12578991a00fb9a2790c79c078fce2fb9294fe7aa2e078ea945c502768043  font6plain.png
+8c2e13d0e4bd4127109e1438a7d3c08c3d49c506375304e7e9c90a55f17f48dc  font6level1.png
+
+# Raw evidence (outside git)
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-main/main.log
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-perturb/main.log
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-font7right/main.log
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-font6zero/main.log
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-font6plain/main.log
+/home/philip/.cache/latex-rs-font6-ref/runs/trace-font6level1/main.log
