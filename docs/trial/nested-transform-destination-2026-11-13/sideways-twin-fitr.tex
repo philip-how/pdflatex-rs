@@ -32,4 +32,5 @@ B & c \\
 \savelog{s}
 \label{tab:related-full}
 \end{sidewaystable}
-\end{document}
+% Define the deferred savepos record before the final aux is reread.
+\def\spsave#1#2#3{}\end{document}

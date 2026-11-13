@@ -4,8 +4,9 @@ Status: **bounded diagnosis of the remaining stage-5 14505 gate-only
 difference. The source path is proved, but it proves an uninitialized
 reference-node read rather than an engine arithmetic defect. No engine,
 schema, format, harness, comparer, gate, package or source change is made.**
-The red reduced repro, the exact measured scalars and the setup blocker are
-retained below. `docs/trial/MANAGER-NOTES.md` and `PLAN.md` were not edited.
+The red reduced repro and measured scalars are retained below. Independent
+audit corrections are incorporated; the original engineering report remains
+available at commit `96d978c`. `docs/trial/MANAGER-NOTES.md` and `PLAN.md` were not edited.
 
 Actual UTC at start `2026-11-13T18:44:23Z`; report closed `2026-11-13T19:17Z`
 (Friday, outside the blocked weekday windows). The one-time paid pause
@@ -36,28 +37,34 @@ nesting, then isolated the real first wrong scalar:
 - The native engine deliberately stores `NULL_FLAG` for non-`fitr`
   destinations (`crates/lrs-vm/src/pdfext.rs:1663-1668`) and substitutes
   `(0,0,0)` at shipout (`crates/lrs-vm/src/pdf/shipout.rs:3654-3658`), i.e. it
-  computes the defined point geometry. The matrix stack itself
-  (`crates/lrs-vm/src/pdf/graphics.rs:147-201`) is not wrong: an explicit
-  `fitr` destination inside the same matrix matches the oracle bit-for-bit.
+  applies its explicit zero-size point policy. This is not a normative
+  compatibility exemption. An explicit `fitr` control matches in the tested
+  matrix path; broader matrix correctness is not established by that alone.
 
 For the original `table.8` this explains the exact oracle scalar. Under the
 pure rotation matrix active at the caption anchor (`a=0,b=1,c=-1,d=0`), the
 bounding box of the destination rectangle is
 
-- `X = -max(y_top) + e`, so `ΔX = -max(height, 0)`;
+- `X = -max(y_top) + e`, so `ΔX = -max(height, -depth)`;
 - `Y = max(x_right) + f`, so `ΔY = +max(width, 0)`.
 
-The reference-native deltas are `ΔX=-1.327 bp`, `ΔY=+4080.697 bp`. Thus the
-reference read `height ≈ 87,292 sp` and `width ≈ 268,435,431 sp`; the latter is
-`2^28 sp = 268,435,456 sp` (`4080.6974 bp`) to within the three-decimal print
-precision. The stale word is the TeX `null` sentinel in practice, not a
-coordinate.
+The reference-native deltas are `ΔX=-1.327 bp`, `ΔY=+4080.697 bp`. They are
+consistent with a positive width near `2^28 sp`, subject to PDF rounding. They
+do not identify exact full-paper words or uniquely identify height without
+depth. The independent reduced measurement below found positive
+`268435455 = max_halfword/empty_flag`, not pointer `null = -268435455` or
+running `null_flag = -1073741824`. Its historical producer is untraced.
 
 ## Decisive probes (red, current 548 runtime)
 
 All probes start with an empty directory, use
 `SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C`,
-`TMPDIR=/var/tmp`, `-no-shell-escape`, and compare the first-pass PDFs. The
+`TMPDIR=/var/tmp`, `-no-shell-escape`, and compare the first-pass PDFs. The original twin probe exits 1 on both
+sides when its final aux is reread because `\spsave` is undefined; the page
+has already shipped. The committed fixture is now corrected to define that
+three-argument callback immediately before `\end{document}`. The auditor
+ran this corrected input successfully on both engines (exit 0), preserving
+the exact mismatch and savepos. Historical raw runs are not rewritten. The
 oracle is the installed pdfTeX 1.40.29; the native side is the retained
 reviewed 548 debug binary with the genuine schema-33 format.
 
@@ -74,12 +81,13 @@ caption-anchor cursor, so the page content stream and cursor are identical.
 `\pdfsavepos` gives `20104478, 6546025` on both engines. `p1` and `p2` differ
 from each other in the reference (`ΔX=-3.586`, `ΔY=+0.008` versus
 `ΔX=0`, `ΔY=+2.989`), which is impossible for defined geometry at one cursor
-and proves per-node stale storage. The explicit `fitr` rectangle is identical
-in both engines, proving the matrix stack, transform, rounding, and
-save/restore lifetime are correct. The implied stale words for `p1` are
-`height≈235,893 sp` and `width≈526 sp`; for `p2` they are `height≈0` and
-`width≈196,622 sp`, i.e. different node memory for two destinations at one
-cursor.
+and supports per-node raw-state dependence. The original probe helper reads
+only the first two FITR coordinates; the independent audit compared complete
+arrays. Fresh nested rotation/scaling controls at 0, 30, 90 and -90 degrees
+match all four FITR coordinates, zero-size FITR points, post-restore XYZ and
+page streams. This is bounded support for those matrix paths, not universal
+transform/lifetime correctness. Coordinate-derived word estimates are not
+observations; the direct reduced measurements below supersede them.
 
 The reduced `sideways-min` case also shows the nested `sidewaystable` +
 `adjustbox`/scale/caption-anchor hypothesis is not causal: rotation alone,
@@ -123,17 +131,17 @@ retained as the exact behavior of this pdfTeX build for this pair; it is not
 a reusable coordinate contract. But the source does not *define* those words.
 They are whatever `get_node` returns from the variable-size node free list
 after the loaded format and all preceding node allocations; `free_node` does
-not clear them. Reproducing `4179.468` would therefore require emulating
-TeX82/pdfTeX's variable-size node allocator, free list merging, and the
-loaded format's `mem` contents — not matrix arithmetic, not a lifetime rule,
-and not a source-defined destination contract. That is outside this slice and
-cannot be done generically from the pinned arithmetic.
+not clear them. Exact compatibility needs investigation of the relevant physical allocator,
+copying and format state. A full allocator reconstruction is an unproved upper
+bound, not an established requirement. A bounded safe-Rust physical-state
+shadow experiment may establish a smaller necessary model; no such
+implementation or scope exception is approved here.
 
-The defined destination contract for `xyz` is the current point: the
-rectangle branch of `set_rect_dimens` exists for `fitr` and for annotation and
-link geometry. The reference's use of live uninitialized words for `xyz`
-inside a matrix is an implementation detail of `do_dest`, not geometry the
-engine can reconstruct without that allocator state.
+Native's zero-size XYZ policy is explicit in its source, but no normative
+specification was supplied that permits deviation from this observable oracle
+behavior. The inputs remain valid. The independent audit confirms a missing
+node-semantic initialization, not a dereference of an already-freed node or a
+blanket claim about C-language indeterminate storage.
 
 Two tempting changes were rejected:
 
@@ -147,11 +155,11 @@ Two tempting changes were rejected:
   document's allocator history. It is explicitly out of scope and would not
   hold for the `p1`/`p2` twin.
 
-The defensible conclusion is that the reference `table.8` value is a
-pdfTeX uninitialized-node-field artifact; the native value is the defined
-geometry. The strict named-destination gate stays **RED** for this one
-destination unless the manager chooses a documented reference-artifact
-disposition. No comparer/normalizer/gate change was made.
+The reduced mismatch is causally confirmed as a stale dimension-field read.
+The full-paper values remain inferred, not directly measured. The strict
+named-destination gate stays **RED** and the paper is **NOT ACCEPTED**. No
+manager-only report disposition grants a scope exception; no comparer,
+normalizer or gate change was made.
 
 ## Repros, evidence and immutability
 
@@ -187,9 +195,33 @@ format rebuild was needed.
   full 76/100/paper-byte/performance claim.
 - 14505 remains gate-only RED (named destination `table.8`), with target,
   raster and all auxiliary snapshots exact.
-- Suggested decision: record the XYZ-destination-under-matrix class as a
-  documented reference uninitialized-memory artifact, or fund an explicit
-  allocator-modeling slice if byte equality is required. Do not add a
-  coordinate constant or weaken the named-destination check.
+- Next measurement: capture constructor/copy and do_dest raw words, cursor,
+  parent bounds and effective matrix for full-paper table.8 if exact provenance
+  is needed. A reduced watchpoint/allocation trace can identify the historical
+  producer of positive max_halfword. No constant or gate weakening; a bounded
+  physical-state model may be scoped without assuming a whole allocator rewrite.
 - Branch `t3/fix-nested-destination-transform`; author
   `Philip Howard <161447541+philip-how@users.noreply.github.com>`.
+
+## Independent audit: direct reduced measurement and counterfactual
+
+Audit `/var/tmp/nested-dest-audit-96d978c/AUDIT.md` confirmed the source hole,
+searched constructor/copy/flush paths, and checked live pointer lifetime through
+pending destination serialization. Copies preserve the raw dimensions. It used
+the existing pristine debug pdfTeX binary (no new build), whose reduced outputs
+match the installed oracle; names below are inferred from order/coordinates.
+
+| reduced node | p | width | height | depth |
+|---|---:|---:|---:|---:|
+| table.1 | 2135 | 268435455 | 842 | 268435455 |
+| p1 | 2112 | 567 | 235932 | 550500 |
+| p2 | 2105 | 196608 | 0 | 268435455 |
+| explicit fr | 2098 | 655360 | 1310720 | 327680 |
+
+In a separate scratch debug process, zeroing only the three raw dimensions
+before matrix-active XYZ processing makes all reduced destinations match native,
+with page streams unchanged. This is a causal diagnostic, not an engine patch.
+No direct full-paper table.8 memory capture or internal measurement in the
+stripped installed oracle was performed. Audit evidence, failed setup attempts,
+complete rectangle comparisons and corrected valid twin are retained outside
+Git in that directory. Rust548/Python71+1/schema33 and all gates are unchanged.
