@@ -58,7 +58,9 @@ casts beforebp2int, rawBBox/Matrix/doubles/genericrealwriter unchanged.
 Supplied full510/0/19, newfractionalpagebox and actualdump/load regressions.
 14515 actual25pages strictgate+target+everypassaux pass;14333p15targetfixed,
 wholecasep8 stillseparateheldligaturegap. Schema32 retained, no formatbuild.
-One focused batched SolHIGH next beforemerge; currentmain508/0/19 stays.
+Focused SolHIGH review active; no polling/duplicate:
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Abf4860a7-a075-4a7e-8316-d80cecc9ce0b
+Aim05:15Z; candidate staysunmerged, currentmain508/0/19 stays.
 No approval received for1acef17 known-font6-gap proposal; do not merge it.
 
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
