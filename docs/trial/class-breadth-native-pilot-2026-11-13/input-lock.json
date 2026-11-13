@@ -1,0 +1,712 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T10:34:03Z",
+ "purpose": "Input lock for the five-class native differential pilot; exact 5 new reference-ready cases only.",
+ "author": {
+  "name": "Philip Howard",
+  "email": "161447541+philip-how@users.noreply.github.com"
+ },
+ "trial_head": "d94db420f8c2741862f9a63d4ef24dedb2f990d4",
+ "branch": "t3/native-class-breadth-pilot",
+ "source_runtime_proof": "git diff e7960bc..HEAD -- crates Cargo.toml Cargo.lock vendor scripts is empty; only later docs and the e7ab953 Python strict comparer (bench/texbench/{tests/test_semantics.py,texbench/semantics.py}) differ.",
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-26650b99/target/debug/lrs-vm",
+  "binary_sha256": "3b0d9e8183576930417ff5af09a2e948427b55b2943cbc5441c5d4d4a03fe95f",
+  "binary_bytes": 63572576,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "format_bytes": 11326128,
+  "argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-26650b99/target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "note": "retained reviewed current engine; no build, format rebuild, or sibling binary"
+ },
+ "reference": {
+  "protocol": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), -no-shell-escape, exact locked 2/3 pass schedule",
+  "cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13",
+  "source_lock_sha256": "f480e4c8fcbae28ba494285ae09b457f73354e00353ab8d840eaeb83a0998912",
+  "reference_results_sha256": "b64f2e99b26c2ea7eff3ed48b583a0f4726b760d2c66d18c7aac8dbf7e4dc299",
+  "reference_inventory_sha256": "7fb3c91155fe7c097d3ba8eec70c7b9cdb0dcec8aa016c365c84d17f7bc179db",
+  "commands_sh_sha256": "769839937df8d4df041a6e0124c00ad8fccdf1fc8b61a859258b58826eac1c97",
+  "raw_manifest": "logs/raw-sha256.txt",
+  "raw_manifest_sha256": "07011a69667f15d45aae9537dd875d2daefed3838d06cf3abc9355da517fc213",
+  "raw_manifest_files": 409,
+  "raw_manifest_self_excluded": true,
+  "reused": "source trees, prepared trees, exact pass schedules, every-pass aux bytes/hashes, external outputs and PDF hashes; no reference rerun"
+ },
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp",
+  "openin_any": "p",
+  "openout_any": "p",
+  "shell_escape": "off (reference; native CLI cannot honor -no-shell-escape and hardcodes pdfshellescape=2)"
+ },
+ "cases": [
+  {
+   "id": "ctan-memoir-trims",
+   "class": "memoir",
+   "family": "book/long-form",
+   "kind": "official_ctan_example",
+   "package": "memoir",
+   "version": "3.8.4b",
+   "revision": "77682",
+   "main_tex": "trims-example.tex",
+   "main_sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+   "source_tree_sha256": "a97aa547629b4e103977f343e5f6941bd144510ae2c87ee112006a41c253f033",
+   "prepared_tree_sha256": "a97aa547629b4e103977f343e5f6941bd144510ae2c87ee112006a41c253f033",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/downloads/memoir.zip",
+   "archive_sha256": "499473806af6463fffdff0604b4a0a3850cac2e905f17e7d7505f7eb9f5a07fe",
+   "archive_bytes": 3408306,
+   "locked_pages": 4,
+   "locked_passes": 2,
+   "reference_converged": true,
+   "reference_pdf_sha256": "0fc6cbf46f860f3a8fb9cced89bb4676036ba5557c3284aef6b09136d02efbf1",
+   "reference_pdf_bytes": 29697,
+   "reference_aux_sha256": {
+    "trims-example.aux": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "state_sha256": "35c8136f62677589b70de26bac23096d6b5877a7d0e6cd1f55ced49ca7f363ea",
+     "files": [
+      {
+       "path": "trims-example.aux",
+       "bytes": 245,
+       "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "state_sha256": "35c8136f62677589b70de26bac23096d6b5877a7d0e6cd1f55ced49ca7f363ea",
+     "files": [
+      {
+       "path": "trims-example.aux",
+       "bytes": 245,
+       "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+      }
+     ]
+    }
+   ],
+   "reference_external_commands": [],
+   "reference_external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "native_status": "passed",
+   "native_passes_attempted": 2,
+   "native_passes_not_run": 0,
+   "native_exit": 0,
+   "native_pages_emitted": 4,
+   "native_pdf_sha256": "baaac85240cf323d006c6c6a456085129084efd19a7962f577c1b65e7192f816"
+  },
+  {
+   "id": "ctan-tufte-handout",
+   "class": "tufte-handout",
+   "family": "handout/article",
+   "kind": "official_ctan_example",
+   "package": "tufte-latex",
+   "version": "3.5.2",
+   "revision": "77682",
+   "main_tex": "sample-handout.tex",
+   "main_sha256": "379804c5ccf507a7c028092e9dafbfa9cb9414c6c3b0ba1b05379ef7bc036711",
+   "source_tree_sha256": "c6cb763d42df11900b3f84f21451757c0a71363b45cefd417890cb663ac860c6",
+   "prepared_tree_sha256": "c6cb763d42df11900b3f84f21451757c0a71363b45cefd417890cb663ac860c6",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/downloads/tufte-latex.zip",
+   "archive_sha256": "15d398ca1b1063ca40b1f577bc558dd3395f11c1ad6a000b77a3a70b524e04c2",
+   "archive_bytes": 643007,
+   "locked_pages": 5,
+   "locked_passes": 3,
+   "reference_converged": true,
+   "reference_pdf_sha256": "f9507dff15fda0cedd018d6f9958a33eeedb1fe586f86c1c78f4df714c15b779",
+   "reference_pdf_bytes": 223434,
+   "reference_aux_sha256": {
+    "sample-handout.aux": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5",
+    "sample-handout.bbl": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490",
+    "sample-handout.out": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+   },
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "state_sha256": "0bd9d05c0610b6e8bc03892917d083c1de32a87979a10e6a195765f778182d89",
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3383,
+       "sha256": "998af385f0d9de840a7d6d19acec980795866c001ebd207057df0fb36459322e"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "state_sha256": "73c08f2765762ef8186cbdb96d0ad79e0802d58b09acb95e6a3f9fe5b65a9ab4",
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3525,
+       "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "state_sha256": "73c08f2765762ef8186cbdb96d0ad79e0802d58b09acb95e6a3f9fe5b65a9ab4",
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3525,
+       "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ]
+    }
+   ],
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "sample-handout"
+     ],
+     "pass": 1
+    }
+   ],
+   "reference_external_outputs": [
+    {
+     "pass": 1,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    }
+   ],
+   "native_status": "candidate_error",
+   "native_passes_attempted": 1,
+   "native_passes_not_run": 2,
+   "native_exit": 1,
+   "native_pages_emitted": null,
+   "native_pdf_sha256": null
+  },
+  {
+   "id": "ctan-tufte-book",
+   "class": "tufte-book",
+   "family": "book",
+   "kind": "official_ctan_example",
+   "package": "tufte-latex",
+   "version": "3.5.2",
+   "revision": "77682",
+   "main_tex": "sample-book.tex",
+   "main_sha256": "16d1cf67deeb5de985e4b9c12c87efa05c8ea5b5c58a2425851036e65b4b4ce7",
+   "source_tree_sha256": "a888f1cdde2cf87adaab890deb0bd5325b85316e8904987270e1c99406069841",
+   "prepared_tree_sha256": "a888f1cdde2cf87adaab890deb0bd5325b85316e8904987270e1c99406069841",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/downloads/tufte-latex.zip",
+   "archive_sha256": "15d398ca1b1063ca40b1f577bc558dd3395f11c1ad6a000b77a3a70b524e04c2",
+   "archive_bytes": 643007,
+   "locked_pages": 42,
+   "locked_passes": 3,
+   "reference_converged": true,
+   "reference_pdf_sha256": "c69277a6e0174e8028a73e322c1279a63b7bc34f6b6913abff914201562a2ba3",
+   "reference_pdf_bytes": 444592,
+   "reference_aux_sha256": {
+    "sample-book.aux": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3",
+    "sample-book.bbl": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99",
+    "sample-book.idx": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865",
+    "sample-book.ind": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457",
+    "sample-book.lof": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738",
+    "sample-book.lot": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277",
+    "sample-book.out": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294",
+    "sample-book.toc": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+   },
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "state_sha256": "f47b28b844d79481819d24c16f1d5c06b04b6ffead14225a19a940f8f4821929",
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 11620,
+       "sha256": "3a894688d3285560c3a08650d8436f6ad12aa5329b911b640a6ea4841898909f"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 678,
+       "sha256": "41693a5014b783f76c08906ffe00e739b023cf0063a84675f4e6d7c7cc2e898c"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 828,
+       "sha256": "a4de317203bfc862c39045794b130686698562702fd8449b75514836845ade48"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4409,
+       "sha256": "cbe3578521d9398259354f7d2d174fa8ad17215dab9c5a6af572f462cd0d04ba"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2312,
+       "sha256": "1d26368f197090a381030a52ef5b230714767ffd47b68bfc9cf4d886b08ca3fc"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "state_sha256": "108f00ac8ed5587aa9becbadd84046a31e3a640e74a7e9702e4d96b1026b20e7",
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 12236,
+       "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 718,
+       "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 868,
+       "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4586,
+       "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2417,
+       "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "state_sha256": "108f00ac8ed5587aa9becbadd84046a31e3a640e74a7e9702e4d96b1026b20e7",
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 12236,
+       "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 718,
+       "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 868,
+       "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4586,
+       "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2417,
+       "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+      }
+     ]
+    }
+   ],
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "sample-book"
+     ],
+     "pass": 1
+    },
+    {
+     "tool": "makeindex",
+     "argv": [
+      "makeindex",
+      "sample-book"
+     ],
+     "pass": 1
+    }
+   ],
+   "reference_external_outputs": [
+    {
+     "pass": 1,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    }
+   ],
+   "native_status": "candidate_error",
+   "native_passes_attempted": 1,
+   "native_passes_not_run": 2,
+   "native_exit": 1,
+   "native_pages_emitted": null,
+   "native_pdf_sha256": null
+  },
+  {
+   "id": "ctan-koma-scrlttr2-letter",
+   "class": "scrlttr2",
+   "family": "letter",
+   "kind": "official_ctan_example",
+   "package": "koma-script",
+   "version": "3.49.2",
+   "revision": "80700",
+   "main_tex": "letter-example-07-en.tex",
+   "main_sha256": "648bcf579ef1bbef7631d6157c2e42495c1b1af2c831664d6d5441447d43c8b4",
+   "source_tree_sha256": "aaeb13ee9b4699988181e93f0d50abc8758ccb57cf4ab7098f32ea6e54082b61",
+   "prepared_tree_sha256": "aaeb13ee9b4699988181e93f0d50abc8758ccb57cf4ab7098f32ea6e54082b61",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/downloads/koma-script.zip",
+   "archive_sha256": "19afb4ecae4810f8b0cc7f9e3e259b7e790bcab7c235dff9af77125fda7ac1d0",
+   "archive_bytes": 8686184,
+   "locked_pages": 1,
+   "locked_passes": 2,
+   "reference_converged": true,
+   "reference_pdf_sha256": "7bad47cb2b41d2785eb39b4e7df717e185cd83fcad1c623034763d40c9aea83f",
+   "reference_pdf_bytes": 19058,
+   "reference_aux_sha256": {
+    "letter-example-07-en.aux": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+   },
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "state_sha256": "829f3698d1b40edf91b7aa741dee5c09174d8cca8dcc0af383968a21b754dc13",
+     "files": [
+      {
+       "path": "letter-example-07-en.aux",
+       "bytes": 230,
+       "sha256": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "state_sha256": "829f3698d1b40edf91b7aa741dee5c09174d8cca8dcc0af383968a21b754dc13",
+     "files": [
+      {
+       "path": "letter-example-07-en.aux",
+       "bytes": 230,
+       "sha256": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+      }
+     ]
+    }
+   ],
+   "reference_external_commands": [],
+   "reference_external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "native_status": "passed",
+   "native_passes_attempted": 2,
+   "native_passes_not_run": 0,
+   "native_exit": 0,
+   "native_pages_emitted": 1,
+   "native_pdf_sha256": "dcee787aee7c97a113f24bda102444aeb3600006d86ced26ad28576842f45d03"
+  },
+  {
+   "id": "ctan-europecv-template",
+   "class": "europecv",
+   "family": "curriculum vitae",
+   "kind": "official_ctan_example",
+   "package": "europecv",
+   "version": "2025-05-14 class date",
+   "revision": "79618",
+   "main_tex": "cv_template_en.tex",
+   "main_sha256": "961be704f587dff06379eea0b389654ecd89dd6fbd1936155bf6c0de368270e9",
+   "source_tree_sha256": "9cdd999e0a0fd36a28edfc45e929e8059d3440b95fb00f3d6172f8f7ec90b763",
+   "prepared_tree_sha256": "9cdd999e0a0fd36a28edfc45e929e8059d3440b95fb00f3d6172f8f7ec90b763",
+   "archive_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/downloads/europecv.zip",
+   "archive_sha256": "e43b1c76729755b988770bfe288b7ef7fd2aa7e334edd616e2a74729e7ca1c0c",
+   "archive_bytes": 1262986,
+   "locked_pages": 2,
+   "locked_passes": 2,
+   "reference_converged": true,
+   "reference_pdf_sha256": "ad1946d0d2a46efbb17d5b8a77338a4f1c3a727c606e64aef658951882df56a6",
+   "reference_pdf_bytes": 33845,
+   "reference_aux_sha256": {
+    "cv_template_en.aux": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+   },
+   "reference_aux_snapshots": [
+    {
+     "pass": 1,
+     "state_sha256": "9b669cbf852e19e958d5f8aa40496aa30c9788f6d6b97f3f11741cb6b457be43",
+     "files": [
+      {
+       "path": "cv_template_en.aux",
+       "bytes": 2036,
+       "sha256": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "state_sha256": "9b669cbf852e19e958d5f8aa40496aa30c9788f6d6b97f3f11741cb6b457be43",
+     "files": [
+      {
+       "path": "cv_template_en.aux",
+       "bytes": 2036,
+       "sha256": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+      }
+     ]
+    }
+   ],
+   "reference_external_commands": [],
+   "reference_external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "native_status": "passed",
+   "native_passes_attempted": 2,
+   "native_passes_not_run": 0,
+   "native_exit": 0,
+   "native_pages_emitted": 2,
+   "native_pdf_sha256": "2ac37a9479b41c7a4abe81767c6f22dbe53a29376a1dfd99c5d1aa48fb0e9635"
+  }
+ ],
+ "external_schedule": {
+  "ctan-tufte-handout": {
+   "pass": 1,
+   "tool": "bibtex",
+   "outputs": [
+    {
+     "path": "sample-handout.bbl",
+     "bytes": 814,
+     "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+    }
+   ]
+  },
+  "ctan-tufte-book": {
+   "pass": 1,
+   "tools": [
+    "bibtex",
+    "makeindex"
+   ],
+   "outputs": [
+    {
+     "path": "sample-book.bbl",
+     "bytes": 1341,
+     "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+    },
+    {
+     "path": "sample-book.ind",
+     "bytes": 8820,
+     "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+    }
+   ]
+  },
+  "other_cases": "none",
+  "actual": "locked bytes and pass-1 timing were verified in the immutable intake, but no external output was installed natively because both external-output cases failed in pass 1 before the install point; no BibTeX or makeindex tool was run anew."
+ },
+ "actual_counts": {
+  "selected": 5,
+  "measured": 3,
+  "not_run": 0,
+  "engine_runs": 5,
+  "gate_pass": 3,
+  "target_pass": 3,
+  "gate_and_target_pass": 3,
+  "aux_pass": 3,
+  "aux_measured": 3,
+  "aux_passes_matched": 6,
+  "passes_measured": 6,
+  "pdf_valid": 3,
+  "byte_equal": 0,
+  "errors": 2,
+  "engine_exit_zero": 3,
+  "engine_exit_nonzero": 2,
+  "engine_exit_unrecorded": 0,
+  "passes_attempted": 8,
+  "passes_not_run": 4,
+  "candidate_pdfs_produced": 3,
+  "statuses": {
+   "passed": 3,
+   "candidate_error": 2
+  },
+  "reference_pages_locked": 54,
+  "reference_pages_measured": 7,
+  "candidate_pages_emitted": 7,
+  "candidate_pages_measured": 7,
+  "passes_locked": 12,
+  "passes_emitted": 12,
+  "candidate_log_error_lines": 6
+ },
+ "not_claimed": [
+  "100-document milestone",
+  "38 native passes",
+  "54 native pages",
+  "full 12-pass schedule",
+  "external-tool native run",
+  "gate/normalization exemption",
+  "TRIP/e-TRIP",
+  "performance"
+ ],
+ "excluded_from_this_pilot": [
+  "3 reference-unavailable items: ctan-moderncv-template, ctan-dinbrief-example, ctan-g-brief2-example",
+  "exam inventory-only 135-page manual",
+  "all 33 prior reference-ready documents",
+  "stage-3 arXiv sibling batch"
+ ]
+}
