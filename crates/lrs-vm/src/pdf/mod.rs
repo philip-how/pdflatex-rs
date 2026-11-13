@@ -6,6 +6,7 @@
 pub mod color;
 pub mod content;
 pub mod font;
+pub mod font_attr;
 pub mod graphics;
 pub mod image;
 pub mod import;
@@ -277,6 +278,11 @@ impl PdfDocument {
         }
     }
 
+    /// Representative VM font numbers of every registered PDF font resource.
+    pub(crate) fn font_canonicals(&self) -> Vec<u32> {
+        self.fonts.iter().map(|font| font.canonical).collect()
+    }
+
     /// Existing canonical resource for this exact TFM name (map identity).
     pub fn canonical_font(&self, tfm_name: &str) -> Option<u32> {
         self.fonts
@@ -438,6 +444,7 @@ impl PdfDocument {
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
         font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<(), String> {
         let compress = self.config.compress_level;
@@ -540,7 +547,14 @@ impl PdfDocument {
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = widths[index].expect("reserved in the width phase");
             let encoding = enc_file.as_ref().and_then(|file| enc_objects.get(file).copied());
-            let tounicode = if gentounicode && !map.is_empty() {
+            // writefont.c: `fixedgentounicode > 0 && fo->fd != NULL &&
+            // !pdffontnobuiltintounicode[fo->tex_font]`.  The custom
+            // `\pdffontattr` string is printed only after this built-in
+            // entry, so a custom `/ToUnicode` intentionally wins in readers.
+            let tounicode = if gentounicode
+                && !map.is_empty()
+                && !font_attrs.nobuiltin(crate::ids::FontId(font.canonical))
+            {
                 let cmap =
                     font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
                 let (payload, filter) = compress_bytes(&cmap, compress);
@@ -551,15 +565,24 @@ impl PdfDocument {
             let mut dict = format!(
                 "<< /Type /Font\n/Subtype /Type1\n/BaseFont /{name}\n/FontDescriptor {} 0 R\n/FirstChar {first}\n/LastChar {last}\n/Widths {} 0 R",
                 shared.descriptor.0, widths.0
-            );
+            )
+            .into_bytes();
             if let Some(encoding) = encoding {
-                dict.push_str(&format!("\n/Encoding {} 0 R", encoding.0));
+                dict.extend_from_slice(format!("\n/Encoding {} 0 R", encoding.0).as_bytes());
             }
             if let Some(tounicode) = tounicode {
-                dict.push_str(&format!("\n/ToUnicode {} 0 R", tounicode.0));
+                dict.extend_from_slice(format!("\n/ToUnicode {} 0 R", tounicode.0).as_bytes());
             }
-            dict.push_str(" >>");
-            objects.put_level(font_object, dict.into_bytes(), 1);
+            if let Some(attr) = font_attrs.attr(crate::ids::FontId(font.canonical)) {
+                // `writefont.c`: `pdfprint(pdffontattr[...]); pdf_puts("\n")`
+                // immediately before `pdfenddict`.  Attribute bytes are the
+                // exact expanded token bytes, never UTF-8 text.
+                dict.push(b'\n');
+                dict.extend_from_slice(attr);
+                dict.push(b'\n');
+            }
+            dict.extend_from_slice(b" >>");
+            objects.put_level(font_object, dict, 1);
         }
         Ok(())
     }
@@ -638,9 +661,10 @@ impl PdfDocument {
         pages_attr: Option<&[u8]>,
         metadata: crate::pdf::meta::PdfMetaRender,
         font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(objects, gentounicode, map, font_cache, omit_charset)?;
+        self.write_font_objects(objects, gentounicode, map, font_cache, font_attrs, omit_charset)?;
         let root = self.build_pages_tree(objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline

@@ -372,6 +372,10 @@ pub struct Vm {
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
     /// Runtime Type 1 faces/map, rebuilt after format load.  Never serialized.
     pub(crate) pdf_font_cache: crate::pdf::font::FontCache,
+    /// pdfTeX `pdf_font_attr`/`pdf_font_nobuiltin_tounicode` C arrays
+    /// (`pdftex.web:17216-17217`).  Not written by `store_fmt_file`; a loaded
+    /// format starts with every slot empty/false.
+    pub(crate) pdf_font_attrs: crate::pdf::font_attr::FontAttrStore,
     /// pdfTeX `pdf_font_*_base` bindings and their `pdf_mem` code blocks.
     /// The C arrays are runtime-only; `load_fmt_file` starts with every
     /// binding unset, so getters return 0/0/1000 even though `pdf_mem` was
@@ -642,6 +646,7 @@ impl Vm {
             scan_toks_head: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
+            pdf_font_attrs: crate::pdf::font_attr::FontAttrStore::default(),
             pdf_vf: crate::pdf::vf::VfStore::default(),
             font_codes: crate::fonts::FontCodeStore::default(),
             font_expand: crate::font_expand::FontExpandStore::default(),
@@ -1368,6 +1373,10 @@ impl Vm {
         if let Some(first_page) = first_page {
             self.fix_missing_pdf_marks(first_page);
         }
+        // `<Output fonts definition>` merges attributes between TeX fonts
+        // that share one PDF font resource before any font dictionary is
+        // written (`pdftex.web:20103-20121`).
+        self.merge_pdf_font_attrs();
         let doc = self.pdf_doc.take()?;
         if doc.page_count() == 0 {
             // pdfTeX opened the file at the first `\pdfobj`/shipout
@@ -1405,6 +1414,7 @@ impl Vm {
             pages_attr.as_deref(),
             metadata,
             &mut self.pdf_font_cache,
+            &self.pdf_font_attrs,
             omit_charset,
         ) {
             Ok(summary) => Some(summary),

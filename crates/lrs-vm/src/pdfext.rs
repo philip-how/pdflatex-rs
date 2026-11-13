@@ -107,6 +107,9 @@ pub const RESET_TIMER_CODE: i32 = 33;
 /// `pdf_font_expand_code` (`pdftex.web:33796`): extension code
 /// `pdftex_first_extension_code+27`.
 pub const PDF_FONT_EXPAND_CODE: i32 = 34;
+/// `pdf_font_attr_code` (`pdftex.web:33790`):
+/// `pdftex_first_extension_code + 20`.
+pub const PDF_FONT_ATTR_CODE: i32 = 27;
 pub const SET_RANDOM_SEED_CODE: i32 = 35;
 /// `pdf_glyph_to_unicode_code` (`pdftex.web` §51, 33802).
 pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
@@ -120,6 +123,14 @@ pub const PDF_COLORSTACK_NODE: i32 = 40;
 pub const PDF_SETMATRIX_NODE: i32 = 41;
 pub const PDF_SAVE_NODE: i32 = 42;
 pub const PDF_RESTORE_NODE: i32 = 43;
+/// `pdf_nobuiltin_tounicode_code` (`pdftex.web:33807`):
+/// `pdftex_first_extension_code + 37` (44).  The pre-existing native
+/// `\partokenname` already owns extension modifier 44.  pdfTeX's numeric
+/// modifier is not public or observable (the format stores the primitive's
+/// meaning, not this number), so `\pdfnobuiltintounicode` takes the next
+/// free modifier.  Old formats therefore keep their `\partokenname`
+/// dispatch, while a fresh format registers the new primitive by name.
+pub const PDF_NOBUILTIN_TOUNICODE_CODE: i32 = 45;
 pub const PART_TOKEN_NAME_CODE: i32 = 44;
 
 impl Vm {
@@ -1845,6 +1856,41 @@ impl Vm {
         }
     }
 
+    /// `@<Implement \\pdffontattr@>` (`pdftex.web:35375`): the general-text
+    /// argument replaces the font's entire attribute string.  The C array is
+    /// not on the save stack, so a group does not restore it.
+    fn do_pdffontattr(&mut self) {
+        self.check_pdfoutput("\\pdffontattr");
+        if self.done {
+            return;
+        }
+        self.scan_font_ident();
+        let font = self.cur_val.font().unwrap_or(FontId::NULL);
+        if font == FontId::NULL {
+            self.pdf_error_scan("font", "invalid font identifier");
+            return;
+        }
+        let tokens = TokenList::new(self.scan_toks(false, true));
+        let attr = self.tokens_to_string(&tokens);
+        self.pdf_font_attrs.set_attr(font, attr);
+    }
+
+    /// `@<Implement \\pdfnobuiltintounicode@>` (`pdftex.web:35407`): one-way
+    /// per-font suppression of the `\pdfgentounicode` CMap generator.
+    fn do_pdfnobuiltintounicode(&mut self) {
+        self.check_pdfoutput("\\pdfnobuiltintounicode");
+        if self.done {
+            return;
+        }
+        self.scan_font_ident();
+        let font = self.cur_val.font().unwrap_or(FontId::NULL);
+        if font == FontId::NULL {
+            self.pdf_error_scan("font", "invalid font identifier");
+            return;
+        }
+        self.pdf_font_attrs.set_nobuiltin(font);
+    }
+
     /// `extension` commands owned by this module.  Returns false when the
     /// code belongs to another track (write/openout/backend).
     pub(crate) fn do_pdf_extension(&mut self, code: i32) -> bool {
@@ -1958,6 +2004,14 @@ impl Vm {
                 self.read_expand_font();
                 true
             }
+            PDF_FONT_ATTR_CODE => {
+                self.do_pdffontattr();
+                true
+            }
+            PDF_NOBUILTIN_TOUNICODE_CODE => {
+                self.do_pdfnobuiltintounicode();
+                true
+            }
             RESET_TIMER_CODE => {
                 self.pdf.reset_timer(crate::host::Host::now_parts());
                 true
@@ -2059,6 +2113,12 @@ pub fn register(r: &mut Registry) {
     r.primitive("pdfrestore", EXTENSION, PDF_RESTORE_NODE);
     r.primitive("pdfsavepos", EXTENSION, PDF_SAVE_POS_NODE);
     r.primitive("pdffontexpand", EXTENSION, PDF_FONT_EXPAND_CODE);
+    r.primitive("pdffontattr", EXTENSION, PDF_FONT_ATTR_CODE);
+    r.primitive(
+        "pdfnobuiltintounicode",
+        EXTENSION,
+        PDF_NOBUILTIN_TOUNICODE_CODE,
+    );
     r.primitive("pdfresettimer", EXTENSION, RESET_TIMER_CODE);
     r.primitive("pdfsetrandomseed", EXTENSION, SET_RANDOM_SEED_CODE);
     r.primitive("pdfglyphtounicode", EXTENSION, PDF_GLYPH_TO_UNICODE_CODE);
@@ -2276,6 +2336,28 @@ mod tests {
             assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
         }
         assert_eq!((PDF_MAP_FILE_CODE, PDF_MAP_LINE_CODE), (29, 30));
+    }
+
+    #[test]
+    fn font_attribute_primitives_register_the_source_codes() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        for (name, cmd, chr) in [
+            (b"pdffontattr".as_slice(), EXTENSION, PDF_FONT_ATTR_CODE),
+            (
+                b"pdfnobuiltintounicode".as_slice(),
+                EXTENSION,
+                PDF_NOBUILTIN_TOUNICODE_CODE,
+            ),
+        ] {
+            let cs = vm.eqtb.id_lookup(name);
+            assert_eq!(vm.primitive_meaning(cs), Some((cmd, chr)));
+        }
+        assert_eq!(PDF_FONT_ATTR_CODE, 27);
+        // pdfTeX's public source number is 44, but the native-only
+        // `\partokenname` already owns that modifier.  The modifier is not
+        // observable; a fresh format stores the primitive by name.
+        assert_eq!(PDF_NOBUILTIN_TOUNICODE_CODE, 45);
+        assert_eq!(PART_TOKEN_NAME_CODE, 44);
     }
 
     #[test]

@@ -286,6 +286,10 @@ impl Vm {
         // and font IDs restored above remain.
         self.pdf_doc = None;
         self.pdf_font_cache = crate::pdf::font::FontCache::default();
+        // `pdf_font_attr`/`pdf_font_nobuiltin_tounicode` are allocated and
+        // initialized in both the dump and undump sections of pdftex.ch but
+        // never written to the format; a load starts empty.
+        self.pdf_font_attrs.reset();
         // `pdf_font_type` and the `vf_*` arrays are C globals that
         // `store_fmt_file` does not dump (`pdftex.web:17215`, `17985`).
         // The local physical fonts they created are ordinary dumped
