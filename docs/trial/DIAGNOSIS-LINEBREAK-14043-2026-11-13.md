@@ -81,7 +81,9 @@ aliases, reset and VF expansion paths are untouched.
   `b=88`/`b=88`, `\lpcode` 266 `b=7`/`b=7`, `\rpcode` 100
   `b=49`/`b=49`; plain `\char16` chooses the same (no-`for`) line set in
   both; `expansion=false` chooses the same fallback set in both.  Page
-  content streams are byte-identical for base and `expansion=false`.
+  content streams are byte-identical for base, plain `\char16`, `\lpcode`
+  266, `\rpcode` 100 and `expansion=false` (860/859/856/780-byte controls);
+  every control's `main.aux` equals `181551fc...`.
 - Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: **508 passed, 0 failed,
   20 ignored**, including the format reload gate.  Log:
   `/home/philip/.cache/latex-rs-build-tmp/diag-14043/full-fixed.log`.
