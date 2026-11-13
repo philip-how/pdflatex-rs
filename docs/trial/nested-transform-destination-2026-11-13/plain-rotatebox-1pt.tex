@@ -1,0 +1,9 @@
+% Prior stage-5 control: one plain rotation with a 1pt rule around the
+% destination, using the exact earlier preamble.  Reference and native match
+% because this allocation history leaves the destination's stale words zero.
+\documentclass{article}
+\usepackage{graphicx}
+\pdfcompresslevel=0
+\begin{document}
+\rotatebox{90}{\pdfdest name{x} xyz \rule{1pt}{1pt}}
+\end{document}

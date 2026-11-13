@@ -1,0 +1,35 @@
+% Decisive probe for the 14505 destination.
+%
+% ``p1`` and ``p2`` are consecutive \pdfdest xyz whatsits at the same cursor
+% inside the rotated float.  pdfTeX writes width/height/depth only for
+% ``fitr``; for the others the words are whatever get_node returned.
+% Therefore p1 and p2 differ from each other in the reference PDF despite an
+% identical cursor, while an explicit ``fitr`` rectangle matches native
+% exactly.  \pdfsavepos (placed after the destinations so it does not perturb
+% their allocation) records the shared cursor for both engines.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{hyperref}
+\makeatletter
+\def\savelog#1{%
+  \pdfsavepos
+  \write\@auxout{\string\spsave{#1}{\the\pdflastxpos}{\the\pdflastypos}}}
+\makeatother
+\begin{document}
+\begin{sidewaystable}[p]
+\centering
+\begin{tabular}{ll}
+\hline
+A & \rule{700pt}{1pt} \\
+B & c \\
+\hline
+\end{tabular}
+\caption{Extended comparison.}
+\pdfdest name{p1} xyz\pdfdest name{p2} xyz
+\pdfdest name{fr} fitr width 10pt height 20pt depth 5pt
+\savelog{s}
+\label{tab:related-full}
+\end{sidewaystable}
+\end{document}
