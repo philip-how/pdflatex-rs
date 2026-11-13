@@ -5,28 +5,23 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T00:55:12Z**. Paid engineering is PAUSED
-for the five-minute buffer and Friday [01:00,04:00) UTC blocked window.
-Enumeration (includeSubagents, all active/queued/waiting statuses) found
-only this Codex manager: **0 active paid children, 0 free children**. No
-cancellation needed; no thread interrupt or paid checkpoint launch used.
-Recent implementation/diagnostic/review worktrees were clean. The one
-uncommitted free research note was preserved by the manager as UNVERIFIED
-commit5b48d3e on origin/t3/font6-adjacency-boundary; main's corrected version
-already exists in d6df4d9. No engine WIP or source evidence was discarded.
+Actual UTC checked **2026-11-13T04:00:13Z**: paid window open.
+Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
+for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
+boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
+Hard stop in every paid brief; at pause enumerate/recover taskIds and task_cancel
+paid children, preserve WIP as UNVERIFIED without a paid checkpoint launch.
+Next chain: 2026-11-13T05:55:00.000Z pause ->2026-11-13T10:00:00.000Z resume
+->2026-11-16T00:55:00.000Z pause. Recalculate on delayed delivery; never
+launch in blocked windows or five-minute buffers. Small bounded Flash-free
+jobs are explicitly allowed during paid pauses, scarce quota/no fallback.
+Previous00:55 audit found no active children; free note preserved as
+UNVERIFIED5b48d3e on t3/font6-adjacency-boundary, corrected report inmain.
 
-Reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be for ONE-TIME
-resume **2026-11-13T04:00:00.000Z**, verified enabled=true and bound to
-manager c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly04:00Z.
-On delivery check actual UTC/notes FIRST; if still blocked/buffer recreate
-next future allowed04:00/10:00 event, without launching paid work.
-Expected one-time chain, each event recalculated on actual delivery:
-- 2026-11-13T04:00:00.000Z resume -> 2026-11-13T05:55:00.000Z pause.
-- 2026-11-13T10:00:00.000Z resume -> 2026-11-16T00:55:00.000Z pause.
-Before paid launch schedule and verify that NEXT pause enabled/bound/time;
-include hard stop in every paid brief. Small bounded Flash-free tasks are
-explicitly permitted during paid pauses, scarce quota/no automatic fallback;
-none launched by this pause turn. User budget pause remains lifted.
+Next work: matching-reference debug build feasibility + exact font6 read
+instrumentation (one minimal and one allocation perturbation). Independent
+bounded source diagnosis of stage2 caption-position/target residuals may
+run in parallel using retained binaries, no Rust build contention or guesses.
 
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
