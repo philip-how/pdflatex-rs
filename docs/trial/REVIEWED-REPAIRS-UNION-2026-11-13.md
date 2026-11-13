@@ -1,6 +1,6 @@
 # Reviewed Type 1 and shell-policy repairs — verified union (2026-11-13)
 
-Status: **integration verified; ready for the manager's final trial merge.**  Two
+Status: **integration verified and subsequently merged to trial at `960338a`.**  Two
 reviewed/locally corrected features were merged with `--no-ff` into the prepared
 partial-ligature trial checkout.  The final code head is `4f6b3cd`; the later
 manager-notes merge, the report commit and the latest letterspacing-documentation

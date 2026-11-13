@@ -19,23 +19,19 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID tasks; completion wakes manager, do not poll:
-- Coherent union of partialligature/main +Type1 reviewed95cad1a +shell corrected
-  bb537e7, launched732c81f at11:20Z, budget25–35min. No newenginefix; fullunion
-  suite/Python/runtimeformatcheck plus14032+14043 exactcaseproof only:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A51434afd-dd66-4848-aab2-65c76dedee88
+One active PAID task; completion wakes manager, do not poll:
 - Genuine letterspacefont/tagcode engineer, launchedc8edb16 at11:33:04,
   budget50–70min with5mincheckpoint; mergesSTATICreviewed95cad1a/bb537e7,
   no dependency/polling activeunion, newsource onlysyntheticVF/tagmutation.
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A3113bf60-9044-4cdb-b9cb-4c15aa495530
-Both hardstopMonday00:55, shorttaskbudgetcheckpointsearlier. Prior completed:
+HardstopMonday00:55, shorttaskbudgetcheckpoint earlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
   4/4 affectedpapers gate+target+15/15EVERYPASSaux; 59pages. Parent verified
   12committed evidence hashes and exact source/tests. Font6oracle staysRED.
 - Type1 HIGH15684e7d GO95cad1a; no blockers. Independent grammar/binarypayload,
   focusedPDF/minimal/freshfontprogramchecks; supplied512/0/19 inspected.
-  /home/philip/.cache/latex-rs-review-95cad1a/REVIEW.md. Candidate UNMERGED.
+  /home/philip/.cache/latex-rs-review-95cad1a/REVIEW.md. Merged in verifiedunion960338a.
 - Shell HIGHd70b3e6d NO-GO1111daf forprint_char controlbyteoutput, sticky
   restrictionflag discrepancy anddoccounts. Manager fixed smallfindings in
   completedreviewcheckout t3-fe26fe77, featurebb537e7 on
@@ -43,7 +39,16 @@ Both hardstopMonday00:55, shorttaskbudgetcheckpointsearlier. Prior completed:
   referenceflagsequences:33supportedstatus/exitmatches,7explicitunsupported.
   BaselinecontrolbytesRED, corrected^^I/^^A/^^? diagnosticsreference-exact.
   Originalreview /var/tmp/lrs-shell-review-1111daf/REVIEW.md. No extra delegate
-  forsmallfindings. Shell corrected candidate UNMERGED; unionverification next.
+  forsmallfindings. Shell corrected candidate merged in verifiedunion960338a.
+Uniontask51434afd completedee3771a/tested4f6b3cd, merged960338a. Parentverified
+fulllog21d707d.../Pythonlog6e470a.../binarySHA and13stagedsource/testpaths
+byte-exact to testedhead; paragraph/import/comparer unchanged. Full522/0/21,
+Python69pass1skip; schema32default2/disabled0/glyphmap/runtime reset pass.
+Combinedmathpazo+microtype+ligatures+disabledwrite18 strictgate+target+aux
+passes. Actual14043 fullpass3/3aux;14032 gate+3/3aux buttarget34/39FAIL.
+Knownfont6oracleRED preserved. No duplicate suite/review needed for exactmerge.
+Report REVIEWED-REPAIRS-UNION-2026-11-13.md, rawHOMEcache/integration-4f6b3cd/.
+
 Letterspacing research bd7fd906 completed12b92af, mergedc8edb16;861word
 LETTERSPACING-SOURCE-CONTRACT.md withtinyoracleprobes. letterspacefont uses
 freshTFM read +fulltracking widthincrements +halftracking syntheticVFpacket
@@ -59,7 +64,7 @@ remainoutsideTuftepath. No letterspacing/Tuftepassclaimed yet.
 Both repairs preserve32format and oldoracles. No subprocess execution added.
 Corrected Tufte replay advancespast hardwrap butfailsletterspacefont/tagcode,
 noTuftePDF/auxacceptance. Type1fix14032 now39p gate+allpassaux buttarget34/39
-stillfailsTJgrouping. No wholecasepass. Only partialligature is merged now.
+stillfailsTJgrouping. No wholecasepass for14032. Partialligature+Type1+shell nowallmerged960338a.
 Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
 102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
 pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
@@ -72,14 +77,17 @@ then one scoped SolHIGH review of coherent code delta.
 
 ## Current verified engine and comparer
 
-Main engine source503a774 (approvedpartialligature mergedab32622 with
-reviewedprecision e7960bc), schema32/full511passed0failed21ignored. It includes reviewed ObjStm output plus parent
+Main engine source4f6b3cd (verifiedfeatureee3771a merged960338a): approved
+partialligature+Type1CR+correctedruntimeShellPolicy, schema32/full522/0/21. It includes reviewed ObjStm output plus parent
 live member/flush compression repair cdad5a5, default Beamer31page proof.
 Current public comparer e7ab953 merged06310e8, HIGH6981ab8f GO; Python exact
 69passed1skipped. Direct resource cycle identity fix retains500000/depth guards,
 all checked fields and executedDo checks; no tolerance/normalization weakening.
 
-Current partial-ligature union engine (do not overwrite):
+Current verified repair-union engine (do not overwrite):
+/home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm
+SHA25672db51f270d17230ba5c49340f0ca964f05a096005902eb68cc24c14def12027.
+Retained partial-ligature baseline (do not overwrite):
 /home/philip/.t3/worktrees/latex-rs/t3-6444a827/target/debug/lrs-vm
 SHA256371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665.
 Retained pre-ligature baseline (do not overwrite):
