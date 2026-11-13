@@ -1,0 +1,1273 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T10:15:59Z",
+ "reference": {
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "binary": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "version": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "external_tools": {
+   "bibtex": "/home/philip/.TinyTeX/bin/x86_64-linux/bibtex",
+   "makeindex": "/home/philip/.TinyTeX/bin/x86_64-linux/makeindex",
+   "biber": null
+  }
+ },
+ "cases": [
+  {
+   "id": "ctan-memoir-trims",
+   "class": "memoir",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "a97aa547629b4e103977f343e5f6941bd144510ae2c87ee112006a41c253f033"
+   },
+   "build_seconds": 0.351072,
+   "passes": 2,
+   "converged": true,
+   "pages": 4,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-memoir-trims/work/trims-example.pdf",
+   "pdf_bytes": 29697,
+   "pdf_sha256": "0fc6cbf46f860f3a8fb9cced89bb4676036ba5557c3284aef6b09136d02efbf1",
+   "pdf_valid": true,
+   "auxiliary_sha256": {
+    "trims-example.aux": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "trims-example.aux": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+     },
+     "files": [
+      {
+       "path": "trims-example.aux",
+       "bytes": 245,
+       "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+      }
+     ],
+     "state_sha256": "35c8136f62677589b70de26bac23096d6b5877a7d0e6cd1f55ced49ca7f363ea"
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "trims-example.aux": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+     },
+     "files": [
+      {
+       "path": "trims-example.aux",
+       "bytes": 245,
+       "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+      }
+     ],
+     "state_sha256": "35c8136f62677589b70de26bac23096d6b5877a7d0e6cd1f55ced49ca7f363ea"
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "engine_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-memoir-trims/work/engine-pass-1",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-memoir-trims/work/engine-pass-2",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    }
+   ],
+   "final_log_audit": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-memoir-trims/work/engine-pass-2.txt",
+    "bytes": 4953,
+    "sha256": "0c89e68f310e307eab8f6ea96c7622f0a2676d674c656205f31260d641649390",
+    "error_lines": [],
+    "output_written": "Output written on trims-example.pdf (4 pages, 29697 bytes).",
+    "warning_lines": 0
+   },
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "trims-example.tex"
+     ],
+     "seconds": 0.1642,
+     "log": "engine-pass-1.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "trims-example.tex"
+     ],
+     "seconds": 0.164253,
+     "log": "engine-pass-2.txt"
+    }
+   ],
+   "warnings": [
+    "Overfull \\hbox (4.1168pt too wide) in paragraph at lines 18--18",
+    "Overfull \\hbox (3.65631pt too wide) in paragraph at lines 18--18",
+    "Overfull \\hbox (6.81145pt too wide) in paragraph at lines 18--18",
+    "Overfull \\hbox (4.1168pt too wide) in paragraph at lines 21--21",
+    "Overfull \\hbox (3.65631pt too wide) in paragraph at lines 21--21",
+    "Overfull \\hbox (6.81145pt too wide) in paragraph at lines 21--21",
+    "Overfull \\hbox (4.1168pt too wide) in paragraph at lines 24--24",
+    "Overfull \\hbox (3.65631pt too wide) in paragraph at lines 24--24",
+    "Overfull \\hbox (6.81145pt too wide) in paragraph at lines 24--24",
+    "Overfull \\hbox (4.1168pt too wide) in paragraph at lines 27--27",
+    "Overfull \\hbox (3.65631pt too wide) in paragraph at lines 27--27",
+    "Overfull \\hbox (6.81145pt too wide) in paragraph at lines 27--27"
+   ],
+   "reason": null,
+   "error_excerpt": null,
+   "aux_converged": true,
+   "aux_state_sha256": "35c8136f62677589b70de26bac23096d6b5877a7d0e6cd1f55ced49ca7f363ea"
+  },
+  {
+   "id": "ctan-moderncv-template",
+   "class": "moderncv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "f03ffb1b380dc667ff17d79ae878909839da76784d0b483849f1d5cb2b0d0c4f"
+   },
+   "reason": "missing_package_fontawesome6",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `fontawesome6.sty' not found.\n/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty:20: Emergency stop.\nl.20 \\RequirePackage\n/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty:20:  ==> Fatal error occurred, no output PDF file produced!\nme/philip/.TinyTeX/texmf-dist/tex/latex/fancyhdr/fancyhdr.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/tweaklist.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/calc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype-pdftex.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.cfg)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncvcollection.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncvcompatibility.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncvcolorcerulean.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncvcolors.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncvstylecontemporary.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/lm/lmodern.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconssymbols.sty\n\nmoderncv: academicons requires XeTeX/LuaTeX to work. Using alternatives.\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty\n\n! LaTeX Error: File `fontawesome6.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty:20: Emergency stop.\n<read *> \n         \nl.20 \\RequirePackage\n                    {xcolor}^^M\n/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty:20:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on template.log.\n",
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "template.tex"
+     ],
+     "seconds": 0.164812,
+     "log": "engine-pass-1.txt"
+    }
+   ],
+   "failure_log": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-moderncv-template/work/engine-pass-1.txt",
+    "bytes": 3267,
+    "sha256": "f7c9df4e39afef42be0a4049fb163ef12a1cab8d5bf0ea27c07d50b3d8f48609",
+    "error_lines": [
+     "! LaTeX Error: File `fontawesome6.sty' not found.",
+     "/home/philip/.TinyTeX/texmf-dist/tex/latex/moderncv/moderncviconsawesome.sty:20:  ==> Fatal error occurred, no output PDF file produced!"
+    ],
+    "output_written": null,
+    "warning_lines": 0
+   },
+   "failure_aux": []
+  },
+  {
+   "id": "ctan-tufte-handout",
+   "class": "tufte-handout",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "c6cb763d42df11900b3f84f21451757c0a71363b45cefd417890cb663ac860c6"
+   },
+   "build_seconds": 1.21631,
+   "passes": 3,
+   "converged": true,
+   "pages": 5,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-handout/work/sample-handout.pdf",
+   "pdf_bytes": 223434,
+   "pdf_sha256": "f9507dff15fda0cedd018d6f9958a33eeedb1fe586f86c1c78f4df714c15b779",
+   "pdf_valid": true,
+   "auxiliary_sha256": {
+    "sample-handout.aux": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5",
+    "sample-handout.bbl": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490",
+    "sample-handout.out": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "sample-handout.aux": "998af385f0d9de840a7d6d19acec980795866c001ebd207057df0fb36459322e",
+      "sample-handout.bbl": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490",
+      "sample-handout.out": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+     },
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3383,
+       "sha256": "998af385f0d9de840a7d6d19acec980795866c001ebd207057df0fb36459322e"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ],
+     "state_sha256": "0bd9d05c0610b6e8bc03892917d083c1de32a87979a10e6a195765f778182d89"
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "sample-handout.aux": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5",
+      "sample-handout.bbl": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490",
+      "sample-handout.out": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+     },
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3525,
+       "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ],
+     "state_sha256": "73c08f2765762ef8186cbdb96d0ad79e0802d58b09acb95e6a3f9fe5b65a9ab4"
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "sample-handout.aux": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5",
+      "sample-handout.bbl": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490",
+      "sample-handout.out": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+     },
+     "files": [
+      {
+       "path": "sample-handout.aux",
+       "bytes": 3525,
+       "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+      },
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      },
+      {
+       "path": "sample-handout.out",
+       "bytes": 819,
+       "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+      }
+     ],
+     "state_sha256": "73c08f2765762ef8186cbdb96d0ad79e0802d58b09acb95e6a3f9fe5b65a9ab4"
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "sample-handout"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "files": [
+      {
+       "path": "sample-handout.bbl",
+       "bytes": 814,
+       "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+      }
+     ]
+    }
+   ],
+   "engine_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-handout/work/engine-pass-1",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-handout/work/engine-pass-2",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-handout/work/engine-pass-3",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    }
+   ],
+   "final_log_audit": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-handout/work/engine-pass-3.txt",
+    "bytes": 11001,
+    "sha256": "ba7c49d8107e88798a0267894ead7401c68f6ae69c9c89b8487f4769e4aeb526",
+    "error_lines": [],
+    "output_written": "Output written on sample-handout.pdf (5 pages, 223434 bytes).",
+    "warning_lines": 16
+   },
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-handout.tex"
+     ],
+     "seconds": 0.415341,
+     "log": "engine-pass-1.txt"
+    },
+    {
+     "argv": [
+      "bibtex",
+      "sample-handout"
+     ],
+     "seconds": 0.016283,
+     "log": "bibtex-1-sample-handout.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-handout.tex"
+     ],
+     "seconds": 0.364637,
+     "log": "engine-pass-2.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-handout.tex"
+     ],
+     "seconds": 0.364638,
+     "log": "engine-pass-3.txt"
+    }
+   ],
+   "warnings": [
+    "Package shellesc Warning: Shell escape disabled on input line 73.",
+    "Package ifplatform Warning: ",
+    "Package xcolor Warning: Package option `usenames' is obsolete and ignored on input line 265.",
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Overfull \\hbox (1.32198pt too wide) in paragraph at lines 34--34",
+    "LaTeX Warning: Marginpar on page 1 moved.",
+    "Overfull \\hbox (10.18553pt too wide) in paragraph at lines 55--57",
+    "LaTeX Warning: Marginpar on page 1 moved.",
+    "LaTeX Warning: Marginpar on page 1 moved.",
+    "LaTeX Warning: Marginpar on page 1 moved.",
+    "LaTeX Warning: Marginpar on page 2 moved.",
+    "LaTeX Warning: Marginpar on page 2 moved.",
+    "LaTeX Warning: Marginpar on page 3 moved.",
+    "Package hyperref Warning: Suppressing empty link on input line 174.",
+    "Package hyperref Warning: Suppressing empty link on input line 175.",
+    "Package hyperref Warning: Suppressing empty link on input line 195.",
+    "Package lipsum Warning: Unknown language 'latin'. Hyphenation patterns for",
+    "LaTeX Warning: Marginpar on page 4 moved."
+   ],
+   "reason": null,
+   "error_excerpt": null,
+   "aux_converged": true,
+   "aux_state_sha256": "73c08f2765762ef8186cbdb96d0ad79e0802d58b09acb95e6a3f9fe5b65a9ab4"
+  },
+  {
+   "id": "ctan-tufte-book",
+   "class": "tufte-book",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "a888f1cdde2cf87adaab890deb0bd5325b85316e8904987270e1c99406069841"
+   },
+   "build_seconds": 2.097236,
+   "passes": 3,
+   "converged": true,
+   "pages": 42,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-book/work/sample-book.pdf",
+   "pdf_bytes": 444592,
+   "pdf_sha256": "c69277a6e0174e8028a73e322c1279a63b7bc34f6b6913abff914201562a2ba3",
+   "pdf_valid": true,
+   "auxiliary_sha256": {
+    "sample-book.aux": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3",
+    "sample-book.bbl": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99",
+    "sample-book.idx": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865",
+    "sample-book.ind": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457",
+    "sample-book.lof": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738",
+    "sample-book.lot": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277",
+    "sample-book.out": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294",
+    "sample-book.toc": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "sample-book.aux": "3a894688d3285560c3a08650d8436f6ad12aa5329b911b640a6ea4841898909f",
+      "sample-book.bbl": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99",
+      "sample-book.idx": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865",
+      "sample-book.ind": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457",
+      "sample-book.lof": "41693a5014b783f76c08906ffe00e739b023cf0063a84675f4e6d7c7cc2e898c",
+      "sample-book.lot": "a4de317203bfc862c39045794b130686698562702fd8449b75514836845ade48",
+      "sample-book.out": "cbe3578521d9398259354f7d2d174fa8ad17215dab9c5a6af572f462cd0d04ba",
+      "sample-book.toc": "1d26368f197090a381030a52ef5b230714767ffd47b68bfc9cf4d886b08ca3fc"
+     },
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 11620,
+       "sha256": "3a894688d3285560c3a08650d8436f6ad12aa5329b911b640a6ea4841898909f"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 678,
+       "sha256": "41693a5014b783f76c08906ffe00e739b023cf0063a84675f4e6d7c7cc2e898c"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 828,
+       "sha256": "a4de317203bfc862c39045794b130686698562702fd8449b75514836845ade48"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4409,
+       "sha256": "cbe3578521d9398259354f7d2d174fa8ad17215dab9c5a6af572f462cd0d04ba"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2312,
+       "sha256": "1d26368f197090a381030a52ef5b230714767ffd47b68bfc9cf4d886b08ca3fc"
+      }
+     ],
+     "state_sha256": "f47b28b844d79481819d24c16f1d5c06b04b6ffead14225a19a940f8f4821929"
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "sample-book.aux": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3",
+      "sample-book.bbl": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99",
+      "sample-book.idx": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865",
+      "sample-book.ind": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457",
+      "sample-book.lof": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738",
+      "sample-book.lot": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277",
+      "sample-book.out": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294",
+      "sample-book.toc": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+     },
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 12236,
+       "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 718,
+       "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 868,
+       "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4586,
+       "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2417,
+       "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+      }
+     ],
+     "state_sha256": "108f00ac8ed5587aa9becbadd84046a31e3a640e74a7e9702e4d96b1026b20e7"
+    },
+    {
+     "pass": 3,
+     "sha256": {
+      "sample-book.aux": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3",
+      "sample-book.bbl": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99",
+      "sample-book.idx": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865",
+      "sample-book.ind": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457",
+      "sample-book.lof": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738",
+      "sample-book.lot": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277",
+      "sample-book.out": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294",
+      "sample-book.toc": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+     },
+     "files": [
+      {
+       "path": "sample-book.aux",
+       "bytes": 12236,
+       "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+      },
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.idx",
+       "bytes": 20538,
+       "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      },
+      {
+       "path": "sample-book.lof",
+       "bytes": 718,
+       "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+      },
+      {
+       "path": "sample-book.lot",
+       "bytes": 868,
+       "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+      },
+      {
+       "path": "sample-book.out",
+       "bytes": 4586,
+       "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+      },
+      {
+       "path": "sample-book.toc",
+       "bytes": 2417,
+       "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+      }
+     ],
+     "state_sha256": "108f00ac8ed5587aa9becbadd84046a31e3a640e74a7e9702e4d96b1026b20e7"
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "sample-book"
+     ],
+     "pass": 1
+    },
+    {
+     "tool": "makeindex",
+     "argv": [
+      "makeindex",
+      "sample-book"
+     ],
+     "pass": 1
+    }
+   ],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    },
+    {
+     "pass": 2,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    },
+    {
+     "pass": 3,
+     "files": [
+      {
+       "path": "sample-book.bbl",
+       "bytes": 1341,
+       "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+      },
+      {
+       "path": "sample-book.ind",
+       "bytes": 8820,
+       "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+      }
+     ]
+    }
+   ],
+   "engine_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-book/work/engine-pass-1",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-book/work/engine-pass-2",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-book/work/engine-pass-3",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    }
+   ],
+   "final_log_audit": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-tufte-book/work/engine-pass-3.txt",
+    "bytes": 14994,
+    "sha256": "7e83de6b46b808c2a3d8806f1168f678f2e015ccf1cfa6a6a6d16a840ae516ea",
+    "error_lines": [],
+    "output_written": "Output written on sample-book.pdf (42 pages, 444592 bytes).",
+    "warning_lines": 16
+   },
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-book.tex"
+     ],
+     "seconds": 0.665197,
+     "log": "engine-pass-1.txt"
+    },
+    {
+     "argv": [
+      "bibtex",
+      "sample-book"
+     ],
+     "seconds": 0.01641,
+     "log": "bibtex-1-sample-book.txt"
+    },
+    {
+     "argv": [
+      "makeindex",
+      "sample-book"
+     ],
+     "seconds": 0.003608,
+     "log": "makeindex-1-sample-book.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-book.tex"
+     ],
+     "seconds": 0.665387,
+     "log": "engine-pass-2.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sample-book.tex"
+     ],
+     "seconds": 0.665874,
+     "log": "engine-pass-3.txt"
+    }
+   ],
+   "warnings": [
+    "Package shellesc Warning: Shell escape disabled on input line 73.",
+    "Package ifplatform Warning: ",
+    "Package xcolor Warning: Package option `usenames' is obsolete and ignored on input line 265.",
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Overfull \\hbox (7.34093pt too wide) in paragraph at lines 170--170",
+    "Overfull \\hbox (0.66245pt too wide) in paragraph at lines 3--3",
+    "Overfull \\hbox (1.91158pt too wide) in paragraph at lines 3--3",
+    "Overfull \\hbox (58.32143pt too wide) in paragraph at lines 2--2",
+    "Overfull \\hbox (2.00974pt too wide) in paragraph at lines 6--6",
+    "Overfull \\hbox (94.52998pt too wide) in paragraph at lines 222--227",
+    "LaTeX Warning: Marginpar on page 13 moved.",
+    "Overfull \\hbox (12.0pt too wide) in paragraph at lines 263--290",
+    "Overfull \\hbox (0.84447pt too wide) in paragraph at lines 398--414",
+    "LaTeX Warning: Marginpar on page 19 moved.",
+    "Overfull \\hbox (8.62125pt too wide) in paragraph at lines 456--466",
+    "LaTeX Warning: `h' float specifier changed to `ht'.",
+    "Overfull \\hbox (10.18553pt too wide) in paragraph at lines 484--486",
+    "LaTeX Warning: Marginpar on page 21 moved.",
+    "LaTeX Warning: Marginpar on page 21 moved.",
+    "LaTeX Warning: Marginpar on page 21 moved."
+   ],
+   "reason": null,
+   "error_excerpt": null,
+   "aux_converged": true,
+   "aux_state_sha256": "108f00ac8ed5587aa9becbadd84046a31e3a640e74a7e9702e4d96b1026b20e7"
+  },
+  {
+   "id": "ctan-koma-scrlttr2-letter",
+   "class": "scrlttr2",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "aaeb13ee9b4699988181e93f0d50abc8758ccb57cf4ab7098f32ea6e54082b61"
+   },
+   "build_seconds": 0.447035,
+   "passes": 2,
+   "converged": true,
+   "pages": 1,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-koma-scrlttr2-letter/work/letter-example-07-en.pdf",
+   "pdf_bytes": 19058,
+   "pdf_sha256": "7bad47cb2b41d2785eb39b4e7df717e185cd83fcad1c623034763d40c9aea83f",
+   "pdf_valid": true,
+   "auxiliary_sha256": {
+    "letter-example-07-en.aux": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "letter-example-07-en.aux": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+     },
+     "files": [
+      {
+       "path": "letter-example-07-en.aux",
+       "bytes": 230,
+       "sha256": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+      }
+     ],
+     "state_sha256": "829f3698d1b40edf91b7aa741dee5c09174d8cca8dcc0af383968a21b754dc13"
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "letter-example-07-en.aux": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+     },
+     "files": [
+      {
+       "path": "letter-example-07-en.aux",
+       "bytes": 230,
+       "sha256": "b1437929f8f9af78041af0aa43007dfd8c9775d847e46434aeba9fb6afae0b49"
+      }
+     ],
+     "state_sha256": "829f3698d1b40edf91b7aa741dee5c09174d8cca8dcc0af383968a21b754dc13"
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "engine_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-koma-scrlttr2-letter/work/engine-pass-1",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-koma-scrlttr2-letter/work/engine-pass-2",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    }
+   ],
+   "final_log_audit": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-koma-scrlttr2-letter/work/engine-pass-2.txt",
+    "bytes": 1778,
+    "sha256": "b2df995f3170377352aee61787582515a419b04747ea961683e8a5c78aef2101",
+    "error_lines": [],
+    "output_written": "Output written on letter-example-07-en.pdf (1 page, 19058 bytes).",
+    "warning_lines": 0
+   },
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "letter-example-07-en.tex"
+     ],
+     "seconds": 0.21439,
+     "log": "engine-pass-1.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "letter-example-07-en.tex"
+     ],
+     "seconds": 0.214303,
+     "log": "engine-pass-2.txt"
+    }
+   ],
+   "warnings": [],
+   "reason": null,
+   "error_excerpt": null,
+   "aux_converged": true,
+   "aux_state_sha256": "829f3698d1b40edf91b7aa741dee5c09174d8cca8dcc0af383968a21b754dc13"
+  },
+  {
+   "id": "ctan-dinbrief-example",
+   "class": "dinbrief",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "af1196d549bf4ba9c5eb59f34dc69c6ba37250c1505aaf23ea5f160df1d0dbf5"
+   },
+   "reason": "missing_german_package",
+   "error_excerpt": "Command exited 1: pdflatex\nUniversity of Karlsruhe - 2000/03/02 12:49:21 \n! LaTeX Error: File `german.sty' not found.\n./example.tex:3: Emergency stop.\nl.3 ^^M\n./example.tex:3:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./example.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/dinbrief/dinbrief.cls\n\nDocument Class/Style 'dinbrief' - Version 1.73 \nUniversity of Karlsruhe - 2000/03/02 12:49:21 \n\n*** dinbrief: Running in LaTeX 2e mode!\n*** dinbrief: NFSS 2!\nDocument Class: dinbrief 2000/03/02 LaTeX2e class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/dinbrief/dinbrief.cfg))\n==> First Aid for dinbrief.cls applied!\n\n! LaTeX Error: File `german.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./example.tex:3: Emergency stop.\n<read *> \n         \n\\@missingfileerror ...obal \\read \\m@ne to\\@gtempa \n                                                  }\\ifx \\@gtempa \\@empty \\le...\n\\@missing@onefilewithoptions ...rrname }\\@currext \n                                                  \\global \\let \\@currpath \\@...\n<argument> ...}{}{\\@missing@onefilewithoptions {}}\n                                                  \\ifx \\@currname \\@empty \\e...\n\\@secondoftwo #1#2->#2\n                      \n\\load@onefilewithoptions ...ter \\@firstofone \\fi }\n                                                  {\\@ifl@ter \\@currext {\\@cu...\n\\reserved@a ...tions german[{}][{}]\\@pkgextension \n                                                  \\relax \n<to be read again> \n                   \\par \nl.3 ^^M\n       \n./example.tex:3:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on example.log.\n",
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "example.tex"
+     ],
+     "seconds": 0.064179,
+     "log": "engine-pass-1.txt"
+    }
+   ],
+   "failure_log": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-dinbrief-example/work/engine-pass-1.txt",
+    "bytes": 1617,
+    "sha256": "3c26ebd5762e73d28875c6720b1b43c02a658c4c019d0dd62b40d20b46357a69",
+    "error_lines": [
+     "! LaTeX Error: File `german.sty' not found.",
+     "./example.tex:3:  ==> Fatal error occurred, no output PDF file produced!"
+    ],
+    "output_written": null,
+    "warning_lines": 0
+   },
+   "failure_aux": []
+  },
+  {
+   "id": "ctan-g-brief2-example",
+   "class": "g-brief2",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "fd7a465b5750a9bdff14603962db9afb448ad96973daf5acf76228e67ca169b5"
+   },
+   "reason": "missing_babel_german",
+   "error_excerpt": "Command exited 1: pdflatex\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494: Package babel Error: Unknown option 'ngerman'.\nl.4494 \\bbl@tempb\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!\n3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/g-brief/g-brief2.cls\nDocument Class: g-brief2 2008/07/15 v4.0.2 g-brief2 class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/letter.cls\nDocument Class: letter 2024/08/12 v1.3c Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size11.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/invalid/babel-ngerman.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/errbabel.def)\n\n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494: Package babel Error: Unknown option 'ngerman'.\n(babel)                Suggested actions:\n(babel)                * Make sure you haven\u2019t misspelled it\n(babel)                * Check in the babel manual that it's supported\n(babel)                * If supported and it's a language, you may\n(babel)                  need in some distributions a separate\n(babel)                  installation\n(babel)                * If installed, check there isn\u2019t an old\n(babel)                  version of the required files in your system\n(babel)                * If it's an unsupported language, create it with\n(babel)                  \\babelprovide (see the manual).\n\nSee the babel package documentation for explanation.\nType  H <return>  for immediate help.\n ...                                              \n                                                  \nl.4494 \\bbl@tempb\n                 \n/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on beispiel2.log.\n",
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "beispiel2.tex"
+     ],
+     "seconds": 0.114526,
+     "log": "engine-pass-1.txt"
+    }
+   ],
+   "failure_log": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-g-brief2-example/work/engine-pass-1.txt",
+    "bytes": 1958,
+    "sha256": "3b45752fc56d9bd3449896cd4ed5bddb3faad923a488ee2dd8f5533f52a3542e",
+    "error_lines": [
+     "/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty:4494:  ==> Fatal error occurred, no output PDF file produced!"
+    ],
+    "output_written": null,
+    "warning_lines": 0
+   },
+   "failure_aux": []
+  },
+  {
+   "id": "ctan-europecv-template",
+   "class": "europecv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "9cdd999e0a0fd36a28edfc45e929e8059d3440b95fb00f3d6172f8f7ec90b763"
+   },
+   "build_seconds": 0.555257,
+   "passes": 2,
+   "converged": true,
+   "pages": 2,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-europecv-template/work/cv_template_en.pdf",
+   "pdf_bytes": 33845,
+   "pdf_sha256": "ad1946d0d2a46efbb17d5b8a77338a4f1c3a727c606e64aef658951882df56a6",
+   "pdf_valid": true,
+   "auxiliary_sha256": {
+    "cv_template_en.aux": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+   },
+   "aux_snapshots": [
+    {
+     "pass": 1,
+     "sha256": {
+      "cv_template_en.aux": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+     },
+     "files": [
+      {
+       "path": "cv_template_en.aux",
+       "bytes": 2036,
+       "sha256": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+      }
+     ],
+     "state_sha256": "9b669cbf852e19e958d5f8aa40496aa30c9788f6d6b97f3f11741cb6b457be43"
+    },
+    {
+     "pass": 2,
+     "sha256": {
+      "cv_template_en.aux": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+     },
+     "files": [
+      {
+       "path": "cv_template_en.aux",
+       "bytes": 2036,
+       "sha256": "20fac93bce21f4cba1dda6b38e5ac87f2e9f058b33432d9b25d900440418ac77"
+      }
+     ],
+     "state_sha256": "9b669cbf852e19e958d5f8aa40496aa30c9788f6d6b97f3f11741cb6b457be43"
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": [
+    {
+     "pass": 1,
+     "files": []
+    },
+    {
+     "pass": 2,
+     "files": []
+    }
+   ],
+   "engine_logs": [
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-europecv-template/work/engine-pass-1",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    },
+    {
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-europecv-template/work/engine-pass-2",
+     "bytes": 0,
+     "sha256": null,
+     "error_lines": [],
+     "output_written": null,
+     "warning_lines": 0
+    }
+   ],
+   "final_log_audit": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/reference-work/ctan-europecv-template/work/engine-pass-2.txt",
+    "bytes": 4967,
+    "sha256": "105776cb52a83f27b6b58d82b7ad45c360e0985edeee9a99ad4b0c3caf961e2c",
+    "error_lines": [],
+    "output_written": "Output written on cv_template_en.pdf (2 pages, 33845 bytes).",
+    "warning_lines": 1
+   },
+   "timings": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "cv_template_en.tex"
+     ],
+     "seconds": 0.264365,
+     "log": "engine-pass-1.txt"
+    },
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "cv_template_en.tex"
+     ],
+     "seconds": 0.264542,
+     "log": "engine-pass-2.txt"
+    }
+   ],
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "reason": null,
+   "error_excerpt": null,
+   "aux_converged": true,
+   "aux_state_sha256": "9b669cbf852e19e958d5f8aa40496aa30c9788f6d6b97f3f11741cb6b457be43"
+  }
+ ],
+ "replay": {
+  "id": "ctan-memoir-trims",
+  "when_utc": "2026-11-13T10:16:08Z",
+  "got": {
+   "passes": 2,
+   "pdf_sha256": "0fc6cbf46f860f3a8fb9cced89bb4676036ba5557c3284aef6b09136d02efbf1",
+   "auxiliary_sha256": {
+    "trims-example.aux": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   }
+  },
+  "matches": true,
+  "work": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/replay-20261113T101608Z/ctan-memoir-trims",
+  "timings": [
+   {
+    "argv": [
+     "pdflatex",
+     "-no-shell-escape",
+     "-interaction=nonstopmode",
+     "-halt-on-error",
+     "-file-line-error",
+     "-recorder",
+     "-synctex=1",
+     "trims-example.tex"
+    ],
+    "seconds": 0.164357,
+    "log": "engine-pass-1.txt"
+   },
+   {
+    "argv": [
+     "pdflatex",
+     "-no-shell-escape",
+     "-interaction=nonstopmode",
+     "-halt-on-error",
+     "-file-line-error",
+     "-recorder",
+     "-synctex=1",
+     "trims-example.tex"
+    ],
+    "seconds": 0.164186,
+    "log": "engine-pass-2.txt"
+   }
+  ]
+ },
+ "availability_probe_not_selected": {
+  "id": "ctan-akletter-example",
+  "status": "reference_unavailable",
+  "reason": "missing_german_package",
+  "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `german.sty' not found.\n./akletter.tex:19: Emergency stop.\nl.19 ^^M\n./akletter.tex:19:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./akletter.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/akletter/akletter.cls\nDocument Class: akletter 2003/05/31 v1.5i LaTeX letter class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size11.clo))\n\n! LaTeX Error: File `german.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./akletter.tex:19: Emergency stop.\n<read *> \n         \nl.19 ^^M\n        \n./akletter.tex:19:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on akletter.log.\n"
+ }
+}
