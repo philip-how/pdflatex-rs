@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T04:00:13Z**: paid window open.
+Actual UTC checked **2026-11-13T04:26:01Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -24,8 +24,18 @@ bounded source diagnosis of stage2 caption-position/target residuals may
 run in parallel using retained binaries, no Rust build contention or guesses.
 
 Active paid research tasks (do not poll; completion wakes manager):
-- Matching-reference font6 debug run, budget45–60min:
-  node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A8e43a116-7f1f-42d8-9dbf-3d6a69dd75ed
+Matching-reference task8e43a116 COMPLETED65c4f66, research docs merged below.
+Measured p995 -> interior996 -> live neighboring ligature997 (6,0), also
+nextedge ->glue999. Matching pristine reference PDFs/traces/rasters equal
+installed oracle onminimal+4controls; one allocation perturbation measured.
+No production changes. Safe typed physical-state requirement is established;
+fullgeneralallocator scope not yet known. Candidate still HOLD, no guessedfix.
+Prepared comment/doc-only narrowed candidate t3/ligature-fix-known-font6-gap
+1acef17 (runtime1eb8643 unchanged). FONT6-MERGE-DECISION.md proposes deferring
+pre-existing font6 gap for this incremental merge; USER DECISION REQUIRED,
+not automatically approved by manager authority or elapsed time. Do not merge
+until answer; no change to strict gates/full-parity goal. Independent caption
+research continues while waiting.
 - Read-only caption-coordinate diagnosis, budget25–35min, retained binaries:
   node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Ab330a4c6-4153-4e08-95f3-71d076590176
 Both launched from151ddb0 after enabled/bound05:55 pause verification.

@@ -1,0 +1,133 @@
+--- a/texk/web2c/pdftexdir/pdftex.web
++++ b/texk/web2c/pdftexdir/pdftex.web
+@@ -20624,11 +20624,20 @@
+ begin
+     character(cp) := character(#);
+     font(cp) := font(#);
++    print_ln;
++    print("MKV-CALL cp="); print_int(cp);
++    print(" arg="); print_int(#);
++    print(" fin="); print_int(font(#));
++    print_char(","); print_int(character(#));
+     do_subst_font(cp, 1000);
++    print(" fplus="); print_int(font(cp));
++    print(" cplus="); print_int(character(cp));
+     if font(cp) <> font(#) then
+         margin_kern_stretch := margin_kern_stretch + left_pw(#) - left_pw(cp);
+     font(cp) := font(#);
+     do_subst_font(cp, -1000);
++    print(" fminus="); print_int(font(cp));
++    print(" cminus="); print_int(character(cp));
+     if font(cp) <> font(#) then
+         margin_kern_shrink := margin_kern_shrink + left_pw(cp) - left_pw(#);
+ end
+@@ -20637,12 +20646,17 @@
+ begin
+     lp := last_leftmost_char;
+     rp := last_rightmost_char;
++    print_ln;
++    print("MKV-IN lp="); print_int(lp);
++    print(" rp="); print_int(rp); print_ln;
+     fast_get_avail(cp);
+     if lp <> null then
+         cal_margin_kern_var(lp);
+     if rp <> null then
+         cal_margin_kern_var(rp);
+     free_avail(cp);
++    print("MKV-OUT stretch="); print_int(margin_kern_stretch);
++    print(" shrink="); print_int(margin_kern_shrink); print_ln;
+ end
+ 
+ @ Here is |hpack|, which is place where we do font substituting when
+@@ -20866,8 +20880,11 @@
+ function char_pw(p: pointer; side: small_number): scaled;
+ var f: internal_font_number;
+     c: integer;
++    dbg: boolean;
++    r: scaled;
+ begin
+     char_pw := 0;
++    dbg := false;
+     if side = left_side then
+         last_leftmost_char := null
+     else
+@@ -20875,12 +20892,60 @@
+     if p = null then
+         return;
+     if not is_char_node(p) then begin
++        if type(p) = ligature_node then begin
++            dbg := true;
++            print_ln;
++            print("PW-IN p="); print_int(p);
++            print(" w0="); print_int(mem[p].hh.b0);
++            print_char(","); print_int(mem[p].hh.b1);
++            print(" w1="); print_int(mem[p+1].hh.b0);
++            print_char(","); print_int(mem[p+1].hh.b1);
++            print(" w2="); print_int(mem[p+2].hh.b0);
++            print_char(","); print_int(mem[p+2].hh.b1);
++            print(" lo="); print_int(lo_mem_max);
++            print(" hi="); print_int(hi_mem_min);
++            print(" rov="); print_int(rover);
++        end;
+         if type(p) = ligature_node then
+             p := lig_char(p)
+         else
+             return;
++        if dbg then begin
++            print_ln;
++            print("PW-RE p="); print_int(p);
++            print(" q=p="); print_int(p);
++            if p = lo_mem_max then
++                print(" BOUNDARY")
++            else if is_empty(p) then begin
++                print(" FREE size="); print_int(info(p));
++            end
++            else if is_char_node(p) then begin
++                print(" CHAR font="); print_int(font(p));
++                print_char(","); print_int(character(p));
++            end
++            else begin
++                print(" LOW type="); print_int(type(p));
++                print_char(","); print_int(mem[p].hh.b1);
++            end;
++            print(" w1="); print_int(mem[p+1].hh.b0);
++            print_char(","); print_int(mem[p+1].hh.b1);
++            print(" w2="); print_int(mem[p+2].hh.b0);
++            print_char(","); print_int(mem[p+2].hh.b1);
++            print(" lo="); print_int(lo_mem_max);
++            print(" hi="); print_int(hi_mem_min);
++            print(" rov="); print_int(rover);
++            print(" lh="); print_int(mem[p].hh.lh);
++            print(" rh="); print_int(mem[p].hh.rh);
++            print(" lh1="); print_int(mem[p+1].hh.lh);
++            print(" rh1="); print_int(mem[p+1].hh.rh);
++        end;
+     end;
+     f := font(p);
++    if dbg then begin
++        print(" PW-READ f="); print_int(f);
++        print(" cch="); print_int(character(p));
++        print(" quad="); print_int(quad(f));
++    end;
+     if side = left_side then begin
+         c := get_lp_code(f, character(p));
+         last_leftmost_char := p;
+@@ -20889,10 +20954,16 @@
+         c := get_rp_code(f, character(p));
+         last_rightmost_char := p;
+     end;
++    if dbg then begin
++        print(" code="); print_int(c); print_ln;
++    end;
+     if c = 0 then
+         return;
+-    char_pw :=
+-        round_xn_over_d(quad(f), c, 1000);
++    r := round_xn_over_d(quad(f), c, 1000);
++    char_pw := r;
++    if dbg then begin
++        print("PW-RET "); print_int(r); print_ln;
++    end;
+ end;
+ 
+ function new_margin_kern(w: scaled; p: pointer; side: small_number): pointer;
