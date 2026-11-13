@@ -1,3 +1,12 @@
+e7f8e65cbaed6ac470163be4cd5273e42c5ae5f6098f0081e78f3b486db25a71  ./base-size-body.tex
+6745cddc8df1099dadfad5dd798d1670085c2e4d2e0111ed1d73540547839f37  ./base-size-candidate.lines
+1726ad1746f62862eedae1bb6ea14ee855261fcdcae24c043762b47dbff1a857  ./base-size-candidate.log
+def97c97aa20f80b258d9dd2eb2b3ed70343b072cc3c031eeaf012a235488a0b  ./base-size-candidate.out
+647aba58139b1512100a1c87104eeadc32a4adfe5bfdcce7d5417bc6d164e3fd  ./base-size-candidate.tex
+34c3aafa0089d0385a5ed2971fc4d2a9332b35ed88cd1ff9dbb76b1ccb014f27  ./base-size-oracle.lines
+d4b18db9c09b08c78f6c4f17aa631b3a790751e2ff2f237adfa89dd79e2fb0af  ./base-size-oracle.log
+3d919e8e4e20f170f04a6ab2b8e5bc8ec76d1b65f1c01e17a73a8124e7324b17  ./base-size-oracle.out
+86ed3b0fe03da977ddbdf42b73de34e3c154cbefca2a517e023d62ff0b91268f  ./base-size-oracle.tex
 956b64894055cdf5ea70473809d2378f203c708e20d9994f82483c595f8919c7  ./format-build-diff.txt
 48fc8a4c6ddf4e044a01e4c78f98a10dafd6cd6b50aabebac61502a430d98e59  ./format-build-log-tails.txt
 dd23f6aac16097cc79044cebc14510a5f214be141d3e793fb2b8b31a42489d4b  ./format-lifetime/build-lfmt.sha256
@@ -39,3 +48,14 @@ ad6c9036b5d55e65f1d62cbf3fecf995642ed79bbfd20a9c304a2c8ca7842791  ./scalars-tag-
 6aaa0931c473d005e4780965ce524809feb9553c0210d03db855e066397aaf92  ./scalars-tag-oracle.log
 08bc379ab0d96f1cc75095042c889bc94e5d2f5f55684b96ccebd42dc64b5647  ./scalars-tag-oracle.out
 65ccd024daf72f137f5d0fa24791a9ca8b1523aed5da0d65d81b8a6b87843c95  ./scalars-tag-oracle.tex
+30d404e7a73ccf41fa5aba3f717966f18b42629b5e2410d554f1809e9bead970  ./texput.log
+30d317d0b2fef211dae04328fdf4807652e307040b2421c5e8970888b201335c  ./zero-quad-body.tex
+47043043793326a049336db690b676fc19e8bf476433bd9f13a5ed84fbf4dc60  ./zero-quad-candidate.lines
+eeeefe0a7abcc5563a3bbb6663812f7418032b09b4d78b45747de268c6213baa  ./zero-quad-candidate.log
+8bb0618babd7b2d190296e5347a0a8f54ba4fd5891cfd05a2978963de5a6f2a5  ./zero-quad-candidate.out
+07610028eeb53967c18a6821f79011f111cf2ba47dca6e4b0dbc8dd034620adf  ./zero-quad-candidate.tex
+47043043793326a049336db690b676fc19e8bf476433bd9f13a5ed84fbf4dc60  ./zero-quad-oracle.lines
+4695bd897591ba2f37ba54ee15f2e77b5af787abee298c67d30a0f3e90b110d1  ./zero-quad-oracle.log
+336e301b366dd37351be8e8315a9c6bf090f5437e693b9f5b95d9f0953139049  ./zero-quad-oracle.out
+869d2b03fa07329cc3973dac70104363a32b1bcbcf4abff6617c77dc1765c1f2  ./zero-quad-oracle.tex
+3e1c3ae24f35b12af6fed50185a2d9af297590c8dae53236544349e7520e7878  ./zerofont.tfm
