@@ -1,0 +1,470 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T15:35:42Z",
+ "purpose": "Stage-5 arXiv native differential pilot run lock: retained reviewed schema-33 runtime, immutable reference schedule, pristine pinned sources.",
+ "branch": "t3/stage5-native-pilot",
+ "trial_head": "7d0dfb64def0c21561291cc958f6f6fc67b08fae",
+ "source_runtime_proof": {
+  "trial_head": "7d0dfb64def0c21561291cc958f6f6fc67b08fae",
+  "start_head": "7d0dfb64def0c21561291cc958f6f6fc67b08fae",
+  "tested_source": "8aff6133eb5186dfda5a076e78a3fd5fdb409ea1",
+  "engine_merge": "4ed967997d80a23fb87e2d0b69c68b219910e581",
+  "runtime_source": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+  "diff_paths": [],
+  "proof": "git diff {tested_source,engine_merge}..HEAD -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty in every case"
+ },
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+  "binary_sha256": "252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18",
+  "binary_bytes": 63820968,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format_bytes": 11326404,
+  "format_magic": "LRSFMT01",
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "reference": {
+  "protocol": "retained stage-5 pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "source_lock_sha256": "82b11fbf6d5908bff81da28215b89e3631619d0613c29d74334ea403a0719ae2",
+  "reference_results_sha256": "6591336a217442f36480609c9751296add962170fe30f8dda0a9834e84346bb6",
+  "stage5_commands_sha256": "fd4db3d0bae3c97e06e17225e67dc914a44a5ea4c27c87f94757f4163c88366b",
+  "stage5_inventory_sha256": "0ecb5317c8c4a9b00fc69c8052735179da656edb25ea15f06a361dd52c2fa3d2",
+  "raw_manifest_sha256": "bd18bd90eeabfe5ebde44a797470dd4221bde0985d2bb359103a75eb6f4e782e",
+  "raw_manifest_files": 1576,
+  "raw_manifest_self_entries": 0,
+  "raw_manifest_before_passed": true
+ },
+ "disjointness": {
+  "stage5_ids": 20,
+  "stage5_ready": 11,
+  "stage1_pinned": 23,
+  "stage2_pinned": 20,
+  "stage3_pinned": 20,
+  "stage4_pinned": 20,
+  "class_breadth": 8,
+  "overlap": {
+   "stage1": {
+    "overlap": []
+   },
+   "stage2": {
+    "overlap": []
+   },
+   "stage3": {
+    "overlap": []
+   },
+   "stage4": {
+    "overlap": []
+   },
+   "class_breadth": {
+    "overlap": []
+   },
+   "original_eight": {
+    "overlap": []
+   }
+  },
+  "previous_native_pilots": "stage-2/3/4 and class-breadth caches are disjoint; not inspected, polled or rerun",
+  "active_hpack_branch": "not used, inspected or polled"
+ },
+ "staging": [],
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14425",
+   "class": "article",
+   "pages": 5,
+   "passes": 3,
+   "main": "Revised_Template.tex",
+   "archive_sha256": "612541658261232e5da00e635c29aa00093e57eb26fd3b958f209cc24073fa0b",
+   "source_tree_sha256": "822bac2637098f8251c317c947d09f94ef5f8f4814c2e9d4ad3b0a694a273fd0",
+   "prepared_tree_sha256": "822bac2637098f8251c317c947d09f94ef5f8f4814c2e9d4ad3b0a694a273fd0",
+   "reference_pdf_sha256": "61bfd622ec1cd75acc68274b704d9896a99c420d02c6e93f2a7f3de393bc6aed",
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "Revised_Template"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.14425/work/bibtex-1-Revised_Template.txt",
+      "bytes": 182,
+      "sha256": "7f71445bf1a6ada6e51376be48863f9e8f2633a3f6caa125c714124ed7922998"
+     },
+     "timing": {
+      "duration_seconds": 0.016126,
+      "started_utc": "2026-11-13T15:17:04Z",
+      "finished_utc": "2026-11-13T15:17:04Z",
+      "error": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2611.14493",
+   "class": "acmart",
+   "pages": 10,
+   "passes": 3,
+   "main": "main.tex",
+   "archive_sha256": "a9fd6419d5abc217fed56128a1837415cb8506cbbabb3f1af90807c4512579b5",
+   "source_tree_sha256": "4dee498adac68ab3481df45aa123437c86b5911edaf1153c72b6f71c8289ebaf",
+   "prepared_tree_sha256": "4dee498adac68ab3481df45aa123437c86b5911edaf1153c72b6f71c8289ebaf",
+   "reference_pdf_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2611.14424",
+   "class": "article",
+   "pages": 20,
+   "passes": 3,
+   "main": "neurips_2026.tex",
+   "archive_sha256": "6fcb925651d94461d2da4112e8ce9487dda14d07bd8475e9d9025de8b8c1d83c",
+   "source_tree_sha256": "daa1d11ce3f38524f5a12d7b4332a88613937c9b8786a040be0a7bdbda59f4cc",
+   "prepared_tree_sha256": "daa1d11ce3f38524f5a12d7b4332a88613937c9b8786a040be0a7bdbda59f4cc",
+   "reference_pdf_sha256": "2c1cfea7848fdb2d26b94d7f553521c645b010ebd3bbf63b755eca18306ab9a8",
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "neurips_2026"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.14424/work/bibtex-1-neurips_2026.txt",
+      "bytes": 151,
+      "sha256": "9ed55a1bf2122c75c85bd7a0c1847c72fda6669e4b233850456a69a031877b72"
+     },
+     "timing": {
+      "duration_seconds": 0.016016,
+      "started_utc": "2026-11-13T15:16:58Z",
+      "finished_utc": "2026-11-13T15:16:58Z",
+      "error": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2611.14387",
+   "class": "article",
+   "pages": 22,
+   "passes": 3,
+   "main": "acl_latex.tex",
+   "archive_sha256": "e88baeff75d03241b0997e0c73281ddf288d31d2ff462c3744e34e973858098e",
+   "source_tree_sha256": "e507b87bb9b17cd515a96cba52a6f57050bb5a8dc4fca786102cafe4daa254df",
+   "prepared_tree_sha256": "e507b87bb9b17cd515a96cba52a6f57050bb5a8dc4fca786102cafe4daa254df",
+   "reference_pdf_sha256": "e464a66d4d1e8b98c12a88e3190350d950842818a59270ca9285ad7623b9fb90",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2611.14508",
+   "class": "article",
+   "pages": 23,
+   "passes": 2,
+   "main": "main.tex",
+   "archive_sha256": "f4d21fa492541aa2c84688d035b42ff7d78b7372fa125e34a032fb137a692a46",
+   "source_tree_sha256": "0fc963274e094d19f2d5045530643b02e7a3fede5192c76578b01cebfc902152",
+   "prepared_tree_sha256": "0fc963274e094d19f2d5045530643b02e7a3fede5192c76578b01cebfc902152",
+   "reference_pdf_sha256": "313a09b9f17af0dce14cd3b0830dcd0dd7de06847fe552c2f0ed82d8bcdbbc7b",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2611.13433",
+   "class": "elsarticle",
+   "pages": 25,
+   "passes": 4,
+   "main": "biv-glm.tex",
+   "archive_sha256": "7b1a537d1bb6adc64b78ee81b3a6795c301d03a45b7128111a864d02176c3bac",
+   "source_tree_sha256": "08792202c44111052d3e8c1eb4261452e2518c2d2c37cd4f3aefeff2094f7424",
+   "prepared_tree_sha256": "08792202c44111052d3e8c1eb4261452e2518c2d2c37cd4f3aefeff2094f7424",
+   "reference_pdf_sha256": "b0ea9ce28b9c126d9d897f5da6b2c8f9035ecdd6d1e2e9fc92791a94c456060a",
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "biv-glm"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.13433/work/bibtex-1-biv-glm.txt",
+      "bytes": 156,
+      "sha256": "748081cffd810dc6ac9ded95944affb3196fe359255678bb1c1300ccf5ecbfb6"
+     },
+     "timing": {
+      "duration_seconds": 0.016475,
+      "started_utc": "2026-11-13T15:16:48Z",
+      "finished_utc": "2026-11-13T15:16:48Z",
+      "error": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2611.13423",
+   "class": "article",
+   "pages": 28,
+   "passes": 4,
+   "main": "main.tex",
+   "archive_sha256": "b0b18bbcde09b5bedc59cf0a2d260cbd5039535cdd9d59f5e3b2100caf7a6741",
+   "source_tree_sha256": "02b405139c2a96cea328877f83d594fad1b26613130430deb7fb6487308cd1a6",
+   "prepared_tree_sha256": "02b405139c2a96cea328877f83d594fad1b26613130430deb7fb6487308cd1a6",
+   "reference_pdf_sha256": "c91c92863d29c7732e73c01cbe1cb0e7b760ab3ad83b15a5ff7be23d4c5882f7",
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "main"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.13423/work/bibtex-1-main.txt",
+      "bytes": 147,
+      "sha256": "2a461c53cf420e8a4ee94a25f371f30a1384411b573bb0c9d37fdc3f85386f38"
+     },
+     "timing": {
+      "duration_seconds": 0.01573,
+      "started_utc": "2026-11-13T15:16:45Z",
+      "finished_utc": "2026-11-13T15:16:45Z",
+      "error": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2611.14504",
+   "class": "article",
+   "pages": 37,
+   "passes": 3,
+   "main": "paper.tex",
+   "archive_sha256": "7d996ccd30dbc552fbb9e831c583f3d63739f1d7fc253ccde554a7831dc7368f",
+   "source_tree_sha256": "dd63a6481120cd49f8b77ef1c63bf66cdf0969d2ebf38e4ff4f320aec5cac251",
+   "prepared_tree_sha256": "dd63a6481120cd49f8b77ef1c63bf66cdf0969d2ebf38e4ff4f320aec5cac251",
+   "reference_pdf_sha256": "d4eb37912343d1350e93622a728e0ef39805dd931adb37609d753ecc714a97f4",
+   "reference_external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "paper"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.14504/work/bibtex-1-paper.txt",
+      "bytes": 148,
+      "sha256": "c7cf7373d3ecacfef6b6b93d4388ceef60b1c9c8c37a17fa782d7809872815a5"
+     },
+     "timing": {
+      "duration_seconds": 0.01634,
+      "started_utc": "2026-11-13T15:17:22Z",
+      "finished_utc": "2026-11-13T15:17:22Z",
+      "error": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2611.13400",
+   "class": "article",
+   "pages": 38,
+   "passes": 2,
+   "main": "p31_paper2.tex",
+   "archive_sha256": "f99044a77e52da6540ff52bb9e4c382eafb5cdf3fc5f00ec06227430eda9e9e1",
+   "source_tree_sha256": "59cae0f49dbf6064f38addf954e57b8c86fb1276f26d9f965e9129b029454af7",
+   "prepared_tree_sha256": "59cae0f49dbf6064f38addf954e57b8c86fb1276f26d9f965e9129b029454af7",
+   "reference_pdf_sha256": "fa6ac65150f8e81735d2d1849925aca2f8b7cb56373636639463b5acfc634fc6",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2611.14309",
+   "class": "article",
+   "pages": 43,
+   "passes": 3,
+   "main": "acl_latex.tex",
+   "archive_sha256": "a7f991ccd97ecccb6346d4e46802d597da617db9b6118afc6107af984a7a45e1",
+   "source_tree_sha256": "db6af300642abdcf2d14d6eaf45fc0d50beb7197acd4557e915a0301e6b18d1a",
+   "prepared_tree_sha256": "db6af300642abdcf2d14d6eaf45fc0d50beb7197acd4557e915a0301e6b18d1a",
+   "reference_pdf_sha256": "e1e4eae5eee6d1a489f12fd6a695defa38a9fc316717330f17ccd545525a3211",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2611.14505",
+   "class": "article",
+   "pages": 51,
+   "passes": 3,
+   "main": "main.tex",
+   "archive_sha256": "1216bc67f44047a30e6f777c7c47ca61862dfdeb99a08fdf82be7f2140d00a3f",
+   "source_tree_sha256": "a0021ece75ceeaabf368c2947bfea8eef6c1f42fa95d9761f8356c37c0d1afdf",
+   "prepared_tree_sha256": "a0021ece75ceeaabf368c2947bfea8eef6c1f42fa95d9761f8356c37c0d1afdf",
+   "reference_pdf_sha256": "db8cdaf87143f7dd6cbe70d5f61ca885226d9b49c222d9a2bc510f81895697a3",
+   "reference_external_commands": []
+  }
+ ],
+ "counts": {
+  "selected": 20,
+  "reference_ready": 11,
+  "reference_unavailable": 7,
+  "excluded_not_pdflatex": 2,
+  "native_not_run": 20,
+  "ready_passes": 33,
+  "ready_pages": 302,
+  "reference_bibtex_runs": 5,
+  "upstream_source_bbl_cases": 4
+ },
+ "unavailable": [
+  {
+   "id": "arxiv-2611.13327",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `stix.sty' not found."
+  },
+  {
+   "id": "arxiv-2611.14244",
+   "reason": "missing_font_encoding",
+   "first_failure": "/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty:115: Package fontenc Error: Encoding file `t2aenc.def' not found."
+  },
+  {
+   "id": "arxiv-2611.14252",
+   "reason": "source_is_pdf_only_not_tex",
+   "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+  },
+  {
+   "id": "arxiv-2611.14325",
+   "reason": "missing_class",
+   "first_failure": "! LaTeX Error: File `IEEEtran.cls' not found."
+  },
+  {
+   "id": "arxiv-2611.14462",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+  },
+  {
+   "id": "arxiv-2611.14467",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+  },
+  {
+   "id": "arxiv-2611.14491",
+   "reason": "missing_class",
+   "first_failure": "! LaTeX Error: File `IEEEtran.cls' not found."
+  }
+ ],
+ "excluded": [
+  {
+   "id": "arxiv-2611.13451",
+   "declared_compiler": "xelatex",
+   "reason": "declared_compiler_xelatex"
+  },
+  {
+   "id": "arxiv-2611.13460",
+   "declared_compiler": "xelatex",
+   "reason": "declared_compiler_xelatex"
+  }
+ ],
+ "status": "completed",
+ "finished_utc": "2026-11-13T15:44:11Z",
+ "post_manifest": {
+  "files": 1576,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "manifest_sha256": "bd18bd90eeabfe5ebde44a797470dd4221bde0985d2bb359103a75eb6f4e782e",
+  "passed": true
+ },
+ "results_sha256": "180ea5fefa915afcf7ef46d97f131e81674929cb1af56a65dc9cf0a18a2611bd",
+ "counts_actual": {
+  "selected": 20,
+  "reference_ready": 11,
+  "reference_unavailable": 7,
+  "excluded_not_pdflatex": 2,
+  "measured": 11,
+  "verdict": 11,
+  "not_run": 0,
+  "engine_runs": 11,
+  "engine_exit_zero": 11,
+  "gate_target_aux_pass": 7,
+  "gate_pdf_pass": 7,
+  "gate_plus_aux_pass": 7,
+  "target_pass": 10,
+  "aux_pass": 11,
+  "aux_measured": 11,
+  "aux_passes_checked": 33,
+  "pdf_valid": 11,
+  "tex_error_cases": 0,
+  "byte_equal": 0,
+  "no_verdict": 0,
+  "errors": 0,
+  "statuses": {
+   "different": 4,
+   "passed": 7
+  },
+  "reference_pages_locked": 302,
+  "reference_pages_measured": 302,
+  "reference_pages_with_verdict": 302,
+  "candidate_pages_emitted": 302,
+  "candidate_pages_measured": 302,
+  "candidate_external_tool_runs": 0,
+  "reference_bibtex_runs": 5,
+  "candidate_prepared_unchanged": 11,
+  "source_unchanged": 11,
+  "reference_unchanged": 11
+ },
+ "raw_candidate_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13",
+ "raw_candidate_manifest": {
+  "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/raw-sha256.txt",
+  "files": 996,
+  "self_entries": 0,
+  "sha256": "4fd0aae53449e6d85cb9ef4cb2f4b4072bb18842c2abb169846c65630a312082",
+  "verified": true
+ },
+ "report": "docs/trial/CORPUS-STAGE5-NATIVE-PILOT-2026-11-13.md",
+ "artifacts": {
+  "runner": "docs/trial/corpus-stage5-native-pilot-2026-11-13/run_native_pilot.py",
+  "results": "docs/trial/corpus-stage5-native-pilot-2026-11-13/results.json",
+  "commands": "docs/trial/corpus-stage5-native-pilot-2026-11-13/commands.sh",
+  "sha256sums": "docs/trial/corpus-stage5-native-pilot-2026-11-13/SHA256SUMS"
+ }
+}

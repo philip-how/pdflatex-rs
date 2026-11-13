@@ -1,0 +1,1456 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T15:44:10Z",
+ "selection": {
+  "stage5_reference_ready": [
+   "arxiv-2611.14425",
+   "arxiv-2611.14493",
+   "arxiv-2611.14424",
+   "arxiv-2611.14387",
+   "arxiv-2611.14508",
+   "arxiv-2611.13433",
+   "arxiv-2611.13423",
+   "arxiv-2611.14504",
+   "arxiv-2611.13400",
+   "arxiv-2611.14309",
+   "arxiv-2611.14505"
+  ],
+  "count": 11,
+  "preflight_counts": {
+   "selected": 20,
+   "reference_ready": 11,
+   "reference_unavailable": 7,
+   "excluded_not_pdflatex": 2,
+   "native_not_run": 20,
+   "ready_passes": 33,
+   "ready_pages": 302,
+   "reference_bibtex_runs": 5,
+   "upstream_source_bbl_cases": 4
+  },
+  "unavailable": [
+   {
+    "id": "arxiv-2611.13327",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `stix.sty' not found."
+   },
+   {
+    "id": "arxiv-2611.14244",
+    "reason": "missing_font_encoding",
+    "first_failure": "/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty:115: Package fontenc Error: Encoding file `t2aenc.def' not found."
+   },
+   {
+    "id": "arxiv-2611.14252",
+    "reason": "source_is_pdf_only_not_tex",
+    "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+   },
+   {
+    "id": "arxiv-2611.14325",
+    "reason": "missing_class",
+    "first_failure": "! LaTeX Error: File `IEEEtran.cls' not found."
+   },
+   {
+    "id": "arxiv-2611.14462",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+   },
+   {
+    "id": "arxiv-2611.14467",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+   },
+   {
+    "id": "arxiv-2611.14491",
+    "reason": "missing_class",
+    "first_failure": "! LaTeX Error: File `IEEEtran.cls' not found."
+   }
+  ],
+  "excluded": [
+   {
+    "id": "arxiv-2611.13451",
+    "declared_compiler": "xelatex",
+    "reason": "declared_compiler_xelatex"
+   },
+   {
+    "id": "arxiv-2611.13460",
+    "declared_compiler": "xelatex",
+    "reason": "declared_compiler_xelatex"
+   }
+  ],
+  "upstream_source_bbl_cases": [
+   "arxiv-2611.14309",
+   "arxiv-2611.14493",
+   "arxiv-2611.14505",
+   "arxiv-2611.14508"
+  ],
+  "dedup": {
+   "stage1": {
+    "overlap": []
+   },
+   "stage2": {
+    "overlap": []
+   },
+   "stage3": {
+    "overlap": []
+   },
+   "stage4": {
+    "overlap": []
+   },
+   "class_breadth": {
+    "overlap": []
+   },
+   "original_eight": {
+    "overlap": []
+   }
+  }
+ },
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+  "binary_sha256": "252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18",
+  "binary_bytes": 63820968,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format_bytes": 11326404,
+  "format_magic": "LRSFMT01",
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  },
+  "source_runtime": {
+   "trial_head": "7d0dfb64def0c21561291cc958f6f6fc67b08fae",
+   "start_head": "7d0dfb64def0c21561291cc958f6f6fc67b08fae",
+   "tested_source": "8aff6133eb5186dfda5a076e78a3fd5fdb409ea1",
+   "engine_merge": "4ed967997d80a23fb87e2d0b69c68b219910e581",
+   "runtime_source": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+   "diff_paths": [],
+   "proof": "git diff {tested_source,engine_merge}..HEAD -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty in every case"
+  },
+  "note": "retained reviewed debug binary; no build, format rebuild or sibling binary"
+ },
+ "reference_protocol": {
+  "note": "retained stage-5 pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "artifacts": "immutable stage-5 arXiv intake",
+  "reference_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13",
+  "source_lock_sha256": "82b11fbf6d5908bff81da28215b89e3631619d0613c29d74334ea403a0719ae2",
+  "reference_results_sha256": "6591336a217442f36480609c9751296add962170fe30f8dda0a9834e84346bb6",
+  "raw_manifest_sha256": "bd18bd90eeabfe5ebde44a797470dd4221bde0985d2bb359103a75eb6f4e782e",
+  "passes_total": 33,
+  "pages_total": 302,
+  "reference_bibtex_runs": 5
+ },
+ "counts": {
+  "selected": 20,
+  "reference_ready": 11,
+  "reference_unavailable": 7,
+  "excluded_not_pdflatex": 2,
+  "measured": 11,
+  "verdict": 11,
+  "not_run": 0,
+  "engine_runs": 11,
+  "engine_exit_zero": 11,
+  "gate_target_aux_pass": 7,
+  "gate_pdf_pass": 7,
+  "gate_plus_aux_pass": 7,
+  "target_pass": 10,
+  "aux_pass": 11,
+  "aux_measured": 11,
+  "aux_passes_checked": 33,
+  "pdf_valid": 11,
+  "tex_error_cases": 0,
+  "byte_equal": 0,
+  "no_verdict": 0,
+  "errors": 0,
+  "statuses": {
+   "different": 4,
+   "passed": 7
+  },
+  "reference_pages_locked": 302,
+  "reference_pages_measured": 302,
+  "reference_pages_with_verdict": 302,
+  "candidate_pages_emitted": 302,
+  "candidate_pages_measured": 302,
+  "candidate_external_tool_runs": 0,
+  "reference_bibtex_runs": 5,
+  "candidate_prepared_unchanged": 11,
+  "source_unchanged": 11,
+  "reference_unchanged": 11
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14425",
+   "status": "different",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 5,
+   "candidate_pages": 5,
+   "gate_pdf_passed": false,
+   "gate_plus_aux_passed": false,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": false,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "Revised_Template.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "Revised_Template.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "Revised_Template.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [],
+   "reference_sha256": "61bfd622ec1cd75acc68274b704d9896a99c420d02c6e93f2a7f3de393bc6aed",
+   "candidate_sha256": "8cc50657cfc1f29a79a8a5022e741cc93f1d9b176920516bc46366859fd375da",
+   "candidate_bytes": 2887274,
+   "reference_bytes": 2670514,
+   "candidate_warnings_count": 6,
+   "first_aux_difference": null,
+   "first_gate_divergence": {
+    "kind": "page",
+    "page": 4,
+    "counts": {
+     "raster": 1
+    },
+    "details": [],
+    "reference_glyphs": 4715,
+    "candidate_glyphs": 4715
+   },
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 68.297,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14425/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14425/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14425/candidate/Revised_Template.pdf"
+  },
+  {
+   "id": "arxiv-2611.14493",
+   "status": "different",
+   "class": "acmart",
+   "passes": 3,
+   "reference_pages": 10,
+   "candidate_pages": 10,
+   "gate_pdf_passed": false,
+   "gate_plus_aux_passed": false,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": false,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [
+    1,
+    2,
+    3
+   ],
+   "reference_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+   "candidate_sha256": "076b46cfcf503bfeec9994ca1245655d53c3646cad3be903c6d3b7c87c22434c",
+   "candidate_bytes": 596973,
+   "reference_bytes": 577493,
+   "candidate_warnings_count": 21,
+   "first_aux_difference": null,
+   "first_gate_divergence": {
+    "kind": "page",
+    "page": 1,
+    "counts": {
+     "text": 3
+    },
+    "details": [
+     {
+      "kind": "text",
+      "operation": "replace",
+      "reference": "\u2219",
+      "candidate": "\u2022 ",
+      "reference_index": 3895,
+      "candidate_index": 3895,
+      "bbox": [
+       333.77099609375,
+       577.75830078125,
+       338.3797302246094,
+       586.7246704101562
+      ],
+      "hint": "Check missing/incorrect glyphs, macro expansion, ligatures, or text order."
+     },
+     {
+      "kind": "text",
+      "operation": "replace",
+      "reference": "\u2219",
+      "candidate": "\u2022 ",
+      "reference_index": 3975,
+      "candidate_index": 3976,
+      "bbox": [
+       333.7710266113281,
+       599.67626953125,
+       338.3797607421875,
+       608.6426391601562
+      ],
+      "hint": "Check missing/incorrect glyphs, macro expansion, ligatures, or text order."
+     },
+     {
+      "kind": "text",
+      "operation": "replace",
+      "reference": "\u2219",
+      "candidate": "\u2022 ",
+      "reference_index": 4100,
+      "candidate_index": 4102,
+      "bbox": [
+       333.7710266113281,
+       632.5523071289062,
+       338.3797607421875,
+       641.5186767578125
+      ],
+      "hint": "Check missing/incorrect glyphs, macro expansion, ligatures, or text order."
+     }
+    ],
+    "reference_glyphs": 4447,
+    "candidate_glyphs": 4450
+   },
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [
+     "main.bbl"
+    ],
+    "candidate_initial_aux": [
+     "main.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "main.bbl": 6381
+    }
+   },
+   "elapsed_seconds": 30.383,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14493/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14493/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14493/candidate/main.pdf"
+  },
+  {
+   "id": "arxiv-2611.14424",
+   "status": "passed",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 20,
+   "candidate_pages": 20,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "neurips_2026.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "neurips_2026.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "neurips_2026.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [],
+   "reference_sha256": "2c1cfea7848fdb2d26b94d7f553521c645b010ebd3bbf63b755eca18306ab9a8",
+   "candidate_sha256": "724644050e630850ddfcd1e5032d8e774de8da297a9642599c849f559ede7e0f",
+   "candidate_bytes": 631213,
+   "reference_bytes": 632043,
+   "candidate_warnings_count": 5,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 29.058,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14424/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14424/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14424/candidate/neurips_2026.pdf"
+  },
+  {
+   "id": "arxiv-2611.14387",
+   "status": "passed",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 22,
+   "candidate_pages": 22,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [],
+   "external_source_owned": [],
+   "reference_sha256": "e464a66d4d1e8b98c12a88e3190350d950842818a59270ca9285ad7623b9fb90",
+   "candidate_sha256": "bb24e6ba73eef02e7c7b8bd296d4222245cc6c549b14b9699b7fbbfaafbf4faf",
+   "candidate_bytes": 1055755,
+   "reference_bytes": 1055637,
+   "candidate_warnings_count": 59,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 43.395,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14387/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14387/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14387/candidate/acl_latex.pdf"
+  },
+  {
+   "id": "arxiv-2611.14508",
+   "status": "different",
+   "class": "article",
+   "passes": 2,
+   "reference_pages": 23,
+   "candidate_pages": 23,
+   "gate_pdf_passed": false,
+   "gate_plus_aux_passed": false,
+   "target_passed": false,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": false,
+   "aux_passed": true,
+   "aux_passes_completed": 2,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 2,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2
+   ],
+   "external_source_owned": [
+    1,
+    2
+   ],
+   "reference_sha256": "313a09b9f17af0dce14cd3b0830dcd0dd7de06847fe552c2f0ed82d8bcdbbc7b",
+   "candidate_sha256": "ec63113f2e0847fc265a685cfa1c2b3f423faec13a6938e797c05b15854e033c",
+   "candidate_bytes": 622137,
+   "reference_bytes": 622089,
+   "candidate_warnings_count": 5,
+   "first_aux_difference": null,
+   "first_gate_divergence": {
+    "kind": "page",
+    "page": 22,
+    "counts": {
+     "glyph_position": 3
+    },
+    "details": [
+     {
+      "kind": "glyph_position",
+      "char": "e",
+      "bbox": [
+       359.585693359375,
+       515.3067016601562,
+       364.44024658203125,
+       526.2158203125
+      ],
+      "differences": {
+       "origin": {
+        "reference": [
+         359.585693359375,
+         524.0339965820312
+        ],
+        "candidate": [
+         359.5747985839844,
+         524.0339965820312
+        ]
+       }
+      },
+      "displacement_points": [
+       -0.010894775390625,
+       0.0
+      ],
+      "hint": "Check glyph metrics, kerning, glue, line breaking, and baseline placement."
+     },
+     {
+      "kind": "glyph_position",
+      "char": "t",
+      "bbox": [
+       368.74932861328125,
+       515.3067016601562,
+       372.99298095703125,
+       526.2158203125
+      ],
+      "differences": {
+       "origin": {
+        "reference": [
+         368.74932861328125,
+         524.0339965820312
+        ],
+        "candidate": [
+         368.7384338378906,
+         524.0339965820312
+        ]
+       }
+      },
+      "displacement_points": [
+       -0.010894775390625,
+       0.0
+      ],
+      "hint": "Check glyph metrics, kerning, glue, line breaking, and baseline placement."
+     },
+     {
+      "kind": "glyph_position",
+      "char": " ",
+      "bbox": [
+       372.99298095703125,
+       515.3067016601562,
+       376.6257019042969,
+       526.2158203125
+      ],
+      "differences": {
+       "origin": {
+        "reference": [
+         372.99298095703125,
+         524.0339965820312
+        ],
+        "candidate": [
+         372.9820861816406,
+         524.0339965820312
+        ]
+       }
+      },
+      "displacement_points": [
+       -0.010894775390625,
+       0.0
+      ],
+      "hint": "Check glyph metrics, kerning, glue, line breaking, and baseline placement."
+     }
+    ],
+    "reference_glyphs": 3222,
+    "candidate_glyphs": 3222
+   },
+   "first_target_divergence": {
+    "page": 22,
+    "reference_tokens": 3972,
+    "candidate_tokens": 3970,
+    "first_different_byte": 12786,
+    "missing_from": null
+   },
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [
+     "main.bbl"
+    ],
+    "candidate_initial_aux": [
+     "main.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "main.bbl": 13668
+    }
+   },
+   "elapsed_seconds": 25.19,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14508/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14508/candidate/engine-pass-2.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14508/candidate/main.pdf"
+  },
+  {
+   "id": "arxiv-2611.13433",
+   "status": "passed",
+   "class": "elsarticle",
+   "passes": 4,
+   "reference_pages": 25,
+   "candidate_pages": 25,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 4,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 4,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "biv-glm.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "biv-glm.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "biv-glm.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "biv-glm.tex"
+     ],
+     "log": "engine-pass-4.txt",
+     "pass": 4
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "external_source_owned": [],
+   "reference_sha256": "b0ea9ce28b9c126d9d897f5da6b2c8f9035ecdd6d1e2e9fc92791a94c456060a",
+   "candidate_sha256": "0215083cbf4e0b8b045df0a2bf5cd544cf4b5d575623bfb142eef42dfc7e5f3a",
+   "candidate_bytes": 462451,
+   "reference_bytes": 462522,
+   "candidate_warnings_count": 9,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 51.016,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13433/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13433/candidate/engine-pass-4.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13433/candidate/biv-glm.pdf"
+  },
+  {
+   "id": "arxiv-2611.13423",
+   "status": "passed",
+   "class": "article",
+   "passes": 4,
+   "reference_pages": 28,
+   "candidate_pages": 28,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 4,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 4,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-4.txt",
+     "pass": 4
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "external_source_owned": [],
+   "reference_sha256": "c91c92863d29c7732e73c01cbe1cb0e7b760ab3ad83b15a5ff7be23d4c5882f7",
+   "candidate_sha256": "cc5465de76b0b0278052c6e0c77f3eedc5ac898f858a3fb3bb8a27898e15a54e",
+   "candidate_bytes": 614422,
+   "reference_bytes": 614400,
+   "candidate_warnings_count": 1,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 53.532,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13423/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13423/candidate/engine-pass-4.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13423/candidate/main.pdf"
+  },
+  {
+   "id": "arxiv-2611.14504",
+   "status": "passed",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 37,
+   "candidate_pages": 37,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "paper.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "paper.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "paper.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [],
+   "reference_sha256": "d4eb37912343d1350e93622a728e0ef39805dd931adb37609d753ecc714a97f4",
+   "candidate_sha256": "342c6ce95d19d64c185f71c5c53f6c45b5a32104f824c141e23423d37c8a0721",
+   "candidate_bytes": 10253427,
+   "reference_bytes": 10250973,
+   "candidate_warnings_count": 4,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 97.811,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14504/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14504/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14504/candidate/paper.pdf"
+  },
+  {
+   "id": "arxiv-2611.13400",
+   "status": "passed",
+   "class": "article",
+   "passes": 2,
+   "reference_pages": 38,
+   "candidate_pages": 38,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 2,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 2,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "p31_paper2.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "p31_paper2.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [],
+   "external_source_owned": [],
+   "reference_sha256": "fa6ac65150f8e81735d2d1849925aca2f8b7cb56373636639463b5acfc634fc6",
+   "candidate_sha256": "407c9a1bd8b1615851175ddded59fb3162c41ddeeae1d2d451a8bbe92d8ca27e",
+   "candidate_bytes": 959886,
+   "reference_bytes": 948579,
+   "candidate_warnings_count": 10,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 55.703,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13400/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13400/candidate/engine-pass-2.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.13400/candidate/p31_paper2.pdf"
+  },
+  {
+   "id": "arxiv-2611.14309",
+   "status": "passed",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 43,
+   "candidate_pages": 43,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "acl_latex.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [
+    1,
+    2,
+    3
+   ],
+   "reference_sha256": "e1e4eae5eee6d1a489f12fd6a695defa38a9fc316717330f17ccd545525a3211",
+   "candidate_sha256": "7bdb3e2feaba6c64d6907e1a39fb268af8aec1f3a45c42fcafcd033ab3ad80f1",
+   "candidate_bytes": 1263463,
+   "reference_bytes": 1259670,
+   "candidate_warnings_count": 36,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [
+     "acl_latex.bbl"
+    ],
+    "candidate_initial_aux": [
+     "acl_latex.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "acl_latex.bbl": 37862
+    }
+   },
+   "elapsed_seconds": 60.797,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14309/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14309/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14309/candidate/acl_latex.pdf"
+  },
+  {
+   "id": "arxiv-2611.14505",
+   "status": "different",
+   "class": "article",
+   "passes": 3,
+   "reference_pages": 51,
+   "candidate_pages": 51,
+   "gate_pdf_passed": false,
+   "gate_plus_aux_passed": false,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": false,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [
+    1,
+    2,
+    3
+   ],
+   "external_source_owned": [
+    1,
+    2,
+    3
+   ],
+   "reference_sha256": "db8cdaf87143f7dd6cbe70d5f61ca885226d9b49c222d9a2bc510f81895697a3",
+   "candidate_sha256": "5c1db8809ef1452ca6e1db6741bb98806e84de123194db2c77cda343f98ccdd9",
+   "candidate_bytes": 1479896,
+   "reference_bytes": 1480610,
+   "candidate_warnings_count": 29,
+   "first_aux_difference": null,
+   "first_gate_divergence": {
+    "kind": "document_or_structure",
+    "issue": "document_semantics",
+    "details": [
+     {
+      "path": "/catalog//Names//Dests//Kids[1]//Kids[3]//Kids[1]//Names[7]//D[2]/number",
+      "reference": "471.572",
+      "candidate": "472.899"
+     },
+     {
+      "path": "/catalog//Names//Dests//Kids[1]//Kids[3]//Kids[1]//Names[7]//D[3]/number",
+      "reference": "4179.468",
+      "candidate": "98.771"
+     }
+    ]
+   },
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [
+     "main.bbl"
+    ],
+    "candidate_initial_aux": [
+     "main.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "main.bbl": 37797
+    }
+   },
+   "elapsed_seconds": 42.321,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14505/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14505/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/cases/arxiv-2611.14505/candidate/main.pdf"
+  }
+ ],
+ "raw_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13",
+ "not_claimed": [
+  "100-document milestone",
+  "76 native passes",
+  "65 native passes",
+  "full combined corpus",
+  "performance measurement",
+  "reference rerun or new reference hash",
+  "TRIP/e-TRIP",
+  "normalization or gate exemptions",
+  "all-pages exactness beyond measured pages",
+  "whole-PDF byte identity"
+ ]
+}
