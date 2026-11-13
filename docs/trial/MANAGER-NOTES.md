@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T20:58:09Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T21:10:03Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,17 +17,19 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active SolHIGH bibliography-fix review; completion wakes/no polling.
-No activeengineers. Sourcecandidateec21336UNMERGEDpendingGO.
+One active DeepSeek stage7reference intake; completion wakes/no polling.
+No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- FocusedHIGH ec21336 vs459ee90,15–25min/3mincheckpoint, WEBthirdnormal-kern
-  legalgluebreakclause/explicitkernseparatepath/autobreaking/controloracle;
-  focusedunit+2ignoredrealformat tests/inspectsupplied549suite+onepaperproof.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A0af702c6-3247-4a4e-811d-80003ebfce55
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
-  No broadrepeat/corpuswaiver or retainedbinary/formatoverwrite.
+- Stage7REFERENCE-ONLY30newsourceintakeIDs:10untouchedstage6metadata+20new
+  fixedofficialarxivquery, allselectedbeforeoutcomes/dedupallattemptedversions,
+  35–45min/5mincheckpoint;20MiBeach100MiBarchives2GiBextract cap/noinstall.
+  Actualreadyadds89, need11for100REFERENCE-ready notnativeacceptance.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A19bf8507-2833-4846-aca8-95b34214d945
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified21:10:03Z.
+  No native/Rustbuild/formatbuild/oldcases/comparerchanges. Selectionfailures
+  retained; 10intentionalmetadataoverlapNOTpriorattemptedsourceoverlap.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -48,6 +50,21 @@ SHAcaf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9.
 Report BIBLIOGRAPHY-LINEBREAK-05280-2026-11-13.md, rawbibliography-linebreak-
 05280-2026-11-13/36selfexcludedmanifestb7fe6d21e30b8fa765d38b1cf53273d39cae1b65be326b4a27de2a6364642a49.
 Parentverified36raw+6committedhashes, no sourceGO yet. UNMERGEDpendingHIGH.
+
+HIGH0af702c6 GOec21336 /var/tmp/review-ec21336/REVIEW.md: focusedunit+2ignored
+tests/18freshoraclecontrols/15freshPDFpairs+retainedpapercompare pass; source
+thirdclause/explicitkern/autobreaking directlyconfirmed, no newregression.
+Merged5b8d6b4 withENTIREengine/test/scripts/bench/vendor/Cargo BYTEIDENTICAL
+to reviewedcandidate/tested520826c; notes/PLANpreserved; no newsuite needed.
+Review notedoriginalpass1auxbytesnotpersisted, onlyhashrecords. Managerclosed
+withONEfresh20page2passsource-onlyreplay;ALL22suffixflags/4presentfilepairs
+byte/hash exact, strictgate+targetpass,0errors/tools, same3f555a91...PDF.
+Proof docs/trial/linebreak-05280-aux-proof-2026-11-13/ andnewHOMEcachematching
+name; originalhistoricalproofnotrewritten. Source/harnessunchanged.
+549binary ~/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm
+SHAcaf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9.
+Format33a14707ec... unchanged. Python71pass1skip unchanged. Currentcorpusnot
+freshcombined89/100;08149stillnoverdict/14505RED/font6knownscopeonly.
 
 Nestedtask75d0e99b COMPLETE96d978c docs/reprosONLY merged604411d; engine/
 harness/format/schema unchanged. Parentverified386rawhashes+7reportlocalhashes.
@@ -156,6 +173,11 @@ publiccomparer gate+target PASS at /var/tmp/fontattr-merged-harness-14493/.
 Notnewenginecompile/corpusproof, source+binary exactretained548 above.
 
 ## Current merged engine / retained artifacts
+
+Currenttrial5b8d6b4 exactreviewedec21336/tested520826c: Rust549/0/23,
+Python71pass1skip/schema33, sourceartifactandfreshauxproofabove. Currentbinary
+bibline-05280-target/debug/lrs-vm SHAcaf5fe6e..., currentgenuine33format
+pdf-font-attributes-2026-11-13/pdflatex.lfmt SHAa14707ec... (paths below).
 
 Trialeda34a8 mergesreviewed2708ae91/testeddbb4afe: Rust548/0/21,
 schema33unchanged; Python71passed1skip (reviewedb88bcaf). Bothfontprimitives

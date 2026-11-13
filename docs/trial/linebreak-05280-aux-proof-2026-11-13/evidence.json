@@ -1,0 +1,87 @@
+{
+  "case": {
+    "id": "arxiv-2301.05280",
+    "status": "passed",
+    "class": "article",
+    "passes": 2,
+    "reference_pages": 20,
+    "candidate_pages": 20,
+    "gate_pdf_passed": true,
+    "gate_plus_aux_passed": true,
+    "target_passed": true,
+    "near_passed": true,
+    "visual_exact": true,
+    "structure_exact": true,
+    "aux_passed": true,
+    "aux_passes_completed": 2,
+    "aux_difference_count": 0,
+    "aux_match_by_pass": [
+      true,
+      true
+    ],
+    "final_aux_bytes_equal": true,
+    "byte_equal": false,
+    "engine_exit": 0,
+    "engine_passes": 2,
+    "candidate_commands": [
+      {
+        "argv": [
+          "/home/philip/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "main.tex"
+        ],
+        "log": "engine-pass-1.txt",
+        "pass": 1
+      },
+      {
+        "argv": [
+          "/home/philip/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "main.tex"
+        ],
+        "log": "engine-pass-2.txt",
+        "pass": 2
+      }
+    ],
+    "pdf_valid": true,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "external_replay_passes": [],
+    "external_source_owned": [],
+    "reference_sha256": "d178ce0f4a08e8f26d6fba2661890611104e37e1c084b06305268b37b67e0cfa",
+    "candidate_sha256": "3f555a91f1876b1f5937e4ce24c209dee124c895717d053543d559cb80dba781",
+    "candidate_bytes": 431813,
+    "reference_bytes": 432013,
+    "candidate_warnings_count": 3,
+    "first_aux_difference": null,
+    "first_gate_divergence": null,
+    "first_target_divergence": null,
+    "first_font_divergence": null,
+    "source_only": {
+      "source_owned_aux": [],
+      "candidate_initial_aux": [],
+      "prepass1_names_equal_pristine_source": true,
+      "prepass1_bytes_equal_pristine_source": true,
+      "prepass1_sha256": {},
+      "output_pdf_seed": false,
+      "source_owned_aux_bytes": {}
+    },
+    "elapsed_seconds": 9.235,
+    "source_unchanged": true,
+    "prepared_unchanged": true,
+    "reference_unchanged": true,
+    "error": null,
+    "case_json": "/home/philip/.cache/latex-rs-build-tmp/linebreak-05280-aux-proof-2026-11-13/cases/arxiv-2301.05280/case.json",
+    "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/linebreak-05280-aux-proof-2026-11-13/cases/arxiv-2301.05280/candidate/engine-pass-2.txt",
+    "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/linebreak-05280-aux-proof-2026-11-13/cases/arxiv-2301.05280/candidate/main.pdf"
+  },
+  "present_byte_pairs": 4,
+  "suffix_flags": 22,
+  "raw_files": 31,
+  "raw_manifest": "/home/philip/.cache/latex-rs-build-tmp/linebreak-05280-aux-proof-2026-11-13/raw-sha256.txt",
+  "raw_manifest_sha256": "e9a0879c11132aa4910f0d8a9227b66ce3078d67c2bb1f54ee376dca63e5e08a"
+}
