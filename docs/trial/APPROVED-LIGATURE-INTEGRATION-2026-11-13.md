@@ -117,6 +117,13 @@ matched their locked bytes at the exact pass number.  Candidate log error
 counts were zero in all four cases and all four PDFs validated (PyMuPDF +
 pikepdf).  Byte equality was 0/4, which is not required and is not claimed.
 
+Final auxiliary byte sizes (reference candidate bytes were compared equal;
+exact SHA-256 values for every final file are in `stage2-cases/*.json`):
+14043 `main.aux` 7,236 / `main.bbl` 7,908 / `main.out` 2,175; 14480
+`Pterodactyl_1020Group.aux` 6,379 / `.bbl` 6,545 / `.out` 1,671; 14333
+`main.aux` 18,852 / `main.bbl` 10,128 / `main.out` 6,371; 14515
+`main.aux` 38,807 / `main.bbl` 21,150 / `main.out` 2,592.
+
 Per-case specifics:
 
 - 2611.14043 (3 passes): gate, target and aux now pass; external
