@@ -78,6 +78,21 @@ def _number(value) -> str:
     return str(number.normalize()) if number else "0"
 
 
+def _resource_identity(resources, owner, key="/Resources"):
+    """Stable traversal identity for one resource dictionary.
+
+    Indirect dictionaries use their source object identity. A direct dictionary
+    has no source object number, so the owning indirect object and key identify
+    it. These tuples only guard traversal within one inspection; they are never
+    returned in the compared envelope.
+    """
+    if isinstance(resources, pikepdf.Object) and resources.is_indirect:
+        return ("indirect", resources.objgen)
+    if owner is None:
+        raise ValueError("Direct PDF resource dictionary has no owner")
+    return ("direct", owner, key)
+
+
 class Envelope:
     def __init__(self, path):
         self.pdf = pikepdf.open(path, attempt_recovery=False)
@@ -150,14 +165,14 @@ class Envelope:
         outline = self.pdf.Root.get("/Outlines", {})
         return {"catalog": catalog, "custom_info": info, "outline_tree": siblings(outline.get("/First"))}
 
-    def resources(self, resources, stack=(), resource_stack=()):
+    def resources(self, resources, stack=(), resource_stack=(), *, identity=None, owner):
         if len(stack) > 50:
             raise ValueError("Nested PDF forms exceed inspection budget")
-        identity = resources.objgen if isinstance(resources, pikepdf.Object) else (0, 0)
-        if identity != (0, 0):
-            if identity in resource_stack:
-                return {"resource_dictionary_back_reference": len(resource_stack) - resource_stack.index(identity)}
-            resource_stack = (*resource_stack, identity)
+        if identity is None:
+            identity = _resource_identity(resources, owner)
+        if identity in resource_stack:
+            return {"resource_dictionary_back_reference": len(resource_stack) - resource_stack.index(identity)}
+        resource_stack = (*resource_stack, identity)
         result = {"other": self.canonical(pikepdf.Dictionary({k: v for k, v in resources.items()
                                                              if k not in {"/Font", "/XObject", "/ProcSet"}})),
                   "forms": [], "images": [], "type3_fonts": []}
@@ -171,9 +186,19 @@ class Envelope:
                     # share a common pool. That does not execute a recursive Do.
                     result["forms"].append({"resource_back_reference": len(stack) - stack.index(obj.objgen)})
                     continue
+                if "/Resources" in obj:
+                    nested = obj.get("/Resources")
+                    nested_identity = None
+                else:
+                    # A form without its own /Resources inherits the exact
+                    # dictionary being inspected; reuse its identity so sibling
+                    # forms cannot enumerate the same pool as a permutation.
+                    nested = resources
+                    nested_identity = identity
                 result["forms"].append({"properties": self.canonical(obj.stream_dict,
                     omit={"/Length", "/Filter", "/DecodeParms", "/Resources", "/BBox", "/Matrix", "/Type", "/Subtype", "/FormType"}),
-                    "resources": self.resources(obj.get("/Resources", resources), (*stack, obj.objgen), resource_stack)})
+                    "resources": self.resources(nested, (*stack, obj.objgen), resource_stack,
+                                                identity=nested_identity, owner=("form", obj.objgen))})
             elif obj.get("/Subtype") == pikepdf.Name.Image:
                 result["images"].append(self.canonical(obj.stream_dict, omit={"/Length", "/Filter", "/DecodeParms"}))
             else:
@@ -219,12 +244,13 @@ class Envelope:
         # A direct dict copy avoids replacing the page itself with a page index.
         extra = self.canonical(pikepdf.Dictionary({k: v for k, v in obj.items() if k not in known}))
         resources = page.Resources
+        owner = ("page", obj.objgen)
         self.check_form_calls(page, resources)
         annotations = []
         for annot in obj.get("/Annots", []):
             # /P points back to this page. /NM and /M are technical identity/date.
             annotations.append(self.canonical(annot, omit={"/P", "/NM", "/M"}))
-        return {"extra": extra, "render_resources": self.resources(resources), "annotation_objects": annotations}
+        return {"extra": extra, "render_resources": self.resources(resources, owner=owner), "annotation_objects": annotations}
 
 
 @lru_cache(maxsize=512)
