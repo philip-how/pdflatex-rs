@@ -44,10 +44,11 @@ python3 "$HERE/run_union_cases.py" --output "$CACHE" --timeout 120 2>&1 | tee "$
 cd "$CACHE"
 find . -type f ! -name raw-sha256.txt -printf '%P\0' | sort -z | xargs -0 \
   sha256sum > raw-sha256.txt
-!(grep -q 'raw-sha256.txt' raw-sha256.txt)
+if grep -q 'raw-sha256.txt' raw-sha256.txt; then
+  echo 'raw manifest lists itself' >&2
+  exit 1
+fi
 sha256sum -c raw-sha256.txt >/dev/null
 sha256sum raw-sha256.txt
 cd "$ROOT"
-sha256sum "$HERE"/run_union_cases.py "$HERE"/commands.sh \
-  "$HERE"/results-summary.json "$HERE"/pass-proof.tsv "$HERE"/aux-proof.tsv \
-  "$HERE"/manifest.sha256 > /dev/null
+(cd "$HERE" && sha256sum -c manifest.sha256 >/dev/null)
