@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T18:44:14Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T19:18:34Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,20 +17,33 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek nested-destination engineer; completion wakes/no polling.
+One active SolHIGH diagnosis audit; completion wakes/no polling. No engineers.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Source-exact14505nested-transform destination, launched18:44Z,
-  45–60min/5mincheckpoint; current548baselinefirst, reduceactualsidewaystable+
-  adjustbox/label, FIRSTwrongmatrix/rectscalarbeforegenericfix. Sourceproofor
-  honestboundeddiagnosis; no guessedcoordinates/sourceexception.
-  node:delegated-task:command%3Amcp%3A26383954-f716-4c28-973d-640a272399d8%3Adelegate-task%3A75d0e99b-bbb4-49ce-a97f-50484da7ec9b
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified18:44:14Z.
-  Ifprovedonefullsuite+oneactual51page3passALLaux/strictgate proof. No reviews
-  active; allprevioussourcefixesreviewed/merged, font6deferredgapuntouched.
+- Independent sourceAUDIT14505uninitializedfielddiagnosis96d978c,
+  20–30min/3mincheckpoint; read-only reducedpairs/sourceproof vsinferredwords,
+  testinitialization/copy/alias/sentinel paths and avoid assuming fullallocator
+  rewrite or automatically callingnativegeometrythe normativecontract.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Acba5fcce-522b-4b7c-b3c1-2abd0eb746bb
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+  Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+Nestedtask75d0e99b COMPLETE96d978c docs/reprosONLY merged604411d; engine/
+harness/format/schema unchanged. Parentverified386rawhashes+7reportlocalhashes.
+Report NESTED-TRANSFORM-DESTINATION-2026-11-13.md, rawnested-transform-
+destination-2026-11-13/manifestfb2d01a99aca49a29d16d6fc4b939ac215bb2100bfb9264c1953bdb7ae24ddc7.
+Engineerdiagnosis (AWAITINGindependentaudit): non-FITRxyz scanner leaveswidth/
+height/depthuninitialized; active-matrixdo_dest readsstale livewords. Twinxyz
+atSAMEcursor differreferencebutnativeequal; explicitfitr+saveposmatch. Old
+rotationcontrolmatchedallocationluck, hyperrefperturbationchangesreference.
+Actual548baseline14505stillonlytable.8XYZdiff,51streams/335destinations one
+diff,ALL3passauxexact,target/rasterexact. Ydelta4080.697bp~2^28sp inferredfrom
+coordinates, NOTdirectmemmeasurement. Claimfullallocatoremurequirednotyet
+established; no constants/geometryguess/gatewaiver. Needauditbeforeendorsing
+reference-artifactdisposition. Reportsretainedasengineeringdiagnosis, notpass.
 
 Rasterworker64004f13 COMPLETE46d39aae29f01645004b894de8e40b58c1fbc8b5
 origin/t3/isolate-raster-inspection-state (base6c81eb9). FreshUNINSPECTED
