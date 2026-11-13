@@ -86,9 +86,12 @@ Middle-freegenuineformatpairstrictpass, no full01700rerun untilunion.
 Parentverified35rawhashes+16supportentries, rawtype1-rd-separator-2026-11-13/
 manifest47d9a440becf20313c9e89fa04ccd461a8e112bb459b61662f5986ecd23b130f.
 Report TYPE1-RD-SEPARATOR-2026-11-13.md. No formatrebuild/versionchange.
-Afterreviewedunionlanded, considerONEconsolidatedall108currentenginecheckpoint
-toassessactual>=100strictpasses withoutcherrypicking/waivers. Historicalbatch
-results aloneNOTcurrent100acceptance;14505RED/08149noverdictstayreported.
+After reviewed union lands, consider ONE consolidated all-108 current-engine
+readiness checkpoint, without cherry-picking or waivers. PLAN.md's corpus
+exit requires 100% gate-level on a corpus of at least 100 documents; merely
+passing 100 of 108 would NOT satisfy it. Historical batches alone are not
+current acceptance; 14505 RED and 08149 no-verdict remain unresolved and must
+stay in the declared accounting. Do not silently shrink the corpus to pass.
 
 Fontdiagnosis0e89a86e COMPLETE01e9e048 mergedfb480ed report/reproONLY.
 Parentverified31rawhashes+14supporthashes/sourceunchanged; originalTeXlogs
