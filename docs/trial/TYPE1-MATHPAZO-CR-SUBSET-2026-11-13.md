@@ -4,8 +4,9 @@ Status: **the genuine valid-Type1 mathpazo subset panic from the stage-3
 arXiv pilot is fixed.** The stage-3 2611.14032 paper now completes all three
 locked passes with a valid 39-page candidate PDF, exact every-pass
 auxiliary bytes and a passing strict PDF gate. Its remaining target-only
-difference is a page-1 TJ-array grouping difference, recorded below rather
-than expanded into a layout change.
+differences are canonical content-stream token grouping on 34/39 pages; the
+first is a page-1 TJ-array boundary, recorded below rather than expanded into
+a layout change.
 
 ## Actual UTC and provenance
 
@@ -100,7 +101,7 @@ the immutable stage-3 reference intake, and the current public comparer.
 Raw evidence:
 `/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13-fix14032/`
 (`results.json` SHA-256
-`faba3f6bcaeb575bdd8da87abb1aa1753766921e1470e0b2d3c64eb5e6cdf47e`).
+`c50526c8054facaf5b0860428c707e601f4ca401b420e9a205d7039393532e8d`).
 
 - Preparation hash equals the pinned source tree
   `693dbfb337afee17899f7f17438d88fb794fb18914129504c1a380882cd177e5`;
@@ -116,13 +117,14 @@ Raw evidence:
   Candidate external-tool runs: 0. Pass walltimes were about 6.08 s,
   6.08 s and 6.13 s (debug binary; not a performance claim).
 - Strict gate: **pass** (39 pages, visual exact, structure/fonts exact).
-  Target: **fail**, but only on page-1 content-stream token grouping.
-  Reference has 1,921 canonical tokens and candidate 1,830; first
-  difference at byte 3,115, token 625. The reference flushes
-  `... (the) ] TJ [ -288 (117) ...` while the candidate keeps that segment
-  in one TJ array. This is the previously separate TJ-array flush
-  behaviour, not a layout, destination, font or auxiliary difference, and
-  was not expanded in this task.
+  Target: **fail** on 34/39 pages from canonical content-stream token
+  grouping, not layout. On page 1 the reference has 1,921 canonical tokens
+  and the candidate 1,830; first difference at byte 3,115, token 625. The
+  reference flushes `... (the) ] TJ [ -288 (117) ...` while the candidate
+  keeps that segment in one TJ array. The page-1 target first difference is
+  this previously separate TJ-array flush behaviour; it is not a
+  destination, font or auxiliary difference, and was not expanded in this
+  task.
 - Source tree, pinned archive and reference PDF were rehashed after the
   replay and are unchanged.
 
