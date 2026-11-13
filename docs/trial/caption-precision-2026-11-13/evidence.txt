@@ -1,0 +1,46 @@
+Diagnostic evidence (actual UTC 2026-11-13T04:24Z; raw outputs outside git)
+
+Runtime
+  binary  /home/philip/.t3/worktrees/latex-rs/t3-c5200d29/target/debug/lrs-vm
+          SHA-256 6f9a79a9413be81d52dd5d26f8f95854c2b7cfe2169a8dc2911dadf81cc98811
+  format  /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
+          SHA-256 32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d
+  source  cdad5a54c752d1cf81fc8f182e812652cd10e563 (ancestor of worktree HEAD 151ddb0;
+          cdad5a5..HEAD touches only docs/trial)
+  oracle  /home/philip/.TinyTeX/bin/x86_64-linux/pdflatex 3.141592653-2.6-1.40.29
+
+Minimal standalone reproduction (fresh run, 1 page; commands.sh)
+  reference savepos 7427071 21969628
+  candidate savepos 7427071 21969627
+  reference content 72 333.978 Td (Figure 1 caption first line)
+  candidate content 72 333.977 Td
+  reference requested image size 238.49341pt x 158.99843pt
+  candidate requested image size 238.49341pt x 158.99844pt
+  compare gate_passed false; target_passed false; near_passed true; raster exact
+  gate counts {"glyph_position": 111}; target tokens 149/149; first differing byte 141
+
+Fresh full-14515 diagnostic (prepared tree, retained aux/bbl, one pass)
+  caption savepos: reference 21969628, candidate 21969627 (1 sp)
+  caption content: reference 333.978, candidate 333.977
+  image \showbox: reference outer 158.99843/inner 158.99399 pt, width 238.49101 pt;
+  candidate outer 158.99844/inner 158.994 pt, width 238.491 pt
+
+Immutable 14515 p15 evidence (supplied, not rerun)
+  reference PDF SHA-256 692e80f2653983d6f56802cc9ae5ac4c5d8edb3736efdc357743f3a229a0642b
+  candidate PDF SHA-256 0ff820856f6c1ecf3ecd4526fe50c4adafb5ac9633647fb1ca28a76f18bf12a6
+  content first diff byte 1636: reference 72 333.978 Td; candidate 72 333.977 Td
+  comparator first glyph origin: 458.0220031738281 vs 458.02301025390625 (float32 of
+  the 3-decimal serialized y); 111 glyph_position records; raster 0 changed pixels
+  image box from \showbox: reference 158.99843/158.99399 pt (w 238.49101 pt);
+  candidate 158.99844/158.994 pt (w 238.491 pt); MediaBox [0 0 237.6 158.4]
+
+Immutable 14333 p15 evidence (supplied, not rerun)
+  content first diff byte 6203: reference 1.02 0 0 1 72 128.803 Tm;
+  candidate 1.02 0 0 1 72 128.802 Tm
+  Figure 6 MediaBox [0 0 417.6 316.8]; \showbox inner height
+  reference 285.10037 pt, candidate 285.10039 pt; requested height
+  285.09966 vs 285.09967 pt.
+  Fresh full-14333 diagnostic one-pass: savepos after Figure 6 reference 9544375,
+  candidate 9544374 (1 sp); target 128.803 vs 128.802.
+  no counted gate difference on p15; target catches the 1-sp serialization flip.
+  p8 line break/font-expansion difference is separate and was not investigated.
