@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:10:21Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:18:33Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,13 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two activePAID tasks +oneSolHIGHreview; completionwakesmanager/nopolling.
+Two activePAID tasks; completionwakesmanager/nopolling. No active reviews.
 Monday00:55pause remainsverifiedenabled/bound/future.
 - Decisivehpack/protrusion+expansion root from14140measured3sp/space drift,
   launched0def384 at15:07Z,45–65mincap/5mincheckpoint. Oneboundedmatching
   referencehpackinstrumentation ifneeded, ISOLATEDscratch/pristineevidence
   immutable, no guessedoffset/sourcefixbeforefirstwrongscalar:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f7bfc24-5aa5-4f6c-8e30-4fae5e5ac8d4
-- ScopedHIGHvertical14162fix8aff613 review,12–20mincap, onegeneric
-  pre_display_size MarginKernwidtharm+unit, notnewfeatures/broadreaudit:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A77a1baca-5192-40ae-b234-6ce11a246cef
 - Stage5REFERENCE-ONLYfinal20metadataIDs fromoriginal100catalogue,
   launched0def384 at15:09:23,20–30mincap/3mincheckpoint; noengine/nativebuild:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A159d8767-4709-4134-971b-584f44f64ea9
@@ -35,8 +32,14 @@ fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
 ## Current merged engine / retained artifacts
 
-Trialf604c63 mergesverified2a17bb8/testedsourceb7a3036: schema33,
-full540passed0failed21ignored (538+2TJtests), priorPython70run/69pass/1skip.
+Trial4ed9679 mergesexactreviewed8aff613 onruntimeb7a3036: schema33,
+full541passed0failed21ignored (540+predisplaysizeunit), priorPython69pass1skip.
+HIGH77a1baca GO /home/philip/.cache/latex-rs-build-tmp/review-8aff6133/REVIEW.md:
+11freshcontrols match, boththresholdcasesREDbaseline/GREENcandidate,
+117rawartifacts/7committedmanifestentriesverified, supplied541suiteinspected.
+Parentverified117rawhashes/reviewedbinary/exactengine-testtreebeforemerge.
+Vertical14162 now26p/2passes gate+target+ALLauxPASS, no schema/format change.
+Priorf604c63 mergesverified2a17bb8/testedb7a3036 writer540suite below.
 Parentverified412rawhashes/committedmanifest/binaryformat/allengine+testtree
 exacttotestedunion. 5papers168pages16passes strictgate+target+ALLaux pass
 (14032/14492/14514+bothTufte); 0errors. No additional source review/suite needed
@@ -49,7 +52,9 @@ Tuftehandout5p/book42p/1446830p ALLgate+target+9/9EVERYaux snapshotspass,
 77pages/0errors. Font6ignoredRED retained; no whole49/fullparityclaim.
 Strictcomparer e7ab953 unchanged500000/depth/allvalues; no gateweakening.
 Currentbinary(DONOToverwrite):
-/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm
+/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm
+SHA252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18.
+Retained540binary t3-4570e39a/target/debug/lrs-vm
 SHA5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692.
 Retained538pilotbinary t3-2ccfddca/target/debug/lrs-vm
 SHA5fc6f50623c83b6a7fe3966fbfd1eaa62373d6f179219f97daffb479797bedd4.
@@ -161,10 +166,10 @@ Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
 2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
 No full49/65/100claim, no font6waiverchange.
 
-## Vertical14162 candidate — review pending
+## Vertical14162 reviewed correction merged
 
 Engineer1405dc6f COMPLETE8aff6133eb5186dfda5a076e78a3fd5fdb409ea1 on
-origin/t3/fix-14162-link-position; UNMERGEDawaitingHIGHabove. Current540
+origin/t3/fix-14162-link-position; HIGHGO, mergedtrial4ed9679. Current540
 baselineconfirmedoldPDF74c7bd4c.../26pages, samep17y/dest/linkdifferences.
 Firstwrongscalarpredisplaysize foronewordwhere: ref49.51964pt vsold49.91383pt,
 threshold49.69876, missingleftMarginKern-0.3942pt. SourceWEB30657–30673counts
