@@ -1,0 +1,20 @@
+% Minimal reproduction of the 14505 class: rotating's sidewaystable rotates
+% the whole float (caption and label) at shipout.  No adjustbox, no scaling.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{hyperref}
+\begin{document}
+\begin{sidewaystable}[p]
+\centering
+\begin{tabular}{ll}
+\hline
+A & \rule{700pt}{1pt} \\
+B & c \\
+\hline
+\end{tabular}
+\caption{Extended comparison.}
+\label{tab:related-full}
+\end{sidewaystable}
+\end{document}

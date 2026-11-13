@@ -1,0 +1,24 @@
+% Reduced form of sections/A3-related-work-table.tex: sidewaystable plus
+% adjustbox{max width=\textheight} plus the label at the caption anchor.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{adjustbox}
+\usepackage{hyperref}
+\begin{document}
+\begin{sidewaystable}[p]
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\textheight}
+\begin{tabular}{ll}
+\hline
+A & \rule{700pt}{1pt} \\
+B & c \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\caption{Extended comparison.}
+\label{tab:related-full}
+\end{sidewaystable}
+\end{document}

@@ -1,0 +1,11 @@
+% Identical rotation geometry to plain-rotatebox-1pt.tex, but hyperref creates
+% two earlier named destinations.  The reference ``x'' destination now reads
+% non-zero stale whatsit dimensions and lands far off-page, while native still
+% computes the geometric point.  The rotation itself is unchanged.
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\pdfcompresslevel=0
+\begin{document}
+\rotatebox{90}{\pdfdest name{x} xyz \rule{1pt}{1pt}}
+\end{document}
