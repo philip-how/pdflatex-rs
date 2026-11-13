@@ -1,0 +1,126 @@
+{
+ "id": "arxiv-2611.14162",
+ "started_utc": "2026-11-13T15:05:22Z",
+ "finished_utc": "2026-11-13T15:05:33Z",
+ "main": "PB-2q-2_arX1v.tex",
+ "passes": 2,
+ "external_tools": [],
+ "source_sha256_before": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f",
+ "source_sha256_after": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f",
+ "source_unchanged": true,
+ "prepared_tree_sha256": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f",
+ "preparation": {
+  "variant": "unmodified",
+  "compile_fixes": [],
+  "replacements": [],
+  "converted_eps": [],
+  "latin_modern_injected": false,
+  "prepared_tree_sha256": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f"
+ },
+ "binary": "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+ "binary_sha256_before": "252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18",
+ "binary_sha256_after": "252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18",
+ "binary_bytes": 63820968,
+ "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+ "format_sha256_before": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+ "format_sha256_after": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+ "format_bytes": 11326404,
+ "engine_argv": [
+  "/home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm",
+  "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "-no-shell-escape",
+  "-interaction=nonstopmode",
+  "{main}"
+ ],
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ },
+ "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage4-arxiv-2026-11-13/reference-work/arxiv-2611.14162/work/PB-2q-2_arX1v.pdf",
+ "reference_sha256_before": "d50f5e476ea5efb9aef3411915c1eda1b1444546c31a90051dc4a0e6e6105f36",
+ "reference_sha256_after": "d50f5e476ea5efb9aef3411915c1eda1b1444546c31a90051dc4a0e6e6105f36",
+ "reference_pages": 26,
+ "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/stage4-14162-recheck-2026-11-13/report-evidence/work/PB-2q-2_arX1v.pdf",
+ "candidate_sha256": "42435fea6fadbff4e0a873243c525ab257a39fe9e3fed2a6f691e5f339e5be33",
+ "candidate_bytes": 468255,
+ "candidate_pages": 26,
+ "gate_passed": true,
+ "target_passed": true,
+ "near_passed": true,
+ "issues": [],
+ "pages_with_differences": [],
+ "target_differences": [],
+ "aux_snapshots": [
+  {
+   "pass": 1,
+   "files": {
+    "PB-2q-2_arX1v.aux": {
+     "bytes": 10661,
+     "sha256": "cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db"
+    },
+    "PB-2q-2_arX1v.out": {
+     "bytes": 5845,
+     "sha256": "68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e"
+    }
+   },
+   "presence": {
+    ".aux": true,
+    ".bbl": false,
+    ".bcf": false,
+    ".idx": false,
+    ".ind": false,
+    ".lof": false,
+    ".lot": false,
+    ".nav": false,
+    ".out": true,
+    ".snm": false,
+    ".toc": false
+   }
+  },
+  {
+   "pass": 2,
+   "files": {
+    "PB-2q-2_arX1v.aux": {
+     "bytes": 10661,
+     "sha256": "cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db"
+    },
+    "PB-2q-2_arX1v.out": {
+     "bytes": 5845,
+     "sha256": "68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e"
+    }
+   },
+   "presence": {
+    ".aux": true,
+    ".bbl": false,
+    ".bcf": false,
+    ".idx": false,
+    ".ind": false,
+    ".lof": false,
+    ".lot": false,
+    ".nav": false,
+    ".out": true,
+    ".snm": false,
+    ".toc": false
+   }
+  }
+ ],
+ "aux_reference_check": [
+  {
+   "pass": 1,
+   "hash_equal": true,
+   "presence_equal": true
+  },
+  {
+   "pass": 2,
+   "hash_equal": true,
+   "presence_equal": true
+  }
+ ],
+ "aux_all_exact": true,
+ "warnings": [
+  "Package epstopdf Warning: Shell escape feature is not enabled."
+ ]
+}

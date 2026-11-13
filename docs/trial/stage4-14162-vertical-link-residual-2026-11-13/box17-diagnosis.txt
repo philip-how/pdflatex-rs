@@ -1,0 +1,14 @@
+@@ -76,5 +76,5 @@
+ ...\glue 14.0
+ ...\glue(\lineskip) 0.0
+-...\vbox(656.21062+0.0)x462.52757, glue set 0.20126
++...\vbox(656.21062+0.0)x462.52757, glue set 0.11859
+ ....\glue(\topskip) 0.87077
+ ....\hbox(9.12923+2.73749)x462.52757, glue set 0.42348
+@@ -688,5 +688,5 @@
+ ....\glue -6.5 plus -9.09996
+
+Top-level page vbox glue set: reference 0.20126, candidate 0.11859;
+after the fix the full 3,675-line page-17 vertical-list dump matches
+the reference exactly (apart from truncated \write diagnostics),
+including glue set 0.20126.
