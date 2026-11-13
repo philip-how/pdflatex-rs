@@ -1,0 +1,18 @@
+% M3.x Type 1 CharString parser boundary: the first encrypted data byte is
+% 0x20 in all five physical programs below.  `writet1.c` sets `cs_start`
+% after exactly one ` RD ` / ` -| ` separator and reads `cslen` encrypted
+% bytes, so that 0x20 is payload.  xyatip10/xybsql10/xybtip10 `d124`,
+% xydash10 `a116` and sfti1200 `divorced` (TS1 code 99) are the five
+% samples observed in the stage-7 residual diagnosis.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=240bp \pdfpageheight=120bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\xyatip=xyatip10 at 10pt
+\font\xybsql=xybsql10 at 10pt
+\font\xybtip=xybtip10 at 10pt
+\font\xydash=xydash10 at 10pt
+\font\sfti=tcti1200 at 10pt
+\shipout\hbox{\xyatip\char124 \xybsql\char124 \xybtip\char124
+  \xydash\char116 \sfti\char99}
+\end

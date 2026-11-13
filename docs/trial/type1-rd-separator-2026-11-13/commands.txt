@@ -1,0 +1,91 @@
+# Commands used for the Type 1 RD/-| separator repair (2026-11-13)
+
+All commands ran from the feature worktree
+`/home/philip/.t3/worktrees/latex-rs/t3-22ffdfe1`.
+`HOME=/home/philip`, `TMPDIR=/var/tmp`, `CARGO_BUILD_JOBS=1`, `-j1`, and
+`CARGO_TARGET_DIR=/home/philip/.cache/latex-rs-build-tmp/type1-rd-separator-target`
+were used for every Cargo command.  Retained binaries/formats were not
+overwritten.
+
+## Source boundary probes
+
+    python3 ~/.cache/latex-rs-build-tmp/type1-rd-separator-2026-11-13/probe_fonts.py
+    python3 ~/.cache/latex-rs-build-tmp/type1-rd-separator-2026-11-13/probe_old_parser.py
+
+The first script parses each installed PFB, decrypts the eexec stream with the
+pinned seed, locates the named CharString header, and reports the bytes around
+the separator.  The second reproduces the old parser's "skip all spaces after
+the token" start offset and decrypts the shifted payload with the CharString
+seed.
+
+## Focused unit tests (new synthetic separator/length/error controls)
+
+    cargo test -j1 -p lrs-vm --lib pdf::type1subset::tests::
+
+## Real-font fixture
+
+Oracle generation (pinned pdfTeX 1.40.29):
+
+    ./scripts/pdf-oracle.sh crates/lrs-vm/tests/pdf/m3x-type1-rd-separator.tex
+
+Fixture run and committed harness checks:
+
+    cargo test -j1 -p lrs-vm --test pdf_shipout pdf_type1_rd_separator_keeps_leading_space_charstrings -- --nocapture
+
+The fixture runner executes the built `lrs-vm` with the fixture `.d/pdftex.map`
+and `prelude.tex`, then `scripts/pdf-verify.py` and `scripts/pdf-fonts.py`
+compare the live PDF with the committed oracle; the test also compares
+`font_object_facts` program bytes/tags/descriptors exactly.
+
+## Genuine-format middle-free reproduction (01700 source shape, five glyphs)
+
+Raw working directory:
+`~/.cache/latex-rs-build-tmp/type1-rd-separator-2026-11-13/real-format-minimal/`.
+
+Common source `main.tex`:
+
+    \documentclass{article}
+    \begin{document}
+    \font\xyatip=xyatip10 at 10pt
+    \font\xybsql=xybsql10 at 10pt
+    \font\xybtip=xybtip10 at 10pt
+    \font\xydash=xydash10 at 10pt
+    \font\sfti=tcti1200 at 10pt
+    \xyatip\char124 \xybsql\char124 \xybtip\char124 \xydash\char116 \sfti\char99
+    \end{document}
+
+Oracle:
+
+    PATH=$HOME/.TinyTeX/bin/x86_64-linux:$PATH TMPDIR=/var/tmp \
+      SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C \
+      pdflatex -interaction=nonstopmode main.tex
+
+Candidate (existing genuine schema-33 format, reused; no rebuild):
+
+    TMPDIR=/var/tmp SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C \
+      $HOME/.cache/latex-rs-build-tmp/type1-rd-separator-target/debug/lrs-vm \
+      -fmt=$HOME/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt \
+      -no-shell-escape -interaction=nonstopmode main.tex
+
+Comparison:
+
+    python3 scripts/pdf-verify.py candidate.pdf oracle.pdf
+    python3 scripts/pdf-fonts.py candidate.pdf oracle.pdf
+
+## Baseline RED reproduction (retained pre-fix binary)
+
+Retained binary:
+`/home/philip/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm`
+SHA-256 `caf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9`.
+
+    lrs-vm -ini -etex -interaction=nonstopmode m3x-type1-rd-separator.tex
+
+Each of the five physical fonts was also run alone (`\font\f=<tfm> at 10pt`,
+`\shipout\hbox{\f\char<code>}`) with the retained binary and the new binary.
+
+## Full supplied suite (one run, final source)
+
+    cargo test -j1 -p lrs-vm -p lrs-kpse
+
+Log: `/var/tmp/opencode/type1-rd-full-suite/full-suite.log` (copied into the
+raw cache directory).

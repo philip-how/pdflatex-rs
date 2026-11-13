@@ -4,6 +4,8 @@
 *.pdf
 !crates/lrs-vm/tests/pdf/oracle/*.pdf
 !crates/lrs-vm/tests/pdf/assets/*.pdf
+!crates/lrs-vm/tests/fixtures/etex-middle-delimiters/oracle.pdf
+!crates/lrs-vm/tests/fixtures/etex-middle-delimiters/braket-oracle.pdf
 *.aux
 *.log
 !crates/lrs-vm/tests/trace/*.log

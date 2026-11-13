@@ -1,0 +1,360 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T22:53:57Z",
+ "purpose": "Stage-7 arXiv native differential pilot run lock: retained reviewed schema-33 runtime, immutable reference schedule, pristine pinned sources.",
+ "branch": "t3/integrate-middle-type1-features",
+ "trial_head": "40c362dcedc909ba855301cf47204d2af090aecc",
+ "source_runtime_proof": {
+  "trial_head": "40c362dcedc909ba855301cf47204d2af090aecc",
+  "start_head": "dab4fe1",
+  "tested_source": "40c362dcedc909ba855301cf47204d2af090aecc",
+  "engine_merge": "40c362dcedc909ba855301cf47204d2af090aecc",
+  "harness_source": "b88bcaf3071916135ff849d2189cc0bc80fa8807",
+  "harness_paths": [
+   "bench/texbench/texbench",
+   "bench/texbench/tests"
+  ],
+  "harness_diff_paths": [],
+  "harness_file_sha256": {
+   "bench/texbench/texbench/compare.py": "acb34d71123711e1a3b8a322ffcef1ee4a5d65b10a7a104dc9cd77ee7f8f549e",
+   "bench/texbench/texbench/build.py": "96a1e425169809ab6ea81f61b60bc4af0ef395c0e9d3d6ffd69c40dd02d7a9c3",
+   "bench/texbench/texbench/prepare.py": "e039bd676a0cbf7c89436f1ff6b6ce4b92ec91f90778768a8ee88f70e3dbafcd",
+   "bench/texbench/texbench/corpus.py": "b6afc3386a3bc93ed46693795053d934d521204f4ad11b507b8f3e1230976aa9"
+  },
+  "diff_paths": [],
+  "proof": "git diff {tested_source,engine_merge}..HEAD -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty in every case; git diff harness_source..HEAD -- bench/texbench/texbench bench/texbench/tests is empty"
+ },
+ "engine": {
+  "binary": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+  "binary_sha256": "fbd86fda58bc5482a105cd8375dd6dc26a0926a5ca2a54fa46e5237620ca762c",
+  "binary_bytes": 64312352,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "format_bytes": 11326570,
+  "format_magic": "LRSFMT01",
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "reference": {
+  "protocol": "retained stage-7 pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "source_lock_sha256": "59ef57a1a57ca80e28fe8eee6e829804114266eaa9fd3d2705fea590413b227c",
+  "reference_results_sha256": "dd0e0663166e4c26c4eda836be377b345b58abade22c6a1be4d19e5b962bded1",
+  "stage7_commands_sha256": "832e3b5c977fcb0104509a1f6948484b11b86f1cdf7dcd09ab39d3f6f9ac4273",
+  "stage7_inventory_sha256": "81682cde356883888a80dcba38274746450c408514e6793504806238f7c16f77",
+  "stage7_catalogue_sha256": "f4c9b81a1751ef06d27b99d9db40da82ee23dd5491ae8cd1ec86e4116cd5d1b9",
+  "generated_bbl": {
+   "arxiv-2401.01129": [
+    {
+     "path": "arXiv_version.bbl",
+     "bytes": 4481,
+     "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "arXiv_version"
+     ],
+     "pass": 1
+    }
+   ]
+  },
+  "raw_manifest_sha256": "ace2f5a2d2b38c0881465637abeeda0ab881375cb9b3b469cafbba7da97f49ac",
+  "raw_manifest_files": 610,
+  "raw_manifest_self_entries": 0,
+  "raw_manifest_before_passed": true
+ },
+ "disjointness": {
+  "intake_selected": 30,
+  "pilot_cases": 19,
+  "stage7_ready": 19,
+  "stage1_pinned": 23,
+  "stage2_pinned": 20,
+  "stage3_pinned": 20,
+  "stage4_pinned": 20,
+  "stage5_pinned": 20,
+  "stage6_pinned": 30,
+  "class_breadth": 8,
+  "overlap": {
+   "stage1": {
+    "overlap": []
+   },
+   "stage2": {
+    "overlap": []
+   },
+   "stage3": {
+    "overlap": []
+   },
+   "stage4": {
+    "overlap": []
+   },
+   "stage5": {
+    "overlap": []
+   },
+   "stage6": {
+    "overlap": []
+   },
+   "class_breadth": {
+    "overlap": []
+   },
+   "original_eight": {
+    "overlap": []
+   }
+  },
+  "previous_native_pilots": "stage-2/3/4/5/6 and class-breadth caches are disjoint; not inspected, polled or rerun",
+  "active_hpack_branch": "merged; not separately used or polled",
+  "destination_gap_14505": "STILL RED; not inspected, retried or waived",
+  "font6_gap": "user-deferred RED only in its old scope; not waived",
+  "nested_destination_14505": "existing NOVERDICT/RED evidence unchanged"
+ },
+ "staging": [],
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2401.01700",
+   "class": "article",
+   "pages": 28,
+   "passes": 2,
+   "main": "main.tex",
+   "archive_sha256": "0d742eccfd344fbb098bb0b51837a4d59db5f49fc99c395fb244f3bb63bbd223",
+   "source_tree_sha256": "d68cb0b59872d81bc4a9536f68487f2b3b59b9ca3e60056f2e81638f8f98d2cb",
+   "prepared_tree_sha256": "d68cb0b59872d81bc4a9536f68487f2b3b59b9ca3e60056f2e81638f8f98d2cb",
+   "reference_pdf_sha256": "60f69ff7c13dbeee35c869ddb870dce80e7246d80a9cc87df376b56b4b36e0c8",
+   "reference_external_commands": []
+  },
+  {
+   "id": "arxiv-2401.02010",
+   "class": "amsart",
+   "pages": 27,
+   "passes": 3,
+   "main": "main.tex",
+   "archive_sha256": "44c0a505f8853ee1c6dc91778ad490d5dbbc825abfceb2dedf68dcf9ecde7dea",
+   "source_tree_sha256": "026053404d290d5b094eb37baa60ac6e4e1a1f9055ea03780d01b69c3047e41a",
+   "prepared_tree_sha256": "026053404d290d5b094eb37baa60ac6e4e1a1f9055ea03780d01b69c3047e41a",
+   "reference_pdf_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+   "reference_external_commands": []
+  }
+ ],
+ "counts": {
+  "intake_selected": 30,
+  "reference_ready": 19,
+  "reference_unavailable": 11,
+  "excluded_not_pdflatex": 0,
+  "native_not_run": 30,
+  "pilot_cases": 19,
+  "ready_passes": 47,
+  "ready_pages": 510,
+  "reference_external_tool_runs": 1,
+  "source_owned_bbl_cases": 3,
+  "generated_bbl_cases": 1
+ },
+ "unavailable": [
+  {
+   "id": "arxiv-2304.10473",
+   "reason": "source_is_pdf_only_not_tex",
+   "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+  },
+  {
+   "id": "arxiv-2302.02494",
+   "reason": "source_is_pdf_only_not_tex",
+   "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+  },
+  {
+   "id": "arxiv-2303.10207",
+   "reason": "main_input_not_unique",
+   "first_failure": "Expected one main TeX file, found ['AnnalMathematics (Copy) (1)/annalMathematics.tex', 'annalMathematics.tex']; set main in manifest"
+  },
+  {
+   "id": "arxiv-2302.12767",
+   "reason": "source_unavailable_official_src_http_404",
+   "first_failure": "official arXiv /src returned HTTP 404 Not Found; no archive bytes written and no reference compile attempted"
+  },
+  {
+   "id": "arxiv-2401.00643",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+  },
+  {
+   "id": "arxiv-2401.00780",
+   "reason": "source_compile_error",
+   "first_failure": "./sigma24-078.tex:260: Undefined control sequence."
+  },
+  {
+   "id": "arxiv-2401.00791",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+  },
+  {
+   "id": "arxiv-2401.00838",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `mathabx.sty' not found."
+  },
+  {
+   "id": "arxiv-2401.01492",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+  },
+  {
+   "id": "arxiv-2401.01688",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+  },
+  {
+   "id": "arxiv-2401.02087",
+   "reason": "missing_package",
+   "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+  }
+ ],
+ "excluded": [],
+ "status": "completed",
+ "union_identity": {
+  "middle_parent": "0cbe67a9262da5c1588a8a9db3d9f31260e00fab",
+  "rd_parent": "81547c8ebf3b2c1740e1ad172311aca38099a4a7",
+  "union_head": "40c362dcedc909ba855301cf47204d2af090aecc",
+  "engine_file_identity": {
+   "crates/lrs-vm/src/mathmode.rs": {
+    "owner": "middle",
+    "local": "0a223707425f2b31768ab7c79d03fc312e91a7f762a2ec1aa4db5deaa6d15112",
+    "parent": "0a223707425f2b31768ab7c79d03fc312e91a7f762a2ec1aa4db5deaa6d15112",
+    "identical": true
+   },
+   "crates/lrs-vm/src/nodes.rs": {
+    "owner": "middle",
+    "local": "fe1192e1a1e3a4ec36ef35ec8ac701bb3af8f8a6e27b0f67ae50d16c2650753a",
+    "parent": "fe1192e1a1e3a4ec36ef35ec8ac701bb3af8f8a6e27b0f67ae50d16c2650753a",
+    "identical": true
+   },
+   "crates/lrs-vm/src/print.rs": {
+    "owner": "middle",
+    "local": "07a0c7bd21407aa6c97d114a1afbf6e1a09ae5a74baee9e7becfb870180f9f3d",
+    "parent": "07a0c7bd21407aa6c97d114a1afbf6e1a09ae5a74baee9e7becfb870180f9f3d",
+    "identical": true
+   },
+   "crates/lrs-vm/src/pdf/type1subset.rs": {
+    "owner": "rd",
+    "local": "e2abbc4bb60e0dc0d9f53412321aad547c0d555892d19ebad19ca3af47ffa65d",
+    "parent": "e2abbc4bb60e0dc0d9f53412321aad547c0d555892d19ebad19ca3af47ffa65d",
+    "identical": true
+   }
+  },
+  "middle_parent_engine_delta": [
+   "crates/lrs-vm/src/pdf/type1subset.rs"
+  ],
+  "rd_parent_engine_delta": [
+   "crates/lrs-vm/src/mathmode.rs",
+   "crates/lrs-vm/src/nodes.rs",
+   "crates/lrs-vm/src/print.rs"
+  ],
+  "removed_test_paths": [],
+  "harness_delta_paths": [],
+  "test_path_delta": [
+   "crates/lrs-vm/tests/etex_middle.rs",
+   "crates/lrs-vm/tests/fixtures/etex-middle-delimiters/braket-oracle.pdf",
+   "crates/lrs-vm/tests/fixtures/etex-middle-delimiters/braket.tex",
+   "crates/lrs-vm/tests/fixtures/etex-middle-delimiters/main.tex",
+   "crates/lrs-vm/tests/fixtures/etex-middle-delimiters/oracle.pdf",
+   "crates/lrs-vm/tests/pdf/m3x-type1-rd-separator.d/pdftex.map",
+   "crates/lrs-vm/tests/pdf/m3x-type1-rd-separator.tex",
+   "crates/lrs-vm/tests/pdf/oracle/m3x-type1-rd-separator.pdf",
+   "crates/lrs-vm/tests/pdf_shipout.rs",
+   "crates/lrs-vm/tests/trace/13-math-middle-delimiter-errors.log",
+   "crates/lrs-vm/tests/trace/13-math-middle-delimiter-errors.tex",
+   "crates/lrs-vm/tests/trace/13-math-middle-delimiters.log",
+   "crates/lrs-vm/tests/trace/13-math-middle-delimiters.tex",
+   "crates/lrs-vm/tests/trace/PASSING"
+  ],
+  "format_reuse_proof": "only crates/lrs-vm/src/pdf/type1subset.rs differs from the middle parent over crates/lrs-vm/src, crates/lrs-kpse/src, Cargo.toml, Cargo.lock and vendor; that file is the pure Type 1 CharString dictionary parser and is not part of FormatState/NoadNode/SemanticNest/Payload serialization or primitive registration, so persisted layout and primitive meanings are byte-identical to the middle parent and its genuine format is reused",
+  "passed": true
+ },
+ "finished_utc": "2026-11-13T22:53:57Z",
+ "post_manifest": {
+  "files": 610,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "manifest_sha256": "ace2f5a2d2b38c0881465637abeeda0ab881375cb9b3b469cafbba7da97f49ac",
+  "passed": true
+ },
+ "results_sha256": "c40d51ba55e2165a85648254746f4465fd0abc9586ce201c1e57ec61d46047cc",
+ "counts_actual": {
+  "intake_selected": 30,
+  "pilot_cases": 2,
+  "reference_ready": 2,
+  "reference_unavailable": 11,
+  "excluded_not_pdflatex": 0,
+  "measured": 2,
+  "verdict": 2,
+  "not_run": 0,
+  "engine_runs": 2,
+  "engine_exit_zero": 2,
+  "gate_target_aux_pass": 2,
+  "gate_pdf_pass": 2,
+  "gate_plus_aux_pass": 2,
+  "target_pass": 2,
+  "aux_pass": 2,
+  "aux_measured": 2,
+  "aux_passes_checked": 5,
+  "aux_suffix_flags_checked": 55,
+  "aux_present_byte_pairs": 7,
+  "aux_equal_byte_pairs": 7,
+  "pdf_valid": 2,
+  "tex_error_cases": 0,
+  "byte_equal": 0,
+  "no_verdict": 0,
+  "errors": 0,
+  "statuses": {
+   "passed": 2
+  },
+  "reference_pages_locked": 55,
+  "reference_pages_measured": 55,
+  "reference_pages_with_verdict": 55,
+  "candidate_pages_emitted": 55,
+  "candidate_pages_measured": 55,
+  "candidate_external_tool_runs": 0,
+  "reference_external_tool_runs": 1,
+  "source_owned_bbl_cases": 3,
+  "candidate_prepared_unchanged": 2,
+  "source_unchanged": 2,
+  "reference_unchanged": 2
+ }
+}

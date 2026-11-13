@@ -339,3 +339,5 @@
 
 16-pdf-fontattr-args
 16-pdf-fontattr-invalid
+13-math-middle-delimiters
+13-math-middle-delimiter-errors
