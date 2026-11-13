@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T10:26:13Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T10:46:08Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,16 +19,25 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID read-only native pilots; do not poll, completion wakes manager:
-- Five official class examples, launched d94db42 at10:23:37, budget20–30min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A85c1bfa3-3562-4a2a-a22a-847f3f7aa566
-- Eleven new stage3 arXiv papers, launched0d8b703 at10:26:13, budget25–35min:
+Two active PAID delegates; do not poll, completion wakes manager:
+- Eleven new stage3 arXiv papers, read-only pilot launched0d8b703 at10:26:13,
+  budget25–35min:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac0e869b0-141b-444d-8bdc-632acb6f6d3a
-Disjoint inputs/caches, serial native jobs each, no builds/engine/harness edits.
-Use retained reviewed current binary/format, current strict comparer, fresh
-source-only workdirs and locked reference tool outputs at exact pass timing.
-Capture EVERY-pass aux bytes/hashes. Both have Monday00:55 hardstop and
-5min checkpoints; short task budgets still apply. No held-ligature binaries.
+- Genuine runtime shell-escape status/CLI and matched disabled native/reference
+  invocation repair, launched781d231 at10:46:08, budget40–55min:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Adfbeeeeb-2b20-4593-9c6b-b6bc51f95760
+Both hardstop Monday00:55; 5min early short-budget checkpoints still apply.
+Shell policy task owns engine/adapter tests and only two affected Tufte replays,
+not subprocess execution or broad feature expansion. No held-ligature source.
+Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
+102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
+pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
+pdfshellescape2, ignores explicit -no-shell-escape; reference explicitly has
+that flag while native adapter omits it. Preserve original failed result;
+repair truthful runtime policy AND matching invocations, no unconditional-zero
+stub/package edit/pipe subprocess. External bbl/ind timing remains untested
+natively because failures precede their install point. Consume completion,
+then one scoped SolHIGH review of coherent code delta.
 
 ## Current verified engine and comparer
 
