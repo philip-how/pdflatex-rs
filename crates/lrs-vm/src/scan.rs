@@ -859,8 +859,9 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(self.pdf.elapsed(crate::host::Host::now_parts()))
             }
             crate::pdfext::PDF_SHELL_ESCAPE_CODE => {
-                // Pinned pdfTeX runs in restricted shell-escape mode.
-                self.cur_val = ScannedValue::Int(2);
+                // pdftex.web `pdf_shell_escape_code` reads the process flags
+                // set by web2c's `init_shell_escape`, not format state.
+                self.cur_val = ScannedValue::Int(self.shell_escape.status());
             }
             crate::pdfext::RANDOM_SEED_CODE => {
                 self.cur_val = ScannedValue::Int(self.pdf.random_seed)
