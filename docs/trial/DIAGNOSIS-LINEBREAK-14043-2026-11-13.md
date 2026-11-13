@@ -1,6 +1,81 @@
 # Bounded diagnosis: 14043 bibliography line break (2026-11-13)
 
-Status: **source-backed first-divergence diagnosis; no engine fix committed.**
+Status: **root proved from `pdftex.web`; generic margin-kern fix applied and
+validated.**  See "Decisive source path" and "Fix and results" below.  The
+earlier text is retained as the diagnosis that led to the final audit.
+
+## Decisive source path (audited 2026-11-13)
+
+The extra term is **not** a doubled `total_pw`; it comes from
+`cal_margin_kern_var` (`pdftex.web:20623-20644`) and the raw edge-pointer
+identity recorded by `char_pw` (`pdftex.web:20866-20896`).
+
+`total_pw` calls `left_pw(l)` on the ligature **node** `l`
+(`pdftex.web:24702`).  `char_pw` rewrites that argument with
+`p := lig_char(p)` before reading font/code, then records
+`last_leftmost_char := p` (`pdftex.web:20874-20890`).  `lig_char(p)` is the
+second memory word of the ligature node, not a one-word `char_node`.
+
+`@<Calculate variations of marginal kerns@>` then calls
+`cal_margin_kern_var(last_leftmost_char)`.  The macro copies the stored
+font/character into the scratch **char** node `cp`, substitutes an expanded
+font in `cp`, and compares:
+
+```
+margin_kern_stretch += left_pw(#) - left_pw(cp);
+margin_kern_shrink  += left_pw(cp) - left_pw(#);
+```
+
+For `# = lig_char(p)`, `char_pw(#)` finds `is_char_node(#) = false`, reads
+`type(#)` (the font number, not `ligature_node`), and returns **zero**.
+`left_pw(cp)` on the scratch char is the normal live protrusion.  Thus a
+ligature left edge contributes its base `left_pw` as margin-kern shrink
+capacity; a plain char edge has `left_pw(#) = left_pw(cp)` and contributes
+zero.  `cal_margin_kern_var(rp)` uses `left_pw` too; the right edge `r` here
+has `\lpcode` 0, so that side contributes zero.  This explains every earlier
+counterfactual generically: the quote ligature adds one base `left_pw`,
+`\char16` removes it, changing `\lpcode` scales it, and changing `\rpcode`
+only moves the single `total_pw` right term.
+
+The candidate's `total_pw` and `char_pw` already matched the source, but the
+two `last_*` globals stored only `(FontId, u8)`.  The `subst_font_for`
+shortcut correctly preserves the scratch-`cp` font substitution; what it
+lost was the pointer kind needed by `left_pw(#)` on the ligature interior.
+The source's `font(interior)`-as-`type` collision with node type 6 is an
+internal memory-layout accident, not a valid input contract, and is not
+emulated.
+
+## Fix and results
+
+`crates/lrs-vm/src/paragraph.rs` now records `EdgeChar::Char` versus
+`EdgeChar::LigatureInterior` in `last_leftmost_char`/`last_rightmost_char`
+and uses the source's zero `left_pw` for the interior word in
+`margin_kern_variations`.  Margin-kern nodes still store font/character, so
+shipout is unchanged.  No character/font/package/paper branch, epsilon,
+calibration or hyphenation change; parameter pool, font-glue cache, code
+aliases, reset and VF expansion paths are untouched.
+
+- Ignored `linebreak_14043` oracle: **green** on the retained schema-32
+  format (first pass has `for @ via @@1 b=88`; no hyphenating pass; exact
+  reference line set).  It was red at that assertion on the baseline.
+- Minimized PDF: candidate page content stream decompresses **byte-identical**
+  to the pinned pdfLaTeX reference (856 bytes), same 1 page/A4 media box,
+  same font resources, `main.aux` SHA-256 `181551fc...` equal; only
+  compression/object-container bytes differ.  Overfull box `1.02324pt` is
+  identical.
+- Actual `arxiv-2611.14043` prepared source on the retained format, all three
+  passes with the same external `.bbl` schedule: gate, target and every-pass
+  auxiliary **all pass** (5/5 pages, 144 dpi, zero raster difference).
+- `arxiv-2611.14480` bibliography: gate, target and aux **pass** (6 pages).
+- `arxiv-2611.14333` caption: gate and aux **pass**; target still differs on
+  page 15 (same token count, first differing byte 6203).  This residual is
+  not claimed as fixed; it is reported separately.
+- Not run: full suite, benchmark, broad corpus, 14515/14517, sibling
+  features.  Raw evidence stays under
+  `/home/philip/.cache/latex-rs-build-tmp/diag-14043/` outside git.
+
+Historical diagnosis below.  Engine work committed after the source audit;
+the retained format and baseline binaries were not modified.
 The retained runtime reproduces the pilot failure exactly, and the first
 semantic divergence is traced to pdfTeX's margin-kern variation at a
 **ligature left edge**, not to badness, hyphenation, glue, font choice or
