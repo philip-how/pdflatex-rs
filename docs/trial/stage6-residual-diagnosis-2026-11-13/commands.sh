@@ -40,6 +40,6 @@ python3 "$RAW/probes/form_call_tree.py" > "$RAW/probes/form-call-tree.stdout"
 
 # Self-excluded raw manifest.
 cd "$RAW"
-find . -type f ! -name raw-sha256.txt -print0 \
+find . -type f ! -name raw-sha256.txt ! -path './logs/raw-manifest-check.txt' -print0 \
   | sort -z | xargs -0 sha256sum > raw-sha256.txt
 sha256sum -c raw-sha256.txt > logs/raw-manifest-check.txt

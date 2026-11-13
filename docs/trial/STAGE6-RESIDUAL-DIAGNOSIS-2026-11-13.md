@@ -11,7 +11,7 @@ both retained PDFs, first on page 2.
 Actual UTC at session start: **`2026-11-13T20:14:08Z`** (Friday, paid window
 open). The one reduced pair compiled at `20:18:43Z`; read-only form probes ran
 `20:26:12Z`-`20:27:59Z`; reference/pilot manifests were rechecked at
-`20:28:01Z`; the report and artifacts were completed at `20:35Z`, about 21
+`20:28:01Z`; the report and artifacts were completed at `20:32Z`, about 18
 minutes after the first recorded UTC. The manager-recorded one-time paid pause
 is still `2026-11-16T00:55:00.000Z` (task
 `75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, bound thread

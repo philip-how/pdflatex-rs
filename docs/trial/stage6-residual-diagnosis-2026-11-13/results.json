@@ -11,7 +11,7 @@
  "budget": {
   "cap_minutes": "25-35",
   "checkpoint_seconds": 180,
-  "used_minutes_approx": 22,
+  "used_minutes_approx": 18,
   "paid_window": "Friday 2026-11-13, open; no blocked-window launch"
  },
  "provenance": {
