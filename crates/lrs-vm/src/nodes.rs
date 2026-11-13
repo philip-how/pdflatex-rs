@@ -2867,26 +2867,43 @@ impl Vm {
         if m == PackMode::CalExpandRatio {
             // `pdftex.web:21151-21170` and `21218-21237`: when the line's
             // excess is handled by normal-order glue, the whole excess is
-            // assigned to font expansion and the line is re-packed with the
-            // substituted fonts.  If no ratio results, the ordinary pack
-            // below (including diagnostics) is the source's fallthrough.
+            // assigned to font expansion.  Both branches `return` before
+            // assigning `glue_order`/`glue_sign`/`glue_set`, so that first
+            // box keeps its zero initialisation (normal order/sign, zero
+            // ratio).  If the integer ratio is non-zero the first box is
+            // freed and re-packed with the substituted fonts; otherwise it
+            // is used as-is, with natural glue.  Do not compute a glue set
+            // for this first box: pdfTeX returns before its diagnostics too.
             let excess = w - x;
-            let ratio = if excess > 0
-                && Self::stretch_order(&total_stretch) == NORMAL
-                && font_stretch > 0
-            {
-                crate::pdf::content::divide_scaled(excess, font_stretch, 3).0
-            } else if excess < 0 && Self::stretch_order(&total_shrink) == NORMAL && font_shrink > 0
-            {
-                crate::pdf::content::divide_scaled(excess, font_shrink, 3).0
+            let capacity = if excess > 0 {
+                if Self::stretch_order(&total_stretch) == NORMAL {
+                    font_stretch
+                } else {
+                    0
+                }
+            } else if excess < 0 {
+                if Self::stretch_order(&total_shrink) == NORMAL {
+                    font_shrink
+                } else {
+                    0
+                }
             } else {
                 0
             };
-            if ratio != 0 {
-                let ratio = ratio.clamp(-1000, 1000);
-                // The first pass may have transferred leading adjustment
-                // nodes; source re-packs `list_ptr(r)`, i.e. the updated head.
-                return self.hpack_with_ratio(head, w, PackMode::SubstExFont, ratio);
+            if capacity > 0 {
+                let ratio = crate::pdf::content::divide_scaled(excess, capacity, 3).0;
+                if ratio != 0 {
+                    let ratio = ratio.clamp(-1000, 1000);
+                    // The first pass may have transferred leading adjustment
+                    // nodes; source re-packs `list_ptr(r)`, i.e. the updated
+                    // head.
+                    return self.hpack_with_ratio(head, w, PackMode::SubstExFont, ratio);
+                }
+                let mut b = BoxNode::empty(w);
+                b.height = h;
+                b.depth = d;
+                b.list = head;
+                return self.nodes.alloc(Node::HList(b));
             }
         }
         let mut b = BoxNode::empty(0);
@@ -5003,6 +5020,130 @@ mod tests {
         assert_eq!(vm.nodes.link(disc), Some(replace));
         assert_eq!(vm.cur_list.tail, Some(replace));
         assert_eq!(vm.nodes.link(replace), None);
+    }
+
+    #[test]
+    fn cal_expand_ratio_zero_returns_natural_glue() {
+        use crate::eqtb::GlueSpec;
+        use crate::fonts::{CharInfo, CharInfoStore, FontInfo, ParsedFont};
+
+        // A two-percent-shrinkable char plus a normal-order glue and a left
+        // margin kern, i.e. the hpack shape of a protruding, auto-expanded
+        // line.  The shrink capacity is about 13756sp, so an excess of one
+        // scaled point makes pdftex.web's `divide_scaled(x, font_shrink, 3)`
+        // round to zero.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let mut info = FontInfo::null();
+        info.name = "expand-probe".to_string();
+        info.id_text = "expand-probe".to_string();
+        info.widths = vec![0, 655_360];
+        info.heights = vec![0, 10];
+        info.depths = vec![0, 0];
+        info.italics = vec![0];
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(
+            16,
+            CharInfo {
+                width_index: 1,
+                height_index: 1,
+                depth_index: 0,
+                italic_index: 0,
+                tag: 0,
+                remainder: 0,
+            },
+        );
+        info.bc = 16;
+        info.ec = 16;
+        let base = vm.install_parsed_font(ParsedFont {
+            info,
+            params: vec![0; 7],
+        });
+        // `font_param(id, 6)` is quad (0-based slot 5).
+        vm.set_font_param(base.0 as usize, 5, 655_360);
+        vm.font_codes.set_ef(base, 16, 1000);
+        vm.font_codes.set_lp(base, 16, 50);
+        vm.set_expand_params(base, true, 20, 20, 1, 0);
+
+        let make_list = |vm: &mut Vm| {
+            let mkern = vm.nodes.alloc(Node::MarginKern {
+                width: -32768,
+                font: base,
+                character: 16,
+                side: MarginSide::Left,
+            });
+            let ch = vm.nodes.alloc(Node::Char {
+                font: base,
+                character: 16,
+            });
+            let glue = vm.nodes.alloc(Node::Glue {
+                spec: GlueSpec {
+                    width: 1000,
+                    stretch: 100,
+                    shrink: 100,
+                    ..GlueSpec::default()
+                },
+                subtype: NORMAL,
+                leader: None,
+            });
+            vm.nodes.set_link(mkern, Some(ch));
+            vm.nodes.set_link(ch, Some(glue));
+            Some(mkern)
+        };
+        // -32768 + 655360 + 1000
+        let natural = 623_592;
+        let hlist = |vm: &mut Vm, boxed: NodeId| {
+            let Node::HList(b) = vm.nodes.get(boxed).expect("hlist") else {
+                panic!("expected an hlist")
+            };
+            b.clone()
+        };
+
+        // Shrink side, ratio rounds to zero: source returns before setting
+        // any glue field, so the fresh box stays normal with natural glue.
+        let list = make_list(&mut vm);
+        let boxed = vm.hpack(list, natural - 1, PackMode::CalExpandRatio);
+        let b = hlist(&mut vm, boxed);
+        assert_eq!(b.glue_sign, NORMAL);
+        assert_eq!(b.glue_order, NORMAL);
+        assert_eq!(b.glue_set, 0.0);
+        assert_eq!(b.width, natural - 1);
+
+        // Stretch side, ratio also rounds to zero.
+        let list = make_list(&mut vm);
+        let boxed = vm.hpack(list, natural + 1, PackMode::CalExpandRatio);
+        let b = hlist(&mut vm, boxed);
+        assert_eq!(b.glue_sign, NORMAL);
+        assert_eq!(b.glue_set, 0.0);
+
+        // Neighbour with expansion off: the ordinary pack still sets glue.
+        let list = make_list(&mut vm);
+        let boxed = vm.hpack(list, natural - 1, PackMode::Exactly);
+        let b = hlist(&mut vm, boxed);
+        assert_eq!(b.glue_sign, SHRINKING);
+        assert!((b.glue_set - 0.01).abs() < 1e-12);
+
+        // Neighbour with a non-zero expansion ratio: the line is re-packed
+        // with the substituted font, so it does not take the early return.
+        let list = make_list(&mut vm);
+        let boxed = vm.hpack(list, natural - 2000, PackMode::CalExpandRatio);
+        let b = hlist(&mut vm, boxed);
+        assert_eq!(b.glue_sign, SHRINKING);
+        assert!(b.glue_set > 0.0);
+        let Some(first) = b.list else {
+            panic!("re-packed line has a list")
+        };
+        let expanded = match vm.nodes.get(first) {
+            Some(Node::MarginKern { font, .. }) => *font,
+            other => panic!("expected the margin kern first, got {other:?}"),
+        };
+        assert_ne!(expanded, base, "non-zero ratio must substitute a font");
+
+        // Ordinary non-tie control: natural width equals the target.
+        let list = make_list(&mut vm);
+        let boxed = vm.hpack(list, natural, PackMode::CalExpandRatio);
+        let b = hlist(&mut vm, boxed);
+        assert_eq!(b.glue_sign, NORMAL);
+        assert_eq!(b.glue_set, 0.0);
     }
 
     #[test]
