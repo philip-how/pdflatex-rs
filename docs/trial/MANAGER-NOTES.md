@@ -51,6 +51,12 @@ Stop/checkpoint by05:40Z, hardstop05:55Z. No production Rust edits in either
 research brief; source instrumentation is ORACLE-only. Candidate1eb8643 held.
 No paid/reference fallback in production and no code merged on resume.
 
+Active paid caption/page-box precision implementation (do not poll):
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Aae865247-e903-4e26-8f10-2c583e6607ff
+Launched2829210 after verified05:55 pause; aim05:10ready, stop05:40,
+hardstop05:55. Exact Cfloat pagebox boundary, generic object-real f64 kept.
+No heldligature source merge, no scopeapproval inferred. OnebatchedHIGH next.
+
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
 merge tree exactly matches final tested correction. Full508passed0failed19
