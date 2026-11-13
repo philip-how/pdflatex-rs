@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T17:01:22Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T18:36:26Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,14 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active SolHIGH font-attribute review; completion wakes/no polling.
+One active SolHIGH font-attribute RECHECK; completion wakes/no polling.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- FocusedHIGH fontattrf784f780 vs6c81eb9, launched17:04Z,25–35min/3mincheckpoint,
-  sourceport/runtime-reset/alias-merge/ToUnicodeprecedence/persistedmodifier
-  compatibility; read-onlyfocusedtests, inspectsuppliedsuite/paper evidence.
-  node:delegated-task:command%3Amcp%3A5dea4510-877c-4fbb-a275-ac0496a670ef%3Adelegate-task%3A0e12ef55-7e69-4fe5-943c-68262c4e5eb6
-  HardstopMonday00:55 inbrief; enabled/bound/nextRunAt reverified17:02Z.
+- FocusedHIGH repair2708ae91 vsNO-GOf784f780,15–25min/3mincheckpoint,
+  exactE1expanded-onlybaseusedbookkeeping/regression/CMap/unusedcontrols.
+  node:delegated-task:command%3Amcp%3A26383954-f716-4c28-973d-640a272399d8%3Adelegate-task%3A62635ce5-bd52-4df4-adac-1e0e09363a8c
+  HardstopMonday00:55 inbrief; enabled/bound/nextRunAt reverified18:39Z.
   No otheractivepaidengineer;14505nestedmatrix reductionnext, no fix yet.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -64,6 +63,34 @@ Actual14493fresh3passes10pages gate+target+ALLauxexact/0errors, source-ownedbbl
 Parentverified95rawhashes+3committedmanifestentries, notfreshsourceGO yet.
 Report PDF-FONT-ATTRIBUTES-2026-11-13.md, rawpdf-font-attributes-2026-11-13/
 manifestSHA23eecb4f5cf4550539916253c5e374c3853ebcef109a10a19b12d5667978489a.
+
+HIGH0e12ef55 NO-GOf784f780 oneP2 E1 /var/tmp/review-f784f78/REVIEW.md:
+auto-expandedsizeB usedonlythroughvariants whileother sizeAownsresource;
+native marks onlyvariantused, skipsB'sattrs/CMap in finalascendingmerge.
+Sourcepdf_init_font16126-16135 recursivelyinitializesbase/pdf_use_font16097-
+16104marksused. Entirelyunusedsame-namefontMUSTremainexcluded. Otherfeature/
+format/aliasdispatch/controlchecks pass; notfont6waiver.
+Manager repairedSMALLfinding directly perworkflow (noimplementationdelegate):
+feature t3/fix-expanded-base-font-attributes code dbb4afebaa06c7d22e053d8d6b73d70504eaf83e,
+docshead2708ae91cd8e1465cac1f4d4bff5341e3c68c1c2 pushedorigin/clean.
+pdf_font_for marksresolvedauto-basechainused AFTERsuccessfulphysicaluse.
+Permanentm3x-fontattr-expanded-base fixture/oracle testsactualOT1CMap+rawattr/
+nonzeroTm/sharedresource/unused14ptaliasexcluded. BaselineoldreleaseRED,
+fourreviewerprobes auto/auto-cmap/unexpanded/unused matchbothPDF/fontgates.
+Onefullsuite548/0/21/22groups, log /var/tmp/fontattr-base-fix-proof/full-suite.log
+SHA4e72c150f453f7942d9ce6f5a29f18a08fa75fef5bd048a48941fa7e388b1542.
+Newdebugbinary ~/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm
+SHAfc0d8bba245411a11d7ef24ff9c82ff3893db351b1b18cdd6643c1815b9d98af.
+Existingfreshfontattrformat a14707ec... reused/no rebuild; oldbinarypreserved.
+New14493replay ONEcase3passes10pages gate+target+33suffixflags/9presentbyte
+pairs exact,0errors/tools; PDF8efeabda... unchanged. Rawhelperintakecounters
+selected20/BibTeX5 not replaycounts; reportexplicitonecase only.
+Proof /var/tmp/fontattr-base-fix-proof/36selfexcludedmanifestb5aef75b9889eeba9d9738b53635d231cb988643e00fe7353943e0ea49185e34.
+Replay ~/.cache/latex-rs-build-tmp/fontattr-base-repair-2026-11-13/replay-14493/
+61selfexcludedmanifest44ad94335ac6a24d2e12bd1ad5e71589260af021c4100ca082d08f8d0c3d65ee.
+Report docs/trial/fontattr-expanded-base-repair-2026-11-13/REPORT.md infeature.
+CorrectedD1persistedmodifiercomments/report andD2SHA-256label. UNMERGEDpending
+focusedHIGHrecheckabove, no parity/full76 claim or newfont6waiver.
 
 ## Current merged engine / retained artifacts
 
