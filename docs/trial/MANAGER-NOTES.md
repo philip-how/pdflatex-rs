@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:36:34Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:56:27Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -24,11 +24,10 @@ Two active PAID tasks; completion wakes manager, do not poll:
   budget50–70min with5mincheckpoint; mergesSTATICreviewed95cad1a/bb537e7,
   no dependency/polling activeunion, newsource onlysyntheticVF/tagmutation.
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A3113bf60-9044-4cdb-b9cb-4c15aa495530
-- Read-only current522-engine recheck of stage3residuals14492/14468/14511/
-  14514/14140 ONLY, launched76a9802 at11:36Z;20–25mincap/noenginebuild,
-  196lockedpages18passes, source-only/exactrefschedule/EVERYpassaux,
-  public-no-shell-escape profile; atmostone5mincheapminimization ifstilldiff:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Afb4690b0-ad0d-4c3c-b3a2-bf162a58f15d
+- Investigate/minimize and repair onlyifsourceproved PDF-identical14468
+  savedpage-reference mismatch; launched7533fb0 at11:56:27,35–50mincap,
+  noassumedwrite/pagebuilderroot, onlyactual14468 replayaftergenuinefix:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A92f6e635-7103-4219-83db-c2356a2843a4
 HardstopMonday00:55, shorttaskbudgetcheckpoints earlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
@@ -53,6 +52,16 @@ Combinedmathpazo+microtype+ligatures+disabledwrite18 strictgate+target+aux
 passes. Actual14043 fullpass3/3aux;14032 gate+3/3aux buttarget34/39FAIL.
 Knownfont6oracleRED preserved. No duplicate suite/review needed for exactmerge.
 Report REVIEWED-REPAIRS-UNION-2026-11-13.md, rawHOMEcache/integration-4f6b3cd/.
+
+Currentresidualrecheck fb4690b0 COMPLETE08733f6, merged7533fb0. Parentverified
+581raw hashes (manifest ae2af012.../selfexcluded) and7committedartifacts.
+Actual0/5fullpasses: all5clean/valid196pages18passes; gate+target1/5(14468),
+EVERYpassaux3/5(14511/14514/14140). Remaining14492page18refvs17native+PDF/
+TOC/auxdiff;14468 PDFexactbutapp:implementation@cref page28refvs27native,
+firstpass2auxline445/source2144;14511/14514destinationy+targets;14140same
+fourp25xorigins -0.010925bp/rasterexact. Allstrictchecksretained; no source
+rootclaimyet. Report STAGE3-RESIDUAL-RECHECK-2026-11-13.md. Nextengineerabove
+isolates14468; no whole49/currentfullcorpuspassclaim.
 
 Letterspacing research bd7fd906 completed12b92af, mergedc8edb16;861word
 LETTERSPACING-SOURCE-CONTRACT.md withtinyoracleprobes. letterspacefont uses
