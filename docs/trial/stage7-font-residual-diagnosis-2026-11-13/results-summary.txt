@@ -1,0 +1,72 @@
+Stage 7 font residual diagnosis (2026-11-13) — read-only evidence summary
+================================================================================
+UTC probes run 2026-11-13T21:55Z–22:12Z. No engine/harness/vendor/Cargo edits,
+no Rust build, no full paper rerun, no pinned artifact overwrite.
+
+Pinned inputs (verified unchanged)
+  lrs-vm           caf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9
+  pdflatex.lfmt    a14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224
+  oracle pdftex    1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b
+  canonical web    a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6
+  ref 01700 PDF    60f69ff7c13dbeee35c869ddb870dce80e7246d80a9cc87df376b56b4b36e0c8 (28 pages)
+  ref 02010 PDF    7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c (27 pages)
+  writet1.c        cb571e8a79c84988c0e6974c0fb8b92e035bf8c4cefe6c6c58cdb16f7999feb0
+
+01700 — physical glyph and parser gap
+  Exact fatal reproduced by a read-only Type 1 probe of xyatip10.pfb:
+    /home/philip/.TinyTeX/texmf-dist/fonts/type1/public/xypic/xyatip10.pfb
+    sha256 3d190a3d66ada9b17aad5ac549097410f9687ac6d8035710a3f2fdfbb83081a2
+    glyph d124, CharString len 78, token RD, first encrypted byte 0x20.
+  Source line: "/d124 78 RD  H0B..." — pdfTeX consumes exactly one separator
+  space, lrs-vm parse_entry_rest skips all spaces and therefore drops the first
+  encrypted data byte (0x20).
+  Correct decrypted CharString starts 77 8b 0d ... (hsbw 2-arg) and parses to
+  an empty stack. Engine-decrypted stream starts 5a 8b 5b 8c 40 67 c5 a2 4d 98
+  04 ...; the first command after ten 0x20-decoded operands is vmoveto (4),
+  giving exactly "CharString stack has 10 entries, command 4 needs 1".
+  Other same-bug glyphs found in the 36 loaded fonts (none produces that exact
+  message): sfti1200 divorced, xybsql10 d124, xybtip10 d124, xydash10 a116.
+  Reference PDF is valid and its subset /XYATIP-Medium charset contains d124
+  (fontfile sha256 54311c2a28beda900b34496abdcb02e3a50f74e7f22637f3818011eacbabafe7).
+  Reduced pair (same middle-free source, no \middle):
+    oracle pdflatex exit 0, 1 page, PDF sha256 e6bbe5a453f503f0a5be303dcde6d8bc34fdfd689aa2f279f01e70d2698f2f5f,
+      subset charset ['.notdef','d124'];
+    lrs-vm exit 1, no PDF, exact fatal message, 0.89 s.
+  This is a generic Type 1 RD/-| separator bug, not different glyph selection
+  from math recovery and not an unrelated latent font.
+
+02010 — CMEX10 inventory/delimiter layout, not outline rewrite
+  Reference CMEX10 /GKVKFL+CMEX10: 40 charstrings, includes vextendsingle.
+  Candidate /FEJXNU+CMEX10: 39 charstrings, vextendsingle absent.
+  All 39 common CMEX10 charstrings have byte-identical decrypted CharStrings;
+  all Subrs in their closures are byte-identical. Only Subr 5 (used solely by
+  vextendsingle) is a 1-byte RETURN stub in the candidate. CMEX8 is byte-identical
+  (fontfile sha256 94d2f59006bd20e0d06505d75ac3cbd7fdd8fac4a1974ed4bbfb05ec1cda256f
+  in both PDFs). Therefore the outline fingerprint difference is a legitimate
+  glyph-inventory difference, not a rewritten outline program.
+  Cause: e-TeX \middle is absent, so braket.sty takes its non-eTeX branch and
+  defines \mid@vertical as \mskip1mu\vrule\mskip1mu. \Set middle bars are rules,
+  not \middle| delimiters.
+  Content evidence:
+    reference: CMEX10 code 12 vextendsingle x41 and CMSY10 code 106 bar x36;
+    candidate: CMEX10 code 12 x0 and CMSY10 code 106 bar x23;
+    candidate page 4 has "0.398 w 0 0 m 0 11.955 l S" exactly at the first
+    \Set position where reference has CMSY10 /F78 (j) (code 106).
+  First target page 4 scalar: centered display Td x 58.13 (ref) vs 58.927
+  (candidate), +0.797 bp. The first differing math box scalar is the \Set middle
+  vertical: CMSY10 bar 277/1000 em at 11.9552 pt vs braket's 1mu+0.4pt rule+1mu.
+  This is a delimiter layout difference; no PDF-writer/font-subsetter root is
+  claimed. 01700 and 02010 roots are independent.
+
+Artifacts in this raw cache
+  probes/t1_scan.py                 pdfTeX t1_interp validator over fontTools CharStrings
+  probes/rust_parser_mimic.py       byte-for-byte mimic of lrs-vm PFB/private parser
+  probes/pdf_cmex_probe.py          extract embedded CMEX Type 1 programs from PDFs
+  probes/pdf_font_usage.py          per-page font/code usage from retained PDFs
+  probes/01700-pfb-list.txt         36 Type 1 fonts loaded by the 01700 reference run
+  probes/01700-t1-scan.json         zero standalone stack failures (all 36 fonts)
+  probes/01700-leading-space-entries.txt  the five engine-parser mismatches
+  ref02010*.json / cand02010*.json  CMEX10/8 charset, widths, program hashes
+  ref02010-0.bytecode.txt / cand02010-0.bytecode.txt  decrypted CharStrings/Subrs
+  reduced-01700-d124/{oracle,candidate}  reduced pair logs and oracle PDF
+  raw-sha256.txt                    self-excluded hash manifest of this directory

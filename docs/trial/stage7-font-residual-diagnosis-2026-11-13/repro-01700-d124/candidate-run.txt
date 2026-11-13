@@ -1,0 +1,13 @@
+This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+No file main.aux.
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )
+lrs-vm: CharString stack has 10 entries, command 4 needs 1
+Transcript written on main.log.Command exited with non-zero status 1
+candidate_seconds=0.89
