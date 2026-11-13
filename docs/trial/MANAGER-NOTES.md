@@ -60,6 +60,21 @@ full suite log SHA256 30bc79af9c25d5c2b74b370335425f79c47685b1cbf0b623412432872b
 Report MIDDLE-TYPE1-UNION-2026-11-13.md. Historical worker handoffs below
 were superseded by this source review and merge; retain their original scope.
 
+Active paid test task (launched 2026-11-13T23:22Z; completion wakes, no polling):
+node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Afccbf1fd-e609-4255-b897-f687f66fe841
+One current-reviewed-engine all-108 readiness campaign; base 0d9914f,
+engine f1bad16/40c362d, retained fbd86fda binary + a527f09a format. Exactly
+108 inventory locked before outcomes; keep compile-fix labels, no corpus
+shrinking. All locked native passes, every auxiliary suffix/actual byte pair,
+strict unchanged comparer. Generated bbl only AFTER its producing pass.
+Missing old intermediate reference bytes: narrowly rehydrate in NEW cache
+with pinned source/oracle/schedule and verify old locks, or report evidence
+blocked. Never borrow final aux as intermediate. Budget 60–75 min, cap 90;
+five-minute setup checkpoint; HARD STOP Monday 2026-11-16T00:55Z in brief.
+No builds, suite repetition, production fixes, source/harness/gate changes,
+subagents/reviews/PRs or main push; own report/helper/results feature only.
+Known 14505 RED / 08149 NOVERDICT remain in accounting. Actual results pending.
+
 Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
 origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
 MIDDLE_NOAD1, fin_mlist/delim_ptr fractionplacement, style/classhandling,
