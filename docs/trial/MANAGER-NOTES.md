@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:56:27Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T12:06:12Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,11 +19,12 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID tasks; completion wakes manager, do not poll:
-- Genuine letterspacefont/tagcode engineer, launchedc8edb16 at11:33:04,
-  budget50–70min with5mincheckpoint; mergesSTATICreviewed95cad1a/bb537e7,
-  no dependency/polling activeunion, newsource onlysyntheticVF/tagmutation.
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A3113bf60-9044-4cdb-b9cb-4c15aa495530
+One active PAID engineer and one scoped SolHIGH review; completion wakes manager, do not poll:
+- Focused SolHIGH review of exactletterspacing4d077df/tested712a243 vsruntime
+  4f6b3cd (staticparentsmergecontainscurrentreviewedrepairs). Check syntheticVF,
+  freshTFM/rounding/tagmutation/intentionalcharinfoaliases/persistence; no
+  broadreaudit/fullsuite/Tuftererun. Candidate unmerged.
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A4176fbd1-8bc9-4cbd-97c7-1c0a4d9d2c15
 - Investigate/minimize and repair onlyifsourceproved PDF-identical14468
   savedpage-reference mismatch; launched7533fb0 at11:56:27,35–50mincap,
   noassumedwrite/pagebuilderroot, onlyactual14468 replayaftergenuinefix:
@@ -63,6 +64,16 @@ fourp25xorigins -0.010925bp/rasterexact. Allstrictchecksretained; no source
 rootclaimyet. Report STAGE3-RESIDUAL-RECHECK-2026-11-13.md. Nextengineerabove
 isolates14468; no whole49/currentfullcorpuspassclaim.
 
+Letterspacing engineer3113bf60 COMPLETE4d077dfc46abcbda010ca32609e46b1bef75ca72
+origin/t3/tufte-letterspacing-tagcode, newtestedcode712a243; supplied529/0/21.
+Freshgenuine32format11326232B SHAed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc;
+old32loadstillworks/namesabsent. Both officialTuftecases now strictgate+target+
+EVERYpassaux6/6: handout5pages/book42pages,0errors; awaitindependentreview.
+RuntimeVFpointsoriginalbase, freshTFMparams/widths, optionalnolig, tagcode
+persistentCharInfo mutation; noextraPDFface. NewPRIMITIVES513implemented/
+41missing. Report letterspacing-2026-11-13/LETTERSPACING-2026-11-13.md.
+Potential identity/persistenceedgesare reviewscope, no fulltrackingclaim.
+
 Letterspacing research bd7fd906 completed12b92af, mergedc8edb16;861word
 LETTERSPACING-SOURCE-CONTRACT.md withtinyoracleprobes. letterspacefont uses
 freshTFM read +fulltracking widthincrements +halftracking syntheticVFpacket
@@ -73,7 +84,7 @@ shipoutsyntheticfaceafterload. FreshgenuineformatrequiredforNEWprimitive
 names evenifschema32layoutunchanged; retainedformatmuststillload/no magic
 newnames. FreshTFMidentitymustnotcloneMUTATEDbaseparams. Engineerowns
 sourceoptionalnoligpathifpractical; fulltrackingkn/st/sh/beforeaftercodes
-remainoutsideTuftepath. No letterspacing/Tuftepassclaimed yet.
+remainoutsideTuftepath. Implementedcandidate has suppliedTuftepasses above; not yet reviewed/merged.
 
 Both repairs preserve32format and oldoracles. No subprocess execution added.
 Corrected Tufte replay advancespast hardwrap butfailsletterspacefont/tagcode,
