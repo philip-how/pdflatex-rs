@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T16:08:57Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T16:18:41Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,19 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek diagnosis; completion wakes/no polling. No active reviews.
-Reviewed hpack union complete and merged with corrected acceptance evidence.
+Two active DeepSeek implementations; completion wakes/no polling. No reviews.
+Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage5 three gate-only differences diagnosis14493/14505/14425,
-  launched15:54Z,25–35mincap/3mincheckpoint; no production edits/builds,
-  structural inspection first, at most one cheap reduced pair per class.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A55e58c6d-ada9-41bf-93bf-14f4a015f79f
-  Excludes14508 spacing (recheck with reviewed hpack union later). Hard stop
-  Monday00:55 in brief, schedule reverifiedenabled/bound at15:53:17Z.
+- Comparer raster-state isolation14425, launched16:19Z,25–35min/3mincheckpoint;
+  no Rust/formatbuild, no semantic/raster/tolerance/guard weakening.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A64004f13-df27-4355-a209-37038c3a8ecd
+- Genuinepdffontattr/cmap sourceport14493, launched16:20Z,45–60min/5mincheckpoint;
+  exactsourcecontract/persistencefirst, no fontmappinghardcode/probeshim,
+  meaningfultrace/PDF/format checks/fullsuite+onepristine3passpaper.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A5b5dfa4d-ccdf-46f8-893e-229d8a48492d
+  Both hardstopMonday00:55 in briefs; enabled/bound/nextRunAt reverified16:18:41.
+  Independent disjointtracks, no siblingpoll/import; batchedfocusedHIGH after
+  coherent results.14505nestedmatrix diagnosisnext, no fix yet.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -280,6 +284,24 @@ pilot-2026-11-13/raw-sha256.txt996selfexcluded entries SHA
 4fd0aae53449e6d85cb9ef4cb2f4b4072bb18842c2abb169846c65630a312082.
 Pilot used current541binary252ce05c/format33c68, not pendinghpackcandidate.
 No combined76native/fullparity/performanceclaim. Reference1576hashes unchanged.
+
+Threegate-onlydiagnosis55e58c6d COMPLETEec58b8c merged6c81eb9; parentverified6
+committedhashes+11rawhashes, selfexcludedrawmanifest
+e12b62471d7fcb4fee268a4f3aeb46eeb81f01b19ac6ae74e84e37baddbc7fff.
+Report STAGE5-GATE-ONLY-DIAGNOSIS-2026-11-13.md.
+14493root: cmap.sty detectsno pdffontattr/pdfextension andexits; reference
+packageTeX-OMS-0/TeX-MI-H/TeX-OT1-0 CMaps absentnative, builtinbullet2022 vs
+reference2219 andr/mplain vs mathitalic. All10streams/rasterequal. Genuine
+pdfTeXpdffontattr required, notLuaTeXwrapper/generalCMapcalibration.
+14425root: get_image_info(hashes=True) changesMuPDFimagecache/subsequentrender;
+bothPDFs directrenderidentical, bothpostinspectionalteredidentically. Pilot
+PNGrefnormal/nativealtered causesfalse16420pixeldiff; decodedimage/palette/
+dictionaries/5streams equal. Fix comparerstateisolation, no enginechange.
+14505boundedunknown: only1of335destinations table.8 page34 differs XYZ
+471.572/4179.468 vsnative472.899/98.771;51streamsidentical. Nestedsidewaystable
++adjustboxscaling/captionanchor matrixrewind suspects, singlerotateboxcontrol
+matches. Next reducednestedpair/instrumentmatrixstack+transformrectinputs,
+doNOTdismissoraclecoordinateorassumebasicrotation/page-layoutbug.
 Stage4intaked104d9d merged31a96af, parentverified790rawhashes
 manifestba4534dd7df2f2a139122a939d7346fc7a8844e4aca3bb37656be5149ef0c561;
 20newIDs/20archives,16ready352pages45passes7BibTeX;3unavailable(mainambiguous/
