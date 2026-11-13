@@ -15,7 +15,7 @@ cc5563287a4715ac4fcf82a47be547d016da98ceab31474555922f64507c82cf  pdftex-pristin
 
 # Debug artifacts
 717386098a362c45c6a9ccb77263c1885f009b898c9d895a97b2af26301a4208  docs/trial/font6-reference-debug-2026-11-13/pdftex-trace.patch
-f235f37a06fddb42236b4f0133f916d2247106c28e705dd976c92c7e02e50f34  docs/trial/font6-reference-debug-2026-11-13/run.sh
+2dfd6ad01f41267de2d4c1358ed9b6080035ead04dff4529c0f9e51bc41c85b9  docs/trial/font6-reference-debug-2026-11-13/run.sh
 
 # Reference/build PDF equality (byte-identical)
 3e67c9aa3be4ceaea9472dde824afaffa9eec7db72f2cde1b77ab1b430a2de92  main.pdf (exact minimal)

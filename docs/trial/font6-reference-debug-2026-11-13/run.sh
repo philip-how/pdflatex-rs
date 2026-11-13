@@ -9,9 +9,10 @@
 # Usage: ./run.sh /path/to/texlive-20260301-source /path/to/build /path/to/main.tex
 set -euo pipefail
 
-SRC=${1:?source tree}
-BUILD=${2:?build directory}
-MAIN=${3:?main.tex}
+SRC=$(cd "${1:?source tree}" && pwd)
+mkdir -p "${2:?build directory}"
+BUILD=$(cd "$2" && pwd)
+MAIN=$(cd "$(dirname "${3:?main.tex}")" && pwd)/$(basename "$3")
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 WEB=${PDFTEX_WEB:-$REPO/.spec/pdftex.web}
 
