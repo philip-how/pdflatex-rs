@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T04:50:14Z**: paid window open.
+Actual UTC checked **2026-11-13T04:55:16Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -51,19 +51,20 @@ Stop/checkpoint by05:40Z, hardstop05:55Z. No production Rust edits in either
 research brief; source instrumentation is ORACLE-only. Candidate1eb8643 held.
 No paid/reference fallback in production and no code merged on resume.
 
-Caption precision taskae865247 COMPLETED7a6930c, ownfeature
-`t3/preserve-poppler-box-precision`, source/testheade7960bc. No active paid
-engineering child now. Productiondelta only import.rs: four Cfloat boundary
-casts beforebp2int, rawBBox/Matrix/doubles/genericrealwriter unchanged.
-Supplied full510/0/19, newfractionalpagebox and actualdump/load regressions.
-14515 actual25pages strictgate+target+everypassaux pass;14333p15targetfixed,
-wholecasep8 stillseparateheldligaturegap. Schema32 retained, no formatbuild.
-Focused SolHIGH review active; no polling/duplicate:
-node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Abf4860a7-a075-4a7e-8316-d80cecc9ce0b
-Aim05:15Z; candidate staysunmerged, currentmain508/0/19 stays.
-No approval received for1acef17 known-font6-gap proposal; do not merge it.
+CURRENT MERGED ENGINE: caption precision7a6930c (testedsourcee7960bc)
+merged below after focusedHIGHbf4860a7 scopedGO. Source/tests/scripts merge
+tree exactly equals tested candidate. Full510passed0failed19ignored, source
+Cfloat page-box fourassignments only; schema32/genericrawreal f64 unchanged.
+Independent2regressions + negative/subtractionorder/rotation/scaling/rawForm
+crosscases pass. Review /home/philip/caption-precision-review-7a6930c/REVIEW.md.
+Actual14515 25pages gate+target+4passaux pass;14333p15targetfixed butp8remains
+separate. No repeatedfullsuite/papercampaign on exactsource merge.
+No active paid children now. Ligature1acef17 remains HELD and user merge
+scope decision PENDING; this review completion is NOT approval.
+Next independent useful task: bounded source diagnosis of80-page14517
+comparer inspection-budget block, without raisinglimit or weakeningchecks.
 
-Current checkpoint: reviewed object-stream output25ae926 plus parent repair
+Previous reviewed baseline: object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
 merge tree exactly matches final tested correction. Full508passed0failed19
 ignored, all338gatedtraces and formatreload. Two real-format Beamer controls

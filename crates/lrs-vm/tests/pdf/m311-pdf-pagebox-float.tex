@@ -1,0 +1,24 @@
+% M3.11 source `float epdf_*` precision: fractional width/height and
+% negative/clamped origins cross the C float boundary before `bp2int`, while
+% the raw /BBox and /Matrix still use the Poppler double box.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=400bp \pdfpageheight=600bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\def\report#1{%
+  \setbox0=\hbox{\pdfrefximage#1}%
+  \message{SIZE=\the\wd0 x\the\ht0 +\the\dp0}%
+  \message{BBOX=\pdfximagebbox#11,\pdfximagebbox#12,\pdfximagebbox#13,\pdfximagebbox#14}%
+  \box0}
+\shipout\vbox{%
+  \hbox{\pdfximage page 1 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}%
+    \pdfsavepos\write16{SAVEPOS \the\pdflastxpos,\the\pdflastypos}}%
+  \hbox{\pdfximage page 2 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 3 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 4 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 5 cropbox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 6 cropbox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 7 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage page 8 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}%
+  \hbox{\pdfximage width 120bp page 1 mediabox {pdf-pagebox-float.pdf}\report{\pdflastximage}}}
+\end

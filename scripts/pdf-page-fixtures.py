@@ -249,6 +249,52 @@ def build_negrot() -> bytes:
     return build_objects(objects)
 
 
+def build_pagebox_float() -> bytes:
+    """Fractional page boxes for the pdfTeX `float epdf_*` precision port.
+
+    Pages 1/2 share the 237.6 x 158.4 bp box with zero and negative fractional
+    origins; 3/4 are the same negative-origin box with equivalent 90/450
+    rotations; 5/6 exercise partially and fully clamped fractional CropBoxes;
+    7/8 are exactly representable integer/fractional boxes that the narrowing
+    must leave unchanged.
+    """
+    content = b"q 1 0 0 rg 0 0 10 10 re f Q"
+    pages = [
+        (b"/MediaBox [0 0 237.6 158.4]", b""),
+        (b"/MediaBox [-12.3 -4.7 225.3 153.7]", b""),
+        (b"/MediaBox [-12.3 -4.7 225.3 153.7] /Rotate 90", b""),
+        (b"/MediaBox [-12.3 -4.7 225.3 153.7] /Rotate 450", b""),
+        (
+            b"/MediaBox [0 0 237.6 158.4] "
+            b"/CropBox [-12.3 -4.7 100.1 120.7]",
+            b"",
+        ),
+        (
+            b"/MediaBox [0 0 237.6 158.4] "
+            b"/CropBox [-50 -50 250 200]",
+            b"",
+        ),
+        (b"/MediaBox [0 0 100 80]", b""),
+        (b"/MediaBox [12.5 7.25 112.5 87.25]", b""),
+    ]
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R] /Count 8 >>",
+    ]
+    for page, (box, kind) in enumerate(pages):
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /Contents "
+            + str(11 + page).encode()
+            + b" 0 R "
+            + box
+            + kind
+            + b" >>"
+        )
+    for _ in pages:
+        objects.append(stream(content))
+    return build_objects(objects)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "pdf-inherited.pdf").write_bytes(build_inherited())
@@ -256,7 +302,9 @@ def main() -> None:
     (OUT / "pdf-filters.pdf").write_bytes(build_filters())
     (OUT / "pdf-boxes.pdf").write_bytes(build_boxes())
     (OUT / "pdf-negrot.pdf").write_bytes(build_negrot())
-    print("wrote pdf-inherited.pdf, pdf-rotations.pdf, pdf-filters.pdf, pdf-boxes.pdf, pdf-negrot.pdf")
+    (OUT / "pdf-pagebox-float.pdf").write_bytes(build_pagebox_float())
+    print("wrote pdf-inherited.pdf, pdf-rotations.pdf, pdf-filters.pdf, pdf-boxes.pdf, pdf-negrot.pdf,")
+    print("pdf-pagebox-float.pdf")
     print("pdf-text.pdf is generated once from pdf-text.tex with pinned pdfLaTeX")
 
 
