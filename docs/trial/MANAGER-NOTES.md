@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T21:50:32Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T22:17:15Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -26,17 +26,39 @@ Monday00:55pause remainsverifiedenabled/bound/future.
   eTeXnoad/style/nesting/scanning/recovery/persistencecontract+redgreen tests/
   fullsuite/freshgenuineformatifnewnamesorlayoutrequiresit. No PDFfont edits.
   node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A8baa1be6-be7b-4ad9-ac2d-42b0d4350086
-- Stage7FONTdiagnosis01700fatalCharString/02010CMEX10outline+position,
-  25–35min/3mincheckpoint REPORT/REPROONLY noRustbuild/fullpaper reruns/source
-  fixes. Distinguishsameglyphrewritevsdifferentmathglyphselection/inventory,
-  isolatefatalwithvalidmiddle-freeinput beforeblamingsubsetter/recovery.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A0e89a86e-a381-4717-92ee-18e1ca58ff49
+- GENERICType1RDseparator byte fix,30–40min/3mincheckpoint, type1subset/tests
+  only/sourceprecisewhitespaceboundary+lenIV/length/typederrors. Preservefirst
+  encrypted0x20afterONEseparator, nofontcalibration/stackignore/fallback.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Adc5868c3-4e3b-4b52-bc39-718595229af0
+  Fiveobservedfontglyphs+syntheticRD/-|/whitespace/errorcontrols+fullsuite.
+  No full01700paperuntilreviewedunionwithmiddle(newformat): missingmiddle
+  preventswholepaperacceptance, middle-freefontreprotestsindependentfirst.
   BothHARDSTOPMonday00:55 inbriefs; enabled/bound/nextRunAt reverifiedthisturn.
   No siblingpoll/import/merge. OnebatchedfocusedHIGHpercoherentdelta later.
   108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+Fontdiagnosis0e89a86e COMPLETE01e9e048 mergedfb480ed report/reproONLY.
+Parentverified31rawhashes+14supporthashes/sourceunchanged; originalTeXlogs
+whitespacepreservedbyteexact(excludedONLYfromgittextwhitespacecheck).
+Report STAGE7-FONT-RESIDUAL-DIAGNOSIS-2026-11-13.md/rawstage7-font-residual-
+diagnosis-2026-11-13/manifest46ecb93c793a5326ec7752db95a3de804586fe72574c5e9db43e55bb8c1370a2.
+01700ROOTseparatefrommiddle:xyatip10.pfb d124 /d12478RD SPACE SPACE H0B...
+firstspaceSEPARATORsecondENCRYPTED0x20. Nativeparse_entry_rest skipsallspaces,
+corruptsvalid77 8b0d(hsbw) into10numbers+04vmoveto/exactfatal. Sourcewritet1
+402–441/960–1005 retainsallcslenpayloadbytes. Validmiddle-freepairrefexit0/
+nativeexit1fatal. Alsoxybsql10d124/xybtip10d124/xydash10a116/sfti1200divorced
+affected, genericboundaryrule notsinglefont. Newfixworkerabove.
+02010ROOTmiddle/braketfallback, NOToutline-rewrite:39/39commonCMEX10glyphs/
+Subrclosuresbyteequal,CMEX8equal. Referenceextra vextendsingle41uses/native0;
+CMSY10bar36/native23. braket.sty81–88 fallbackmid@vertical=1mu+vrule+1mu
+whenmiddleabsent, centereddisplay+0.797bp scalar. SentFACTUALsteeringmid-turn
+toactivemiddleworker8baa1be6 (no progresspoll/newreview/replacement): addreal
+braketSetcontrol andifbudgetactual02010pristine3pass27p; don'timportfontfix.
+Full0170028p2passreplaydeferreduntilbothsourcefixesreviewed/integrated; may
+batchonecoherentHIGHreviewafterverifiedunion. No acceptanceclaimednow.
 
 05280engineerb9eb17ed COMPLETEec21336bc52c163ce1ed4f9271e8325dcc689249,
 tested520826cf4a3eb9a7ce492254ced3c2ae426aef4e, origin/t3/generic-bibliography-linebreak.
