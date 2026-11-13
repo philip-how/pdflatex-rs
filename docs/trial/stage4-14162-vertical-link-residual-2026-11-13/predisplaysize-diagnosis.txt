@@ -1,0 +1,13 @@
+\predisplaysize probe (same diagnostic source copy; report-local):
+
+reference pdfTeX:
+  LRS-PDS=270.92409pt P=0L=1400
+  LRS-PDS=49.51964pt P=0L=1486
+
+candidate 540 before fix:
+  LRS-PDS=271.31828pt P=0L=1400
+  LRS-PDS=49.91383pt P=0L=1486
+
+fixed engine:
+  LRS-PDS=270.92409pt P=0L=1400
+  LRS-PDS=49.51964pt P=0L=1486

@@ -191,7 +191,9 @@ impl Vm {
                 Some(Node::Ligature {
                     font, character, ..
                 }) => (self.font(font).char_width(character), true),
-                Some(Node::Kern { width, .. }) | Some(Node::Math { width, .. }) => (width, false),
+                Some(Node::Kern { width, .. })
+                | Some(Node::MarginKern { width, .. })
+                | Some(Node::Math { width, .. }) => (width, false),
                 Some(Node::Glue { spec, subtype, .. }) => {
                     let mut stretch = false;
                     if sign == STRETCHING
@@ -3109,6 +3111,44 @@ mod tests {
         assert_eq!(vm.math_char_fields(0x7161), (5, 0));
         vm.eqtb.assign_int_par(CUR_FAM_CODE, 16, false);
         assert_eq!(vm.math_char_fields(0x7161), (1, 0));
+    }
+
+    #[test]
+    fn pre_display_size_counts_margin_kern_widths() {
+        // pdftex.web:30657-30673 (`init_math`): a `margin_kern_node` advances
+        // the natural width like a `kern_node`, but is not itself visible.
+        // The preceding line's edge protrusion changes the short-display
+        // decision, so omitting it moves a display onto the long skips.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let build = |vm: &mut Vm, margin: Option<i32>| {
+            let rule = vm.nodes.alloc(Node::Rule {
+                width: 10_000,
+                height: 0,
+                depth: 0,
+            });
+            let first = if let Some(width) = margin {
+                let kern = vm.nodes.alloc(Node::MarginKern {
+                    width,
+                    font: FontId::NULL,
+                    character: 0,
+                    side: MarginSide::Left,
+                });
+                vm.nodes.set_link(kern, Some(rule));
+                kern
+            } else {
+                rule
+            };
+            let mut boxed = BoxNode::empty(0);
+            boxed.list = Some(first);
+            vm.nodes.alloc(Node::HList(boxed))
+        };
+        let with_margin = build(&mut vm, Some(-3942));
+        let without_margin = build(&mut vm, None);
+        assert_eq!(
+            vm.pre_display_size(without_margin) - vm.pre_display_size(with_margin),
+            3942,
+            "pre_display_size must include the negative left-margin kern"
+        );
     }
 
     #[test]

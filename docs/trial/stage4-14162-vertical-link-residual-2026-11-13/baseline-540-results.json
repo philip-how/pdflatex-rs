@@ -1,0 +1,102 @@
+{
+ "binary": "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+ "binary_sha256": "5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692",
+ "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+ "gate_passed": false,
+ "target_passed": false,
+ "candidate_sha256": "74c7bd4cf5244775c80701223364efb273de08df4a4ba404aa1f9e0902de4341",
+ "candidate_bytes": 468221,
+ "candidate_pages": 26,
+ "source_sha256": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f",
+ "prepared_sha256": "9160811241d885b915d6f19c60d20b290aeec6c84246f78c988e42e2cbe01d5f",
+ "aux_snapshots": [
+  {
+   "pass": 1,
+   "sha256": {
+    "PB-2q-2_arX1v.aux": "cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db",
+    "PB-2q-2_arX1v.out": "68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e"
+   }
+  },
+  {
+   "pass": 2,
+   "sha256": {
+    "PB-2q-2_arX1v.aux": "cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db",
+    "PB-2q-2_arX1v.out": "68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e"
+   }
+  }
+ ],
+ "reference_sha256": "d50f5e476ea5efb9aef3411915c1eda1b1444546c31a90051dc4a0e6e6105f36",
+ "reference_bytes": 468014,
+ "issues": [
+  {
+   "kind": "document_semantics",
+   "differences": [
+    {
+     "path": "/catalog//Names//Dests//Kids[0]//Kids[5]//Names[7]//D[3]/number",
+     "reference": "429.855",
+     "candidate": "433.281"
+    },
+    {
+     "path": "/catalog//Names//Dests//Kids[0]//Kids[5]//Names[9]//D[3]/number",
+     "reference": "322.582",
+     "candidate": "320.708"
+    },
+    {
+     "path": "/catalog//Names//Dests//Kids[0]//Kids[5]//Names[11]//D[3]/number",
+     "reference": "158.725",
+     "candidate": "158.35"
+    },
+    {
+     "path": "/catalog//Names//Dests//Kids[1]//Kids[3]//Names[9]//D[3]/number",
+     "reference": "595.942",
+     "candidate": "597.655"
+    },
+    {
+     "path": "/catalog//Names//Dests//Kids[3]//Kids[1]//Names[3]//D[3]/number",
+     "reference": "613.769",
+     "candidate": "615.268"
+    }
+   ],
+   "hint": "Check outline destinations/styles, catalog actions, named destinations, attachments, forms, layers, and custom Info (technical Producer/Creator/PTEX.* are exempt)."
+  }
+ ],
+ "pages_with_differences": [
+  {
+   "page": 3,
+   "counts": {
+    "links": 1
+   }
+  },
+  {
+   "page": 9,
+   "counts": {
+    "links": 1
+   }
+  },
+  {
+   "page": 17,
+   "counts": {
+    "glyph_position": 2015,
+    "paths": 1,
+    "links": 1,
+    "pdf_envelope": 1,
+    "raster": 1
+   }
+  },
+  {
+   "page": 18,
+   "counts": {
+    "links": 1
+   }
+  }
+ ],
+ "first_target_divergence": {
+  "page": 17,
+  "identical": false,
+  "reference_tokens": 6318,
+  "candidate_tokens": 6318,
+  "first_different_byte": 1923
+ },
+ "target_reference_tokens": 6318,
+ "target_candidate_tokens": 6318
+}
