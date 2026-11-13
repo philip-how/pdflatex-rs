@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T21:10:03Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T21:28:01Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,19 +17,18 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek stage7reference intake; completion wakes/no polling.
+One active DeepSeek stage7native pilot; completion wakes/no polling.
 No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage7REFERENCE-ONLY30newsourceintakeIDs:10untouchedstage6metadata+20new
-  fixedofficialarxivquery, allselectedbeforeoutcomes/dedupallattemptedversions,
-  35–45min/5mincheckpoint;20MiBeach100MiBarchives2GiBextract cap/noinstall.
-  Actualreadyadds89, need11for100REFERENCE-ready notnativeacceptance.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A19bf8507-2833-4846-aca8-95b34214d945
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified21:10:03Z.
-  No native/Rustbuild/formatbuild/oldcases/comparerchanges. Selectionfailures
-  retained; 10intentionalmetadataoverlapNOTpriorattemptedsourceoverlap.
+- Stage7nativeEXACT19newreadycases,35–45min/5mincheckpoint, retained549caf5fe6e/
+  genuine33a14707ec, noRust/formatbuild/oldcases/comparerchanges. Locked510pages/
+  47passes/1BibTeXoutput/3sourceownedbbl. GeneratedoutputONLYafterassociated
+  pass;ALLpassALLsuffixpresence/hash/BYTES strictunchangedgates/guardcaps.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A79a8ee84-19f2-426b-ac94-106e954e1061
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+  108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -418,8 +417,20 @@ Report CORPUS-STAGE4-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage4-native-pilot-
 
 ## Corpus / remaining direction
 
-89distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
-+16stage4+11stage5+13stage6. NOTnativepasscounts/100acceptance.
+108distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
++16stage4+11stage5+13stage6+19stage7. NOTnativepasscounts/100engineacceptance.
+Stage7bb527cf4 merged56f9451 afterparentverified610rawhashes+5intakefilehashes,
+engine/harness/managerfilesunchanged. Selected30SOURCE-newIDs beforeoutcomes:
+10untouchedstage6metadata+20newofficialmath.DG2024Q1query(60metadatapinned).
+29archives27trees,19ready/11unavailable (2PDFonly/1ambiguousmain/1official404/
+6missingpackages/1sourcecompileerror), no capskips/install/patch. Ready510pages/
+47passes/1BibTeX/460warnings/3sourcebbl. Replay2302.07105exact2passPDFb67466d2...
+andALLauxbytes/flags/schedule. Rawcorpus-stage7-arxiv-2026-11-13/logs/raw-sha256.txt
+610selfexcludedSHAace2f5a2d2b38c0881465637abeeda0ab881375cb9b3b469cafbba7da97f49ac.
+Report CORPUS-EXPANSION-STAGE7-ARXIV-2026-11-13.md +separatehelperlocks/metadata;
+all19nativeNOTRUNatintake, newpilotactiveabove. EnoughREFERENCEinputsfor100
+butnotwholecorpusengineacceptance, no full108parity/performanceclaim.
+
 Stage6referenceintake233af84b merged d208771; parentverified827rawhashes+
 5committedfilehashes/noengine/harness/managerfilechanges. Newofficialmath.GM
 APIcatalogue40pinned, first30dedupselectedBEFOREdownload/compile;0overlap119
