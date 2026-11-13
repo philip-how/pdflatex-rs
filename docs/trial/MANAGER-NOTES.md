@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T19:18:34Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T19:31:17Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active SolHIGH diagnosis audit; completion wakes/no polling. No engineers.
+One active DeepSeek reference-only intake; completion wakes/no polling. No reviews.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Independent sourceAUDIT14505uninitializedfielddiagnosis96d978c,
-  20–30min/3mincheckpoint; read-only reducedpairs/sourceproof vsinferredwords,
-  testinitialization/copy/alias/sentinel paths and avoid assuming fullallocator
-  rewrite or automatically callingnativegeometrythe normativecontract.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Acba5fcce-522b-4b7c-b3c1-2abd0eb746bb
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
+- Stage6NEWreference-only30candidatearxiv intake beyondexhaustedoriginal100,
+  launched19:31Z,35–45min/5mincheckpoint, max20MiBeach/100MiBarchives/2GiB
+  extracted. DedupALLoldIDs inclunavailable/excluded/metadata/original8/classes.
+  Actualready adds76, noforced24success/native/100claim; noenginebuild.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A544da9a1-36d9-4078-b507-98d61fdf9feb
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified19:31:17Z.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -35,15 +35,33 @@ Nestedtask75d0e99b COMPLETE96d978c docs/reprosONLY merged604411d; engine/
 harness/format/schema unchanged. Parentverified386rawhashes+7reportlocalhashes.
 Report NESTED-TRANSFORM-DESTINATION-2026-11-13.md, rawnested-transform-
 destination-2026-11-13/manifestfb2d01a99aca49a29d16d6fc4b939ac215bb2100bfb9264c1953bdb7ae24ddc7.
-Engineerdiagnosis (AWAITINGindependentaudit): non-FITRxyz scanner leaveswidth/
+Engineerdiagnosis (independentauditconfirmedwithcorrectionsbelow): non-FITRxyz scanner leaveswidth/
 height/depthuninitialized; active-matrixdo_dest readsstale livewords. Twinxyz
 atSAMEcursor differreferencebutnativeequal; explicitfitr+saveposmatch. Old
 rotationcontrolmatchedallocationluck, hyperrefperturbationchangesreference.
 Actual548baseline14505stillonlytable.8XYZdiff,51streams/335destinations one
 diff,ALL3passauxexact,target/rasterexact. Ydelta4080.697bp~2^28sp inferredfrom
 coordinates, NOTdirectmemmeasurement. Claimfullallocatoremurequirednotyet
-established; no constants/geometryguess/gatewaiver. Needauditbeforeendorsing
-reference-artifactdisposition. Reportsretainedasengineeringdiagnosis, notpass.
+established; no constants/geometryguess/gatewaiver. ReportsretainREDnotpass.
+
+Auditcba5fcce COMPLETE /var/tmp/nested-dest-audit-96d978c/AUDIT.md CONFIRMS
+liveuninitialized-for-node dimensions+reducedcausality; checkedcopy/flush/
+shipoutlifetime. DirectreduceddebugGDBrawtable.1 width+268435455=max_halfword,
+NOTpointerNULL(-268435455)orrunningNULL_FLAG(-1073741824). FullpaperwordsNOT
+directlymeasured. Scratchprocesszeroingdimensions makesreducedXYZmatchnative.
+Nativezeropointpolicy NOTnormativecompatibilitywaiver; fullallocatoremu
+necessity/universalmatrixcorrectness NOTproved. FourcompleteFITR/nestedmatrix
+controls match, boundedonly. Engineerhelperonlyreadfirst2coords, auditreadsall4.
+Managercorrectedreportandfixture in e7059e6, historic96d978creport/rawpreserved.
+Originaltwinhadundefinedspsaveonfinalauxreread/exit1 BOTHafterPDFwritten;
+correctedcallbackbeforeenddocument auditedexit0/mismatchretained, manager
+independentlyfreshpairedsamecorrectedinput BOTHexit0/refp1!=p2/nativep1==p2,
+proof /var/tmp/nested-dest-manager-corrected-pair/results.json. Manifestupdated.
+Nextifcompatibilityengineeringresumed: capturefullpapertable.8constructor/
+copy/do_destwords+effectiveCTM/parentbounds/cursor; reducedallocationwatchpoint
+forpositiveflagproducer; boundedsafeRustphysicalstateshadow beforeassuming
+fullallocatorrewrite. No hardcode/sentinelguess/gatewaiver. KeepREDwhile
+independentcorpusbreadthprogresses; no userdecision requiredtokeepitRED.
 
 Rasterworker64004f13 COMPLETE46d39aae29f01645004b894de8e40b58c1fbc8b5
 origin/t3/isolate-raster-inspection-state (base6c81eb9). FreshUNINSPECTED
