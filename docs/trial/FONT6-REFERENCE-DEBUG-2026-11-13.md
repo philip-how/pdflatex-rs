@@ -78,16 +78,17 @@ identical normalized paragraph traces:
 | `font6level1` | `f17a0f8f0d0c210c1e91e0ded8e259976cabe84e47ac87550393a6bf47f99b48` | 101 | `c109bf94…d51df42` |
 
 The only trace difference found was a missing final newline in the stored
-reference extracts; after `rstrip('\n')` they are byte-identical.  `pdffonts`
-is identical (one embedded subset `NHNULT+CMR10`); 144-dpi rasters are
-pixel-identical for all five cases.  The built engine and the installed
+reference extracts; after `rstrip('\n')` they are byte-identical.  `pdfinfo` and `pdffonts` are identical (one page, same media box; one
+embedded subset `NHNULT+CMR10`); 144-dpi rasters are pixel-identical for all
+five cases.  The built engine and the installed
 oracle were never mixed: all matching runs used one binary and one format
 configuration.
 
 Build/run commands are in `font6-reference-debug-2026-11-13/run.sh`; the
 instrumentation patch is `pdftex-trace.patch` (133 lines, SHA-256
-`71738609…a4208`).  The trace prints only, makes no extra `left_pw` calls,
-and the instrumented build's exact-minimal PDF is still `3e67c9aa…`.
+`71738609…a4208`).  The trace is compile-time TeX-level `print` output to the terminal/log (both
+streams captured); it prints only, makes no extra `left_pw` calls, and the
+instrumented build's exact-minimal PDF is still `3e67c9aa…`.
 
 ## Instrumented evidence
 
