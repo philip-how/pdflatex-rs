@@ -493,6 +493,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.last_penalty = 0;
     state.last_kern = 0;
     state.last_glue = None;
+    state.last_node_type = -1;
     state.last_badness = 0;
     state.insert_penalties = 0;
     state.split_first_mark = None;

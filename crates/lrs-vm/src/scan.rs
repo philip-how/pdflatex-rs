@@ -713,37 +713,19 @@ impl Vm {
             LAST_PENALTY_CODE | LAST_KERN_CODE | LAST_SKIP_CODE | LAST_NODE_TYPE_CODE => {
                 let tail = self.effective_tail();
                 if m == LAST_NODE_TYPE_CODE {
+                    // etex.ch: with an empty contribution list in vertical
+                    // mode, report the page builder's `last_node_type`
+                    // (tex.web §980), not -1.  Hyperref's `\Hy@SaveLastskip`
+                    // distinguishes this value from a missing hlist.
                     self.cur_val = ScannedValue::Int(match tail {
-                        None if self.mode != 0 => -1,
+                        None if self.mode == crate::cmd::VMODE => self.last_node_type,
                         None => -1,
-                        Some(id) => match self.nodes.get(id) {
-                            // etex.ch renumbered the node types: mark=4,
-                            // adjust=5, ligature=6, disc=7, whatsit=8,
-                            // math=9, glue=10, kern=11, penalty=12,
-                            // unset=13, and everything else reports
-                            // unset_node+2 (15).
-                            Some(crate::nodes::Node::Char { .. }) => 0,
-                            Some(crate::nodes::Node::HList(_)) => 1,
-                            Some(crate::nodes::Node::VList(_)) => 2,
-                            Some(crate::nodes::Node::Rule { .. }) => 3,
-                            Some(crate::nodes::Node::Ins { .. }) => 4,
-                            Some(crate::nodes::Node::Mark { .. }) => 5,
-                            Some(crate::nodes::Node::Adjust(_)) => 6,
-                            Some(crate::nodes::Node::Ligature { .. }) => 7,
-                            Some(crate::nodes::Node::Disc { .. }) => 8,
-                            Some(crate::nodes::Node::Whatsit(_)) => 9,
-                            Some(crate::nodes::Node::Math { .. }) => 10,
-                            Some(crate::nodes::Node::Glue { .. }) => 11,
-                            Some(crate::nodes::Node::Kern { .. }) => 12,
-                            Some(crate::nodes::Node::MarginKern { .. }) => 40,
-                            Some(crate::nodes::Node::Penalty { .. }) => 13,
-                            Some(crate::nodes::Node::Unset(_)) => 14,
-                            Some(crate::nodes::Node::Noad(_))
-                            | Some(crate::nodes::Node::Style { .. })
-                            | Some(crate::nodes::Node::Choice { .. })
-                            | Some(crate::nodes::Node::Span { .. }) => 15,
-                            None => -1,
-                        },
+                        Some(_) if self.mode == 0 => -1,
+                        Some(id) => self
+                            .nodes
+                            .get(id)
+                            .map(crate::nodes::last_node_type_value)
+                            .unwrap_or(-1),
                     });
                     return;
                 }
