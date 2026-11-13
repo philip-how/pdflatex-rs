@@ -6,9 +6,10 @@ Status: **implemented, tested and replayed on exactly one paper**. Branch
 commit). Author `Philip Howard <161447541+philip-how@users.noreply.github.com>`.
 Branch is unmerged and no PR/master/trial/sibling push was made.
 
-Actual UTC start `2026-11-13T16:20:14Z` (Friday, paid window open; outside
-Mon–Fri `[01:00,04:00)` and `[06:00,10:00)`). Report closed after the final
-suite; the next scheduled pause is `2026-11-16T00:55:00.000Z`
+Actual UTC start `2026-11-13T16:20:14Z`; report closed
+`2026-11-13T17:00:30Z` (Friday, paid window open; outside Mon–Fri
+`[01:00,04:00)` and `[06:00,10:00)`). The next scheduled pause is
+`2026-11-16T00:55:00.000Z`
 (`scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, bound
 `c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47`), far beyond this bounded run.
 
