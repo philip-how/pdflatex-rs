@@ -6,6 +6,7 @@
 //! adjustment all follow `tex.web` §560-575.  Fonts are plain data so that a
 //! format snapshot carries them unchanged.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -207,6 +208,113 @@ impl CharInfo {
     }
 }
 
+/// Persistent `char_base[f]` identity (`pdftex.web:12939`, `17435`,
+/// `33119`, `33150`).
+///
+/// pdfTeX points `char_base[f]` into the shared `font_info` array.
+/// `auto_expand_font` assigns `char_base[k] := char_base[f]`, so the
+/// synthesized variant observes every `\tagcode`/`set_no_ligatures` write to
+/// the base's character-info words, while a real TFM (`read_font_info`) gets
+/// a fresh block.  `store_fmt_file` dumps the raw `char_base` offsets, so the
+/// identity survives dump/load even though the runtime expansion arrays do
+/// not.  The store below keeps that identity explicit instead of inferring
+/// it from equal names, values or runtime flags: [`Clone`] is a deep copy and
+/// only [`CharInfoStore::shared`] creates an alias.
+#[derive(Debug)]
+pub struct CharInfoStore {
+    entries: Rc<RefCell<Vec<CharInfo>>>,
+}
+
+impl CharInfoStore {
+    pub fn new(entries: Vec<CharInfo>) -> CharInfoStore {
+        CharInfoStore {
+            entries: Rc::new(RefCell::new(entries)),
+        }
+    }
+
+    /// The one explicit way to create a source `char_base` alias.  Ordinary
+    /// `clone()` deep-copies the words, so a fresh TFM stays independent.
+    pub fn shared(&self) -> CharInfoStore {
+        CharInfoStore {
+            entries: Rc::clone(&self.entries),
+        }
+    }
+
+    /// Process-local identity used only while capturing a format.  It is
+    /// never serialized; the format stores explicit owner indices instead.
+    pub(crate) fn identity(&self) -> usize {
+        Rc::as_ptr(&self.entries) as *const () as usize
+    }
+
+    #[inline]
+    pub fn get(&self, c: u8) -> CharInfo {
+        self.entries.borrow()[c as usize]
+    }
+
+    #[inline]
+    pub fn set(&self, c: u8, value: CharInfo) {
+        self.entries.borrow_mut()[c as usize] = value;
+    }
+
+    #[inline]
+    pub fn with_mut<R>(&self, c: u8, f: impl FnOnce(&mut CharInfo) -> R) -> R {
+        f(&mut self.entries.borrow_mut()[c as usize])
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.entries.borrow().len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl Default for CharInfoStore {
+    fn default() -> CharInfoStore {
+        CharInfoStore::new(vec![CharInfo::default(); 256])
+    }
+}
+
+impl From<Vec<CharInfo>> for CharInfoStore {
+    fn from(entries: Vec<CharInfo>) -> CharInfoStore {
+        CharInfoStore::new(entries)
+    }
+}
+
+/// Default `Clone` is a deep copy: a source `char_base` alias must be
+/// requested through [`CharInfoStore::shared`].
+impl Clone for CharInfoStore {
+    fn clone(&self) -> CharInfoStore {
+        CharInfoStore::new(self.entries.borrow().clone())
+    }
+}
+
+impl PartialEq for CharInfoStore {
+    fn eq(&self, other: &CharInfoStore) -> bool {
+        *self.entries.borrow() == *other.entries.borrow()
+    }
+}
+
+impl Eq for CharInfoStore {}
+
+impl serde::Serialize for CharInfoStore {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.entries.borrow().serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for CharInfoStore {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<CharInfoStore, D::Error> {
+        let entries = Vec::<CharInfo>::deserialize(deserializer)?;
+        Ok(CharInfoStore::new(entries))
+    }
+}
+
 /// One four-byte ligature/kern instruction (§571).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LigKern {
@@ -272,8 +380,10 @@ pub struct FontInfo {
     pub heights: Vec<i32>,
     pub depths: Vec<i32>,
     pub italics: Vec<i32>,
-    /// `char_info` indexed by character code.
-    pub char_info: Vec<CharInfo>,
+    /// `char_info` indexed by character code.  The store carries the source
+    /// `char_base` identity: `auto_expand_font` explicitly shares its base's
+    /// store, while a real TFM receives an independent one.
+    pub char_info: CharInfoStore,
     /// `lig_kern`: `nl` four-byte instructions.
     pub lig_kern: Vec<LigKern>,
     /// The `kern` table of scaled values.
@@ -326,7 +436,7 @@ impl FontInfo {
             heights: Vec::new(),
             depths: Vec::new(),
             italics: Vec::new(),
-            char_info: vec![CharInfo::default(); 256],
+            char_info: CharInfoStore::default(),
             lig_kern: Vec::new(),
             kern: Vec::new(),
             exten: Vec::new(),
@@ -344,7 +454,7 @@ impl FontInfo {
 
     #[inline]
     pub fn char_info(&self, c: u8) -> CharInfo {
-        self.char_info[c as usize]
+        self.char_info.get(c)
     }
 
     /// `char_exists`: within `[bc, ec]` and with a nonzero width index.
@@ -411,32 +521,34 @@ impl FontInfo {
             return;
         }
         let mut fixed = i.clamp(-7, 0).abs();
-        let info = &mut self.char_info[c as usize];
-        if fixed >= 4 {
-            if info.tag == EXT_TAG {
+        self.char_info.with_mut(c, |info| {
+            if fixed >= 4 {
+                if info.tag == EXT_TAG {
+                    info.tag = NO_TAG;
+                }
+                fixed -= 4;
+            }
+            if fixed >= 2 {
+                if info.tag == LIST_TAG {
+                    info.tag = NO_TAG;
+                }
+                fixed -= 2;
+            }
+            if fixed >= 1 && info.tag == LIG_TAG {
                 info.tag = NO_TAG;
             }
-            fixed -= 4;
-        }
-        if fixed >= 2 {
-            if info.tag == LIST_TAG {
-                info.tag = NO_TAG;
-            }
-            fixed -= 2;
-        }
-        if fixed >= 1 && info.tag == LIG_TAG {
-            info.tag = NO_TAG;
-        }
+        });
     }
 
     /// pdfTeX `set_no_ligatures` (`pdftex.web:17256-17265`): clear the
     /// ligature tag of every existing character in `[bc,ec]`.
     pub fn set_no_ligatures(&mut self) {
         for c in self.bc..=self.ec {
-            let info = &mut self.char_info[c as usize];
-            if info.exists() && info.tag == LIG_TAG {
-                info.tag = NO_TAG;
-            }
+            self.char_info.with_mut(c, |info| {
+                if info.exists() && info.tag == LIG_TAG {
+                    info.tag = NO_TAG;
+                }
+            });
         }
     }
 
@@ -832,7 +944,7 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<ParsedFon
             heights,
             depths,
             italics,
-            char_info,
+            char_info: CharInfoStore::new(char_info),
             lig_kern,
             kern,
             exten,
@@ -963,7 +1075,9 @@ impl State {
     pub fn install_parsed_font(&mut self, parsed: ParsedFont) -> FontId {
         let mut info = parsed.info;
         info.param_table = self.alloc_font_param_table(parsed.params);
-        info.param_count = self.font_param_tables[info.param_table.index()].values.len();
+        info.param_count = self.font_param_tables[info.param_table.index()]
+            .values
+            .len();
         // `read_font_info` ends with `font_glue[f]:=null` (`13431`): a real
         // TFM never inherits a caller-supplied cache.
         info.font_glue = None;
@@ -1622,27 +1736,27 @@ mod tests {
         info.bc = 1;
         info.ec = 255;
         info.widths = vec![1, 1];
-        info.char_info = vec![CharInfo::default(); 256];
-        info.char_info[b'a' as usize] = CharInfo {
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(b'a', CharInfo {
             width_index: 1,
             tag: LIG_TAG,
             ..CharInfo::default()
-        };
-        info.char_info[b'b' as usize] = CharInfo {
+        });
+        info.char_info.set(b'b', CharInfo {
             width_index: 1,
             tag: LIST_TAG,
             ..CharInfo::default()
-        };
-        info.char_info[b'c' as usize] = CharInfo {
+        });
+        info.char_info.set(b'c', CharInfo {
             width_index: 1,
             tag: EXT_TAG,
             ..CharInfo::default()
-        };
-        info.char_info[b'd' as usize] = CharInfo {
+        });
+        info.char_info.set(b'd', CharInfo {
             width_index: 1,
             tag: NO_TAG,
             ..CharInfo::default()
-        };
+        });
         assert_eq!(info.get_tag_code(b'a'), 1);
         assert_eq!(info.get_tag_code(b'b'), 2);
         assert_eq!(info.get_tag_code(b'c'), 4);
@@ -1666,7 +1780,7 @@ mod tests {
         assert_eq!(info.get_tag_code(b'c'), 0);
         // Values below -7 clamp, so -100 still clears all three.
         for (c, tag) in [(b'a', LIG_TAG), (b'b', LIST_TAG), (b'c', EXT_TAG)] {
-            info.char_info[c as usize].tag = tag;
+            info.char_info.with_mut(c, |info| info.tag = tag);
         }
         info.set_tag_code(b'a', -100);
         info.set_tag_code(b'b', -100);
@@ -1675,7 +1789,7 @@ mod tests {
         assert_eq!(info.get_tag_code(b'b'), 0);
         assert_eq!(info.get_tag_code(b'c'), 0);
         // Invalid characters and no-ops leave the word untouched.
-        info.char_info[b'd' as usize].tag = LIG_TAG;
+        info.char_info.with_mut(b'd', |info| info.tag = LIG_TAG);
         info.set_tag_code(200, -7);
         assert_eq!(info.get_tag_code(200), -1);
         assert_eq!(info.get_tag_code(b'd'), 1);
@@ -1687,10 +1801,31 @@ mod tests {
         info.bc = 1;
         info.ec = 3;
         info.widths = vec![1, 1];
-        info.char_info = vec![CharInfo::default(); 256];
-        info.char_info[1] = CharInfo { width_index: 1, tag: LIG_TAG, ..CharInfo::default() };
-        info.char_info[2] = CharInfo { width_index: 1, tag: LIST_TAG, ..CharInfo::default() };
-        info.char_info[3] = CharInfo { width_index: 1, tag: EXT_TAG, ..CharInfo::default() };
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(
+            1,
+            CharInfo {
+                width_index: 1,
+                tag: LIG_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            2,
+            CharInfo {
+                width_index: 1,
+                tag: LIST_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            3,
+            CharInfo {
+                width_index: 1,
+                tag: EXT_TAG,
+                ..CharInfo::default()
+            },
+        );
         info.set_no_ligatures();
         assert_eq!(info.get_tag_code(1), 0);
         assert_eq!(info.get_tag_code(2), 2);
@@ -1703,7 +1838,7 @@ mod tests {
         info.bc = b'A';
         info.ec = 200;
         info.widths = vec![0];
-        info.char_info = vec![CharInfo::default(); 256];
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
         // 10pt em, e=100 -> w = round(0.05em) = 32768sp; the four-byte
         // fix_word after RIGHT4 is 0x0000CCCC in the source's scheme.
         let packets = letterspace_packets(&info, 10 * 65536, 100, 10 * 65536);

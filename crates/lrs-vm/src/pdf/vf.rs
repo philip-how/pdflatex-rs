@@ -576,7 +576,7 @@ impl VfStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fonts::ParsedFont;
+    use crate::fonts::{CharInfoStore, ParsedFont};
 
     struct MockSink {
         fonts: Vec<FontId>,
@@ -609,10 +609,10 @@ mod tests {
         info.heights = vec![0; 2];
         info.depths = vec![0; 2];
         info.italics = vec![0; 2];
-        info.char_info = vec![Default::default(); 256];
+        info.char_info = CharInfoStore::from(vec![Default::default(); 256]);
         for &c in widths {
             info.widths[1] = 655_360; // 10pt for every test glyph
-            info.char_info[c as usize].width_index = 1;
+            info.char_info.with_mut(c, |info| info.width_index = 1);
         }
         info
     }

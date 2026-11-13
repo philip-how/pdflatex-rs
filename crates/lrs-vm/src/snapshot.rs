@@ -106,6 +106,13 @@ pub(crate) struct FormatState {
     /// expansion aliases survive dump/load even though `pdf_font_blink` and
     /// `pdf_font_auto_expand` do not.
     pub font_param_tables: Vec<crate::fonts::FontParamTable>,
+    /// Source `char_base[f]` identity.  Entry `i` is the first font whose
+    /// character-info block font `i` shares, or `i` itself when it owns a
+    /// fresh block.  `store_fmt_file` dumps the raw `char_base` offsets, so
+    /// this explicit owner graph is persistent format state.  Unlike equal
+    /// names or values, it proves the source alias; restore rejects an owner
+    /// that is not an earlier font.
+    pub font_char_aliases: Vec<u32>,
     pub hyph: crate::hyph::HyphState,
     pub param_stack: Vec<TokenRef>,
     pub cond: crate::cond::CondStack,
@@ -389,6 +396,21 @@ impl FormatState {
             })
             .collect();
 
+        // Capture the source `char_base` identity before the font vector is
+        // moved into the format.  Owners are first occurrences, so restore can
+        // reject anything but an explicit earlier alias.
+        let mut char_owners: std::collections::HashMap<usize, u32> =
+            std::collections::HashMap::new();
+        let font_char_aliases = fonts
+            .iter()
+            .enumerate()
+            .map(|(index, font)| {
+                *char_owners
+                    .entry(font.char_info.identity())
+                    .or_insert(index as u32)
+            })
+            .collect();
+
         FormatState {
             token_lists: capture.into_table(),
             eqtb,
@@ -403,6 +425,7 @@ impl FormatState {
             font_in_short_display,
             fonts,
             font_param_tables,
+            font_char_aliases,
             hyph,
             param_stack,
             cond,
@@ -585,6 +608,41 @@ impl FormatState {
             );
         }
 
+        // Reconstruct the source `char_base` identities captured above.  The
+        // owners are explicit indices, never value equality: an automatic
+        // expansion variant keeps the base's block while a real TFM keeps its
+        // own.  A corrupt table is a typed load error, not an out-of-bounds
+        // panic or a guessed alias.
+        if self.font_char_aliases.len() != self.fonts.len() {
+            return Err(format!(
+                "font character-info alias table has {} entries for {} fonts",
+                self.font_char_aliases.len(),
+                self.fonts.len()
+            ));
+        }
+        for (index, font) in self.fonts.iter().enumerate() {
+            if font.char_info.len() != 256 {
+                return Err(format!(
+                    "font {index} has {} character-info words, expected 256",
+                    font.char_info.len()
+                ));
+            }
+            let owner = self.font_char_aliases[index] as usize;
+            if owner > index || owner >= self.fonts.len() {
+                return Err(format!(
+                    "font {index} names character-info owner {owner}, not an earlier font"
+                ));
+            }
+        }
+        let mut fonts = self.fonts;
+        for index in 0..fonts.len() {
+            let owner = self.font_char_aliases[index] as usize;
+            if owner != index {
+                let (earlier, later) = fonts.split_at_mut(index);
+                later[0].char_info = earlier[owner].char_info.shared();
+            }
+        }
+
         Ok(State {
             eqtb,
             nodes,
@@ -596,7 +654,7 @@ impl FormatState {
             breadth_max: self.breadth_max,
             display_prefix: self.display_prefix,
             font_in_short_display: self.font_in_short_display,
-            fonts: self.fonts,
+            fonts: fonts,
             font_param_tables: self.font_param_tables,
             hyph: self.hyph,
             param_stack,
@@ -753,6 +811,86 @@ mod tests {
     }
 
     #[test]
+    fn automatic_expansion_char_info_alias_survives_a_structural_snapshot() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let mut info = crate::fonts::FontInfo::null();
+        info.name = "base".to_string();
+        info.id_text = "base".to_string();
+        info.bc = b'a';
+        info.ec = b'a';
+        info.widths = vec![0, 100];
+        info.char_info.set(
+            b'a',
+            crate::fonts::CharInfo {
+                width_index: 1,
+                tag: crate::fonts::LIG_TAG,
+                ..crate::fonts::CharInfo::default()
+            },
+        );
+        let base = vm.install_parsed_font(crate::fonts::ParsedFont {
+            info,
+            params: vec![0, 1, 2, 3, 4, 5, 6],
+        });
+        vm.font_expand.entry(base).auto_expand = true;
+        let expanded = vm.auto_expand_font(base, 20);
+        vm.copy_expand_params(expanded, base, 20);
+
+        // A real TFM installed alongside keeps an independent block.
+        let mut fresh = crate::fonts::FontInfo::null();
+        fresh.name = "fresh".to_string();
+        fresh.id_text = "fresh".to_string();
+        fresh.bc = b'a';
+        fresh.ec = b'a';
+        fresh.widths = vec![0, 100];
+        fresh.char_info.set(
+            b'a',
+            crate::fonts::CharInfo {
+                width_index: 1,
+                tag: crate::fonts::LIG_TAG,
+                ..crate::fonts::CharInfo::default()
+            },
+        );
+        let fresh = vm.install_parsed_font(crate::fonts::ParsedFont {
+            info: fresh,
+            params: vec![0; 7],
+        });
+
+        let format = FormatState::capture(vm.state);
+        let mut state = format.restore().unwrap();
+        // The explicit owner table restored the source `char_base` alias.
+        state.fonts[expanded.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(state.fonts[base.0 as usize].get_tag_code(b'a'), 0);
+        state.fonts[base.0 as usize]
+            .char_info
+            .with_mut(b'a', |info| info.tag = crate::fonts::LIG_TAG);
+        state.fonts[base.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(state.fonts[expanded.0 as usize].get_tag_code(b'a'), 0);
+        // The fresh real TFM stayed independent in both directions.
+        assert_eq!(state.fonts[fresh.0 as usize].get_tag_code(b'a'), 1);
+    }
+
+    #[test]
+    fn corrupt_character_info_owner_is_a_typed_restore_error() {
+        let vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let mut format = FormatState::capture(vm.state);
+        format.font_char_aliases[0] = 7;
+        let error = format.restore().err().expect("bad owner must fail");
+        assert!(
+            error.contains("names character-info owner 7, not an earlier font"),
+            "unexpected diagnostic: {error}"
+        );
+
+        let vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let mut format = FormatState::capture(vm.state);
+        format.font_char_aliases.clear();
+        let error = format.restore().err().expect("short alias table must fail");
+        assert!(
+            error.contains("font character-info alias table has 0 entries for 1 fonts"),
+            "unexpected diagnostic: {error}"
+        );
+    }
+
+    #[test]
     fn equal_content_token_registers_stay_distinct_across_a_snapshot() {
         let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
         let first = TokenList::new(vec![Token::letter(b'x')]);
@@ -841,9 +979,7 @@ mod tests {
         let bytes = bincode::serialize(&FormatState::capture(vm.state)).unwrap();
         let format: FormatState = bincode::deserialize(&bytes).unwrap();
         let state = format.restore().unwrap();
-        let Some(Node::HList(boxed)) =
-            state.nodes.get(state.eqtb.box_regs.get(7).unwrap())
-        else {
+        let Some(Node::HList(boxed)) = state.nodes.get(state.eqtb.box_regs.get(7).unwrap()) else {
             panic!("special box did not survive");
         };
         let Some(Node::Whatsit(Whatsit::Special {
@@ -856,7 +992,10 @@ mod tests {
         let Some(Node::Whatsit(Whatsit::Special {
             late: false,
             tokens: early_tokens,
-        })) = state.nodes.link(boxed.list.unwrap()).and_then(|id| state.nodes.get(id))
+        })) = state
+            .nodes
+            .link(boxed.list.unwrap())
+            .and_then(|id| state.nodes.get(id))
         else {
             panic!("early special did not survive");
         };

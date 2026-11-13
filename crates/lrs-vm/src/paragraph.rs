@@ -4139,7 +4139,7 @@ mod tests {
 
     #[test]
     fn margin_kern_variation_observes_ligature_interior_pointer() {
-        use crate::fonts::{CharInfo, FontInfo, ParsedFont};
+        use crate::fonts::{CharInfo, CharInfoStore, FontInfo, ParsedFont};
 
         // One TFM-like font with quad 1000sp and a bound lp16/ef16 table.
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
@@ -4150,15 +4150,15 @@ mod tests {
         info.heights = vec![0, 10];
         info.depths = vec![0, 20];
         info.italics = vec![0];
-        info.char_info = vec![CharInfo::default(); 256];
-        info.char_info[16] = CharInfo {
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(16, CharInfo {
             width_index: 1,
             height_index: 1,
             depth_index: 1,
             italic_index: 0,
             tag: 0,
             remainder: 0,
-        };
+        });
         info.bc = 16;
         info.ec = 16;
         let base = vm.install_parsed_font(ParsedFont {

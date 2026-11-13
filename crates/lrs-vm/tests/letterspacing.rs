@@ -13,8 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn prelude() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/trace/prelude.tex")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/trace/prelude.tex")
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -70,7 +69,11 @@ fn letterspacefont_construction_matches_pdftex_scalars() {
          \\end\n",
     )
     .expect("probe source");
-    let out = run(&dir, "probe", &["-ini", "-etex", "-interaction=nonstopmode"]);
+    let out = run(
+        &dir,
+        "probe",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
     let probe_log = log(&dir, "probe");
     assert!(
         out.status.success(),
@@ -83,9 +86,8 @@ fn letterspacefont_construction_matches_pdftex_scalars() {
         "{probe_log}"
     );
     assert!(
-        probe_log.contains(
-            "LSWIDTHS=[7.50002pt][7.50002pt][7.51001pt][7.49002pt][17.50003pt][-2.5pt]"
-        ),
+        probe_log
+            .contains("LSWIDTHS=[7.50002pt][7.50002pt][7.51001pt][7.49002pt][17.50003pt][-2.5pt]"),
         "{probe_log}"
     );
     assert!(
@@ -93,9 +95,7 @@ fn letterspacefont_construction_matches_pdftex_scalars() {
         "{probe_log}"
     );
     assert!(
-        probe_log.contains(
-            "LSMUT=[cmr10+100ls][8.50002pt][3.33333pt][10.00002pt][20.0pt]"
-        ),
+        probe_log.contains("LSMUT=[cmr10+100ls][8.50002pt][3.33333pt][10.00002pt][20.0pt]"),
         "{probe_log}"
     );
     assert!(
@@ -129,7 +129,11 @@ fn tagcode_and_nolig_follow_source_meaning() {
          \\end\n",
     )
     .expect("probe source");
-    let out = run(&dir, "probe", &["-ini", "-etex", "-interaction=nonstopmode"]);
+    let out = run(
+        &dir,
+        "probe",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
     let probe_log = log(&dir, "probe");
     assert!(
         out.status.success(),
@@ -168,7 +172,11 @@ fn letterspaced_pdf_reuses_the_base_face() {
          \\end\n",
     )
     .expect("probe source");
-    let out = run(&dir, "probe", &["-ini", "-etex", "-interaction=nonstopmode"]);
+    let out = run(
+        &dir,
+        "probe",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
     let probe_log = log(&dir, "probe");
     assert!(
         out.status.success(),
@@ -196,6 +204,197 @@ fn letterspaced_pdf_reuses_the_base_face() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Repro from the focused review: `auto_expand_font` shares the base's
+/// `char_base`, and `store_fmt_file` dumps the raw offsets.  A `\tagcode`
+/// write after loading the small format must therefore be visible through
+/// the preloaded `cmr10+20` record in both directions.
+#[test]
+fn automatic_expansion_tag_alias_survives_dump_and_load_both_ways() {
+    let dir = temp_dir("tag-alias-format");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("build.tex"),
+        "\\input prelude\n\
+         \\font\\base=cmr10\n\
+         \\pdffontexpand\\base 20 20 5 autoexpand\n\
+         \\dump\n",
+    )
+    .expect("build source");
+    let out = run(
+        &dir,
+        "build",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
+    assert!(
+        out.status.success(),
+        "format build failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    fs::write(
+        dir.join("use.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\message{BEFORE=[\\the\\tagcode\\base`f][\\the\\tagcode\\ex`f]}\n\
+         \\setbox0=\\hbox{\\ex ffi}\\message{WIDTH0=[\\the\\wd0]}\n\
+         {\\tagcode\\base`f=-1}\n\
+         \\message{AFTER=[\\the\\tagcode\\base`f][\\the\\tagcode\\ex`f]}\n\
+         \\setbox0=\\hbox{\\ex ffi}\\message{WIDTH1=[\\the\\wd0]}\n\
+         \\end\n",
+    )
+    .expect("use source");
+    let out = run(
+        &dir,
+        "use",
+        &["-etex", "-interaction=nonstopmode", "-fmt=build"],
+    );
+    let use_log = log(&dir, "use");
+    assert!(
+        out.status.success(),
+        "use failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stderr),
+        use_log
+    );
+    assert!(
+        use_log.contains("BEFORE=[1][1] WIDTH0=[8.50003pt]"),
+        "{use_log}"
+    );
+    assert!(
+        use_log.contains("AFTER=[0][0] WIDTH1=[9.06671pt]"),
+        "{use_log}"
+    );
+
+    fs::write(
+        dir.join("reverse.tex"),
+        "\\font\\ex=cmr10+20\n\
+         \\tagcode\\ex`f=-1\n\
+         \\message{REVERSE=[\\the\\tagcode\\base`f][\\the\\tagcode\\ex`f]}\n\
+         \\setbox0=\\hbox{\\base ffi}\\message{WIDTH=[\\the\\wd0]}\n\
+         \\end\n",
+    )
+    .expect("reverse source");
+    let out = run(
+        &dir,
+        "reverse",
+        &["-etex", "-interaction=nonstopmode", "-fmt=build"],
+    );
+    let reverse_log = log(&dir, "reverse");
+    assert!(
+        out.status.success(),
+        "reverse failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stderr),
+        reverse_log
+    );
+    assert!(
+        reverse_log.contains("REVERSE=[0][0] WIDTH=[8.88893pt]"),
+        "{reverse_log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Ordinary automatic expansion of an already-letterspaced font must
+/// propagate through `vf_expand_local_fonts` and use the original physical
+/// face.  The review's exact paragraph is pinned: one Type 1 program,
+/// descriptor, Widths array and ToUnicode CMap, with the source's non-unit
+/// horizontal `Tm` scaling.
+#[test]
+fn automatic_expansion_of_letterspaced_paragraph_uses_the_base_face() {
+    let dir = temp_dir("auto-expand-pdf");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    for (name, enable_base) in [
+        ("auto-min", ""),
+        ("auto-control", "\\pdffontexpand\\a 20 20 1 autoexpand\n"),
+    ] {
+        fs::write(
+            dir.join(format!("{name}.tex")),
+            format!(
+                "\\input prelude\n\
+                 \\pdfoutput=1 \\pdfcompresslevel=0\n\
+                 \\pdfgentounicode=1\n\
+                 \\pdfglyphtounicode{{a}}{{0061}}\n\
+                 \\pdfglyphtounicode{{b}}{{0062}}\n\
+                 \\pdfglyphtounicode{{g}}{{0067}}\n\
+                 \\font\\a=cmr10\n\
+                 {enable_base}\
+                 \\letterspacefont\\b\\a 73\n\
+                 \\pdffontexpand\\b 20 20 1 autoexpand\n\
+                 \\pdfadjustspacing=2\n\
+                 \\setbox0=\\vbox{{\\hsize=52pt \\parindent=0pt \\b alpha beta gamma\\par}}\n\
+                 \\shipout\\box0 \\end\n"
+            ),
+        )
+        .expect("probe source");
+        let out = run(&dir, name, &["-ini", "-etex", "-interaction=nonstopmode"]);
+        let probe_log = log(&dir, name);
+        assert!(
+            out.status.success(),
+            "{name} failed:\n{}\n{}",
+            String::from_utf8_lossy(&out.stderr),
+            probe_log
+        );
+        let pdf = fs::read(dir.join(format!("{name}.pdf"))).expect("PDF");
+        let count = |needle: &[u8]| pdf.windows(needle.len()).filter(|w| *w == needle).count();
+        assert_eq!(count(b"/Subtype /Type1"), 1, "{name}: one Type 1 program");
+        assert_eq!(count(b"/Type /FontDescriptor"), 1, "{name}: one descriptor");
+        assert_eq!(count(b"/Widths"), 1, "{name}: one BaseWidths array");
+        assert_eq!(count(b"/ToUnicode"), 1, "{name}: one CMap");
+        assert_eq!(count(b"/BaseFont"), 1, "{name}: one BaseFont");
+        assert!(
+            pdf.windows(b"+CMR10".len()).any(|w| w == b"+CMR10"),
+            "{name}: the physical CMR10 face"
+        );
+        assert_eq!(
+            count(b"CMR10+"),
+            0,
+            "{name}: no synthetic letterspaced face"
+        );
+        assert_eq!(count(b"+73ls"), 0, "{name}: no synthetic name in resources");
+        assert!(
+            pdf.windows(b"0.981 0 0 1".len())
+                .any(|w| w == b"0.981 0 0 1"),
+            "{name}: automatic expansion must change the horizontal Tm"
+        );
+        assert!(
+            pdf.windows(b"(a)-73(l)".len()).any(|w| w == b"(a)-73(l)"),
+            "{name}: letterspacing must remain in the text operator"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A nested `\letterspacefont` reads the suffixed base name as a fresh TFM,
+/// which does not exist.  Both engines fail; do not invent a fallback.
+#[test]
+fn nested_letterspacefont_remains_a_source_lookup_failure() {
+    let dir = temp_dir("nested");
+    fs::copy(prelude(), dir.join("prelude.tex")).expect("prelude");
+    fs::write(
+        dir.join("probe.tex"),
+        "\\input prelude\n\
+         \\pdfoutput=1\n\
+         \\font\\a=cmr10\n\
+         \\letterspacefont\\b\\a 73\n\
+         \\letterspacefont\\c\\b 73\n\
+         \\shipout\\vbox{\\hbox{\\c A}}\n\
+         \\end\n",
+    )
+    .expect("probe source");
+    let out = run(
+        &dir,
+        "probe",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
+    assert!(
+        !out.status.success(),
+        "nested letterspacing must not succeed"
+    );
+    let probe_log = log(&dir, "probe");
+    assert!(
+        probe_log.contains("cmr10+73ls.tfm") || probe_log.contains("cmr10+73ls"),
+        "expected the suffixed TFM lookup failure:\n{probe_log}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// Format dump/load keeps the font record (name, widths, params, tags) but,
 /// exactly like pdfTeX, drops the runtime virtual mapping.  A later shipout
 /// therefore cannot find the synthetic face; that typed failure is the
@@ -215,7 +414,11 @@ fn format_dump_keeps_metrics_and_tags_but_not_the_virtual_mapping() {
          \\dump\n",
     )
     .expect("format source");
-    let out = run(&dir, "build", &["-ini", "-etex", "-interaction=nonstopmode"]);
+    let out = run(
+        &dir,
+        "build",
+        &["-ini", "-etex", "-interaction=nonstopmode"],
+    );
     assert!(out.status.success(), "format build failed");
     assert!(
         log(&dir, "build").contains("BUILD=[cmr10+100ls][11.88893pt][3.33333pt][0]"),
@@ -243,7 +446,10 @@ fn format_dump_keeps_metrics_and_tags_but_not_the_virtual_mapping() {
         "{use_log}"
     );
     assert!(use_log.contains("LOADWD=11.88893pt"), "{use_log}");
-    assert!(!out.status.success(), "the runtime VF mapping must not load");
+    assert!(
+        !out.status.success(),
+        "the runtime VF mapping must not load"
+    );
     assert!(
         use_log.contains("missing font face for font 2")
             && use_log.contains("cmr10+100ls is not in pdftex.map"),
