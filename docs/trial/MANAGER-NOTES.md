@@ -19,13 +19,15 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-One active PAID engineer and two scoped Codex HIGH reviews; do not poll, completion wakes manager:
+One active PAID engineer and one scoped Codex HIGH review; manager fixes shell findings; do not poll, completion wakes manager:
 - Independent SolHIGH review of completed mathpazo subset candidate95cad1a,
   testedcode13851b5 vs68f4c49; bounded CR/CRLF/LF parser delta:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A15684e7d-a2bd-434a-963d-4d344e4c485c
-- Independent SolHIGH review of completed shell-policy candidate1111daf,
-  code d555469 vs781d231; no duplicate broad suite/paper campaign:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ad70b3e6d-ba9d-47f3-be22-524a49e42d6a
+- Shell reviewd70b3e6d COMPLETED NO-GO1111daf: P2 disabledwrite18 needs
+  print_byte notprint_char forcontrolbytes; P3 restrictionflag issticky.
+  Manager fixing both plus338tracecount/argvwording in completed reviewcheckout
+  t3-fe26fe77 on t3/fix-shell-policy-review-findings; no replacementdelegate.
+  Focused tests use HOMEcache/shell-review-fix-target, not retained binaries.
 - User-approved partial ligature/current-precision integration, launched06efab0
   at10:55:22, budget30–45min; production exact1acef17, permanent known-gap
   repro, one union suite plus affected14043/14480/14333/14515 actual cases:
@@ -42,7 +44,7 @@ pages dueTJarraygrouping (firstp1token625), so no wholecasepass. Evidence
 TYPE1-MATHPAZO-CR-SUBSET-2026-11-13.md and raw stage3pilot-fix14032 cache.
 Shell implementation dfbeeeeb COMPLETE1111daf070e2c4282ee9e544a1d57ddd13f1ca9f,
 origin/t3/runtime-shell-escape-policy. Testedcode d555469, supplied518/0/19,
-Python69pass1skip. UNMERGED pending review above. Runtime outside State,
+Python69pass1skip. UNMERGED pending manager fixes described above. Runtime outside State,
 disabled CLI aliases/status0, pinned-default/restricted2, unrestricted launch
 rejected, restricted execution explicit unsupported; no subprocess support.
 Public VM adapter now explicitly disables shell to match reference. Same32
