@@ -195,9 +195,9 @@ Committed support files:
 
 Raw cache:
 `~/.cache/latex-rs-build-tmp/stage7-font-residual-diagnosis-2026-11-13/`
-- 36 files, `raw-sha256.txt` self-excluded
+- 31 files, `raw-sha256.txt` self-excluded
 - raw manifest SHA-256
-  `c14318208c0b9aac8da622a8d1e139eb97002ad092041db6fdf5b59c0eacf685`
+  `46ecb93c793a5326ec7752db95a3de804586fe72574c5e9db43e55bb8c1370a2`
 - includes full parser-mimic output, CMEX10 bytecode dumps, both embedded-font
   JSONs, and the reduced-pair oracle PDF/logs.
 

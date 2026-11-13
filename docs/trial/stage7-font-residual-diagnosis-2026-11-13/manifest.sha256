@@ -1,5 +1,5 @@
 # Stage 7 font residual diagnosis evidence manifest (2026-11-13)
-# raw HOME-cache manifest SHA-256: c14318208c0b9aac8da622a8d1e139eb97002ad092041db6fdf5b59c0eacf685
+# raw HOME-cache manifest SHA-256: 46ecb93c793a5326ec7752db95a3de804586fe72574c5e9db43e55bb8c1370a2
 # self-excluded: this manifest.sha256 is not listed below
 d04751a27553987b4cb46f15cb28cb3d75e490d5e5a2aade75979d4af7b35676  ./01700-leading-space-entries.txt
 46db0e1fd2db5c0b02dad0d494ed08c75382f822d72e12b8ba2c30f6b9d6aee8  ./02010-font-usage.txt
