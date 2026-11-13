@@ -47,7 +47,7 @@ was not used, inspected or polled.
 | pages locked / candidate pages emitted | **302 / 302** |
 | pages with a gate/target verdict | **302** |
 | reference passes locked / candidate passes completed with aux | **33 / 33** |
-| reference BibTeX runs replayed from locked bytes | **5** |
+| locked reference BibTeX outputs installed at pass 1 | **5** |
 | reference source-owned `.bbl` cases retained | **4** |
 | candidate external-tool runs | **0** |
 | pass-level external byte installs | **28 / 28** |
@@ -240,7 +240,7 @@ acceptance. Candidate PDF SHA-256 values and byte sizes are in `results.json`.
 | reference auxiliary files retained | **95** |
 | pass-level external byte installs retained | **28 / 28** |
 | candidate external-tool runs | **0** |
-| reference BibTeX runs replayed from locked bytes | **5** |
+| locked reference BibTeX outputs installed at pass 1 | **5** |
 | source-owned `.bbl` pass installs | **11** |
 
 - All 4 differences have every-pass auxiliary files equal on all passes; their
@@ -248,8 +248,9 @@ acceptance. Candidate PDF SHA-256 values and byte sizes are in `results.json`.
   destinations, not packaging.
 - No pass had an extra or missing auxiliary suffix/file; all 33 pass snapshots
   match in name, suffix presence and SHA-256.
-- All 5 reference BibTeX invocations were replayed at pass 1 with their locked
-  bytes; locked durations were 0.015730-0.016475 s. No makeindex or Biber
+- All 5 locked reference BibTeX outputs were installed from their retained
+  bytes at pass 1 (one per BibTeX case); the candidate ran no BibTeX. The
+  locked intake durations were 0.015730-0.016475 s. No makeindex or Biber
   invocation was requested. The 4 source-owned `.bbl` cases installed the
   identical upstream bytes on every pass (`14309` 37,862 B; `14493` 6,381 B;
   `14505` 37,797 B; `14508` 13,668 B).
