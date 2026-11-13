@@ -15,6 +15,7 @@ fn main() -> ExitCode {
     let mut progname: Option<String> = None;
     let mut translate_file: Option<String> = None;
     let mut shell_escape_request = ShellEscapeRequest::Default;
+    let mut restricted_shell = false;
     let mut positional: Vec<String> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -49,8 +50,15 @@ fn main() -> ExitCode {
                 _ => ERROR_STOP_MODE,
             };
         } else if let Some(request) = ShellEscapeRequest::from_cli(&arg) {
-            // web2c parses these left-to-right; the last request wins.
-            shell_escape_request = request;
+            // web2c keeps restrictedshell independently of shellenabledp.
+            // Enable/disable aliases never clear an earlier restriction.
+            restricted_shell |= request == ShellEscapeRequest::Restricted;
+            shell_escape_request =
+                if restricted_shell && request == ShellEscapeRequest::Unrestricted {
+                    ShellEscapeRequest::Restricted
+                } else {
+                    request
+                };
         } else if arg.starts_with('-') {
             // Ignore unknown engine options for now.
         } else {

@@ -56,8 +56,8 @@ pub enum ShellEscapeRequest {
 
 impl ShellEscapeRequest {
     /// pdfTeX's `getopt_long_only` options (`lib/texmfmp.c:1825-1829`).
-    /// `getopt_long_only` accepts one or two leading dashes, and options are
-    /// processed left-to-right, so the last request wins.
+    /// `getopt_long_only` accepts one or two leading dashes.  The caller
+    /// tracks the sticky restriction flag separately from enable/disable.
     pub fn from_cli(arg: &str) -> Option<Self> {
         match arg {
             "-shell-escape" | "--shell-escape" | "-enable-write18" | "--enable-write18" => {
@@ -135,8 +135,8 @@ impl ShellEscapePolicy {
         }
     }
 
-    /// Resolve a command-line request.  The last option on the command line
-    /// wins, matching web2c's sequential option parsing.
+    /// Resolve the effective request after the CLI has applied web2c's
+    /// separate enable/disable and sticky restriction flags.
     pub fn new(request: ShellEscapeRequest) -> Result<Self, UnsupportedShellEscape> {
         match request {
             ShellEscapeRequest::Default => Ok(Self::default_policy()),
@@ -171,7 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cli_aliases_and_last_request_are_source_compatible() {
+    fn cli_aliases_are_source_compatible() {
         assert_eq!(
             ShellEscapeRequest::from_cli("-no-shell-escape"),
             Some(ShellEscapeRequest::Disabled)

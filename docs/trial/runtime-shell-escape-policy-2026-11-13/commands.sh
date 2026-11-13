@@ -24,7 +24,8 @@ python3 docs/trial/runtime-shell-escape-policy-2026-11-13/run_tufte_corrected.py
 # Expected proof points:
 # - CLI: default \pdfshellescape=2; -no-shell-escape/--no-shell-escape/
 #   -disable-write18/--disable-write18 -> 0; explicit -shell-restricted -> 2;
-#   last option wins; -shell-escape/-enable-write18 fail explicitly.
+#   enable/disable follows option order; -shell-restricted is sticky.
+#   A final unrestricted mode fails explicitly (no execution support).
 # - A format dumped with either policy loads under the launch policy.
 # - Minimal hardwrap-style \ifnum\pdfshellescape>0 probe skips the pipe with
 #   -no-shell-escape, while a real pipe under the restricted default fails

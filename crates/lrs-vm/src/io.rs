@@ -315,7 +315,9 @@ impl Vm {
         }
         self.print_nl("runsystem(");
         for &byte in &command {
-            self.print_char(byte as i32);
+            // tex.ch explicitly uses `print`, not `print_char`: command
+            // bytes retain TeX's ^^ notation and current printability.
+            self.print_byte(byte as i32);
         }
         self.print_str(")...");
         let supported = !self.shell_escape.enabled();

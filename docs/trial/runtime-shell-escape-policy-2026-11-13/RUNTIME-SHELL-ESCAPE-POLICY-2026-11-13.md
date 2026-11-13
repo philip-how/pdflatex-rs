@@ -54,9 +54,12 @@ was launched with `-no-shell-escape`.
 | explicit restricted | `-shell-restricted`, `--shell-restricted` | **2** | status accepted; an actual `\write18`/pipe request raises an explicit unsupported error |
 | unrestricted | `-shell-escape`, `--shell-escape`, `-enable-write18`, `--enable-write18` | rejected at launch | exits non-zero; never advertises status 1 |
 
-Options are processed left-to-right, as web2c does, so the last request wins
-(for example, `-shell-escape -no-shell-escape` runs disabled, while
-`-no-shell-escape -shell-escape` fails explicitly).  A real pipe `\input`
+Enable/disable options update web2c's `shellenabledp` in order, while
+`-shell-restricted` also sets a separate sticky `restrictedshell` flag.
+A later enable option does not clear that restriction. For example,
+`-shell-restricted -no-shell-escape -shell-escape` reports 2, while a lone
+`-shell-escape` still requests unsupported unrestricted mode. A final
+`-no-shell-escape` disables either mode.  A real pipe `\input`
 under status 2 is now an explicit "pipe input is not supported under
 restricted shell escape" fatal error, not a misleading missing-file error.
 The startup/log banner prints `restricted \write18 enabled.` only when the
@@ -70,12 +73,12 @@ differential profile is the one the reference already uses:
 ## Verification
 
 - Full native suite on final source: **518 passed, 0 failed, 19 ignored**
-  (`cargo test -j1 -p lrs-vm -p lrs-kpse`; all 320 gated traces and
+  (`cargo test -j1 -p lrs-vm -p lrs-kpse`; all 338 gated traces and
   format-load equivalence passed).  Log:
   `/var/tmp/lrs-shell-full-tests.log`.
 - New process tests: **5 passed** (`crates/lrs-vm/tests/shell_escape.rs`),
   plus **3 unit tests** in `shellescape.rs`.  They cover:
-  aliases, default 2, disabled 0, `-shell-restricted`, last-option order,
+  aliases, default 2, disabled 0, `-shell-restricted`, enable/disable option order,
   `\the`/`\meaning` expansion, banner suppression, format dump/reload under
   both policies, explicit unrestricted rejection, disabled `\write18`
   reference wording, restricted `\write18` explicit failure without execution,
@@ -86,7 +89,9 @@ differential profile is the one the reference already uses:
 - Live pinned pdfTeX cross-check (not a reference rerun) confirmed the
   source semantics used above: default `2` with the restricted banner,
   `-no-shell-escape`/`-disable-write18` `0`, `-shell-restricted` `2`, and
-  last-option-wins ordering.
+  enable/disable ordering in the initially tested combinations.
+  Review identified and the follow-up corrects the separate sticky restriction
+  flag; the original tests did not cover that combination.
 
 ## Corrected Tufte replay
 
@@ -98,7 +103,8 @@ external hash before running, installs only locked external bytes, and uses
 the public strict `texbench.compare.compare_pdfs` and every-pass aux
 comparison.  No reference was rerun.
 
-Candidate command, byte-for-byte policy-matched to `texbench.build.REFERENCE`:
+Candidate command (both it and `texbench.build.REFERENCE` explicitly use
+`-no-shell-escape`; other command arguments differ):
 
 ```
 lrs-vm -no-shell-escape -fmt=<retained schema32 pdflatex.lfmt> \
@@ -189,3 +195,33 @@ in this bounded slice.  No later Tufte page or PDF gate is claimed.
   Status 2 is a policy query; actual restricted execution fails explicitly.
 - No package/document patch, format rebuild, schema bump, gate/normalizer/
   tolerance exemption, source-specific heuristic, or held-ligature use.
+
+
+## Manager review corrections (2026-11-13)
+
+The focused HIGH review of exact `1111daf` found one P2 disabled-write log
+printing defect and one P3 option-order discrepancy. Both are corrected in
+the follow-up, without implementing external execution:
+
+- `write_shell_escape` prints command bytes through WEB `print`
+  (`print_byte`), as `tex.ch` explicitly requires, preserving `^^I`, `^^A`
+  and `^^?` rather than writing those control bytes raw.
+- CLI parsing keeps the explicit restriction flag independently of the
+  latest enable/disable setting. Later enable options do not clear it.
+- The earlier trace count is corrected to 338. Both compared commands
+  explicitly disable shell escape; their complete argument lists differ.
+
+Focused verification after these corrections: **6 process/format tests and
+3 policy unit tests passed**. A fresh pinned-reference comparison exercised
+all 40 option sequences of length zero through three using disable, enable
+and restricted flags: 33 effective supported modes matched status/exit;
+7 effective unrestricted modes were explicitly rejected by this engine.
+No command executed. A control-byte probe is red on the original candidate
+and now produces the exact reference disabled diagnostic. Evidence:
+`/var/tmp/lrs-shell-review-fix-proof/result.json`, its `prove.py` and scratch
+inputs/outputs; logs `/var/tmp/lrs-shell-review-fix-{tests,unit-tests}.log`.
+
+The supplied 518/0/19 full suite above belongs to the original implementation;
+it is not a claim that the corrected union was fully rerun here. Combined
+verification with the independently reviewed Type1 fix and the approved
+partial ligature correction follows in a separate integration checkpoint.

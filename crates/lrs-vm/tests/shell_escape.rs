@@ -86,7 +86,7 @@ fn build_format(dir: &Path, name: &str, args: &[&str]) -> PathBuf {
 }
 
 #[test]
-fn cli_aliases_default_and_last_option_wins() {
+fn cli_aliases_default_and_sticky_restriction_match_source() {
     let dir = temp_dir("cli");
     fs::write(dir.join("probe.tex"), probe_source()).expect("probe");
     let base = ["-ini", "-etex", "-interaction=nonstopmode", "probe.tex"];
@@ -107,11 +107,27 @@ fn cli_aliases_default_and_last_option_wins() {
         argv.extend_from_slice(&base);
         assert_probe(&run(&dir, &argv), "2", "restricted");
     }
-    // web2c processes these left-to-right: the last request wins.
+    // Enable/disable follows option order; explicit restriction is sticky.
     let mut argv = vec!["-no-shell-escape", "-shell-restricted"];
     argv.extend_from_slice(&base);
     assert_probe(&run(&dir, &argv), "2", "restricted");
     let mut argv = vec!["-shell-restricted", "-no-shell-escape"];
+    argv.extend_from_slice(&base);
+    assert_probe(&run(&dir, &argv), "0", "disabled");
+
+    // shell-restricted sets a second flag that later enable/disable
+    // options do not clear (texmfmp.c's shellenabledp/restrictedshell).
+    for options in [
+        vec!["-shell-restricted", "-shell-escape"],
+        vec!["-no-shell-escape", "-shell-restricted", "-enable-write18"],
+        vec!["-shell-restricted", "-no-shell-escape", "--enable-write18"],
+        vec!["-shell-escape", "-shell-restricted"],
+    ] {
+        let mut argv = options;
+        argv.extend_from_slice(&base);
+        assert_probe(&run(&dir, &argv), "2", "restricted");
+    }
+    let mut argv = vec!["-shell-restricted", "-shell-escape", "-no-shell-escape"];
     argv.extend_from_slice(&base);
     assert_probe(&run(&dir, &argv), "0", "disabled");
 
@@ -294,5 +310,21 @@ fn minimal_hardwrap_pipe_naturally_takes_the_disabled_path() {
         log.contains("pipe input is not supported under restricted shell escape"),
         "restricted pipe did not fail explicitly:\n{log}"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn disabled_write18_uses_tex_printing_for_control_bytes() {
+    let dir = temp_dir("write18-controls");
+    fs::write(
+        dir.join("controls.tex"),
+        b"\\catcode`\\{=1 \\catcode`\\}=2 \\catcode9=12 \\catcode1=12 \\catcode127=12\n\\immediate\\write18{echo\thello\x01world\x7f}\n\\end\n",
+    ).expect("control-byte source");
+    let out = run(&dir, &["-ini", "-no-shell-escape", "-interaction=nonstopmode", "controls.tex"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+    let log = fs::read(dir.join("controls.log")).expect("disabled log");
+    let expected = b"runsystem(echo^^Ihello^^Aworld^^?)...disabled.";
+    assert!(log.windows(expected.len()).any(|part| part == expected), "{}", String::from_utf8_lossy(&log));
+    assert!(!log.contains(&9) && !log.contains(&1) && !log.contains(&127));
     let _ = fs::remove_dir_all(&dir);
 }
