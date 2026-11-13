@@ -52,13 +52,13 @@ python3 "$HERE/run_native_pilot.py" --output "$CACHE" --timeout 120 \
 #    excluding itself, and committed-artifact checksums.
 (cd "$REF_CACHE" && sha256sum -c logs/raw-sha256.txt >/dev/null)
 cd "$CACHE"
-find cases engine.json source-runtime.json run-lock.json preflight.json \
-  postflight.json results.json verification.txt run.log -type f \
+find cases repro-type1-14032 engine.json source-runtime.json run-lock.json \
+  preflight.json postflight.json results.json verification.txt run.log -type f \
   ! -name raw-sha256.txt -print0 | sort -z | xargs -0 sha256sum > raw-sha256.txt
 sha256sum raw-sha256.txt
 cd "$ROOT"
 sha256sum "$HERE"/run_native_pilot.py "$HERE"/run-lock.json \
-  "$HERE"/results.json "$HERE"/commands.sh \
+  "$HERE"/results.json "$HERE"/commands.sh "$HERE"/repro-type1-14032.tex \
   "$ROOT"/docs/trial/CORPUS-STAGE3-ARXIV-NATIVE-PILOT-2026-11-13.md \
   > "$HERE/SHA256SUMS"
 sha256sum "$HERE/SHA256SUMS"
