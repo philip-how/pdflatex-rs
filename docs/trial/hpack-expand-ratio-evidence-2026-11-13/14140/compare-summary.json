@@ -1,0 +1,18 @@
+{
+  "gate_passed": true,
+  "target_passed": true,
+  "near_passed": true,
+  "byte_equal": false,
+  "reference_pages": 52,
+  "candidate_pages": 52,
+  "reference_sha256": "710fea5706bcb35ecd400cdafe035e161a9c769f34a0db8443de5b610e2a23a1",
+  "candidate_sha256": "4ec48f2e413c7d5f2bd19593d7f1ef635d9c0635c62aa0ed2b17a4bbcafe19de",
+  "reference_bytes": 616202,
+  "candidate_bytes": 616773,
+  "first_different_byte": 10,
+  "position_tolerance_bp": 0.001000001,
+  "dpi": 144,
+  "issues": [],
+  "bad_target_pages": [],
+  "page_issue_count": 0
+}

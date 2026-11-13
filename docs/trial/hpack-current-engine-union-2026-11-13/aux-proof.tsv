@@ -1,0 +1,122 @@
+case	pass	pass_pages	suffix	reference_present	candidate_present	reference_bytes	candidate_bytes	reference_sha256	candidate_sha256	bytes_equal
+arxiv-2611.14140	1	50	.aux	True	True	23164	23164	63728922bd900f3b270375fcf71a376bfc4b62cf3d42e3cb0b8f8003ebed7770	63728922bd900f3b270375fcf71a376bfc4b62cf3d42e3cb0b8f8003ebed7770	True
+arxiv-2611.14140	1	50	.bbl	True	True	8125	8125	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	True
+arxiv-2611.14140	1	50	.bcf	False	False					True
+arxiv-2611.14140	1	50	.idx	False	False					True
+arxiv-2611.14140	1	50	.ind	False	False					True
+arxiv-2611.14140	1	50	.lof	False	False					True
+arxiv-2611.14140	1	50	.lot	False	False					True
+arxiv-2611.14140	1	50	.nav	False	False					True
+arxiv-2611.14140	1	50	.out	True	True	3727	3727	153528520af627ae039e78afe1a9427e31e14e5b388fa175ae15d744440db674	153528520af627ae039e78afe1a9427e31e14e5b388fa175ae15d744440db674	True
+arxiv-2611.14140	1	50	.snm	False	False					True
+arxiv-2611.14140	1	50	.toc	True	True	2423	2423	062b43e6ae9b4d9ca37b60bd2b3a3969b8d96f6efd075951fa60a53f23081064	062b43e6ae9b4d9ca37b60bd2b3a3969b8d96f6efd075951fa60a53f23081064	True
+arxiv-2611.14140	2	52	.aux	True	True	24327	24327	7c16c9792dc1a3c54f26a5092cfe74cb4a31d90ae052a598f3cd16e27d5bca86	7c16c9792dc1a3c54f26a5092cfe74cb4a31d90ae052a598f3cd16e27d5bca86	True
+arxiv-2611.14140	2	52	.bbl	True	True	8125	8125	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	True
+arxiv-2611.14140	2	52	.bcf	False	False					True
+arxiv-2611.14140	2	52	.idx	False	False					True
+arxiv-2611.14140	2	52	.ind	False	False					True
+arxiv-2611.14140	2	52	.lof	False	False					True
+arxiv-2611.14140	2	52	.lot	False	False					True
+arxiv-2611.14140	2	52	.nav	False	False					True
+arxiv-2611.14140	2	52	.out	True	True	3823	3823	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	True
+arxiv-2611.14140	2	52	.snm	False	False					True
+arxiv-2611.14140	2	52	.toc	True	True	2477	2477	d30e28ab7549ee9f769e7fba77f493d5095abe5b52dc36035d5e146d108f5734	d30e28ab7549ee9f769e7fba77f493d5095abe5b52dc36035d5e146d108f5734	True
+arxiv-2611.14140	3	52	.aux	True	True	24327	24327	6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9	6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9	True
+arxiv-2611.14140	3	52	.bbl	True	True	8125	8125	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	True
+arxiv-2611.14140	3	52	.bcf	False	False					True
+arxiv-2611.14140	3	52	.idx	False	False					True
+arxiv-2611.14140	3	52	.ind	False	False					True
+arxiv-2611.14140	3	52	.lof	False	False					True
+arxiv-2611.14140	3	52	.lot	False	False					True
+arxiv-2611.14140	3	52	.nav	False	False					True
+arxiv-2611.14140	3	52	.out	True	True	3823	3823	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	True
+arxiv-2611.14140	3	52	.snm	False	False					True
+arxiv-2611.14140	3	52	.toc	True	True	2477	2477	9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f	9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f	True
+arxiv-2611.14140	4	52	.aux	True	True	24327	24327	6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9	6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9	True
+arxiv-2611.14140	4	52	.bbl	True	True	8125	8125	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876	True
+arxiv-2611.14140	4	52	.bcf	False	False					True
+arxiv-2611.14140	4	52	.idx	False	False					True
+arxiv-2611.14140	4	52	.ind	False	False					True
+arxiv-2611.14140	4	52	.lof	False	False					True
+arxiv-2611.14140	4	52	.lot	False	False					True
+arxiv-2611.14140	4	52	.nav	False	False					True
+arxiv-2611.14140	4	52	.out	True	True	3823	3823	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a	True
+arxiv-2611.14140	4	52	.snm	False	False					True
+arxiv-2611.14140	4	52	.toc	True	True	2477	2477	9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f	9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f	True
+arxiv-2611.13962	1	25	.aux	True	True	20268	20268	66becbf734714986c7b71a1d42bd7732e9d86e1225ee2e1f877fd0966110057c	66becbf734714986c7b71a1d42bd7732e9d86e1225ee2e1f877fd0966110057c	True
+arxiv-2611.13962	1	25	.bbl	True	True	5342	5342	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	True
+arxiv-2611.13962	1	25	.bcf	False	False					True
+arxiv-2611.13962	1	25	.idx	False	False					True
+arxiv-2611.13962	1	25	.ind	False	False					True
+arxiv-2611.13962	1	25	.lof	False	False					True
+arxiv-2611.13962	1	25	.lot	False	False					True
+arxiv-2611.13962	1	25	.nav	False	False					True
+arxiv-2611.13962	1	25	.out	True	True	3601	3601	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	True
+arxiv-2611.13962	1	25	.snm	False	False					True
+arxiv-2611.13962	1	25	.toc	False	False					True
+arxiv-2611.13962	2	25	.aux	True	True	20268	20268	3645cb5a6d47d40ef3aba8443bb0c656d42226591ebfcd187a14d64200c09a06	3645cb5a6d47d40ef3aba8443bb0c656d42226591ebfcd187a14d64200c09a06	True
+arxiv-2611.13962	2	25	.bbl	True	True	5342	5342	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	True
+arxiv-2611.13962	2	25	.bcf	False	False					True
+arxiv-2611.13962	2	25	.idx	False	False					True
+arxiv-2611.13962	2	25	.ind	False	False					True
+arxiv-2611.13962	2	25	.lof	False	False					True
+arxiv-2611.13962	2	25	.lot	False	False					True
+arxiv-2611.13962	2	25	.nav	False	False					True
+arxiv-2611.13962	2	25	.out	True	True	3601	3601	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	True
+arxiv-2611.13962	2	25	.snm	False	False					True
+arxiv-2611.13962	2	25	.toc	False	False					True
+arxiv-2611.13962	3	25	.aux	True	True	20268	20268	3645cb5a6d47d40ef3aba8443bb0c656d42226591ebfcd187a14d64200c09a06	3645cb5a6d47d40ef3aba8443bb0c656d42226591ebfcd187a14d64200c09a06	True
+arxiv-2611.13962	3	25	.bbl	True	True	5342	5342	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137	True
+arxiv-2611.13962	3	25	.bcf	False	False					True
+arxiv-2611.13962	3	25	.idx	False	False					True
+arxiv-2611.13962	3	25	.ind	False	False					True
+arxiv-2611.13962	3	25	.lof	False	False					True
+arxiv-2611.13962	3	25	.lot	False	False					True
+arxiv-2611.13962	3	25	.nav	False	False					True
+arxiv-2611.13962	3	25	.out	True	True	3601	3601	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	db7d6e26ba536018c10ed732d087cfd6991303ce1417b56a895aea66b739163c	True
+arxiv-2611.13962	3	25	.snm	False	False					True
+arxiv-2611.13962	3	25	.toc	False	False					True
+arxiv-2611.14508	1	23	.aux	True	True	26916	26916	08f4347b01dc05aa7b25989910a2c51dc43fef8c05412c69b7eadd05370cac4f	08f4347b01dc05aa7b25989910a2c51dc43fef8c05412c69b7eadd05370cac4f	True
+arxiv-2611.14508	1	23	.bbl	True	True	13668	13668	82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329	82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329	True
+arxiv-2611.14508	1	23	.bcf	False	False					True
+arxiv-2611.14508	1	23	.idx	False	False					True
+arxiv-2611.14508	1	23	.ind	False	False					True
+arxiv-2611.14508	1	23	.lof	False	False					True
+arxiv-2611.14508	1	23	.lot	False	False					True
+arxiv-2611.14508	1	23	.nav	False	False					True
+arxiv-2611.14508	1	23	.out	True	True	4005	4005	e8955e71253d2c8391b6619d43b364da3f1d6c360967f26681c2612fb0dde9a5	e8955e71253d2c8391b6619d43b364da3f1d6c360967f26681c2612fb0dde9a5	True
+arxiv-2611.14508	1	23	.snm	False	False					True
+arxiv-2611.14508	1	23	.toc	False	False					True
+arxiv-2611.14508	2	23	.aux	True	True	26916	26916	08f4347b01dc05aa7b25989910a2c51dc43fef8c05412c69b7eadd05370cac4f	08f4347b01dc05aa7b25989910a2c51dc43fef8c05412c69b7eadd05370cac4f	True
+arxiv-2611.14508	2	23	.bbl	True	True	13668	13668	82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329	82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329	True
+arxiv-2611.14508	2	23	.bcf	False	False					True
+arxiv-2611.14508	2	23	.idx	False	False					True
+arxiv-2611.14508	2	23	.ind	False	False					True
+arxiv-2611.14508	2	23	.lof	False	False					True
+arxiv-2611.14508	2	23	.lot	False	False					True
+arxiv-2611.14508	2	23	.nav	False	False					True
+arxiv-2611.14508	2	23	.out	True	True	4005	4005	e8955e71253d2c8391b6619d43b364da3f1d6c360967f26681c2612fb0dde9a5	e8955e71253d2c8391b6619d43b364da3f1d6c360967f26681c2612fb0dde9a5	True
+arxiv-2611.14508	2	23	.snm	False	False					True
+arxiv-2611.14508	2	23	.toc	False	False					True
+arxiv-2611.14162	1	26	.aux	True	True	10661	10661	cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db	cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db	True
+arxiv-2611.14162	1	26	.bbl	False	False					True
+arxiv-2611.14162	1	26	.bcf	False	False					True
+arxiv-2611.14162	1	26	.idx	False	False					True
+arxiv-2611.14162	1	26	.ind	False	False					True
+arxiv-2611.14162	1	26	.lof	False	False					True
+arxiv-2611.14162	1	26	.lot	False	False					True
+arxiv-2611.14162	1	26	.nav	False	False					True
+arxiv-2611.14162	1	26	.out	True	True	5845	5845	68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e	68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e	True
+arxiv-2611.14162	1	26	.snm	False	False					True
+arxiv-2611.14162	1	26	.toc	False	False					True
+arxiv-2611.14162	2	26	.aux	True	True	10661	10661	cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db	cf1c75f85c2dba7b48bcb753fe4fc0cc4df0b40fc7197bb73aac3f5e8b39d8db	True
+arxiv-2611.14162	2	26	.bbl	False	False					True
+arxiv-2611.14162	2	26	.bcf	False	False					True
+arxiv-2611.14162	2	26	.idx	False	False					True
+arxiv-2611.14162	2	26	.ind	False	False					True
+arxiv-2611.14162	2	26	.lof	False	False					True
+arxiv-2611.14162	2	26	.lot	False	False					True
+arxiv-2611.14162	2	26	.nav	False	False					True
+arxiv-2611.14162	2	26	.out	True	True	5845	5845	68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e	68f4f1e08aeaa4443f0d642551a68b1205a56a8241912188e2bdfbd1088f275e	True
+arxiv-2611.14162	2	26	.snm	False	False					True
+arxiv-2611.14162	2	26	.toc	False	False					True

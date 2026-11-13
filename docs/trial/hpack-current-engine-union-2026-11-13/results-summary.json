@@ -1,0 +1,282 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T16:04:51Z",
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-9386e1db/target/debug/lrs-vm",
+  "binary_sha256": "8d571c2b2e85f9439883a5347a7e3c5919a89f6dcd3d60c21368a963f83ffea3",
+  "binary_bytes": 63821512,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format_bytes": 11326404,
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-9386e1db/target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "selection": [
+  "arxiv-2611.14140",
+  "arxiv-2611.13962",
+  "arxiv-2611.14508",
+  "arxiv-2611.14162"
+ ],
+ "counts": {
+  "cases": 4,
+  "passes_locked": 11,
+  "passes_measured": 11,
+  "reference_pages_locked": 126,
+  "candidate_pages_final": 126,
+  "gate_pdf_pass": 4,
+  "target_pass": 4,
+  "aux_pass": 4,
+  "gate_target_aux_pass": 4,
+  "aux_passes_checked": 11,
+  "pdf_valid": 4,
+  "tex_error_cases": 0,
+  "statuses": {
+   "passed": 4
+  }
+ },
+ "reference_protocol": {
+  "case_cache_roots": {
+   "arxiv-2611.14140": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14140",
+   "arxiv-2611.13962": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage4-arxiv-2026-11-13/reference-work/arxiv-2611.13962",
+   "arxiv-2611.14508": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/reference-work/arxiv-2611.14508",
+   "arxiv-2611.14162": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage4-arxiv-2026-11-13/reference-work/arxiv-2611.14162"
+  },
+  "note": "locked intake reused, never recompiled; every reference aux/external/log/PDF hash verified before and after each case; external outputs installed only after the exact locked pass"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14140",
+   "status": "passed",
+   "passes": 4,
+   "pass_pages": {
+    "1": 50,
+    "2": 52,
+    "3": 52,
+    "4": 52
+   },
+   "final_pages": 52,
+   "reference_pages": 52,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "byte_equal": false,
+   "aux_passed": true,
+   "aux_passes_checked": 4,
+   "aux_difference_count": 0,
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_pdf_sha256": "4ec48f2e413c7d5f2bd19593d7f1ef635d9c0635c62aa0ed2b17a4bbcafe19de",
+   "candidate_pdf_bytes": 616773,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "external_installed": [
+    {
+     "pass": 1,
+     "file": "Main.bbl",
+     "bytes": 8125,
+     "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+    },
+    {
+     "pass": 2,
+     "file": "Main.bbl",
+     "bytes": 8125,
+     "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+    },
+    {
+     "pass": 3,
+     "file": "Main.bbl",
+     "bytes": 8125,
+     "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+    },
+    {
+     "pass": 4,
+     "file": "Main.bbl",
+     "bytes": 8125,
+     "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+    }
+   ],
+   "candidate_external_tool_runs": [],
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "engine_unchanged": true,
+   "elapsed_seconds": 36.567,
+   "reference_sha256": "710fea5706bcb35ecd400cdafe035e161a9c769f34a0db8443de5b610e2a23a1",
+   "first_gate_divergence": null,
+   "first_target_divergence": null
+  },
+  {
+   "id": "arxiv-2611.13962",
+   "status": "passed",
+   "passes": 3,
+   "pass_pages": {
+    "1": 25,
+    "2": 25,
+    "3": 25
+   },
+   "final_pages": 25,
+   "reference_pages": 25,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "byte_equal": false,
+   "aux_passed": true,
+   "aux_passes_checked": 3,
+   "aux_difference_count": 0,
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_pdf_sha256": "1830ab9a09544354c08478a78503af8666db02a24a4efa0c69aa799b5c511d95",
+   "candidate_pdf_bytes": 662077,
+   "source_only": {
+    "source_owned_aux": [
+     "ms.bbl"
+    ],
+    "candidate_initial_aux": [
+     "ms.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "ms.bbl": 5342
+    }
+   },
+   "external_installed": [
+    {
+     "pass": 1,
+     "file": "ms.bbl",
+     "bytes": 5342,
+     "sha256": "cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137"
+    },
+    {
+     "pass": 2,
+     "file": "ms.bbl",
+     "bytes": 5342,
+     "sha256": "cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137"
+    },
+    {
+     "pass": 3,
+     "file": "ms.bbl",
+     "bytes": 5342,
+     "sha256": "cafe1ab33c6a886e469e1ee803c0c7155441b2fa3b02aeaf3505865ac93b1137"
+    }
+   ],
+   "candidate_external_tool_runs": [],
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "engine_unchanged": true,
+   "elapsed_seconds": 22.724,
+   "reference_sha256": "d15668ffc94f6e56a79612677cf420caab9b52ea73030b8665c5cef57d1afd80",
+   "first_gate_divergence": null,
+   "first_target_divergence": null
+  },
+  {
+   "id": "arxiv-2611.14508",
+   "status": "passed",
+   "passes": 2,
+   "pass_pages": {
+    "1": 23,
+    "2": 23
+   },
+   "final_pages": 23,
+   "reference_pages": 23,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "byte_equal": false,
+   "aux_passed": true,
+   "aux_passes_checked": 2,
+   "aux_difference_count": 0,
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_pdf_sha256": "4fc2821fc21036aa38b4e08860676aaeda6aac37a8385de010685257bbaf2585",
+   "candidate_pdf_bytes": 622140,
+   "source_only": {
+    "source_owned_aux": [
+     "main.bbl"
+    ],
+    "candidate_initial_aux": [
+     "main.bbl"
+    ],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {
+     "main.bbl": 13668
+    }
+   },
+   "external_installed": [
+    {
+     "pass": 1,
+     "file": "main.bbl",
+     "bytes": 13668,
+     "sha256": "82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329"
+    },
+    {
+     "pass": 2,
+     "file": "main.bbl",
+     "bytes": 13668,
+     "sha256": "82f89014cff1443783385cb4475cdbb1b29736c209b232ab8756e57eb5984329"
+    }
+   ],
+   "candidate_external_tool_runs": [],
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "engine_unchanged": true,
+   "elapsed_seconds": 20.141,
+   "reference_sha256": "313a09b9f17af0dce14cd3b0830dcd0dd7de06847fe552c2f0ed82d8bcdbbc7b",
+   "first_gate_divergence": null,
+   "first_target_divergence": null
+  },
+  {
+   "id": "arxiv-2611.14162",
+   "status": "passed",
+   "passes": 2,
+   "pass_pages": {
+    "1": 26,
+    "2": 26
+   },
+   "final_pages": 26,
+   "reference_pages": 26,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "byte_equal": false,
+   "aux_passed": true,
+   "aux_passes_checked": 2,
+   "aux_difference_count": 0,
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_pdf_sha256": "42435fea6fadbff4e0a873243c525ab257a39fe9e3fed2a6f691e5f339e5be33",
+   "candidate_pdf_bytes": 468255,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "external_installed": [],
+   "candidate_external_tool_runs": [],
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "engine_unchanged": true,
+   "elapsed_seconds": 17.37,
+   "reference_sha256": "d50f5e476ea5efb9aef3411915c1eda1b1444546c31a90051dc4a0e6e6105f36",
+   "first_gate_divergence": null,
+   "first_target_divergence": null
+  }
+ ]
+}
