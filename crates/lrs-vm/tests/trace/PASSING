@@ -336,3 +336,6 @@
 12-align-protected-lookahead
 12-paragraphs-emergency-background
 19-arithmetic-negative-divide
+
+16-pdf-fontattr-args
+16-pdf-fontattr-invalid

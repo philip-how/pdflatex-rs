@@ -1,0 +1,9 @@
+\input prelude
+% pdftex.web 35375-35415: pdffontattr takes a font identifier and an
+% expanded general-text argument; pdfnobuiltintounicode is one-way.
+% Behavioural coverage lives in the m3x-fontattr-cmap PDF fixture; this
+% trace pins the public primitive meanings.
+\message{FA-MEANING=\meaning\pdffontattr}
+\message{NF-MEANING=\meaning\pdfnobuiltintounicode}
+\message{FA-DONE}
+\end

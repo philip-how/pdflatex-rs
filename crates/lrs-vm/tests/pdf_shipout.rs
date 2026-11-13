@@ -8822,6 +8822,123 @@ fn pdf_font_expansion_metrics_limits_efcodes_and_base_sharing_match_source() {
 }
 
 #[test]
+fn expanded_only_base_preserves_custom_font_attributes() {
+    let run = run_clean("m3x-fontattr-expanded-base", "m3x-fontattr-expanded-base");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let pdf = String::from_utf8_lossy(&bytes);
+    assert!(pdf.contains("/BaseAlias (yes)"), "expanded-only base was skipped");
+    assert!(!pdf.contains("/UnusedAlias"), "unused font attributes leaked");
+    assert!(!run.log.contains("conflicting attributes"), "{}", run.log);
+    let out = Command::new("python3")
+        .args(["-c", r#"
+import sys, fitz
+d = fitz.open(sys.argv[1])
+assert len(d) == 2
+fonts = {font[0] for page in d for font in page.get_fonts()}
+assert len(fonts) == 1, fonts
+body = d.xref_object(next(iter(fonts)))
+assert '/BaseAlias (yes)' in body
+cmap = int(body.split('/ToUnicode ')[1].split()[0])
+assert b'/CMapName /TeX-OT1-0 def' in d.xref_stream(cmap)
+assert b'1.02 0 0 1' in d[1].read_contents() or b'0.98 0 0 1' in d[1].read_contents()
+"#, run.pdf().to_str().unwrap()])
+        .output().expect("inspect expanded font CMap");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn font_attributes_and_package_cmaps_match_pinned_pdftex() {
+    let run = run_clean("m3x-fontattr-cmap", "m3x-fontattr-cmap");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert!(
+        run.log.contains(
+            "pdfTeX warning (\\pdffontattr): fonts \\confA and \\confB have conflicting \
+             attributes; I will ignore the attributes assigned to \\confA"
+        ),
+        "missing source conflict warning:\n{}",
+        run.log
+    );
+
+    // Font dictionaries are emitted uncompressed for this fixture, so the
+    // exact source attribute bytes and the built-in/custom order are visible.
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let pdf = String::from_utf8_lossy(&bytes);
+    for expected in [
+        "/Grouped (yes)",
+        "/Alias (yes)",
+        "/Rep (r)",
+        "/Dup (x)",
+        "/Expanded (yes)",
+    ] {
+        assert!(pdf.contains(expected), "missing {expected}:\n{pdf}");
+    }
+    assert!(!pdf.contains("/Scratch"), "empty attribute was not cleared");
+    assert!(
+        !pdf.contains("/Alias (a)"),
+        "losing conflicting attribute was written"
+    );
+    let dup = pdf.find("/Dup (x)").expect("custom duplicate attribute");
+    let window = &pdf[dup.saturating_sub(240)..dup];
+    let first = window.find("/ToUnicode").expect("built-in ToUnicode");
+    let second = window[first + 1..]
+        .find("/ToUnicode")
+        .map(|offset| offset + first + 1)
+        .expect("custom ToUnicode");
+    assert!(
+        first < second,
+        "custom attribute is not after the built-in ToUnicode:\n{window}"
+    );
+
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import sys, fitz
+doc = fitz.open(sys.argv[1])
+p1 = doc[0].get_text()
+for expected in ("\u2219", "\U0001D45F", "\U0001D45A"):
+    assert expected in p1, (expected, repr(p1))
+fonts = []
+for page in doc:
+    for xref, _ext, _kind, base, resource, _enc in page.get_fonts():
+        fonts.append((page.number, base.split("+")[-1], resource, xref))
+by_name = {}
+for page, base, resource, xref in fonts:
+    by_name.setdefault(base, []).append((page, resource, xref))
+# Same-name sizes and the synthesized expansion share one PDF resource.
+assert len(by_name["CMR10"]) == 1, by_name["CMR10"]
+assert len(by_name["CMR7"]) == 1, by_name["CMR7"]
+assert " Tm" in doc[1].read_contents().decode("latin1")
+# Package CMaps are attached to the actual physical resources.
+for name, cmap_name in (("CMSY10", "TeX-OMS-0"), ("CMMI10", "TeX-MI-H")):
+    xref = by_name[name][0][2]
+    body = doc.xref_object(xref)
+    target = int(body.split("/ToUnicode ")[1].split()[0])
+    stream = doc.xref_stream(target)
+    assert b"/CMapName /" + cmap_name.encode() + b" def" in stream, (name, stream[:80])
+# Cleared font keeps its built-in CMap and never gains the scratch attribute.
+cleared = doc.xref_object(by_name["CMTT10"][0][2])
+assert "/ToUnicode " in cleared and "/Scratch" not in cleared
+builtin = doc.xref_object(by_name["CMSS10"][0][2])
+assert "/ToUnicode " in builtin
+print("font attributes/CMaps OK")
+"#,
+            run.pdf().to_str().unwrap(),
+        ])
+        .output()
+        .expect("inspect font attributes");
+    assert!(
+        out.status.success(),
+        "font attribute inspection failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn pdf_font_expansion_with_protrusion_and_margin_variations_matches_source() {
     let run = run_clean("m314-expand-protrusion", "m314-expand-protrusion");
     verify_against_oracle(&run);

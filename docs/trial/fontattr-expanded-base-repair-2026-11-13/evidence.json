@@ -1,0 +1,179 @@
+{
+  "source_head": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+  "suite": {
+    "passed": 548,
+    "failed": 0,
+    "ignored": 21,
+    "groups": 22,
+    "log": "/var/tmp/fontattr-base-fix-proof/full-suite.log",
+    "sha256": "4e72c150f453f7942d9ce6f5a29f18a08fa75fef5bd048a48941fa7e388b1542"
+  },
+  "controls": [
+    {
+      "case": "auto",
+      "exit": 0,
+      "pdf_verify": true,
+      "font_gate": true
+    },
+    {
+      "case": "auto-cmap",
+      "exit": 0,
+      "pdf_verify": true,
+      "font_gate": true
+    },
+    {
+      "case": "unexpanded",
+      "exit": 0,
+      "pdf_verify": true,
+      "font_gate": true
+    },
+    {
+      "case": "unused",
+      "exit": 0,
+      "pdf_verify": true,
+      "font_gate": true
+    }
+  ],
+  "case": {
+    "id": "arxiv-2611.14493",
+    "status": "passed",
+    "class": "acmart",
+    "passes": 3,
+    "reference_pages": 10,
+    "candidate_pages": 10,
+    "gate_pdf_passed": true,
+    "gate_plus_aux_passed": true,
+    "target_passed": true,
+    "near_passed": true,
+    "visual_exact": true,
+    "structure_exact": true,
+    "aux_passed": true,
+    "aux_passes_completed": 3,
+    "aux_difference_count": 0,
+    "aux_match_by_pass": [
+      true,
+      true,
+      true
+    ],
+    "final_aux_bytes_equal": true,
+    "byte_equal": false,
+    "engine_exit": 0,
+    "engine_passes": 3,
+    "candidate_commands": [
+      {
+        "argv": [
+          "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "main.tex"
+        ],
+        "log": "engine-pass-1.txt",
+        "pass": 1
+      },
+      {
+        "argv": [
+          "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "main.tex"
+        ],
+        "log": "engine-pass-2.txt",
+        "pass": 2
+      },
+      {
+        "argv": [
+          "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "main.tex"
+        ],
+        "log": "engine-pass-3.txt",
+        "pass": 3
+      }
+    ],
+    "pdf_valid": true,
+    "tex_error_count": 0,
+    "candidate_external_tool_runs": [],
+    "external_replay_passes": [
+      1,
+      2,
+      3
+    ],
+    "external_source_owned": [
+      1,
+      2,
+      3
+    ],
+    "reference_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+    "candidate_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+    "candidate_bytes": 585407,
+    "reference_bytes": 577493,
+    "candidate_warnings_count": 20,
+    "first_aux_difference": null,
+    "first_gate_divergence": null,
+    "first_target_divergence": null,
+    "first_font_divergence": null,
+    "source_only": {
+      "source_owned_aux": [
+        "main.bbl"
+      ],
+      "candidate_initial_aux": [
+        "main.bbl"
+      ],
+      "output_pdf_seed": false,
+      "source_owned_aux_bytes": {
+        "main.bbl": 6381
+      }
+    },
+    "elapsed_seconds": 56.643,
+    "source_unchanged": true,
+    "prepared_unchanged": true,
+    "reference_unchanged": true,
+    "error": null,
+    "case_json": "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-repair-2026-11-13/replay-14493/cases/arxiv-2611.14493/case.json",
+    "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-repair-2026-11-13/replay-14493/cases/arxiv-2611.14493/candidate/engine-pass-3.txt",
+    "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-repair-2026-11-13/replay-14493/cases/arxiv-2611.14493/candidate/main.pdf"
+  },
+  "every_pass_present_file_pairs": 9,
+  "all_suffix_presence_checks": 33,
+  "binary": {
+    "binary": "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+    "binary_sha256": "fc0d8bba245411a11d7ef24ff9c82ff3893db351b1b18cdd6643c1815b9d98af",
+    "binary_bytes": 64309568,
+    "format": "/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+    "format_sha256": "a14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224",
+    "format_bytes": 11326528,
+    "format_magic": "LRSFMT01",
+    "format_schema": 33,
+    "engine_argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "{main}"
+    ],
+    "timeout_seconds": 120,
+    "max_passes": 4,
+    "environment": {
+      "SOURCE_DATE_EPOCH": "946684800",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/tmp"
+    },
+    "source_runtime": {
+      "trial_head": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+      "start_head": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+      "tested_source": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+      "engine_merge": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+      "runtime_source": "dbb4afebaa06c7d22e053d8d6b73d70504eaf83e",
+      "diff_paths": [],
+      "proof": "feature branch head dbb4afebaa06c7d22e053d8d6b73d70504eaf83e is the tested source; engine diff against base 6c81eb9730ac66d7e166c40013c6a6a2e73cb121 is exactly the committed pdffontattr/pdfnobuiltintounicode implementation and tests; docs-only commits after it do not change crates/lrs-vm/src, crates/lrs-kpse/src, vendor, Cargo.toml or Cargo.lock",
+      "base": "6c81eb9730ac66d7e166c40013c6a6a2e73cb121"
+    },
+    "note": "retained reviewed debug binary; no build, format rebuild or sibling binary"
+  }
+}

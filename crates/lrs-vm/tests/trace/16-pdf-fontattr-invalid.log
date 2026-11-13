@@ -1,0 +1,10 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**16-pdf-fontattr-invalid.tex
+(./16-pdf-fontattr-invalid.tex (./prelude.tex)
+! pdfTeX error (font): invalid font identifier.
+l.4 \pdffontattr\nullfont
+                         {/X}
+
+!  ==> Fatal error occurred, no output PDF file produced!

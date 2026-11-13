@@ -691,6 +691,16 @@ impl Vm {
             .expect("initialized")
             .mark_char(canonical, code);
         self.font_expand.mark_used(font);
+        // pdf_init_font recursively initializes an auto-expanded font's
+        // base (pdftex.web:16126-16135); pdf_use_font marks that base used.
+        // It must participate in the final ascending attribute merge even
+        // when only its expanded variants emitted glyphs. Loaded but unused
+        // sizes remain excluded.
+        let mut used_base = font;
+        while let Some(base) = self.font_expand.auto_expand_base(used_base) {
+            self.font_expand.mark_used(base);
+            used_base = base;
+        }
         let tm_a = self.font_expand.auto_expand_ratio(font);
         Ok((canonical, self.font(font).size, object, tm_a))
     }

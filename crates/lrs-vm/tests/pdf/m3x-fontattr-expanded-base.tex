@@ -1,0 +1,18 @@
+\input prelude
+% pdf_init_font initializes and marks the base of every auto-expanded font.
+% Another size owns the shared PDF resource before this base emits glyphs.
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfgentounicode=1 \pdfglyphtounicode{a}{0061}
+\font\a=cmr10 at10pt \font\b=cmr10 at12pt
+\font\unused=cmr10 at14pt
+\pdffontattr\unused{/UnusedAlias (must-not-appear)}
+\pdffontexpand\b 20 20 5 autoexpand
+\def\sp{ }\immediate\pdfobj stream file {ot1.cmap}
+\pdffontattr\b{/ToUnicode \the\pdflastobj\sp 0 R /BaseAlias (yes)}
+\shipout\hbox{\a a}
+\pdfadjustspacing=2 \hsize=70pt \parindent=0pt
+\pretolerance=100 \tolerance=10000
+\setbox0=\vbox{\b alpha, beta, gamma. delta, epsilon. zeta, eta.
+ theta, iota. kappa, lambda. mu, nu. xi, omicron. pi, rho.
+ sigma, tau, upsilon, phi, chi, psi, omega.\par}
+\shipout\box0\end

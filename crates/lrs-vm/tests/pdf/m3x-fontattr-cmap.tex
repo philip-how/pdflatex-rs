@@ -1,0 +1,76 @@
+\input prelude
+% pdftex.web 35375-35415 + writefont.c 546-590:
+%   - arbitrary attributes are verbatim PDF dictionary bytes
+%   - they survive groups (C array, not saved) and empty text clears
+%   - same-name sizes share one PDF font; a nonempty alias attribute is
+%     copied to an empty representative, while a conflict warns and the
+%     representative string is still written
+%   - built-in ToUnicode is written first, then the custom attribute bytes
+%   - \pdfnobuiltintounicode suppresses only that font's generated CMap
+%   - the cmap package's /ToUnicode object protocol works unchanged
+\pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=300bp \pdfpageheight=240bp
+\pdfhorigin=10bp \pdfvorigin=10bp
+\pdfgentounicode=1
+\pdfglyphtounicode{a}{0061}
+\pdfglyphtounicode{b}{0062}
+\def\sp{ }
+
+% Ordinary font: built-in ToUnicode must remain unaffected.
+\font\builtin=cmss10 at 10pt
+
+% Grouped assignment persists; a later empty assignment clears.
+\font\general=cmbx10 at 10pt
+{\pdffontattr\general{/Grouped (yes)}}
+\font\cleared=cmtt10 at 10pt
+\pdffontattr\cleared{/Scratch (x)}
+\pdffontattr\cleared{}
+
+% Same TFM at two sizes: the second font is an alias of the first object.
+\font\aliasA=cmr10 at 10pt
+\font\aliasB=cmr10 at 12pt
+\pdffontattr\aliasB{/Alias (yes)}
+
+% Conflicting attributes: representative keeps /Rep and emits the source
+% warning naming both identifiers.
+\font\confA=cmbx12 at 10pt
+\font\confB=cmbx12 at 12pt
+\pdffontattr\confA{/Rep (r)}
+\pdffontattr\confB{/Alias (a)}
+
+% Duplicate /ToUnicode: the built-in object is first, then the verbatim
+% custom bytes, exactly as writefont.c prints them.  The custom object is a
+% real CMap so the existing font gate can follow the last key a reader sees.
+\font\dup=cmti10 at 10pt
+\immediate\pdfobj stream file {ot1.cmap}
+\pdffontattr\dup{/ToUnicode \the\pdflastobj\sp 0 R /Dup (x)}
+
+% cmap.sty's pdfTeX path: \pdfobj stream file + \pdflastobj +
+% \pdffontattr + \pdfnobuiltintounicode.
+\font\sy=cmsy10 at 10pt
+\immediate\pdfobj stream file {oms.cmap}
+\pdffontattr\sy{/ToUnicode \the\pdflastobj\sp 0 R}
+\pdfnobuiltintounicode\sy
+\font\mi=cmmi10 at 10pt
+\immediate\pdfobj stream file {oml.cmap}
+\pdffontattr\mi{/ToUnicode \the\pdflastobj\sp 0 R}
+\pdfnobuiltintounicode\mi
+
+\shipout\hbox{%
+  \builtin a \general b \cleared c
+  \aliasA a\aliasB a \confA b\confB b
+  \dup c \sy\char15 \mi r\mi m}
+
+% Automatically expanded font: the variant shares the base PDF resource.
+\font\ex=cmr7 at 7pt
+\pdffontexpand\ex 20 20 5 autoexpand
+\pdffontattr\ex{/Expanded (yes)}
+\pretolerance=100 \tolerance=200 \emergencystretch=0pt
+\hsize=70pt \parindent=0pt
+\pdfadjustspacing=2
+\def\para{\ex alpha, beta, gamma. delta, epsilon. zeta, eta. theta,
+  iota. kappa, lambda. mu, nu. xi, omicron. pi, rho. sigma, tau,
+  upsilon, phi, chi, psi, omega.\par}
+\setbox0=\vbox{\para}
+\shipout\box0
+\end
