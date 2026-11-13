@@ -472,5 +472,11 @@
   "font-six remains the known user-deferred oracle gap (ignored RED, not passed)",
   "runtime VF mapping and synthetic post-load PDF failure remain intentional source behavior",
   "no benchmark, reference campaign, TJ branch import or PR"
- ]
+ ],
+ "latest_trial_fetch": {
+  "commit": "72139d1cba4f38662483b179f906ea1e77137475",
+  "scope": "docs/trial/MANAGER-NOTES.md only (18+/9-)",
+  "merged_as": "b934aefc0fb684948625e2ba3ba83ae24cfcea0e",
+  "engine_tree_unchanged": true
+ }
 }
